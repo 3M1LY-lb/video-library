@@ -1,11 +1,35 @@
 """Where one file of the drive goes, and the facts its name states."""
 
+import re
 from functools import cached_property
 from typing import Protocol
 
 from media_library.catalog import Rule
+from media_library.names import padded, slug
+from media_library.release_name import ReleaseName
 
 __all__ = ['Placement', 'Rule', 'Show']
+
+VIDEOS = frozenset(('mkv', 'mp4', 'avi'))
+SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx'))
+IMAGES = frozenset(('jpg', 'png'))
+ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
+ADVERT_KINDS = frozenset(('txt', *IMAGES))
+ADVERT = re.compile(
+    r'^www\.|rekako|fuzuri|laradu linezo|kevene|dinile|darani|'
+    r'upcoming releases',
+    re.IGNORECASE,
+)
+ARTWORK = re.compile(r'-(poster|fanart|banner|clearlogo|landscape|thumb)$')
+SUBTITLE_LANGUAGE = re.compile(r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE)
+LANGUAGES = {
+    'en': 'en', 'eng': 'en', 'english': 'en',
+    'es': 'es', 'spa': 'es', 'spanish': 'es',
+    'ja': 'ja', 'jpn': 'ja', 'japanese': 'ja',
+    'fr': 'fr', 'fre': 'fr', 'french': 'fr',
+    'de': 'de', 'ger': 'de', 'german': 'de',
+}  # fmt: skip
+FACT_NAMES = ('source', 'edition', 'group')
 
 
 class Placement:
@@ -20,47 +44,173 @@ class Placement:
         """What the file is: `episode`, `extra`, `movie`, `other`,
         `subtitle`, `artwork`, `readme`, `remove`, `delete`, or
         `unplanned`."""
-        raise NotImplementedError
+        rule = self._rule
+        if rule and rule.action:
+            return rule.action
+        if rule and rule.readme:
+            return 'readme'
+        if self._removed:
+            return 'remove'
+        if self.extension in SUBTITLES:
+            return 'subtitle'
+        if self._artwork:
+            return 'artwork'
+        if self.extension in VIDEOS and rule:
+            return self._video_kind
+        return 'unplanned'
 
     @property
     def season(self) -> int | None:
         """The season number, or None."""
-        raise NotImplementedError
+        if self._rule and self._rule.season is not None:
+            return self._rule.season
+        if 'season' in self._pattern_groups:
+            return int(self._pattern_groups['season'])
+        return self._name.season
 
     @property
     def episode(self) -> int | None:
         """The episode number, or None."""
-        raise NotImplementedError
+        if self._base_episode is None:
+            return None
+        offset = self._rule.episode_offset if self._rule else 0
+        return self._base_episode + offset
 
     @property
     def title(self) -> str:
         """The episode title as a dotted name, or an empty name."""
-        raise NotImplementedError
+        if 'title' in self._pattern_groups:
+            return slug(self._pattern_groups['title'])
+        return self._name.title
 
     @property
     def extra_name(self) -> str:
         """The name of an extra, as a dotted name."""
-        raise NotImplementedError
+        name = slug(self._pattern_groups.get('name', self._stem))
+        width = self._rule.pad if self._rule else 0
+        return padded(name, width) if width else name
 
     @property
     def language(self) -> str:
         """The language code of a subtitle, or an empty text."""
-        raise NotImplementedError
+        found = SUBTITLE_LANGUAGE.search(self._stem)
+        word = found.group(1).lower() if found else ''
+        if word in LANGUAGES:
+            return LANGUAGES[word]
+        return self._rule.language if self._rule else ''
 
     @property
     def facts(self) -> dict[str, object]:
         """The source, edition, group and stream claims of the names."""
-        raise NotImplementedError
+        overrides = {
+            'edition': self._rule.edition if self._rule else '',
+            'group': self._rule.group if self._rule else '',
+        }
+        facts: dict[str, object] = {
+            name: overrides.get(name) or self._first(name)
+            for name in FACT_NAMES
+        }
+        facts['claims'] = self._claims
+        return facts
 
     @property
     def crc32(self) -> str:
         """The CRC32 value in the file name, or an empty text."""
-        raise NotImplementedError
+        return self._name.crc32
 
     @property
     def extension(self) -> str:
         """The file extension in lower case, without its dot."""
-        raise NotImplementedError
+        _, dot, extension = self._file_name.rpartition('.')
+        return extension.lower() if dot else ''
+
+    @property
+    def _file_name(self) -> str:
+        """The last part of the path."""
+        return self._path.rsplit('/', 1)[-1]
+
+    @property
+    def _stem(self) -> str:
+        """The file name without its extension."""
+        if not self.extension:
+            return self._file_name
+        return self._file_name[: -len(self.extension) - 1]
+
+    @property
+    def _name(self) -> ReleaseName:
+        """The file name, read for its facts."""
+        return ReleaseName(self._file_name)
+
+    @property
+    def _folders(self) -> list[ReleaseName]:
+        """The folder names of the path, nearest first."""
+        folders = self._path.split('/')[:-1]
+        return [ReleaseName(folder) for folder in reversed(folders)]
+
+    @property
+    def _removed(self) -> bool:
+        """Whether the file is release clutter that moves out."""
+        name = self._file_name
+        return (
+            (name.startswith('.') and self.extension == 'parts')
+            or self.extension in ALWAYS_REMOVED
+            or '_meta.' in name
+            or (self.extension in ADVERT_KINDS and bool(ADVERT.search(name)))
+        )
+
+    @property
+    def _artwork(self) -> bool:
+        """Whether the file is movie artwork that Kodi reads."""
+        if self.extension not in IMAGES or not self._rule:
+            return False
+        in_actors = '/.actors/' in f'/{self._path}'
+        return bool(self._rule.movie) and (
+            in_actors or bool(ARTWORK.search(self._stem))
+        )
+
+    @property
+    def _video_kind(self) -> str:
+        """The kind of a video file that a rule matches."""
+        rule = self._rule
+        if rule.other:
+            return 'other'
+        if rule.extra:
+            return 'extra'
+        if rule.movie:
+            return 'movie'
+        return 'episode'
+
+    @property
+    def _pattern_groups(self) -> dict[str, str]:
+        """The named groups that the rule pattern finds in the stem."""
+        pattern = self._rule.pattern if self._rule else None
+        found = pattern.search(self._stem) if pattern else None
+        if not found:
+            return {}
+        groups = found.groupdict().items()
+        return {key: value for key, value in groups if value is not None}
+
+    @property
+    def _base_episode(self) -> int | None:
+        """The episode number before the rule offset."""
+        if self._rule and self._rule.episode is not None:
+            return self._rule.episode
+        if 'episode' in self._pattern_groups:
+            return int(self._pattern_groups['episode'])
+        return self._name.episode
+
+    @property
+    def _claims(self) -> dict[str, str]:
+        """The stream claims of the file name, then of its folders."""
+        claims: dict[str, str] = {}
+        for name in reversed([self._name, *self._folders]):
+            claims |= name.claims
+        return claims
+
+    def _first(self, fact: str) -> str:
+        """Return the first non-empty fact of the file and folder names."""
+        values = (getattr(name, fact) for name in [self._name, *self._folders])
+        return next(filter(None, values), '')
 
 
 class ShowFile(Protocol):
@@ -82,23 +232,41 @@ class Show:
     @property
     def seasons(self) -> list[int]:
         """The regular season numbers on the drive, in order."""
-        raise NotImplementedError
+        regular = {season for season in self._seasons_of if season}
+        return sorted(regular)
 
     @property
     def width(self) -> int:
         """The digit count of every episode number of the show."""
-        raise NotImplementedError
+        return 3 if max(self._episodes_of, default=0) >= 100 else 2
 
     def path(self, placement: ShowFile) -> str:
         """Return the library path of an episode or an extra."""
-        raise NotImplementedError
+        base = f'shows/{self._folder}'
+        if placement.kind == 'extra':
+            name = f'{self._folder}.{placement.extra_name}'
+            return f'{base}/extras/{name}.{placement.extension}'
+        season = f's{placement.season:02d}'
+        code = f'{season}e{placement.episode:0{self.width}d}'
+        words = filter(None, (self._folder, code, placement.title))
+        name = '.'.join(words)
+        folder = f'{base}/{season}' if len(self.seasons) > 1 else base
+        return f'{folder}/{name}.{placement.extension}'
 
     @cached_property
     def _seasons_of(self) -> list[int | None]:
         """The season of each episode."""
-        raise NotImplementedError
+        return [
+            placement.season
+            for placement in self._placements
+                if placement.kind == 'episode'
+        ]  # fmt: skip
 
     @cached_property
     def _episodes_of(self) -> list[int]:
         """The number of each episode."""
-        raise NotImplementedError
+        return [
+            placement.episode
+            for placement in self._placements
+                if placement.kind == 'episode' and placement.episode
+        ]  # fmt: skip
