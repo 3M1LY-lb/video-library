@@ -437,12 +437,14 @@ class Library:
         code = None
         if placement.kind == 'episode':
             code = (placement.season, placement.episode)
+        inner = target[len(_library_folder(target)) + 1 :]
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
             self._attributes[path],
             placement.crc32,
             self._crc32.results.get(path) == 'ok',
+            inner.rpartition('/')[0],
         )
 
     def _attributes_of(self, path: str) -> dict[str, str]:

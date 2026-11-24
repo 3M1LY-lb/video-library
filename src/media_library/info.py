@@ -1,6 +1,7 @@
 """The `INFO.yaml` file of one library folder."""
 
 import re
+from collections import Counter
 from functools import cached_property
 from typing import NamedTuple
 
@@ -60,13 +61,45 @@ class InfoFile:
     @cached_property
     def _entries(self) -> list[tuple[str, dict[str, str]]]:
         """The key and the attributes of each entry under `files`."""
-        runs: list[list[InfoItem]] = []
-        for item in self._items:
-            if runs and self._continues(runs[-1][-1], item):
-                runs[-1].append(item)
-            else:
-                runs.append([item])
-        return [(self._key(run), run[0].attributes) for run in runs]
+        entries: list[tuple[str, dict[str, str]]] = []
+        run: list[InfoItem] = []
+        folders: set[str] = set()
+        for item in [*self._items, None]:
+            if item and run and self._continues(run[-1], item):
+                run.append(item)
+                continue
+            if run:
+                entries.append((self._key(run), run[0].attributes))
+            run = []
+            if item and not item.code and item.folder:
+                if item.folder not in folders:
+                    folders.add(item.folder)
+                    entries.extend(self._folder_entries(item.folder))
+            elif item:
+                run = [item]
+        return entries
+
+    def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
+        """Return the entries of the files of a subfolder.
+
+        The folder name is the key of the attributes that most of its files
+        share. A file with other attributes keeps its own key.
+        """
+        items = [
+            item
+            for item in self._items
+                if not item.code and item.folder == folder
+        ]  # fmt: skip
+        counts = Counter(tuple(item.attributes.items()) for item in items)
+        shared, count = counts.most_common(1)[0]
+        if count < 2:
+            return [(item.name, item.attributes) for item in items]
+        others = [
+            (item.name, item.attributes)
+            for item in items
+                if tuple(item.attributes.items()) != shared
+        ]  # fmt: skip
+        return [(folder, dict(shared)), *others]
 
     @cached_property
     def _crc32(self) -> dict[str, str]:
