@@ -7,7 +7,8 @@ from media_library.names import slug
 Claims = tuple[tuple[str, re.Pattern[str]], ...]
 
 EXTENSION = re.compile(
-    r'\.(mkv|mp4|avi|srt|sub|idx|ass|ssa|nfo|txt|jpg|png|md|sfv|xml|sqlite)$',
+    r'\.(mkv|mp4|m4v|avi|srt|sub|idx|ass|ssa|nfo|txt|jpg|png|md|sfv|xml|'
+    r'sqlite)$',
     re.IGNORECASE,
 )
 SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)

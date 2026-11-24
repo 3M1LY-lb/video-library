@@ -98,8 +98,9 @@ CLEANUP = (
     _compiled(r'(\[.*\])'),
 )
 VIDEO_EXTENSIONS = frozenset((
-    '.mkv', '.mp4', '.avi', '.ts', '.rm', '.opus', '.mac', '.cue', '.sub',
-    '.text', '.rt', '.iso', '.img', '.bin', '.dat', '.url', '.rec', '.mod',
+    '.mkv', '.mp4', '.m4v', '.avi', '.ts', '.rm', '.opus', '.mac', '.cue',
+    '.sub', '.text', '.rt', '.iso', '.img', '.bin', '.dat', '.url', '.rec',
+    '.mod',
 ))  # fmt: skip
 
 

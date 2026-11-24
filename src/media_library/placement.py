@@ -9,7 +9,7 @@ from media_library.names import padded, slug
 from media_library.release_name import ReleaseName
 
 
-VIDEOS = frozenset(('mkv', 'mp4', 'avi'))
+VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi'))
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx'))
 IMAGES = frozenset(('jpg', 'png'))
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
