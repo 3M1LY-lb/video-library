@@ -1,11 +1,20 @@
 """The invariants that every plan table keeps."""
 
+import re
+from collections import Counter
 from functools import cached_property
 
+from media_library.kodi import clean_title, episodes
 from media_library.library import Row
 from media_library.listing import Listing
 
 __all__ = ['PlanCheck', 'Row']
+
+FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
+NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
+MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
+VIDEO_EXTENSIONS = ('.mkv', '.mp4', '.avi')
+MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
 
 
 class PlanCheck:
@@ -18,14 +27,209 @@ class PlanCheck:
     @property
     def problems(self) -> list[str]:
         """Each broken invariant, as one line of text."""
-        raise NotImplementedError
+        return [
+            *self._line_problems,
+            *self._row_problems,
+            *self._file_problems,
+            *self._shared_problems,
+            *self._name_problems,
+            *self._sample_problems,
+            *self._kodi_problems,
+            *self._prefix_problems,
+            *self._folder_problems,
+        ]
 
     @property
     def _line_problems(self) -> list[str]:
         """Lines of the table without exactly four fields."""
-        raise NotImplementedError
+        return [
+            f'bad line {number}: {len(fields)} fields'
+            for number, fields in enumerate(self._fields, start=1)
+                if len(fields) != len(Row._fields)
+        ]  # fmt: skip
 
     @cached_property
     def _rows(self) -> list[Row]:
-        """The rows of the table."""
-        raise NotImplementedError
+        """The rows of the lines with exactly four fields."""
+        return [
+            Row(*fields)
+            for fields in self._fields
+                if len(fields) == len(Row._fields)
+        ]  # fmt: skip
+
+    @property
+    def _fields(self) -> list[list[str]]:
+        """The tab-separated fields of each line of the table."""
+        return [line.split('\t') for line in self._table.splitlines()]
+
+    @property
+    def _row_problems(self) -> list[str]:
+        """Rows with an unknown action or a wrong pair of paths."""
+        return [
+            f'bad row: {" ".join(filter(None, row[:3]))}'
+            for row in self._rows
+                if not _well_formed(row)
+        ]  # fmt: skip
+
+    @property
+    def _file_problems(self) -> list[str]:
+        """Listed files that do not appear exactly once."""
+        counts = Counter(
+            row.old for row in self._rows if row.action in FILE_ACTIONS
+        )
+        listed = [listed.path for listed in self._listing.files]
+        unlisted = sorted(set(counts) - set(listed))
+        return [
+            *(
+                f'file appears {counts[path]} times: {path}'
+                for path in listed
+                    if counts[path] != 1
+            ),
+            *(f'row for an unlisted file: {path}' for path in unlisted),
+        ]  # fmt: skip
+
+    @property
+    def _shared_problems(self) -> list[str]:
+        """New paths that more than one row takes."""
+        counts = Counter(row.new for row in self._rows if row.new)
+        return [
+            f'new path used {count} times: {path}'
+            for path, count in counts.items()
+                if count > 1
+        ]  # fmt: skip
+
+    @property
+    def _name_problems(self) -> list[str]:
+        """New library paths that break the name rules."""
+        return [
+            f'name breaks the rules: {path}'
+            for path in self._library_paths
+                if not _named_by_rule(path)
+        ]  # fmt: skip
+
+    @property
+    def _sample_problems(self) -> list[str]:
+        """New paths that hold the dotted word `sample`."""
+        return [
+            f'sample in path: {row.new}'
+            for row in self._rows
+                if 'sample' in re.split(r'[/.]', row.new.lower())
+        ]  # fmt: skip
+
+    @property
+    def _kodi_problems(self) -> list[str]:
+        """Show and movie names that Kodi reads otherwise than planned."""
+        problems = []
+        for path in self._library_paths:
+            if not path.endswith(VIDEO_EXTENSIONS):
+                continue
+            if path.startswith('shows/') and '/extras/' not in path:
+                problems.extend(_episode_problems(path))
+            elif path.startswith('movies/'):
+                problems.extend(_movie_problems(path))
+        return problems
+
+    @property
+    def _prefix_problems(self) -> list[str]:
+        """Video stems that start another video stem in their folder."""
+        stems: dict[str, list[str]] = {}
+        for path in self._library_paths:
+            if path.endswith(VIDEO_EXTENSIONS):
+                folder, _, name = path.rpartition('/')
+                stems.setdefault(folder, []).append(name.rsplit('.', 1)[0])
+        return [
+            f'stem {first} is a prefix of {second} in {folder}'
+            for folder, names in stems.items()
+            for first in names
+            for second in names
+                if first != second and second.startswith(first)
+        ]  # fmt: skip
+
+    @property
+    def _folder_problems(self) -> list[str]:
+        """Listed folders without exactly one `rmdir` row in place."""
+        removed = [
+            (index, row.old)
+            for index, row in enumerate(self._rows)
+                if row.action == 'rmdir'
+        ]  # fmt: skip
+        counts = Counter(folder for _, folder in removed)
+        problems = [
+            f'folder appears {counts[folder]} times as rmdir: {folder}'
+            for folder in self._listing.folders
+                if counts[folder] != 1
+        ]  # fmt: skip
+        for index, folder in removed:
+            later = self._rows[index + 1 :]
+            if any(row.old.startswith(f'{folder}/') for row in later):
+                problems.append(
+                    f'folder {folder} is removed before a row inside it'
+                )
+        return problems
+
+    @property
+    def _library_paths(self) -> list[str]:
+        """The new paths of moved and created files outside `_removed`."""
+        return [
+            row.new
+            for row in self._rows
+                if row.action in ('move', 'create')
+                and not row.new.startswith('_removed/')
+        ]  # fmt: skip
+
+
+def _well_formed(row: Row) -> bool:
+    """Return whether a row pairs its action with the right paths."""
+    if row.action in ('move', 'remove'):
+        return bool(row.old and row.new)
+    if row.action in ('delete', 'rmdir'):
+        return bool(row.old) and not row.new
+    if row.action == 'create':
+        return not row.old and bool(row.new)
+    return False
+
+
+def _named_by_rule(path: str) -> bool:
+    """Return whether each part of a library path keeps the name rules."""
+    parts = path.split('/')
+    return all(
+        NAME.fullmatch(part)
+        or part in MANDATED_NAMES
+        or (index and parts[index - 1] == '.actors')
+        for index, part in enumerate(parts)
+    )
+
+
+def _episode_problems(path: str) -> list[str]:
+    """Return the problems of one episode path."""
+    show = path.split('/')[1]
+    stem = path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
+    planned = re.match(rf'{re.escape(show)}\.s(\d+)e(\d+)(?:\.|$)', stem)
+    if not planned:
+        return [f'not an episode name: {path}']
+    _, found = episodes(f'/videos/{path}')
+    wanted = [(int(planned.group(1)), int(planned.group(2)), 0)]
+    if found == wanted:
+        return []
+    read = ', '.join(_episode_code(*episode) for episode in found) or 'none'
+    return [f'Kodi reads {read} from {path}']
+
+
+def _episode_code(season: int, episode: int, sub: int) -> str:
+    """Return an episode as Kodi numbers it, such as `S01E02`."""
+    code = f'S{season:02d}E{episode:02d}'
+    return f'{code}.{sub}' if sub else code
+
+
+def _movie_problems(path: str) -> list[str]:
+    """Return the problems of one movie path."""
+    folder = path.split('/')[1]
+    name = path.rsplit('/', 1)[-1]
+    planned = MOVIE_FOLDER.fullmatch(folder)
+    if not planned:
+        return [f'movie folder without a year: {path}']
+    wanted = (planned.group(1).replace('.', ' '), planned.group(2))
+    read = clean_title(name)
+    if read == wanted:
+        return []
+    return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
