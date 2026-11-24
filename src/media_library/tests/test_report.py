@@ -8,6 +8,7 @@ from media_library.report import (
     disagreements_text,
     plan_table,
     plan_text,
+    rows_of,
     rulings_text,
 )
 
@@ -31,6 +32,22 @@ class PlanTableTests(TestCase):
             'move\tShow/Show.S01E01.mkv\tshows/x/x.s01e01.mkv\t\n'
             'move\tFilm/Film.mkv\tmovies/film.2001/film.2001.mkv\tcase\n',
         )
+
+
+class RowsOfTests(TestCase):
+    """Unit tests for media_library.report.rows_of."""
+
+    def test_rows_of(t) -> None:
+        with t.subTest('reads the rows that plan_table writes'):
+            ret = rows_of('move\ta b\tc\t\nrmdir\td\t\t\n')
+            t.assertEqual(
+                ret, [Row('move', 'a b', 'c', ''), Row('rmdir', 'd', '', '')]
+            )
+
+        with t.subTest('raises ValueError on a line of another shape'):
+            with t.assertRaises(ValueError) as caught:
+                rows_of('move\ta\tb\n')
+            t.assertEqual(str(caught.exception), 'bad plan line 1')
 
 
 class PlanTextTests(TestCase):

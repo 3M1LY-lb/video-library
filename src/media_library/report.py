@@ -43,6 +43,17 @@ def plan_table(rows: list[Row]) -> str:
     return ''.join('\t'.join(row) + '\n' for row in rows)
 
 
+def rows_of(table: str) -> list[Row]:
+    """Return the rows of a `plan.tsv` text.
+
+    Raises
+    ------
+    ValueError
+        A line does not hold exactly four fields.
+    """
+    raise NotImplementedError
+
+
 def plan_text(rows: list[Row]) -> str:
     """Return `PLAN.txt`: the rows grouped by new folder."""
     groups: dict[str, list[str]] = {}

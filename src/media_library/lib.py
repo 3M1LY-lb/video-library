@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from media_library.apply import DriveRun
 from media_library.catalog import Catalog
 from media_library.check import PlanCheck
 from media_library.files import PlanFolder, TextCopies
@@ -12,6 +13,7 @@ from media_library.report import (
     disagreements_text,
     plan_table,
     plan_text,
+    rows_of,
     rulings_text,
 )
 from media_library.streams import StreamTable
@@ -93,3 +95,29 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
     """
     drive = Listing(listing.read_text(encoding='utf-8'))
     return PlanCheck(drive, plan.read_text(encoding='utf-8')).problems
+
+
+def drive_run(
+    listing: Path, plan: Path, root: Path, journal: Path, scope: str = ''
+) -> DriveRun:
+    """Return a run of an approved plan against a drive root.
+
+    Parameters
+    ----------
+    listing
+        The drive listing, for the size of each old file.
+    plan
+        The plan table, `plan.tsv`, beside its `preview` folder.
+    root
+        The listed folder of the drive.
+    journal
+        The journal file, outside the drive.
+    scope
+        A new folder that limits the run, or '' for a full run.
+
+    Returns
+    -------
+    DriveRun
+        The run, which has taken no step yet.
+    """
+    raise NotImplementedError

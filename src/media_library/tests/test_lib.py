@@ -2,7 +2,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from media_library.lib import check_plan, write_plan
+from media_library.lib import check_plan, drive_run, write_plan
 
 SRC = 'media_library.lib'
 
@@ -98,4 +98,37 @@ class CheckPlanTests(TestCase):
         listing.assert_called_once_with(sentinel.listing_text)
         plan_check.assert_called_once_with(
             listing.return_value, sentinel.table
+        )
+
+
+class DriveRunTests(TestCase):
+    """Unit tests for media_library.lib.drive_run."""
+
+    @patch(f'{SRC}.rows_of', autospec=True)
+    @patch(f'{SRC}.Listing', autospec=True)
+    @patch(f'{SRC}.DriveRun', autospec=True)
+    def test_drive_run(t, run: Mock, listing: Mock, rows_of: Mock) -> None:
+        listing.return_value.files = [Mock(spec=['path', 'size'], path='a',
+                                           size=3)]  # fmt: skip
+
+        plan = text_file(sentinel.table)
+        plan.parent = Path('plans')
+
+        ret = drive_run(
+            text_file(sentinel.listing_text),
+            plan,
+            sentinel.root,
+            sentinel.journal,
+            scope='shows/x',
+        )
+
+        t.assertIs(ret, run.return_value)
+        rows_of.assert_called_once_with(sentinel.table)
+        run.assert_called_once_with(
+            sentinel.root,
+            rows_of.return_value,
+            {'a': 3},
+            Path('plans/preview'),
+            sentinel.journal,
+            scope='shows/x',
         )
