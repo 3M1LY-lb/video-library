@@ -97,9 +97,12 @@ as done.
 A rename never replaces a file: the kernel refuses an existing target in
 the same call as the rename. The tool refuses a row with an open ruling, a
 path that leaves the root, an unknown action, a new folder that is a file,
-and a new folder that equals an old folder when case is ignored. A move
-never copies a file. Apply and undo remove only the files and folders that
-a run made, and only `delete` removes a listed file. The tool changes no
+a new folder that differs from an old folder only in case, and a new folder
+that the plan removes. A new folder with the same spelling as an old
+folder that the plan does not remove is that old folder, so a plan can
+move files into a subfolder of the folder that holds them. A move never
+copies a file. Apply and undo remove only the files and folders that a
+run made, and only `delete` removes a listed file. The tool changes no
 mode and no owner.
 
 ### What undo cannot reverse
