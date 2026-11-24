@@ -1,0 +1,537 @@
+import re
+from unittest import TestCase
+from unittest.mock import Mock, call, patch, sentinel
+
+from media_library import library
+from media_library.library import Disagreement, Library, Row, RulingEntry
+
+SRC = 'media_library.library'
+PLACEMENT_FACTS = [
+    'kind', 'season', 'episode', 'title', 'extra_name', 'extension',
+    'language', 'facts', 'crc32',
+]  # fmt: skip
+
+
+def placement(kind: str, **facts: object) -> Mock:
+    """Return a placement double of one kind."""
+    values = {'season': None, 'episode': None, 'extension': 'mkv'} | facts
+    return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
+
+
+def subtitle(language: str) -> Mock:
+    """Return a subtitle placement double in one language."""
+    return placement('subtitle', language=language, extension='srt')
+
+
+def rule(**fields: object) -> library.Rule:
+    """Return a catalog rule with the given fields."""
+    return library.Rule(**({'match': re.compile('^')} | fields))
+
+
+class LibraryTests(TestCase):
+    """Unit tests for media_library.library.Library."""
+
+    def setUp(t) -> None:
+        t.listing = Mock(spec=['files', 'folders'], files=[], folders=[])
+        t.catalog = Mock(spec=['rule', 'rulings'], rulings={})
+        t.streams = Mock(spec=['row'])
+        t.damage = Mock(spec=['reasons'], reasons={})
+        t.crc32 = Mock(spec=['results'], results={})
+        t.read_text = Mock(spec=[])
+        t.library = Library(
+            t.listing,
+            t.catalog,
+            t.streams,
+            t.damage,
+            t.crc32,
+            t.read_text,
+            verified_on='2001-02-03',
+        )
+
+    def test_rows(t) -> None:
+        t.library._placements = {
+            'b/one.mkv': placement('episode'),
+            'a/junk.nfo': placement('remove'),
+            'a/notes.txt': placement('readme'),
+            'c/bad.mkv': placement('delete'),
+        }
+        t.library._targets = {
+            'b/one.mkv': 'shows/x/x.s01e01.mkv',
+            'a/junk.nfo': '_removed/a/junk.nfo',
+            'a/notes.txt': '_removed/a/notes.txt',
+            'c/bad.mkv': '',
+        }
+        t.library._rulings_of = {'b/one.mkv': 'case'}
+        t.library.created = {'shows/x/INFO.yaml': 'text'}
+        t.listing.folders = ['a', 'b', 'b/inner/deep', 'b/inner', 'c']
+
+        ret = t.library.rows
+
+        t.assertEqual(
+            ret,
+            [
+                Row('remove', 'a/junk.nfo', '_removed/a/junk.nfo', ''),
+                Row('remove', 'a/notes.txt', '_removed/a/notes.txt', ''),
+                Row('move', 'b/one.mkv', 'shows/x/x.s01e01.mkv', 'case'),
+                Row('delete', 'c/bad.mkv', '', ''),
+                Row('create', '', 'shows/x/INFO.yaml', ''),
+                Row('rmdir', 'b/inner/deep', '', ''),
+                Row('rmdir', 'b/inner', '', ''),
+                Row('rmdir', 'a', '', ''),
+                Row('rmdir', 'b', '', ''),
+                Row('rmdir', 'c', '', ''),
+            ],
+        )
+
+    def test_created(t) -> None:
+        t.library._info_files = {'shows/x/INFO.yaml': 'info'}
+        t.library._readmes = {'shows/x/README.md': 'readme'}
+        t.library._nomedia = {'shows/x/extras/.nomedia': ''}
+
+        ret = t.library.created
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/INFO.yaml': 'info',
+                'shows/x/README.md': 'readme',
+                'shows/x/extras/.nomedia': '',
+            },
+        )
+
+    def test_rulings(t) -> None:
+        first = library.Ruling('first', 'case', ('a: x',), 'a')
+        unused = library.Ruling('unused', 'case', ('a: x',), 'a')
+        t.catalog.rulings = {'first': first, 'unused': unused}
+        t.library._rulings_of = {
+            'b.srt': 'subtitles-film',
+            'a.mkv': 'first',
+            'c.mkv': 'first',
+        }
+
+        ret = t.library.rulings
+
+        t.assertEqual(
+            [(entry.ruling.id, entry.paths) for entry in ret],
+            [('first', ('a.mkv', 'c.mkv')), ('subtitles-film', ('b.srt',))],
+        )
+        t.assertIsInstance(ret[0], RulingEntry)
+
+    def test_disagreements(t) -> None:
+        t.library._placements = {
+            'a.mkv': placement('movie', facts={'claims': sentinel.claims}),
+            'b.srt': placement('subtitle'),
+            'c.mkv': placement('episode', facts={'claims': {}}),
+        }
+        t.library._targets = {'a.mkv': 'movies/a/a.mkv'}
+        read = Mock(spec=['container', 'disagreements'], container='MKV')
+        read.disagreements.return_value = [('video', 'AVC', 'HEVC')]
+        unread = Mock(spec=['container', 'disagreements'], container='')
+        t.streams.row.side_effect = {'a.mkv': read, 'c.mkv': unread}.get
+
+        ret = t.library.disagreements
+
+        t.assertEqual(
+            ret,
+            [Disagreement('a.mkv', 'movies/a/a.mkv', 'video', 'AVC', 'HEVC')],
+        )
+        read.disagreements.assert_called_once_with(sentinel.claims)
+        unread.disagreements.assert_not_called()
+
+    def test_overrides(t) -> None:
+        t.damage.reasons = {'a.mkv': 'suspect', 'b.mkv': 'suspect'}
+        t.crc32.results = {'a.mkv': 'ok', 'b.mkv': 'mismatch'}
+        t.library._targets = {'a.mkv': 'shows/x/a.mkv'}
+
+        ret = t.library.overrides
+
+        t.assertEqual(ret, [('a.mkv', 'shows/x/a.mkv')])
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__placements(t, placement_class: Mock) -> None:
+        listed = [Mock(spec=['path'], path=name) for name in ('a', 'b')]
+        t.listing.files = listed
+        t.catalog.rule.side_effect = [sentinel.rule_a, sentinel.rule_b]
+        made = [placement('movie'), placement('unplanned')]
+        placement_class.side_effect = made
+
+        with t.assertRaises(ValueError) as caught:
+            t.library._placements
+
+        t.assertEqual(str(caught.exception), 'unplanned files: b')
+        t.assertEqual(
+            placement_class.mock_calls,
+            [call('a', sentinel.rule_a), call('b', sentinel.rule_b)],
+        )
+
+    @patch(f'{SRC}.Show', autospec=True)
+    def test__shows(t, show_class: Mock) -> None:
+        episode = placement('episode')
+        extra = placement('extra')
+        t.library._placements = {
+            'a.mkv': episode,
+            'b.mkv': extra,
+            'c.mkv': placement('movie'),
+        }
+        t.library._rules = {
+            'a.mkv': rule(show='x'),
+            'b.mkv': rule(show='x'),
+            'c.mkv': rule(movie='m.2001', show='x'),
+        }
+
+        ret = t.library._shows
+
+        t.assertEqual(ret, {'x': show_class.return_value})
+        show_class.assert_called_once_with('x', [episode, extra])
+
+    def test__targets(t) -> None:
+        with t.subTest('places each kind of file'):
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {'s.srt': ('movies/m/m.en.srt', '')}
+            cases = (
+                ('e.mkv', placement('episode', season=1, episode=1),
+                 rule(show='x'),
+                 'shows/x/x.s01e01.mkv'),
+                ('f/m.mkv', placement('movie'), rule(movie='m.2001'),
+                 'movies/m.2001/m.2001.mkv'),
+                ('f/m-poster.jpg', placement('artwork', extension='jpg'),
+                 rule(movie='m.2001'), 'movies/m.2001/m.2001-poster.jpg'),
+                ('f/.actors/A_B.jpg', placement('artwork'),
+                 rule(movie='m.2001'), 'movies/m.2001/.actors/A_B.jpg'),
+                ('Pack/Sub Dir/Clip 1.mp4',
+                 placement('other', extension='mp4'),
+                 rule(match=re.compile('^Pack/'), other='other/pack'),
+                 'other/pack/sub.dir/clip.1.mp4'),
+                ('n.nfo', placement('remove'), None, '_removed/n.nfo'),
+                ('r.txt', placement('readme'), rule(show='x', readme=True),
+                 '_removed/r.txt'),
+                ('d.mkv', placement('delete'), rule(action='delete'), ''),
+                ('s.srt', placement('subtitle'), None, 'movies/m/m.en.srt'),
+            )  # fmt: skip
+            t.library._placements = {case[0]: case[1] for case in cases}
+            t.library._rules = {case[0]: case[2] for case in cases}
+
+            ret = t.library._targets
+
+            t.assertEqual(ret, {case[0]: case[3] for case in cases})
+
+        with t.subTest('raises ValueError for an episode without a number'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            t.library._placements = {'n.mkv': placement('episode', season=1)}
+            t.library._rules = {'n.mkv': rule(show='x')}
+            t.library._subtitles = {}
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+            t.assertEqual(
+                str(caught.exception), 'episode without a number: n.mkv'
+            )
+
+    def test__subtitles(t) -> None:
+        t.library._placements = {
+            'S/Show.S01E01.mkv': placement('episode'),
+            'S/Show.S01E01.srt': subtitle(''),
+            'S/Show.S01E01.es.srt': subtitle('es'),
+            'F/Film.mkv': placement('movie'),
+            'F/Subs/2_English.srt': subtitle('en'),
+            'F/Subs/3_English.srt': subtitle('en'),
+            'T/Show.S02E03.x265.mkv': placement('episode'),
+            'T/Subs/Show.S02E03.x265-G/2_English.srt': subtitle('en'),
+        }
+        t.library._video_targets = {
+            'S/Show.S01E01.mkv': 'shows/x/x.s01e01.mkv',
+            'F/Film.mkv': 'movies/film.2001/film.2001.mkv',
+            'T/Show.S02E03.x265.mkv': 'shows/x/s02/x.s02e03.mkv',
+        }
+
+        ret = t.library._subtitles
+
+        t.assertEqual(
+            ret,
+            {
+                'S/Show.S01E01.srt': (
+                    'shows/x/x.s01e01.und.srt',
+                    'subtitle-language',
+                ),
+                'S/Show.S01E01.es.srt': ('shows/x/x.s01e01.es.srt', ''),
+                'F/Subs/2_English.srt': (
+                    'movies/film.2001/film.2001.en.srt',
+                    'subtitles-film.2001',
+                ),
+                'F/Subs/3_English.srt': (
+                    'movies/film.2001/film.2001.en.2.srt',
+                    'subtitles-film.2001',
+                ),
+                'T/Subs/Show.S02E03.x265-G/2_English.srt': (
+                    'shows/x/s02/x.s02e03.en.srt',
+                    '',
+                ),
+            },
+        )
+
+    def test__rulings_of(t) -> None:
+        t.library._placements = {
+            'a.mkv': placement('episode'),
+            'a.srt': placement('subtitle'),
+            'b.mkv': placement('movie'),
+            'b.srt': placement('subtitle'),
+            'c.srt': placement('subtitle'),
+            'd.mkv': placement('movie'),
+        }
+        t.library._rules = {
+            'a.mkv': rule(show='x', ruling='case'),
+            'a.srt': rule(show='x', ruling='case'),
+            'b.mkv': rule(movie='m'),
+            'b.srt': rule(movie='m'),
+            'c.srt': rule(movie='m'),
+            'd.mkv': rule(movie='n'),
+        }
+        t.library._subtitles = {
+            'a.srt': ('x', 'subtitles-x'),
+            'b.srt': ('y', 'subtitles-m'),
+            'c.srt': ('z', ''),
+        }
+        t.library._subtitle_videos = {
+            'a.srt': 'a.mkv', 'b.srt': 'b.mkv', 'c.srt': 'd.mkv',
+        }  # fmt: skip
+        t.streams.row.side_effect = {
+            'a.mkv': Mock(spec=['container'], container='MKV'),
+            'b.mkv': Mock(spec=['container'], container='MKV'),
+            'd.mkv': Mock(spec=['container'], container=''),
+        }.get
+
+        ret = t.library._rulings_of
+
+        t.assertEqual(
+            ret,
+            {
+                'a.mkv': 'case',
+                'a.srt': 'case',
+                'b.srt': 'subtitles-m',
+                'c.srt': 'stream-unreadable',
+                'd.mkv': 'stream-unreadable',
+            },
+        )
+
+    @patch(f'{SRC}.InfoFile', autospec=True)
+    def test__info_files(t, info_file_class: Mock) -> None:
+        info_file_class.return_value.text = 'text'
+        t.library._placements = {
+            'e.mkv': placement('episode', season=1, episode=2, crc32=''),
+            'm.mkv': placement('movie', crc32='0000ABCD'),
+        }
+        t.library._rules = {
+            'e.mkv': rule(show='x'),
+            'm.mkv': rule(movie='m.2001', show='x'),
+        }
+        t.library._targets = {
+            'e.mkv': 'shows/x/x.s01e02.mkv',
+            'm.mkv': 'movies/m.2001/m.2001.mkv',
+        }
+        t.library._attributes = {'e.mkv': sentinel.e, 'm.mkv': sentinel.m}
+        t.crc32.results = {'m.mkv': 'ok'}
+
+        ret = t.library._info_files
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m.2001/INFO.yaml': 'text',
+                'shows/x/INFO.yaml': 'text',
+            },
+        )
+        t.assertEqual(
+            info_file_class.mock_calls,
+            [
+                call(
+                    [
+                        library.InfoItem(
+                            'm.2001.mkv', None, sentinel.m, '0000ABCD', True
+                        )
+                    ],
+                    show='x',
+                    verified_on='2001-02-03',
+                ),
+                call(
+                    [
+                        library.InfoItem(
+                            'x.s01e02.mkv', (1, 2), sentinel.e, '', False
+                        )
+                    ],
+                    show='',
+                    verified_on='2001-02-03',
+                ),
+            ],
+        )
+
+        with t.subTest('keeps both files of a shared target in order'):
+            info_file_class.reset_mock()
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {
+                'a.mkv': placement('movie', crc32=''),
+                'b.mkv': placement('movie', crc32=''),
+            }
+            t.library._rules = {
+                'a.mkv': rule(movie='m.2001'),
+                'b.mkv': rule(movie='m.2001'),
+            }
+            t.library._targets = {
+                'a.mkv': 'movies/m.2001/m.2001.mkv',
+                'b.mkv': 'movies/m.2001/m.2001.mkv',
+            }
+            t.library._attributes = {
+                'a.mkv': {'video': 'B'},
+                'b.mkv': {'video': 'A'},
+            }
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': 'text'})
+            items = info_file_class.call_args.args[0]
+            t.assertEqual(
+                [item.attributes for item in items],
+                [{'video': 'B'}, {'video': 'A'}],
+            )
+
+    def test__attributes(t) -> None:
+        facts = {
+            'source': 'WEB',
+            'edition': '',
+            'group': 'GRP',
+            'claims': {},
+        }
+        t.library._placements = {
+            'a.mkv': placement('episode', facts=facts),
+            'b.mkv': placement('movie', facts=facts),
+        }
+        t.library._damage_of = {'b.mkv': 'truncated'}
+        stream = Mock(
+            spec=[
+                'container', 'resolution', 'video', 'hdr', 'audio',
+                'languages',
+            ],
+            container='MKV',
+            resolution='1080p',
+            video='AVC',
+            hdr='',
+            audio='AAC 2.0',
+            languages='en',
+        )  # fmt: skip
+        t.streams.row.side_effect = {'a.mkv': stream, 'b.mkv': None}.get
+
+        ret = t.library._attributes
+
+        t.assertEqual(
+            ret,
+            {
+                'a.mkv': {
+                    'resolution': '1080p',
+                    'source': 'WEB',
+                    'video': 'AVC',
+                    'hdr': '',
+                    'audio': 'AAC 2.0',
+                    'languages': 'en',
+                    'edition': '',
+                    'group': 'GRP',
+                    'damaged': '',
+                },
+                'b.mkv': {
+                    'resolution': '',
+                    'source': 'WEB',
+                    'video': '',
+                    'hdr': '',
+                    'audio': '',
+                    'languages': '',
+                    'edition': '',
+                    'group': 'GRP',
+                    'damaged': 'truncated',
+                },
+            },
+        )
+
+    def test__damage_of(t) -> None:
+        t.damage.reasons = {
+            'a.mkv': 'truncated',
+            'b.mkv': 'suspect',
+            'c.mkv': 'suspect',
+        }
+        t.crc32.results = {'a.mkv': 'ok', 'b.mkv': 'ok'}
+
+        ret = t.library._damage_of
+
+        t.assertEqual(ret, {'a.mkv': 'truncated', 'c.mkv': 'suspect'})
+
+    def test__readmes(t) -> None:
+        t.library._placements = {
+            'S1/Read Me.txt': placement('readme'),
+            'S2/Read Me.txt': placement('readme'),
+            'F/info.md': placement('readme'),
+        }
+        t.library._rules = {
+            'S1/Read Me.txt': rule(show='x', readme=True),
+            'S2/Read Me.txt': rule(show='x', readme=True),
+            'F/info.md': rule(movie='m.2001', readme=True),
+        }
+        t.read_text.side_effect = {
+            'S1/Read Me.txt': '﻿Line one  \r\nLine two\r\n\r\n',
+            'S2/Read Me.txt': 'Other\r\n',
+            'F/info.md': 'Plain text',
+        }.get
+
+        ret = t.library._readmes
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m.2001/README.md': 'Plain text\n',
+                'shows/x/README.md': (
+                    '# S1\n\nLine one\nLine two\n\n# S2\n\nOther\n'
+                ),
+            },
+        )
+
+    def test__readme(t) -> None:
+        t.read_text.side_effect = {'a.txt': 'One', 'b.txt': 'Two'}.get
+        ret = t.library._readme(['a.txt', 'b.txt'])
+        t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
+
+    def test__nomedia(t) -> None:
+        t.library._placements = {
+            'a.mkv': placement('extra'),
+            'b.mkv': placement('extra'),
+            'c.mkv': placement('episode'),
+        }
+        t.library._targets = {
+            'a.mkv': 'shows/x/extras/x.clip.mkv',
+            'b.mkv': 'shows/x/extras/x.trailer.mkv',
+            'c.mkv': 'shows/y/y.s01e01.mkv',
+        }
+
+        ret = t.library._nomedia
+
+        t.assertEqual(ret, {'shows/x/extras/.nomedia': ''})
+
+
+class MatchingVideoTests(TestCase):
+    """Unit tests for media_library.library._matching_video."""
+
+    def test__matching_video(t) -> None:
+        videos = ['F/Show.S01E1.mkv', 'F/Show.S01E10.mkv', 'F/Other.mkv']
+        for stem, key, in_subs, expected in (
+            ('Show.S01E10.en', '', False, 'F/Show.S01E10.mkv'),
+            ('Show.S01E10', '', False, 'F/Show.S01E10.mkv'),
+            ('Show.S01E100.en', '', False, ''),
+            ('2_English', 'Other', True, 'F/Other.mkv'),
+            ('2_English', 'Show.S01E10.x265-G', True, 'F/Show.S01E10.mkv'),
+            ('2_English', 'English', True, ''),
+            ('2_English', '', True, ''),
+        ):
+            with t.subTest(f'{stem} {key}'):
+                ret = library._matching_video(videos, stem, key, in_subs)
+                t.assertEqual(ret, expected)
+
+        with t.subTest('takes the only video of a Subs folder'):
+            ret = library._matching_video(['F/Film.mkv'], '2_Eng', '', True)
+            t.assertEqual(ret, 'F/Film.mkv')
