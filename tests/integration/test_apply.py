@@ -198,26 +198,76 @@ class DriveRunTests(TestCase):
             )
 
     def test_failures_old_folder(t) -> None:
-        rows = [
-            Row('move', 'Old/a.mkv', 'old/x/a.mkv', ''),
+        other_case = [Row('move', 'Old/a.mkv', 'old/x/a.mkv', '')]
+        removed = [
             Row('move', 'Old/a.srt', 'Old/x/a.srt', ''),
             Row('rmdir', 'Old', '', ''),
         ]
-        problems = [
-            'new folder meets an old folder when case is ignored: old',
-            'new folder meets an old folder when case is ignored: Old',
-        ]
+        rows = [*other_case, *removed]
+        other_case_problem = (
+            'new folder meets an old folder when case is ignored: old'
+        )
+        removed_problem = (
+            'new folder meets an old folder when case is ignored: Old'
+        )
 
         with t.subTest('preflight reports each such folder once'):
             ret = t.make(rows).failures
-            t.assertEqual(ret, problems)
+            t.assertEqual(ret, [other_case_problem, removed_problem])
 
         with t.subTest('apply does not use such a folder'):
             before = snapshot(t.base)
             with t.assertRaises(RunStopped) as caught:
                 list(t.make(rows).apply(real=True))
-            t.assertEqual(str(caught.exception), problems[0])
+            t.assertEqual(str(caught.exception), other_case_problem)
             t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('preflight refuses a folder in another case'):
+            ret = t.make(other_case).failures
+            t.assertEqual(ret, [other_case_problem])
+
+        with t.subTest('preflight refuses a folder that the plan removes'):
+            ret = t.make(removed).failures
+            t.assertEqual(ret, [removed_problem])
+
+    def test_failures_kept_folder(t) -> None:
+        show = t.root / 'shows/x'
+        show.mkdir(parents=True)
+        (show / 'x.s01e01.mkv').write_bytes(b'aaaa')
+        (show / 'x.s01e01.en.srt').write_bytes(b'ss')
+        (show / 'INFO.yaml').write_text('files:\n')
+        t.sizes = {'shows/x/x.s01e01.en.srt': 2, 'shows/x/x.s01e01.mkv': 4}
+        rows = [
+            Row('move', 'shows/x/x.s01e01.en.srt',
+                'shows/x/s01/x.s01e01.en.srt', ''),
+            Row('move', 'shows/x/x.s01e01.mkv', 'shows/x/s01/x.s01e01.mkv',
+                ''),
+        ]  # fmt: skip
+
+        with t.subTest('preflight accepts a new subfolder of a kept folder'):
+            ret = t.make(rows).failures
+            t.assertEqual(ret, [])
+
+        with t.subTest('apply moves the files into the new subfolder'):
+            ret = list(t.make(rows).apply(real=True))
+
+            t.assertEqual(
+                ret,
+                [
+                    'move: shows/x/x.s01e01.en.srt -> '
+                    'shows/x/s01/x.s01e01.en.srt',
+                    'move: shows/x/x.s01e01.mkv -> shows/x/s01/x.s01e01.mkv',
+                ],
+            )
+            t.assertEqual(
+                tree(show),
+                [
+                    'INFO.yaml',
+                    's01/',
+                    's01/x.s01e01.en.srt',
+                    's01/x.s01e01.mkv',
+                ],
+            )
 
     def test_failures_folder_is_file(t) -> None:
         (t.root / 'shows').mkdir()
