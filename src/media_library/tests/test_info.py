@@ -11,6 +11,11 @@ def item(name: str, code: object, attributes: dict[str, str]) -> InfoItem:
     return InfoItem(name, code, attributes, '', False)
 
 
+def extra(name: str, attributes: dict[str, str]) -> InfoItem:
+    """Return an info item in the extras folder."""
+    return InfoItem(name, None, attributes, '', False, 'extras')
+
+
 class InfoFileTests(TestCase):
     """Unit tests for media_library.info.InfoFile."""
 
@@ -87,6 +92,24 @@ class InfoFileTests(TestCase):
                     ('x.clip.mkv', PLAIN),
                     ('x.trailer.mkv', PLAIN),
                 ],
+            ),
+            (
+                [
+                    extra('x.clip.mkv', PLAIN),
+                    extra('x.odd.mkv', OTHER),
+                    extra('x.trailer.mkv', PLAIN),
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                ],
+                [
+                    ('extras', PLAIN),
+                    ('x.odd.mkv', OTHER),
+                    ('s01e01-s01e02', PLAIN),
+                ],
+            ),
+            (
+                [extra('x.clip.mkv', PLAIN), extra('x.odd.mkv', OTHER)],
+                [('x.clip.mkv', PLAIN), ('x.odd.mkv', OTHER)],
             ),
             (
                 [

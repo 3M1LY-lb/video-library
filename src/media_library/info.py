@@ -19,6 +19,7 @@ class InfoItem(NamedTuple):
     attributes: dict[str, str]
     crc32: str
     verified: bool
+    folder: str = ''
 
 
 class InfoFile:

@@ -373,16 +373,21 @@ class LibraryTests(TestCase):
         t.library._placements = {
             'e.mkv': placement('episode', season=1, episode=2, crc32=''),
             'm.mkv': placement('movie', crc32='0000ABCD'),
+            'x.mkv': placement('extra', crc32=''),
         }
         t.library._rules = {
             'e.mkv': rule(show='x'),
             'm.mkv': rule(movie='m.2001', show='x'),
+            'x.mkv': rule(show='x', extra=True),
         }
         t.library._targets = {
             'e.mkv': 'shows/x/x.s01e02.mkv',
             'm.mkv': 'movies/m.2001/m.2001.mkv',
+            'x.mkv': 'shows/x/extras/x.clip.mkv',
         }
-        t.library._attributes = {'e.mkv': sentinel.e, 'm.mkv': sentinel.m}
+        t.library._attributes = {
+            'e.mkv': sentinel.e, 'm.mkv': sentinel.m, 'x.mkv': sentinel.x,
+        }  # fmt: skip
         t.crc32.results = {'m.mkv': 'ok'}
 
         ret = t.library._info_files
@@ -409,8 +414,12 @@ class LibraryTests(TestCase):
                 call(
                     [
                         library.InfoItem(
+                            'x.clip.mkv', None, sentinel.x, '', False,
+                            'extras',
+                        ),
+                        library.InfoItem(
                             'x.s01e02.mkv', (1, 2), sentinel.e, '', False
-                        )
+                        ),
                     ],
                     show='',
                     verified_on='2001-02-03',
