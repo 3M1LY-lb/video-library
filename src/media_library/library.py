@@ -262,7 +262,8 @@ class Library:
             ruling = _subtitle_ruling(target, language, paths)
             for index, path in enumerate(paths):
                 count = f'.{index + 1}' if index else ''
-                name = f'{stem}.{language}{count}.{extension}'
+                tag = f'.{language}' if language else ''
+                name = f'{stem}{tag}{count}.{extension}'
                 subtitles[path] = (name, ruling)
         return subtitles
 
@@ -272,7 +273,9 @@ class Library:
         groups: dict[tuple[str, str, str], list[str]] = {}
         for path in sorted(self._subtitle_videos):
             placement = self._placements[path]
-            language = placement.language or 'und'
+            rule = self._rules[path]
+            tagless = bool(rule and rule.tagless)
+            language = '' if tagless else placement.language or 'und'
             key = (self._subtitle_videos[path], language, placement.extension)
             groups.setdefault(key, []).append(path)
         return groups
