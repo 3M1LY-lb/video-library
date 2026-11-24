@@ -41,6 +41,7 @@ CATALOG = f"""
 [[rule]]
 match = '^Show\\.One\\.'
 show = 'show.one'
+regular_seasons = 1
 
 [[rule]]
 match = '^{FILM}/notes\\.txt$'
@@ -188,6 +189,20 @@ class PlanCommandTests(TestCase):
             (t.out / 'DISAGREEMENTS.txt').read_text(),
         )
         t.assertEqual((t.out / 'plan.tsv').stat().st_mode & 0o777, 0o664)
+
+    def test_plan_without_regular_seasons(t) -> None:
+        t.inputs['catalog'].write_text(
+            CATALOG.replace('regular_seasons = 1\n', '')
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stderr.splitlines()[-1],
+            'ValueError: show rule without regular_seasons: show.one',
+        )
+        t.assertFalse(t.out.exists())
 
     def test_plan_again(t) -> None:
         run(*t.plan_arguments)

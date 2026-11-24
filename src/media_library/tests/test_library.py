@@ -205,23 +205,36 @@ class LibraryTests(TestCase):
 
     @patch(f'{SRC}.Show', autospec=True)
     def test__shows(t, show_class: Mock) -> None:
-        episode = placement('episode')
-        extra = placement('extra')
-        t.library._placements = {
-            'a.mkv': episode,
-            'b.mkv': extra,
-            'c.mkv': placement('movie'),
-        }
-        t.library._rules = {
-            'a.mkv': rule(show='x'),
-            'b.mkv': rule(show='x'),
-            'c.mkv': rule(movie='m.2001', show='x'),
-        }
+        with t.subTest('groups the episodes and the extras of each show'):
+            episode = placement('episode')
+            extra = placement('extra')
+            t.library._placements = {
+                'a.mkv': episode,
+                'b.mkv': extra,
+                'c.mkv': placement('movie'),
+            }
+            t.library._rules = {
+                'a.mkv': rule(show='x', regular_seasons=1),
+                'b.mkv': rule(show='x', regular_seasons=1),
+                'c.mkv': rule(movie='m.2001', show='x'),
+            }
 
-        ret = t.library._shows
+            ret = t.library._shows
 
-        t.assertEqual(ret, {'x': show_class.return_value})
-        show_class.assert_called_once_with('x', [episode, extra])
+            t.assertEqual(ret, {'x': show_class.return_value})
+            show_class.assert_called_once_with('x', [episode, extra])
+
+        with t.subTest('raises ValueError for a rule without the number'):
+            t.library.__dict__.pop('_shows', None)
+            t.library._placements = {'b.mkv': placement('extra')}
+            t.library._rules = {'b.mkv': rule(show='x', extra=True)}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._shows
+
+            t.assertEqual(
+                str(caught.exception), 'show rule without regular_seasons: x'
+            )
 
     def test__targets(t) -> None:
         with t.subTest('places each kind of file'):

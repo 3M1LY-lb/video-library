@@ -180,6 +180,17 @@ class PlacementTests(TestCase):
         ret = t.placement.extension
         t.assertEqual(ret, 'mkv')
 
+    def test_regular_seasons(t) -> None:
+        with t.subTest('returns the number that the rule gives'):
+            t.placement._rule = rule(show='x', regular_seasons=7)
+            ret = t.placement.regular_seasons
+            t.assertEqual(ret, 7)
+
+        with t.subTest('returns None without a rule'):
+            t.placement._rule = None
+            ret = t.placement.regular_seasons
+            t.assertIsNone(ret)
+
 
 class ShowTests(TestCase):
     """Unit tests for media_library.placement.Show."""
@@ -192,6 +203,32 @@ class ShowTests(TestCase):
         ret = t.show._seasons
         t.assertEqual(ret, [1, 2])
 
+    def test__regular_seasons(t) -> None:
+        with t.subTest('returns the number that every rule gives'):
+            t.show._placements = [
+                Mock(spec=['regular_seasons'], regular_seasons=count)
+                for count in (7, 7)
+            ]
+
+            ret = t.show._regular_seasons
+
+            t.assertEqual(ret, 7)
+
+        with t.subTest('raises ValueError when rules give other numbers'):
+            t.show.__dict__.pop('_regular_seasons', None)
+            t.show._placements = [
+                Mock(spec=['regular_seasons'], regular_seasons=count)
+                for count in (7, 2)
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.show._regular_seasons
+
+            t.assertEqual(
+                str(caught.exception),
+                'show rules with different regular_seasons: show.one',
+            )
+
     def test__width(t) -> None:
         for episodes, expected in (([1, 99], 2), ([5, 120], 3), ([], 2)):
             with t.subTest(str(episodes)):
@@ -200,20 +237,22 @@ class ShowTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_path(t) -> None:
-        for kind, season, episode, title, name, seasons, expected in (
-            ('episode', 1, 5, 'some.title', '', [1, 2],
+        for kind, season, episode, title, name, regular, expected in (
+            ('episode', 1, 5, 'some.title', '', 2,
              'shows/show.one/s01/show.one.s01e05.some.title.mkv'),
-            ('episode', 13, 5, '', '', [13],
-             'shows/show.one/show.one.s13e05.mkv'),
-            ('episode', 0, 1, '', '', [1, 2],
+            ('episode', 1, 5, '', '', 1,
+             'shows/show.one/show.one.s01e05.mkv'),
+            ('episode', 13, 5, '', '', 13,
+             'shows/show.one/s13/show.one.s13e05.mkv'),
+            ('episode', 0, 1, '', '', 2,
              'shows/show.one/s00/show.one.s00e01.mkv'),
-            ('episode', 0, 1, 'pilot', '', [1],
+            ('episode', 0, 1, 'pilot', '', 1,
              'shows/show.one/show.one.s00e01.pilot.mkv'),
-            ('extra', None, None, '', 'clean.opening', [1],
+            ('extra', None, None, '', 'clean.opening', 2,
              'shows/show.one/extras/show.one.clean.opening.mkv'),
         ):  # fmt: skip
             with t.subTest(expected):
-                t.show._seasons_of = seasons
+                t.show._regular_seasons = regular
                 t.show._episodes_of = [episode or 1]
                 placement = Mock(
                     spec=[*PLACEMENT_FACTS, 'extension'],

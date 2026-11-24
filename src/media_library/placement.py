@@ -124,6 +124,11 @@ class Placement:
         return extension.lower() if dot else ''
 
     @property
+    def regular_seasons(self) -> int | None:
+        """The number of regular seasons of the show, or None."""
+        raise NotImplementedError
+
+    @property
     def _file_name(self) -> str:
         """The last part of the path."""
         return self._path.rsplit('/', 1)[-1]
@@ -219,6 +224,7 @@ class ShowFile(Protocol):
     title: str
     extra_name: str
     extension: str
+    regular_seasons: int | None
 
 
 class Show:
@@ -233,6 +239,17 @@ class Show:
         """The regular season numbers on the drive, in order."""
         regular = {season for season in self._seasons_of if season}
         return sorted(regular)
+
+    @cached_property
+    def _regular_seasons(self) -> int:
+        """The number of regular seasons that the rules of the show give.
+
+        Raises
+        ------
+        ValueError
+            Two rules give different numbers.
+        """
+        raise NotImplementedError
 
     @property
     def _width(self) -> int:

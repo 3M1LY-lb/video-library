@@ -16,6 +16,7 @@ EXPRESSION_KEYS = ('match', 'pattern')
 class Rule(NamedTuple):
     match: re.Pattern[str]
     show: str = ''
+    regular_seasons: int | None = None
     movie: str = ''
     other: str = ''
     action: str = ''
