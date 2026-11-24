@@ -1,5 +1,6 @@
 """The plan for a whole drive: where each file goes, and what is new."""
 
+import re
 from collections.abc import Callable
 from functools import cached_property
 from typing import NamedTuple
@@ -8,13 +9,71 @@ from media_library.catalog import Catalog, Rule, Ruling
 from media_library.health import Crc32Table, DamageRecord
 from media_library.info import InfoFile, InfoItem
 from media_library.listing import Listing
-from media_library.placement import Placement, Show
+from media_library.names import slug
+from media_library.placement import ARTWORK, Placement, Show
+from media_library.release_name import ReleaseName
 from media_library.streams import StreamTable
 
 __all__ = [
     'Disagreement', 'InfoFile', 'InfoItem', 'Library', 'Placement', 'Row',
     'Rule', 'Ruling', 'RulingEntry', 'Show',
 ]  # fmt: skip
+
+VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
+ACTIONS = {'delete': 'delete', 'remove': 'remove', 'readme': 'remove'}
+ATTRIBUTES = (
+    'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
+    'edition', 'group', 'damaged',
+)  # fmt: skip
+STREAM_ATTRIBUTES = frozenset(
+    ('resolution', 'video', 'hdr', 'audio', 'languages')
+)
+TRAILING_SPACE = re.compile(r'[ \t]+$', re.MULTILINE)
+AUTO_RULINGS = {
+    'subtitles': Ruling(
+        id='subtitles',
+        case=(
+            'These videos have more than one subtitle file in the same '
+            'language. Kodi lists each file, so each needs its own name.'
+        ),
+        options=(
+            'a: keep all files. The first keeps the plain language tag, '
+            'and the next ones add .2 and .3 after it.',
+            'b: keep the first file only, and move the others to '
+            '_removed.',
+            'c: open each file and name it by its role, such as forced '
+            'or sdh.',
+        ),
+        recommendation='a, because it keeps every file and names none '
+        'of them by a guess.',
+    ),
+    'subtitle-language': Ruling(
+        id='subtitle-language',
+        case=(
+            'These subtitle names state no language, and the catalog '
+            'gives none.'
+        ),
+        options=(
+            'a: tag them und (undetermined) for now.',
+            'b: open each file and tag its language.',
+        ),
+        recommendation='b, because Kodi shows und as an unknown language.',
+    ),
+    'stream-unreadable': Ruling(
+        id='stream-unreadable',
+        case=(
+            'mediainfo read no container from these videos, so they may '
+            'hold no readable stream.'
+        ),
+        options=(
+            'a: keep them under the planned names.',
+            'b: move them to _removed.',
+            'c: delete them.',
+        ),
+        recommendation='b, because a file without a readable stream '
+        'does not play.',
+    ),
+}
 
 
 class Row(NamedTuple):
@@ -61,27 +120,73 @@ class Library:
     @cached_property
     def rows(self) -> list[Row]:
         """The plan rows: files, then new files, then folders."""
-        raise NotImplementedError
+        return [*self._file_rows, *self._created_rows, *self._folder_rows]
 
     @cached_property
     def created(self) -> dict[str, str]:
         """The text of each new file, by its library path."""
-        raise NotImplementedError
+        return self._info_files | self._readmes | self._nomedia
 
     @cached_property
     def rulings(self) -> list[RulingEntry]:
         """Each open case with the old paths that it holds back."""
-        raise NotImplementedError
+        paths: dict[str, list[str]] = {}
+        for path, ruling in sorted(self._rulings_of.items()):
+            paths.setdefault(ruling, []).append(path)
+        catalog_ids = [key for key in self._catalog.rulings if key in paths]
+        other_ids = sorted(set(paths) - set(catalog_ids))
+        return [
+            RulingEntry(self._ruling(key), tuple(paths[key]))
+            for key in [*catalog_ids, *other_ids]
+        ]
 
     @cached_property
     def disagreements(self) -> list[Disagreement]:
         """Each claim of an old name that the stream data contradicts."""
-        raise NotImplementedError
+        found = []
+        for path in self._videos:
+            stream = self._streams.row(path)
+            if not stream or not stream.container:
+                continue
+            claims = self._placements[path].facts['claims']
+            found.extend(
+                Disagreement(path, self._targets[path], *difference)
+                for difference in stream.disagreements(claims)
+            )
+        return found
 
     @cached_property
     def overrides(self) -> list[tuple[str, str]]:
         """The suspect files of the damage record that pass the CRC32."""
-        raise NotImplementedError
+        return [
+            (path, self._targets[path])
+            for path in sorted(self._damage.reasons)
+                if self._overruled(path)
+        ]  # fmt: skip
+
+    @property
+    def _file_rows(self) -> list[Row]:
+        """The row of each listed file, in old path order."""
+        return [
+            Row(
+                ACTIONS.get(self._placements[path].kind, 'move'),
+                path,
+                self._targets[path],
+                self._rulings_of.get(path, ''),
+            )
+            for path in sorted(self._placements)
+        ]
+
+    @property
+    def _created_rows(self) -> list[Row]:
+        """The row of each new file, in new path order."""
+        return [Row('create', '', path, '') for path in sorted(self.created)]
+
+    @property
+    def _folder_rows(self) -> list[Row]:
+        """The rmdir row of each listed folder, inner folders first."""
+        folders = sorted(self._listing.folders, key=_deepest_first)
+        return [Row('rmdir', folder, '', '') for folder in folders]
 
     @cached_property
     def _placements(self) -> dict[str, Placement]:
@@ -90,65 +195,379 @@ class Library:
         Raises
         ------
         ValueError
-            The catalog leaves a file unplanned."""
-        raise NotImplementedError
+            The catalog leaves a file unplanned.
+        """
+        placements = {
+            listed.path: Placement(
+                listed.path, self._catalog.rule(listed.path)
+            )
+            for listed in self._listing.files
+        }
+        unplanned = [
+            path
+            for path, placement in placements.items()
+                if placement.kind == 'unplanned'
+        ]  # fmt: skip
+        if unplanned:
+            raise ValueError(f'unplanned files: {", ".join(unplanned)}')
+        return placements
 
     @cached_property
     def _rules(self) -> dict[str, Rule | None]:
         """The catalog rule of each listed file."""
-        raise NotImplementedError
+        return {path: self._catalog.rule(path) for path in self._placements}
 
     @cached_property
     def _shows(self) -> dict[str, Show]:
         """The layout of each show folder."""
-        raise NotImplementedError
+        members: dict[str, list[Placement]] = {}
+        for path, placement in self._placements.items():
+            rule = self._rules[path]
+            if rule and rule.show and placement.kind in ('episode', 'extra'):
+                members.setdefault(rule.show, []).append(placement)
+        return {
+            folder: Show(folder, files) for folder, files in members.items()
+        }
 
     @cached_property
     def _targets(self) -> dict[str, str]:
         """The new path of each listed file, empty for a deleted file."""
-        raise NotImplementedError
+        subtitles = {
+            path: target for path, (target, _) in self._subtitles.items()
+        }
+        return self._video_targets | subtitles
 
     @cached_property
     def _video_targets(self) -> dict[str, str]:
         """The new path of each file that is not a subtitle."""
-        raise NotImplementedError
+        return {
+            path: self._target(path, placement)
+            for path, placement in self._placements.items()
+                if placement.kind != 'subtitle'
+        }  # fmt: skip
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
-        raise NotImplementedError
+        subtitles = {}
+        for key, paths in self._subtitle_groups.items():
+            video, language, extension = key
+            target = self._video_targets[video]
+            stem = target.rsplit('.', 1)[0]
+            ruling = _subtitle_ruling(target, language, paths)
+            for index, path in enumerate(paths):
+                count = f'.{index + 1}' if index else ''
+                name = f'{stem}.{language}{count}.{extension}'
+                subtitles[path] = (name, ruling)
+        return subtitles
+
+    @property
+    def _subtitle_groups(self) -> dict[tuple[str, str, str], list[str]]:
+        """The subtitles of each video, language and extension."""
+        groups: dict[tuple[str, str, str], list[str]] = {}
+        for path in sorted(self._subtitle_videos):
+            placement = self._placements[path]
+            language = placement.language or 'und'
+            key = (self._subtitle_videos[path], language, placement.extension)
+            groups.setdefault(key, []).append(path)
+        return groups
 
     @cached_property
     def _subtitle_videos(self) -> dict[str, str]:
         """The video of each subtitle."""
-        raise NotImplementedError
+        return {
+            path: self._video_of(path)
+            for path, placement in self._placements.items()
+                if placement.kind == 'subtitle'
+        }  # fmt: skip
 
     @cached_property
     def _rulings_of(self) -> dict[str, str]:
         """The open case of each held-back file."""
-        raise NotImplementedError
+        rulings = {}
+        for path in self._videos:
+            rule = self._rules[path]
+            stream = self._streams.row(path)
+            if rule and rule.ruling:
+                rulings[path] = rule.ruling
+            elif stream is not None and not stream.container:
+                rulings[path] = 'stream-unreadable'
+        for path, placement in self._placements.items():
+            rule = self._rules[path]
+            if placement.kind in VIDEO_KINDS:
+                continue
+            if rule and rule.ruling:
+                rulings[path] = rule.ruling
+            elif placement.kind == 'subtitle':
+                video = self._subtitle_videos[path]
+                inherited = rulings.get(video) or self._subtitles[path][1]
+                if inherited:
+                    rulings[path] = inherited
+        return rulings
 
     @cached_property
     def _info_files(self) -> dict[str, str]:
         """The INFO.yaml text of each library folder."""
-        raise NotImplementedError
+        items: dict[str, list[tuple[str, InfoItem]]] = {}
+        shows: dict[str, str] = {}
+        for path in self._videos:
+            target = self._targets[path]
+            folder = _library_folder(target)
+            if not folder:
+                continue
+            rule = self._rules[path]
+            if rule and rule.movie:
+                shows[folder] = rule.show
+            items.setdefault(folder, []).append(
+                (target, self._info_item(path, target))
+            )
+        return {
+            f'{folder}/INFO.yaml': InfoFile(
+                [item for _, item in sorted(items[folder], key=_target_of)],
+                show=shows.get(folder, ''),
+                verified_on=self._verified_on,
+            ).text
+            for folder in sorted(items)
+        }
 
     @cached_property
     def _attributes(self) -> dict[str, dict[str, str]]:
         """The INFO.yaml attributes of each video."""
-        raise NotImplementedError
+        return {path: self._attributes_of(path) for path in self._videos}
 
     @cached_property
     def _damage_of(self) -> dict[str, str]:
         """The damage reason of each damaged file."""
-        raise NotImplementedError
+        return {
+            path: reason
+            for path, reason in self._damage.reasons.items()
+                if not self._overruled(path)
+        }  # fmt: skip
 
     @cached_property
     def _readmes(self) -> dict[str, str]:
         """The README.md text of each folder with release notes."""
-        raise NotImplementedError
+        sources: dict[str, list[str]] = {}
+        for path in sorted(self._placements):
+            rule = self._rules[path]
+            if self._placements[path].kind == 'readme' and rule:
+                sources.setdefault(_rule_folder(rule), []).append(path)
+        return {
+            f'{folder}/README.md': self._readme(paths)
+            for folder, paths in sorted(sources.items())
+        }
 
     @cached_property
     def _nomedia(self) -> dict[str, str]:
         """The empty .nomedia file of each extras folder."""
-        raise NotImplementedError
+        folders = {
+            self._targets[path].rsplit('/', 1)[0]
+            for path, placement in self._placements.items()
+                if placement.kind == 'extra'
+        }  # fmt: skip
+        return {f'{folder}/.nomedia': '' for folder in sorted(folders)}
+
+    @property
+    def _videos(self) -> list[str]:
+        """The old paths of the video files, in order."""
+        return sorted(
+            path
+            for path, placement in self._placements.items()
+                if placement.kind in VIDEO_KINDS
+        )  # fmt: skip
+
+    def _overruled(self, path: str) -> bool:
+        """Return whether the CRC32 test clears a suspect file."""
+        suspect = self._damage.reasons.get(path) == 'suspect'
+        return suspect and self._crc32.results.get(path) == 'ok'
+
+    def _target(self, path: str, placement: Placement) -> str:
+        """Return the new path of one file that is not a subtitle."""
+        rule = self._rules[path]
+        kind = placement.kind
+        if kind == 'delete':
+            return ''
+        if kind in ('remove', 'readme'):
+            return f'_removed/{path}'
+        if kind == 'episode' and None in (placement.season, placement.episode):
+            raise ValueError(f'episode without a number: {path}')
+        if kind in ('episode', 'extra'):
+            return self._shows[rule.show].path(placement)
+        if kind == 'movie':
+            return f'movies/{rule.movie}/{rule.movie}.{placement.extension}'
+        if kind == 'artwork':
+            return _artwork_target(path, rule.movie, placement.extension)
+        return _other_target(path, rule, placement.extension)
+
+    def _info_item(self, path: str, target: str) -> InfoItem:
+        """Return the INFO.yaml item of one video."""
+        placement = self._placements[path]
+        code = None
+        if placement.kind == 'episode':
+            code = (placement.season, placement.episode)
+        return InfoItem(
+            target.rsplit('/', 1)[-1],
+            code,
+            self._attributes[path],
+            placement.crc32,
+            self._crc32.results.get(path) == 'ok',
+        )
+
+    def _attributes_of(self, path: str) -> dict[str, str]:
+        """Return the INFO.yaml attributes of one video."""
+        facts = self._placements[path].facts
+        stream = self._streams.row(path)
+        readable = stream is not None and bool(stream.container)
+        values = {}
+        for name in ATTRIBUTES:
+            if name == 'damaged':
+                values[name] = self._damage_of.get(path, '')
+            elif name in STREAM_ATTRIBUTES:
+                values[name] = getattr(stream, name) if readable else ''
+            else:
+                values[name] = str(facts[name])
+        return values
+
+    def _readme(self, paths: list[str]) -> str:
+        """Return one README.md text from the release notes at `paths`."""
+        texts = [_clean_text(self._read_text(path)) for path in paths]
+        if len(paths) > 1:
+            texts = [
+                f'# {_source_name(path)}\n\n{text}'
+                for path, text in zip(paths, texts)
+            ]
+        return '\n'.join(texts)
+
+    def _video_of(self, path: str) -> str:
+        """Return the video that a subtitle belongs to.
+
+        Raises
+        ------
+        ValueError
+            No video matches the subtitle.
+        """
+        parts = path.split('/')
+        folders = [part.lower() for part in parts[:-1]]
+        stem = parts[-1].rsplit('.', 1)[0]
+        key = ''
+        if 'subs' in folders:
+            index = len(folders) - 1 - folders[::-1].index('subs')
+            base = '/'.join(parts[:index])
+            key = parts[index + 1] if index + 2 < len(parts) else ''
+        else:
+            base = '/'.join(parts[:-1])
+        videos = [
+            video
+            for video in self._videos
+                if video.rpartition('/')[0] == base
+        ]  # fmt: skip
+        found = _matching_video(videos, stem, key, 'subs' in folders)
+        if not found:
+            raise ValueError(f'subtitle without a video: {path}')
+        return found
+
+    def _ruling(self, key: str) -> Ruling:
+        """Return the ruling of one id, from the catalog or the tool."""
+        if key in self._catalog.rulings:
+            return self._catalog.rulings[key]
+        base = 'subtitles' if key.startswith('subtitles-') else key
+        return AUTO_RULINGS[base]._replace(id=key)
+
+
+def _target_of(pair: tuple[str, InfoItem]) -> str:
+    """Return the sort key of an INFO.yaml item: its new path alone."""
+    return pair[0]
+
+
+def _deepest_first(folder: str) -> tuple[int, str]:
+    """Return the sort key that puts inner folders first."""
+    return -folder.count('/'), folder
+
+
+def _library_folder(target: str) -> str:
+    """Return the show or movie folder of a library path, or ''."""
+    parts = target.split('/')
+    if parts[0] in ('shows', 'movies'):
+        return '/'.join(parts[:2])
+    return ''
+
+
+def _rule_folder(rule: Rule) -> str:
+    """Return the library folder that a rule targets."""
+    if rule.movie:
+        return f'movies/{rule.movie}'
+    if rule.show:
+        return f'shows/{rule.show}'
+    return rule.other
+
+
+def _subtitle_ruling(target: str, language: str, paths: list[str]) -> str:
+    """Return the automatic case of a subtitle, or ''."""
+    if language == 'und':
+        return 'subtitle-language'
+    if len(paths) > 1:
+        folder = _library_folder(target) or target.rpartition('/')[0]
+        return f'subtitles-{folder.rsplit("/", 1)[-1]}'
+    return ''
+
+
+def _artwork_target(path: str, movie: str, extension: str) -> str:
+    """Return the new path of one artwork file of a movie."""
+    name = path.rsplit('/', 1)[-1]
+    if '/.actors/' in f'/{path}':
+        return f'movies/{movie}/.actors/{name}'
+    kind = ARTWORK.search(name.rsplit('.', 1)[0]).group(1)
+    return f'movies/{movie}/{movie}-{kind}.{extension}'
+
+
+def _other_target(path: str, rule: Rule, extension: str) -> str:
+    """Return the new path of a file outside the Kodi libraries."""
+    remainder = path[rule.match.search(path).end() :]
+    *folders, name = remainder.split('/')
+    stem = slug(name.rsplit('.', 1)[0])
+    return '/'.join([rule.other, *map(slug, folders), f'{stem}.{extension}'])
+
+
+def _matching_video(
+    videos: list[str], stem: str, key: str, in_subs: bool
+) -> str:
+    """Return the video whose name matches a subtitle, or ''."""
+    stems = {
+        video.rsplit('/', 1)[-1].rsplit('.', 1)[0]: video for video in videos
+    }
+    if key in stems:
+        return stems[key]
+    if key:
+        return _same_episode(stems, ReleaseName(key))
+    if in_subs and len(videos) == 1:
+        return videos[0]
+    prefixes = [
+        name
+        for name in stems
+            if stem == name or stem.startswith(f'{name}.')
+    ]  # fmt: skip
+    return stems[max(prefixes, key=len)] if prefixes else ''
+
+
+def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:
+    """Return the video of the episode that `wanted` names, or ''."""
+    if wanted.episode is None:
+        return ''
+    for name, video in stems.items():
+        found = ReleaseName(name)
+        same = found.season, found.episode
+        if same == (wanted.season, wanted.episode):
+            return video
+    return ''
+
+
+def _source_name(path: str) -> str:
+    """Return the folder name of a release note, or its own name at root."""
+    parts = path.split('/')
+    return parts[-2] if len(parts) > 1 else parts[-1]
+
+
+def _clean_text(text: str) -> str:
+    """Return release notes with plain line ends and no trailing space."""
+    plain = text.lstrip('﻿').replace('\r\n', '\n').replace('\r', '\n')
+    return TRAILING_SPACE.sub('', plain).strip('\n') + '\n'
