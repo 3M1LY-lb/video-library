@@ -1,0 +1,149 @@
+from unittest import TestCase
+
+from media_library.info import InfoFile, InfoItem, scalar
+
+PLAIN = {'resolution': '1080p', 'group': 'GRP'}
+OTHER = {'resolution': '720p', 'group': 'GRP'}
+
+
+def item(name: str, code: object, attributes: dict[str, str]) -> InfoItem:
+    """Return an info item without a CRC32 value."""
+    return InfoItem(name, code, attributes, '', False)
+
+
+class InfoFileTests(TestCase):
+    """Unit tests for media_library.info.InfoFile."""
+
+    def setUp(t) -> None:
+        t.info_file = InfoFile([], show='', verified_on='2001-02-03')
+
+    def test_text(t) -> None:
+        with t.subTest('writes the files, the CRC32 map and the test date'):
+            t.info_file._entries = [('s01-s02', PLAIN)]
+            t.info_file._crc32 = {'x.s01e01.mkv': '0000ABCD'}
+            t.info_file._verified = True
+            ret = t.info_file.text
+            t.assertEqual(
+                ret,
+                'files:\n'
+                '  s01-s02:\n'
+                '    resolution: 1080p\n'
+                '    group: GRP\n'
+                'crc32:\n'
+                "  x.s01e01.mkv: '0000ABCD'\n"
+                'crc32_verified: 2001-02-03\n',
+            )
+
+        with t.subTest('names the show and leaves out an empty CRC32 map'):
+            t.info_file._show = 'show.one'
+            t.info_file._entries = [('film.2001.mkv', {'audio': 'AAC 2.0'})]
+            t.info_file._crc32 = {}
+            t.info_file._verified = False
+            ret = t.info_file.text
+            t.assertEqual(
+                ret,
+                'show: show.one\n'
+                'files:\n'
+                '  film.2001.mkv:\n'
+                '    audio: AAC 2.0\n',
+            )
+
+        with t.subTest('leaves out the test date when a value failed'):
+            t.info_file._show = ''
+            t.info_file._entries = []
+            t.info_file._crc32 = {'x.mkv': '12345678'}
+            t.info_file._verified = False
+            ret = t.info_file.text
+            t.assertEqual(ret, "files:\ncrc32:\n  x.mkv: '12345678'\n")
+
+    def test__entries(t) -> None:
+        for items, expected in (
+            (
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.s02e01.mkv', (2, 1), PLAIN),
+                    item('x.s02e02.mkv', (2, 2), PLAIN),
+                ],
+                [('s01-s02', PLAIN)],
+            ),
+            (
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.s01e03.mkv', (1, 3), OTHER),
+                ],
+                [('s01e01-s01e02', PLAIN), ('x.s01e03.mkv', OTHER)],
+            ),
+            (
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.clip.mkv', None, PLAIN),
+                    item('x.trailer.mkv', None, PLAIN),
+                ],
+                [
+                    ('s01e01-s01e02', PLAIN),
+                    ('x.clip.mkv', PLAIN),
+                    ('x.trailer.mkv', PLAIN),
+                ],
+            ),
+            (
+                [
+                    item('x.s01e099.mkv', (1, 99), PLAIN),
+                    item('x.s01e100.mkv', (1, 100), PLAIN),
+                    item('x.s02e001.mkv', (2, 1), OTHER),
+                ],
+                [('s01e099-s01e100', PLAIN), ('x.s02e001.mkv', OTHER)],
+            ),
+        ):
+            with t.subTest(expected[0][0]):
+                t.info_file._items = items
+                t.info_file.__dict__.pop('_entries', None)
+                ret = t.info_file._entries
+                t.assertEqual(ret, expected)
+
+    def test__crc32(t) -> None:
+        t.info_file._items = [
+            InfoItem('x.s01e01.mkv', (1, 1), PLAIN, '0000ABCD', True),
+            item('x.s01e02.mkv', (1, 2), PLAIN),
+        ]
+
+        ret = t.info_file._crc32
+
+        t.assertEqual(ret, {'x.s01e01.mkv': '0000ABCD'})
+
+    def test__verified(t) -> None:
+        for verified, expected in (
+            ([True, True], True),
+            ([True, False], False),
+            ([], False),
+        ):
+            with t.subTest(str(verified)):
+                t.info_file._items = [
+                    InfoItem(f'x.{index}.mkv', None, {}, '0000ABCD', flag)
+                    for index, flag in enumerate(verified)
+                ]
+                t.info_file.__dict__.pop('_crc32', None)
+                t.info_file.__dict__.pop('_verified', None)
+                ret = t.info_file._verified
+                t.assertEqual(ret, expected)
+
+
+class ScalarTests(TestCase):
+    """Unit tests for media_library.info.scalar."""
+
+    def test_scalar(t) -> None:
+        for value, expected in (
+            ('1080p', '1080p'),
+            ('Dolby Vision, HDR10', 'Dolby Vision, HDR10'),
+            ('show.s01e01.mkv', 'show.s01e01.mkv'),
+            ('12345678', "'12345678'"),
+            ('1E441000', "'1E441000'"),
+            ('yes', "'yes'"),
+            ("it's: odd", "'it''s: odd'"),
+            ('#hash', "'#hash'"),
+        ):
+            with t.subTest(value):
+                ret = scalar(value)
+                t.assertEqual(ret, expected)
