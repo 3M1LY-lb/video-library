@@ -120,4 +120,12 @@ def drive_run(
     DriveRun
         The run, which has taken no step yet.
     """
-    raise NotImplementedError
+    files = Listing(listing.read_text(encoding='utf-8')).files
+    return DriveRun(
+        root,
+        rows_of(plan.read_text(encoding='utf-8')),
+        {listed.path: listed.size for listed in files},
+        plan.parent / 'preview',
+        journal,
+        scope=scope,
+    )

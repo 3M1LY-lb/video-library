@@ -51,7 +51,13 @@ def rows_of(table: str) -> list[Row]:
     ValueError
         A line does not hold exactly four fields.
     """
-    raise NotImplementedError
+    rows = []
+    for number, line in enumerate(table.splitlines(), start=1):
+        fields = line.split('\t')
+        if len(fields) != len(Row._fields):
+            raise ValueError(f'bad plan line {number}')
+        rows.append(Row(*fields))
+    return rows
 
 
 def plan_text(rows: list[Row]) -> str:
