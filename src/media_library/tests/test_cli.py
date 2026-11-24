@@ -1,8 +1,10 @@
+from collections.abc import Iterator
 from io import StringIO
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
+from media_library.apply import RunStopped
 from media_library.cli import main
 
 SRC = 'media_library.cli'
@@ -19,9 +21,16 @@ PLAN_ARGUMENTS = [
 ]  # fmt: skip
 
 
+def stopping(lines: list[str], stop: Exception) -> Iterator[str]:
+    """Yield `lines`, then raise `stop`."""
+    yield from lines
+    raise stop
+
+
 class MainTests(TestCase):
     """Unit tests for media_library.cli.main."""
 
+    @patch(f'{SRC}.drive_run', autospec=True)
     @patch(f'{SRC}.Path.read_text', autospec=True)
     @patch('sys.stdout', new_callable=StringIO)
     @patch(f'{SRC}.check_plan', autospec=True)
@@ -32,6 +41,7 @@ class MainTests(TestCase):
         check_plan: Mock,
         stdout: StringIO,
         read_text: Mock,
+        drive_run: Mock,
     ) -> None:
         with t.subTest('plan writes the plan and counts its rows'):
             write_plan.return_value.rows = [
@@ -88,3 +98,123 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 0)
             t.assertEqual(stdout.getvalue(), 'check passed: 2 rows\n')
+
+        drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
+                 '--journal', 'j.tsv']  # fmt: skip
+        run = drive_run.return_value
+        for arguments, setup, expected_code, expected_text in (
+            (['preflight', *drive, '--scope', 's'],
+             {'failures': [], 'step_count': 4}, 0,
+             'preflight passed: 4 steps\n'),
+            (['preflight', *drive], {'failures': ['bad']}, 1,
+             'bad\npreflight failed: 1 problems\n'),
+            (['apply', *drive], {'apply': ['move: a -> b']}, 0,
+             'move: a -> b\ndry run: 1 steps, nothing changed\n'),
+            (['apply', *drive, '--real'], {'failures': ['bad']}, 1,
+             'bad\nrun not started: 1 problems\n'),
+            (['apply', *drive, '--real'],
+             {'failures': [], 'apply': ['move: a -> b', 'not empty: c'],
+              'verify_problems': [], 'done_count': 1}, 0,
+             ('move: a -> b\nnot empty: c\nrun done: 2 steps\n'
+              'verify passed: 1 rows\n')),
+            (['apply', *drive, '--real'],
+             {'failures': [],
+              'apply': stopping(['move: a -> b'], RunStopped('exists: c')),
+              'verify_problems': [], 'done_count': 1}, 1,
+             ('move: a -> b\nrun stopped: exists: c\n'
+              'verify passed: 1 rows\n')),
+            (['apply', *drive, '--real'],
+             {'failures': [],
+              'apply': stopping(['move: a -> b'], OSError(13, 'no', 'c')),
+              'verify_problems': ['gone'], 'done_count': 1}, 1,
+             ("move: a -> b\nrun stopped: [Errno 13] no: 'c'\n"
+              'gone\nverify failed: 1 problems\n')),
+            (['undo', *drive, '--real'],
+             {'undo': stopping(['move back: b -> a'], RunStopped('x'))},
+             1, 'move back: b -> a\nrun stopped: x\n'),
+            (['verify', *drive], {'verify_problems': ['gone']}, 1,
+             'gone\nverify failed: 1 problems\n'),
+            (['verify', *drive],
+             {'verify_problems': [], 'done_count': 3}, 0,
+             'verify passed: 3 rows\n'),
+            (['undo', *drive], {'undo': ['move back: b -> a']}, 0,
+             'move back: b -> a\ndry run: 1 steps, nothing changed\n'),
+            (['delete', *drive],
+             {'deletions': ['delete: x (3 bytes)'], 'delete_failures': []}, 0,
+             ('delete: x (3 bytes)\ndelete has no undo.\n'
+              'dry run: 1 files, nothing changed\n')),
+            (['delete', *drive, '--real'],
+             {'deletions': ['fails: gone: y'], 'delete_failures': ['gone: y']},
+             1, 'fails: gone: y\ndelete not started: 1 problems\n'),
+            (['delete', *drive, '--real'],
+             {'deletions': ['delete: x (3 bytes)'], 'delete_failures': [],
+              'delete': ['deleted: x']}, 0,
+             ('delete: x (3 bytes)\ndelete has no undo.\ndeleted: x\n'
+              'delete done: 1 files\n')),
+            (['delete', *drive, '--real'],
+             {'deletions': ['delete: x (3 bytes)'], 'delete_failures': [],
+              'delete': stopping(['deleted: x'], OSError(13, 'no', 'y'))}, 1,
+             ('delete: x (3 bytes)\ndelete has no undo.\ndeleted: x\n'
+              "run stopped: [Errno 13] no: 'y'\n")),
+        ):  # fmt: skip
+            with t.subTest(' '.join(arguments[:1] + arguments[-1:])):
+                stdout.truncate(0)
+                stdout.seek(0)
+                drive_run.reset_mock()
+                for name, value in setup.items():
+                    if name in ('apply', 'undo', 'delete'):
+                        getattr(run, name).return_value = value
+                    else:
+                        setattr(run, name, value)
+
+                ret = main(arguments)
+
+                t.assertEqual(ret, expected_code)
+                t.assertEqual(stdout.getvalue(), expected_text)
+                t.assertEqual(drive_run.call_args.args[:4], (
+                    Path('l.tsv'), Path('p.tsv'), Path('r'), Path('j.tsv'),
+                ))  # fmt: skip
+
+        with t.subTest('apply runs the plan check before the preflight'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            drive_run.reset_mock()
+            check_plan.reset_mock()
+            check_plan.return_value = ['bad row: x']
+
+            ret = main(['apply', *drive, '--real'])
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                stdout.getvalue(), 'bad row: x\ncheck failed: 1 problems\n'
+            )
+            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            drive_run.assert_not_called()
+
+        with t.subTest('delete runs the plan check first'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            drive_run.reset_mock()
+            check_plan.reset_mock()
+            check_plan.return_value = ['bad row: x']
+
+            ret = main(['delete', *drive, '--real'])
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                stdout.getvalue(), 'bad row: x\ncheck failed: 1 problems\n'
+            )
+            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            drive_run.assert_not_called()
+
+        with t.subTest('a file that cannot be read stops the command'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            drive_run.side_effect = FileNotFoundError(2, 'none', 'l.tsv')
+
+            ret = main(['verify', *drive])
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                stdout.getvalue(), "run stopped: [Errno 2] none: 'l.tsv'\n"
+            )

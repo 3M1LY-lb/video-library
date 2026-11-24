@@ -4,7 +4,7 @@ from argparse import ArgumentParser, Namespace
 from collections import Counter
 from pathlib import Path
 
-from media_library.lib import check_plan, write_plan
+from media_library.lib import check_plan, drive_run, write_plan
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
 

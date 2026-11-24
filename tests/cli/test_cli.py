@@ -233,3 +233,157 @@ class PlanCommandTests(TestCase):
                 'folder Empty Folder is removed before a row inside it\n'
                 'check failed: 4 problems\n',
             )
+
+
+class ApplyCommandTests(TestCase):
+    """CLI tests for the media-library preflight, apply, verify and undo
+    commands."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        base = Path(folder.name)
+        t.inputs = write_drive(base)
+        t.out = base / 'plan'
+        run(
+            'plan',
+            '--listing', str(t.inputs['listing']),
+            '--streams', str(t.inputs['streams']),
+            '--damage', str(t.inputs['damage']),
+            '--crc32', str(t.inputs['crc32']),
+            '--texts', str(t.inputs['texts']),
+            '--catalog', str(t.inputs['catalog']),
+            '--verified-on', '2001-02-03',
+            '--out', str(t.out),
+        )  # fmt: skip
+        t.root = base / 'drive'
+        for kind, path in LISTING:
+            target = t.root / path
+            if kind == 'd':
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.write_bytes(b'0123456789')
+        t.common = (
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+            '--root', str(t.root),
+            '--journal', str(base / 'journal.tsv'),
+        )  # fmt: skip
+        t.scope = ('--scope', 'shows/show.one')
+
+    def test_apply(t) -> None:
+        with t.subTest('preflight fails a full run with open rulings'):
+            ret = run('preflight', *t.common)
+            t.assertEqual(ret.returncode, 1)
+            t.assertIn(f'row has an open ruling: {FILM}/notes.txt', ret.stdout)
+
+        with t.subTest('preflight passes the pilot folder'):
+            ret = run('preflight', *t.common, *t.scope)
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(ret.stdout, 'preflight passed: 4 steps\n')
+
+        with t.subTest('a dry run changes nothing'):
+            ret = run('apply', *t.common, *t.scope)
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertTrue(
+                ret.stdout.endswith('dry run: 4 steps, nothing changed\n')
+            )
+            t.assertFalse((t.root / 'shows').exists())
+
+        with t.subTest('a real run moves the pilot folder and verifies it'):
+            ret = run('apply', *t.common, *t.scope, '--real')
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertTrue(
+                ret.stdout.endswith(
+                    'run done: 4 steps\nverify passed: 4 rows\n'
+                )
+            )
+            t.assertTrue(
+                (t.root / 'shows/show.one/show.one.s01e02.mkv').exists()
+            )
+
+        with t.subTest('undo moves the files back'):
+            ret = run('undo', *t.common, '--real')
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertTrue(
+                (
+                    t.root
+                    / f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+                ).exists()
+            )
+
+    def test_apply_stop(t) -> None:
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        preview.chmod(0)
+        t.addCleanup(preview.chmod, 0o644)
+        show = 'shows/show.one/show.one'
+
+        ret = run('apply', *t.common, *t.scope, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout.splitlines(),
+            [
+                (
+                    f'move: {SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
+                    f'.x264-GRP.en.srt -> {show}.s01e01.first.words.en.srt'
+                ),
+                (
+                    f'move: {SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
+                    f'.x264-GRP.mkv -> {show}.s01e01.first.words.mkv'
+                ),
+                (
+                    f'move: {SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+                    f' -> {show}.s01e02.mkv'
+                ),
+                f"run stopped: [Errno 13] Permission denied: '{preview}'",
+                'verify passed: 3 rows',
+            ],
+        )
+
+    def test_apply_preflight_failed(t) -> None:
+        before = sorted(t.root.rglob('*'))
+
+        ret = run('apply', *t.common, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(f'row has an open ruling: {FILM}/notes.txt', ret.stdout)
+        t.assertRegex(ret.stdout, r'run not started: \d+ problems\n$')
+        t.assertEqual(sorted(t.root.rglob('*')), before)
+        t.assertFalse(Path(t.common[-1]).exists())
+
+    def test_apply_check(t) -> None:
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write(
+                f'mvoe\t{SHOW}/REKAKO.txt\tshows/show.one/rekako.txt\t\n'
+            )
+
+        ret = run('apply', *t.common, *t.scope, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(f'bad row: mvoe {SHOW}/REKAKO.txt', ret.stdout)
+        t.assertRegex(ret.stdout, r'check failed: \d+ problems\n$')
+        t.assertFalse((t.root / 'shows').exists())
+
+    def test_scope(t) -> None:
+        with t.subTest('delete, undo and verify take no scope'):
+            for command in ('delete', 'undo', 'verify'):
+                ret = run(command, *t.common, *t.scope)
+                t.assertEqual(ret.returncode, 2, command)
+
+        with t.subTest('an empty scope is an error'):
+            ret = run('preflight', *t.common, '--scope', '')
+            t.assertEqual(ret.returncode, 2)
+            t.assertIn('scope is empty', ret.stderr)
+
+        with t.subTest('a scope that selects no row is an error'):
+            ret = run('apply', *t.common, '--scope', 'shows/none', '--real')
+            t.assertEqual(ret.returncode, 1)
+            t.assertEqual(ret.stdout, 'scope selects no row: shows/none\n')
+            t.assertFalse((t.root / 'shows').exists())
+
+        with t.subTest('a trailing slash selects the same rows'):
+            ret = run('preflight', *t.common, '--scope', 'shows/show.one/')
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(ret.stdout, 'preflight passed: 4 steps\n')
