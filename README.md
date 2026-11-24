@@ -127,6 +127,12 @@ mode and no owner.
   a regular expression, and the first matching rule decides a file. Each
   `[[ruling]]` table holds one case that the plan cannot settle alone. The
   keys of a rule are the fields of `media_library.catalog.Rule`.
+- A rule that places the episodes or the extras of a show sets
+  `regular_seasons`: the number of regular seasons that TMDb lists for the
+  series, without season 0. With two or more, each episode goes to a
+  season folder such as `s01/`, and each special goes to `s00/`, also when
+  the drive holds one season only. With one, the episodes and the specials
+  stay in the show folder. `plan` stops when such a rule has no number.
 
 ## Plan files
 
