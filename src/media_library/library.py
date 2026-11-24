@@ -136,6 +136,11 @@ class Library:
             for key in [*catalog_ids, *other_ids]
         ]
 
+    @property
+    def ruled(self) -> list[Ruling]:
+        """The ruled cases of the catalog, each with its outcome."""
+        raise NotImplementedError
+
     @cached_property
     def disagreements(self) -> list[Disagreement]:
         """Each claim of an old name that the stream data contradicts."""

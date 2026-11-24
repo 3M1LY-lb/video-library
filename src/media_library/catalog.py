@@ -37,6 +37,7 @@ class Ruling(NamedTuple):
     case: str
     options: tuple[str, ...]
     recommendation: str
+    outcome: str = ''
 
 
 class Catalog:

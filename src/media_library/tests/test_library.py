@@ -145,6 +145,17 @@ class LibraryTests(TestCase):
         )
         t.assertIsInstance(ret[0], RulingEntry)
 
+    def test_ruled(t) -> None:
+        settled = library.Ruling('settled', '', (), '', 'b, as ruled.')
+        t.catalog.rulings = {
+            'open': library.Ruling('open', 'case', ('a: x',), 'a'),
+            'settled': settled,
+        }
+
+        ret = t.library.ruled
+
+        t.assertEqual(ret, [settled])
+
     def test_disagreements(t) -> None:
         t.library._placements = {
             'a.mkv': placement('movie', facts={'claims': sentinel.claims}),
@@ -329,6 +340,13 @@ class LibraryTests(TestCase):
             'b.mkv': Mock(spec=['container'], container='MKV'),
             'd.mkv': Mock(spec=['container'], container=''),
         }.get
+        t.catalog.rulings = {
+            'subtitles-n': library.Ruling('subtitles-n', '', (), '', 'a'),
+        }
+        t.library._placements['e.srt'] = subtitle('en')
+        t.library._rules['e.srt'] = rule(movie='n')
+        t.library._subtitles['e.srt'] = ('w', 'subtitles-n')
+        t.library._subtitle_videos['e.srt'] = 'b.mkv'
 
         ret = t.library._rulings_of
 

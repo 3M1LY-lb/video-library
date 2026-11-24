@@ -33,6 +33,10 @@ id = 'first-case'
 case = 'The case text.'
 options = ['a: one way', 'b: another way']
 recommendation = 'a'
+
+[[ruling]]
+id = 'settled-case'
+outcome = 'b, as ruled.'
 """
 
 
@@ -113,6 +117,13 @@ class CatalogTests(TestCase):
                     case='The case text.',
                     options=('a: one way', 'b: another way'),
                     recommendation='a',
+                ),
+                'settled-case': Ruling(
+                    id='settled-case',
+                    case='',
+                    options=(),
+                    recommendation='',
+                    outcome='b, as ruled.',
                 ),
             },
         )

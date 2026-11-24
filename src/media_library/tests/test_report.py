@@ -93,7 +93,7 @@ class RulingsTextTests(TestCase):
             ('Film/Film.mkv', 'Film/Film.srt'),
         )
 
-        ret = rulings_text([entry])
+        ret = rulings_text([entry], [])
 
         t.assertEqual(
             ret,
@@ -114,6 +114,30 @@ class RulingsTextTests(TestCase):
             'files: 2\n'
             '  Film/Film.mkv\n'
             '  Film/Film.srt\n',
+        )
+
+
+    def test_rulings_text_settled(t) -> None:
+        ruled = [
+            Mock(spec=['id', 'outcome'], id='case', outcome='a, as ruled.')
+        ]
+
+        ret = rulings_text([], ruled)
+
+        t.assertEqual(
+            ret,
+            'RULINGS\n'
+            '\n'
+            'Each entry is a case that the decisions do not settle.\n'
+            'The plan holds the recommended option for now.\n'
+            'The plan rows of the listed files carry the entry id.\n'
+            '\n'
+            'entries: 0\n'
+            '\n'
+            'No case is open.\n'
+            '\n'
+            'ruled cases: 1\n'
+            'case: a, as ruled.\n',
         )
 
 
