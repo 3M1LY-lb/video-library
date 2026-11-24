@@ -80,7 +80,8 @@ class StreamRow:
     @property
     def audio(self) -> str:
         """The distinct audio formats with their channel layouts."""
-        return ', '.join(dict.fromkeys(map(_track_audio, self._tracks)))
+        audio = [_track_audio(track) for track in self._tracks]
+        return ', '.join(dict.fromkeys(audio))
 
     @property
     def languages(self) -> str:
@@ -107,7 +108,63 @@ class StreamRow:
         list
             The fact name, the claim, and what the streams hold.
         """
-        raise NotImplementedError
+        return [
+            (fact, claim, self._held[fact])
+            for fact, claim in claims.items()
+                if fact in self._held and not self._holds(fact, claim)
+        ]  # fmt: skip
+
+    @property
+    def _held(self) -> dict[str, str]:
+        """What the streams hold for each fact that a name can claim."""
+        return {
+            'resolution': self.resolution,
+            'video': self.video,
+            'bit depth': self.video,
+            'hdr': self.hdr or 'none',
+            'audio': self.audio or 'none',
+            'channels': self.audio or 'none',
+            'languages': self.languages or 'none',
+        }
+
+    def _holds(self, fact: str, claim: str) -> bool:
+        """Return whether the streams hold the claim of one fact."""
+        if fact == 'resolution':
+            return claim == self.resolution
+        if fact == 'video':
+            return self.video.split(' ')[0] == claim
+        if fact == 'bit depth':
+            return '10-bit' in self.video
+        if fact == 'hdr':
+            names = claim.split(', ')
+            return all(_hdr_held(name, self._hdr_formats) for name in names)
+        if fact == 'audio':
+            return set(claim.split(', ')) <= self._formats
+        if fact == 'channels':
+            return claim in self._layouts
+        if claim == 'multi':
+            return len(self._codes) >= 2
+        return claim in self._codes
+
+    @property
+    def _hdr_formats(self) -> list[str]:
+        """The HDR format names."""
+        return self.hdr.split(', ') if self.hdr else []
+
+    @property
+    def _formats(self) -> set[str]:
+        """The audio format names."""
+        return {FORMAT_NAMES.get(t.format, t.format) for t in self._tracks}
+
+    @property
+    def _layouts(self) -> set[str]:
+        """The audio channel layouts."""
+        return {LAYOUTS.get(track.channels, '') for track in self._tracks}
+
+    @property
+    def _codes(self) -> list[str]:
+        """The audio language codes."""
+        return self.languages.split(', ') if self.languages else []
 
     @cached_property
     def _tracks(self) -> list[Track]:
@@ -118,6 +175,13 @@ class StreamRow:
             Track(language, name, int(channels), title)
             for language, name, channels, title in parts
         ]
+
+
+def _hdr_held(name: str, formats: list[str]) -> bool:
+    """Return whether the HDR formats hold the claimed HDR format."""
+    if name == 'HDR10':
+        return any(held.startswith('HDR10') for held in formats)
+    return name in formats
 
 
 def _track_audio(track: Track) -> str:
