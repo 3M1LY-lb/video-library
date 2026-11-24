@@ -8,7 +8,6 @@ from media_library.catalog import Rule
 from media_library.names import padded, slug
 from media_library.release_name import ReleaseName
 
-__all__ = ['Placement', 'Rule', 'Show']
 
 VIDEOS = frozenset(('mkv', 'mp4', 'avi'))
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx'))
@@ -230,13 +229,13 @@ class Show:
         self._placements = placements
 
     @property
-    def seasons(self) -> list[int]:
+    def _seasons(self) -> list[int]:
         """The regular season numbers on the drive, in order."""
         regular = {season for season in self._seasons_of if season}
         return sorted(regular)
 
     @property
-    def width(self) -> int:
+    def _width(self) -> int:
         """The digit count of every episode number of the show."""
         return 3 if max(self._episodes_of, default=0) >= 100 else 2
 
@@ -247,10 +246,10 @@ class Show:
             name = f'{self._folder}.{placement.extra_name}'
             return f'{base}/extras/{name}.{placement.extension}'
         season = f's{placement.season:02d}'
-        code = f'{season}e{placement.episode:0{self.width}d}'
+        code = f'{season}e{placement.episode:0{self._width}d}'
         words = filter(None, (self._folder, code, placement.title))
         name = '.'.join(words)
-        folder = f'{base}/{season}' if len(self.seasons) > 1 else base
+        folder = f'{base}/{season}' if len(self._seasons) > 1 else base
         return f'{folder}/{name}.{placement.extension}'
 
     @cached_property

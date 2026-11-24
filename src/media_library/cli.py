@@ -8,7 +8,6 @@ from media_library.lib import check_plan, write_plan
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
 
-__all__ = ['Path', 'check_plan', 'main', 'write_plan']
 
 
 def main(argv: list[str]) -> int:

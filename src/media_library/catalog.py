@@ -47,11 +47,11 @@ class Catalog:
 
     def rule(self, path: str) -> Rule | None:
         """Return the first rule whose match fits `path`, or None."""
-        fitting = (rule for rule in self.rules if rule.match.search(path))
+        fitting = (rule for rule in self._rules if rule.match.search(path))
         return next(fitting, None)
 
     @cached_property
-    def rules(self) -> list[Rule]:
+    def _rules(self) -> list[Rule]:
         """The rules, in catalog order.
 
         Raises

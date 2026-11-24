@@ -1,9 +1,9 @@
 from unittest import TestCase
+from unittest.mock import Mock
 
 from media_library.report import (
     Disagreement,
     Row,
-    Ruling,
     RulingEntry,
     disagreements_text,
     plan_table,
@@ -82,7 +82,8 @@ class RulingsTextTests(TestCase):
 
     def test_rulings_text(t) -> None:
         entry = RulingEntry(
-            Ruling(
+            Mock(
+                spec=['id', 'case', 'options', 'recommendation'],
                 id='case',
                 case='A long case text that needs more than one line to '
                 'hold all of its words in a short line.',

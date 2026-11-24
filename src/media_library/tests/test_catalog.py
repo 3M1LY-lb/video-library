@@ -57,9 +57,9 @@ class CatalogTests(TestCase):
             ret = t.catalog.rule('Elsewhere/file.mkv')
             t.assertIsNone(ret)
 
-    def test_rules(t) -> None:
+    def test__rules(t) -> None:
         with t.subTest('reads each rule with its defaults'):
-            ret = t.catalog.rules
+            ret = t.catalog._rules
             t.assertEqual(
                 list(map(plain, ret)),
                 [
@@ -90,17 +90,17 @@ class CatalogTests(TestCase):
 
         with t.subTest('raises ValueError on an unknown rule key'):
             t.catalog._tables = {'rule': [{'match': 'x', 'shwo': 'y'}]}
-            t.catalog.__dict__.pop('rules', None)
+            t.catalog.__dict__.pop('_rules', None)
             with t.assertRaises(ValueError) as caught:
-                t.catalog.rules
+                t.catalog._rules
             t.assertEqual(str(caught.exception), "unknown rule key: 'shwo'")
 
         with t.subTest('raises ValueError on an unknown ruling id'):
             t.catalog._tables = {'rule': [{'match': 'x', 'ruling': 'none'}]}
-            t.catalog.__dict__.pop('rules', None)
+            t.catalog.__dict__.pop('_rules', None)
             t.catalog.__dict__.pop('rulings', None)
             with t.assertRaises(ValueError) as caught:
-                t.catalog.rules
+                t.catalog._rules
             t.assertEqual(str(caught.exception), "unknown ruling: 'none'")
 
     def test_rulings(t) -> None:

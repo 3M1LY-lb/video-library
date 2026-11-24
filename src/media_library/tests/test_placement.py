@@ -186,16 +186,16 @@ class ShowTests(TestCase):
     def setUp(t) -> None:
         t.show = Show('show.one', [])
 
-    def test_seasons(t) -> None:
+    def test__seasons(t) -> None:
         t.show._seasons_of = [0, 2, 1, 2, None]
-        ret = t.show.seasons
+        ret = t.show._seasons
         t.assertEqual(ret, [1, 2])
 
-    def test_width(t) -> None:
+    def test__width(t) -> None:
         for episodes, expected in (([1, 99], 2), ([5, 120], 3), ([], 2)):
             with t.subTest(str(episodes)):
                 t.show._episodes_of = episodes
-                ret = t.show.width
+                ret = t.show._width
                 t.assertEqual(ret, expected)
 
     def test_path(t) -> None:
