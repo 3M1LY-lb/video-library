@@ -110,6 +110,25 @@ class PlanCheckTests(TestCase):
                 {7: Row('delete', 'D/bad.mkv', 'x/bad.mkv', '')},
                 ['bad row: delete D/bad.mkv x/bad.mkv'],
             ),
+            (
+                {2: Row('move', 'S/Show.S01E10.mkv',
+                        'shows/show.one/extras/Show.One.Clip.01.mkv', '')},
+                ['new paths differ only in case: '
+                 'shows/show.one/extras/Show.One.Clip.01.mkv and '
+                 'shows/show.one/extras/show.one.clip.01.mkv',
+                 'name breaks the rules: '
+                 'shows/show.one/extras/Show.One.Clip.01.mkv'],
+            ),
+            (
+                {0: Row('move', 'S/Show.S01E01.mkv', 's/show.s01e01.mkv', '')},
+                [('old and new paths differ only in case: '
+                  'S/Show.S01E01.mkv and s/show.s01e01.mkv')],
+            ),
+            (
+                {0: Row('move', 'S/Show.S01E01.mkv', 'f/film.mkv', '')},
+                ['new path f/film.mkv meets the old path of a later row: '
+                 'F/Film.mkv'],
+            ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
                 rows = list(VALID)

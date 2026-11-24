@@ -31,6 +31,7 @@ class PlanCheck:
             *self._row_problems,
             *self._file_problems,
             *self._shared_problems,
+            *self._case_problems,
             *self._name_problems,
             *self._sample_problems,
             *self._kodi_problems,
@@ -96,6 +97,11 @@ class PlanCheck:
             for path, count in counts.items()
                 if count > 1
         ]  # fmt: skip
+
+    @property
+    def _case_problems(self) -> list[str]:
+        """Paths that meet on a filesystem that ignores case."""
+        raise NotImplementedError
 
     @property
     def _name_problems(self) -> list[str]:
