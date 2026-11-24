@@ -4,6 +4,8 @@ import re
 
 from media_library.names import slug
 
+Claims = tuple[tuple[str, re.Pattern[str]], ...]
+
 EXTENSION = re.compile(
     r'\.(mkv|mp4|avi|srt|sub|idx|ass|ssa|nfo|txt|jpg|png|md|sfv|xml|sqlite)$',
     re.IGNORECASE,
@@ -23,11 +25,69 @@ TAG_WORDS = (
     r'hdr(?:10)?|repack|proper|internal|remastered|imax|extended|multi|'
     r'dual[ ._-]?audio|japanese'
 )
-TITLE_LEAD = re.compile(r'^[ ._-]+')
-TITLE_END = re.compile(
-    rf'\||[ _]+-(?:[ _]|$)|(?<![a-z0-9])(?:{TAG_WORDS})(?![a-z])',
+SITES = re.compile(
+    r'\.[a-z]{2,3}$|^(bosoro|rekako|fodito|dulufa|fekazu|dinile|darani)$', re.IGNORECASE
+)
+EDGE = r'(?<![a-z0-9])'
+SERVICE = re.compile(
+    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|yt|ma)(?![a-z0-9])', re.I
+)
+KIND = re.compile(
+    rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web-?dl)|'
+    r'(?P<WEBRip>web-?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
+    r'(?P<HDTV>hdtv))(?![a-z])',
     re.IGNORECASE,
 )
+KIND_NAMES = {'WEBDL': 'WEB-DL'}
+EDITION = re.compile(
+    rf'{EDGE}(imax|remastered|extended|unrated|uncut|theatrical|criterion)'
+    r'(?![a-z])',
+    re.IGNORECASE,
+)
+EDITION_NAMES = {'imax': 'IMAX'}
+LEADING_GROUP = re.compile(r'^\[([^\]]+)\]')
+BRACKET_TEXT = re.compile(r'\[([^\]]*)\]')
+TRAILING_GROUP = re.compile(r'-([a-z0-9]+(?:\.[a-z0-9]+)*)$', re.IGNORECASE)
+NOT_GROUP = re.compile(rf'(?:{TAG_WORDS}|dl|rip|hd|ma|\d+)', re.IGNORECASE)
+LINE_END = re.compile(r'[ ._-]+$')
+LETTER = re.compile(r'[a-z]', re.IGNORECASE)
+RESOLUTION = re.compile(r'(?<![0-9])(\d{3,4})[pi](?![a-z])', re.IGNORECASE)
+FRAME_SIZE = re.compile(r'(?<![0-9])\d{3,4}x(\d{3,4})(?![0-9])')
+ULTRA_HD = re.compile(rf'{EDGE}(4k|uhd)(?![a-z])', re.IGNORECASE)
+VIDEO = re.compile(
+    rf'{EDGE}(?:(?P<AVC>x264|h[ .]?264|avc)|(?P<HEVC>x265|h[ .]?265|hevc))'
+    r'(?![0-9])',
+    re.IGNORECASE,
+)
+TEN_BIT = re.compile(rf'{EDGE}(10[ .-]?bits?|hi10p?)(?![a-z0-9])', re.I)
+HDR_CLAIMS = (
+    (
+        'Dolby Vision',
+        re.compile(rf'{EDGE}(dv|dolby[ .]?vision)(?![a-z])', re.I),
+    ),
+    ('HDR10+', re.compile(r'hdr10\+|hdr10plus', re.IGNORECASE)),
+    ('HDR10', re.compile(rf'{EDGE}hdr(10)?(?![0-9+a-z])', re.IGNORECASE)),
+)
+AUDIO_CLAIMS = (
+    ('E-AC-3', re.compile(rf'{EDGE}(ddp|dd\+|e-?ac-?3)(?![a-z])', re.I)),
+    (
+        'AC-3',
+        re.compile(rf'{EDGE}(dd(?![a-z+])|(?<!e-)ac-?3(?![a-z]))', re.I),
+    ),
+    ('AAC', re.compile(rf'{EDGE}aac(?![a-z])', re.IGNORECASE)),
+    ('FLAC', re.compile(rf'{EDGE}flac(?![a-z])', re.IGNORECASE)),
+    ('Opus', re.compile(rf'{EDGE}opus(?![a-z])', re.IGNORECASE)),
+    ('DTS', re.compile(rf'{EDGE}dts(?![a-z])', re.IGNORECASE)),
+    ('TrueHD', re.compile(rf'{EDGE}truehd(?![a-z])', re.IGNORECASE)),
+)
+CHANNELS = re.compile(r'(?<![0-9])(?<![0-9]\.)([257])[ .]([01])(?![0-9])')
+LANGUAGE_CLAIMS = (
+    ('multi', re.compile(rf'{EDGE}(dual[ ._-]?audio|multi)(?![a-z])', re.I)),
+    ('ja', re.compile(rf'{EDGE}japanese(?![a-z])', re.IGNORECASE)),
+)
+TITLE_LEAD = re.compile(r'^[ ._-]+')
+TAG = re.compile(rf'(?<![a-z0-9])(?:{TAG_WORDS})(?![a-z])', re.IGNORECASE)
+TITLE_END = re.compile(rf'\||[ _]+-(?:[ _]|$)|{TAG.pattern}', re.IGNORECASE)
 
 
 class ReleaseName:
@@ -64,22 +124,55 @@ class ReleaseName:
     @property
     def source(self) -> str:
         """The streaming service and the source kind, such as `NF WEB-DL`."""
-        raise NotImplementedError
+        service = SERVICE.search(self._tag_text)
+        kind = KIND.search(self._tag_text)
+        parts = (
+            service.group(1).upper() if service else '',
+            KIND_NAMES.get(kind.lastgroup, kind.lastgroup) if kind else '',
+        )
+        return ' '.join(filter(None, parts))
 
     @property
     def edition(self) -> str:
         """The edition, such as `Remastered`, or an empty text."""
-        raise NotImplementedError
+        words = (word.lower() for word in EDITION.findall(self._tag_text))
+        names = (EDITION_NAMES.get(word, word.title()) for word in words)
+        return ', '.join(dict.fromkeys(names))
 
     @property
     def group(self) -> str:
         """The release group, or an empty text."""
-        raise NotImplementedError
+        leading = LEADING_GROUP.match(self._bare)
+        if leading and _group_like(leading.group(1)):
+            return leading.group(1)
+        bracketed = [
+            text
+            for text in BRACKET_TEXT.findall(self._bare)
+                if _group_like(text)
+        ]  # fmt: skip
+        if bracketed:
+            return bracketed[-1]
+        core = LINE_END.sub('', BRACKETS.sub('', self._bare))
+        trailing = TRAILING_GROUP.search(core)
+        if not trailing or NOT_GROUP.fullmatch(trailing.group(1)):
+            return ''
+        tagged = TAG.search(core[: trailing.start()])
+        return trailing.group(1) if tagged else ''
 
     @property
     def claims(self) -> dict[str, str]:
         """The stream facts that the name claims, by fact name."""
-        raise NotImplementedError
+        text = self._tag_text
+        claims = (
+            ('resolution', _resolution(text)),
+            ('video', _named_match(VIDEO, text)),
+            ('bit depth', '10-bit' if TEN_BIT.search(text) else ''),
+            ('hdr', _named_list(HDR_CLAIMS, text)),
+            ('audio', _named_list(AUDIO_CLAIMS, text)),
+            ('channels', '.'.join(_first_groups(CHANNELS, text))),
+            ('languages', _first_name(LANGUAGE_CLAIMS, text)),
+        )
+        return {key: value for key, value in claims if value}
 
     @property
     def _stem(self) -> str:
@@ -87,10 +180,14 @@ class ReleaseName:
         return EXTENSION.sub('', self._name)
 
     @property
+    def _bare(self) -> str:
+        """The stem without a site prefix."""
+        return SITE_PREFIX.sub('', self._stem)
+
+    @property
     def _framed(self) -> str:
         """The stem without a site prefix, each bracket group as a bar."""
-        bare = SITE_PREFIX.sub('', self._stem)
-        return BRACKETS.sub(' | ', bare)
+        return BRACKETS.sub(' | ', self._bare)
 
     @property
     def _marker(self) -> re.Match[str] | None:
@@ -102,6 +199,13 @@ class ReleaseName:
         return None
 
     @property
+    def _tag_text(self) -> str:
+        """The stem without its site prefix and its episode title."""
+        if not self._title_text:
+            return self._bare
+        return self._bare.replace(self._title_text, ' | ', 1)
+
+    @property
     def _title_text(self) -> str:
         """The text between the episode marker and the first tag."""
         if not self._marker:
@@ -110,3 +214,45 @@ class ReleaseName:
         text = TITLE_LEAD.sub('', following)
         end = TITLE_END.search(text)
         return text[: end.start()] if end else text
+
+
+def _group_like(text: str) -> bool:
+    """Return whether a bracket text reads as a release group name."""
+    return bool(LETTER.search(text)) and not (
+        SITES.search(text)
+        or CRC32.fullmatch(f'[{text}]')
+        or TITLE_END.search(text)
+    )
+
+
+def _resolution(text: str) -> str:
+    """Return the resolution class that the text claims."""
+    for pattern in (RESOLUTION, FRAME_SIZE):
+        found = pattern.search(text)
+        if found:
+            return f'{found.group(1)}p'
+    return '2160p' if ULTRA_HD.search(text) else ''
+
+
+def _named_match(pattern: re.Pattern[str], text: str) -> str:
+    """Return the group name of the first match of `pattern`."""
+    found = pattern.search(text)
+    return found.lastgroup or '' if found else ''
+
+
+def _named_list(claims: Claims, text: str) -> str:
+    """Return the names of the claims whose pattern matches the text."""
+    return ', '.join(name for name, pattern in claims if pattern.search(text))
+
+
+def _first_name(claims: Claims, text: str) -> str:
+    """Return the name of the first claim whose pattern matches the text."""
+    return next(
+        (name for name, pattern in claims if pattern.search(text)), ''
+    )
+
+
+def _first_groups(pattern: re.Pattern[str], text: str) -> tuple[str, ...]:
+    """Return the groups of the first match of `pattern`, or no groups."""
+    found = pattern.search(text)
+    return found.groups() if found else ()
