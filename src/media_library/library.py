@@ -176,7 +176,10 @@ class Library:
     @property
     def _created_rows(self) -> list[Row]:
         """The row of each new file, in new path order."""
-        return [Row('create', '', path, '') for path in sorted(self.created)]
+        return [
+            Row('create', '', path, self._folder_ruling(path))
+            for path in sorted(self.created)
+        ]
 
     @property
     def _folder_rows(self) -> list[Row]:
@@ -371,6 +374,20 @@ class Library:
             for path, placement in self._placements.items()
                 if placement.kind in VIDEO_KINDS
         )  # fmt: skip
+
+    def _folder_ruling(self, path: str) -> str:
+        """Return the ruling that holds back every file beside a new file.
+
+        A new file waits when the files of its folder all wait for the
+        same ruling, because that ruling can change the folder.
+        """
+        folder = path.rpartition('/')[0]
+        rulings = {
+            self._rulings_of.get(old, '')
+            for old, new in self._targets.items()
+                if new.startswith(f'{folder}/')
+        }  # fmt: skip
+        return rulings.pop() if len(rulings) == 1 else ''
 
     def _overruled(self, path: str) -> bool:
         """Return whether the CRC32 test clears a suspect file."""
