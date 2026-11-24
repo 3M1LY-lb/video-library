@@ -1,7 +1,16 @@
 """The `INFO.yaml` file of one library folder."""
 
+import re
 from functools import cached_property
 from typing import NamedTuple
+
+PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
+NON_TEXT = re.compile(
+    r'y|n|yes|no|true|false|on|off|null|~|\d{4}-\d\d-\d\d|'
+    r'[-+]?(?:0x[0-9a-f]+|0o[0-7]+|\.[0-9]+|'
+    r'[0-9][0-9_]*(?:\.[0-9_]*)?(?:e[-+]?[0-9]+)?)',
+    re.IGNORECASE,
+)
 
 
 class InfoItem(NamedTuple):
@@ -28,24 +37,96 @@ class InfoFile:
     @property
     def text(self) -> str:
         """The YAML text of the file."""
-        raise NotImplementedError
+        lines = [f'show: {scalar(self._show)}'] if self._show else []
+        lines.append('files:')
+        for key, attributes in self._entries:
+            lines.append(f'  {scalar(key)}:')
+            lines.extend(
+                f'    {name}: {scalar(value)}'
+                for name, value in attributes.items()
+                    if value
+            )  # fmt: skip
+        if self._crc32:
+            lines.append('crc32:')
+            lines.extend(
+                f"  {scalar(name)}: '{value}'"
+                for name, value in self._crc32.items()
+            )
+        if self._verified:
+            lines.append(f'crc32_verified: {self._verified_on}')
+        return '\n'.join(lines) + '\n'
 
     @cached_property
     def _entries(self) -> list[tuple[str, dict[str, str]]]:
         """The key and the attributes of each entry under `files`."""
-        raise NotImplementedError
+        runs: list[list[InfoItem]] = []
+        for item in self._items:
+            if runs and self._continues(runs[-1][-1], item):
+                runs[-1].append(item)
+            else:
+                runs.append([item])
+        return [(self._key(run), run[0].attributes) for run in runs]
 
     @cached_property
     def _crc32(self) -> dict[str, str]:
         """The CRC32 value of each file name that has one."""
-        raise NotImplementedError
+        return {item.name: item.crc32 for item in self._items if item.crc32}
 
     @cached_property
     def _verified(self) -> bool:
         """Whether every listed CRC32 value passed the test."""
-        raise NotImplementedError
+        checked = [item.verified for item in self._items if item.crc32]
+        return bool(checked) and all(checked)
+
+    @property
+    def _width(self) -> int:
+        """The digit count of the episode numbers in range keys."""
+        numbers = [item.code[1] for item in self._items if item.code]
+        return 3 if max(numbers, default=0) >= 100 else 2
+
+    @property
+    def _season_bounds(self) -> dict[int, tuple[int, int]]:
+        """The first and the last episode of each season."""
+        episodes: dict[int, list[int]] = {}
+        for item in self._items:
+            if item.code:
+                episodes.setdefault(item.code[0], []).append(item.code[1])
+        return {
+            season: (min(numbers), max(numbers))
+            for season, numbers in episodes.items()
+        }
+
+    def _continues(self, previous: InfoItem, item: InfoItem) -> bool:
+        """Return whether `item` joins the run that `previous` ends."""
+        return bool(
+            previous.code
+            and item.code
+            and previous.attributes == item.attributes
+        )
+
+    def _key(self, run: list[InfoItem]) -> str:
+        """Return the key of one run: a file name or a range."""
+        if len(run) == 1:
+            return run[0].name
+        first_season, first_episode = run[0].code
+        last_season, last_episode = run[-1].code
+        whole = (
+            first_season < last_season
+            and first_episode == self._season_bounds[first_season][0]
+            and last_episode == self._season_bounds[last_season][1]
+        )
+        if whole:
+            return f's{first_season:02d}-s{last_season:02d}'
+        width = self._width
+        return (
+            f's{first_season:02d}e{first_episode:0{width}d}-'
+            f's{last_season:02d}e{last_episode:0{width}d}'
+        )
 
 
 def scalar(value: str) -> str:
     """Return `value` as a YAML scalar that reads back as this text."""
-    raise NotImplementedError
+    if PLAIN_SCALAR.fullmatch(value) and not NON_TEXT.fullmatch(value):
+        return value
+    quoted = value.replace("'", "''")
+    return f"'{quoted}'"
