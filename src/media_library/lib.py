@@ -53,7 +53,27 @@ def write_plan(
     Library
         The planned library.
     """
-    raise NotImplementedError
+    library = Library(
+        Listing(listing.read_text(encoding='utf-8')),
+        Catalog(catalog.read_text(encoding='utf-8')),
+        StreamTable(streams.read_text(encoding='utf-8')),
+        DamageRecord(damage.read_text(encoding='utf-8')),
+        Crc32Table(crc32.read_text(encoding='utf-8')),
+        TextCopies(texts).read,
+        verified_on,
+    )
+    PlanFolder(out).write(
+        {
+            'plan.tsv': plan_table(library.rows),
+            'PLAN.txt': plan_text(library.rows),
+            'RULINGS.txt': rulings_text(library.rulings),
+            'DISAGREEMENTS.txt': disagreements_text(
+                library.disagreements, library.overrides
+            ),
+        },
+        preview=library.created,
+    )
+    return library
 
 
 def check_plan(listing: Path, plan: Path) -> list[str]:
@@ -71,4 +91,5 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
     list
         One line of text per broken invariant.
     """
-    raise NotImplementedError
+    drive = Listing(listing.read_text(encoding='utf-8'))
+    return PlanCheck(drive, plan.read_text(encoding='utf-8')).problems
