@@ -2,6 +2,12 @@
 
 from functools import cached_property
 
+DAMAGE_MARKS = (
+    ('TRUNCATED', 'truncated'),
+    ('short copy', 'short copy'),
+    ('suspect', 'suspect'),
+)
+
 
 class DamageRecord:
     """The files that a damage investigation found damaged or suspect.
@@ -15,7 +21,8 @@ class DamageRecord:
     @cached_property
     def reasons(self) -> dict[str, str]:
         """The short damage reason of each path."""
-        raise NotImplementedError
+        lines = (line.split('\t') for line in self._text.splitlines())
+        return {path: _reason(evidence) for path, _, _, evidence in lines}
 
 
 class Crc32Table:
@@ -27,4 +34,14 @@ class Crc32Table:
     @cached_property
     def results(self) -> dict[str, str]:
         """The result of each path: `ok` or `mismatch`."""
-        raise NotImplementedError
+        _, *lines = self._text.splitlines()
+        rows = (line.split('\t') for line in lines)
+        return {path: result for path, _, _, _, result in rows}
+
+
+def _reason(evidence: str) -> str:
+    """Return the short damage reason that the evidence names."""
+    for mark, reason in DAMAGE_MARKS:
+        if mark in evidence:
+            return reason
+    return 'damaged'
