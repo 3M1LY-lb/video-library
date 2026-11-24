@@ -1,0 +1,150 @@
+from unittest import TestCase
+
+from media_library.report import (
+    Disagreement,
+    Row,
+    Ruling,
+    RulingEntry,
+    disagreements_text,
+    plan_table,
+    plan_text,
+    rulings_text,
+)
+
+ROWS = [
+    Row('move', 'Show/Show.S01E01.mkv', 'shows/x/x.s01e01.mkv', ''),
+    Row('move', 'Film/Film.mkv', 'movies/film.2001/film.2001.mkv', 'case'),
+    Row('remove', 'Show/notes.nfo', '_removed/Show/notes.nfo', ''),
+    Row('delete', 'Bad/bad.mkv', '', ''),
+    Row('create', '', 'shows/x/INFO.yaml', ''),
+    Row('rmdir', 'Show', '', ''),
+]
+
+
+class PlanTableTests(TestCase):
+    """Unit tests for media_library.report.plan_table."""
+
+    def test_plan_table(t) -> None:
+        ret = plan_table(ROWS[:2])
+        t.assertEqual(
+            ret,
+            'move\tShow/Show.S01E01.mkv\tshows/x/x.s01e01.mkv\t\n'
+            'move\tFilm/Film.mkv\tmovies/film.2001/film.2001.mkv\tcase\n',
+        )
+
+
+class PlanTextTests(TestCase):
+    """Unit tests for media_library.report.plan_text."""
+
+    def test_plan_text(t) -> None:
+        ret = plan_text(ROWS)
+        t.assertEqual(
+            ret,
+            'PLAN\n'
+            '\n'
+            'Each entry shows the new name.\n'
+            'The next line shows the old path after "was:".\n'
+            'A line "ruling:" names an open case in RULINGS.txt.\n'
+            'The apply step skips that entry until you rule.\n'
+            '\n'
+            'folder: shows/x\n'
+            '\n'
+            'x.s01e01.mkv\n'
+            'was: Show/Show.S01E01.mkv\n'
+            '\n'
+            'INFO.yaml\n'
+            'was: nothing, this is a new file\n'
+            '\n'
+            'folder: movies/film.2001\n'
+            '\n'
+            'film.2001.mkv\n'
+            'was: Film/Film.mkv\n'
+            'ruling: case\n'
+            '\n'
+            'folder: _removed/Show\n'
+            '\n'
+            'notes.nfo\n'
+            'was: Show/notes.nfo\n'
+            '\n'
+            'folder: none, these files are deleted\n'
+            '\n'
+            'bad.mkv\n'
+            'was: Bad/bad.mkv\n'
+            '\n'
+            'folder: none, these old folders go when they are empty\n'
+            '\n'
+            'was: Show\n',
+        )
+
+
+class RulingsTextTests(TestCase):
+    """Unit tests for media_library.report.rulings_text."""
+
+    def test_rulings_text(t) -> None:
+        entry = RulingEntry(
+            Ruling(
+                id='case',
+                case='A long case text that needs more than one line to '
+                'hold all of its words in a short line.',
+                options=('a: one way.', 'b: another way.'),
+                recommendation='a, because it is short.',
+            ),
+            ('Film/Film.mkv', 'Film/Film.srt'),
+        )
+
+        ret = rulings_text([entry])
+
+        t.assertEqual(
+            ret,
+            'RULINGS\n'
+            '\n'
+            'Each entry is a case that the decisions do not settle.\n'
+            'The plan holds the recommended option for now.\n'
+            'The plan rows of the listed files carry the entry id.\n'
+            '\n'
+            'entries: 1\n'
+            '\n'
+            'id: case\n'
+            'case: A long case text that needs more than one line to\n'
+            '  hold all of its words in a short line.\n'
+            'option a: one way.\n'
+            'option b: another way.\n'
+            'recommendation: a, because it is short.\n'
+            'files: 2\n'
+            '  Film/Film.mkv\n'
+            '  Film/Film.srt\n',
+        )
+
+
+class DisagreementsTextTests(TestCase):
+    """Unit tests for media_library.report.disagreements_text."""
+
+    def test_disagreements_text(t) -> None:
+        found = [
+            Disagreement('a/A.mkv', 'shows/x/x.s01e01.mkv', 'hdr', 'HDR10',
+                         'none'),
+        ]  # fmt: skip
+
+        ret = disagreements_text(found, [('b/B.mkv', 'shows/x/x.s01e02.mkv')])
+
+        t.assertEqual(
+            ret,
+            'DISAGREEMENTS\n'
+            '\n'
+            'The old name and the stream data disagree on these facts.\n'
+            'INFO.yaml takes the stream data.\n'
+            '\n'
+            'file: shows/x/x.s01e01.mkv\n'
+            'was: a/A.mkv\n'
+            'fact: hdr\n'
+            'old name says: HDR10\n'
+            'stream data says: none\n'
+            '\n'
+            'DAMAGE RECORD OVERRULED\n'
+            '\n'
+            'The damage record marks these files as suspect.\n'
+            'Their CRC32 test passed, so INFO.yaml marks no damage.\n'
+            '\n'
+            'file: shows/x/x.s01e02.mkv\n'
+            'was: b/B.mkv\n',
+        )
