@@ -22,12 +22,20 @@ class Listing:
     @cached_property
     def files(self) -> list[ListedFile]:
         """The listed files, in listing order."""
-        raise NotImplementedError
+        return [
+            ListedFile(path, size)
+            for kind, size, path in self._rows
+                if kind == 'f'
+        ]  # fmt: skip
 
     @cached_property
     def folders(self) -> list[str]:
         """The listed folder paths without the root, in listing order."""
-        raise NotImplementedError
+        return [
+            path
+            for kind, _, path in self._rows
+                if kind == 'd' and path
+        ]  # fmt: skip
 
     @cached_property
     def _rows(self) -> list[tuple[str, int, str]]:
@@ -38,4 +46,10 @@ class Listing:
         ValueError
             A line holds a kind other than `f` or `d`.
         """
-        raise NotImplementedError
+        rows = []
+        for line in self._text.splitlines():
+            kind, size, path = line.split('\t', 2)
+            if kind not in ('f', 'd'):
+                raise ValueError(f'bad listing line: {kind!r}')
+            rows.append((kind, int(size), path))
+        return rows
