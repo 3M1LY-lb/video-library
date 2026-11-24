@@ -1,13 +1,26 @@
-"""The command line: `media-library plan` and `media-library check`."""
+"""The command line: `media-library plan`, `check` and the drive commands."""
 
-from argparse import ArgumentParser, Namespace
+from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
+from media_library.apply import DriveRun, RunStopped
+from media_library.journal import JournalError
 from media_library.lib import check_plan, drive_run, write_plan
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
-
+DRIVE_INPUTS = ('listing', 'plan', 'root', 'journal')
+SCOPED = frozenset(('preflight', 'apply'))
+REAL = frozenset(('apply', 'undo', 'delete'))
+STOPS = (RunStopped, JournalError, OSError)
+DRIVE_COMMANDS = {
+    'preflight': 'check a drive before a real run',
+    'apply': 'apply the plan to a drive: a dry run unless --real',
+    'verify': 'confirm the done rows of the journal on the drive',
+    'undo': 'reverse the done rows of the journal: a dry run unless --real',
+    'delete': 'delete the delete rows: a dry run unless --real',
+}
 
 
 def main(argv: list[str]) -> int:
@@ -26,7 +39,9 @@ def main(argv: list[str]) -> int:
     arguments = _parser().parse_args(argv)
     if arguments.command == 'plan':
         return _plan(arguments)
-    return _check(arguments)
+    if arguments.command == 'check':
+        return _check(arguments)
+    return _drive(arguments)
 
 
 def _parser() -> ArgumentParser:
@@ -41,7 +56,29 @@ def _parser() -> ArgumentParser:
     check = commands.add_parser('check', help='check a plan table')
     check.add_argument('--listing', type=Path, required=True)
     check.add_argument('--plan', type=Path, required=True)
+    for name, text in DRIVE_COMMANDS.items():
+        command = commands.add_parser(name, help=text)
+        for option in DRIVE_INPUTS:
+            command.add_argument(f'--{option}', type=Path, required=True)
+        if name in SCOPED:
+            command.add_argument('--scope', type=_scope)
+        if name in REAL:
+            command.add_argument('--real', action='store_true')
     return parser
+
+
+def _scope(text: str) -> str:
+    """Return a scope folder without a trailing slash.
+
+    Raises
+    ------
+    ArgumentTypeError
+        The scope is empty.
+    """
+    folder = text.rstrip('/')
+    if not folder:
+        raise ArgumentTypeError('scope is empty')
+    return folder
 
 
 def _plan(arguments: Namespace) -> int:
@@ -69,4 +106,110 @@ def _check(arguments: Namespace) -> int:
         return 1
     rows = arguments.plan.read_text(encoding='utf-8').splitlines()
     print(f'check passed: {len(rows)} rows')
+    return 0
+
+
+def _drive(arguments: Namespace) -> int:
+    """Run one drive command, and report a stop without a traceback."""
+    try:
+        return _drive_command(arguments)
+    except STOPS as stop:
+        print(f'run stopped: {stop}')
+        return 1
+
+
+def _drive_command(arguments: Namespace) -> int:
+    """Run one drive command and print its lines and its summary."""
+    command = arguments.command
+    if command in ('apply', 'delete'):
+        problems = check_plan(arguments.listing, arguments.plan)
+        if problems:
+            return _report(problems, 'check', '')
+    inputs = [getattr(arguments, name) for name in DRIVE_INPUTS]
+    scope = getattr(arguments, 'scope', None) or ''
+    run = drive_run(*inputs, scope=scope)
+    real = getattr(arguments, 'real', False)
+    if scope and not run.step_count:
+        print(f'scope selects no row: {scope}')
+        return 1
+    if command == 'preflight':
+        return _report(run.failures, 'preflight', f'{run.step_count}')
+    if command == 'verify':
+        return _verify(run)
+    if command == 'delete':
+        return _delete(run, real)
+    if real and command == 'apply':
+        return _apply(run)
+    count = _print_steps(getattr(run, command)(real=real))
+    if not real:
+        print(f'dry run: {count} steps, nothing changed')
+        return 0
+    print(f'{command} done: {count} steps')
+    return 0
+
+
+def _apply(run: DriveRun) -> int:
+    """Take the steps of a real run, and verify the done rows after it."""
+    failures = run.failures
+    if failures:
+        for failure in failures:
+            print(failure)
+        print(f'run not started: {len(failures)} problems')
+        return 1
+    try:
+        count = _print_steps(run.apply(real=True))
+    except STOPS as stop:
+        print(f'run stopped: {stop}')
+        _verify(run)
+        return 1
+    print(f'run done: {count} steps')
+    return _verify(run)
+
+
+def _delete(run: DriveRun, real: bool) -> int:
+    """List the delete rows, and delete their files in a real run."""
+    deletions = run.deletions
+    for line in deletions:
+        print(line)
+    failures = run.delete_failures
+    if failures:
+        print(f'delete not started: {len(failures)} problems')
+        return 1
+    print('delete has no undo.')
+    if not real:
+        print(f'dry run: {len(deletions)} files, nothing changed')
+        return 0
+    count = _print_steps(run.delete())
+    print(f'delete done: {count} files')
+    return 0
+
+
+def _print_steps(lines: Iterator[str]) -> int:
+    """Print each line of a run as it comes, and return their count."""
+    count = 0
+    for count, line in enumerate(lines, start=1):
+        print(line, flush=True)
+    return count
+
+
+def _verify(run: DriveRun) -> int:
+    """Print each verify problem, or the count of the verified rows."""
+    problems = run.verify_problems
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f'verify failed: {len(problems)} problems')
+        return 1
+    print(f'verify passed: {run.done_count} rows')
+    return 0
+
+
+def _report(problems: list[str], name: str, count: str) -> int:
+    """Print each problem and the summary of one check."""
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f'{name} failed: {len(problems)} problems')
+        return 1
+    print(f'{name} passed' + (f': {count} steps' if count else ''))
     return 0
