@@ -1,6 +1,13 @@
 """The files that the tool reads and writes on disk."""
 
-from pathlib import Path
+import shutil
+from pathlib import Path, PurePosixPath
+
+# Plan files are group-writable, so each member of the group of the plan
+# folder can edit them.
+FILE_MODE = 0o664
+FOLDER_MODE = 0o775
+UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 
 
 class TextCopies:
@@ -10,8 +17,17 @@ class TextCopies:
         self._root = root
 
     def read(self, path: str) -> str:
-        """Return the text of the copy of the file at the old `path`."""
-        raise NotImplementedError
+        """Return the text of the copy of the file at the old `path`.
+
+        Raises
+        ------
+        ValueError
+            The path leaves the folder of the copies.
+        """
+        _check_inside(path, 'copies')
+        data = (self._root / path).read_bytes()
+        encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'
+        return data.decode(encoding, errors='replace')
 
 
 class PlanFolder:
@@ -28,4 +44,40 @@ class PlanFolder:
         ValueError
             A path leaves the plan folder.
         """
-        raise NotImplementedError
+        for path in [*files, *preview]:
+            _check_inside(path, 'plan')
+        self._folder(self._path)
+        for name, text in files.items():
+            self._file(self._path / name, text)
+        shutil.rmtree(self._preview, ignore_errors=True)
+        self._folder(self._preview)
+        for name, text in preview.items():
+            target = self._preview / name
+            for folder in reversed(target.relative_to(self._path).parents):
+                self._folder(self._path / folder)
+            self._file(target, text)
+
+    @property
+    def _preview(self) -> Path:
+        """The folder of the new files that the apply step creates."""
+        return self._path / 'preview'
+
+    def _folder(self, path: Path) -> None:
+        """Make one folder with the shared folder mode.
+
+        The mode adds bits and does not clear any, so a folder keeps the
+        group bit of its parent folder.
+        """
+        path.mkdir(exist_ok=True)
+        path.chmod(path.stat().st_mode | FOLDER_MODE)
+
+    def _file(self, path: Path, text: str) -> None:
+        """Write one file with the shared file mode."""
+        path.write_text(text, encoding='utf-8')
+        path.chmod(FILE_MODE)
+
+
+def _check_inside(path: str, place: str) -> None:
+    """Raise ValueError when a relative path leaves its folder."""
+    if PurePosixPath(path).is_absolute() or '..' in path.split('/'):
+        raise ValueError(f'path leaves the {place}: {path!r}')
