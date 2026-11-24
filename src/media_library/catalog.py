@@ -6,8 +6,11 @@ a regular expression, and the first matching rule decides a file. Each
 """
 
 import re
+import tomllib
 from functools import cached_property
-from typing import NamedTuple
+from typing import Any, NamedTuple
+
+EXPRESSION_KEYS = ('match', 'pattern')
 
 
 class Rule(NamedTuple):
@@ -44,7 +47,8 @@ class Catalog:
 
     def rule(self, path: str) -> Rule | None:
         """Return the first rule whose match fits `path`, or None."""
-        raise NotImplementedError
+        fitting = (rule for rule in self.rules if rule.match.search(path))
+        return next(fitting, None)
 
     @cached_property
     def rules(self) -> list[Rule]:
@@ -55,9 +59,38 @@ class Catalog:
         ValueError
             A rule holds an unknown key or names an unknown ruling.
         """
-        raise NotImplementedError
+        return [self._rule(table) for table in self._tables.get('rule', [])]
 
     @cached_property
     def rulings(self) -> dict[str, Ruling]:
         """The rulings by id."""
-        raise NotImplementedError
+        rulings = (
+            Ruling(
+                id=table['id'],
+                case=table['case'],
+                options=tuple(table['options']),
+                recommendation=table['recommendation'],
+            )
+            for table in self._tables.get('ruling', [])
+        )
+        return {ruling.id: ruling for ruling in rulings}
+
+    @cached_property
+    def _tables(self) -> dict[str, Any]:
+        """The parsed TOML text."""
+        return tomllib.loads(self._text)
+
+    def _rule(self, table: dict[str, Any]) -> Rule:
+        """Return the rule of one `[[rule]]` table."""
+        for key in table:
+            if key not in Rule._fields:
+                raise ValueError(f'unknown rule key: {key!r}')
+        ruling = table.get('ruling', '')
+        if ruling and ruling not in self.rulings:
+            raise ValueError(f'unknown ruling: {ruling!r}')
+        compiled = {
+            key: re.compile(table[key])
+            for key in EXPRESSION_KEYS
+                if key in table
+        }  # fmt: skip
+        return Rule(**(table | compiled))
