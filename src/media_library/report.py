@@ -1,5 +1,7 @@
 """The plan files: the machine table and the texts for review."""
 
+from textwrap import fill
+
 from media_library.library import Disagreement, Row, Ruling, RulingEntry
 
 __all__ = [
@@ -7,24 +9,119 @@ __all__ = [
     'plan_table', 'plan_text', 'rulings_text',
 ]  # fmt: skip
 
+WIDTH = 58
+PLAN_HEAD = (
+    'PLAN\n'
+    '\n'
+    'Each entry shows the new name.\n'
+    'The next line shows the old path after "was:".\n'
+    'A line "ruling:" names an open case in RULINGS.txt.\n'
+    'The apply step skips that entry until you rule.'
+)
+RULINGS_HEAD = (
+    'RULINGS\n'
+    '\n'
+    'Each entry is a case that the decisions do not settle.\n'
+    'The plan holds the recommended option for now.\n'
+    'The plan rows of the listed files carry the entry id.'
+)
+DISAGREEMENTS_HEAD = (
+    'DISAGREEMENTS\n'
+    '\n'
+    'The old name and the stream data disagree on these facts.\n'
+    'INFO.yaml takes the stream data.'
+)
+OVERRIDES_HEAD = (
+    'DAMAGE RECORD OVERRULED\n'
+    '\n'
+    'The damage record marks these files as suspect.\n'
+    'Their CRC32 test passed, so INFO.yaml marks no damage.'
+)
+DELETED = 'none, these files are deleted'
+EMPTIED = 'none, these old folders go when they are empty'
+NEW_FILE = 'nothing, this is a new file'
+
 
 def plan_table(rows: list[Row]) -> str:
     """Return `plan.tsv`: action, old path, new path and ruling per row."""
-    raise NotImplementedError
+    return ''.join('\t'.join(row) + '\n' for row in rows)
 
 
 def plan_text(rows: list[Row]) -> str:
     """Return `PLAN.txt`: the rows grouped by new folder."""
-    raise NotImplementedError
+    groups: dict[str, list[str]] = {}
+    for row in rows:
+        folder, entry = _plan_entry(row)
+        groups.setdefault(folder, []).append(entry)
+    blocks = [PLAN_HEAD]
+    for folder in sorted(groups, key=_folder_rank):
+        blocks.append(f'folder: {folder}')
+        blocks.extend(groups[folder])
+    return '\n\n'.join(blocks) + '\n'
 
 
 def rulings_text(entries: list[RulingEntry]) -> str:
     """Return `RULINGS.txt`: each open case with its files."""
-    raise NotImplementedError
+    blocks = [RULINGS_HEAD, f'entries: {len(entries)}']
+    blocks.extend(map(_ruling_block, entries))
+    return '\n\n'.join(blocks) + '\n'
 
 
 def disagreements_text(
     found: list[Disagreement], overrides: list[tuple[str, str]]
 ) -> str:
     """Return `DISAGREEMENTS.txt`: name claims that the streams refute."""
-    raise NotImplementedError
+    blocks = [DISAGREEMENTS_HEAD]
+    blocks.extend(
+        f'file: {item.new}\n'
+        f'was: {item.old}\n'
+        f'fact: {item.fact}\n'
+        f'old name says: {item.claim}\n'
+        f'stream data says: {item.held}'
+        for item in found
+    )
+    if overrides:
+        blocks.append(OVERRIDES_HEAD)
+        blocks.extend(f'file: {new}\nwas: {old}' for old, new in overrides)
+    return '\n\n'.join(blocks) + '\n'
+
+
+def _plan_entry(row: Row) -> tuple[str, str]:
+    """Return the folder and the entry text of one plan row."""
+    if row.action == 'rmdir':
+        return EMPTIED, f'was: {row.old}'
+    if row.action == 'delete':
+        folder, name = DELETED, row.old.rsplit('/', 1)[-1]
+    else:
+        folder, _, name = row.new.rpartition('/')
+    was = row.old or NEW_FILE
+    ruling = f'\nruling: {row.ruling}' if row.ruling else ''
+    return folder, f'{name}\nwas: {was}{ruling}'
+
+
+def _folder_rank(folder: str) -> tuple[int, str]:
+    """Return the sort key of a folder group in PLAN.txt."""
+    prefixes = ('shows/', 'movies/', '', '_removed/', DELETED, EMPTIED)
+    if folder in (DELETED, EMPTIED):
+        return prefixes.index(folder), folder
+    for rank, prefix in enumerate(prefixes[:4]):
+        if prefix and folder.startswith(prefix):
+            return rank, folder
+    return 2, folder
+
+
+def _ruling_block(entry: RulingEntry) -> str:
+    """Return the text of one RULINGS.txt entry."""
+    ruling = entry.ruling
+    lines = [f'id: {ruling.id}', _wrapped(f'case: {ruling.case}')]
+    for option in ruling.options:
+        lines.append(_wrapped(f'option {option}'))
+    lines.append(_wrapped(f'recommendation: {ruling.recommendation}'))
+    lines.append(f'files: {len(entry.paths)}')
+    lines.extend(f'  {path}' for path in entry.paths)
+    return '\n'.join(lines)
+
+
+def _wrapped(text: str) -> str:
+    """Return `text` in short lines, with an indent after the first."""
+    return fill(text, width=WIDTH, subsequent_indent='  ')
