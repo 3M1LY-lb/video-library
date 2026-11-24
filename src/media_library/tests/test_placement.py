@@ -1,0 +1,227 @@
+import re
+from unittest import TestCase
+from unittest.mock import Mock
+
+from media_library.placement import Placement, Rule, Show
+
+PLACEMENT_FACTS = ['kind', 'season', 'episode', 'title', 'extra_name']
+
+
+def rule(**fields: object) -> Rule:
+    """Return a catalog rule with the given fields."""
+    return Rule(**({'match': re.compile('^')} | fields))
+
+
+class PlacementTests(TestCase):
+    """Unit tests for media_library.placement.Placement."""
+
+    def setUp(t) -> None:
+        t.placement = Placement('Show/Show.S01E02.1080p.mkv', rule(show='x'))
+
+    def test_kind(t) -> None:
+        for path, fields, expected in (
+            ('Junk/a.mkv', {'action': 'delete'}, 'delete'),
+            ('Junk/a.mkv', {'action': 'remove'}, 'remove'),
+            ('Show/notes.txt', {'show': 'x', 'readme': True}, 'readme'),
+            ('.0a1b.parts', None, 'remove'),
+            ('Film/release.nfo', None, 'remove'),
+            ('Film/release.sfv', None, 'remove'),
+            ('Pack/pack_meta.xml', None, 'remove'),
+            ('Film/REKAKO.txt', None, 'remove'),
+            ('Film/www.Site.MX.jpg', None, 'remove'),
+            ('Film/Kosola Laradu Linezo Site.txt', None, 'remove'),
+            ('Film/Subs/2_English.srt', None, 'subtitle'),
+            ('Film/Film.idx', None, 'subtitle'),
+            ('Film/Film-poster.jpg', {'movie': 'film.2001'}, 'artwork'),
+            ('Film/.actors/Some_Name.jpg', {'movie': 'film.2001'}, 'artwork'),
+            ('Pack/a.mp4', {'other': 'other/pack'}, 'other'),
+            ('Show/Clip.mkv', {'show': 'x', 'extra': True}, 'extra'),
+            ('Film/Film.mkv', {'movie': 'film.2001'}, 'movie'),
+            ('Show/Show.S01E01.mkv', {'show': 'x'}, 'episode'),
+            ('Show/Show.S01E01.mkv', None, 'unplanned'),
+            ('Film/cover.jpg', {'movie': 'film.2001'}, 'unplanned'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, expected)
+
+    def test_season(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E02.1080p.mkv', {}, 1),
+            ('Show/Show.S01E02.1080p.mkv', {'season': 0}, 0),
+            ('Show/Show Season 3 - 02.mkv',
+             {'pattern': re.compile(r'Season (?P<season>\d+)')}, 3),
+            ('Show/Show - 02.mkv', {}, None),
+        ):  # fmt: skip
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.season
+
+                t.assertEqual(ret, expected)
+
+    def test_episode(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E02.1080p.mkv', {}, 2),
+            ('Show/Show.S01E02.1080p.mkv', {'episode': 9}, 9),
+            ('Show/Show - 3 [ABCDEF12].mkv', {'episode_offset': 4}, 7),
+            ('Show/Show Short 5 of 7.mp4',
+             {'pattern': re.compile(r'Short (?P<episode>\d+) of')}, 5),
+            ('Show/Show Special.mkv', {}, None),
+        ):  # fmt: skip
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.episode
+
+                t.assertEqual(ret, expected)
+
+    def test_title(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E02.Two.Words.1080p.mkv', {}, 'two.words'),
+            ('Show/Show Short 5 of 7 - Some Name.mp4',
+             {'pattern': re.compile(r'of \d+ - (?P<title>.+)')},
+             'some.name'),
+        ):  # fmt: skip
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.title
+
+                t.assertEqual(ret, expected)
+
+    def test_extra_name(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show - Clean Opening 1 (Ver.2) [ABCDEF12].mkv',
+             {'pattern': re.compile(r'Show - (?P<name>.+?) \[')},
+             'clean.opening.1.ver.2'),
+            ('Show/Show - Opening 1.mkv',
+             {'pattern': re.compile(r'Show - (?P<name>.+)'), 'pad': 2},
+             'opening.01'),
+            ('Show/Plain Clip.mkv', {}, 'plain.clip'),
+        ):  # fmt: skip
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', extra=True, **fields)
+
+                ret = t.placement.extra_name
+
+                t.assertEqual(ret, expected)
+
+    def test_language(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E01.es.srt', {}, 'es'),
+            ('Film/Subs/3_English.srt', {}, 'en'),
+            ('Film/Subs/2_Eng.srt', {}, 'en'),
+            ('Show/Show.S01E01.srt', {'language': 'en'}, 'en'),
+            ('Show/Show.S01E01-Grp.srt', {}, ''),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.language
+
+                t.assertEqual(ret, expected)
+
+    def test_facts(t) -> None:
+        for path, fields, expected in (
+            (
+                'Show.S01.1080p.AMZN.WEBRip.DDP5.1.x264-GRP/'
+                'Show.S01E01.1080p.WEB.h264-GRP.mkv',
+                {},
+                {
+                    'source': 'WEB',
+                    'edition': '',
+                    'group': 'GRP',
+                    'claims': {
+                        'resolution': '1080p',
+                        'video': 'AVC',
+                        'audio': 'E-AC-3',
+                        'channels': '5.1',
+                    },
+                },
+            ),
+            (
+                'Film 2001 (1080p BluRay x265 NAME)/Film (2001).mkv',
+                {'group': 'NAME', 'edition': 'Cut'},
+                {
+                    'source': 'BluRay',
+                    'edition': 'Cut',
+                    'group': 'NAME',
+                    'claims': {'resolution': '1080p', 'video': 'HEVC'},
+                },
+            ),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(movie='x', **fields)
+
+                ret = t.placement.facts
+
+                t.assertEqual(ret, expected)
+
+    def test_crc32(t) -> None:
+        t.placement._path = 'Show/[Grp] Show - 01 [abcdef12].mkv'
+        ret = t.placement.crc32
+        t.assertEqual(ret, 'ABCDEF12')
+
+
+    def test_extension(t) -> None:
+        t.placement._path = 'Show/Show.S01E02.MKV'
+        ret = t.placement.extension
+        t.assertEqual(ret, 'mkv')
+
+
+class ShowTests(TestCase):
+    """Unit tests for media_library.placement.Show."""
+
+    def setUp(t) -> None:
+        t.show = Show('show.one', [])
+
+    def test_seasons(t) -> None:
+        t.show._seasons_of = [0, 2, 1, 2, None]
+        ret = t.show.seasons
+        t.assertEqual(ret, [1, 2])
+
+    def test_width(t) -> None:
+        for episodes, expected in (([1, 99], 2), ([5, 120], 3), ([], 2)):
+            with t.subTest(str(episodes)):
+                t.show._episodes_of = episodes
+                ret = t.show.width
+                t.assertEqual(ret, expected)
+
+    def test_path(t) -> None:
+        for kind, season, episode, title, name, seasons, expected in (
+            ('episode', 1, 5, 'some.title', '', [1, 2],
+             'shows/show.one/s01/show.one.s01e05.some.title.mkv'),
+            ('episode', 13, 5, '', '', [13],
+             'shows/show.one/show.one.s13e05.mkv'),
+            ('episode', 0, 1, '', '', [1, 2],
+             'shows/show.one/s00/show.one.s00e01.mkv'),
+            ('episode', 0, 1, 'pilot', '', [1],
+             'shows/show.one/show.one.s00e01.pilot.mkv'),
+            ('extra', None, None, '', 'clean.opening', [1],
+             'shows/show.one/extras/show.one.clean.opening.mkv'),
+        ):  # fmt: skip
+            with t.subTest(expected):
+                t.show._seasons_of = seasons
+                t.show._episodes_of = [episode or 1]
+                placement = Mock(
+                    spec=[*PLACEMENT_FACTS, 'extension'],
+                    kind=kind,
+                    season=season,
+                    episode=episode,
+                    title=title,
+                    extra_name=name,
+                    extension='mkv',
+                )
+                ret = t.show.path(placement)
+                t.assertEqual(ret, expected)
