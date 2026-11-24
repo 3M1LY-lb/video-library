@@ -1,3 +1,4 @@
+import errno
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -137,6 +138,25 @@ class DriveRunTests(TestCase):
             t.assertRaises(PowerCut),
         ):
             list(getattr(t.make(ROWS), command)(real=True))
+
+    def assert_probe_stops(
+        t, command: str, side_effect: object, failure: str
+    ) -> None:
+        """Assert that a real command stops at the probe and changes
+        nothing."""
+        before = snapshot(t.base)
+        run = t.make(ROWS)
+
+        with (
+            patch(f'{SRC}.rename', side_effect=side_effect),
+            t.assertRaises(RunStopped) as caught,
+        ):
+            list(getattr(run, command)(real=True))
+
+        t.assertEqual(
+            str(caught.exception), f'probe failed, nothing changed: {failure}'
+        )
+        t.assertEqual(snapshot(t.base), before)
 
     def test_step_count(t) -> None:
         with t.subTest('counts every step of a full run'):
@@ -349,6 +369,45 @@ class DriveRunTests(TestCase):
         t.assertEqual(planted.read_bytes(), b'planted')
         moved = t.root / 'shows/x/x.s01e01.mkv'
         t.assertEqual(moved.read_bytes(), b'aaaa')
+
+    def test_probe(t) -> None:
+        einval = OSError(errno.EINVAL, os.strerror(errno.EINVAL))
+        for side_effect, failure in (
+            (os.rename, 'the rename replaces an existing file'),
+            (einval, 'the rename fails: Invalid argument'),
+        ):
+            with t.subTest('apply', failure=failure):
+                t.reset()
+                t.assert_probe_stops('apply', side_effect, failure)
+
+            with t.subTest('undo', failure=failure):
+                t.reset()
+                list(t.make(ROWS).apply(real=True))
+                t.assert_probe_stops('undo', side_effect, failure)
+
+        with t.subTest('a dry run does not probe'):
+            t.reset()
+            with patch(f'{SRC}.rename', side_effect=einval):
+                ret = list(t.make(ROWS).apply(real=False))
+            t.assertIn('move: Old/a.mkv -> shows/x/x.s01e01.mkv', ret)
+            t.assertFalse(t.paths['journal'].exists())
+
+        with t.subTest('the probe renames only its own scratch files'):
+            t.reset()
+            with patch(f'{SRC}.rename', side_effect=rename) as spy:
+                list(t.make(ROWS).apply(real=True))
+            first, second = spy.call_args_list[0].args
+            for scratch in (first, second):
+                t.assertEqual(scratch.parent, t.root)
+                t.assertTrue(scratch.name.startswith('.media-library-probe-'))
+            t.assertNotEqual(first, second)
+            t.assertEqual(
+                spy.call_args_list[1],
+                call(t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'),
+            )
+            t.assertEqual(
+                [path for path in tree(t.root) if 'probe' in path], []
+            )
 
     def test_apply_rmdir_error(t) -> None:
         (t.root / 'Locked/Empty').mkdir(parents=True)
