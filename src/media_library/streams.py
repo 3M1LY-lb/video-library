@@ -92,6 +92,23 @@ class StreamRow:
         ]  # fmt: skip
         return ', '.join(dict.fromkeys(codes))
 
+    def disagreements(
+        self, claims: dict[str, str]
+    ) -> list[tuple[str, str, str]]:
+        """Return each claim of a name that these streams contradict.
+
+        Parameters
+        ----------
+        claims
+            The stream facts that a file name claims, by fact name.
+
+        Returns
+        -------
+        list
+            The fact name, the claim, and what the streams hold.
+        """
+        raise NotImplementedError
+
     @cached_property
     def _tracks(self) -> list[Track]:
         """The audio tracks."""

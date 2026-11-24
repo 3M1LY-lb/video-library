@@ -135,3 +135,62 @@ class StreamTableTests(TestCase):
         with t.subTest('returns None for a path without a row'):
             ret = t.stream_table.row('folder/other.mkv')
             t.assertIsNone(ret)
+
+
+class StreamRowDisagreementsTests(TestCase):
+    """Unit tests for media_library.streams.StreamRow.disagreements."""
+
+    def setUp(t) -> None:
+        t.stream_row = StreamRow(
+            fields(
+                container='Matroska',
+                video_format='HEVC',
+                bit_depth='10',
+                width='1920',
+                height='1080',
+                hdr_format='Dolby Vision / SMPTE ST 2086',
+                audio='en:E-AC-3:6: | ja:AAC:2:',
+            )
+        )
+
+    def test_disagreements(t) -> None:
+        for claims, expected in (
+            (
+                {
+                    'resolution': '1080p',
+                    'video': 'HEVC',
+                    'bit depth': '10-bit',
+                    'hdr': 'Dolby Vision, HDR10',
+                    'audio': 'E-AC-3, AAC',
+                    'channels': '5.1',
+                    'languages': 'multi',
+                },
+                [],
+            ),
+            ({'resolution': '2160p'}, [('resolution', '2160p', '1080p')]),
+            ({'video': 'AVC'}, [('video', 'AVC', 'HEVC 10-bit')]),
+            ({'hdr': 'HDR10+'},
+             [('hdr', 'HDR10+', 'Dolby Vision, HDR10')]),
+            ({'audio': 'AC-3'},
+             [('audio', 'AC-3', 'E-AC-3 5.1, AAC 2.0')]),
+            ({'channels': '7.1'},
+             [('channels', '7.1', 'E-AC-3 5.1, AAC 2.0')]),
+            ({'languages': 'ja'}, []),
+            ({'languages': 'fr'}, [('languages', 'fr', 'en, ja')]),
+        ):  # fmt: skip
+            with t.subTest(str(claims)):
+                ret = t.stream_row.disagreements(claims)
+                t.assertEqual(ret, expected)
+
+        with t.subTest('finds no HDR in a stream without HDR'):
+            t.stream_row._fields = fields(container='Matroska')
+            ret = t.stream_row.disagreements({'hdr': 'HDR10'})
+            t.assertEqual(ret, [('hdr', 'HDR10', 'none')])
+
+        with t.subTest('finds no multi language in one language'):
+            t.stream_row._fields = fields(
+                container='Matroska', audio='en:AAC:2:'
+            )
+            t.stream_row.__dict__.pop('_tracks', None)
+            ret = t.stream_row.disagreements({'languages': 'multi'})
+            t.assertEqual(ret, [('languages', 'multi', 'en')])
