@@ -387,8 +387,16 @@ class DriveRun:
         return failures
 
     def _folder_problem(self, folder: str) -> str:
-        """Return why a step must not use a new folder, or ''."""
-        if folder.casefold() in self._old_folders:
+        """Return why a step must not use a new folder, or ''.
+
+        A step must not use a new folder that differs from an old folder
+        only in case, a folder that the plan removes, or a folder that is
+        a file. A new folder with the same spelling as an old folder that
+        the plan does not remove is that old folder.
+        """
+        key = folder.casefold()
+        others = self._old_spellings.get(key, set()) - {folder}
+        if others or key in self._removed_folders:
             return (
                 'new folder meets an old folder when case is ignored: '
                 f'{folder}'
@@ -399,13 +407,28 @@ class DriveRun:
         return ''
 
     @cached_property
+    def _old_spellings(self) -> dict[str, set[str]]:
+        """The spellings of the old folders of the plan, by folded case."""
+        spellings: dict[str, set[str]] = {}
+        for folder in self._old_folders:
+            spellings.setdefault(folder.casefold(), set()).add(folder)
+        return spellings
+
+    @cached_property
     def _old_folders(self) -> frozenset[str]:
-        """The old folders of the plan, with case folded."""
+        """The old folders of the plan."""
         folders = {row.old for row in self._rows if row.action == 'rmdir'}
         for row in self._rows:
             if row.action in MOVES or row.action == 'delete':
                 folders.update(_folders_of(row.old))
-        return frozenset(folder.casefold() for folder in folders)
+        return frozenset(folders)
+
+    @cached_property
+    def _removed_folders(self) -> frozenset[str]:
+        """The folders that the plan removes, with case folded."""
+        return frozenset(
+            row.old.casefold() for row in self._rows if row.action == 'rmdir'
+        )
 
     def _old_failures(self, row: Row) -> list[str]:
         """Return the failures of the old path of a row."""
