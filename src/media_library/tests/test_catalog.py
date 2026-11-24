@@ -1,0 +1,118 @@
+from unittest import TestCase
+
+from media_library.catalog import Catalog, Rule, Ruling
+
+TEXT = """
+[[rule]]
+match = '^Show One/Extras/'
+show = 'show.one'
+extra = true
+pattern = 'Show One - (?P<name>.+)'
+pad = 2
+ruling = 'first-case'
+
+[[rule]]
+match = '^Show One/'
+show = 'show.one'
+season = 1
+episode_offset = 4
+language = 'en'
+
+[[rule]]
+match = '^Film/'
+movie = 'film.title.2001'
+group = 'GRP'
+edition = 'Cut'
+
+[[rule]]
+match = '^Junk/'
+action = 'delete'
+
+[[ruling]]
+id = 'first-case'
+case = 'The case text.'
+options = ['a: one way', 'b: another way']
+recommendation = 'a'
+"""
+
+
+def plain(rule: Rule) -> Rule:
+    """Return `rule` with its expressions as text."""
+    pattern = rule.pattern.pattern if rule.pattern else None
+    return rule._replace(match=rule.match.pattern, pattern=pattern)
+
+
+class CatalogTests(TestCase):
+    """Unit tests for media_library.catalog.Catalog."""
+
+    def setUp(t) -> None:
+        t.catalog = Catalog(TEXT)
+
+    def test_rule(t) -> None:
+        with t.subTest('returns the first rule whose match fits'):
+            ret = t.catalog.rule('Show One/Extras/Show One - Clip.mkv')
+            t.assertEqual(ret.extra, True)
+
+        with t.subTest('returns None when no rule fits'):
+            ret = t.catalog.rule('Elsewhere/file.mkv')
+            t.assertIsNone(ret)
+
+    def test_rules(t) -> None:
+        with t.subTest('reads each rule with its defaults'):
+            ret = t.catalog.rules
+            t.assertEqual(
+                list(map(plain, ret)),
+                [
+                    Rule(
+                        match='^Show One/Extras/',
+                        show='show.one',
+                        extra=True,
+                        pattern='Show One - (?P<name>.+)',
+                        pad=2,
+                        ruling='first-case',
+                    ),
+                    Rule(
+                        match='^Show One/',
+                        show='show.one',
+                        season=1,
+                        episode_offset=4,
+                        language='en',
+                    ),
+                    Rule(
+                        match='^Film/',
+                        movie='film.title.2001',
+                        group='GRP',
+                        edition='Cut',
+                    ),
+                    Rule(match='^Junk/', action='delete'),
+                ],
+            )
+
+        with t.subTest('raises ValueError on an unknown rule key'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'shwo': 'y'}]}
+            t.catalog.__dict__.pop('rules', None)
+            with t.assertRaises(ValueError) as caught:
+                t.catalog.rules
+            t.assertEqual(str(caught.exception), "unknown rule key: 'shwo'")
+
+        with t.subTest('raises ValueError on an unknown ruling id'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'ruling': 'none'}]}
+            t.catalog.__dict__.pop('rules', None)
+            t.catalog.__dict__.pop('rulings', None)
+            with t.assertRaises(ValueError) as caught:
+                t.catalog.rules
+            t.assertEqual(str(caught.exception), "unknown ruling: 'none'")
+
+    def test_rulings(t) -> None:
+        ret = t.catalog.rulings
+        t.assertEqual(
+            ret,
+            {
+                'first-case': Ruling(
+                    id='first-case',
+                    case='The case text.',
+                    options=('a: one way', 'b: another way'),
+                    recommendation='a',
+                ),
+            },
+        )
