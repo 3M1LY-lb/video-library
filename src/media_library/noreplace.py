@@ -4,7 +4,13 @@ The rename calls the Linux `renameat2` call with `RENAME_NOREPLACE`, so
 the kernel refuses an existing target in the same step as the rename.
 """
 
+import errno
+import os
+from ctypes import CDLL, get_errno
 from pathlib import Path
+
+AT_FDCWD = -100
+RENAME_NOREPLACE = 1
 
 
 def rename(old: Path, new: Path) -> None:
@@ -18,4 +24,14 @@ def rename(old: Path, new: Path) -> None:
         The rename fails for another reason, such as a filesystem that
         does not support the flag.
     """
-    raise NotImplementedError
+    renameat2 = getattr(CDLL(None, use_errno=True), 'renameat2', None)
+    if renameat2 is None:
+        number = errno.ENOSYS
+    elif renameat2(
+        AT_FDCWD, os.fsencode(old), AT_FDCWD, os.fsencode(new),
+        RENAME_NOREPLACE,
+    ):  # fmt: skip
+        number = get_errno()
+    else:
+        return
+    raise OSError(number, os.strerror(number), str(old), None, str(new))

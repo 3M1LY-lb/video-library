@@ -6,11 +6,19 @@ and the delete rows only in `delete`. It changes no mode and no owner. A
 journal outside the drive records each step before and after it runs.
 """
 
+import os
 from collections.abc import Iterator
+from functools import cached_property
 from pathlib import Path
 
-from media_library.journal import Journal
+from media_library.journal import Entry, Journal
 from media_library.library import Row
+from media_library.noreplace import rename
+
+MOVES = frozenset(('move', 'remove'))
+RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
+ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete'))
+PARTIAL_SUFFIX = '.media-library-partial'
 
 
 class RunStopped(Exception):
@@ -39,12 +47,23 @@ class DriveRun:
     @property
     def step_count(self) -> int:
         """The number of steps of this run."""
-        raise NotImplementedError
+        return len(self._steps)
 
     @property
     def failures(self) -> list[str]:
         """Each preflight failure of the steps of this run."""
-        raise NotImplementedError
+        failures = []
+        if not os.access(self._root, os.W_OK):
+            failures.append(f'root is not writable: {self._root}')
+        failures.extend(self._journal_failures)
+        failures.extend(
+            f'unknown action {row.action}: {row.old or row.new}'
+            for row in self._rows
+                if row.action not in ACTIONS
+        )  # fmt: skip
+        for row in self._steps:
+            failures.extend(self._row_failures(row))
+        return list(dict.fromkeys(failures))
 
     def apply(self, real: bool) -> Iterator[str]:
         """Take the steps of this run, or only list them in a dry run.
@@ -60,7 +79,17 @@ class DriveRun:
             The journal cannot serve the run, or a step meets an open
             ruling, a path outside the root, or an existing new path.
         """
-        raise NotImplementedError
+        if real:
+            self._check_journal()
+            self._resume()
+        for row in self._steps:
+            if self._done(row):
+                yield f'done before: {row.old or row.new}'
+            elif not real:
+                yield _step_text(row)
+            else:
+                self._refuse(row)
+                yield from self._take(row)
 
     @property
     def deletions(self) -> list[str]:
@@ -71,12 +100,14 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run.
         """
-        raise NotImplementedError
+        self._check_journal()
+        return [self._deletion(row) for row in self._delete_rows]
 
     @property
     def delete_failures(self) -> list[str]:
         """Each failure of a delete row."""
-        raise NotImplementedError
+        failures = [self._delete_failure(row) for row in self._delete_rows]
+        return [failure for failure in failures if failure]
 
     def delete(self) -> Iterator[str]:
         """Delete the files of the delete rows, after a check of each row.
@@ -92,7 +123,23 @@ class DriveRun:
             The journal cannot serve the run, or a delete row fails the
             check.
         """
-        raise NotImplementedError
+        self._check_journal()
+        failures = self.delete_failures
+        if failures:
+            raise RunStopped(
+                f'delete not started: {len(failures)} rows fail the check'
+            )
+        self._resume()
+        for row in self._delete_rows:
+            if self._deleted(row):
+                continue
+            failure = self._delete_failure(row)
+            if failure:
+                raise RunStopped(failure)
+            self._journal.record('start', row)
+            self._path(row.old).unlink()
+            self._journal.record('done', row)
+            yield f'deleted: {row.old}'
 
     def undo(self, real: bool) -> Iterator[str]:
         """Reverse the done steps of the journal in reverse order.
@@ -107,12 +154,28 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, or an old path exists.
         """
-        raise NotImplementedError
+        self._check_journal()
+        if real:
+            self._resume()
+        for row in self._undo_rows:
+            if row.action == 'delete':
+                yield f'delete has no undo: {row.old}'
+            elif row.action == 'create' and not self._created(row):
+                yield f'changed since the run, kept: {row.new}'
+            elif not real:
+                yield _undo_text(row)
+            elif row.action == 'mkdir' and any(self._path(row.new).iterdir()):
+                yield f'not empty, kept: {row.new}'
+            else:
+                self._journal.record('undo', row)
+                self._reverse(row)
+                self._journal.record('undone', row)
+                yield _undo_text(row)
 
     @property
     def done_count(self) -> int:
         """The number of done rows that verify checks."""
-        raise NotImplementedError
+        return sum(row.action != 'mkdir' for row in self._done_rows)
 
     @property
     def verify_problems(self) -> list[str]:
@@ -123,4 +186,388 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run.
         """
-        raise NotImplementedError
+        self._check_journal()
+        problems = []
+        for row in self._done_rows:
+            if row.action in RUN_ACTIONS:
+                new = self._path(row.new)
+                if not new.exists():
+                    problems.append(f'new path missing: {row.new}')
+                elif new.stat().st_size != self._expected_size(row):
+                    problems.append(f'new path has another size: {row.new}')
+            if row.old and self._path(row.old).exists():
+                problems.append(f'old path still there: {row.old}')
+        return problems
+
+    @property
+    def _steps(self) -> list[Row]:
+        """The rows that a run takes: all, or those of the scope folder."""
+        if not self._scope:
+            return [
+                row
+                for row in self._rows
+                    if row.action in RUN_ACTIONS or row.action == 'rmdir'
+            ]  # fmt: skip
+        return [
+            row
+            for row in self._rows
+                if row.action in RUN_ACTIONS
+                and row.new.startswith(f'{self._scope}/')
+        ]  # fmt: skip
+
+    @property
+    def _delete_rows(self) -> list[Row]:
+        """The delete rows of the plan."""
+        return [row for row in self._rows if row.action == 'delete']
+
+    def _deletion(self, row: Row) -> str:
+        """Return the line of one delete row."""
+        failure = self._delete_failure(row)
+        if failure:
+            return f'fails: {failure}'
+        if self._deleted(row):
+            return f'done before: {row.old}'
+        size = self._path(row.old).stat().st_size
+        return f'delete: {row.old} ({size} bytes)'
+
+    def _delete_failure(self, row: Row) -> str:
+        """Return why a delete row fails the check, or ''."""
+        refusal = self._refusal(row)
+        if refusal or self._deleted(row):
+            return refusal
+        failures = self._old_failures(row)
+        return failures[0] if failures else ''
+
+    def _deleted(self, row: Row) -> bool:
+        """Return whether the journal and the drive show a row deleted."""
+        state = self._states.get(row)
+        return state in ('start', 'done') and not self._path(row.old).exists()
+
+    @property
+    def _journal_failures(self) -> list[str]:
+        """Each reason that the journal cannot serve a run."""
+        failures = []
+        journal = self._journal.path
+        if journal.resolve().is_relative_to(self._root.resolve()):
+            failures.append(f'journal lies on the drive: {journal}')
+        failures.extend(
+            f'journal line {entry.number} matches no row of the plan: '
+            + ' '.join(filter(None, entry.row[:3]))
+            for entry in self._journal.entries
+                if not self._known(entry.row)
+        )  # fmt: skip
+        return failures
+
+    def _known(self, row: Row) -> bool:
+        """Return whether a journal step is a step of the plan."""
+        if row.action == 'mkdir':
+            steps = self._plan_folders
+        else:
+            steps = self._plan_steps
+        return row in steps and not self._refusal(row)
+
+    @cached_property
+    def _plan_steps(self) -> frozenset[Row]:
+        """The rows of the plan without an open ruling."""
+        return frozenset(row for row in self._rows if not row.ruling)
+
+    @cached_property
+    def _plan_folders(self) -> frozenset[Row]:
+        """The folder steps of the new paths of the plan."""
+        return frozenset(
+            Row('mkdir', '', folder, '')
+            for row in self._plan_steps
+                if row.action in RUN_ACTIONS
+            for folder in _folders_of(row.new)
+        )  # fmt: skip
+
+    def _check_journal(self) -> None:
+        """Raise RunStopped when the journal cannot serve a run."""
+        failures = self._journal_failures
+        if failures:
+            raise RunStopped(failures[0])
+
+    @property
+    def _done_rows(self) -> list[Row]:
+        """The steps whose last journal entry is done, in journal order."""
+        return [
+            entry.row
+            for entry in self._last_entries
+                if entry.state == 'done'
+        ]  # fmt: skip
+
+    @property
+    def _last_entries(self) -> list[Entry]:
+        """The last journal entry of each step, in journal order."""
+        last = {entry.row: entry for entry in self._journal.entries}
+        return sorted(last.values())
+
+    @property
+    def _states(self) -> dict[Row, str]:
+        """The last journal state of each step."""
+        return {entry.row: entry.state for entry in self._last_entries}
+
+    def _resume(self) -> None:
+        """Write each entry that a stop left out after a step.
+
+        An entry goes in only when the drive shows the step complete.
+        """
+        for entry in self._last_entries:
+            if entry.state == 'start' and self._done(entry.row):
+                self._journal.record('done', entry.row)
+            elif entry.state == 'undo' and self._undone(entry.row):
+                self._journal.record('undone', entry.row)
+            elif entry.state == 'start' and entry.row.action == 'create':
+                self._partial(entry.row).unlink(missing_ok=True)
+
+    @property
+    def _undo_rows(self) -> list[Row]:
+        """The steps that undo reverses, newest first."""
+        return [
+            entry.row
+            for entry in reversed(self._last_entries)
+                if entry.state in ('done', 'undo')
+        ]  # fmt: skip
+
+    def _row_failures(self, row: Row) -> list[str]:
+        """Return the preflight failures of one step."""
+        refusal = self._refusal(row)
+        if refusal:
+            return [refusal]
+        if row.action == 'rmdir' or self._done(row):
+            return []
+        failures = self._old_failures(row) if row.action in MOVES else []
+        preview = self._preview_file(row)
+        if row.action == 'create' and not preview.is_file():
+            failures.append(f'preview file missing: {preview}')
+        problems = [
+            self._folder_problem(name) for name in _folders_of(row.new)
+        ]
+        failures.extend(problem for problem in problems if problem)
+        if self._path(row.new).exists():
+            failures.append(f'new path exists: {row.new}')
+        elif row.action in MOVES and self._path(row.old).exists():
+            old_device = self._device(self._path(row.old))
+            if old_device != self._device(self._path(row.new)):
+                failures.append(f'other device: {row.old}')
+        return failures
+
+    def _folder_problem(self, folder: str) -> str:
+        """Return why a step must not use a new folder, or ''."""
+        if folder.casefold() in self._old_folders:
+            return (
+                'new folder meets an old folder when case is ignored: '
+                f'{folder}'
+            )
+        path = self._path(folder)
+        if path.exists() and not path.is_dir():
+            return f'new folder is a file: {folder}'
+        return ''
+
+    @cached_property
+    def _old_folders(self) -> frozenset[str]:
+        """The old folders of the plan, with case folded."""
+        folders = {row.old for row in self._rows if row.action == 'rmdir'}
+        for row in self._rows:
+            if row.action in MOVES or row.action == 'delete':
+                folders.update(_folders_of(row.old))
+        return frozenset(folder.casefold() for folder in folders)
+
+    def _old_failures(self, row: Row) -> list[str]:
+        """Return the failures of the old path of a row."""
+        old = self._path(row.old)
+        if not old.exists():
+            return [f'old path missing: {row.old}']
+        size = old.stat().st_size
+        listed = self._sizes.get(row.old)
+        if size != listed:
+            return [f'size {size}, listing says {listed}: {row.old}']
+        return []
+
+    def _refusal(self, row: Row) -> str:
+        """Return why the tool refuses a row, or ''."""
+        if row.ruling:
+            return f'row has an open ruling: {row.old or row.new}'
+        for path in filter(None, (row.old, row.new)):
+            if not self._inside(path):
+                return f'path leaves the root: {path}'
+        return ''
+
+    def _refuse(self, row: Row) -> None:
+        """Raise RunStopped when the tool refuses a row."""
+        refusal = self._refusal(row)
+        if refusal:
+            raise RunStopped(refusal)
+
+    def _inside(self, path: str) -> bool:
+        """Return whether a relative path resolves under the root."""
+        if Path(path).is_absolute() or '..' in path.split('/'):
+            return False
+        root = self._root.resolve()
+        return (root / path).resolve().is_relative_to(root)
+
+    def _done(self, row: Row) -> bool:
+        """Return whether the drive already shows the result of a step."""
+        if row.action == 'mkdir':
+            return self._path(row.new).is_dir()
+        if row.action in ('rmdir', 'delete'):
+            return not self._path(row.old).exists()
+        if row.action == 'create':
+            return self._created(row)
+        new = self._path(row.new)
+        if row.action in MOVES and self._path(row.old).exists():
+            return False
+        return new.is_file() and new.stat().st_size == self._expected_size(row)
+
+    def _created(self, row: Row) -> bool:
+        """Return whether a new file holds its preview file unchanged."""
+        new = self._path(row.new)
+        preview = self._preview_file(row)
+        if not (new.is_file() and preview.is_file()):
+            return False
+        return new.read_bytes() == preview.read_bytes()
+
+    def _undone(self, row: Row) -> bool:
+        """Return whether the drive shows the reversal of a step."""
+        if row.action == 'mkdir':
+            return not self._path(row.new).exists()
+        if row.action == 'rmdir':
+            return self._path(row.old).is_dir()
+        if self._path(row.new).exists():
+            return False
+        if row.action == 'create':
+            return True
+        old = self._path(row.old)
+        return old.is_file() and old.stat().st_size == self._sizes.get(row.old)
+
+    def _take(self, row: Row) -> list[str]:
+        """Take one step of a real run and return its lines."""
+        if row.action == 'rmdir':
+            folder = self._path(row.old)
+            if any(folder.iterdir()):
+                return [f'not empty: {row.old}']
+            self._journal.record('start', row)
+            try:
+                folder.rmdir()
+            except OSError as error:
+                raise RunStopped(
+                    f'cannot remove folder {row.old}: {error.strerror}'
+                ) from error
+            self._journal.record('done', row)
+            return [f'removed folder: {row.old}']
+        new = self._path(row.new)
+        if new.exists():
+            raise RunStopped(f'new path exists: {row.new}')
+        partial = self._partial(row)
+        if row.action == 'create' and partial.exists():
+            scratch = partial.relative_to(self._root)
+            raise RunStopped(f'scratch path exists: {scratch}')
+        self._make_folders(row)
+        self._journal.record('start', row)
+        if row.action == 'create':
+            source = self._write_partial(row)
+        else:
+            source = self._path(row.old)
+        try:
+            rename(source, new)
+        except FileExistsError as error:
+            raise RunStopped(f'new path exists: {row.new}') from error
+        self._journal.record('done', row)
+        return [_step_text(row)]
+
+    def _write_partial(self, row: Row) -> Path:
+        """Write the preview file of a create row under its scratch name."""
+        data = self._preview_file(row).read_bytes()
+        partial = self._partial(row)
+        with partial.open('xb') as target:
+            target.write(data)
+            target.flush()
+            os.fsync(target.fileno())
+        return partial
+
+    def _partial(self, row: Row) -> Path:
+        """Return the scratch name of a create row, beside its new path."""
+        new = self._path(row.new)
+        return new.with_name(f'.{new.name}{PARTIAL_SUFFIX}')
+
+    def _make_folders(self, row: Row) -> None:
+        """Make each missing new folder of a step, with journal entries.
+
+        Raises
+        ------
+        RunStopped
+            A new folder is not fit for the step.
+        """
+        for folder in _folders_of(row.new):
+            problem = self._folder_problem(folder)
+            if problem:
+                raise RunStopped(problem)
+            if not self._path(folder).exists():
+                made = Row('mkdir', '', folder, '')
+                self._journal.record('start', made)
+                self._path(folder).mkdir()
+                self._journal.record('done', made)
+
+    def _reverse(self, row: Row) -> None:
+        """Reverse one done step."""
+        if row.action == 'mkdir':
+            self._path(row.new).rmdir()
+        elif row.action == 'rmdir':
+            self._path(row.old).mkdir(parents=True, exist_ok=True)
+        elif row.action == 'create':
+            self._path(row.new).unlink()
+        else:
+            old = self._path(row.old)
+            if old.exists():
+                raise RunStopped(f'old path exists: {row.old}')
+            old.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                rename(self._path(row.new), old)
+            except FileExistsError as error:
+                raise RunStopped(f'old path exists: {row.old}') from error
+
+    def _expected_size(self, row: Row) -> int:
+        """Return the size that the new path of a step must have."""
+        if row.action == 'create':
+            return self._preview_file(row).stat().st_size
+        return self._sizes.get(row.old, -1)
+
+    def _preview_file(self, row: Row) -> Path:
+        """Return the preview file that a create row copies."""
+        return self._preview / row.new
+
+    def _path(self, path: str) -> Path:
+        """Return the drive path of a relative plan path."""
+        return self._root / path
+
+    def _device(self, path: Path) -> int:
+        """Return the device of `path`, or of its nearest parent."""
+        while not path.exists():
+            path = path.parent
+        return path.stat().st_dev
+
+
+def _step_text(row: Row) -> str:
+    """Return the line that names one step."""
+    if row.action == 'create':
+        return f'create: {row.new}'
+    if row.action == 'rmdir':
+        return f'remove folder if empty: {row.old}'
+    return f'{row.action}: {row.old} -> {row.new}'
+
+
+def _undo_text(row: Row) -> str:
+    """Return the line that names the reversal of one step."""
+    if row.action == 'create':
+        return f'remove new file: {row.new}'
+    if row.action == 'rmdir':
+        return f'make folder: {row.old}'
+    if row.action == 'mkdir':
+        return f'remove new folder: {row.new}'
+    return f'move back: {row.new} -> {row.old}'
+
+
+def _folders_of(path: str) -> list[str]:
+    """Return the folders of a relative path, from the top down."""
+    parts = path.split('/')[:-1]
+    return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
