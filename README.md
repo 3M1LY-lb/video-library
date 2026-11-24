@@ -1,8 +1,8 @@
 # media-library
 
 media-library turns the listing of a media drive into a rename plan that a
-person reviews before anything on the drive changes. A later tool applies
-an approved plan. This tool reads its inputs and writes plan files only.
+person reviews before anything on the drive changes. Its drive commands
+then check, apply, verify and undo an approved plan.
 
 ## Commands
 
@@ -28,6 +28,89 @@ python3 -I bin/media-library check \
 
 `plan` writes the same files on each run with the same inputs. `check`
 exits with 1 and prints one line per broken invariant, or exits with 0.
+
+## Apply an approved plan
+
+Each drive command takes the same four options. The journal file must lie
+outside the drive, and one journal serves every run against one drive:
+
+```bash
+python3 -I bin/media-library <command> \
+  --listing <listing.tsv> \
+  --plan <plan folder>/plan.tsv \
+  --root <drive root> \
+  --journal <journal.tsv>
+```
+
+- `preflight` checks the root, the journal and each step of the run: the
+  old paths and their sizes, the new paths and the new folders, the
+  preview files and the device. It reports every failure and changes
+  nothing.
+- `apply` runs the plan check first. Without `--real` it lists the steps
+  and changes nothing. With `--real` it runs the preflight and the probe,
+  renames the files, creates the new files from `preview/`, and removes
+  each emptied old folder. Then it verifies the done rows.
+- `--scope <new folder>` limits `preflight` and `apply` to the rows of one
+  new folder. A scoped run removes no folder.
+- `verify` confirms each done row of the journal on the drive, and counts
+  the rows that it checked.
+- `undo` reverses the done rows of the journal, newest first. Without
+  `--real` it lists the reversals and changes nothing.
+- `delete` lists each delete row with its size on the drive, or with the
+  reason that the row fails the check. With `--real` it deletes the files
+  only when every row passes the check. A delete has no undo.
+
+### The probe
+
+Before its first change, a real `apply` or `undo` makes two scratch files
+of its own under the root. It renames one onto the other with the rename
+that the run uses, which must refuse to replace a file, and then it
+removes both. When that rename replaces the file or fails, the run stops
+and changes nothing. The probe decides whether a run can start on a
+filesystem, not the filesystem type. A dry run does not probe.
+
+### The journal
+
+Each journal line holds a state, an action, an old path and a new path,
+separated by tabs. A step gets a `start` line before it and a `done` line
+after it. A reversal gets an `undo` line before it and an `undone` line
+after it. Each new folder that `apply` makes gets lines of its own, with
+the action `mkdir`.
+
+After a stop, run the same command again. It first writes each `done` or
+`undone` line that the stop left out, when the drive shows the step
+complete. Then it takes the steps that remain. A create writes its file
+under a scratch name and renames it into place, and a rerun removes the
+scratch file of a create that stopped during its write.
+
+A command stops before it changes anything when a journal line is torn or
+malformed, when a line matches no row of the plan, or when the journal
+lies on the drive. The message names the line.
+
+### Stops and refusals
+
+A run stops at the first step that it must not take. It prints the steps
+that it took and the reason, and exits with 1. A stopped `apply` then
+verifies the done rows. A step whose result is already on the drive counts
+as done.
+
+A rename never replaces a file: the kernel refuses an existing target in
+the same call as the rename. The tool refuses a row with an open ruling, a
+path that leaves the root, an unknown action, a new folder that is a file,
+and a new folder that equals an old folder when case is ignored. A move
+never copies a file. Apply and undo remove only the files and folders that
+a run made, and only `delete` removes a listed file. The tool changes no
+mode and no owner.
+
+### What undo cannot reverse
+
+- A delete.
+- A created file whose content no longer equals its preview file. Undo
+  keeps the file and reports it.
+- A new folder that holds a file that the run did not put there. Undo
+  keeps the folder and reports it.
+- A step that the journal does not record, such as a row that was done on
+  the drive before the run.
 
 ## Inputs
 
@@ -56,7 +139,8 @@ exits with 1 and prints one line per broken invariant, or exits with 0.
 - `DISAGREEMENTS.txt`: each fact that an old name claims and the stream
   data contradicts.
 - `preview/`: each `INFO.yaml`, `README.md` and `.nomedia` file that the
-  apply step creates.
+  apply step creates. In `INFO.yaml`, a folder key such as `extras` covers
+  each file of that folder that has no key of its own.
 
 ## Tests
 
