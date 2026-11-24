@@ -66,7 +66,7 @@ def write_plan(
         {
             'plan.tsv': plan_table(library.rows),
             'PLAN.txt': plan_text(library.rows),
-            'RULINGS.txt': rulings_text(library.rulings),
+            'RULINGS.txt': rulings_text(library.rulings, library.ruled),
             'DISAGREEMENTS.txt': disagreements_text(
                 library.disagreements, library.overrides
             ),

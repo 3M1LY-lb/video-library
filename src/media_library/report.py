@@ -2,7 +2,7 @@
 
 from textwrap import fill
 
-from media_library.library import Disagreement, Row, RulingEntry
+from media_library.library import Disagreement, Row, Ruling, RulingEntry
 
 
 WIDTH = 58
@@ -56,10 +56,16 @@ def plan_text(rows: list[Row]) -> str:
     return '\n\n'.join(blocks) + '\n'
 
 
-def rulings_text(entries: list[RulingEntry]) -> str:
-    """Return `RULINGS.txt`: each open case with its files."""
+def rulings_text(entries: list[RulingEntry], ruled: list[Ruling]) -> str:
+    """Return `RULINGS.txt`: each open case with its files, then each
+    ruled case with its outcome."""
     blocks = [RULINGS_HEAD, f'entries: {len(entries)}']
     blocks.extend(map(_ruling_block, entries))
+    if not entries:
+        blocks.append('No case is open.')
+    if ruled:
+        outcomes = (f'{ruling.id}: {ruling.outcome}' for ruling in ruled)
+        blocks.append('\n'.join([f'ruled cases: {len(ruled)}', *outcomes]))
     return '\n\n'.join(blocks) + '\n'
 
 

@@ -68,9 +68,10 @@ class Catalog:
         rulings = (
             Ruling(
                 id=table['id'],
-                case=table['case'],
-                options=tuple(table['options']),
-                recommendation=table['recommendation'],
+                case=table.get('case', ''),
+                options=tuple(table.get('options', ())),
+                recommendation=table.get('recommendation', ''),
+                outcome=table.get('outcome', ''),
             )
             for table in self._tables.get('ruling', [])
         )

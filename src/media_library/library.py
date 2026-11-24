@@ -139,7 +139,8 @@ class Library:
     @property
     def ruled(self) -> list[Ruling]:
         """The ruled cases of the catalog, each with its outcome."""
-        raise NotImplementedError
+        rulings = self._catalog.rulings.values()
+        return [ruling for ruling in rulings if ruling.outcome]
 
     @cached_property
     def disagreements(self) -> list[Disagreement]:
@@ -288,6 +289,16 @@ class Library:
     @cached_property
     def _rulings_of(self) -> dict[str, str]:
         """The open case of each held-back file."""
+        settled = {ruling.id for ruling in self.ruled}
+        return {
+            path: ruling
+            for path, ruling in self._cases_of.items()
+                if ruling not in settled
+        }  # fmt: skip
+
+    @cached_property
+    def _cases_of(self) -> dict[str, str]:
+        """The case of each file that a ruling decides, open or ruled."""
         rulings = {}
         for path in self._videos:
             rule = self._rules[path]

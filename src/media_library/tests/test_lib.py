@@ -35,6 +35,7 @@ class WritePlanTests(TestCase):
         library = t.Library.return_value
         library.rows = sentinel.rows
         library.rulings = sentinel.rulings
+        library.ruled = sentinel.ruled
         library.disagreements = sentinel.disagreements
         library.overrides = sentinel.overrides
         library.created = sentinel.created
@@ -71,6 +72,9 @@ class WritePlanTests(TestCase):
                 'DISAGREEMENTS.txt': t.disagreements_text.return_value,
             },
             preview=sentinel.created,
+        )
+        t.rulings_text.assert_called_once_with(
+            sentinel.rulings, sentinel.ruled
         )
         t.assertEqual(
             t.disagreements_text.mock_calls,
