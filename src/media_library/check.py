@@ -101,7 +101,33 @@ class PlanCheck:
     @property
     def _case_problems(self) -> list[str]:
         """Paths that meet on a filesystem that ignores case."""
-        raise NotImplementedError
+        spellings: dict[str, set[str]] = {}
+        for row in self._rows:
+            if row.new:
+                spellings.setdefault(row.new.casefold(), set()).add(row.new)
+        problems = [
+            f'new paths differ only in case: {" and ".join(sorted(names))}'
+            for names in spellings.values()
+                if len(names) > 1
+        ]  # fmt: skip
+        olds = {
+            row.old.casefold(): (index, row.old)
+            for index, row in enumerate(self._rows)
+                if row.action in FILE_ACTIONS
+        }  # fmt: skip
+        for index, row in enumerate(self._rows):
+            met = olds.get(row.new.casefold()) if row.new else None
+            if met and met[0] > index:
+                problems.append(
+                    f'new path {row.new} meets the old path of a later row: '
+                    f'{met[1]}'
+                )
+            elif met and met[0] == index:
+                problems.append(
+                    'old and new paths differ only in case: '
+                    f'{met[1]} and {row.new}'
+                )
+        return problems
 
     @property
     def _name_problems(self) -> list[str]:
