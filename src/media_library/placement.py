@@ -126,7 +126,7 @@ class Placement:
     @property
     def regular_seasons(self) -> int | None:
         """The number of regular seasons of the show, or None."""
-        raise NotImplementedError
+        return self._rule.regular_seasons if self._rule else None
 
     @property
     def _file_name(self) -> str:
@@ -234,12 +234,6 @@ class Show:
         self._folder = folder
         self._placements = placements
 
-    @property
-    def _seasons(self) -> list[int]:
-        """The regular season numbers on the drive, in order."""
-        regular = {season for season in self._seasons_of if season}
-        return sorted(regular)
-
     @cached_property
     def _regular_seasons(self) -> int:
         """The number of regular seasons that the rules of the show give.
@@ -249,7 +243,16 @@ class Show:
         ValueError
             Two rules give different numbers.
         """
-        raise NotImplementedError
+        if len(self._season_counts) > 1:
+            raise ValueError(
+                f'show rules with different regular_seasons: {self._folder}'
+            )
+        return next(iter(self._season_counts))
+
+    @property
+    def _season_counts(self) -> set[int | None]:
+        """The regular season numbers that the rules of the show give."""
+        return {placement.regular_seasons for placement in self._placements}
 
     @property
     def _width(self) -> int:
@@ -266,17 +269,8 @@ class Show:
         code = f'{season}e{placement.episode:0{self._width}d}'
         words = filter(None, (self._folder, code, placement.title))
         name = '.'.join(words)
-        folder = f'{base}/{season}' if len(self._seasons) > 1 else base
+        folder = f'{base}/{season}' if self._regular_seasons > 1 else base
         return f'{folder}/{name}.{placement.extension}'
-
-    @cached_property
-    def _seasons_of(self) -> list[int | None]:
-        """The season of each episode."""
-        return [
-            placement.season
-            for placement in self._placements
-                if placement.kind == 'episode'
-        ]  # fmt: skip
 
     @cached_property
     def _episodes_of(self) -> list[int]:

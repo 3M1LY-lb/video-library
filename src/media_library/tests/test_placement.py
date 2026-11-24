@@ -198,11 +198,6 @@ class ShowTests(TestCase):
     def setUp(t) -> None:
         t.show = Show('show.one', [])
 
-    def test__seasons(t) -> None:
-        t.show._seasons_of = [0, 2, 1, 2, None]
-        ret = t.show._seasons
-        t.assertEqual(ret, [1, 2])
-
     def test__regular_seasons(t) -> None:
         with t.subTest('returns the number that every rule gives'):
             t.show._placements = [

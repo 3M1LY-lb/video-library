@@ -224,11 +224,22 @@ class Library:
 
     @cached_property
     def _shows(self) -> dict[str, Show]:
-        """The layout of each show folder."""
+        """The layout of each show folder.
+
+        Raises
+        ------
+        ValueError
+            The rule of an episode or an extra gives no number of regular
+            seasons.
+        """
         members: dict[str, list[Placement]] = {}
         for path, placement in self._placements.items():
             rule = self._rules[path]
             if rule and rule.show and placement.kind in ('episode', 'extra'):
+                if rule.regular_seasons is None:
+                    raise ValueError(
+                        f'show rule without regular_seasons: {rule.show}'
+                    )
                 members.setdefault(rule.show, []).append(placement)
         return {
             folder: Show(folder, files) for folder, files in members.items()
