@@ -1,0 +1,824 @@
+import os
+from collections.abc import Callable
+from pathlib import Path
+from shutil import rmtree
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import call, patch
+
+from media_library.apply import DriveRun, Row, RunStopped
+from media_library.journal import Journal, JournalError
+from media_library.noreplace import rename
+
+SRC = 'media_library.apply'
+
+FILES = {'Old/a.mkv': b'aaaa', 'Old/a.srt': b'ss', 'Old/junk.nfo': b'n'}
+ROWS = [
+    Row('move', 'Old/a.mkv', 'shows/x/x.s01e01.mkv', ''),
+    Row('move', 'Old/a.srt', 'shows/x/x.s01e01.en.srt', ''),
+    Row('remove', 'Old/junk.nfo', '_removed/Old/junk.nfo', ''),
+    Row('delete', 'Bad/bad.mkv', '', ''),
+    Row('create', '', 'shows/x/INFO.yaml', ''),
+    Row('rmdir', 'Bad', '', ''),
+    Row('rmdir', 'Old', '', ''),
+    Row('rmdir', 'Full', '', ''),
+]
+STOPPED_ROWS = {
+    Row('move', 'Old/a.mkv', 'shows/x/x.s01e01.mkv', ''):
+        'move back: shows/x/x.s01e01.mkv -> Old/a.mkv',
+    Row('create', '', 'shows/x/INFO.yaml', ''):
+        'remove new file: shows/x/INFO.yaml',
+    Row('rmdir', 'Old', '', ''): 'make folder: Old',
+    Row('mkdir', '', 'shows/x', ''): 'remove new folder: shows/x',
+}  # fmt: skip
+
+
+class PowerCut(Exception):
+    """A stop of the process between two journal entries."""
+
+
+def drive(base: Path) -> dict[str, Path]:
+    """Write an old drive tree, a preview tree and a journal path."""
+    root = base / 'root'
+    for path, data in {**FILES, 'Bad/bad.mkv': b'bbb', 'Full/k': b''}.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(data)
+    preview = base / 'preview'
+    (preview / 'shows/x').mkdir(parents=True)
+    (preview / 'shows/x/INFO.yaml').write_text('files:\n')
+    return {'root': root, 'preview': preview, 'journal': base / 'journal'}
+
+
+def tree(root: Path) -> list[str]:
+    """Return each path under `root`, relative and sorted.
+
+    A folder ends with a slash.
+    """
+    return sorted(
+        str(path.relative_to(root)) + ('/' if path.is_dir() else '')
+        for path in root.rglob('*')
+    )
+
+
+def snapshot(base: Path) -> dict[str, bytes | None]:
+    """Return each path under `base` with its bytes, or None for a
+    folder."""
+    return {
+        str(path.relative_to(base)): (
+            None if path.is_dir() else path.read_bytes()
+        )
+        for path in base.rglob('*')
+    }
+
+
+def stop_before(state: str, row: Row) -> Callable[..., None]:
+    """Return a stand-in for Journal.record that stops before one entry."""
+    record = Journal.record
+
+    def stand_in(journal: Journal, entry_state: str, entry_row: Row) -> None:
+        if (entry_state, entry_row) == (state, row):
+            raise PowerCut
+        record(journal, entry_state, entry_row)
+
+    return stand_in
+
+
+def plant_after(state: str, row: Row, path: Path) -> Callable[..., None]:
+    """Return a stand-in for Journal.record that writes `path` after one
+    entry."""
+    record = Journal.record
+
+    def stand_in(journal: Journal, entry_state: str, entry_row: Row) -> None:
+        record(journal, entry_state, entry_row)
+        if (entry_state, entry_row) == (state, row):
+            path.write_bytes(b'planted')
+
+    return stand_in
+
+
+def entry_line(state: str, row: Row) -> str:
+    """Return the journal line of one entry."""
+    return f'{state}\t{row.action}\t{row.old}\t{row.new}\n'
+
+
+class DriveRunTests(TestCase):
+    """Integration tests for media_library.apply.DriveRun."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        t.paths = drive(t.base)
+        t.root = t.paths['root']
+        t.sizes = {'Old/a.mkv': 4, 'Old/a.srt': 2, 'Old/junk.nfo': 1,
+                   'Bad/bad.mkv': 3, 'Full/k': 0}  # fmt: skip
+        t.drive_run = t.make(ROWS)
+
+    def make(t, rows: list[Row], scope: str = '') -> DriveRun:
+        """Return a run of `rows` on the test drive."""
+        return DriveRun(
+            t.root, rows, t.sizes, t.paths['preview'], t.paths['journal'],
+            scope=scope,
+        )  # fmt: skip
+
+    def reset(t) -> None:
+        """Write the test drive again, without a journal."""
+        rmtree(t.base)
+        t.base.mkdir()
+        t.paths = drive(t.base)
+
+    def stop(t, command: str, state: str, row: Row) -> None:
+        """Run a real command that stops before one journal entry."""
+        stand_in = stop_before(state, row)
+        with (
+            patch.object(
+                Journal, 'record', autospec=True, side_effect=stand_in
+            ),
+            t.assertRaises(PowerCut),
+        ):
+            list(getattr(t.make(ROWS), command)(real=True))
+
+    def test_step_count(t) -> None:
+        with t.subTest('counts every step of a full run'):
+            ret = t.drive_run.step_count
+            t.assertEqual(ret, 7)
+
+        with t.subTest('counts the steps of a scoped run'):
+            ret = t.make(ROWS, scope='shows/x').step_count
+            t.assertEqual(ret, 3)
+
+    def test_failures(t) -> None:
+        with t.subTest('finds none on a ready drive'):
+            ret = t.drive_run.failures
+            t.assertEqual(ret, [])
+
+        with t.subTest('reports every failure'):
+            (t.root / 'shows/x').mkdir(parents=True)
+            (t.root / 'shows/x/x.s01e01.en.srt').write_bytes(b'x')
+            (t.root / 'Old/a.mkv').write_bytes(b'longer')
+            rows = [
+                *ROWS,
+                Row('move', 'Old/gone.mkv', 'shows/x/x.s01e02.mkv', ''),
+                Row('move', '../outside.mkv', 'shows/x/x.s01e03.mkv', ''),
+                Row('move', 'Old/a.srt', 'shows/x/x.s01e09.srt', 'case'),
+            ]
+            t.root.chmod(0o555)
+            t.addCleanup(t.root.chmod, 0o755)
+            ret = t.make(rows).failures
+            t.assertEqual(
+                ret,
+                [
+                    f'root is not writable: {t.root}',
+                    'size 6, listing says 4: Old/a.mkv',
+                    'new path exists: shows/x/x.s01e01.en.srt',
+                    'old path missing: Old/gone.mkv',
+                    'path leaves the root: ../outside.mkv',
+                    'row has an open ruling: Old/a.srt',
+                ],
+            )
+
+    def test_failures_old_folder(t) -> None:
+        rows = [
+            Row('move', 'Old/a.mkv', 'old/x/a.mkv', ''),
+            Row('move', 'Old/a.srt', 'Old/x/a.srt', ''),
+            Row('rmdir', 'Old', '', ''),
+        ]
+        problems = [
+            'new folder meets an old folder when case is ignored: old',
+            'new folder meets an old folder when case is ignored: Old',
+        ]
+
+        with t.subTest('preflight reports each such folder once'):
+            ret = t.make(rows).failures
+            t.assertEqual(ret, problems)
+
+        with t.subTest('apply does not use such a folder'):
+            before = snapshot(t.base)
+            with t.assertRaises(RunStopped) as caught:
+                list(t.make(rows).apply(real=True))
+            t.assertEqual(str(caught.exception), problems[0])
+            t.assertEqual(snapshot(t.base), before)
+
+    def test_failures_folder_is_file(t) -> None:
+        (t.root / 'shows').mkdir()
+        (t.root / 'shows/x').write_bytes(b'file')
+
+        with t.subTest('preflight reports a new folder that is a file'):
+            ret = t.drive_run.failures
+            t.assertEqual(ret, ['new folder is a file: shows/x'])
+
+        with t.subTest('apply stops before it uses it'):
+            before = snapshot(t.base)
+            with t.assertRaises(RunStopped) as caught:
+                list(t.make(ROWS).apply(real=True))
+            t.assertEqual(
+                str(caught.exception), 'new folder is a file: shows/x'
+            )
+            t.assertEqual(snapshot(t.base), before)
+
+    def test_failures_unknown_action(t) -> None:
+        rows = [*ROWS, Row('mvoe', 'Old/a.srt', 'shows/x/a.srt', '')]
+
+        ret = t.make(rows).failures
+
+        t.assertEqual(ret, ['unknown action mvoe: Old/a.srt'])
+
+    def test_failures_preview(t) -> None:
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        preview.unlink()
+
+        with t.subTest('preflight reports a missing preview file'):
+            ret = t.drive_run.failures
+            t.assertEqual(ret, [f'preview file missing: {preview}'])
+
+        with t.subTest('with a file at the new path'):
+            (t.root / 'shows/x').mkdir(parents=True)
+            (t.root / 'shows/x/INFO.yaml').write_text('files:\n')
+            ret = t.drive_run.failures
+            t.assertEqual(
+                ret,
+                [
+                    f'preview file missing: {preview}',
+                    'new path exists: shows/x/INFO.yaml',
+                ],
+            )
+
+        with t.subTest('a dry run lists the create row'):
+            ret = list(t.drive_run.apply(real=False))
+            t.assertIn('create: shows/x/INFO.yaml', ret)
+
+    @patch('media_library.apply.DriveRun._device', autospec=True)
+    def test_failures_device(t, device: object) -> None:
+        device.side_effect = lambda run, path: 2 if 'Old' in str(path) else 1
+        ret = t.drive_run.failures
+        t.assertIn('other device: Old/a.mkv', ret)
+
+    def test_apply(t) -> None:
+        with t.subTest('a dry run prints each step and changes nothing'):
+            before = tree(t.root)
+            ret = list(t.drive_run.apply(real=False))
+            t.assertEqual(tree(t.root), before)
+            t.assertEqual(ret[0], 'move: Old/a.mkv -> shows/x/x.s01e01.mkv')
+            t.assertIn('create: shows/x/INFO.yaml', ret)
+            t.assertNotIn('delete: Bad/bad.mkv', '\n'.join(ret))
+            t.assertFalse(t.paths['journal'].exists())
+
+        with t.subTest('a real run renames, creates and removes folders'):
+            inode = (t.root / 'Old/a.mkv').stat().st_ino
+            mode = (t.root / 'Old/a.mkv').stat().st_mode
+            ret = list(t.drive_run.apply(real=True))
+            moved = t.root / 'shows/x/x.s01e01.mkv'
+            t.assertEqual(moved.stat().st_ino, inode)
+            t.assertEqual(moved.stat().st_mode, mode)
+            t.assertEqual(
+                tree(t.root),
+                [
+                    'Bad/',
+                    'Bad/bad.mkv',
+                    'Full/',
+                    'Full/k',
+                    '_removed/',
+                    '_removed/Old/',
+                    '_removed/Old/junk.nfo',
+                    'shows/',
+                    'shows/x/',
+                    'shows/x/INFO.yaml',
+                    'shows/x/x.s01e01.en.srt',
+                    'shows/x/x.s01e01.mkv',
+                ],
+            )
+            t.assertEqual(
+                (t.root / 'shows/x/INFO.yaml').read_text(), 'files:\n'
+            )
+            t.assertFalse((t.root / 'Old').exists())
+            t.assertIn('not empty: Full', ret)
+            t.assertIn('done\tmove\tOld/a.mkv\tshows/x/x.s01e01.mkv\n',
+                       t.paths['journal'].read_text())  # fmt: skip
+
+        with t.subTest('a second run counts the moved rows as done'):
+            ret = list(t.make(ROWS).apply(real=True))
+            t.assertIn('done before: Old/a.mkv', ret)
+
+    def test_apply_no_overwrite(t) -> None:
+        (t.root / 'shows/x').mkdir(parents=True)
+        (t.root / 'shows/x/x.s01e01.mkv').write_bytes(b'keep')
+
+        with t.assertRaises(RunStopped) as caught:
+            list(t.drive_run.apply(real=True))
+
+        t.assertEqual(
+            str(caught.exception), 'new path exists: shows/x/x.s01e01.mkv'
+        )
+        t.assertEqual((t.root / 'shows/x/x.s01e01.mkv').read_bytes(), b'keep')
+        t.assertTrue((t.root / 'Old/a.mkv').exists())
+
+    def test_apply_target_appears(t) -> None:
+        planted = t.root / 'shows/x/x.s01e01.mkv'
+        stand_in = plant_after('start', ROWS[0], planted)
+
+        with (
+            patch.object(
+                Journal, 'record', autospec=True, side_effect=stand_in
+            ),
+            t.assertRaises(RunStopped) as caught,
+        ):
+            list(t.drive_run.apply(real=True))
+
+        t.assertEqual(
+            str(caught.exception), 'new path exists: shows/x/x.s01e01.mkv'
+        )
+        t.assertEqual(planted.read_bytes(), b'planted')
+        t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
+
+    def test_undo_old_path_appears(t) -> None:
+        list(t.drive_run.apply(real=True))
+        planted = t.root / 'Old/a.mkv'
+
+        def plant_then_rename(old: Path, new: Path) -> None:
+            if new == planted:
+                planted.write_bytes(b'planted')
+            rename(old, new)
+
+        with (
+            patch(f'{SRC}.rename', side_effect=plant_then_rename),
+            t.assertRaises(RunStopped) as caught,
+        ):
+            list(t.make(ROWS).undo(real=True))
+
+        t.assertEqual(str(caught.exception), 'old path exists: Old/a.mkv')
+        t.assertEqual(planted.read_bytes(), b'planted')
+        moved = t.root / 'shows/x/x.s01e01.mkv'
+        t.assertEqual(moved.read_bytes(), b'aaaa')
+
+    def test_apply_rmdir_error(t) -> None:
+        (t.root / 'Locked/Empty').mkdir(parents=True)
+        (t.root / 'Locked').chmod(0o555)
+        t.addCleanup((t.root / 'Locked').chmod, 0o755)
+        run = t.make([Row('rmdir', 'Locked/Empty', '', '')])
+
+        with t.assertRaises(RunStopped) as caught:
+            list(run.apply(real=True))
+
+        t.assertTrue(
+            str(caught.exception).startswith(
+                'cannot remove folder Locked/Empty:'
+            )
+        )
+        t.assertTrue((t.root / 'Locked/Empty').is_dir())
+
+    def test_apply_ruling(t) -> None:
+        run = t.make([Row('move', 'Old/a.mkv', 'shows/x/a.mkv', 'case')])
+        with t.assertRaises(RunStopped) as caught:
+            list(run.apply(real=True))
+        t.assertEqual(
+            str(caught.exception), 'row has an open ruling: Old/a.mkv'
+        )
+
+    def test_apply_scope(t) -> None:
+        rows = [*ROWS, Row('move', 'Old/junk.nfo', 'movies/m/m.nfo', '')]
+        run = t.make(rows, scope='shows/x')
+
+        ret = list(run.apply(real=False))
+
+        t.assertEqual(
+            ret,
+            [
+                'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+                'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
+                'create: shows/x/INFO.yaml',
+            ],
+        )
+
+    def test_apply_scope_real(t) -> None:
+        list(t.make(ROWS, scope='shows/x').apply(real=True))
+
+        t.assertEqual(
+            tree(t.root),
+            [
+                'Bad/',
+                'Bad/bad.mkv',
+                'Full/',
+                'Full/k',
+                'Old/',
+                'Old/junk.nfo',
+                'shows/',
+                'shows/x/',
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.en.srt',
+                'shows/x/x.s01e01.mkv',
+            ],
+        )
+
+    def test_apply_resume(t) -> None:
+        (t.root / 'shows/x').mkdir(parents=True)
+        os.rename(t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv')
+
+        ret = list(t.drive_run.apply(real=True))
+
+        t.assertIn('done before: Old/a.mkv', ret)
+        t.assertTrue((t.root / 'shows/x/x.s01e01.en.srt').exists())
+
+    def test_apply_stop_before_mark(t) -> None:
+        for row, undo_line in STOPPED_ROWS.items():
+            with t.subTest(row.action):
+                t.reset()
+                before = tree(t.root)
+                t.stop('apply', 'done', row)
+
+                list(t.make(ROWS).apply(real=True))
+
+                journal = t.paths['journal'].read_text()
+                t.assertIn(entry_line('done', row), journal)
+                ret = list(t.make(ROWS).undo(real=True))
+                t.assertIn(undo_line, ret)
+                t.assertEqual(tree(t.root), before)
+
+    def test_apply_create(t) -> None:
+        row = Row('create', '', 'shows/x/INFO.yaml', '')
+        partial = t.root / 'shows/x/.INFO.yaml.media-library-partial'
+
+        with t.subTest('writes through a scratch name and a rename'):
+            with patch(f'{SRC}.rename', side_effect=rename) as spy:
+                list(t.make(ROWS).apply(real=True))
+            t.assertIn(
+                call(partial, t.root / 'shows/x/INFO.yaml'), spy.mock_calls
+            )
+            t.assertFalse(partial.exists())
+
+        with t.subTest('a partly written file does not block a resume'):
+            t.reset()
+            t.stop('apply', 'start', row)
+            with t.paths['journal'].open('a') as journal:
+                journal.write(entry_line('start', row))
+            partial.write_bytes(b'fil')
+
+            list(t.make(ROWS).apply(real=True))
+
+            t.assertEqual(
+                (t.root / 'shows/x/INFO.yaml').read_text(), 'files:\n'
+            )
+            t.assertFalse(partial.exists())
+            journal = t.paths['journal'].read_text()
+            t.assertIn(entry_line('done', row), journal)
+
+        with t.subTest('a file at the scratch name that no run wrote stays'):
+            t.reset()
+            (t.root / 'shows/x').mkdir(parents=True)
+            partial.write_bytes(b'mine')
+            message = (
+                'scratch path exists: shows/x/.INFO.yaml.media-library-partial'
+            )
+
+            with t.assertRaises(RunStopped) as first:
+                list(t.make(ROWS).apply(real=True))
+            with t.assertRaises(RunStopped) as second:
+                list(t.make(ROWS).apply(real=True))
+
+            t.assertEqual(str(first.exception), message)
+            t.assertEqual(str(second.exception), message)
+            t.assertEqual(partial.read_bytes(), b'mine')
+
+    def test_undo_after_stop_before_mark(t) -> None:
+        for row, undo_line in STOPPED_ROWS.items():
+            with t.subTest(row.action):
+                t.reset()
+                before = tree(t.root)
+                t.stop('apply', 'done', row)
+
+                ret = list(t.make(ROWS).undo(real=True))
+
+                t.assertIn(undo_line, ret)
+                t.assertEqual(tree(t.root), before)
+
+    def test_undo_stop_before_mark(t) -> None:
+        for row, undo_line in STOPPED_ROWS.items():
+            with t.subTest(row.action):
+                t.reset()
+                before = tree(t.root)
+                list(t.make(ROWS).apply(real=True))
+                t.stop('undo', 'undone', row)
+
+                ret = list(t.make(ROWS).undo(real=True))
+
+                t.assertNotIn(undo_line, ret)
+                journal = t.paths['journal'].read_text()
+                t.assertIn(entry_line('undone', row), journal)
+                t.assertEqual(tree(t.root), before)
+
+        with t.subTest('a step that stopped before its reversal'):
+            t.reset()
+            before = tree(t.root)
+            list(t.make(ROWS).apply(real=True))
+            with t.paths['journal'].open('a') as journal:
+                journal.write(entry_line('undo', ROWS[0]))
+
+            ret = list(t.make(ROWS).undo(real=True))
+
+            t.assertIn('move back: shows/x/x.s01e01.mkv -> Old/a.mkv', ret)
+            t.assertEqual(tree(t.root), before)
+
+    def test_undo_changed_file(t) -> None:
+        for text in ('filez:\n', 'files:\n  mine: yes\n'):
+            with t.subTest(text=text):
+                t.reset()
+                list(t.make(ROWS).apply(real=True))
+                (t.root / 'shows/x/INFO.yaml').write_text(text)
+
+                dry = list(t.make(ROWS).undo(real=False))
+                ret = list(t.make(ROWS).undo(real=True))
+
+                kept = 'changed since the run, kept: shows/x/INFO.yaml'
+                t.assertIn(kept, dry)
+                t.assertIn(kept, ret)
+                t.assertIn('not empty, kept: shows/x', ret)
+                t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), text)
+
+    def test_undo(t) -> None:
+        list(t.drive_run.apply(real=True))
+        list(t.drive_run.delete())
+
+        ret = list(t.drive_run.undo(real=True))
+
+        t.assertEqual(ret[0], 'delete has no undo: Bad/bad.mkv')
+        t.assertIn('move back: shows/x/x.s01e01.mkv -> Old/a.mkv', ret)
+        t.assertEqual(
+            tree(t.root),
+            [
+                'Bad/',
+                'Full/',
+                'Full/k',
+                'Old/',
+                'Old/a.mkv',
+                'Old/a.srt',
+                'Old/junk.nfo',
+            ],
+        )
+
+    def test_undo_folders(t) -> None:
+        before = tree(t.root)
+        list(t.drive_run.apply(real=True))
+
+        with t.subTest('the journal records each folder that apply makes'):
+            journal = t.paths['journal'].read_text().splitlines()
+            ret = [line for line in journal if '\tmkdir\t' in line]
+            t.assertEqual(
+                ret,
+                [
+                    'start\tmkdir\t\tshows',
+                    'done\tmkdir\t\tshows',
+                    'start\tmkdir\t\tshows/x',
+                    'done\tmkdir\t\tshows/x',
+                    'start\tmkdir\t\t_removed',
+                    'done\tmkdir\t\t_removed',
+                    'start\tmkdir\t\t_removed/Old',
+                    'done\tmkdir\t\t_removed/Old',
+                ],
+            )
+
+        with t.subTest('undo keeps a made folder that is not empty'):
+            (t.root / 'shows/x/notes.txt').write_bytes(b'mine')
+            ret = list(t.make(ROWS).undo(real=True))
+            t.assertIn('not empty, kept: shows/x', ret)
+            t.assertIn('not empty, kept: shows', ret)
+            t.assertIn('remove new folder: _removed/Old', ret)
+            t.assertEqual(
+                tree(t.root),
+                [*before, 'shows/', 'shows/x/', 'shows/x/notes.txt'],
+            )
+
+        with t.subTest('undo removes the made folders once they are empty'):
+            (t.root / 'shows/x/notes.txt').unlink()
+            ret = list(t.make(ROWS).undo(real=True))
+            t.assertEqual(
+                ret,
+                ['remove new folder: shows/x', 'remove new folder: shows'],
+            )
+            t.assertEqual(tree(t.root), before)
+
+    def test_journal_malformed(t) -> None:
+        commands = {
+            'apply': lambda: list(t.drive_run.apply(real=True)),
+            'undo': lambda: list(t.drive_run.undo(real=True)),
+            'delete': lambda: list(t.drive_run.delete()),
+            'verify': lambda: t.drive_run.verify_problems,
+            'preflight': lambda: t.drive_run.failures,
+        }
+        for data, message in (
+            (b'start\tmove\tOld/a.mkv\tshows/x/x.s01e01.mkv\ndone\tmo',
+             "journal line 2 has no line end: 'done\\tmo'"),
+            (b'done\tmove\tOld/a.mkv\n',
+             "journal line 1 is malformed: 'done\\tmove\\tOld/a.mkv'"),
+            (b'made\tmove\tOld/a.mkv\tshows/x/x.s01e01.mkv\n',
+             ("journal line 1 is malformed: "
+              "'made\\tmove\\tOld/a.mkv\\tshows/x/x.s01e01.mkv'")),
+            (b'done\tmove\tOld/\xff.mkv\tx.mkv\n',
+             ("journal line 1 is malformed: "
+              "'done\\tmove\\tOld/\ufffd.mkv\\tx.mkv'")),
+        ):  # fmt: skip
+            for name, command in commands.items():
+                with t.subTest(name, journal=data):
+                    t.paths['journal'].write_bytes(data)
+                    before = tree(t.root)
+
+                    with t.assertRaises(JournalError) as caught:
+                        command()
+
+                    t.assertEqual(str(caught.exception), message)
+                    t.assertEqual(t.paths['journal'].read_bytes(), data)
+                    t.assertEqual(tree(t.root), before)
+
+    def test_journal_foreign_entry(t) -> None:
+        commands = {
+            'apply': lambda: list(t.drive_run.apply(real=True)),
+            'undo': lambda: list(t.drive_run.undo(real=True)),
+            'undo dry run': lambda: list(t.drive_run.undo(real=False)),
+            'verify': lambda: t.drive_run.verify_problems,
+        }
+        (t.root / 'in.txt').write_bytes(b'i')
+        (t.root / 'shows/x').mkdir(parents=True)
+        (t.root / 'shows/x/x.mkv').write_bytes(b'x')
+        (t.root / 'other').mkdir()
+        foreign = {
+            'done\tmove\t../outside.txt\tin.txt\n':
+                'move ../outside.txt in.txt',
+            'done\tmove\tOld/x.mkv\tshows/x/x.mkv\n':
+                'move Old/x.mkv shows/x/x.mkv',
+            'done\tmkdir\t\tother\n': 'mkdir other',
+        }  # fmt: skip
+        for line, step in foreign.items():
+            for name, command in commands.items():
+                with t.subTest(name, line=line):
+                    t.paths['journal'].write_text(line)
+                    before = tree(t.root)
+
+                    with t.assertRaises(RunStopped) as caught:
+                        command()
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        f'journal line 1 matches no row of the plan: {step}',
+                    )
+                    t.assertEqual(tree(t.root), before)
+                    t.assertFalse((t.base / 'outside.txt').exists())
+                    t.assertEqual(t.paths['journal'].read_text(), line)
+
+        with t.subTest('preflight lists each foreign line'):
+            t.paths['journal'].write_text(''.join(foreign))
+            ret = t.drive_run.failures
+            for number, step in enumerate(foreign.values(), start=1):
+                t.assertIn(
+                    f'journal line {number} matches no row of the plan: '
+                    f'{step}',
+                    ret,
+                )
+
+        with t.subTest('undo refuses a journal on the drive'):
+            journal = t.root / 'journal.tsv'
+            run = DriveRun(t.root, ROWS, t.sizes, t.paths['preview'], journal)
+            with t.assertRaises(RunStopped) as caught:
+                list(run.undo(real=True))
+            t.assertEqual(
+                str(caught.exception), f'journal lies on the drive: {journal}'
+            )
+
+    def test_delete(t) -> None:
+        rows = [*ROWS, Row('delete', 'Full/k', '', '')]
+
+        with t.subTest('lists each delete row with its size on the drive'):
+            ret = t.make(rows).deletions
+            t.assertEqual(
+                ret,
+                ['delete: Bad/bad.mkv (3 bytes)', 'delete: Full/k (0 bytes)'],
+            )
+            t.assertEqual(t.make(rows).delete_failures, [])
+
+        with t.subTest('flags each row that fails, and deletes nothing'):
+            (t.root / 'Bad/bad.mkv').write_bytes(b'longer!!')
+            failing = [
+                *rows,
+                Row('delete', 'Bad/gone.mkv', '', ''),
+                Row('delete', 'Old/a.mkv', '', 'case'),
+                Row('delete', '../outside.mkv', '', ''),
+            ]
+            run = t.make(failing)
+            before = snapshot(t.base)
+
+            with t.assertRaises(RunStopped) as caught:
+                list(run.delete())
+
+            t.assertEqual(
+                run.deletions,
+                [
+                    'fails: size 8, listing says 3: Bad/bad.mkv',
+                    'delete: Full/k (0 bytes)',
+                    'fails: old path missing: Bad/gone.mkv',
+                    'fails: row has an open ruling: Old/a.mkv',
+                    'fails: path leaves the root: ../outside.mkv',
+                ],
+            )
+            t.assertEqual(len(run.delete_failures), 4)
+            t.assertEqual(
+                str(caught.exception),
+                'delete not started: 4 rows fail the check',
+            )
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('prints each deleted file when a later one fails'):
+            (t.root / 'Bad/bad.mkv').write_bytes(b'bbb')
+            (t.root / 'Full').chmod(0o555)
+            t.addCleanup((t.root / 'Full').chmod, 0o755)
+            lines = []
+
+            with t.assertRaises(PermissionError):
+                lines.extend(t.make(rows).delete())
+
+            t.assertEqual(lines, ['deleted: Bad/bad.mkv'])
+            t.assertFalse((t.root / 'Bad/bad.mkv').exists())
+            t.assertTrue((t.root / 'Full/k').exists())
+
+        with t.subTest('a rerun deletes the rest and counts the deleted'):
+            (t.root / 'Full').chmod(0o755)
+            deletions = t.make(rows).deletions
+            ret = list(t.make(rows).delete())
+            t.assertEqual(
+                deletions,
+                ['done before: Bad/bad.mkv', 'delete: Full/k (0 bytes)'],
+            )
+            t.assertEqual(ret, ['deleted: Full/k'])
+            t.assertFalse((t.root / 'Full/k').exists())
+
+        with t.subTest('refuses a journal on the drive'):
+            t.reset()
+            journal = t.root / 'journal.tsv'
+            run = DriveRun(t.root, rows, t.sizes, t.paths['preview'], journal)
+            before = snapshot(t.base)
+            for command in (lambda: run.deletions, lambda: list(run.delete())):
+                with t.assertRaises(RunStopped) as caught:
+                    command()
+                t.assertEqual(
+                    str(caught.exception),
+                    f'journal lies on the drive: {journal}',
+                )
+            t.assertEqual(snapshot(t.base), before)
+
+    def test_delete_stop_before_mark(t) -> None:
+        row = Row('delete', 'Bad/bad.mkv', '', '')
+        stand_in = stop_before('done', row)
+        with (
+            patch.object(
+                Journal, 'record', autospec=True, side_effect=stand_in
+            ),
+            t.assertRaises(PowerCut),
+        ):
+            list(t.make(ROWS).delete())
+
+        deletions = t.make(ROWS).deletions
+        ret = list(t.make(ROWS).delete())
+
+        t.assertEqual(deletions, ['done before: Bad/bad.mkv'])
+        t.assertEqual(ret, [])
+        journal = t.paths['journal'].read_text()
+        t.assertTrue(journal.endswith(entry_line('done', row)))
+
+    def test_verify_problems(t) -> None:
+        list(t.drive_run.apply(real=True))
+
+        with t.subTest('finds none after a real run'):
+            ret = t.drive_run.verify_problems
+            t.assertEqual(ret, [])
+
+        with t.subTest('finds a missing new path'):
+            (t.root / 'shows/x/x.s01e01.en.srt').unlink()
+            ret = t.drive_run.verify_problems
+            t.assertEqual(ret, ['new path missing: shows/x/x.s01e01.en.srt'])
+
+        with t.subTest('finds a new path of another size'):
+            (t.root / 'shows/x/x.s01e01.mkv').write_bytes(b'aaaaa')
+            ret = t.drive_run.verify_problems
+            t.assertIn('new path has another size: shows/x/x.s01e01.mkv', ret)
+
+        with t.subTest('finds an old path that is still there'):
+            (t.root / 'Old').mkdir()
+            (t.root / 'Old/a.mkv').write_bytes(b'aaaa')
+            ret = t.drive_run.verify_problems
+            t.assertEqual(
+                ret,
+                [
+                    'new path has another size: shows/x/x.s01e01.mkv',
+                    'old path still there: Old/a.mkv',
+                    'new path missing: shows/x/x.s01e01.en.srt',
+                    'old path still there: Old',
+                ],
+            )
+
+    def test_done_count(t) -> None:
+        list(t.drive_run.apply(real=True))
+
+        with t.subTest('counts the done rows, without made folders'):
+            ret = t.drive_run.done_count
+            t.assertEqual(ret, 5)
+
+        with t.subTest('counts no row that undo reversed'):
+            list(t.make(ROWS).undo(real=True))
+            ret = t.make(ROWS).done_count
+            t.assertEqual(ret, 0)
