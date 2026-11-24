@@ -278,7 +278,12 @@ class LibraryTests(TestCase):
             'F/Subs/3_English.srt': subtitle('en'),
             'T/Show.S02E03.x265.mkv': placement('episode'),
             'T/Subs/Show.S02E03.x265-G/2_English.srt': subtitle('en'),
+            'F/Subs/Film.idx': placement(
+                'subtitle', language='en', extension='idx'
+            ),
         }
+        t.library._rules = {path: None for path in t.library._placements}
+        t.library._rules['F/Subs/Film.idx'] = rule(movie='m', tagless=True)
         t.library._video_targets = {
             'S/Show.S01E01.mkv': 'shows/x/x.s01e01.mkv',
             'F/Film.mkv': 'movies/film.2001/film.2001.mkv',
@@ -307,6 +312,7 @@ class LibraryTests(TestCase):
                     'shows/x/s02/x.s02e03.en.srt',
                     '',
                 ),
+                'F/Subs/Film.idx': ('movies/film.2001/film.2001.idx', ''),
             },
         )
 

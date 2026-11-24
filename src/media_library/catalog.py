@@ -26,6 +26,7 @@ class Rule(NamedTuple):
     extra: bool = False
     pad: int = 0
     language: str = ''
+    tagless: bool = False
     group: str = ''
     edition: str = ''
     readme: bool = False
