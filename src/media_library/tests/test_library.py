@@ -74,12 +74,40 @@ class LibraryTests(TestCase):
                 Row('remove', 'a/notes.txt', '_removed/a/notes.txt', ''),
                 Row('move', 'b/one.mkv', 'shows/x/x.s01e01.mkv', 'case'),
                 Row('delete', 'c/bad.mkv', '', ''),
-                Row('create', '', 'shows/x/INFO.yaml', ''),
+                Row('create', '', 'shows/x/INFO.yaml', 'case'),
                 Row('rmdir', 'b/inner/deep', '', ''),
                 Row('rmdir', 'b/inner', '', ''),
                 Row('rmdir', 'a', '', ''),
                 Row('rmdir', 'b', '', ''),
                 Row('rmdir', 'c', '', ''),
+            ],
+        )
+
+    def test__created_rows(t) -> None:
+        t.library.created = {
+            'movies/m/INFO.yaml': '',
+            'shows/x/INFO.yaml': '',
+            'shows/x/extras/.nomedia': '',
+        }
+        t.library._targets = {
+            'a.mkv': 'movies/m/m.mkv',
+            'a.srt': 'movies/m/m.en.srt',
+            'b.mkv': 'shows/x/s01/x.s01e01.mkv',
+            'c.mkv': 'shows/x/extras/x.clip.mkv',
+            'd.nfo': '_removed/d.nfo',
+        }
+        t.library._rulings_of = {
+            'a.mkv': 'year', 'a.srt': 'year', 'c.mkv': 'clip',
+        }  # fmt: skip
+
+        ret = t.library._created_rows
+
+        t.assertEqual(
+            ret,
+            [
+                Row('create', '', 'movies/m/INFO.yaml', 'year'),
+                Row('create', '', 'shows/x/INFO.yaml', ''),
+                Row('create', '', 'shows/x/extras/.nomedia', 'clip'),
             ],
         )
 
