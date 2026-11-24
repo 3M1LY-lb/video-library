@@ -1,5 +1,13 @@
 """Name rules of the library: lower case words joined by dots."""
 
+import re
+from unicodedata import combining, normalize
+
+JOINERS = re.compile(r'[\s._&+/]+')
+DROPPED = re.compile(r'[^a-z0-9 -]')
+LOOSE_HYPHEN = re.compile(r'(?<![a-z0-9])-|-(?![a-z0-9])')
+NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
+
 
 def slug(text: str) -> str:
     """Return `text` as lower case words joined by dots.
@@ -15,7 +23,12 @@ def slug(text: str) -> str:
         The words of `text`. A hyphen inside a word stays, and other
         punctuation goes.
     """
-    raise NotImplementedError
+    decomposed = normalize('NFKD', text.lower())
+    bare = ''.join(char for char in decomposed if not combining(char))
+    spaced = JOINERS.sub(' ', bare)
+    kept = DROPPED.sub('', spaced)
+    words = LOOSE_HYPHEN.sub(' ', kept)
+    return '.'.join(words.split())
 
 
 def padded(name: str, width: int) -> str:
@@ -33,4 +46,4 @@ def padded(name: str, width: int) -> str:
     str
         The padded name.
     """
-    raise NotImplementedError
+    return NUMBER_WORD.sub(lambda word: word[0].zfill(width), name)
