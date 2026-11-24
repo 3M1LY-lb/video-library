@@ -1,0 +1,148 @@
+from unittest import TestCase
+from unittest.mock import Mock
+
+from media_library.check import PlanCheck, Row
+
+VALID = [
+    Row('move', 'S/Show.S01E01.mkv', 'shows/show.one/show.one.s01e01.mkv', ''),
+    Row('move', 'S/Show.S01E01.srt', 'shows/show.one/show.one.s01e01.en.srt',
+        ''),
+    Row('move', 'S/Show.S01E10.mkv',
+        'shows/show.one/show.one.s01e10.a.title.mkv', 'case'),
+    Row('move', 'S/Clip 1.mkv', 'shows/show.one/extras/show.one.clip.01.mkv',
+        ''),
+    Row('move', 'F/Film.mkv', 'movies/film.title.2001/film.title.2001.mkv',
+        ''),
+    Row('move', 'F/.actors/Some_Name.jpg',
+        'movies/film.title.2001/.actors/Some_Name.jpg', ''),
+    Row('remove', 'F/Release Notes.nfo', '_removed/F/Release Notes.nfo', ''),
+    Row('delete', 'D/bad.mkv', '', ''),
+    Row('create', '', 'shows/show.one/INFO.yaml', ''),
+    Row('create', '', 'shows/show.one/extras/.nomedia', ''),
+    Row('rmdir', 'F/.actors', '', ''),
+    Row('rmdir', 'D', '', ''),
+    Row('rmdir', 'F', '', ''),
+    Row('rmdir', 'S', '', ''),
+]  # fmt: skip
+FILES = [
+    row.old
+    for row in VALID
+        if row.action in ('move', 'remove', 'delete')
+]  # fmt: skip
+FOLDERS = ['S', 'F', 'F/.actors', 'D']
+
+
+class PlanCheckTests(TestCase):
+    """Unit tests for media_library.check.PlanCheck."""
+
+    def setUp(t) -> None:
+        t.listing = Mock(spec=['files', 'folders'], folders=FOLDERS)
+        t.listing.files = [Mock(spec=['path'], path=path) for path in FILES]
+        t.plan_check = PlanCheck(t.listing, '')
+
+    def test_problems(t) -> None:
+        with t.subTest('finds none in a valid plan'):
+            t.plan_check._rows = VALID
+            ret = t.plan_check.problems
+            t.assertEqual(ret, [])
+
+        for change, expected in (
+            (
+                {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
+                [
+                    'file appears 2 times: S/Show.S01E01.mkv',
+                    'file appears 0 times: S/Show.S01E01.srt',
+                ],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'shows/show.one/show.one.s01e01.mkv', '')},
+                ['new path used 2 times: '
+                 'shows/show.one/show.one.s01e01.mkv'],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/Release Notes.nfo', '')},
+                ['name breaks the rules: '
+                 'movies/film.title.2001/Release Notes.nfo'],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/extras/show.one.sample.mkv', '')},
+                ['sample in path: '
+                 'shows/show.one/extras/show.one.sample.mkv'],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.extra.mkv', '')},
+                ['not an episode name: shows/show.one/show.one.extra.mkv'],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e01.part.2.mkv', '')},
+                ['stem show.one.s01e01 is a prefix of '
+                 'show.one.s01e01.part.2 in shows/show.one'],
+            ),
+            (
+                {2: Row('move', 'S/Show.S01E10.mkv',
+                        'shows/show.one/show.one.s01e10.the.s02e03.mkv',
+                        '')},
+                ['Kodi reads S01E10, S02E03 from '
+                 'shows/show.one/show.one.s01e10.the.s02e03.mkv'],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.dc.cut.2001/film.dc.cut.2001.mkv', '')},
+                ["Kodi reads 'film' 2001 from "
+                 'movies/film.dc.cut.2001/film.dc.cut.2001.mkv'],
+            ),
+            (
+                {10: Row('rmdir', 'F', '', ''),
+                 12: Row('rmdir', 'F/.actors', '', '')},
+                ['folder F is removed before a row inside it'],
+            ),
+            (
+                {12: Row('rmdir', 'D', '', '')},
+                ['folder appears 0 times as rmdir: F',
+                 'folder appears 2 times as rmdir: D'],
+            ),
+            (
+                {7: Row('delete', 'D/bad.mkv', 'x/bad.mkv', '')},
+                ['bad row: delete D/bad.mkv x/bad.mkv'],
+            ),
+        ):  # fmt: skip
+            with t.subTest(expected[0]):
+                rows = list(VALID)
+                for index, row in change.items():
+                    rows[index] = row
+                t.plan_check._rows = rows
+
+                ret = t.plan_check.problems
+
+                t.assertEqual(ret, expected)
+
+    def test__rows(t) -> None:
+        with t.subTest('reads each line with four fields'):
+            t.plan_check._table = 'move\ta b\tc\t\nrmdir\td\t\t\n'
+            ret = t.plan_check._rows
+            t.assertEqual(
+                ret, [Row('move', 'a b', 'c', ''), Row('rmdir', 'd', '', '')]
+            )
+
+        with t.subTest('leaves out a line with another field count'):
+            t.plan_check._table = 'move\ta\tb\n\nmove\ta b\tc\t\n'
+            t.plan_check.__dict__.pop('_rows', None)
+            ret = t.plan_check._rows
+            t.assertEqual(ret, [Row('move', 'a b', 'c', '')])
+
+    def test__line_problems(t) -> None:
+        t.plan_check._table = 'move\ta\tb\n\nmove\ta\tb\t\nx\ty\tz\tw\tv\n'
+        ret = t.plan_check._line_problems
+        t.assertEqual(
+            ret,
+            [
+                'bad line 1: 3 fields',
+                'bad line 2: 1 fields',
+                'bad line 4: 5 fields',
+            ],
+        )
