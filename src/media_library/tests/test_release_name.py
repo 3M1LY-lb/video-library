@@ -68,3 +68,109 @@ class ReleaseNameTests(TestCase):
                 t.release_name._name = name
                 ret = t.release_name.crc32
                 t.assertEqual(ret, expected)
+
+    def test_source(t) -> None:
+        for name, expected in (
+            ('X.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264-GRP.mkv', 'AMZN WEB-DL'),
+            ('X - S01 E01 - T (1080p - NF Web-DL).mp4', 'NF WEB-DL'),
+            ('X - S01 E01 - T (720p - YT WebRip).mp4', 'YT WEBRip'),
+            ('X.2001.1080p.BluRay.x264.DTS-HD.MA.5.1-GRP.mkv', 'BluRay'),
+            ('X.2022.1080p.MA.WEBRip.DDP5.1.x264-GRP.mkv', 'MA WEBRip'),
+            ('[Grp] X - 01 [BD 1080p HEVC x265].mkv', 'BluRay'),
+            ('[Grp]X_-_01_(Dual Audio_10bit_BD1080p_x265).mkv', 'BluRay'),
+            ('X.S01E01.1080p.WEB.h264-GRP.mkv', 'WEB'),
+            ('X 2009 1080p BluRay DD5 1 Hi10P x264-Grp.mkv', 'BluRay'),
+            ('X.S01E01.mkv', ''),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.source
+                t.assertEqual(ret, expected)
+
+    def test_edition(t) -> None:
+        for name, expected in (
+            ('X.1999.PROPER.NEW.REMASTERED.1080p.BluRay-G.mkv', 'Remastered'),
+            ('X.2022.IMAX.2160p.WEB-DL-G.mkv', 'IMAX'),
+            ('X.2022.1080p.WEB-DL-G.mkv', ''),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.edition
+                t.assertEqual(ret, expected)
+
+    def test_group(t) -> None:
+        for name, expected in (
+            ('X.S01E01.1080p.WEB.h264-GRP.mkv', 'GRP'),
+            ('[Lead] X - 01 - T [ABCDEF12].mkv', 'Lead'),
+            ('X - 2x01 - T   [Name Here].mkv', 'Name Here'),
+            ('X.S01E01.1080p.x265-QXZ[site.re].mp4', 'QXZ'),
+            ('X.S01E01.1080p.x265-QXZ[fodito]', 'QXZ'),
+            ('X.S01.2160p.DDP5.1.H265.MP4-ONE.TWO', 'ONE.TWO'),
+            ('X.S01E01.2160p.WEB-DL.DV.HDR10+[Name Here].mp4', 'Name Here'),
+            ('X.S01E01.x264-GRP.[0A1B2C3D].mkv', 'GRP'),
+            ('x-1080p-web-dl-x264', ''),
+            ('X.2023.2160p.AAC5.1-[SITE.RE].mkv', ''),
+            ('X Title 2001 1080p BluRay x265 NAME.mkv', ''),
+            ('X (2022) [1080p] [BluRay] [5.1] [SITE.RE]', ''),
+            ('Collection Part 07 - Hyphen-Word.mp4', ''),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.group
+                t.assertEqual(ret, expected)
+
+    def test_claims(t) -> None:
+        for name, expected in (
+            (
+                'X.S01E01.T.2160p.DSNP.WEB-DL.DDP5.1.DV.HDR.H.265-G.mkv',
+                {
+                    'resolution': '2160p',
+                    'video': 'HEVC',
+                    'hdr': 'Dolby Vision, HDR10',
+                    'audio': 'E-AC-3',
+                    'channels': '5.1',
+                },
+            ),
+            (
+                '[G] X - 01 [BD 1080p HEVC x265 10bit Opus 5.1][Dual Audio]',
+                {
+                    'resolution': '1080p',
+                    'video': 'HEVC',
+                    'bit depth': '10-bit',
+                    'audio': 'Opus',
+                    'channels': '5.1',
+                    'languages': 'multi',
+                },
+            ),
+            (
+                'X 2009 1080p BluRay DD5 1 Hi10P x264-Grp.mkv',
+                {
+                    'resolution': '1080p',
+                    'video': 'AVC',
+                    'bit depth': '10-bit',
+                    'audio': 'AC-3',
+                    'channels': '5.1',
+                },
+            ),
+            (
+                'X.2021.2160p.TrueHD.7.1.Atmos.DTS-HD.MA.HDR10+-G',
+                {
+                    'resolution': '2160p',
+                    'hdr': 'HDR10+',
+                    'audio': 'DTS, TrueHD',
+                    'channels': '7.1',
+                },
+            ),
+            ('[G] X [BDRip 1920x1080 x264 FLAC]', {
+                'resolution': '1080p', 'video': 'AVC', 'audio': 'FLAC',
+            }),
+            ('X.2021.JAPANESE.1080p', {
+                'resolution': '1080p', 'languages': 'ja',
+            }),
+            ('X.S01E08.Part.2.1080p.WEB-G', {'resolution': '1080p'}),
+            ('X.S01E01.mkv', {}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.claims
+                t.assertEqual(ret, expected)

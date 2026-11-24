@@ -62,6 +62,26 @@ class ReleaseName:
         return found.group(1).upper() if found else ''
 
     @property
+    def source(self) -> str:
+        """The streaming service and the source kind, such as `NF WEB-DL`."""
+        raise NotImplementedError
+
+    @property
+    def edition(self) -> str:
+        """The edition, such as `Remastered`, or an empty text."""
+        raise NotImplementedError
+
+    @property
+    def group(self) -> str:
+        """The release group, or an empty text."""
+        raise NotImplementedError
+
+    @property
+    def claims(self) -> dict[str, str]:
+        """The stream facts that the name claims, by fact name."""
+        raise NotImplementedError
+
+    @property
     def _stem(self) -> str:
         """The name without its file extension."""
         return EXTENSION.sub('', self._name)
