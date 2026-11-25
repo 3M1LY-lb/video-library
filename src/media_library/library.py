@@ -3,6 +3,8 @@
 import re
 from collections.abc import Callable
 from functools import cached_property
+from itertools import count
+from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from media_library.catalog import Catalog, Rule, Ruling
@@ -229,7 +231,8 @@ class Library:
                 listed.path, self._catalog.rule(listed.path)
             )
             for listed in self._listing.files
-        }
+                if not in_removed(listed.path)
+        }  # fmt: skip
         unplanned = [
             path
             for path, placement in placements.items()
@@ -526,7 +529,7 @@ class Library:
         if kind == 'delete':
             return ''
         if kind in ('remove', 'readme'):
-            return f'_removed/{path}'
+            return self._removed_path(path)
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
@@ -541,19 +544,33 @@ class Library:
         """Return the new path of a file that moves to `_removed`: its old
         path under that folder, or, when a listed file takes that path, the
         first number before the extension that no other path takes."""
-        raise NotImplementedError
+        name = PurePosixPath(REMOVED, path)
+        if str(name).casefold() not in self._taken:
+            return str(name)
+        numbered = (
+            str(name.with_stem(f'{name.stem}.{number}')) for number in count(2)
+        )
+        return next(
+            target
+            for target in numbered
+                if target.casefold() not in self._reserved
+        )  # fmt: skip
 
     @cached_property
     def _taken(self) -> frozenset[str]:
         """The paths under `_removed` that listed files hold, with case
         folded."""
-        raise NotImplementedError
+        return removed_files(self._listing.files)
 
     @cached_property
     def _reserved(self) -> frozenset[str]:
         """The paths under `_removed` that listed files hold or that
         moved-out files take by their own name, with case folded."""
-        raise NotImplementedError
+        return self._taken | frozenset(
+            f'{REMOVED}{path}'.casefold()
+            for path, placement in self._placements.items()
+                if placement.kind in ('remove', 'readme')
+        )  # fmt: skip
 
     def _info_item(self, path: str, target: str) -> InfoItem:
         """Return the INFO.yaml item of one video."""
@@ -653,6 +670,7 @@ def emptied_folders(folders: list[str], new_paths: list[str]) -> set[str]:
         folder
         for folder in folders
             if folder not in new_folders
+            and not in_removed(folder)
     }  # fmt: skip
 
 
@@ -665,13 +683,17 @@ def folders_of(path: str) -> list[str]:
 def in_removed(path: str) -> bool:
     """Return whether a relative path is the `_removed` folder or lies in
     it."""
-    raise NotImplementedError
+    return f'{path}/'.startswith(REMOVED)
 
 
 def removed_files(files: list[ListedFile]) -> frozenset[str]:
     """Return the paths of the listed `files` under `_removed`, with case
     folded."""
-    raise NotImplementedError
+    return frozenset(
+        listed.path.casefold()
+        for listed in files
+            if in_removed(listed.path)
+    )  # fmt: skip
 
 
 def _library_folder(target: str) -> str:

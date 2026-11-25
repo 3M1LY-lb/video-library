@@ -5,7 +5,13 @@ from collections import Counter
 from functools import cached_property
 
 from media_library.kodi import clean_title, episodes
-from media_library.library import REMOVED, Row, emptied_folders
+from media_library.library import (
+    REMOVED,
+    Row,
+    emptied_folders,
+    in_removed,
+    removed_files,
+)
 from media_library.listing import Listing
 
 
@@ -85,7 +91,19 @@ class PlanCheck:
             *(
                 f'file appears {counts[path]} times: {path}'
                 for path in listed
-                    if counts[path] != 1
+                    if not in_removed(path)
+                    and counts[path] != 1
+            ),
+            *(
+                f'row for a listed file under _removed: {path}'
+                for path in listed
+                    if in_removed(path)
+                    and counts[path]
+            ),
+            *(
+                f'new path meets a listed file under _removed: {row.new}'
+                for row in self._rows
+                    if row.new.casefold() in self._removed_files
             ),
             *(f'row for an unlisted file: {path}' for path in unlisted),
         ]  # fmt: skip
@@ -94,7 +112,7 @@ class PlanCheck:
     def _removed_files(self) -> frozenset[str]:
         """The paths of the listed files under `_removed`, with case
         folded."""
-        raise NotImplementedError
+        return removed_files(self._listing.files)
 
     @property
     def _shared_problems(self) -> list[str]:
