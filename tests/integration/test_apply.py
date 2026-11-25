@@ -720,7 +720,7 @@ class DriveRunTests(TestCase):
             first, second = spy.call_args_list[0].args
             for scratch in (first, second):
                 t.assertEqual(scratch.parent, t.root)
-                t.assertTrue(scratch.name.startswith('.media-library-probe-'))
+                t.assertTrue(scratch.name.startswith('.video-library-probe-'))
             t.assertNotEqual(first, second)
             t.assertEqual(
                 spy.call_args_list[1],
@@ -815,7 +815,7 @@ class DriveRunTests(TestCase):
 
     def test_apply_create(t) -> None:
         row = Row('create', '', 'shows/x/INFO.yaml', '')
-        partial = t.root / 'shows/x/.INFO.yaml.media-library-partial'
+        partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
 
         with t.subTest('writes through a scratch name and a rename'):
             with patch(f'{SRC}.rename', side_effect=rename) as spy:
@@ -846,7 +846,7 @@ class DriveRunTests(TestCase):
             (t.root / 'shows/x').mkdir(parents=True)
             partial.write_bytes(b'mine')
             message = (
-                'scratch path exists: shows/x/.INFO.yaml.media-library-partial'
+                'scratch path exists: shows/x/.INFO.yaml.video-library-partial'
             )
 
             with t.assertRaises(RunStopped) as first:

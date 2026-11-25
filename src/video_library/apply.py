@@ -19,8 +19,8 @@ from video_library.noreplace import rename
 MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete'))
-PROBE_PREFIX = '.media-library-probe-'
-PARTIAL_SUFFIX = '.media-library-partial'
+PROBE_PREFIX = '.video-library-probe-'
+PARTIAL_SUFFIX = '.video-library-partial'
 
 
 class RunStopped(Exception):
