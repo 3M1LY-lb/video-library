@@ -84,39 +84,85 @@ class LibraryTests(TestCase):
         )
 
     def test__file_rows(t) -> None:
-        t.library._placements = {
-            'New/x.s01e02.mkv': placement('episode'),
-            'New/x.s01e01.mkv': placement('episode'),
-            'shows/x/x.s01e01.mkv': placement('remove'),
-        }
-        t.library._targets = {
-            'New/x.s01e02.mkv': 'shows/x/x.s01e02.mkv',
-            'New/x.s01e01.mkv': 'shows/x/x.s01e01.mkv',
-            'shows/x/x.s01e01.mkv': '_removed/shows/x/x.s01e01.mkv',
-        }
-        t.library._replaced = frozenset({'shows/x/x.s01e01.mkv'})
         t.library._rulings_of = {}
 
-        ret = t.library._file_rows
+        with t.subTest('puts each replaced file first'):
+            t.library._placements = {
+                'New/x.s01e02.mkv': placement('episode'),
+                'New/x.s01e01.mkv': placement('episode'),
+                'shows/x/x.s01e01.mkv': placement('remove'),
+            }
+            t.library._targets = {
+                'New/x.s01e02.mkv': 'shows/x/x.s01e02.mkv',
+                'New/x.s01e01.mkv': 'shows/x/x.s01e01.mkv',
+                'shows/x/x.s01e01.mkv': '_removed/shows/x/x.s01e01.mkv',
+            }
+            t.library._replaced = frozenset({'shows/x/x.s01e01.mkv'})
 
-        t.assertEqual(
-            ret,
-            [
-                Row('remove', 'shows/x/x.s01e01.mkv',
-                    '_removed/shows/x/x.s01e01.mkv', ''),
-                Row('move', 'New/x.s01e01.mkv', 'shows/x/x.s01e01.mkv', ''),
-                Row('move', 'New/x.s01e02.mkv', 'shows/x/x.s01e02.mkv', ''),
-            ],
-        )  # fmt: skip
+            ret = t.library._file_rows
+
+            t.assertEqual(
+                ret,
+                [
+                    Row('remove', 'shows/x/x.s01e01.mkv',
+                        '_removed/shows/x/x.s01e01.mkv', ''),
+                    Row('move', 'New/x.s01e01.mkv', 'shows/x/x.s01e01.mkv',
+                        ''),
+                    Row('move', 'New/x.s01e02.mkv', 'shows/x/x.s01e02.mkv',
+                        ''),
+                ],
+            )  # fmt: skip
+
+        with t.subTest('moves a chain of renames from its end'):
+            t.library._placements = {
+                path: placement('episode')
+                for path in ('s/a.mkv', 's/b.mkv', 's/c.mkv')
+            }
+            t.library._targets = {
+                's/a.mkv': 's/b.mkv',
+                's/b.mkv': 's/c.mkv',
+                's/c.mkv': 's/d.mkv',
+            }
+            t.library._replaced = frozenset({'s/b.mkv', 's/c.mkv'})
+
+            ret = t.library._file_rows
+
+            t.assertEqual(
+                ret,
+                [
+                    Row('move', 's/c.mkv', 's/d.mkv', ''),
+                    Row('move', 's/b.mkv', 's/c.mkv', ''),
+                    Row('move', 's/a.mkv', 's/b.mkv', ''),
+                ],
+            )
 
     def test__row_order(t) -> None:
-        t.library._replaced = frozenset({'replaced.mkv'})
+        t.library._replaced = frozenset({'b.mkv', 'c.mkv'})
+        t.library._targets = {
+            'a.mkv': 'b.mkv', 'b.mkv': 'c.mkv', 'c.mkv': 'd.mkv',
+        }  # fmt: skip
         for path, expected in (
-            ('replaced.mkv', (False, 'replaced.mkv')),
-            ('other.mkv', (True, 'other.mkv')),
+            ('b.mkv', (False, 1, 'b.mkv')),
+            ('c.mkv', (False, 0, 'c.mkv')),
+            ('a.mkv', (True, 0, 'a.mkv')),
         ):
             with t.subTest(path):
                 ret = t.library._row_order(path)
+                t.assertEqual(ret, expected)
+
+    def test__moves_before(t) -> None:
+        for targets, replaced, path, expected in (
+            ({'c.mkv': 'd.mkv'}, set(), 'c.mkv', 0),
+            ({'b.mkv': 'c.mkv', 'c.mkv': 'd.mkv'}, {'c.mkv'}, 'b.mkv', 1),
+            ({'a.mkv': 'b.mkv', 'b.mkv': 'a.mkv'}, {'a.mkv', 'b.mkv'},
+             'a.mkv', 2),
+        ):  # fmt: skip
+            with t.subTest(path, targets=targets):
+                t.library._targets = targets
+                t.library._replaced = frozenset(replaced)
+
+                ret = t.library._moves_before(path)
+
                 t.assertEqual(ret, expected)
 
     def test__replaced(t) -> None:

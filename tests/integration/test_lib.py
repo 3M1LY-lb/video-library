@@ -25,6 +25,18 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+CHAIN = {
+    'shows/x/x.s01e01.mkv': b'1',
+    'shows/x/x.s01e02.mkv': b'22',
+    'shows/x/x.s01e03.mkv': b'333',
+}
+CHAIN_CATALOG = """
+[[rule]]
+match = '^shows/x/'
+show = 'x'
+regular_seasons = 1
+episode_offset = 1
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -70,6 +82,7 @@ class WritePlanTests(TestCase):
     def test_write_plan(t) -> None:
         # The second sub-test extends the listing and the drive of the
         # first one.
+        # The third sub-test writes its own drive, listing and catalog.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -126,6 +139,34 @@ class WritePlanTests(TestCase):
                     '_removed/shows/x/INFO.2.yaml\t',
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tNew\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(failures, [])
+
+        with t.subTest('a rename chain passes the check and the preflight'):
+            root = t.root.parent / 'chain'
+            listing = ['d\t0\t\n', 'd\t0\tshows\n', 'd\t0\tshows/x\n']
+            for path, data in CHAIN.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(data)
+                listing.append(f'f\t{len(data)}\t{path}\n')
+            t.inputs['listing'].write_text(''.join(listing))
+            t.inputs['catalog'].write_text(CHAIN_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], plan)
+            run = drive_run(t.inputs['listing'], plan, root, t.journal)
+            failures = run.failures
+
+            t.assertEqual(
+                rows,
+                [
+                    'move\tshows/x/x.s01e03.mkv\tshows/x/x.s01e04.mkv\t',
+                    'move\tshows/x/x.s01e02.mkv\tshows/x/x.s01e03.mkv\t',
+                    'move\tshows/x/x.s01e01.mkv\tshows/x/x.s01e02.mkv\t',
+                    'create\t\tshows/x/INFO.yaml\t',
                 ],
             )
             t.assertEqual(problems, [])
