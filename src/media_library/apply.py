@@ -193,17 +193,39 @@ class DriveRun:
             The journal cannot serve the run.
         """
         self._check_journal()
+        return self._problems_of(self._done_rows)
+
+    def _problems_of(self, done: list[Row]) -> list[str]:
+        """Return each step of `done` whose result is not on the drive.
+
+        An old path may hold the new file of a later done step.
+        """
+        filled = {row.new for row in done}
         problems = []
-        for row in self._done_rows:
+        for row in done:
             if row.action in RUN_ACTIONS:
                 new = self._path(row.new)
                 if not new.exists():
                     problems.append(f'new path missing: {row.new}')
                 elif new.stat().st_size != self._expected_size(row):
                     problems.append(f'new path has another size: {row.new}')
-            if row.old and self._path(row.old).exists():
+            if (
+                row.old
+                and row.old not in filled
+                and self._path(row.old).exists()
+            ):
                 problems.append(f'old path still there: {row.old}')
         return problems
+
+    @cached_property
+    def _emptiers(self) -> dict[str, Row]:
+        """The earlier step that empties each path that a step fills."""
+        return _emptiers_in(self._steps)
+
+    @cached_property
+    def _refilled(self) -> frozenset[str]:
+        """The old paths that a later row of the plan fills."""
+        return frozenset(_emptiers_in(self._rows))
 
     @property
     def _steps(self) -> list[Row]:
@@ -378,13 +400,19 @@ class DriveRun:
             self._folder_problem(name) for name in _folders_of(row.new)
         ]
         failures.extend(problem for problem in problems if problem)
-        if self._path(row.new).exists():
+        if self._path(row.new).exists() and not self._will_empty(row.new):
             failures.append(f'new path exists: {row.new}')
         elif row.action in MOVES and self._path(row.old).exists():
             old_device = self._device(self._path(row.old))
             if old_device != self._device(self._path(row.new)):
                 failures.append(f'other device: {row.old}')
         return failures
+
+    def _will_empty(self, path: str) -> bool:
+        """Return whether an earlier step of this run still has to move the
+        file at `path` out."""
+        emptier = self._emptiers.get(path)
+        return emptier is not None and not self._done(emptier)
 
     def _folder_problem(self, folder: str) -> str:
         """Return why a step must not use a new folder, or ''.
@@ -464,7 +492,11 @@ class DriveRun:
         return (root / path).resolve().is_relative_to(root)
 
     def _done(self, row: Row) -> bool:
-        """Return whether the drive already shows the result of a step."""
+        """Return whether the drive already shows the result of a step.
+
+        The old path of a replaced file holds its new copy after the run,
+        so only the new path shows whether that file moved.
+        """
         if row.action == 'mkdir':
             return self._path(row.new).is_dir()
         if row.action in ('rmdir', 'delete'):
@@ -472,7 +504,11 @@ class DriveRun:
         if row.action == 'create':
             return self._created(row)
         new = self._path(row.new)
-        if row.action in MOVES and self._path(row.old).exists():
+        if (
+            row.action in MOVES
+            and row.old not in self._refilled
+            and self._path(row.old).exists()
+        ):
             return False
         return new.is_file() and new.stat().st_size == self._expected_size(row)
 
@@ -642,3 +678,15 @@ def _folders_of(path: str) -> list[str]:
     """Return the folders of a relative path, from the top down."""
     parts = path.split('/')[:-1]
     return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
+
+
+def _emptiers_in(rows: list[Row]) -> dict[str, Row]:
+    """Return the earlier row that empties each path that a row fills."""
+    emptiers: dict[str, Row] = {}
+    moved: dict[str, Row] = {}
+    for row in rows:
+        if row.new in moved:
+            emptiers[row.new] = moved[row.new]
+        if row.action in MOVES:
+            moved[row.old] = row
+    return emptiers
