@@ -193,16 +193,17 @@ class DriveRun:
             The journal cannot serve the run.
         """
         self._check_journal()
-        return self._problems_of(self._done_rows)
+        return self._problems
 
-    def _problems_of(self, done: list[Row]) -> list[str]:
-        """Return each step of `done` whose result is not on the drive.
+    @property
+    def _problems(self) -> list[str]:
+        """Each done step whose result is not on the drive.
 
         An old path may hold the new file of a later done step.
         """
-        filled = {row.new for row in done}
+        filled = {row.new for row in self._done_rows}
         problems = []
-        for row in done:
+        for row in self._done_rows:
             if row.action in RUN_ACTIONS:
                 new = self._path(row.new)
                 if not new.exists():
