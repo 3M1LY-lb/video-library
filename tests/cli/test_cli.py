@@ -197,10 +197,11 @@ class PlanCommandTests(TestCase):
 
         ret = run(*t.plan_arguments)
 
-        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
         t.assertEqual(
-            ret.stderr.splitlines()[-1],
-            'ValueError: show rule without regular_seasons: show.one',
+            ret.stdout,
+            'plan stopped: show rule without regular_seasons: show.one\n',
         )
         t.assertFalse(t.out.exists())
 

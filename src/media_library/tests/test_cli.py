@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from io import StringIO
 from pathlib import Path
+from re import error as PatternError
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
@@ -71,6 +72,28 @@ class MainTests(TestCase):
                 'rmdir: 1\n'
                 'rulings: 1\n',
             )
+
+        for stop, expected in (
+            (ValueError('show rule without regular_seasons: x'),
+             'plan stopped: show rule without regular_seasons: x\n'),
+            (FileNotFoundError(2, 'none', 'l.tsv'),
+             "plan stopped: [Errno 2] none: 'l.tsv'\n"),
+            (PatternError('missing ), unterminated subpattern', '^a(', 2),
+             'plan stopped: missing ), unterminated subpattern at '
+             'position 2\n'),
+        ):  # fmt: skip
+            with t.subTest(
+                'plan reports a stop without a traceback', stop=stop
+            ):
+                write_plan.reset_mock()
+                stdout.truncate(0)
+                stdout.seek(0)
+                write_plan.side_effect = stop
+
+                ret = main(PLAN_ARGUMENTS)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), expected)
 
         arguments = ['check', '--listing', 'l.tsv', '--plan', 'p.tsv']
 
