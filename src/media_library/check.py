@@ -5,7 +5,7 @@ from collections import Counter
 from functools import cached_property
 
 from media_library.kodi import clean_title, episodes
-from media_library.library import Row, emptied_folders
+from media_library.library import REMOVED, Row, emptied_folders
 from media_library.listing import Listing
 
 
@@ -144,7 +144,7 @@ class PlanCheck:
         return [
             f'sample in path: {row.new}'
             for row in self._rows
-                if not row.new.startswith('_removed/')
+                if not row.new.startswith(REMOVED)
                 and 'sample' in re.split(r'[/.]', row.new.lower())
         ]  # fmt: skip
 
@@ -222,7 +222,7 @@ class PlanCheck:
             row.new
             for row in self._rows
                 if row.action in ('move', 'create')
-                and not row.new.startswith('_removed/')
+                and not row.new.startswith(REMOVED)
         ]  # fmt: skip
 
 

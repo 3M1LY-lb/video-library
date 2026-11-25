@@ -2,7 +2,13 @@
 
 from textwrap import fill
 
-from media_library.library import Disagreement, Row, Ruling, RulingEntry
+from media_library.library import (
+    REMOVED,
+    Disagreement,
+    Row,
+    Ruling,
+    RulingEntry,
+)
 
 
 WIDTH = 58
@@ -120,7 +126,7 @@ def _plan_entry(row: Row) -> tuple[str, str]:
 
 def _folder_rank(folder: str) -> tuple[int, str]:
     """Return the sort key of a folder group in PLAN.txt."""
-    prefixes = ('shows/', 'movies/', '', '_removed/', DELETED, EMPTIED)
+    prefixes = ('shows/', 'movies/', '', REMOVED, DELETED, EMPTIED)
     if folder in (DELETED, EMPTIED):
         return prefixes.index(folder), folder
     for rank, prefix in enumerate(prefixes[:4]):

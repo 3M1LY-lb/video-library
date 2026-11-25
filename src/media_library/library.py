@@ -16,6 +16,7 @@ from media_library.streams import StreamTable
 
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
+REMOVED = '_removed/'
 ACTIONS = {'delete': 'delete', 'remove': 'remove', 'readme': 'remove'}
 ATTRIBUTES = (
     'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
