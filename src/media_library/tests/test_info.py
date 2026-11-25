@@ -38,13 +38,15 @@ class InfoFileTests(TestCase):
             show='',
             verified_on='2001-02-03',
             kept_entries={},
+            kept_crc32={},
+            kept_verified_on='',
         )
 
     def test_text(t) -> None:
         with t.subTest('writes the files, the CRC32 map and the test date'):
             t.info_file._entries = [('s01-s02', PLAIN)]
             t.info_file._crc32 = {'x.s01e01.mkv': '0000ABCD'}
-            t.info_file._verified = True
+            t.info_file._crc32_verified = '1999-01-01'
             ret = t.info_file.text
             t.assertEqual(
                 ret,
@@ -54,14 +56,14 @@ class InfoFileTests(TestCase):
                 '    group: GRP\n'
                 'crc32:\n'
                 "  x.s01e01.mkv: '0000ABCD'\n"
-                'crc32_verified: 2001-02-03\n',
+                'crc32_verified: 1999-01-01\n',
             )
 
         with t.subTest('names the show and leaves out an empty CRC32 map'):
             t.info_file._show = 'show.one'
             t.info_file._entries = [('film.2001.mkv', {'audio': 'AAC 2.0'})]
             t.info_file._crc32 = {}
-            t.info_file._verified = False
+            t.info_file._crc32_verified = ''
             ret = t.info_file.text
             t.assertEqual(
                 ret,
@@ -71,11 +73,11 @@ class InfoFileTests(TestCase):
                 '    audio: AAC 2.0\n',
             )
 
-        with t.subTest('leaves out the test date when a value failed'):
+        with t.subTest('writes a CRC32 map without a test date'):
             t.info_file._show = ''
             t.info_file._entries = []
             t.info_file._crc32 = {'x.mkv': '12345678'}
-            t.info_file._verified = False
+            t.info_file._crc32_verified = ''
             ret = t.info_file.text
             t.assertEqual(ret, "files:\ncrc32:\n  x.mkv: '12345678'\n")
 
@@ -169,9 +171,52 @@ class InfoFileTests(TestCase):
             item('x.s01e02.mkv', (1, 2), PLAIN),
         ]
 
-        ret = t.info_file._crc32
+        with t.subTest('maps each new file that has a value'):
+            ret = t.info_file._crc32
+            t.assertEqual(ret, {'x.s01e01.mkv': '0000ABCD'})
 
-        t.assertEqual(ret, {'x.s01e01.mkv': '0000ABCD'})
+        with t.subTest('adds the kept values after the new ones'):
+            t.info_file.__dict__.pop('_crc32', None)
+            t.info_file._kept_crc32 = {
+                'x.s01e01.mkv': 'FFFF0000', 'x.s02e01.mkv': '0000BBBB',
+            }  # fmt: skip
+
+            ret = t.info_file._crc32
+
+            t.assertEqual(
+                ret, {'x.s01e01.mkv': '0000ABCD', 'x.s02e01.mkv': '0000BBBB'}
+            )
+
+    def test__crc32_verified(t) -> None:
+        for dates, expected in (
+            ({'a.mkv': '2001-02-03', 'b.mkv': '2001-02-03'}, '2001-02-03'),
+            ({'a.mkv': '2001-02-03', 'b.mkv': '1999-01-01'}, ''),
+            ({'a.mkv': '2001-02-03', 'b.mkv': ''}, ''),
+            ({'a.mkv': ''}, ''),
+            ({}, ''),
+        ):
+            with t.subTest(str(dates)):
+                t.info_file._test_dates = dates
+                t.info_file.__dict__.pop('_crc32_verified', None)
+
+                ret = t.info_file._crc32_verified
+
+                t.assertEqual(ret, expected)
+
+    def test__test_dates(t) -> None:
+        t.info_file._items = [
+            InfoItem('a.mkv', None, {}, '0000000A', True),
+            InfoItem('b.mkv', None, {}, '0000000B', False),
+            item('c.mkv', None, {}),
+        ]
+        t.info_file._kept_crc32 = {'k.mkv': '0000000C'}
+        t.info_file._kept_verified_on = '1999-01-01'
+
+        ret = t.info_file._test_dates
+
+        t.assertEqual(
+            ret, {'a.mkv': '2001-02-03', 'b.mkv': '', 'k.mkv': '1999-01-01'}
+        )
 
     def test__verified(t) -> None:
         for verified, expected in (

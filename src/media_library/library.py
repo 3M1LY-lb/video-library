@@ -379,6 +379,8 @@ class Library:
                 show=shows.get(folder, ''),
                 verified_on=self._verified_on,
                 kept_entries=self._kept_entries.get(folder, {}),
+                kept_crc32=self._kept_crc32.get(folder, {}),
+                kept_verified_on=self._kept_dates.get(folder, ''),
             ).text
             for folder in sorted(items)
         }

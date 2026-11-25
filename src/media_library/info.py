@@ -28,8 +28,8 @@ class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder.
 
     One entry covers each run of episodes with the same attributes. The
-    kept entries are text blocks of an older file, and they follow the
-    new entries as they stand.
+    kept entries of an older file follow the new entries as they stand,
+    and its kept CRC32 values follow the new values.
     """
 
     def __init__(
@@ -38,11 +38,15 @@ class InfoFile:
         show: str,
         verified_on: str,
         kept_entries: Mapping[str, str],
+        kept_crc32: Mapping[str, str],
+        kept_verified_on: str,
     ) -> None:
         self._items = items
         self._show = show
         self._verified_on = verified_on
         self._kept_entries = kept_entries
+        self._kept_crc32 = kept_crc32
+        self._kept_verified_on = kept_verified_on
 
     @property
     def text(self) -> str:
@@ -112,8 +116,21 @@ class InfoFile:
 
     @cached_property
     def _crc32(self) -> dict[str, str]:
-        """The CRC32 value of each file name that has one."""
+        """The CRC32 value of each file name that has one: the new files,
+        then the kept files."""
         return {item.name: item.crc32 for item in self._items if item.crc32}
+
+    @cached_property
+    def _crc32_verified(self) -> str:
+        """The date on which every listed CRC32 value passed the test, or
+        ''."""
+        raise NotImplementedError
+
+    @cached_property
+    def _test_dates(self) -> dict[str, str]:
+        """The date on which each listed CRC32 value passed the test, by
+        file name: '' for a value that failed or has no date."""
+        raise NotImplementedError
 
     @cached_property
     def _verified(self) -> bool:

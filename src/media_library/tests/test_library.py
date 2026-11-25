@@ -452,6 +452,8 @@ class LibraryTests(TestCase):
             'e.mkv': sentinel.e, 'm.mkv': sentinel.m, 'x.mkv': sentinel.x,
         }  # fmt: skip
         t.library._kept_entries = {'shows/x': sentinel.kept}
+        t.library._kept_crc32 = {'shows/x': sentinel.kept_crc32}
+        t.library._kept_dates = {'shows/x': '1999-01-01'}
         t.crc32.results = {'m.mkv': 'ok'}
 
         ret = t.library._info_files
@@ -475,6 +477,8 @@ class LibraryTests(TestCase):
                     show='x',
                     verified_on='2001-02-03',
                     kept_entries={},
+                    kept_crc32={},
+                    kept_verified_on='',
                 ),
                 call(
                     [
@@ -489,6 +493,8 @@ class LibraryTests(TestCase):
                     show='',
                     verified_on='2001-02-03',
                     kept_entries=sentinel.kept,
+                    kept_crc32=sentinel.kept_crc32,
+                    kept_verified_on='1999-01-01',
                 ),
             ],
         )
