@@ -197,11 +197,7 @@ class DriveRun:
 
     @property
     def _problems(self) -> list[str]:
-        """Each done step whose result is not on the drive.
-
-        An old path may hold the new file of a later done step.
-        """
-        filled = {row.new for row in self._done_rows}
+        """Each done step whose result is not on the drive."""
         problems = []
         for row in self._done_rows:
             if row.action in RUN_ACTIONS:
@@ -210,13 +206,31 @@ class DriveRun:
                     problems.append(f'new path missing: {row.new}')
                 elif new.stat().st_size != self._expected_size(row):
                     problems.append(f'new path has another size: {row.new}')
-            if (
-                row.old
-                and row.old not in filled
-                and self._path(row.old).exists()
-            ):
+            if row.old and not self._moved_out(row):
                 problems.append(f'old path still there: {row.old}')
         return problems
+
+    def _moved_out(self, row: Row) -> bool:
+        """Return whether the old file of a row is no longer at its old
+        path.
+
+        The old path of a replaced file holds the file of its filling step
+        from the start of that step until its undo is done.
+        """
+        filler = self._fillers.get(row.old)
+        if filler and self._states.get(filler) in ('start', 'done', 'undo'):
+            return True
+        return not self._path(row.old).exists()
+
+    @cached_property
+    def _fillers(self) -> dict[str, Row]:
+        """The later row of the plan that fills each old path that a move
+        empties."""
+        return {
+            row.new: row
+            for row in self._rows
+                if row.new in self._refilled
+        }  # fmt: skip
 
     @cached_property
     def _emptiers(self) -> dict[str, Row]:
@@ -461,10 +475,9 @@ class DriveRun:
 
     def _old_failures(self, row: Row) -> list[str]:
         """Return the failures of the old path of a row."""
-        old = self._path(row.old)
-        if not old.exists():
+        if self._moved_out(row):
             return [f'old path missing: {row.old}']
-        size = old.stat().st_size
+        size = self._path(row.old).stat().st_size
         listed = self._sizes.get(row.old)
         if size != listed:
             return [f'size {size}, listing says {listed}: {row.old}']
@@ -493,24 +506,16 @@ class DriveRun:
         return (root / path).resolve().is_relative_to(root)
 
     def _done(self, row: Row) -> bool:
-        """Return whether the drive already shows the result of a step.
-
-        The old path of a replaced file holds its new copy after the run,
-        so only the new path shows whether that file moved.
-        """
+        """Return whether the drive already shows the result of a step."""
         if row.action == 'mkdir':
             return self._path(row.new).is_dir()
         if row.action in ('rmdir', 'delete'):
             return not self._path(row.old).exists()
         if row.action == 'create':
             return self._created(row)
-        new = self._path(row.new)
-        if (
-            row.action in MOVES
-            and row.old not in self._refilled
-            and self._path(row.old).exists()
-        ):
+        if not self._moved_out(row):
             return False
+        new = self._path(row.new)
         return new.is_file() and new.stat().st_size == self._expected_size(row)
 
     def _created(self, row: Row) -> bool:
@@ -552,6 +557,8 @@ class DriveRun:
         new = self._path(row.new)
         if new.exists():
             raise RunStopped(f'new path exists: {row.new}')
+        if row.action in MOVES and self._moved_out(row):
+            raise RunStopped(f'old path missing: {row.old}')
         partial = self._partial(row)
         if row.action == 'create' and partial.exists():
             scratch = partial.relative_to(self._root)
