@@ -177,3 +177,33 @@ class PlanCheckTests(TestCase):
                 'bad line 4: 5 fields',
             ],
         )
+
+    def test__sample_problems(t) -> None:
+        with t.subTest('finds sample in a path outside _removed'):
+            t.plan_check._rows = [
+                Row('move', 'S/Clip 1.mkv',
+                    'shows/show.one/extras/show.one.sample.mkv', ''),
+                Row('remove', 'S/Sample/clip.mkv', 'other/Sample/clip.mkv',
+                    ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._sample_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'sample in path: '
+                    'shows/show.one/extras/show.one.sample.mkv',
+                    'sample in path: other/Sample/clip.mkv',
+                ],
+            )
+
+        with t.subTest('accepts sample in a path under _removed'):
+            t.plan_check._rows = [
+                Row('remove', 'S/Sample/clip.mkv',
+                    '_removed/S/Sample/clip.mkv', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._sample_problems
+
+            t.assertEqual(ret, [])
