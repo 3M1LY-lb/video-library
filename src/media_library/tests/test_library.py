@@ -83,6 +83,32 @@ class LibraryTests(TestCase):
             ],
         )
 
+    def test__file_rows(t) -> None:
+        t.library._placements = {
+            'New/x.s01e02.mkv': placement('episode'),
+            'New/x.s01e01.mkv': placement('episode'),
+            'shows/x/x.s01e01.mkv': placement('remove'),
+        }
+        t.library._targets = {
+            'New/x.s01e02.mkv': 'shows/x/x.s01e02.mkv',
+            'New/x.s01e01.mkv': 'shows/x/x.s01e01.mkv',
+            'shows/x/x.s01e01.mkv': '_removed/shows/x/x.s01e01.mkv',
+        }
+        t.library._replaced = frozenset({'shows/x/x.s01e01.mkv'})
+        t.library._rulings_of = {}
+
+        ret = t.library._file_rows
+
+        t.assertEqual(
+            ret,
+            [
+                Row('remove', 'shows/x/x.s01e01.mkv',
+                    '_removed/shows/x/x.s01e01.mkv', ''),
+                Row('move', 'New/x.s01e01.mkv', 'shows/x/x.s01e01.mkv', ''),
+                Row('move', 'New/x.s01e02.mkv', 'shows/x/x.s01e02.mkv', ''),
+            ],
+        )  # fmt: skip
+
     def test__created_rows(t) -> None:
         t.library.created = {
             'movies/m/INFO.yaml': '',
