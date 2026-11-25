@@ -108,10 +108,12 @@ move files into a subfolder of the folder that holds them. A plan can
 also replace a file: one row moves the old file out, and a later row moves
 its new copy into the same path. Preflight accepts that path only while an
 earlier step of the same run still has to empty it, so a scoped run of the
-new folder alone refuses it. A rerun and verify accept the path. A move
-never copies a file. Apply and undo remove only the files and folders that
-a run made, and only `delete` removes a listed file. The tool changes no
-mode and no owner.
+new folder alone refuses it. A rerun and verify accept the path. Each
+command counts the old file as moved out when its path is empty, or when
+the journal shows that the later row started and that its undo is not
+done. A move never copies a file. Apply and undo remove only the files and
+folders that a run made, and only `delete` removes a listed file. The tool
+changes no mode and no owner.
 
 ### What undo cannot reverse
 
