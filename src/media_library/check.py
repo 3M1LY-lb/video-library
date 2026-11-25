@@ -179,7 +179,9 @@ class PlanCheck:
 
     @property
     def _folder_problems(self) -> list[str]:
-        """Listed folders without exactly one `rmdir` row in place."""
+        """Listed folders that the plan empties without exactly one `rmdir`
+        row in place, and `rmdir` rows of the listed folders that the plan
+        does not empty."""
         removed = [
             (index, row.old)
             for index, row in enumerate(self._rows)
@@ -198,6 +200,11 @@ class PlanCheck:
                     f'folder {folder} is removed before a row inside it'
                 )
         return problems
+
+    @cached_property
+    def _emptied_folders(self) -> set[str]:
+        """The listed folders that the plan empties."""
+        raise NotImplementedError
 
     @property
     def _library_paths(self) -> list[str]:

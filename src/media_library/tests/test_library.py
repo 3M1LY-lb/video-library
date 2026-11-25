@@ -161,6 +161,29 @@ class LibraryTests(TestCase):
             ],
         )
 
+    def test__folder_rows(t) -> None:
+        t.library._emptied_folders = {'a', 'a/inner'}
+
+        ret = t.library._folder_rows
+
+        t.assertEqual(
+            ret, [Row('rmdir', 'a/inner', '', ''), Row('rmdir', 'a', '', '')]
+        )
+
+    @patch(f'{SRC}.emptied_folders', autospec=True)
+    def test__emptied_folders(t, emptied_folders: Mock) -> None:
+        t.listing.folders = sentinel.folders
+        t.library._targets = {'a.mkv': 'shows/x/x.s01e01.mkv', 'b.mkv': ''}
+        t.library.created = {'movies/m/INFO.yaml': ''}
+
+        ret = t.library._emptied_folders
+
+        t.assertEqual(ret, emptied_folders.return_value)
+        emptied_folders.assert_called_once_with(
+            sentinel.folders,
+            ['shows/x/x.s01e01.mkv', '', 'movies/m/INFO.yaml'],
+        )
+
     def test_created(t) -> None:
         t.library._info_files = {'shows/x/INFO.yaml': 'info'}
         t.library._readmes = {'shows/x/README.md': 'readme'}
@@ -738,6 +761,17 @@ class LibraryTests(TestCase):
         ret = t.library._nomedia
 
         t.assertEqual(ret, {'shows/x/extras/.nomedia': ''})
+
+
+class EmptiedFoldersTests(TestCase):
+    """Unit tests for media_library.library.emptied_folders."""
+
+    def test_emptied_folders(t) -> None:
+        with t.subTest('leaves out each folder of a new path'):
+            ret = library.emptied_folders(
+                ['New', 'shows', 'shows/x', 'a'], ['shows/x/a.mkv', '']
+            )
+            t.assertEqual(ret, {'New', 'a'})
 
 
 class FoldersOfTests(TestCase):

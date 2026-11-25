@@ -1,8 +1,9 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch, sentinel
 
 from media_library.check import PlanCheck, Row
 
+SRC = 'media_library.check'
 VALID = [
     Row('move', 'S/Show.S01E01.mkv', 'shows/show.one/show.one.s01e01.mkv', ''),
     Row('move', 'S/Show.S01E01.srt', 'shows/show.one/show.one.s01e01.en.srt',
@@ -176,6 +177,47 @@ class PlanCheckTests(TestCase):
                 'bad line 2: 1 fields',
                 'bad line 4: 5 fields',
             ],
+        )
+
+    def test__folder_problems(t) -> None:
+        t.listing.folders = ['New', 'shows']
+        rows = [
+            Row('move', 'New/a.mkv', 'shows/a.mkv', ''),
+            Row('rmdir', 'New', '', ''),
+        ]
+        t.plan_check._emptied_folders = {'New'}
+
+        with t.subTest('accepts a folder that the plan does not empty'):
+            t.plan_check._rows = rows
+            ret = t.plan_check._folder_problems
+            t.assertEqual(ret, [])
+
+        with t.subTest('refuses an rmdir row of such a folder'):
+            t.plan_check._rows = [*rows, Row('rmdir', 'shows', '', '')]
+
+            ret = t.plan_check._folder_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'rmdir row for a folder that the plan does not empty: '
+                    'shows',
+                ],
+            )
+
+    @patch(f'{SRC}.emptied_folders', autospec=True)
+    def test__emptied_folders(t, emptied_folders: Mock) -> None:
+        t.listing.folders = sentinel.folders
+        t.plan_check._rows = [
+            Row('move', 'New/a.mkv', 'shows/x/a.mkv', ''),
+            Row('rmdir', 'New', '', ''),
+        ]
+
+        ret = t.plan_check._emptied_folders
+
+        t.assertEqual(ret, emptied_folders.return_value)
+        emptied_folders.assert_called_once_with(
+            sentinel.folders, ['shows/x/a.mkv', '']
         )
 
     def test__sample_problems(t) -> None:

@@ -1,0 +1,93 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from media_library.lib import check_plan, drive_run, write_plan
+
+STREAM_HEADER = (
+    'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
+    'video_profile\twidth\theight\tbit_depth\thdr_format\ttransfer\t'
+    'audio\tsubtitles\terror'
+)
+NEW = 'New/Show.X.S01E01.1080p.WEB-DL.x264-GRP.mkv'
+DRIVE = {
+    'shows/x/x.s01e01.mkv': b'old!',
+    'shows/x/INFO.yaml': b'old\n',
+    NEW: b'newer',
+}
+CATALOG = """
+[[rule]]
+match = '^shows/x/'
+action = 'remove'
+
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+"""
+
+
+def replacement_inputs(base: Path) -> dict[str, Path]:
+    """Write the plan inputs of a drive that replaces one library file
+    with a new copy, and return their paths."""
+    paths = {
+        name: base / f'{name}.tsv'
+        for name in ('listing', 'streams', 'damage', 'crc32')
+    }
+    paths['catalog'] = base / 'catalog.toml'
+    paths['texts'] = base / 'texts'
+    folders = ['', 'New', 'shows', 'shows/x']
+    paths['listing'].write_text(
+        ''.join(f'd\t0\t{folder}\n' for folder in folders)
+        + ''.join(f'f\t{len(data)}\t{path}\n' for path, data in DRIVE.items())
+    )
+    paths['streams'].write_text(
+        f'{STREAM_HEADER}\n'
+        f'{NEW}\t5\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
+    )
+    paths['damage'].write_text('')
+    paths['crc32'].write_text('path\tsize\texpected\tactual\tresult\n')
+    paths['catalog'].write_text(CATALOG)
+    paths['texts'].mkdir()
+    return paths
+
+
+class WritePlanTests(TestCase):
+    """Integration tests for media_library.lib.write_plan."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        base = Path(folder.name)
+        t.inputs = replacement_inputs(base)
+        t.out = base / 'plan'
+        t.root = base / 'drive'
+        for path, data in DRIVE.items():
+            (t.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (t.root / path).write_bytes(data)
+        t.journal = base / 'journal.tsv'
+
+    def test_write_plan(t) -> None:
+        plan = t.out / 'plan.tsv'
+
+        with t.subTest('a replacement passes the check and the preflight'):
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], plan)
+            run = drive_run(t.inputs['listing'], plan, t.root, t.journal)
+            failures = run.failures
+
+            t.assertEqual(
+                rows,
+                [
+                    'remove\tshows/x/x.s01e01.mkv\t'
+                    '_removed/shows/x/x.s01e01.mkv\t',
+                    f'move\t{NEW}\tshows/x/x.s01e01.mkv\t',
+                    'remove\tshows/x/INFO.yaml\t'
+                    '_removed/shows/x/INFO.yaml\t',
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tNew\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(failures, [])
