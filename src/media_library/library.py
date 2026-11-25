@@ -615,6 +615,12 @@ def _deepest_first(folder: str) -> tuple[int, str]:
     return -folder.count('/'), folder
 
 
+def folders_of(path: str) -> list[str]:
+    """Return the folders of a relative path, from the top down."""
+    parts = path.split('/')[:-1]
+    return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
+
+
 def _library_folder(target: str) -> str:
     """Return the show or movie folder of a library path, or ''."""
     parts = target.split('/')

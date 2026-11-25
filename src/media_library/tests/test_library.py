@@ -740,6 +740,19 @@ class LibraryTests(TestCase):
         t.assertEqual(ret, {'shows/x/extras/.nomedia': ''})
 
 
+class FoldersOfTests(TestCase):
+    """Unit tests for media_library.library.folders_of."""
+
+    def test_folders_of(t) -> None:
+        for path, expected in (
+            ('a/b/c.mkv', ['a', 'a/b']),
+            ('c.mkv', []),
+        ):
+            with t.subTest(path):
+                ret = library.folders_of(path)
+                t.assertEqual(ret, expected)
+
+
 class MatchingVideoTests(TestCase):
     """Unit tests for media_library.library._matching_video."""
 

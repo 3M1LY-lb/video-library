@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import mkstemp
 
 from media_library.journal import Entry, Journal
-from media_library.library import Row
+from media_library.library import Row, folders_of
 from media_library.noreplace import rename
 
 MOVES = frozenset(('move', 'remove'))
@@ -321,7 +321,7 @@ class DriveRun:
             Row('mkdir', '', folder, '')
             for row in self._plan_steps
                 if row.action in RUN_ACTIONS
-            for folder in _folders_of(row.new)
+            for folder in folders_of(row.new)
         )  # fmt: skip
 
     def _check_journal(self) -> None:
@@ -412,7 +412,7 @@ class DriveRun:
         if row.action == 'create' and not preview.is_file():
             failures.append(f'preview file missing: {preview}')
         problems = [
-            self._folder_problem(name) for name in _folders_of(row.new)
+            self._folder_problem(name) for name in folders_of(row.new)
         ]
         failures.extend(problem for problem in problems if problem)
         if self._path(row.new).exists() and not self._will_empty(row.new):
@@ -463,7 +463,7 @@ class DriveRun:
         folders = {row.old for row in self._rows if row.action == 'rmdir'}
         for row in self._rows:
             if row.action in MOVES or row.action == 'delete':
-                folders.update(_folders_of(row.old))
+                folders.update(folders_of(row.old))
         return frozenset(folders)
 
     @cached_property
@@ -599,7 +599,7 @@ class DriveRun:
         RunStopped
             A new folder is not fit for the step.
         """
-        for folder in _folders_of(row.new):
+        for folder in folders_of(row.new):
             problem = self._folder_problem(folder)
             if problem:
                 raise RunStopped(problem)
@@ -680,12 +680,6 @@ def _probe_failure(first: Path, second: Path) -> str:
     except OSError as error:
         return f'the rename fails: {error.strerror}'
     return 'the rename replaces an existing file'
-
-
-def _folders_of(path: str) -> list[str]:
-    """Return the folders of a relative path, from the top down."""
-    parts = path.split('/')[:-1]
-    return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
 
 
 def _emptiers_in(rows: list[Row]) -> dict[str, Row]:
