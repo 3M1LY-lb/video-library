@@ -451,7 +451,7 @@ class LibraryTests(TestCase):
         t.library._attributes = {
             'e.mkv': sentinel.e, 'm.mkv': sentinel.m, 'x.mkv': sentinel.x,
         }  # fmt: skip
-        t.library._kept_entries = {'shows/x': [sentinel.kept]}
+        t.library._kept_entries = {'shows/x': sentinel.kept}
         t.crc32.results = {'m.mkv': 'ok'}
 
         ret = t.library._info_files
@@ -474,7 +474,7 @@ class LibraryTests(TestCase):
                     ],
                     show='x',
                     verified_on='2001-02-03',
-                    kept_entries=[],
+                    kept_entries={},
                 ),
                 call(
                     [
@@ -488,7 +488,7 @@ class LibraryTests(TestCase):
                     ],
                     show='',
                     verified_on='2001-02-03',
-                    kept_entries=[sentinel.kept],
+                    kept_entries=sentinel.kept,
                 ),
             ],
         )
@@ -525,7 +525,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for kept entries without a file'):
             t.library.__dict__.pop('_info_files', None)
-            t.library._kept_entries = {'shows/y': [sentinel.kept]}
+            t.library._kept_entries = {'shows/y': sentinel.kept}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._info_files
@@ -552,7 +552,9 @@ class LibraryTests(TestCase):
 
             ret = t.library._kept_entries
 
-            t.assertEqual(ret, {'shows/x': [sentinel.kept]})
+            t.assertEqual(
+                ret, {'shows/x': {'s02e01-s02e02': sentinel.kept}}
+            )
             t.read_text.assert_called_once_with('shows/x/INFO.yaml')
             entry_blocks.assert_called_once_with(sentinel.text)
 

@@ -32,7 +32,12 @@ class InfoFileTests(TestCase):
     """Unit tests for media_library.info.InfoFile."""
 
     def setUp(t) -> None:
-        t.info_file = InfoFile([], show='', verified_on='2001-02-03')
+        t.info_file = InfoFile(
+            [],
+            show='',
+            verified_on='2001-02-03',
+            kept_entries={},
+        )
 
     def test_text(t) -> None:
         with t.subTest('writes the files, the CRC32 map and the test date'):
@@ -76,7 +81,9 @@ class InfoFileTests(TestCase):
         with t.subTest('adds the kept entries after the new ones'):
             t.info_file._entries = [('s01e01-s01e02', PLAIN)]
             t.info_file._crc32 = {}
-            t.info_file._kept_entries = ['  s02e01-s02e08:\n    group: OLD']
+            t.info_file._kept_entries = {
+                's02e01-s02e08': '  s02e01-s02e08:\n    group: OLD',
+            }
 
             ret = t.info_file.text
 

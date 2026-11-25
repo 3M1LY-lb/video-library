@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping
 from functools import cached_property
 from typing import NamedTuple
 
@@ -37,7 +37,7 @@ class InfoFile:
         items: list[InfoItem],
         show: str,
         verified_on: str,
-        kept_entries: Sequence[str] = (),
+        kept_entries: Mapping[str, str],
     ) -> None:
         self._items = items
         self._show = show
@@ -56,7 +56,7 @@ class InfoFile:
                 for name, value in attributes.items()
                     if value
             )  # fmt: skip
-        lines.extend(self._kept_entries)
+        lines.extend(self._kept_entries.values())
         if self._crc32:
             lines.append('crc32:')
             lines.extend(

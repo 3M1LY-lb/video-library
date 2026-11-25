@@ -378,13 +378,13 @@ class Library:
                 [item for _, item in sorted(items[folder], key=_target_of)],
                 show=shows.get(folder, ''),
                 verified_on=self._verified_on,
-                kept_entries=self._kept_entries.get(folder, []),
+                kept_entries=self._kept_entries.get(folder, {}),
             ).text
             for folder in sorted(items)
         }
 
     @cached_property
-    def _kept_entries(self) -> dict[str, list[str]]:
+    def _kept_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml, by the folder of that
         file.
 
@@ -402,7 +402,7 @@ class Library:
             if missing:
                 raise ValueError(f'no entry {", ".join(missing)} in {path}')
             folder = path.rpartition('/')[0]
-            kept[folder] = [blocks[key] for key in rule.kept_entries]
+            kept[folder] = {key: blocks[key] for key in rule.kept_entries}
         return kept
 
     @cached_property
