@@ -4,6 +4,7 @@ from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
+from re import error as PatternError
 
 from media_library.apply import DriveRun, RunStopped
 from media_library.journal import JournalError
@@ -14,6 +15,7 @@ DRIVE_INPUTS = ('listing', 'plan', 'root', 'journal')
 SCOPED = frozenset(('preflight', 'apply'))
 REAL = frozenset(('apply', 'undo', 'delete'))
 STOPS = (RunStopped, JournalError, OSError)
+PLAN_STOPS = (ValueError, OSError, PatternError)
 DRIVE_COMMANDS = {
     'preflight': 'check a drive before a real run',
     'apply': 'apply the plan to a drive: a dry run unless --real',
@@ -34,7 +36,7 @@ def main(argv: list[str]) -> int:
     Returns
     -------
     int
-        0 on success, 1 when the check finds a problem.
+        0 on success, 1 when a check finds a problem or a command stops.
     """
     arguments = _parser().parse_args(argv)
     if arguments.command == 'plan':
@@ -82,11 +84,16 @@ def _scope(text: str) -> str:
 
 
 def _plan(arguments: Namespace) -> int:
-    """Write the plan and print its counts."""
+    """Write the plan and print its counts, or report a stop without a
+    traceback."""
     inputs = {name: getattr(arguments, name) for name in PLAN_INPUTS}
-    library = write_plan(
-        **inputs, verified_on=arguments.verified_on, out=arguments.out
-    )
+    try:
+        library = write_plan(
+            **inputs, verified_on=arguments.verified_on, out=arguments.out
+        )
+    except PLAN_STOPS as stop:
+        print(f'plan stopped: {stop}')
+        return 1
     counts = Counter(row.action for row in library.rows)
     print(f'plan written to {arguments.out}')
     print(f'rows: {len(library.rows)}')
