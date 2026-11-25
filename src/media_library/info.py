@@ -67,8 +67,8 @@ class InfoFile:
                 f"  {scalar(name)}: '{value}'"
                 for name, value in self._crc32.items()
             )
-        if self._verified:
-            lines.append(f'crc32_verified: {self._verified_on}')
+        if self._crc32_verified:
+            lines.append(f'crc32_verified: {self._crc32_verified}')
         return '\n'.join(lines) + '\n'
 
     @cached_property
@@ -118,25 +118,30 @@ class InfoFile:
     def _crc32(self) -> dict[str, str]:
         """The CRC32 value of each file name that has one: the new files,
         then the kept files."""
-        return {item.name: item.crc32 for item in self._items if item.crc32}
+        new = {item.name: item.crc32 for item in self._items if item.crc32}
+        return new | {
+            name: value
+            for name, value in self._kept_crc32.items()
+                if name not in new
+        }  # fmt: skip
 
     @cached_property
     def _crc32_verified(self) -> str:
         """The date on which every listed CRC32 value passed the test, or
         ''."""
-        raise NotImplementedError
+        dates = set(self._test_dates.values())
+        return dates.pop() if len(dates) == 1 else ''
 
     @cached_property
     def _test_dates(self) -> dict[str, str]:
         """The date on which each listed CRC32 value passed the test, by
         file name: '' for a value that failed or has no date."""
-        raise NotImplementedError
-
-    @cached_property
-    def _verified(self) -> bool:
-        """Whether every listed CRC32 value passed the test."""
-        checked = [item.verified for item in self._items if item.crc32]
-        return bool(checked) and all(checked)
+        kept = dict.fromkeys(self._kept_crc32, self._kept_verified_on)
+        return kept | {
+            item.name: self._verified_on if item.verified else ''
+            for item in self._items
+                if item.crc32
+        }  # fmt: skip
 
     @property
     def _width(self) -> int:

@@ -218,22 +218,6 @@ class InfoFileTests(TestCase):
             ret, {'a.mkv': '2001-02-03', 'b.mkv': '', 'k.mkv': '1999-01-01'}
         )
 
-    def test__verified(t) -> None:
-        for verified, expected in (
-            ([True, True], True),
-            ([True, False], False),
-            ([], False),
-        ):
-            with t.subTest(str(verified)):
-                t.info_file._items = [
-                    InfoItem(f'x.{index}.mkv', None, {}, '0000ABCD', flag)
-                    for index, flag in enumerate(verified)
-                ]
-                t.info_file.__dict__.pop('_crc32', None)
-                t.info_file.__dict__.pop('_verified', None)
-                ret = t.info_file._verified
-                t.assertEqual(ret, expected)
-
 
 class InfoTextTests(TestCase):
     """Unit tests for media_library.info.InfoText."""
