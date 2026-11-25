@@ -13,11 +13,16 @@ NON_TEXT = re.compile(
     r'[0-9][0-9_]*(?:\.[0-9_]*)?(?:e[-+]?[0-9]+)?)',
     re.IGNORECASE,
 )
+EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
+SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
+EPISODE_NAME = re.compile(r'\.s(\d+)e(\d+)\.')
+
+type Code = tuple[int, int]
 
 
 class InfoItem(NamedTuple):
     name: str
-    code: tuple[int, int] | None
+    code: Code | None
     attributes: dict[str, str]
     crc32: str
     verified: bool
@@ -73,7 +78,13 @@ class InfoFile:
 
     @cached_property
     def _entries(self) -> list[tuple[str, dict[str, str]]]:
-        """The key and the attributes of each entry under `files`."""
+        """The key and the attributes of each entry under `files`.
+
+        Raises
+        ------
+        ValueError
+            A kept entry covers a new file.
+        """
         entries: list[tuple[str, dict[str, str]]] = []
         run: list[InfoItem] = []
         folders: set[str] = set()
@@ -91,6 +102,26 @@ class InfoFile:
             elif item:
                 run = [item]
         return entries
+
+    @property
+    def _covered(self) -> list[str]:
+        """The names of the new files that a kept entry covers."""
+        raise NotImplementedError
+
+    def _kept_covers(self, item: InfoItem) -> bool:
+        """Return whether a kept entry covers a new file."""
+        raise NotImplementedError
+
+    def _meets_kept(self, low: Code, high: Code) -> bool:
+        """Return whether a kept entry covers an episode code from `low`
+        up to `high`, without `high`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_spans(self) -> list[tuple[Code, Code]]:
+        """The episode codes that each kept key of an episode or a range
+        covers: from the first code up to the second, without it."""
+        raise NotImplementedError
 
     def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
         """Return the entries of the files of a subfolder.

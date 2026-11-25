@@ -165,6 +165,131 @@ class InfoFileTests(TestCase):
                 ret = t.info_file._entries
                 t.assertEqual(ret, expected)
 
+        for name, items, kept, span, expected in (
+            (
+                'claims no whole season that holds a kept entry',
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.s02e01.mkv', (2, 1), PLAIN),
+                ],
+                's02e02-s02e08',
+                ((2, 2), (2, 9)),
+                [('s01e01-s02e01', PLAIN)],
+            ),
+            (
+                'ends a run before a kept episode',
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.s01e04.mkv', (1, 4), PLAIN),
+                ],
+                'x.s01e03.mkv',
+                ((1, 3), (1, 4)),
+                [('s01e01-s01e02', PLAIN), ('x.s01e04.mkv', PLAIN)],
+            ),
+            (
+                'ends a run before kept seasons',
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s04e01.mkv', (4, 1), PLAIN),
+                ],
+                's02-s03',
+                ((2, 0), (4, 0)),
+                [('x.s01e01.mkv', PLAIN), ('x.s04e01.mkv', PLAIN)],
+            ),
+        ):
+            with t.subTest(name):
+                t.info_file._items = items
+                t.info_file._kept_entries = {kept: f'  {kept}:'}
+                t.info_file._kept_spans = [span]
+                t.info_file.__dict__.pop('_entries', None)
+
+                ret = t.info_file._entries
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises ValueError for a kept entry of a new file'):
+            t.info_file._items = [
+                item('x.s01e01.mkv', (1, 1), PLAIN),
+                item('x.s01e02.mkv', (1, 2), PLAIN),
+            ]
+            t.info_file._kept_entries = {'x.s01e02.mkv': '  x.s01e02.mkv:'}
+            t.info_file._kept_spans = [((1, 2), (1, 3))]
+            t.info_file.__dict__.pop('_entries', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_file._entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e02.mkv',
+            )
+
+    def test__covered(t) -> None:
+        t.info_file._items = [
+            item('x.s01e01.mkv', (1, 1), PLAIN),
+            item('x.s01e02.mkv', (1, 2), PLAIN),
+        ]
+        t.info_file._kept_entries = {'x.s01e02.mkv': ''}
+        t.info_file._kept_spans = []
+
+        ret = t.info_file._covered
+
+        t.assertEqual(ret, ['x.s01e02.mkv'])
+
+    def test__kept_covers(t) -> None:
+        t.info_file._kept_entries = {
+            'x.clip.mkv': '', 'extras': '', 's02e01-s02e03': '',
+        }  # fmt: skip
+        t.info_file._kept_spans = [((2, 1), (2, 4))]
+        for new, expected in (
+            (item('x.clip.mkv', None, PLAIN), True),
+            (extra('x.trailer.mkv', PLAIN), True),
+            (item('x.s02e03.mkv', (2, 3), PLAIN), True),
+            (item('x.s02e04.mkv', (2, 4), PLAIN), False),
+            (item('x.trailer.mkv', None, PLAIN), False),
+            (InfoItem('x.s01e01.mkv', (1, 1), PLAIN, '', False, 'extras'),
+             False),
+        ):  # fmt: skip
+            with t.subTest(new.name, folder=new.folder):
+                ret = t.info_file._kept_covers(new)
+                t.assertEqual(ret, expected)
+
+    def test__meets_kept(t) -> None:
+        t.info_file._kept_spans = [((2, 2), (2, 9))]
+        for low, high, expected in (
+            ((2, 1), (2, 2), False),
+            ((2, 1), (2, 3), True),
+            ((2, 8), (2, 9), True),
+            ((2, 9), (3, 0), False),
+            ((1, 0), (3, 0), True),
+        ):
+            with t.subTest(low=low, high=high):
+                ret = t.info_file._meets_kept(low, high)
+                t.assertEqual(ret, expected)
+
+    def test__kept_spans(t) -> None:
+        t.info_file._kept_entries = dict.fromkeys(
+            [
+                's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
+                'x.clip.mkv', 's01e099-s01e100',
+            ],
+            '',
+        )  # fmt: skip
+
+        ret = t.info_file._kept_spans
+
+        t.assertEqual(
+            ret,
+            [
+                ((2, 2), (2, 9)),
+                ((3, 0), (5, 0)),
+                ((5, 10), (5, 11)),
+                ((1, 99), (1, 101)),
+            ],
+        )
+
     def test__crc32(t) -> None:
         t.info_file._items = [
             InfoItem('x.s01e01.mkv', (1, 1), PLAIN, '0000ABCD', True),
