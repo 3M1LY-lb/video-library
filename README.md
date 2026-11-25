@@ -148,10 +148,16 @@ changes no mode and no owner.
   stay in the show folder. `plan` stops when such a rule has no number.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
-  stand, for the files that the batch does not replace. `plan` reads the
-  old file from the text copies, at its old path. `plan` stops when the
-  old file has no entry of such a key, or when its folder gets no new
-  `INFO.yaml`.
+  stand, for the files that the batch does not replace. The new file also
+  keeps the CRC32 values of the old file for the files that the listing
+  does not hold, and it writes `crc32_verified` only when every value that
+  it lists passed the test on one date. A new range key covers no kept
+  file. `plan` reads the old file from the text copies, at its old path.
+  `plan` stops when the old file has no entry of such a key, when its
+  folder gets no new `INFO.yaml`, when a kept entry covers a file that the
+  batch places, or when the old file holds a line that the tool does not
+  write. For such a line, the message names the old file and the line
+  number.
 
 ## Plan files
 
