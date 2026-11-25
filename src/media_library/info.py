@@ -16,6 +16,21 @@ NON_TEXT = re.compile(
 EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
 SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
 EPISODE_NAME = re.compile(r'\.s(\d+)e(\d+)\.')
+SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:[^']|'')*')"
+NEVER = re.compile('(?!)')
+NO_LINE = (NEVER, NEVER)
+LINE_FORMS = {
+    'show': (re.compile(rf'show: {SCALAR}'), NEVER),
+    'files': (
+        re.compile('files:'),
+        re.compile(rf'  {SCALAR}:|    \w+: {SCALAR}'),
+    ),
+    'crc32': (
+        re.compile('crc32:'),
+        re.compile(rf"  {SCALAR}: '[0-9A-F]{{8}}'"),
+    ),
+    'crc32_verified': (re.compile(r'crc32_verified: \d{4}-\d\d-\d\d'), NEVER),
+}
 
 type Code = tuple[int, int]
 
@@ -313,18 +328,34 @@ class InfoText:
         """
         sections: dict[str, list[str]] = {}
         lines: list[str] = []
-        for line in self._text.splitlines():
+        for number, line in enumerate(self._text.splitlines(), start=1):
+            key = line.partition(':')[0]
             if line.startswith(' '):
                 lines.append(line)
+            elif key in sections:
+                raise self._unreadable(number, line)
             else:
-                lines = sections.setdefault(line.partition(':')[0], [line])
+                lines = sections[key] = [line]
+            if not _readable(lines):
+                raise self._unreadable(number, line)
         return sections
+
+    def _unreadable(self, number: int, line: str) -> ValueError:
+        """Return the error of a line that `InfoFile` does not write."""
+        return ValueError(
+            f'cannot read line {number} of {self._path}: {line!r}'
+        )
 
 
 def _readable(lines: list[str]) -> bool:
     """Return whether the last of the lines of a section is a line that
     `InfoFile` writes in its place."""
-    raise NotImplementedError
+    key_line, body_line = LINE_FORMS.get(lines[0].partition(':')[0], NO_LINE)
+    if len(lines) == 1:
+        return bool(key_line.fullmatch(lines[0]))
+    if len(lines) == 2 and lines[1].startswith('    '):
+        return False
+    return bool(body_line.fullmatch(lines[-1]))
 
 
 def _unquoted(text: str) -> str:
