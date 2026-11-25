@@ -259,10 +259,12 @@ def scalar(value: str) -> str:
 
 
 class InfoText:
-    """The text of an `INFO.yaml` file that this module wrote."""
+    """The text of an `INFO.yaml` file that this module wrote, and the path
+    of that file for messages."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, path: str) -> None:
         self._text = text
+        self._path = path
 
     @property
     def entries(self) -> dict[str, str]:
@@ -302,7 +304,13 @@ class InfoText:
     @cached_property
     def _sections(self) -> dict[str, list[str]]:
         """The lines of each top-level key, its key line first, by the
-        key."""
+        key.
+
+        Raises
+        ------
+        ValueError
+            A line is not one that `InfoFile` writes in its place.
+        """
         sections: dict[str, list[str]] = {}
         lines: list[str] = []
         for line in self._text.splitlines():
@@ -311,6 +319,12 @@ class InfoText:
             else:
                 lines = sections.setdefault(line.partition(':')[0], [line])
         return sections
+
+
+def _readable(lines: list[str]) -> bool:
+    """Return whether the last of the lines of a section is a line that
+    `InfoFile` writes in its place."""
+    raise NotImplementedError
 
 
 def _unquoted(text: str) -> str:

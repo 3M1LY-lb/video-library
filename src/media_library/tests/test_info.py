@@ -1,5 +1,6 @@
 from unittest import TestCase
 
+from media_library import info
 from media_library.info import InfoFile, InfoItem, InfoText, scalar
 
 PLAIN = {'resolution': '1080p', 'group': 'GRP'}
@@ -348,7 +349,7 @@ class InfoTextTests(TestCase):
     """Unit tests for media_library.info.InfoText."""
 
     def setUp(t) -> None:
-        t.info_text = InfoText(OLD_FILE)
+        t.info_text = InfoText(OLD_FILE, 'shows/x/INFO.yaml')
 
     def test_entries(t) -> None:
         ret = t.info_text.entries
@@ -382,6 +383,69 @@ class InfoTextTests(TestCase):
             ret = t.info_text.verified_on
 
             t.assertEqual(ret, '')
+
+    def test__sections(t) -> None:
+        with t.subTest('reads the lines of each top-level key'):
+            t.info_text._text = "show: x\nfiles:\n  a.mkv:\n    group: G\n"
+            ret = t.info_text._sections
+            t.assertEqual(
+                ret,
+                {'show': ['show: x'], 'files': ['files:', '  a.mkv:',
+                                                '    group: G']},
+            )  # fmt: skip
+
+        for name, text, expected in (
+            ('a blank line', 'files:\n  a.mkv:\n\n    group: G\n',
+             "cannot read line 3 of shows/x/INFO.yaml: ''"),
+            ('an unknown key', 'show: x\nnotes: x\n',
+             "cannot read line 2 of shows/x/INFO.yaml: 'notes: x'"),
+            ('a repeated key', 'files:\nfiles:\n',
+             "cannot read line 2 of shows/x/INFO.yaml: 'files:'"),
+            ('an attribute before an entry', 'files:\n    group: G\n',
+             "cannot read line 2 of shows/x/INFO.yaml: '    group: G'"),
+            ('another indent', 'files:\n   a.mkv:\n',
+             "cannot read line 2 of shows/x/INFO.yaml: '   a.mkv:'"),
+            ('a line under a value', 'show: x\n  a.mkv:\n',
+             "cannot read line 2 of shows/x/INFO.yaml: '  a.mkv:'"),
+            ('a key without its value', 'show:\n',
+             "cannot read line 1 of shows/x/INFO.yaml: 'show:'"),
+            ('an unquoted CRC32 value', 'crc32:\n  a.mkv: 1234\n',
+             "cannot read line 2 of shows/x/INFO.yaml: '  a.mkv: 1234'"),
+            ('a CRC32 value of another form', "crc32:\n  a.mkv: 'ab: cd'\n",
+             'cannot read line 2 of shows/x/INFO.yaml: '
+             '"  a.mkv: \'ab: cd\'"'),
+            ('a date of another form', 'crc32_verified: 3 May\n',
+             "cannot read line 1 of shows/x/INFO.yaml: "
+             "'crc32_verified: 3 May'"),
+        ):  # fmt: skip
+            with t.subTest(f'raises ValueError for {name}'):
+                t.info_text._text = text
+                t.info_text.__dict__.pop('_sections', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.info_text._sections
+
+                t.assertEqual(str(caught.exception), expected)
+
+
+class ReadableTests(TestCase):
+    """Unit tests for media_library.info._readable."""
+
+    def test__readable(t) -> None:
+        for lines, expected in (
+            (['files:'], True),
+            (['files: x'], False),
+            (['files:', '  a.mkv:'], True),
+            (['files:', '    group: G'], False),
+            (['files:', '  a.mkv:', '    group: G'], True),
+            (['crc32:', "  a.mkv: '0000000A'"], True),
+            (['crc32:', '  a.mkv:'], False),
+            (['show: x', '  a.mkv:'], False),
+            ([''], False),
+        ):
+            with t.subTest(lines=lines):
+                ret = info._readable(lines)
+                t.assertEqual(ret, expected)
 
 
 class ScalarTests(TestCase):

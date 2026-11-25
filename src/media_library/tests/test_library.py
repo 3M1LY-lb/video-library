@@ -731,7 +731,9 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'shows/x': info_text_class.return_value})
         t.read_text.assert_called_once_with('shows/x/INFO.yaml')
-        info_text_class.assert_called_once_with(sentinel.text)
+        info_text_class.assert_called_once_with(
+            sentinel.text, 'shows/x/INFO.yaml'
+        )
 
     def test__kept_crc32(t) -> None:
         crc32 = {

@@ -441,7 +441,7 @@ class Library:
         """The text of each old INFO.yaml whose rule keeps entries, by the
         folder of that file."""
         return {
-            path.rpartition('/')[0]: InfoText(self._read_text(path))
+            path.rpartition('/')[0]: InfoText(self._read_text(path), path)
             for path, rule in sorted(self._rules.items())
                 if rule and rule.kept_entries
         }  # fmt: skip
