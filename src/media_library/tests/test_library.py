@@ -451,6 +451,7 @@ class LibraryTests(TestCase):
         t.library._attributes = {
             'e.mkv': sentinel.e, 'm.mkv': sentinel.m, 'x.mkv': sentinel.x,
         }  # fmt: skip
+        t.library._kept_entries = {'shows/x': [sentinel.kept]}
         t.crc32.results = {'m.mkv': 'ok'}
 
         ret = t.library._info_files
@@ -473,6 +474,7 @@ class LibraryTests(TestCase):
                     ],
                     show='x',
                     verified_on='2001-02-03',
+                    kept_entries=[],
                 ),
                 call(
                     [
@@ -486,6 +488,7 @@ class LibraryTests(TestCase):
                     ],
                     show='',
                     verified_on='2001-02-03',
+                    kept_entries=[sentinel.kept],
                 ),
             ],
         )
@@ -509,6 +512,7 @@ class LibraryTests(TestCase):
                 'a.mkv': {'video': 'B'},
                 'b.mkv': {'video': 'A'},
             }
+            t.library._kept_entries = {}
 
             ret = t.library._info_files
 
@@ -517,6 +521,55 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 [item.attributes for item in items],
                 [{'video': 'B'}, {'video': 'A'}],
+            )
+
+        with t.subTest('raises ValueError for kept entries without a file'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._kept_entries = {'shows/y': [sentinel.kept]}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._info_files
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: shows/y/INFO.yaml',
+            )
+
+    @patch(f'{SRC}.entry_blocks', autospec=True)
+    def test__kept_entries(t, entry_blocks: Mock) -> None:
+        entry_blocks.return_value = {
+            's02e01-s02e02': sentinel.kept, 's01e01-s01e02': sentinel.old,
+        }  # fmt: skip
+        t.read_text.return_value = sentinel.text
+
+        with t.subTest('returns the kept entries of each folder'):
+            t.library._rules = {
+                'shows/x/INFO.yaml': rule(
+                    action='remove', kept_entries=['s02e01-s02e02']
+                ),
+                'shows/x/x.s01e01.mkv': rule(action='remove'),
+            }
+
+            ret = t.library._kept_entries
+
+            t.assertEqual(ret, {'shows/x': [sentinel.kept]})
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml')
+            entry_blocks.assert_called_once_with(sentinel.text)
+
+        with t.subTest('raises ValueError for a key that the file lacks'):
+            t.library.__dict__.pop('_kept_entries', None)
+            t.library._rules = {
+                'shows/x/INFO.yaml': rule(
+                    action='remove', kept_entries=['s03e01-s03e02']
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._kept_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'no entry s03e01-s03e02 in shows/x/INFO.yaml',
             )
 
     def test__attributes(t) -> None:

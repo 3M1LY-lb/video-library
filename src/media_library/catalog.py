@@ -7,6 +7,7 @@ a regular expression, and the first matching rule decides a file. Each
 
 import re
 import tomllib
+from collections.abc import Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
@@ -31,6 +32,7 @@ class Rule(NamedTuple):
     group: str = ''
     edition: str = ''
     readme: bool = False
+    kept_entries: Sequence[str] = ()
     ruling: str = ''
 
 

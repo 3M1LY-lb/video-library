@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from collections.abc import Sequence
 from functools import cached_property
 from typing import NamedTuple
 
@@ -26,15 +27,22 @@ class InfoItem(NamedTuple):
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder.
 
-    One entry covers each run of episodes with the same attributes.
+    One entry covers each run of episodes with the same attributes. The
+    kept entries are text blocks of an older file, and they follow the
+    new entries as they stand.
     """
 
     def __init__(
-        self, items: list[InfoItem], show: str, verified_on: str
+        self,
+        items: list[InfoItem],
+        show: str,
+        verified_on: str,
+        kept_entries: Sequence[str] = (),
     ) -> None:
         self._items = items
         self._show = show
         self._verified_on = verified_on
+        self._kept_entries = kept_entries
 
     @property
     def text(self) -> str:
@@ -164,3 +172,19 @@ def scalar(value: str) -> str:
         return value
     quoted = value.replace("'", "''")
     return f"'{quoted}'"
+
+
+def entry_blocks(text: str) -> dict[str, str]:
+    """Return the text of each entry under `files`, by its key.
+
+    Parameters
+    ----------
+    text
+        The text of an `INFO.yaml` file that this module wrote.
+
+    Returns
+    -------
+    dict
+        The lines of each entry, its key line first, by the key as text.
+    """
+    raise NotImplementedError

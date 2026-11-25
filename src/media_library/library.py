@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from media_library.catalog import Catalog, Rule, Ruling
 from media_library.health import Crc32Table, DamageRecord
-from media_library.info import InfoFile, InfoItem
+from media_library.info import InfoFile, InfoItem, entry_blocks
 from media_library.listing import Listing
 from media_library.names import slug
 from media_library.placement import ARTWORK, Placement, Show
@@ -371,6 +371,17 @@ class Library:
             ).text
             for folder in sorted(items)
         }
+
+    @cached_property
+    def _kept_entries(self) -> dict[str, list[str]]:
+        """The kept entries of each old INFO.yaml, by library folder.
+
+        Raises
+        ------
+        ValueError
+            The old file holds no entry of a key that its rule keeps.
+        """
+        raise NotImplementedError
 
     @cached_property
     def _attributes(self) -> dict[str, dict[str, str]]:

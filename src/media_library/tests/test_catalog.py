@@ -28,6 +28,11 @@ edition = 'Cut'
 match = '^Junk/'
 action = 'delete'
 
+[[rule]]
+match = '^Old/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['s02e01-s02e08']
+
 [[ruling]]
 id = 'first-case'
 case = 'The case text.'
@@ -89,6 +94,11 @@ class CatalogTests(TestCase):
                         edition='Cut',
                     ),
                     Rule(match='^Junk/', action='delete'),
+                    Rule(
+                        match=r'^Old/INFO\.yaml$',
+                        action='remove',
+                        kept_entries=['s02e01-s02e08'],
+                    ),
                 ],
             )
 

@@ -1,9 +1,21 @@
 from unittest import TestCase
 
-from media_library.info import InfoFile, InfoItem, scalar
+from media_library.info import InfoFile, InfoItem, entry_blocks, scalar
 
 PLAIN = {'resolution': '1080p', 'group': 'GRP'}
 OTHER = {'resolution': '720p', 'group': 'GRP'}
+OLD_FILE = (
+    'show: show.one\n'
+    'files:\n'
+    '  s01e01-s01e02:\n'
+    '    resolution: 1080p\n'
+    '    group: GRP\n'
+    "  'kept''s.mkv':\n"
+    '    group: OLD\n'
+    'crc32:\n'
+    "  x.s01e01.mkv: '0000ABCD'\n"
+    'crc32_verified: 2001-02-03\n'
+)
 
 
 def item(name: str, code: object, attributes: dict[str, str]) -> InfoItem:
@@ -60,6 +72,23 @@ class InfoFileTests(TestCase):
             t.info_file._verified = False
             ret = t.info_file.text
             t.assertEqual(ret, "files:\ncrc32:\n  x.mkv: '12345678'\n")
+
+        with t.subTest('adds the kept entries after the new ones'):
+            t.info_file._entries = [('s01e01-s01e02', PLAIN)]
+            t.info_file._crc32 = {}
+            t.info_file._kept_entries = ['  s02e01-s02e08:\n    group: OLD']
+
+            ret = t.info_file.text
+
+            t.assertEqual(
+                ret,
+                'files:\n'
+                '  s01e01-s01e02:\n'
+                '    resolution: 1080p\n'
+                '    group: GRP\n'
+                '  s02e01-s02e08:\n'
+                '    group: OLD\n',
+            )
 
     def test__entries(t) -> None:
         for items, expected in (
@@ -151,6 +180,24 @@ class InfoFileTests(TestCase):
                 t.info_file.__dict__.pop('_verified', None)
                 ret = t.info_file._verified
                 t.assertEqual(ret, expected)
+
+
+class EntryBlocksTests(TestCase):
+    """Unit tests for media_library.info.entry_blocks."""
+
+    def test_reads_each_entry_under_files(t) -> None:
+        ret = entry_blocks(OLD_FILE)
+        t.assertEqual(
+            ret,
+            {
+                's01e01-s01e02': (
+                    '  s01e01-s01e02:\n'
+                    '    resolution: 1080p\n'
+                    '    group: GRP'
+                ),
+                "kept's.mkv": "  'kept''s.mkv':\n    group: OLD",
+            },
+        )
 
 
 class ScalarTests(TestCase):
