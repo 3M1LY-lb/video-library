@@ -128,7 +128,13 @@ changes no mode and no owner.
 ## Inputs
 
 - The listing holds one line per file or folder: the kind (`f` or `d`), the
-  size in bytes, and the path relative to the listed folder.
+  size in bytes, and the path relative to the listed folder. A listed file
+  or folder under `_removed/` gets no row and stays. `check` refuses a row
+  whose old path is a listed file under `_removed/`, or whose new path
+  equals one with case ignored. A file that moves to `_removed/` takes a
+  number before its extension when a listed file holds its path there,
+  such as `INFO.2.yaml`. A batch that replaces a file for the second time
+  lists `_removed/` too, or preflight refuses the taken path.
 - The stream table holds one `mediainfo` row per video, with a header line.
 - The damage record holds the path, the size, the match kind and the
   evidence of each damaged file.
@@ -161,7 +167,8 @@ changes no mode and no owner.
 
 ## Plan files
 
-- `plan.tsv`: one row per listed file, per new file and per old folder.
+- `plan.tsv`: one row per listed file outside `_removed/`, per new file and
+  per listed folder outside `_removed/` that holds no new path.
   The columns are the action (`move`, `remove`, `delete`, `create` or
   `rmdir`), the old path, the new path, and the id of an open ruling.
 - `PLAN.txt`: the same plan grouped by new folder, for review.
