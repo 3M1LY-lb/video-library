@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from media_library.lib import check_plan, drive_run, write_plan
+from video_library.lib import check_plan, drive_run, write_plan
 
 STREAM_HEADER = (
     'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
@@ -65,7 +65,7 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
 
 
 class WritePlanTests(TestCase):
-    """Integration tests for media_library.lib.write_plan."""
+    """Integration tests for video_library.lib.write_plan."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()

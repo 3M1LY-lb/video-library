@@ -1,10 +1,10 @@
 from unittest import TestCase
 
-from media_library.names import padded, slug
+from video_library.names import padded, slug
 
 
 class SlugTests(TestCase):
-    """Unit tests for media_library.names.slug."""
+    """Unit tests for video_library.names.slug."""
 
     def test_separators(t) -> None:
         for text, expected in (
@@ -47,7 +47,7 @@ class SlugTests(TestCase):
 
 
 class PaddedTests(TestCase):
-    """Unit tests for media_library.names.padded."""
+    """Unit tests for video_library.names.padded."""
 
     def test_padded(t) -> None:
         for name, width, expected in (

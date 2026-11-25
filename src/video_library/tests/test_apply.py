@@ -1,14 +1,14 @@
 from unittest import TestCase
 
-from media_library import apply
-from media_library.apply import Row
+from video_library import apply
+from video_library.apply import Row
 
 REMOVE = Row('remove', 'shows/x/a.mkv', '_removed/shows/x/a.mkv', '')
 FILL = Row('move', 'New/a.mkv', 'shows/x/a.mkv', '')
 
 
 class EmptiersInTests(TestCase):
-    """Unit tests for media_library.apply._emptiers_in."""
+    """Unit tests for video_library.apply._emptiers_in."""
 
     def test__emptiers_in(t) -> None:
         for name, rows, expected in (

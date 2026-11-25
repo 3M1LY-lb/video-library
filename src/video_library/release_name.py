@@ -2,7 +2,7 @@
 
 import re
 
-from media_library.names import slug
+from video_library.names import slug
 
 Claims = tuple[tuple[str, re.Pattern[str]], ...]
 

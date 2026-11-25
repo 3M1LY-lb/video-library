@@ -1,10 +1,10 @@
 from unittest import TestCase
 
-from media_library.health import Crc32Table, DamageRecord
+from video_library.health import Crc32Table, DamageRecord
 
 
 class DamageRecordTests(TestCase):
-    """Unit tests for media_library.health.DamageRecord."""
+    """Unit tests for video_library.health.DamageRecord."""
 
     def setUp(t) -> None:
         t.damage_record = DamageRecord(
@@ -28,7 +28,7 @@ class DamageRecordTests(TestCase):
 
 
 class Crc32TableTests(TestCase):
-    """Unit tests for media_library.health.Crc32Table."""
+    """Unit tests for video_library.health.Crc32Table."""
 
     def setUp(t) -> None:
         t.crc32_table = Crc32Table(

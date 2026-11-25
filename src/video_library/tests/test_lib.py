@@ -2,9 +2,9 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from media_library.lib import check_plan, drive_run, write_plan
+from video_library.lib import check_plan, drive_run, write_plan
 
-SRC = 'media_library.lib'
+SRC = 'video_library.lib'
 
 
 def text_file(text: object) -> Mock:
@@ -15,7 +15,7 @@ def text_file(text: object) -> Mock:
 
 
 class WritePlanTests(TestCase):
-    """Unit tests for media_library.lib.write_plan."""
+    """Unit tests for video_library.lib.write_plan."""
 
     library: MagicMock
     plan_folder: MagicMock
@@ -83,7 +83,7 @@ class WritePlanTests(TestCase):
 
 
 class CheckPlanTests(TestCase):
-    """Unit tests for media_library.lib.check_plan."""
+    """Unit tests for video_library.lib.check_plan."""
 
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.PlanCheck', autospec=True)
@@ -102,7 +102,7 @@ class CheckPlanTests(TestCase):
 
 
 class DriveRunTests(TestCase):
-    """Unit tests for media_library.lib.drive_run."""
+    """Unit tests for video_library.lib.drive_run."""
 
     @patch(f'{SRC}.rows_of', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)

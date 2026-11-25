@@ -1,6 +1,6 @@
-# media-library
+# video-library
 
-media-library turns the listing of a media drive into a rename plan that a
+video-library turns the listing of a media drive into a rename plan that a
 person reviews before anything on the drive changes. Its drive commands
 then check, apply, verify and undo an approved plan.
 
@@ -11,7 +11,7 @@ package. Run it from the checkout with `python3 -I`, so that no file in the
 current folder can take the place of a module:
 
 ```bash
-python3 -I bin/media-library plan \
+python3 -I bin/video-library plan \
   --listing <listing.tsv> \
   --streams <streams.tsv> \
   --damage <damage.tsv> \
@@ -21,7 +21,7 @@ python3 -I bin/media-library plan \
   --verified-on <date of the CRC32 test> \
   --out <plan folder>
 
-python3 -I bin/media-library check \
+python3 -I bin/video-library check \
   --listing <listing.tsv> \
   --plan <plan folder>/plan.tsv
 ```
@@ -41,7 +41,7 @@ Each drive command takes the same four options. The journal file must lie
 outside the drive, and one journal serves every run against one drive:
 
 ```bash
-python3 -I bin/media-library <command> \
+python3 -I bin/video-library <command> \
   --listing <listing.tsv> \
   --plan <plan folder>/plan.tsv \
   --root <drive root> \
@@ -149,7 +149,7 @@ changes no mode and no owner.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
   a regular expression, and the first matching rule decides a file. Each
   `[[ruling]]` table holds one case that the plan cannot settle alone. The
-  keys of a rule are the fields of `media_library.catalog.Rule`.
+  keys of a rule are the fields of `video_library.catalog.Rule`.
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a

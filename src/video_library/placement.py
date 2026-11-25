@@ -4,9 +4,9 @@ import re
 from functools import cached_property
 from typing import Protocol
 
-from media_library.catalog import Rule
-from media_library.names import padded, slug
-from media_library.release_name import ReleaseName
+from video_library.catalog import Rule
+from video_library.names import padded, slug
+from video_library.release_name import ReleaseName
 
 
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi'))

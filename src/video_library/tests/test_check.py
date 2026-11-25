@@ -1,9 +1,9 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
-from media_library.check import PlanCheck, Row
+from video_library.check import PlanCheck, Row
 
-SRC = 'media_library.check'
+SRC = 'video_library.check'
 VALID = [
     Row('move', 'S/Show.S01E01.mkv', 'shows/show.one/show.one.s01e01.mkv', ''),
     Row('move', 'S/Show.S01E01.srt', 'shows/show.one/show.one.s01e01.en.srt',
@@ -34,7 +34,7 @@ FOLDERS = ['S', 'F', 'F/.actors', 'D']
 
 
 class PlanCheckTests(TestCase):
-    """Unit tests for media_library.check.PlanCheck."""
+    """Unit tests for video_library.check.PlanCheck."""
 
     def setUp(t) -> None:
         t.listing = Mock(spec=['files', 'folders'], folders=FOLDERS)

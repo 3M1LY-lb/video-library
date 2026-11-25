@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from media_library.report import (
+from video_library.report import (
     Disagreement,
     Row,
     RulingEntry,
@@ -23,7 +23,7 @@ ROWS = [
 
 
 class PlanTableTests(TestCase):
-    """Unit tests for media_library.report.plan_table."""
+    """Unit tests for video_library.report.plan_table."""
 
     def test_plan_table(t) -> None:
         ret = plan_table(ROWS[:2])
@@ -35,7 +35,7 @@ class PlanTableTests(TestCase):
 
 
 class RowsOfTests(TestCase):
-    """Unit tests for media_library.report.rows_of."""
+    """Unit tests for video_library.report.rows_of."""
 
     def test_rows_of(t) -> None:
         with t.subTest('reads the rows that plan_table writes'):
@@ -51,7 +51,7 @@ class RowsOfTests(TestCase):
 
 
 class PlanTextTests(TestCase):
-    """Unit tests for media_library.report.plan_text."""
+    """Unit tests for video_library.report.plan_text."""
 
     def test_plan_text(t) -> None:
         ret = plan_text(ROWS)
@@ -95,7 +95,7 @@ class PlanTextTests(TestCase):
 
 
 class RulingsTextTests(TestCase):
-    """Unit tests for media_library.report.rulings_text."""
+    """Unit tests for video_library.report.rulings_text."""
 
     def test_rulings_text(t) -> None:
         entry = RulingEntry(
@@ -159,7 +159,7 @@ class RulingsTextTests(TestCase):
 
 
 class DisagreementsTextTests(TestCase):
-    """Unit tests for media_library.report.disagreements_text."""
+    """Unit tests for video_library.report.disagreements_text."""
 
     def test_disagreements_text(t) -> None:
         found = [

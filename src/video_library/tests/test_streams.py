@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from media_library.streams import StreamRow, StreamTable, Track
+from video_library.streams import StreamRow, StreamTable, Track
 
 HEADER = (
     'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
@@ -16,7 +16,7 @@ def fields(**values: str) -> dict[str, str]:
 
 
 class StreamRowTests(TestCase):
-    """Unit tests for media_library.streams.StreamRow."""
+    """Unit tests for video_library.streams.StreamRow."""
 
     def setUp(t) -> None:
         t.stream_row = StreamRow(fields(container='Matroska'))
@@ -120,7 +120,7 @@ class StreamRowTests(TestCase):
 
 
 class StreamTableTests(TestCase):
-    """Unit tests for media_library.streams.StreamTable."""
+    """Unit tests for video_library.streams.StreamTable."""
 
     def setUp(t) -> None:
         t.stream_table = StreamTable(
@@ -138,7 +138,7 @@ class StreamTableTests(TestCase):
 
 
 class StreamRowDisagreementsTests(TestCase):
-    """Unit tests for media_library.streams.StreamRow.disagreements."""
+    """Unit tests for video_library.streams.StreamRow.disagreements."""
 
     def setUp(t) -> None:
         t.stream_row = StreamRow(

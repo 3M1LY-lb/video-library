@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-COMMAND = Path(__file__).resolve().parents[2] / 'bin' / 'media-library'
+COMMAND = Path(__file__).resolve().parents[2] / 'bin' / 'video-library'
 STREAM_HEADER = (
     'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
     'video_profile\twidth\theight\tbit_depth\thdr_format\ttransfer\t'
@@ -103,7 +103,7 @@ def run(*arguments: str) -> subprocess.CompletedProcess[str]:
 
 
 class PlanCommandTests(TestCase):
-    """CLI tests for the media-library plan and check commands."""
+    """CLI tests for the video-library plan and check commands."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -252,7 +252,7 @@ class PlanCommandTests(TestCase):
 
 
 class ApplyCommandTests(TestCase):
-    """CLI tests for the media-library preflight, apply, verify and undo
+    """CLI tests for the video-library preflight, apply, verify and undo
     commands."""
 
     def setUp(t) -> None:

@@ -5,10 +5,10 @@ from re import error as PatternError
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
-from media_library.apply import RunStopped
-from media_library.cli import main
+from video_library.apply import RunStopped
+from video_library.cli import main
 
-SRC = 'media_library.cli'
+SRC = 'video_library.cli'
 PLAN_ARGUMENTS = [
     'plan',
     '--listing', 'l.tsv',
@@ -29,7 +29,7 @@ def stopping(lines: list[str], stop: Exception) -> Iterator[str]:
 
 
 class MainTests(TestCase):
-    """Unit tests for media_library.cli.main."""
+    """Unit tests for video_library.cli.main."""
 
     @patch(f'{SRC}.drive_run', autospec=True)
     @patch(f'{SRC}.Path.read_text', autospec=True)

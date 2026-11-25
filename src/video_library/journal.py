@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from typing import NamedTuple
 
-from media_library.library import Row
+from video_library.library import Row
 
 STATES = frozenset(('start', 'done', 'undo', 'undone'))
 ACTIONS = frozenset(('move', 'remove', 'create', 'rmdir', 'delete', 'mkdir'))

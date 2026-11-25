@@ -2,11 +2,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from media_library.noreplace import rename
+from video_library.noreplace import rename
 
 
 class RenameTests(TestCase):
-    """Integration tests for media_library.noreplace.rename."""
+    """Integration tests for video_library.noreplace.rename."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()

@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from media_library.catalog import Catalog, Rule, Ruling
+from video_library.catalog import Catalog, Rule, Ruling
 
 TEXT = """
 [[rule]]
@@ -52,7 +52,7 @@ def plain(rule: Rule) -> Rule:
 
 
 class CatalogTests(TestCase):
-    """Unit tests for media_library.catalog.Catalog."""
+    """Unit tests for video_library.catalog.Catalog."""
 
     def setUp(t) -> None:
         t.catalog = Catalog(TEXT)

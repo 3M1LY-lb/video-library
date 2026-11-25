@@ -1,12 +1,12 @@
 from unittest import TestCase
 
-from media_library.kodi import clean_title, episodes
+from video_library.kodi import clean_title, episodes
 
 SHOW = '/videos/shows/show'
 
 
 class EpisodesTests(TestCase):
-    """Unit tests for media_library.kodi.episodes."""
+    """Unit tests for video_library.kodi.episodes."""
 
     def test_season_episode(t) -> None:
         for name, expected in (
@@ -43,7 +43,7 @@ class EpisodesTests(TestCase):
 
 
 class CleanTitleTests(TestCase):
-    """Unit tests for media_library.kodi.clean_title."""
+    """Unit tests for video_library.kodi.clean_title."""
 
     def test_title_and_year(t) -> None:
         for name, expected in (

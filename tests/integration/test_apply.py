@@ -7,11 +7,11 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import call, patch
 
-from media_library.apply import DriveRun, Row, RunStopped
-from media_library.journal import Journal, JournalError
-from media_library.noreplace import rename
+from video_library.apply import DriveRun, Row, RunStopped
+from video_library.journal import Journal, JournalError
+from video_library.noreplace import rename
 
-SRC = 'media_library.apply'
+SRC = 'video_library.apply'
 
 FILES = {'Old/a.mkv': b'aaaa', 'Old/a.srt': b'ss', 'Old/junk.nfo': b'n'}
 ROWS = [
@@ -129,7 +129,7 @@ def entry_line(state: str, row: Row) -> str:
 
 
 class DriveRunTests(TestCase):
-    """Integration tests for media_library.apply.DriveRun."""
+    """Integration tests for video_library.apply.DriveRun."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -588,7 +588,7 @@ class DriveRunTests(TestCase):
             ret = list(t.drive_run.apply(real=False))
             t.assertIn('create: shows/x/INFO.yaml', ret)
 
-    @patch('media_library.apply.DriveRun._device', autospec=True)
+    @patch('video_library.apply.DriveRun._device', autospec=True)
     def test_failures_device(t, device: object) -> None:
         device.side_effect = lambda run, path: 2 if 'Old' in str(path) else 1
         ret = t.drive_run.failures

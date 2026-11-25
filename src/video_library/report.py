@@ -2,7 +2,7 @@
 
 from textwrap import fill
 
-from media_library.library import (
+from video_library.library import (
     REMOVED,
     Disagreement,
     Row,

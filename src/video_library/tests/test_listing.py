@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from media_library.listing import ListedFile, Listing
+from video_library.listing import ListedFile, Listing
 
 ROWS = [
     ('d', 4096, ''),
@@ -12,7 +12,7 @@ ROWS = [
 
 
 class ListingTests(TestCase):
-    """Unit tests for media_library.listing.Listing."""
+    """Unit tests for video_library.listing.Listing."""
 
     def setUp(t) -> None:
         t.listing = Listing('d\t4096\t\nf\t12\tfolder/file one.mkv\n')

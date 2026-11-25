@@ -1,10 +1,10 @@
 from unittest import TestCase
 
-from media_library.release_name import ReleaseName
+from video_library.release_name import ReleaseName
 
 
 class ReleaseNameTests(TestCase):
-    """Unit tests for media_library.release_name.ReleaseName."""
+    """Unit tests for video_library.release_name.ReleaseName."""
 
     def setUp(t) -> None:
         t.release_name = ReleaseName('Show.S01E01.1080p.WEB-DL.x264-GRP.mkv')

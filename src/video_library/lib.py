@@ -2,21 +2,21 @@
 
 from pathlib import Path
 
-from media_library.apply import DriveRun
-from media_library.catalog import Catalog
-from media_library.check import PlanCheck
-from media_library.files import PlanFolder, TextCopies
-from media_library.health import Crc32Table, DamageRecord
-from media_library.library import Library
-from media_library.listing import Listing
-from media_library.report import (
+from video_library.apply import DriveRun
+from video_library.catalog import Catalog
+from video_library.check import PlanCheck
+from video_library.files import PlanFolder, TextCopies
+from video_library.health import Crc32Table, DamageRecord
+from video_library.library import Library
+from video_library.listing import Listing
+from video_library.report import (
     disagreements_text,
     plan_table,
     plan_text,
     rows_of,
     rulings_text,
 )
-from media_library.streams import StreamTable
+from video_library.streams import StreamTable
 
 
 def write_plan(

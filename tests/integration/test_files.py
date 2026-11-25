@@ -3,11 +3,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from media_library.files import PlanFolder, TextCopies
+from video_library.files import PlanFolder, TextCopies
 
 
 class TextCopiesTests(TestCase):
-    """Integration tests for media_library.files.TextCopies."""
+    """Integration tests for video_library.files.TextCopies."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -37,7 +37,7 @@ class TextCopiesTests(TestCase):
 
 
 class PlanFolderTests(TestCase):
-    """Integration tests for media_library.files.PlanFolder."""
+    """Integration tests for video_library.files.PlanFolder."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()

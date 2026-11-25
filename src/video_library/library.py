@@ -7,14 +7,14 @@ from itertools import count
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from media_library.catalog import Catalog, Rule, Ruling
-from media_library.health import Crc32Table, DamageRecord
-from media_library.info import InfoFile, InfoItem, InfoText
-from media_library.listing import ListedFile, Listing
-from media_library.names import slug
-from media_library.placement import ARTWORK, Placement, Show
-from media_library.release_name import ReleaseName
-from media_library.streams import StreamTable
+from video_library.catalog import Catalog, Rule, Ruling
+from video_library.health import Crc32Table, DamageRecord
+from video_library.info import InfoFile, InfoItem, InfoText
+from video_library.listing import ListedFile, Listing
+from video_library.names import slug
+from video_library.placement import ARTWORK, Placement, Show
+from video_library.release_name import ReleaseName
+from video_library.streams import StreamTable
 
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))

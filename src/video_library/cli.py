@@ -1,4 +1,4 @@
-"""The command line: `media-library plan`, `check` and the drive commands."""
+"""The command line: `video-library plan`, `check` and the drive commands."""
 
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
@@ -6,9 +6,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from re import error as PatternError
 
-from media_library.apply import DriveRun, RunStopped
-from media_library.journal import JournalError
-from media_library.lib import check_plan, drive_run, write_plan
+from video_library.apply import DriveRun, RunStopped
+from video_library.journal import JournalError
+from video_library.lib import check_plan, drive_run, write_plan
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
 DRIVE_INPUTS = ('listing', 'plan', 'root', 'journal')
@@ -48,7 +48,7 @@ def main(argv: list[str]) -> int:
 
 def _parser() -> ArgumentParser:
     """Return the parser of the two commands."""
-    parser = ArgumentParser(prog='media-library')
+    parser = ArgumentParser(prog='video-library')
     commands = parser.add_subparsers(dest='command', required=True)
     plan = commands.add_parser('plan', help='write a rename plan')
     for name in PLAN_INPUTS:

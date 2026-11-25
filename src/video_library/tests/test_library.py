@@ -2,10 +2,10 @@ import re
 from unittest import TestCase
 from unittest.mock import Mock, call, patch, sentinel
 
-from media_library import library
-from media_library.library import Disagreement, Library, Row, RulingEntry
+from video_library import library
+from video_library.library import Disagreement, Library, Row, RulingEntry
 
-SRC = 'media_library.library'
+SRC = 'video_library.library'
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'title', 'extra_name', 'extension',
     'language', 'facts', 'crc32',
@@ -29,7 +29,7 @@ def rule(**fields: object) -> library.Rule:
 
 
 class LibraryTests(TestCase):
-    """Unit tests for media_library.library.Library."""
+    """Unit tests for video_library.library.Library."""
 
     def setUp(t) -> None:
         t.listing = Mock(spec=['files', 'folders'], files=[], folders=[])
@@ -882,7 +882,7 @@ class LibraryTests(TestCase):
 
 
 class EmptiedFoldersTests(TestCase):
-    """Unit tests for media_library.library.emptied_folders."""
+    """Unit tests for video_library.library.emptied_folders."""
 
     def test_emptied_folders(t) -> None:
         with t.subTest('leaves out each folder of a new path'):
@@ -899,7 +899,7 @@ class EmptiedFoldersTests(TestCase):
 
 
 class FoldersOfTests(TestCase):
-    """Unit tests for media_library.library.folders_of."""
+    """Unit tests for video_library.library.folders_of."""
 
     def test_folders_of(t) -> None:
         for path, expected in (
@@ -912,7 +912,7 @@ class FoldersOfTests(TestCase):
 
 
 class InRemovedTests(TestCase):
-    """Unit tests for media_library.library.in_removed."""
+    """Unit tests for video_library.library.in_removed."""
 
     def test_in_removed(t) -> None:
         for path, expected in (
@@ -927,7 +927,7 @@ class InRemovedTests(TestCase):
 
 
 class RemovedFilesTests(TestCase):
-    """Unit tests for media_library.library.removed_files."""
+    """Unit tests for video_library.library.removed_files."""
 
     def test_removed_files(t) -> None:
         files = [
@@ -947,7 +947,7 @@ class RemovedFilesTests(TestCase):
 
 
 class MatchingVideoTests(TestCase):
-    """Unit tests for media_library.library._matching_video."""
+    """Unit tests for video_library.library._matching_video."""
 
     def test__matching_video(t) -> None:
         videos = ['F/Show.S01E1.mkv', 'F/Show.S01E10.mkv', 'F/Other.mkv']

@@ -1,7 +1,7 @@
 from unittest import TestCase
 
-from media_library import info
-from media_library.info import InfoFile, InfoItem, InfoText, scalar
+from video_library import info
+from video_library.info import InfoFile, InfoItem, InfoText, scalar
 
 PLAIN = {'resolution': '1080p', 'group': 'GRP'}
 OTHER = {'resolution': '720p', 'group': 'GRP'}
@@ -31,7 +31,7 @@ def extra(name: str, attributes: dict[str, str]) -> InfoItem:
 
 
 class InfoFileTests(TestCase):
-    """Unit tests for media_library.info.InfoFile."""
+    """Unit tests for video_library.info.InfoFile."""
 
     def setUp(t) -> None:
         t.info_file = InfoFile(
@@ -346,7 +346,7 @@ class InfoFileTests(TestCase):
 
 
 class InfoTextTests(TestCase):
-    """Unit tests for media_library.info.InfoText."""
+    """Unit tests for video_library.info.InfoText."""
 
     def setUp(t) -> None:
         t.info_text = InfoText(OLD_FILE, 'shows/x/INFO.yaml')
@@ -429,7 +429,7 @@ class InfoTextTests(TestCase):
 
 
 class ReadableTests(TestCase):
-    """Unit tests for media_library.info._readable."""
+    """Unit tests for video_library.info._readable."""
 
     def test__readable(t) -> None:
         for lines, expected in (
@@ -449,7 +449,7 @@ class ReadableTests(TestCase):
 
 
 class ScalarTests(TestCase):
-    """Unit tests for media_library.info.scalar."""
+    """Unit tests for video_library.info.scalar."""
 
     def test_scalar(t) -> None:
         for value, expected in (

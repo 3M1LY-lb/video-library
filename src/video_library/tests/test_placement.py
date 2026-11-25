@@ -2,7 +2,7 @@ import re
 from unittest import TestCase
 from unittest.mock import Mock
 
-from media_library.placement import Placement, Rule, Show
+from video_library.placement import Placement, Rule, Show
 
 PLACEMENT_FACTS = ['kind', 'season', 'episode', 'title', 'extra_name']
 
@@ -13,7 +13,7 @@ def rule(**fields: object) -> Rule:
 
 
 class PlacementTests(TestCase):
-    """Unit tests for media_library.placement.Placement."""
+    """Unit tests for video_library.placement.Placement."""
 
     def setUp(t) -> None:
         t.placement = Placement('Show/Show.S01E02.1080p.mkv', rule(show='x'))
@@ -193,7 +193,7 @@ class PlacementTests(TestCase):
 
 
 class ShowTests(TestCase):
-    """Unit tests for media_library.placement.Show."""
+    """Unit tests for video_library.placement.Show."""
 
     def setUp(t) -> None:
         t.show = Show('show.one', [])

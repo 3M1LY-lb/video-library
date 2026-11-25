@@ -4,15 +4,15 @@ import re
 from collections import Counter
 from functools import cached_property
 
-from media_library.kodi import clean_title, episodes
-from media_library.library import (
+from video_library.kodi import clean_title, episodes
+from video_library.library import (
     REMOVED,
     Row,
     emptied_folders,
     in_removed,
     removed_files,
 )
-from media_library.listing import Listing
+from video_library.listing import Listing
 
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
