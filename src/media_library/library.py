@@ -294,9 +294,9 @@ class Library:
             stem = target.rsplit('.', 1)[0]
             ruling = _subtitle_ruling(target, language, paths)
             for index, path in enumerate(paths):
-                count = f'.{index + 1}' if index else ''
+                number = f'.{index + 1}' if index else ''
                 tag = f'.{language}' if language else ''
-                name = f'{stem}{tag}{count}.{extension}'
+                name = f'{stem}{tag}{number}.{extension}'
                 subtitles[path] = (name, ruling)
         return subtitles
 
