@@ -168,7 +168,11 @@ class Library:
 
     @property
     def _file_rows(self) -> list[Row]:
-        """The row of each listed file, in old path order."""
+        """The row of each listed file: replaced files first, then old path
+        order.
+
+        Each replaced file moves out before another row takes its path.
+        """
         return [
             Row(
                 ACTIONS.get(self._placements[path].kind, 'move'),
@@ -176,8 +180,17 @@ class Library:
                 self._targets[path],
                 self._rulings_of.get(path, ''),
             )
-            for path in sorted(self._placements)
+            for path in sorted(self._placements, key=self._row_order)
         ]
+
+    def _row_order(self, path: str) -> tuple[bool, str]:
+        """Return the sort key of a file row: replaced files first."""
+        return path not in self._replaced, path
+
+    @cached_property
+    def _replaced(self) -> frozenset[str]:
+        """The old paths that the new path of another file takes."""
+        return frozenset(self._targets.values()) & frozenset(self._placements)
 
     @property
     def _created_rows(self) -> list[Row]:

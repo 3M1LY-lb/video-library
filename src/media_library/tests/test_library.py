@@ -109,6 +109,30 @@ class LibraryTests(TestCase):
             ],
         )  # fmt: skip
 
+    def test__row_order(t) -> None:
+        t.library._replaced = frozenset({'replaced.mkv'})
+        for path, expected in (
+            ('replaced.mkv', (False, 'replaced.mkv')),
+            ('other.mkv', (True, 'other.mkv')),
+        ):
+            with t.subTest(path):
+                ret = t.library._row_order(path)
+                t.assertEqual(ret, expected)
+
+    def test__replaced(t) -> None:
+        t.library._placements = {
+            'New/a.mkv': placement('episode'),
+            'shows/x/a.mkv': placement('remove'),
+        }
+        t.library._targets = {
+            'New/a.mkv': 'shows/x/a.mkv',
+            'shows/x/a.mkv': '_removed/shows/x/a.mkv',
+        }
+
+        ret = t.library._replaced
+
+        t.assertEqual(ret, frozenset({'shows/x/a.mkv'}))
+
     def test__created_rows(t) -> None:
         t.library.created = {
             'movies/m/INFO.yaml': '',
