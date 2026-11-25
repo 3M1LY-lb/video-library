@@ -85,6 +85,9 @@ class InfoFile:
         ValueError
             A kept entry covers a new file.
         """
+        if self._covered:
+            names = ', '.join(self._covered)
+            raise ValueError(f'kept entries cover new files: {names}')
         entries: list[tuple[str, dict[str, str]]] = []
         run: list[InfoItem] = []
         folders: set[str] = set()
@@ -106,22 +109,44 @@ class InfoFile:
     @property
     def _covered(self) -> list[str]:
         """The names of the new files that a kept entry covers."""
-        raise NotImplementedError
+        return [item.name for item in self._items if self._kept_covers(item)]
 
     def _kept_covers(self, item: InfoItem) -> bool:
         """Return whether a kept entry covers a new file."""
-        raise NotImplementedError
+        if item.name in self._kept_entries:
+            return True
+        if not item.code:
+            return item.folder in self._kept_entries
+        season, episode = item.code
+        return self._meets_kept(item.code, (season, episode + 1))
 
     def _meets_kept(self, low: Code, high: Code) -> bool:
         """Return whether a kept entry covers an episode code from `low`
         up to `high`, without `high`."""
-        raise NotImplementedError
+        return any(
+            max(low, start) < min(high, end)
+            for start, end in self._kept_spans
+        )
 
     @cached_property
     def _kept_spans(self) -> list[tuple[Code, Code]]:
         """The episode codes that each kept key of an episode or a range
         covers: from the first code up to the second, without it."""
-        raise NotImplementedError
+        spans = []
+        for key in self._kept_entries:
+            episodes = EPISODE_RANGE.fullmatch(key)
+            seasons = SEASON_RANGE.fullmatch(key)
+            episode = EPISODE_NAME.search(key)
+            if episodes:
+                first, start, last, end = map(int, episodes.groups())
+                spans.append(((first, start), (last, end + 1)))
+            elif seasons:
+                first, last = map(int, seasons.groups())
+                spans.append(((first, 0), (last + 1, 0)))
+            elif episode:
+                season, number = map(int, episode.groups())
+                spans.append(((season, number), (season, number + 1)))
+        return spans
 
     def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
         """Return the entries of the files of a subfolder.
@@ -193,11 +218,15 @@ class InfoFile:
         }
 
     def _continues(self, previous: InfoItem, item: InfoItem) -> bool:
-        """Return whether `item` joins the run that `previous` ends."""
-        return bool(
-            previous.code
-            and item.code
-            and previous.attributes == item.attributes
+        """Return whether `item` joins the run that `previous` ends.
+
+        A kept episode between the two ends the run.
+        """
+        if not (previous.code and item.code):
+            return False
+        season, episode = previous.code
+        return previous.attributes == item.attributes and not (
+            self._meets_kept((season, episode + 1), item.code)
         )
 
     def _key(self, run: list[InfoItem]) -> str:
@@ -210,6 +239,7 @@ class InfoFile:
             first_season < last_season
             and first_episode == self._season_bounds[first_season][0]
             and last_episode == self._season_bounds[last_season][1]
+            and not self._meets_kept((first_season, 0), (last_season + 1, 0))
         )
         if whole:
             return f's{first_season:02d}-s{last_season:02d}'
