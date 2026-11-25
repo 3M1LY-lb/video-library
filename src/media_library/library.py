@@ -349,7 +349,13 @@ class Library:
 
     @cached_property
     def _info_files(self) -> dict[str, str]:
-        """The INFO.yaml text of each library folder."""
+        """The INFO.yaml text of each library folder.
+
+        Raises
+        ------
+        ValueError
+            The kept entries of an old INFO.yaml have no new file.
+        """
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         shows: dict[str, str] = {}
         for path in self._videos:
@@ -363,11 +369,16 @@ class Library:
             items.setdefault(folder, []).append(
                 (target, self._info_item(path, target))
             )
+        orphans = sorted(set(self._kept_entries) - set(items))
+        if orphans:
+            names = ', '.join(f'{folder}/INFO.yaml' for folder in orphans)
+            raise ValueError(f'kept entries without a new file: {names}')
         return {
             f'{folder}/INFO.yaml': InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
                 show=shows.get(folder, ''),
                 verified_on=self._verified_on,
+                kept_entries=self._kept_entries.get(folder, []),
             ).text
             for folder in sorted(items)
         }
@@ -381,7 +392,17 @@ class Library:
         ValueError
             The old file holds no entry of a key that its rule keeps.
         """
-        raise NotImplementedError
+        kept = {}
+        for path, rule in sorted(self._rules.items()):
+            if not (rule and rule.kept_entries):
+                continue
+            blocks = entry_blocks(self._read_text(path))
+            missing = [key for key in rule.kept_entries if key not in blocks]
+            if missing:
+                raise ValueError(f'no entry {", ".join(missing)} in {path}')
+            folder = path.rpartition('/')[0]
+            kept[folder] = [blocks[key] for key in rule.kept_entries]
+        return kept
 
     @cached_property
     def _attributes(self) -> dict[str, dict[str, str]]:

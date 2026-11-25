@@ -56,6 +56,7 @@ class InfoFile:
                 for name, value in attributes.items()
                     if value
             )  # fmt: skip
+        lines.extend(self._kept_entries)
         if self._crc32:
             lines.append('crc32:')
             lines.extend(
@@ -187,4 +188,23 @@ def entry_blocks(text: str) -> dict[str, str]:
     dict
         The lines of each entry, its key line first, by the key as text.
     """
-    raise NotImplementedError
+    blocks: dict[str, list[str]] = {}
+    key = ''
+    in_files = False
+    for line in text.splitlines():
+        if not line.startswith(' '):
+            in_files = line == 'files:'
+            key = ''
+        elif in_files and not line.startswith('    '):
+            key = _unquoted(line.strip().removesuffix(':'))
+            blocks[key] = [line]
+        elif in_files and key:
+            blocks[key].append(line)
+    return {key: '\n'.join(lines) for key, lines in blocks.items()}
+
+
+def _unquoted(text: str) -> str:
+    """Return the text of a scalar that `scalar` may have quoted."""
+    if len(text) > 1 and text[0] == text[-1] == "'":
+        return text[1:-1].replace("''", "'")
+    return text
