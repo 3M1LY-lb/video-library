@@ -179,6 +179,55 @@ class PlanCheckTests(TestCase):
             ],
         )
 
+    def test__file_problems(t) -> None:
+        t.listing.files = [
+            Mock(spec=['path'], path=name)
+            for name in ('New/a.mkv', '_removed/b.nfo')
+        ]
+        t.plan_check._removed_files = frozenset({'_removed/b.nfo'})
+        rows = [Row('move', 'New/a.mkv', 'shows/a.mkv', '')]
+
+        with t.subTest('does not need a row for a file under _removed'):
+            t.plan_check._rows = rows
+            ret = t.plan_check._file_problems
+            t.assertEqual(ret, [])
+
+        with t.subTest('refuses a row for a listed file under _removed'):
+            t.plan_check._rows = [
+                *rows,
+                Row('remove', '_removed/b.nfo', '_removed/_removed/b.nfo', ''),
+            ]
+
+            ret = t.plan_check._file_problems
+
+            t.assertEqual(
+                ret, ['row for a listed file under _removed: _removed/b.nfo']
+            )
+
+        with t.subTest('refuses a new path of a listed file under _removed'):
+            t.plan_check._rows = [
+                Row('remove', 'New/a.mkv', '_removed/B.nfo', ''),
+            ]
+
+            ret = t.plan_check._file_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'new path meets a listed file under _removed: '
+                    '_removed/B.nfo',
+                ],
+            )
+
+    @patch(f'{SRC}.removed_files', autospec=True)
+    def test__removed_files(t, removed_files: Mock) -> None:
+        t.listing.files = sentinel.files
+
+        ret = t.plan_check._removed_files
+
+        t.assertEqual(ret, removed_files.return_value)
+        removed_files.assert_called_once_with(sentinel.files)
+
     def test__folder_problems(t) -> None:
         t.listing.folders = ['New', 'shows']
         rows = [

@@ -261,20 +261,45 @@ class LibraryTests(TestCase):
 
     @patch(f'{SRC}.Placement', autospec=True)
     def test__placements(t, placement_class: Mock) -> None:
-        listed = [Mock(spec=['path'], path=name) for name in ('a', 'b')]
-        t.listing.files = listed
-        t.catalog.rule.side_effect = [sentinel.rule_a, sentinel.rule_b]
-        made = [placement('movie'), placement('unplanned')]
-        placement_class.side_effect = made
+        with t.subTest('leaves out the listed files under _removed'):
+            t.listing.files = [
+                Mock(spec=['path'], path=name)
+                for name in ('a', '_removed', '_removed/b')
+            ]
+            t.catalog.rule.side_effect = [
+                sentinel.rule_a, sentinel.rule_b, sentinel.rule_c,
+            ]  # fmt: skip
+            made = [
+                placement('movie'), placement('remove'), placement('remove'),
+            ]  # fmt: skip
+            placement_class.side_effect = made
 
-        with t.assertRaises(ValueError) as caught:
-            t.library._placements
+            ret = t.library._placements
 
-        t.assertEqual(str(caught.exception), 'unplanned files: b')
-        t.assertEqual(
-            placement_class.mock_calls,
-            [call('a', sentinel.rule_a), call('b', sentinel.rule_b)],
-        )
+            t.assertEqual(ret, {'a': made[0]})
+            t.assertEqual(
+                placement_class.mock_calls, [call('a', sentinel.rule_a)]
+            )
+
+        with t.subTest('raises ValueError for an unplanned file'):
+            placement_class.reset_mock()
+            t.catalog.rule.reset_mock()
+            t.library.__dict__.pop('_placements', None)
+            t.listing.files = [
+                Mock(spec=['path'], path=name) for name in ('a', 'b')
+            ]
+            t.catalog.rule.side_effect = [sentinel.rule_a, sentinel.rule_b]
+            made = [placement('movie'), placement('unplanned')]
+            placement_class.side_effect = made
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._placements
+
+            t.assertEqual(str(caught.exception), 'unplanned files: b')
+            t.assertEqual(
+                placement_class.mock_calls,
+                [call('a', sentinel.rule_a), call('b', sentinel.rule_b)],
+            )
 
     @patch(f'{SRC}.Show', autospec=True)
     def test__shows(t, show_class: Mock) -> None:
@@ -353,6 +378,51 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception), 'episode without a number: n.mkv'
             )
+
+    def test__removed_path(t) -> None:
+        t.library._taken = frozenset({
+            '_removed/shows/x/info.yaml',
+            '_removed/shows/x/info.2.yaml',
+            '_removed/full/k',
+            '_removed/a/x.mkv',
+        })  # fmt: skip
+        t.library._reserved = t.library._taken | {'_removed/a/x.2.mkv'}
+        for path, expected in (
+            ('a/junk.nfo', '_removed/a/junk.nfo'),
+            ('shows/x/INFO.yaml', '_removed/shows/x/INFO.3.yaml'),
+            ('Full/k', '_removed/Full/k.2'),
+            ('a/x.mkv', '_removed/a/x.3.mkv'),
+            ('a/x.2.mkv', '_removed/a/x.2.mkv'),
+        ):
+            with t.subTest(path):
+                ret = t.library._removed_path(path)
+                t.assertEqual(ret, expected)
+
+    def test__reserved(t) -> None:
+        t.library._taken = frozenset({'_removed/a/x.mkv'})
+        t.library._placements = {
+            'a/X.2.mkv': placement('remove'),
+            'a/n.txt': placement('readme'),
+            'b.mkv': placement('episode'),
+        }
+
+        ret = t.library._reserved
+
+        t.assertEqual(
+            ret,
+            frozenset(
+                {'_removed/a/x.mkv', '_removed/a/x.2.mkv', '_removed/a/n.txt'}
+            ),
+        )
+
+    @patch(f'{SRC}.removed_files', autospec=True)
+    def test__taken(t, removed_files: Mock) -> None:
+        t.listing.files = sentinel.files
+
+        ret = t.library._taken
+
+        t.assertEqual(ret, removed_files.return_value)
+        removed_files.assert_called_once_with(sentinel.files)
 
     def test__subtitles(t) -> None:
         t.library._placements = {
@@ -773,6 +843,12 @@ class EmptiedFoldersTests(TestCase):
             )
             t.assertEqual(ret, {'New', 'a'})
 
+        with t.subTest('leaves out each folder under _removed'):
+            ret = library.emptied_folders(
+                ['New', '_removed', '_removed/y', 'x_removed'], []
+            )
+            t.assertEqual(ret, {'New', 'x_removed'})
+
 
 class FoldersOfTests(TestCase):
     """Unit tests for media_library.library.folders_of."""
@@ -785,6 +861,41 @@ class FoldersOfTests(TestCase):
             with t.subTest(path):
                 ret = library.folders_of(path)
                 t.assertEqual(ret, expected)
+
+
+class InRemovedTests(TestCase):
+    """Unit tests for media_library.library.in_removed."""
+
+    def test_in_removed(t) -> None:
+        for path, expected in (
+            ('_removed', True),
+            ('_removed/a/b.nfo', True),
+            ('_removed.txt', False),
+            ('a/_removed/b.nfo', False),
+        ):
+            with t.subTest(path):
+                ret = library.in_removed(path)
+                t.assertEqual(ret, expected)
+
+
+class RemovedFilesTests(TestCase):
+    """Unit tests for media_library.library.removed_files."""
+
+    def test_removed_files(t) -> None:
+        files = [
+            Mock(spec=['path'], path=name)
+            for name in ('New/a.mkv', '_removed', '_removed/shows/x/INFO.yaml',
+                         '_removed/A.nfo', 'x/_removed/b.nfo')
+        ]  # fmt: skip
+
+        ret = library.removed_files(files)
+
+        t.assertEqual(
+            ret,
+            frozenset(
+                {'_removed', '_removed/shows/x/info.yaml', '_removed/a.nfo'}
+            ),
+        )
 
 
 class MatchingVideoTests(TestCase):

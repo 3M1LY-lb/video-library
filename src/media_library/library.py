@@ -8,7 +8,7 @@ from typing import NamedTuple
 from media_library.catalog import Catalog, Rule, Ruling
 from media_library.health import Crc32Table, DamageRecord
 from media_library.info import InfoFile, InfoItem, InfoText
-from media_library.listing import Listing
+from media_library.listing import ListedFile, Listing
 from media_library.names import slug
 from media_library.placement import ARTWORK, Placement, Show
 from media_library.release_name import ReleaseName
@@ -217,7 +217,7 @@ class Library:
 
     @cached_property
     def _placements(self) -> dict[str, Placement]:
-        """The placement of each listed file.
+        """The placement of each listed file outside `_removed`.
 
         Raises
         ------
@@ -537,6 +537,24 @@ class Library:
             return _artwork_target(path, rule.movie, placement.extension)
         return _other_target(path, rule, placement.extension)
 
+    def _removed_path(self, path: str) -> str:
+        """Return the new path of a file that moves to `_removed`: its old
+        path under that folder, or, when a listed file takes that path, the
+        first number before the extension that no other path takes."""
+        raise NotImplementedError
+
+    @cached_property
+    def _taken(self) -> frozenset[str]:
+        """The paths under `_removed` that listed files hold, with case
+        folded."""
+        raise NotImplementedError
+
+    @cached_property
+    def _reserved(self) -> frozenset[str]:
+        """The paths under `_removed` that listed files hold or that
+        moved-out files take by their own name, with case folded."""
+        raise NotImplementedError
+
     def _info_item(self, path: str, target: str) -> InfoItem:
         """Return the INFO.yaml item of one video."""
         placement = self._placements[path]
@@ -642,6 +660,18 @@ def folders_of(path: str) -> list[str]:
     """Return the folders of a relative path, from the top down."""
     parts = path.split('/')[:-1]
     return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
+
+
+def in_removed(path: str) -> bool:
+    """Return whether a relative path is the `_removed` folder or lies in
+    it."""
+    raise NotImplementedError
+
+
+def removed_files(files: list[ListedFile]) -> frozenset[str]:
+    """Return the paths of the listed `files` under `_removed`, with case
+    folded."""
+    raise NotImplementedError
 
 
 def _library_folder(target: str) -> str:

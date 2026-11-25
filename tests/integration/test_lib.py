@@ -68,6 +68,8 @@ class WritePlanTests(TestCase):
         t.journal = base / 'journal.tsv'
 
     def test_write_plan(t) -> None:
+        # The second sub-test extends the listing and the drive of the
+        # first one.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -85,6 +87,43 @@ class WritePlanTests(TestCase):
                     f'move\t{NEW}\tshows/x/x.s01e01.mkv\t',
                     'remove\tshows/x/INFO.yaml\t'
                     '_removed/shows/x/INFO.yaml\t',
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tNew\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(failures, [])
+
+        with t.subTest('a second replacement numbers the moved-out file'):
+            earlier = t.root / '_removed/shows/x/INFO.yaml'
+            other = t.root / '_removed/shows/y/old.nfo'
+            for path in (earlier, other):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b'first\n')
+            with t.inputs['listing'].open('a') as listing:
+                listing.write(
+                    'd\t0\t_removed\n'
+                    'd\t0\t_removed/shows\n'
+                    'd\t0\t_removed/shows/x\n'
+                    'd\t0\t_removed/shows/y\n'
+                    'f\t6\t_removed/shows/x/INFO.yaml\n'
+                    'f\t6\t_removed/shows/y/old.nfo\n'
+                )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], plan)
+            run = drive_run(t.inputs['listing'], plan, t.root, t.journal)
+            failures = run.failures
+
+            t.assertEqual(
+                rows,
+                [
+                    'remove\tshows/x/x.s01e01.mkv\t'
+                    '_removed/shows/x/x.s01e01.mkv\t',
+                    f'move\t{NEW}\tshows/x/x.s01e01.mkv\t',
+                    'remove\tshows/x/INFO.yaml\t'
+                    '_removed/shows/x/INFO.2.yaml\t',
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tNew\t\t',
                 ],

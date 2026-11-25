@@ -73,7 +73,9 @@ class PlanCheck:
 
     @property
     def _file_problems(self) -> list[str]:
-        """Listed files that do not appear exactly once."""
+        """Listed files outside `_removed` that do not appear exactly once,
+        and listed files under `_removed` that a row names. A new path
+        names such a file with case ignored."""
         counts = Counter(
             row.old for row in self._rows if row.action in FILE_ACTIONS
         )
@@ -87,6 +89,12 @@ class PlanCheck:
             ),
             *(f'row for an unlisted file: {path}' for path in unlisted),
         ]  # fmt: skip
+
+    @cached_property
+    def _removed_files(self) -> frozenset[str]:
+        """The paths of the listed files under `_removed`, with case
+        folded."""
+        raise NotImplementedError
 
     @property
     def _shared_problems(self) -> list[str]:
