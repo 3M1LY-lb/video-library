@@ -100,9 +100,13 @@ path that leaves the root, an unknown action, a new folder that is a file,
 a new folder that differs from an old folder only in case, and a new folder
 that the plan removes. A new folder with the same spelling as an old
 folder that the plan does not remove is that old folder, so a plan can
-move files into a subfolder of the folder that holds them. A move never
-copies a file. Apply and undo remove only the files and folders that a
-run made, and only `delete` removes a listed file. The tool changes no
+move files into a subfolder of the folder that holds them. A plan can
+also replace a file: one row moves the old file out, and a later row moves
+its new copy into the same path. Preflight accepts that path only while an
+earlier step of the same run still has to empty it, so a scoped run of the
+new folder alone refuses it. A rerun and verify accept the path. A move
+never copies a file. Apply and undo remove only the files and folders that
+a run made, and only `delete` removes a listed file. The tool changes no
 mode and no owner.
 
 ### What undo cannot reverse
@@ -136,6 +140,12 @@ mode and no owner.
   season folder such as `s01/`, and each special goes to `s00/`, also when
   the drive holds one season only. With one, the episodes and the specials
   stay in the show folder. `plan` stops when such a rule has no number.
+- A rule of an old `INFO.yaml` that a new file replaces can set
+  `kept_entries`: the keys of the entries that the new file keeps as they
+  stand, for the files that the batch does not replace. `plan` reads the
+  old file from the text copies, at its old path. `plan` stops when the
+  old file has no entry of such a key, or when its folder gets no new
+  `INFO.yaml`.
 
 ## Plan files
 
