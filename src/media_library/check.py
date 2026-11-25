@@ -140,11 +140,12 @@ class PlanCheck:
 
     @property
     def _sample_problems(self) -> list[str]:
-        """New paths that hold the dotted word `sample`."""
+        """New paths outside `_removed` with a part `sample`, case ignored."""
         return [
             f'sample in path: {row.new}'
             for row in self._rows
-                if 'sample' in re.split(r'[/.]', row.new.lower())
+                if not row.new.startswith('_removed/')
+                and 'sample' in re.split(r'[/.]', row.new.lower())
         ]  # fmt: skip
 
     @property
