@@ -14,6 +14,7 @@ OLD_FILE = (
     '    group: OLD\n'
     'crc32:\n'
     "  x.s01e01.mkv: '0000ABCD'\n"
+    "  'it''s: odd.mkv': '1E441000'\n"
     'crc32_verified: 2001-02-03\n'
 )
 
@@ -208,6 +209,25 @@ class InfoTextTests(TestCase):
                 "kept's.mkv": "  'kept''s.mkv':\n    group: OLD",
             },
         )
+
+    def test_crc32(t) -> None:
+        ret = t.info_text.crc32
+        t.assertEqual(
+            ret, {'x.s01e01.mkv': '0000ABCD', "it's: odd.mkv": '1E441000'}
+        )
+
+    def test_verified_on(t) -> None:
+        with t.subTest('reads the date of the CRC32 test'):
+            ret = t.info_text.verified_on
+            t.assertEqual(ret, '2001-02-03')
+
+        with t.subTest('returns an empty date for a file without one'):
+            t.info_text._text = 'files:\n'
+            t.info_text.__dict__.pop('_sections', None)
+
+            ret = t.info_text.verified_on
+
+            t.assertEqual(ret, '')
 
 
 class ScalarTests(TestCase):

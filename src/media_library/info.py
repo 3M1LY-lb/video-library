@@ -195,6 +195,16 @@ class InfoText:
                 blocks[key].append(line)
         return {key: '\n'.join(lines) for key, lines in blocks.items()}
 
+    @property
+    def crc32(self) -> dict[str, str]:
+        """The CRC32 value of each file name under `crc32`."""
+        raise NotImplementedError
+
+    @property
+    def verified_on(self) -> str:
+        """The date under `crc32_verified`, or ''."""
+        raise NotImplementedError
+
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""
         return self._sections.get(key, [])[1:]

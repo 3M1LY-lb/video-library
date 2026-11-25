@@ -416,6 +416,19 @@ class Library:
         }  # fmt: skip
 
     @cached_property
+    def _kept_crc32(self) -> dict[str, dict[str, str]]:
+        """The CRC32 values that each old INFO.yaml keeps, by the folder of
+        that file: the values of the files that the listing does not
+        hold."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_dates(self) -> dict[str, str]:
+        """The date of the CRC32 test of each old INFO.yaml that keeps
+        entries, by the folder of that file."""
+        raise NotImplementedError
+
+    @cached_property
     def _attributes(self) -> dict[str, dict[str, str]]:
         """The INFO.yaml attributes of each video."""
         return {path: self._attributes_of(path) for path in self._videos}

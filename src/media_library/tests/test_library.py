@@ -588,6 +588,33 @@ class LibraryTests(TestCase):
         t.read_text.assert_called_once_with('shows/x/INFO.yaml')
         info_text_class.assert_called_once_with(sentinel.text)
 
+    def test__kept_crc32(t) -> None:
+        crc32 = {
+            'x.s01e01.mkv': '0000000A',
+            'x.s02e01.mkv': '0000000B',
+            'x.clip.mkv': '0000000C',
+        }
+        t.library._kept_infos = {'shows/x': Mock(spec=['crc32'], crc32=crc32)}
+        t.library._placements = {
+            'shows/x/x.s02e01.mkv': placement('remove'),
+            'shows/x/extras/x.clip.mkv': placement('remove'),
+            'shows/y/x.s01e01.mkv': placement('remove'),
+            'shows/xy/x.s01e01.mkv': placement('remove'),
+        }
+
+        ret = t.library._kept_crc32
+
+        t.assertEqual(ret, {'shows/x': {'x.s01e01.mkv': '0000000A'}})
+
+    def test__kept_dates(t) -> None:
+        t.library._kept_infos = {
+            'shows/x': Mock(spec=['verified_on'], verified_on='2001-02-03'),
+        }
+
+        ret = t.library._kept_dates
+
+        t.assertEqual(ret, {'shows/x': '2001-02-03'})
+
     def test__attributes(t) -> None:
         facts = {
             'source': 'WEB',
