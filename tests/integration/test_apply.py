@@ -312,6 +312,8 @@ class DriveRunTests(TestCase):
             )
 
     def test_replace(t) -> None:
+        # Each sub-test takes the next step of one replacement, so each
+        # starts from the drive and the journal that the one before left.
         rows = replacement_drive(t.root)
         t.sizes = REPLACEMENT_SIZES
         before = snapshot(t.root)
