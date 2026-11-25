@@ -385,7 +385,8 @@ class Library:
 
     @cached_property
     def _kept_entries(self) -> dict[str, list[str]]:
-        """The kept entries of each old INFO.yaml, by library folder.
+        """The kept entries of each old INFO.yaml, by the folder of that
+        file.
 
         Raises
         ------
