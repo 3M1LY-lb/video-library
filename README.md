@@ -26,8 +26,10 @@ python3 -I bin/media-library check \
   --plan <plan folder>/plan.tsv
 ```
 
-`plan` writes the same files on each run with the same inputs. `check`
-exits with 1 and prints one line per broken invariant, or exits with 0.
+`plan` writes the same files on each run with the same inputs. When an
+input stops it, `plan` prints the reason after `plan stopped:` and exits
+with 1. `check` exits with 1 and prints one line per broken invariant, or
+exits with 0.
 `check` splits each new path at its dots and slashes, and refuses the
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with
