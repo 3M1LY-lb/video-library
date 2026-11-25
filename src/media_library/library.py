@@ -189,7 +189,9 @@ class Library:
     def _row_order(self, path: str) -> tuple[bool, int, str]:
         """Return the sort key of a file row: replaced files first, each
         after the replaced files that its new path leads through."""
-        return path not in self._replaced, path
+        if path not in self._replaced:
+            return True, 0, path
+        return False, self._moves_before(path), path
 
     def _moves_before(self, path: str) -> int:
         """Return the count of replaced files that the new path of a file
@@ -198,7 +200,12 @@ class Library:
         On a cycle of new paths the count stops at the count of replaced
         files, and the plan check refuses the order.
         """
-        raise NotImplementedError
+        moves = 0
+        target = self._targets[path]
+        while target in self._replaced and moves < len(self._replaced):
+            moves += 1
+            target = self._targets[target]
+        return moves
 
     @cached_property
     def _replaced(self) -> frozenset[str]:
