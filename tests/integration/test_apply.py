@@ -57,15 +57,15 @@ def drive(base: Path) -> dict[str, Path]:
     return {'root': root, 'preview': preview, 'journal': base / 'journal'}
 
 
-def replacement_drive(root: Path) -> list[Row]:
-    """Write a show folder and a new copy of one of its files under
+def replacement_drive(root: Path, new: bytes = b'newer') -> list[Row]:
+    """Write a show folder and a new copy `new` of one of its files under
     `root`, and return the rows that replace the old file."""
     show = root / 'shows/x'
     show.mkdir(parents=True)
     (show / 'x.s01e01.mkv').write_bytes(b'old!')
     (show / 'INFO.yaml').write_text('old\n')
     (root / 'New').mkdir()
-    (root / 'New/x.s01e01.mkv').write_bytes(b'newer')
+    (root / 'New/x.s01e01.mkv').write_bytes(new)
     return [
         Row('remove', 'shows/x/INFO.yaml', '_removed/shows/x/INFO.yaml', ''),
         Row('remove', 'shows/x/x.s01e01.mkv',
@@ -165,12 +165,13 @@ class DriveRunTests(TestCase):
         ):
             list(getattr(t.make(ROWS), command)(real=True))
 
-    def stop_replacement(t) -> list[Row]:
+    def stop_replacement(t, state: str = 'start') -> list[Row]:
         """Write a replacement drive, run it until the step that fills the
-        emptied path stops, and return its rows."""
+        emptied path stops before its `state` entry, and return its
+        rows."""
         rows = replacement_drive(t.root)
         t.sizes = REPLACEMENT_SIZES
-        stand_in = stop_before('start', rows[2])
+        stand_in = stop_before(state, rows[2])
         with (
             patch.object(
                 Journal, 'record', autospec=True, side_effect=stand_in
@@ -404,13 +405,110 @@ class DriveRunTests(TestCase):
             ret = t.make(rows).verify_problems
             t.assertEqual(ret, [])
 
+    def test_replace_stop_after_rename(t) -> None:
+        rows = t.stop_replacement('done')
+
+        with t.subTest('preflight accepts the path that the stop filled'):
+            ret = t.make(rows).failures
+            t.assertEqual(ret, [])
+
+        with t.subTest('a rerun counts the moves as done'):
+            ret = list(t.make(rows).apply(real=True))
+            t.assertEqual(
+                ret,
+                [
+                    'done before: shows/x/INFO.yaml',
+                    'done before: shows/x/x.s01e01.mkv',
+                    'done before: New/x.s01e01.mkv',
+                    'create: shows/x/INFO.yaml',
+                    'removed folder: New',
+                ],
+            )
+
     def test_replace_stranger(t) -> None:
         rows = t.stop_replacement()
         (t.root / 'shows/x/x.s01e01.mkv').write_bytes(b'other')
 
         ret = t.make(rows).failures
 
-        t.assertEqual(ret, ['new path exists: shows/x/x.s01e01.mkv'])
+        t.assertEqual(
+            ret,
+            [
+                'size 5, listing says 4: shows/x/x.s01e01.mkv',
+                'new path exists: _removed/shows/x/x.s01e01.mkv',
+            ],
+        )
+
+    def test_replace_target_taken(t) -> None:
+        rows = replacement_drive(t.root)
+        t.sizes = REPLACEMENT_SIZES
+        taken = t.root / '_removed/shows/x/x.s01e01.mkv'
+        taken.parent.mkdir(parents=True)
+        taken.write_bytes(b'prev')
+
+        with t.subTest('preflight refuses the moved-out path'):
+            ret = t.make(rows, scope='_removed').failures
+            t.assertEqual(
+                ret, ['new path exists: _removed/shows/x/x.s01e01.mkv']
+            )
+
+        with t.subTest('a dry run does not count the move out as done'):
+            ret = list(t.make(rows, scope='_removed').apply(real=False))
+            t.assertEqual(
+                ret,
+                [
+                    'remove: shows/x/INFO.yaml -> _removed/shows/x/INFO.yaml',
+                    'remove: shows/x/x.s01e01.mkv -> '
+                    '_removed/shows/x/x.s01e01.mkv',
+                ],
+            )
+
+    def test_replace_moved_out_file_gone(t) -> None:
+        rows = replacement_drive(t.root, new=b'NEW!')
+        t.sizes = {**REPLACEMENT_SIZES, 'New/x.s01e01.mkv': 4}
+        list(t.make(rows).apply(real=True))
+        (t.root / '_removed/shows/x/x.s01e01.mkv').unlink()
+
+        with t.subTest('preflight refuses the move out'):
+            ret = t.make(rows, scope='_removed').failures
+            t.assertEqual(ret, ['old path missing: shows/x/x.s01e01.mkv'])
+
+        with t.subTest('a real run stops before it moves the new copy'):
+            with t.assertRaises(RunStopped) as caught:
+                list(t.make(rows, scope='_removed').apply(real=True))
+
+            t.assertEqual(
+                str(caught.exception), 'old path missing: shows/x/x.s01e01.mkv'
+            )
+            t.assertEqual(
+                (t.root / 'shows/x/x.s01e01.mkv').read_bytes(), b'NEW!'
+            )
+
+    def test_replace_undo_stop(t) -> None:
+        # The undo stops between the undo line of the filling move and its
+        # rename, so the new copy still holds the replaced path. The
+        # stand-in stops before that line, and the test writes it.
+        rows = replacement_drive(t.root)
+        t.sizes = REPLACEMENT_SIZES
+        list(t.make(rows).apply(real=True))
+        stand_in = stop_before('undo', rows[2])
+        with (
+            patch.object(
+                Journal, 'record', autospec=True, side_effect=stand_in
+            ),
+            t.assertRaises(PowerCut),
+        ):
+            list(t.make(rows).undo(real=True))
+        with t.paths['journal'].open('a') as journal:
+            journal.write(entry_line('undo', rows[2]))
+
+        with t.subTest('verify counts the old file as moved out'):
+            ret = t.make(rows).verify_problems
+            t.assertEqual(ret, [])
+
+        with t.subTest('preflight counts the move out as done'):
+            ret = t.make(rows).failures
+            t.assertEqual(ret, [])
 
     def test_replace_scope(t) -> None:
         rows = replacement_drive(t.root)

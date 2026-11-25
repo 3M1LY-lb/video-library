@@ -79,8 +79,8 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the probe fails, or a step
-            meets an open ruling, a path outside the root, or an existing
-            new path.
+            meets an open ruling, a path outside the root, an existing new
+            path, or an old file that has left its path.
         """
         if real:
             self._check_journal()
