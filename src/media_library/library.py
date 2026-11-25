@@ -420,13 +420,28 @@ class Library:
         """The CRC32 values that each old INFO.yaml keeps, by the folder of
         that file: the values of the files that the listing does not
         hold."""
-        raise NotImplementedError
+        kept = {}
+        for folder, info in self._kept_infos.items():
+            listed = {
+                path.rpartition('/')[2]
+                for path in self._placements
+                    if path.startswith(f'{folder}/')
+            }  # fmt: skip
+            kept[folder] = {
+                name: value
+                for name, value in info.crc32.items()
+                    if name not in listed
+            }  # fmt: skip
+        return kept
 
     @cached_property
     def _kept_dates(self) -> dict[str, str]:
         """The date of the CRC32 test of each old INFO.yaml that keeps
         entries, by the folder of that file."""
-        raise NotImplementedError
+        return {
+            folder: info.verified_on
+            for folder, info in self._kept_infos.items()
+        }
 
     @cached_property
     def _attributes(self) -> dict[str, dict[str, str]]:

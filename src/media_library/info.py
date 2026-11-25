@@ -198,16 +198,23 @@ class InfoText:
     @property
     def crc32(self) -> dict[str, str]:
         """The CRC32 value of each file name under `crc32`."""
-        raise NotImplementedError
+        pairs = [
+            line.strip().rsplit(': ', 1) for line in self._section('crc32')
+        ]
+        return {_unquoted(name): _unquoted(value) for name, value in pairs}
 
     @property
     def verified_on(self) -> str:
         """The date under `crc32_verified`, or ''."""
-        raise NotImplementedError
+        return self._value('crc32_verified')
 
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""
         return self._sections.get(key, [])[1:]
+
+    def _value(self, key: str) -> str:
+        """Return the value on the line of one top-level key, or ''."""
+        return self._sections.get(key, [''])[0].partition(': ')[2]
 
     @cached_property
     def _sections(self) -> dict[str, list[str]]:
