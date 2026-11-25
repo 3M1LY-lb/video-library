@@ -204,13 +204,15 @@ class Library:
     def _folder_rows(self) -> list[Row]:
         """The rmdir row of each listed folder that the plan empties, inner
         folders first."""
-        folders = sorted(self._listing.folders, key=_deepest_first)
+        folders = sorted(self._emptied_folders, key=_deepest_first)
         return [Row('rmdir', folder, '', '') for folder in folders]
 
     @cached_property
     def _emptied_folders(self) -> set[str]:
         """The listed folders that the plan empties."""
-        raise NotImplementedError
+        return emptied_folders(
+            self._listing.folders, [*self._targets.values(), *self.created]
+        )
 
     @cached_property
     def _placements(self) -> dict[str, Placement]:
@@ -623,7 +625,16 @@ def _deepest_first(folder: str) -> tuple[int, str]:
 
 def emptied_folders(folders: list[str], new_paths: list[str]) -> set[str]:
     """Return the listed `folders` that a plan with `new_paths` empties."""
-    raise NotImplementedError
+    new_folders = {
+        folder
+        for path in new_paths
+        for folder in folders_of(path)
+    }  # fmt: skip
+    return {
+        folder
+        for folder in folders
+            if folder not in new_folders
+    }  # fmt: skip
 
 
 def folders_of(path: str) -> list[str]:

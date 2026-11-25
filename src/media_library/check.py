@@ -5,7 +5,7 @@ from collections import Counter
 from functools import cached_property
 
 from media_library.kodi import clean_title, episodes
-from media_library.library import Row
+from media_library.library import Row, emptied_folders
 from media_library.listing import Listing
 
 
@@ -191,8 +191,15 @@ class PlanCheck:
         problems = [
             f'folder appears {counts[folder]} times as rmdir: {folder}'
             for folder in self._listing.folders
-                if counts[folder] != 1
+                if folder in self._emptied_folders
+                and counts[folder] != 1
         ]  # fmt: skip
+        problems.extend(
+            f'rmdir row for a folder that the plan does not empty: {folder}'
+            for folder in self._listing.folders
+                if folder not in self._emptied_folders
+                and counts[folder]
+        )  # fmt: skip
         for index, folder in removed:
             later = self._rows[index + 1 :]
             if any(row.old.startswith(f'{folder}/') for row in later):
@@ -204,7 +211,9 @@ class PlanCheck:
     @cached_property
     def _emptied_folders(self) -> set[str]:
         """The listed folders that the plan empties."""
-        raise NotImplementedError
+        return emptied_folders(
+            self._listing.folders, [row.new for row in self._rows]
+        )
 
     @property
     def _library_paths(self) -> list[str]:
