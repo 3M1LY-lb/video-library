@@ -64,7 +64,9 @@ python3 -I bin/media-library <command> \
   `--real` it lists the reversals and changes nothing.
 - `delete` lists each delete row with its size on the drive, or with the
   reason that the row fails the check. With `--real` it deletes the files
-  only when every row passes the check. A delete has no undo.
+  only when every row passes the check. A delete has no undo. The folders
+  that the deletes empty stay until `apply --real` runs again, and that run
+  takes only the folder steps that remain.
 
 ### The probe
 
