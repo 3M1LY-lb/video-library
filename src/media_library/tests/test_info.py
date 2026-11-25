@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from media_library.info import InfoFile, InfoItem, entry_blocks, scalar
+from media_library.info import InfoFile, InfoItem, InfoText, scalar
 
 PLAIN = {'resolution': '1080p', 'group': 'GRP'}
 OTHER = {'resolution': '720p', 'group': 'GRP'}
@@ -189,11 +189,14 @@ class InfoFileTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
-class EntryBlocksTests(TestCase):
-    """Unit tests for media_library.info.entry_blocks."""
+class InfoTextTests(TestCase):
+    """Unit tests for media_library.info.InfoText."""
 
-    def test_reads_each_entry_under_files(t) -> None:
-        ret = entry_blocks(OLD_FILE)
+    def setUp(t) -> None:
+        t.info_text = InfoText(OLD_FILE)
+
+    def test_entries(t) -> None:
+        ret = t.info_text.entries
         t.assertEqual(
             ret,
             {

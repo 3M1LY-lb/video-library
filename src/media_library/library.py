@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from media_library.catalog import Catalog, Rule, Ruling
 from media_library.health import Crc32Table, DamageRecord
-from media_library.info import InfoFile, InfoItem, entry_blocks
+from media_library.info import InfoFile, InfoItem, InfoText
 from media_library.listing import Listing
 from media_library.names import slug
 from media_library.placement import ARTWORK, Placement, Show
@@ -397,13 +397,23 @@ class Library:
         for path, rule in sorted(self._rules.items()):
             if not (rule and rule.kept_entries):
                 continue
-            blocks = entry_blocks(self._read_text(path))
+            folder = path.rpartition('/')[0]
+            blocks = self._kept_infos[folder].entries
             missing = [key for key in rule.kept_entries if key not in blocks]
             if missing:
                 raise ValueError(f'no entry {", ".join(missing)} in {path}')
-            folder = path.rpartition('/')[0]
             kept[folder] = {key: blocks[key] for key in rule.kept_entries}
         return kept
+
+    @cached_property
+    def _kept_infos(self) -> dict[str, InfoText]:
+        """The text of each old INFO.yaml whose rule keeps entries, by the
+        folder of that file."""
+        return {
+            path.rpartition('/')[0]: InfoText(self._read_text(path))
+            for path, rule in sorted(self._rules.items())
+                if rule and rule.kept_entries
+        }  # fmt: skip
 
     @cached_property
     def _attributes(self) -> dict[str, dict[str, str]]:

@@ -175,32 +175,42 @@ def scalar(value: str) -> str:
     return f"'{quoted}'"
 
 
-def entry_blocks(text: str) -> dict[str, str]:
-    """Return the text of each entry under `files`, by its key.
+class InfoText:
+    """The text of an `INFO.yaml` file that this module wrote."""
 
-    Parameters
-    ----------
-    text
-        The text of an `INFO.yaml` file that this module wrote.
+    def __init__(self, text: str) -> None:
+        self._text = text
 
-    Returns
-    -------
-    dict
-        The lines of each entry, its key line first, by the key as text.
-    """
-    blocks: dict[str, list[str]] = {}
-    key = ''
-    in_files = False
-    for line in text.splitlines():
-        if not line.startswith(' '):
-            in_files = line == 'files:'
-            key = ''
-        elif in_files and not line.startswith('    '):
-            key = _unquoted(line.strip().removesuffix(':'))
-            blocks[key] = [line]
-        elif in_files and key:
-            blocks[key].append(line)
-    return {key: '\n'.join(lines) for key, lines in blocks.items()}
+    @property
+    def entries(self) -> dict[str, str]:
+        """The lines of each entry under `files`, its key line first, by
+        the key as text."""
+        blocks: dict[str, list[str]] = {}
+        key = ''
+        for line in self._section('files'):
+            if not line.startswith('    '):
+                key = _unquoted(line.strip().removesuffix(':'))
+                blocks[key] = [line]
+            elif key:
+                blocks[key].append(line)
+        return {key: '\n'.join(lines) for key, lines in blocks.items()}
+
+    def _section(self, key: str) -> list[str]:
+        """Return the indented lines under one top-level key."""
+        return self._sections.get(key, [])[1:]
+
+    @cached_property
+    def _sections(self) -> dict[str, list[str]]:
+        """The lines of each top-level key, its key line first, by the
+        key."""
+        sections: dict[str, list[str]] = {}
+        lines: list[str] = []
+        for line in self._text.splitlines():
+            if line.startswith(' '):
+                lines.append(line)
+            else:
+                lines = sections.setdefault(line.partition(':')[0], [line])
+        return sections
 
 
 def _unquoted(text: str) -> str:
