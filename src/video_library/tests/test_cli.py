@@ -31,6 +31,10 @@ def stopping(lines: list[str], stop: Exception) -> Iterator[str]:
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
+    @patch(
+        'sys.argv',
+        ['program', 'check', '--listing', 'l.tsv', '--plan', 'p.tsv'],
+    )
     @patch(f'{SRC}.drive_run', autospec=True)
     @patch(f'{SRC}.Path.read_text', autospec=True)
     @patch('sys.stdout', new_callable=StringIO)
@@ -44,7 +48,18 @@ class MainTests(TestCase):
         read_text: Mock,
         drive_run: Mock,
     ) -> None:
+        with t.subTest('default parameters'):
+            check_plan.return_value = []
+            read_text.return_value = 'a\n'
+
+            ret = main()
+
+            t.assertEqual(ret, 0)
+            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+
         with t.subTest('plan writes the plan and counts its rows'):
+            stdout.truncate(0)
+            stdout.seek(0)
             write_plan.return_value.rows = [
                 Mock(spec=['action'], action=action)
                 for action in ('move', 'move', 'rmdir')
@@ -100,6 +115,7 @@ class MainTests(TestCase):
         with t.subTest('check reports each problem and fails'):
             stdout.truncate(0)
             stdout.seek(0)
+            check_plan.reset_mock()
             check_plan.return_value = ['one problem', 'two problem']
 
             ret = main(arguments)
@@ -114,6 +130,8 @@ class MainTests(TestCase):
         with t.subTest('check passes a plan without problems'):
             stdout.truncate(0)
             stdout.seek(0)
+            check_plan.reset_mock()
+            read_text.reset_mock()
             check_plan.return_value = []
             read_text.return_value = 'a\nb\n'
 
