@@ -193,3 +193,29 @@ PYTHONPATH=src python3 -m unittest discover -s tests -t .
 
 The first command runs the unit tests beside the code. The second runs the
 integration tests and the command-line tests under `tests/`.
+
+## Pixi environment
+
+The repo defines a [pixi](https://pixi.sh) environment for development. It
+holds Python 3.12, the oldest version that the tool supports, with ruff and
+coverage, and it installs the tool in editable mode. The tool and its tests
+do not need pixi. Each task runs one gate:
+
+```bash
+pixi run unit          # the first test command above
+pixi run integration   # the second test command above
+pixi run lint          # ruff check
+pixi run format-check  # ruff format --check
+pixi run coverage      # both suites under coverage
+pixi run matrix        # the five tasks in this order
+```
+
+`matrix` stops at the first task that fails. `coverage` fails when the
+total, rounded to two decimals, falls below `fail_under` in
+`pyproject.toml`. The total leaves out the code that the command-line tests
+run in a child process.
+
+The environment also holds the command `video-library`. The command starts
+Python without `-I`, so a module on `PYTHONPATH` can take the place of a
+module of the tool or of the standard library. Run the drive commands with
+`python3 -I bin/video-library`.
