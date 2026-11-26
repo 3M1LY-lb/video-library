@@ -25,6 +25,14 @@ video-library = 'video_library.cli:main'
 [dependency-groups]
 test = ['coverage==7.17.3']
 
+[tool.coverage.run]
+source_pkgs = ['video_library']
+omit = ['*/video_library/tests/*']
+
+[tool.coverage.report]
+fail_under = 98
+precision = 2
+
 [tool.pixi.workspace]
 channels = ['conda-forge']
 # The no-replace rename calls the Linux renameat2.
@@ -41,6 +49,21 @@ video-library = { path = '.', editable = true }
 
 [tool.pixi.environments]
 default = ['test']
+
+[tool.pixi.tasks]
+unit = 'python3 -I -m unittest discover -s src -t src'
+integration = 'PYTHONPATH=src python3 -m unittest discover -s tests -t .'
+# Ruff reads a file without the .py suffix only when the command names it.
+lint = 'ruff check src tests bin/video-library'
+format-check = 'ruff format --check src tests bin/video-library'
+coverage = '''
+python3 -I -m coverage run -m unittest discover -s src -t src &&
+PYTHONPATH=src coverage run --append -m unittest discover -s tests -t . &&
+coverage report
+'''
+
+[tool.pixi.tasks.matrix]
+depends-on = ['unit', 'integration', 'lint', 'format-check', 'coverage']
 
 [tool.ruff]
 line-length = 79
