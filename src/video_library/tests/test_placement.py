@@ -135,8 +135,10 @@ class PlacementTests(TestCase):
     def test_facts(t) -> None:
         for path, fields, expected in (
             (
-                'Show.S01.1080p.AMZN.WEBRip.DDP5.1.x264-GRP/'
-                'Show.S01E01.1080p.WEB.h264-GRP.mkv',
+                (
+                    'Show.S01.1080p.AMZN.WEBRip.DDP5.1.x264-GRP/'
+                    'Show.S01E01.1080p.WEB.h264-GRP.mkv'
+                ),
                 {},
                 {
                     'source': 'WEB',

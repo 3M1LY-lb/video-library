@@ -410,11 +410,11 @@ class InfoTextTests(TestCase):
             ('an unquoted CRC32 value', 'crc32:\n  a.mkv: 1234\n',
              "cannot read line 2 of shows/x/INFO.yaml: '  a.mkv: 1234'"),
             ('a CRC32 value of another form', "crc32:\n  a.mkv: 'ab: cd'\n",
-             'cannot read line 2 of shows/x/INFO.yaml: '
-             '"  a.mkv: \'ab: cd\'"'),
+             ('cannot read line 2 of shows/x/INFO.yaml: '
+              '"  a.mkv: \'ab: cd\'"')),
             ('a date of another form', 'crc32_verified: 3 May\n',
-             "cannot read line 1 of shows/x/INFO.yaml: "
-             "'crc32_verified: 3 May'"),
+             ("cannot read line 1 of shows/x/INFO.yaml: "
+              "'crc32_verified: 3 May'")),
         ):  # fmt: skip
             with t.subTest(f'raises ValueError for {name}'):
                 t.info_text._text = text

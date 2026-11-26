@@ -58,20 +58,20 @@ class PlanCheckTests(TestCase):
             (
                 {4: Row('move', 'F/Film.mkv',
                         'shows/show.one/show.one.s01e01.mkv', '')},
-                ['new path used 2 times: '
-                 'shows/show.one/show.one.s01e01.mkv'],
+                [('new path used 2 times: '
+                  'shows/show.one/show.one.s01e01.mkv')],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
                         'movies/film.title.2001/Release Notes.nfo', '')},
-                ['name breaks the rules: '
-                 'movies/film.title.2001/Release Notes.nfo'],
+                [('name breaks the rules: '
+                  'movies/film.title.2001/Release Notes.nfo')],
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
                         'shows/show.one/extras/show.one.sample.mkv', '')},
-                ['sample in path: '
-                 'shows/show.one/extras/show.one.sample.mkv'],
+                [('sample in path: '
+                  'shows/show.one/extras/show.one.sample.mkv')],
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
@@ -86,28 +86,28 @@ class PlanCheckTests(TestCase):
             (
                 {3: Row('move', 'S/Clip 1.mkv',
                         'shows/show.one/show.one.s01e01.part.2.mkv', '')},
-                ['stem show.one.s01e01 is a prefix of '
-                 'show.one.s01e01.part.2 in shows/show.one'],
+                [('stem show.one.s01e01 is a prefix of '
+                  'show.one.s01e01.part.2 in shows/show.one')],
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
                         'shows/show.one/show.one.s01e10.a.title.cut.m4v',
                         '')},
-                ['stem show.one.s01e10.a.title is a prefix of '
-                 'show.one.s01e10.a.title.cut in shows/show.one'],
+                [('stem show.one.s01e10.a.title is a prefix of '
+                  'show.one.s01e10.a.title.cut in shows/show.one')],
             ),
             (
                 {2: Row('move', 'S/Show.S01E10.mkv',
                         'shows/show.one/show.one.s01e10.the.s02e03.mkv',
                         '')},
-                ['Kodi reads S01E10, S02E03 from '
-                 'shows/show.one/show.one.s01e10.the.s02e03.mkv'],
+                [('Kodi reads S01E10, S02E03 from '
+                  'shows/show.one/show.one.s01e10.the.s02e03.mkv')],
             ),
             (
                 {4: Row('move', 'F/Film.mkv',
                         'movies/film.dc.cut.2001/film.dc.cut.2001.mkv', '')},
-                ["Kodi reads 'film' 2001 from "
-                 'movies/film.dc.cut.2001/film.dc.cut.2001.mkv'],
+                [("Kodi reads 'film' 2001 from "
+                  'movies/film.dc.cut.2001/film.dc.cut.2001.mkv')],
             ),
             (
                 {10: Row('rmdir', 'F', '', ''),
@@ -126,11 +126,11 @@ class PlanCheckTests(TestCase):
             (
                 {2: Row('move', 'S/Show.S01E10.mkv',
                         'shows/show.one/extras/Show.One.Clip.01.mkv', '')},
-                ['new paths differ only in case: '
-                 'shows/show.one/extras/Show.One.Clip.01.mkv and '
-                 'shows/show.one/extras/show.one.clip.01.mkv',
-                 'name breaks the rules: '
-                 'shows/show.one/extras/Show.One.Clip.01.mkv'],
+                [('new paths differ only in case: '
+                  'shows/show.one/extras/Show.One.Clip.01.mkv and '
+                  'shows/show.one/extras/show.one.clip.01.mkv'),
+                 ('name breaks the rules: '
+                  'shows/show.one/extras/Show.One.Clip.01.mkv')],
             ),
             (
                 {0: Row('move', 'S/Show.S01E01.mkv', 's/show.s01e01.mkv', '')},
@@ -139,8 +139,8 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {0: Row('move', 'S/Show.S01E01.mkv', 'f/film.mkv', '')},
-                ['new path f/film.mkv meets the old path of a later row: '
-                 'F/Film.mkv'],
+                [('new path f/film.mkv meets the old path of a later row: '
+                  'F/Film.mkv')],
             ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
@@ -214,8 +214,10 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'new path meets a listed file under _removed: '
-                    '_removed/B.nfo',
+                    (
+                        'new path meets a listed file under _removed: '
+                        '_removed/B.nfo'
+                    ),
                 ],
             )
 
@@ -249,8 +251,10 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'rmdir row for a folder that the plan does not empty: '
-                    'shows',
+                    (
+                        'rmdir row for a folder that the plan does not empty: '
+                        'shows'
+                    ),
                 ],
             )
 
@@ -283,8 +287,10 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'sample in path: '
-                    'shows/show.one/extras/show.one.sample.mkv',
+                    (
+                        'sample in path: '
+                        'shows/show.one/extras/show.one.sample.mkv'
+                    ),
                     'sample in path: other/Sample/clip.mkv',
                 ],
             )

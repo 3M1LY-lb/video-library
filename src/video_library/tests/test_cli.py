@@ -79,8 +79,8 @@ class MainTests(TestCase):
             (FileNotFoundError(2, 'none', 'l.tsv'),
              "plan stopped: [Errno 2] none: 'l.tsv'\n"),
             (PatternError('missing ), unterminated subpattern', '^a(', 2),
-             'plan stopped: missing ), unterminated subpattern at '
-             'position 2\n'),
+             ('plan stopped: missing ), unterminated subpattern at '
+              'position 2\n')),
         ):  # fmt: skip
             with t.subTest(
                 'plan reports a stop without a traceback', stop=stop

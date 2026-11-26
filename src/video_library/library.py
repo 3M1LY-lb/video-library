@@ -35,11 +35,15 @@ AUTO_RULINGS = {
             'language. Kodi lists each file, so each needs its own name.'
         ),
         options=(
-            'a: keep all files. The first keeps the plain language tag, '
-            'and the next ones add .2 and .3 after it.',
+            (
+                'a: keep all files. The first keeps the plain language tag, '
+                'and the next ones add .2 and .3 after it.'
+            ),
             'b: keep the first file only, and move the others to _removed.',
-            'c: open each file and name it by its role, such as forced '
-            'or sdh.',
+            (
+                'c: open each file and name it by its role, such as forced '
+                'or sdh.'
+            ),
         ),
         recommendation='a, because it keeps every file and names none '
         'of them by a guess.',

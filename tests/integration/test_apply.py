@@ -296,8 +296,10 @@ class DriveRunTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'move: shows/x/x.s01e01.en.srt -> '
-                    'shows/x/s01/x.s01e01.en.srt',
+                    (
+                        'move: shows/x/x.s01e01.en.srt -> '
+                        'shows/x/s01/x.s01e01.en.srt'
+                    ),
                     'move: shows/x/x.s01e01.mkv -> shows/x/s01/x.s01e01.mkv',
                 ],
             )
@@ -331,8 +333,10 @@ class DriveRunTests(TestCase):
                 ret,
                 [
                     'remove: shows/x/INFO.yaml -> _removed/shows/x/INFO.yaml',
-                    'remove: shows/x/x.s01e01.mkv -> '
-                    '_removed/shows/x/x.s01e01.mkv',
+                    (
+                        'remove: shows/x/x.s01e01.mkv -> '
+                        '_removed/shows/x/x.s01e01.mkv'
+                    ),
                     'move: New/x.s01e01.mkv -> shows/x/x.s01e01.mkv',
                     'create: shows/x/INFO.yaml',
                     'removed folder: New',
@@ -372,10 +376,14 @@ class DriveRunTests(TestCase):
                     'make folder: New',
                     'remove new file: shows/x/INFO.yaml',
                     'move back: shows/x/x.s01e01.mkv -> New/x.s01e01.mkv',
-                    'move back: _removed/shows/x/x.s01e01.mkv -> '
-                    'shows/x/x.s01e01.mkv',
-                    'move back: _removed/shows/x/INFO.yaml -> '
-                    'shows/x/INFO.yaml',
+                    (
+                        'move back: _removed/shows/x/x.s01e01.mkv -> '
+                        'shows/x/x.s01e01.mkv'
+                    ),
+                    (
+                        'move back: _removed/shows/x/INFO.yaml -> '
+                        'shows/x/INFO.yaml'
+                    ),
                     'remove new folder: _removed/shows/x',
                     'remove new folder: _removed/shows',
                     'remove new folder: _removed',
@@ -460,8 +468,10 @@ class DriveRunTests(TestCase):
                 ret,
                 [
                     'remove: shows/x/INFO.yaml -> _removed/shows/x/INFO.yaml',
-                    'remove: shows/x/x.s01e01.mkv -> '
-                    '_removed/shows/x/x.s01e01.mkv',
+                    (
+                        'remove: shows/x/x.s01e01.mkv -> '
+                        '_removed/shows/x/x.s01e01.mkv'
+                    ),
                 ],
             )
 

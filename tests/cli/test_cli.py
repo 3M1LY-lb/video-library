@@ -131,25 +131,39 @@ class PlanCommandTests(TestCase):
             (t.out / 'plan.tsv').read_text().splitlines(),
             [
                 'remove\t.0a1b2c.parts\t_removed/.0a1b2c.parts\t',
-                f'move\t{FILM}/{FILM}.mkv\t'
-                'movies/film.title.2001/film.title.2001.mkv\t',
-                f'move\t{FILM}/Subs/2_English.srt\t'
-                'movies/film.title.2001/film.title.2001.en.srt\t'
-                'subtitles-film.title.2001',
-                f'move\t{FILM}/Subs/3_English.srt\t'
-                'movies/film.title.2001/film.title.2001.en.2.srt\t'
-                'subtitles-film.title.2001',
-                f'remove\t{FILM}/notes.txt\t_removed/{FILM}/notes.txt\t'
-                'notes-case',
+                (
+                    f'move\t{FILM}/{FILM}.mkv\t'
+                    'movies/film.title.2001/film.title.2001.mkv\t'
+                ),
+                (
+                    f'move\t{FILM}/Subs/2_English.srt\t'
+                    'movies/film.title.2001/film.title.2001.en.srt\t'
+                    'subtitles-film.title.2001'
+                ),
+                (
+                    f'move\t{FILM}/Subs/3_English.srt\t'
+                    'movies/film.title.2001/film.title.2001.en.2.srt\t'
+                    'subtitles-film.title.2001'
+                ),
+                (
+                    f'remove\t{FILM}/notes.txt\t_removed/{FILM}/notes.txt\t'
+                    'notes-case'
+                ),
                 f'remove\t{SHOW}/REKAKO.txt\t_removed/{SHOW}/REKAKO.txt\t',
-                f'move\t{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
-                '.x264-GRP.en.srt\t'
-                'shows/show.one/show.one.s01e01.first.words.en.srt\t',
-                f'move\t{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
-                '.x264-GRP.mkv\t'
-                'shows/show.one/show.one.s01e01.first.words.mkv\t',
-                f'move\t{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv\t'
-                'shows/show.one/show.one.s01e02.mkv\t',
+                (
+                    f'move\t{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
+                    '.x264-GRP.en.srt\t'
+                    'shows/show.one/show.one.s01e01.first.words.en.srt\t'
+                ),
+                (
+                    f'move\t{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
+                    '.x264-GRP.mkv\t'
+                    'shows/show.one/show.one.s01e01.first.words.mkv\t'
+                ),
+                (
+                    f'move\t{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv\t'
+                    'shows/show.one/show.one.s01e02.mkv\t'
+                ),
                 f'remove\t{SHOW}/release.nfo\t_removed/{SHOW}/release.nfo\t',
                 'create\t\tmovies/film.title.2001/INFO.yaml\t',
                 'create\t\tmovies/film.title.2001/README.md\t',
