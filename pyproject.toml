@@ -1,3 +1,17 @@
+[build-system]
+# Pixi does not check the hashes of the build dependencies, so each
+# package of the build set takes an exact pin.
+requires = [
+    'hatchling==1.33.0',
+    'packaging==26.3',
+    'pathspec==1.1.1',
+    'pluggy==1.7.0',
+    'tomlkit==0.15.2',
+    'trove-classifiers==2026.9.21.13',
+    'editables==0.6',
+]
+build-backend = 'hatchling.build'
+
 [project]
 name = 'video-library'
 version = '0.1.0'
