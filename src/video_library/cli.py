@@ -25,13 +25,14 @@ DRIVE_COMMANDS = {
 }
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Run one command and return its exit code.
 
     Parameters
     ----------
     argv
-        The command-line arguments after the program name.
+        The command-line arguments after the program name. None reads
+        them from `sys.argv`.
 
     Returns
     -------

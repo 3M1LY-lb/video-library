@@ -19,6 +19,9 @@ description = 'Turn a media drive listing into a reviewable rename plan.'
 requires-python = '>=3.12'
 dependencies = []
 
+[project.scripts]
+video-library = 'video_library.cli:main'
+
 [dependency-groups]
 test = ['coverage==7.17.3']
 
