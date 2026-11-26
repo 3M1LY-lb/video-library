@@ -98,8 +98,7 @@ class WritePlanTests(TestCase):
                     'remove\tshows/x/x.s01e01.mkv\t'
                     '_removed/shows/x/x.s01e01.mkv\t',
                     f'move\t{NEW}\tshows/x/x.s01e01.mkv\t',
-                    'remove\tshows/x/INFO.yaml\t'
-                    '_removed/shows/x/INFO.yaml\t',
+                    'remove\tshows/x/INFO.yaml\t_removed/shows/x/INFO.yaml\t',
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tNew\t\t',
                 ],

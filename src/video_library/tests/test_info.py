@@ -357,9 +357,7 @@ class InfoTextTests(TestCase):
             ret,
             {
                 's01e01-s01e02': (
-                    '  s01e01-s01e02:\n'
-                    '    resolution: 1080p\n'
-                    '    group: GRP'
+                    '  s01e01-s01e02:\n    resolution: 1080p\n    group: GRP'
                 ),
                 "kept's.mkv": "  'kept''s.mkv':\n    group: OLD",
             },
@@ -386,7 +384,7 @@ class InfoTextTests(TestCase):
 
     def test__sections(t) -> None:
         with t.subTest('reads the lines of each top-level key'):
-            t.info_text._text = "show: x\nfiles:\n  a.mkv:\n    group: G\n"
+            t.info_text._text = 'show: x\nfiles:\n  a.mkv:\n    group: G\n'
             ret = t.info_text._sections
             t.assertEqual(
                 ret,

@@ -622,7 +622,11 @@ class LibraryTests(TestCase):
                 call(
                     [
                         library.InfoItem(
-                            'x.clip.mkv', None, sentinel.x, '', False,
+                            'x.clip.mkv',
+                            None,
+                            sentinel.x,
+                            '',
+                            False,
                             'extras',
                         ),
                         library.InfoItem(
@@ -698,9 +702,7 @@ class LibraryTests(TestCase):
 
             ret = t.library._kept_entries
 
-            t.assertEqual(
-                ret, {'shows/x': {'s02e01-s02e02': sentinel.kept}}
-            )
+            t.assertEqual(ret, {'shows/x': {'s02e01-s02e02': sentinel.kept}})
 
         with t.subTest('raises ValueError for a key that the file lacks'):
             t.library.__dict__.pop('_kept_entries', None)

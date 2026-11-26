@@ -133,7 +133,6 @@ class RulingsTextTests(TestCase):
             '  Film/Film.srt\n',
         )
 
-
     def test_rulings_text_settled(t) -> None:
         ruled = [
             Mock(spec=['id', 'outcome'], id='case', outcome='a, as ruled.')

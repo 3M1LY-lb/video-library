@@ -174,7 +174,6 @@ class PlacementTests(TestCase):
         ret = t.placement.crc32
         t.assertEqual(ret, 'ABCDEF12')
 
-
     def test_extension(t) -> None:
         t.placement._path = 'Show/Show.S01E02.MKV'
         ret = t.placement.extension

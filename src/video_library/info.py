@@ -139,8 +139,7 @@ class InfoFile:
         """Return whether a kept entry covers an episode code from `low`
         up to `high`, without `high`."""
         return any(
-            max(low, start) < min(high, end)
-            for start, end in self._kept_spans
+            max(low, start) < min(high, end) for start, end in self._kept_spans
         )
 
     @cached_property

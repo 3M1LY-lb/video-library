@@ -411,9 +411,7 @@ class DriveRun:
         preview = self._preview_file(row)
         if row.action == 'create' and not preview.is_file():
             failures.append(f'preview file missing: {preview}')
-        problems = [
-            self._folder_problem(name) for name in folders_of(row.new)
-        ]
+        problems = [self._folder_problem(name) for name in folders_of(row.new)]
         failures.extend(problem for problem in problems if problem)
         if self._path(row.new).exists() and not self._will_empty(row.new):
             failures.append(f'new path exists: {row.new}')

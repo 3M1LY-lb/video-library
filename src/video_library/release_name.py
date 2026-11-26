@@ -248,9 +248,7 @@ def _named_list(claims: Claims, text: str) -> str:
 
 def _first_name(claims: Claims, text: str) -> str:
     """Return the name of the first claim whose pattern matches the text."""
-    return next(
-        (name for name, pattern in claims if pattern.search(text)), ''
-    )
+    return next((name for name, pattern in claims if pattern.search(text)), '')
 
 
 def _first_groups(pattern: re.Pattern[str], text: str) -> tuple[str, ...]:
