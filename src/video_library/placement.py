@@ -8,7 +8,6 @@ from video_library.catalog import Rule
 from video_library.names import padded, slug
 from video_library.release_name import ReleaseName
 
-
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi'))
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx'))
 IMAGES = frozenset(('jpg', 'png'))

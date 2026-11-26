@@ -15,9 +15,11 @@ SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)
 BRACKETS = re.compile(r'\[[^\]]*\]|\([^)]*\)')
 CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
 MARKERS = (
-    re.compile(r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])', re.I),
-    re.compile(r'(?<![a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])', re.I),
-    re.compile(r'[ _]-[ _]()(\d{1,3})(?![0-9a-z])', re.I),
+    re.compile(
+        r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])', re.IGNORECASE
+    ),
+    re.compile(r'(?<![a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])', re.IGNORECASE),
+    re.compile(r'[ _]-[ _]()(\d{1,3})(?![0-9a-z])', re.IGNORECASE),
 )
 TAG_WORDS = (
     r'\d{3,4}[pi]|4k|uhd|blu-?ray|bdrip|brrip|web-?dl|web-?rip|web|hdtv|'
@@ -31,7 +33,8 @@ SITES = re.compile(
 )
 EDGE = r'(?<![a-z0-9])'
 SERVICE = re.compile(
-    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|yt|ma)(?![a-z0-9])', re.I
+    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|yt|ma)(?![a-z0-9])',
+    re.IGNORECASE,
 )
 KIND = re.compile(
     rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web-?dl)|'
@@ -60,20 +63,27 @@ VIDEO = re.compile(
     r'(?![0-9])',
     re.IGNORECASE,
 )
-TEN_BIT = re.compile(rf'{EDGE}(10[ .-]?bits?|hi10p?)(?![a-z0-9])', re.I)
+TEN_BIT = re.compile(
+    rf'{EDGE}(10[ .-]?bits?|hi10p?)(?![a-z0-9])', re.IGNORECASE
+)
 HDR_CLAIMS = (
     (
         'Dolby Vision',
-        re.compile(rf'{EDGE}(dv|dolby[ .]?vision)(?![a-z])', re.I),
+        re.compile(rf'{EDGE}(dv|dolby[ .]?vision)(?![a-z])', re.IGNORECASE),
     ),
     ('HDR10+', re.compile(r'hdr10\+|hdr10plus', re.IGNORECASE)),
     ('HDR10', re.compile(rf'{EDGE}hdr(10)?(?![0-9+a-z])', re.IGNORECASE)),
 )
 AUDIO_CLAIMS = (
-    ('E-AC-3', re.compile(rf'{EDGE}(ddp|dd\+|e-?ac-?3)(?![a-z])', re.I)),
+    (
+        'E-AC-3',
+        re.compile(rf'{EDGE}(ddp|dd\+|e-?ac-?3)(?![a-z])', re.IGNORECASE),
+    ),
     (
         'AC-3',
-        re.compile(rf'{EDGE}(dd(?![a-z+])|(?<!e-)ac-?3(?![a-z]))', re.I),
+        re.compile(
+            rf'{EDGE}(dd(?![a-z+])|(?<!e-)ac-?3(?![a-z]))', re.IGNORECASE
+        ),
     ),
     ('AAC', re.compile(rf'{EDGE}aac(?![a-z])', re.IGNORECASE)),
     ('FLAC', re.compile(rf'{EDGE}flac(?![a-z])', re.IGNORECASE)),
@@ -83,7 +93,10 @@ AUDIO_CLAIMS = (
 )
 CHANNELS = re.compile(r'(?<![0-9])(?<![0-9]\.)([257])[ .]([01])(?![0-9])')
 LANGUAGE_CLAIMS = (
-    ('multi', re.compile(rf'{EDGE}(dual[ ._-]?audio|multi)(?![a-z])', re.I)),
+    (
+        'multi',
+        re.compile(rf'{EDGE}(dual[ ._-]?audio|multi)(?![a-z])', re.IGNORECASE),
+    ),
     ('ja', re.compile(rf'{EDGE}japanese(?![a-z])', re.IGNORECASE)),
 )
 TITLE_LEAD = re.compile(r'^[ ._-]+')

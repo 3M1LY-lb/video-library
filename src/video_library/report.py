@@ -10,7 +10,6 @@ from video_library.library import (
     RulingEntry,
 )
 
-
 WIDTH = 58
 PLAN_HEAD = (
     'PLAN\n'

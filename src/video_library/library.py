@@ -16,7 +16,6 @@ from video_library.placement import ARTWORK, Placement, Show
 from video_library.release_name import ReleaseName
 from video_library.streams import StreamTable
 
-
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
 ACTIONS = {'delete': 'delete', 'remove': 'remove', 'readme': 'remove'}
