@@ -19,6 +19,26 @@ description = 'Turn a media drive listing into a reviewable rename plan.'
 requires-python = '>=3.12'
 dependencies = []
 
+[dependency-groups]
+test = ['coverage==7.17.3']
+
+[tool.pixi.workspace]
+channels = ['conda-forge']
+# The no-replace rename calls the Linux renameat2.
+platforms = ['linux-64']
+exclude-newer = '7d'
+
+[tool.pixi.dependencies]
+# The oldest Python that requires-python allows.
+python = '3.12.*'
+ruff = '==0.17.5'
+
+[tool.pixi.pypi-dependencies]
+video-library = { path = '.', editable = true }
+
+[tool.pixi.environments]
+default = ['test']
+
 [tool.ruff]
 line-length = 79
 src = ['src']
