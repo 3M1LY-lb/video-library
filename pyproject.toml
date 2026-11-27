@@ -34,6 +34,7 @@ fail_under = 98
 precision = 2
 
 [tool.pixi.workspace]
+requires-pixi = '>=0.85'
 channels = ['conda-forge']
 # The no-replace rename calls the Linux renameat2.
 platforms = ['linux-64']
