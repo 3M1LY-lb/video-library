@@ -101,6 +101,11 @@ class Placement:
         return self._rule.language if self._rule else ''
 
     @property
+    def sdh(self) -> bool:
+        """Whether the stem is a language name alone with the SDH mark."""
+        raise NotImplementedError
+
+    @property
     def facts(self) -> dict[str, object]:
         """The source, edition, group and stream claims of the names."""
         overrides = {

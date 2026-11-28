@@ -8,19 +8,21 @@ from video_library.library import Disagreement, Library, Row, RulingEntry
 SRC = 'video_library.library'
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'title', 'extra_name', 'extension',
-    'language', 'facts', 'crc32',
+    'language', 'sdh', 'facts', 'crc32',
 ]  # fmt: skip
 
 
 def placement(kind: str, **facts: object) -> Mock:
     """Return a placement double of one kind."""
-    values = {'season': None, 'episode': None, 'extension': 'mkv'} | facts
+    values = {
+        'season': None, 'episode': None, 'extension': 'mkv', 'sdh': False,
+    } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
 
 
-def subtitle(language: str) -> Mock:
+def subtitle(language: str, sdh: bool = False) -> Mock:
     """Return a subtitle placement double in one language."""
-    return placement('subtitle', language=language, extension='srt')
+    return placement('subtitle', language=language, extension='srt', sdh=sdh)
 
 
 def rule(**fields: object) -> library.Rule:
@@ -517,6 +519,68 @@ class LibraryTests(TestCase):
                 'F/Subs/Film.idx': ('movies/film.2001/film.2001.idx', ''),
             },
         )
+
+    def test__subtitle_groups(t) -> None:
+        with t.subTest('groups by video, language and extension'):
+            t.library._placements = {
+                'F/Subs/3_English.srt': subtitle('en'),
+                'F/Subs/2_English.srt': subtitle('en'),
+                'F/Film.srt': subtitle(''),
+                'F/Film.idx': placement(
+                    'subtitle', language='en', extension='idx'
+                ),
+                'G/Other.en.srt': subtitle('en'),
+            }
+            t.library._rules = {path: None for path in t.library._placements}
+            t.library._rules['F/Film.idx'] = rule(tagless=True)
+            t.library._subtitle_videos = {
+                'F/Subs/3_English.srt': 'F/video.mkv',
+                'F/Subs/2_English.srt': 'F/video.mkv',
+                'F/Film.srt': 'F/video.mkv',
+                'F/Film.idx': 'F/video.mkv',
+                'G/Other.en.srt': 'G/video.mkv',
+            }
+
+            ret = t.library._subtitle_groups
+
+            t.assertEqual(
+                ret,
+                {
+                    ('F/video.mkv', 'en', 'srt'): [
+                        'F/Subs/2_English.srt',
+                        'F/Subs/3_English.srt',
+                    ],
+                    ('F/video.mkv', 'und', 'srt'): ['F/Film.srt'],
+                    ('F/video.mkv', '', 'idx'): ['F/Film.idx'],
+                    ('G/video.mkv', 'en', 'srt'): ['G/Other.en.srt'],
+                },
+            )
+
+        with t.subTest('puts each SDH subtitle after the other subtitles'):
+            t.library._placements = {
+                'F/English SDH.srt': subtitle('en', sdh=True),
+                'F/English-SDH.srt': subtitle('en', sdh=True),
+                'F/English.srt': subtitle('en'),
+                'F/Film.en.srt': subtitle('en'),
+            }
+            t.library._rules = {path: None for path in t.library._placements}
+            t.library._subtitle_videos = {
+                path: 'F/video.mkv' for path in t.library._placements
+            }
+
+            ret = t.library._subtitle_groups
+
+            t.assertEqual(
+                ret,
+                {
+                    ('F/video.mkv', 'en', 'srt'): [
+                        'F/English.srt',
+                        'F/Film.en.srt',
+                        'F/English SDH.srt',
+                        'F/English-SDH.srt',
+                    ],
+                },
+            )
 
     def test__rulings_of(t) -> None:
         t.library._placements = {

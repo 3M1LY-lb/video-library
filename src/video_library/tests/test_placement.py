@@ -137,6 +137,20 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_sdh(t) -> None:
+        for path, expected in (
+            ('Film/English.srt', False),
+            ('Film/English-SDH.srt', True),
+            ('Film/Subtitles/Eng SDH.srt', True),
+            ('Film/FRENCH-sdh.srt', True),
+            ('Film/English_SDH.srt', False),
+            ('Film/Film.en.sdh.srt', False),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                ret = t.placement.sdh
+                t.assertIs(ret, expected)
+
     def test_facts(t) -> None:
         for path, fields, expected in (
             (

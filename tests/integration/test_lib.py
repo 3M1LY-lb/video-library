@@ -48,6 +48,25 @@ show = 'x'
 regular_seasons = 1
 episode_offset = 1
 """
+BESIDE_VIDEO = 'Beside.Video.2001.1080p.WEB-DL.x264-GRP'
+IN_SUBTITLES = 'In.Subtitles.2002.720p.WEB-DL.x264-GRP'
+SDH_FILES = (
+    f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.mkv',
+    f'{BESIDE_VIDEO}/English.srt',
+    f'{BESIDE_VIDEO}/English-SDH.srt',
+    f'{IN_SUBTITLES}/in.subtitles.mp4',
+    f'{IN_SUBTITLES}/Subtitles/English.srt',
+    f'{IN_SUBTITLES}/Subtitles/English SDH.srt',
+)
+SDH_CATALOG = """
+[[rule]]
+match = '^Beside\\.Video\\.'
+movie = 'one.2001'
+
+[[rule]]
+match = '^In\\.Subtitles\\.'
+movie = 'two.2002'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -96,6 +115,7 @@ class WritePlanTests(TestCase):
         # The third sub-test writes its own drive, listing and catalog.
         # The fourth sub-test writes its own inputs.
         # The fifth sub-test writes its own inputs.
+        # The sixth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -235,4 +255,55 @@ class WritePlanTests(TestCase):
                 str(caught.exception),
                 'cannot read line 3 of shows/x/INFO.yaml: '
                 '"    group: \'G\\x1b\'"',
+            )
+
+        with t.subTest('a plain subtitle takes the plain tag before SDH'):
+            folder = t.root.parent / 'sdh'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            folders = [
+                '', BESIDE_VIDEO, IN_SUBTITLES, f'{IN_SUBTITLES}/Subtitles',
+            ]  # fmt: skip
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in SDH_FILES)
+            )
+            inputs['catalog'].write_text(SDH_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.mkv\t'
+                        'movies/one.2001/one.2001.mkv\t'
+                    ),
+                    (
+                        f'move\t{BESIDE_VIDEO}/English-SDH.srt\t'
+                        'movies/one.2001/one.2001.en.2.srt\tsubtitles-one.2001'
+                    ),
+                    (
+                        f'move\t{BESIDE_VIDEO}/English.srt\t'
+                        'movies/one.2001/one.2001.en.srt\tsubtitles-one.2001'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/Subtitles/English SDH.srt\t'
+                        'movies/two.2002/two.2002.en.2.srt\tsubtitles-two.2002'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/Subtitles/English.srt\t'
+                        'movies/two.2002/two.2002.en.srt\tsubtitles-two.2002'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/in.subtitles.mp4\t'
+                        'movies/two.2002/two.2002.mp4\t'
+                    ),
+                    'create\t\tmovies/one.2001/INFO.yaml\t',
+                    'create\t\tmovies/two.2002/INFO.yaml\t',
+                    f'rmdir\t{IN_SUBTITLES}/Subtitles\t\t',
+                    f'rmdir\t{BESIDE_VIDEO}\t\t',
+                    f'rmdir\t{IN_SUBTITLES}\t\t',
+                ],
             )
