@@ -307,6 +307,25 @@ class PlanCommandTests(TestCase):
                 'check failed: 4 problems\n',
             )
 
+    def test_check_control_characters(t) -> None:
+        run(*t.plan_arguments)
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write('delete\tEmpty Folder/a\x1b[2J\x9b\u202e.mkv\t\t\n')
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1)
+        t.assertIn(
+            'row for an unlisted file: '
+            'Empty Folder/a\\x1b[2J\\x9b\\u202e.mkv\n',
+            ret.stdout,
+        )
+        t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo
@@ -438,6 +457,20 @@ class ApplyCommandTests(TestCase):
         t.assertIn(f'bad row: mvoe {SHOW}/REKAKO.txt', ret.stdout)
         t.assertRegex(ret.stdout, r'check failed: \d+ problems\n$')
         t.assertFalse((t.root / 'shows').exists())
+
+    def test_preflight_control_characters(t) -> None:
+        journal = Path(t.common[-1])
+        journal.write_text('done\tmove\tNew/b\x1b[2J\u202e.mkv\tx.mkv\n')
+
+        ret = run('preflight', *t.common)
+
+        t.assertEqual(ret.returncode, 1)
+        t.assertIn(
+            'journal line 1 matches no row of the plan: '
+            'move New/b\\x1b[2J\\u202e.mkv x.mkv\n',
+            ret.stdout,
+        )
+        t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
     def test_scope(t) -> None:
         with t.subTest('delete, undo and verify take no scope'):

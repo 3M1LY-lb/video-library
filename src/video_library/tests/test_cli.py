@@ -5,6 +5,7 @@ from re import error as PatternError
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
+from video_library import cli
 from video_library.apply import RunStopped
 from video_library.cli import main
 
@@ -31,6 +32,11 @@ def stopping(lines: list[str], stop: Exception) -> Iterator[str]:
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
+    # The double of escaped marks each printed line, so each print site
+    # shows in the expected output.
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda line: f'<{line}>'
+    )
     @patch(
         'sys.argv',
         ['program', 'check', '--listing', 'l.tsv', '--plan', 'p.tsv'],
@@ -47,6 +53,7 @@ class MainTests(TestCase):
         stdout: StringIO,
         read_text: Mock,
         drive_run: Mock,
+        escaped: Mock,
     ) -> None:
         with t.subTest('default parameters'):
             check_plan.return_value = []
@@ -81,21 +88,21 @@ class MainTests(TestCase):
             )
             t.assertEqual(
                 stdout.getvalue(),
-                'plan written to out\n'
-                'rows: 3\n'
-                'move: 2\n'
-                'rmdir: 1\n'
-                'rulings: 1\n',
+                '<plan written to out>\n'
+                '<rows: 3>\n'
+                '<move: 2>\n'
+                '<rmdir: 1>\n'
+                '<rulings: 1>\n',
             )
 
         for stop, expected in (
             (ValueError('show rule without regular_seasons: x'),
-             'plan stopped: show rule without regular_seasons: x\n'),
+             '<plan stopped: show rule without regular_seasons: x>\n'),
             (FileNotFoundError(2, 'none', 'l.tsv'),
-             "plan stopped: [Errno 2] none: 'l.tsv'\n"),
+             "<plan stopped: [Errno 2] none: 'l.tsv'>\n"),
             (PatternError('missing ), unterminated subpattern', '^a(', 2),
-             ('plan stopped: missing ), unterminated subpattern at '
-              'position 2\n')),
+             ('<plan stopped: missing ), unterminated subpattern at '
+              'position 2>\n')),
         ):  # fmt: skip
             with t.subTest(
                 'plan reports a stop without a traceback', stop=stop
@@ -124,7 +131,7 @@ class MainTests(TestCase):
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             t.assertEqual(
                 stdout.getvalue(),
-                'one problem\ntwo problem\ncheck failed: 2 problems\n',
+                '<one problem>\n<two problem>\n<check failed: 2 problems>\n',
             )
 
         with t.subTest('check passes a plan without problems'):
@@ -138,7 +145,7 @@ class MainTests(TestCase):
             ret = main(arguments)
 
             t.assertEqual(ret, 0)
-            t.assertEqual(stdout.getvalue(), 'check passed: 2 rows\n')
+            t.assertEqual(stdout.getvalue(), '<check passed: 2 rows>\n')
 
         drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
                  '--journal', 'j.tsv']  # fmt: skip
@@ -146,57 +153,62 @@ class MainTests(TestCase):
         for arguments, setup, expected_code, expected_text in (
             (['preflight', *drive, '--scope', 's'],
              {'failures': [], 'step_count': 4}, 0,
-             'preflight passed: 4 steps\n'),
+             '<preflight passed: 4 steps>\n'),
             (['preflight', *drive], {'failures': ['bad']}, 1,
-             'bad\npreflight failed: 1 problems\n'),
+             '<bad>\n<preflight failed: 1 problems>\n'),
             (['apply', *drive], {'apply': ['move: a -> b']}, 0,
-             'move: a -> b\ndry run: 1 steps, nothing changed\n'),
+             '<move: a -> b>\n<dry run: 1 steps, nothing changed>\n'),
             (['apply', *drive, '--real'], {'failures': ['bad']}, 1,
-             'bad\nrun not started: 1 problems\n'),
+             '<bad>\n<run not started: 1 problems>\n'),
             (['apply', *drive, '--real'],
              {'failures': [], 'apply': ['move: a -> b', 'not empty: c'],
               'verify_problems': [], 'done_count': 1}, 0,
-             ('move: a -> b\nnot empty: c\nrun done: 2 steps\n'
-              'verify passed: 1 rows\n')),
+             ('<move: a -> b>\n<not empty: c>\n<run done: 2 steps>\n'
+              '<verify passed: 1 rows>\n')),
             (['apply', *drive, '--real'],
              {'failures': [],
               'apply': stopping(['move: a -> b'], RunStopped('exists: c')),
               'verify_problems': [], 'done_count': 1}, 1,
-             ('move: a -> b\nrun stopped: exists: c\n'
-              'verify passed: 1 rows\n')),
+             ('<move: a -> b>\n<run stopped: exists: c>\n'
+              '<verify passed: 1 rows>\n')),
             (['apply', *drive, '--real'],
              {'failures': [],
               'apply': stopping(['move: a -> b'], OSError(13, 'no', 'c')),
               'verify_problems': ['gone'], 'done_count': 1}, 1,
-             ("move: a -> b\nrun stopped: [Errno 13] no: 'c'\n"
-              'gone\nverify failed: 1 problems\n')),
+             ("<move: a -> b>\n<run stopped: [Errno 13] no: 'c'>\n"
+              '<gone>\n<verify failed: 1 problems>\n')),
             (['undo', *drive, '--real'],
              {'undo': stopping(['move back: b -> a'], RunStopped('x'))},
-             1, 'move back: b -> a\nrun stopped: x\n'),
+             1, '<move back: b -> a>\n<run stopped: x>\n'),
             (['verify', *drive], {'verify_problems': ['gone']}, 1,
-             'gone\nverify failed: 1 problems\n'),
+             '<gone>\n<verify failed: 1 problems>\n'),
             (['verify', *drive],
              {'verify_problems': [], 'done_count': 3}, 0,
-             'verify passed: 3 rows\n'),
+             '<verify passed: 3 rows>\n'),
             (['undo', *drive], {'undo': ['move back: b -> a']}, 0,
-             'move back: b -> a\ndry run: 1 steps, nothing changed\n'),
+             '<move back: b -> a>\n<dry run: 1 steps, nothing changed>\n'),
             (['delete', *drive],
              {'deletions': ['delete: x (3 bytes)'], 'delete_failures': []}, 0,
-             ('delete: x (3 bytes)\ndelete has no undo.\n'
-              'dry run: 1 files, nothing changed\n')),
+             ('<delete: x (3 bytes)>\n<delete has no undo.>\n'
+              '<dry run: 1 files, nothing changed>\n')),
             (['delete', *drive, '--real'],
              {'deletions': ['fails: gone: y'], 'delete_failures': ['gone: y']},
-             1, 'fails: gone: y\ndelete not started: 1 problems\n'),
+             1, '<fails: gone: y>\n<delete not started: 1 problems>\n'),
             (['delete', *drive, '--real'],
              {'deletions': ['delete: x (3 bytes)'], 'delete_failures': [],
               'delete': ['deleted: x']}, 0,
-             ('delete: x (3 bytes)\ndelete has no undo.\ndeleted: x\n'
-              'delete done: 1 files\n')),
+             ('<delete: x (3 bytes)>\n<delete has no undo.>\n<deleted: x>\n'
+              '<delete done: 1 files>\n')),
             (['delete', *drive, '--real'],
              {'deletions': ['delete: x (3 bytes)'], 'delete_failures': [],
               'delete': stopping(['deleted: x'], OSError(13, 'no', 'y'))}, 1,
-             ('delete: x (3 bytes)\ndelete has no undo.\ndeleted: x\n'
-              "run stopped: [Errno 13] no: 'y'\n")),
+             ('<delete: x (3 bytes)>\n<delete has no undo.>\n<deleted: x>\n'
+              "<run stopped: [Errno 13] no: 'y'>\n")),
+            (['undo', *drive, '--real'],
+             {'undo': ['move back: b -> a']}, 0,
+             '<move back: b -> a>\n<undo done: 1 steps>\n'),
+            (['apply', *drive, '--scope', 's'], {'step_count': 0}, 1,
+             '<scope selects no row: s>\n'),
         ):  # fmt: skip
             with t.subTest(' '.join(arguments[:1] + arguments[-1:])):
                 stdout.truncate(0)
@@ -227,7 +239,8 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 1)
             t.assertEqual(
-                stdout.getvalue(), 'bad row: x\ncheck failed: 1 problems\n'
+                stdout.getvalue(),
+                '<bad row: x>\n<check failed: 1 problems>\n',
             )
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             drive_run.assert_not_called()
@@ -243,7 +256,8 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 1)
             t.assertEqual(
-                stdout.getvalue(), 'bad row: x\ncheck failed: 1 problems\n'
+                stdout.getvalue(),
+                '<bad row: x>\n<check failed: 1 problems>\n',
             )
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             drive_run.assert_not_called()
@@ -257,5 +271,19 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 1)
             t.assertEqual(
-                stdout.getvalue(), "run stopped: [Errno 2] none: 'l.tsv'\n"
+                stdout.getvalue(), "<run stopped: [Errno 2] none: 'l.tsv'>\n"
             )
+
+
+class PrintTests(TestCase):
+    """Unit tests for video_library.cli._print."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test__print(t, escaped: Mock, stdout: StringIO) -> None:
+        escaped.return_value = 'escaped line'
+
+        cli._print('raw line')
+
+        t.assertEqual(stdout.getvalue(), 'escaped line\n')
+        escaped.assert_called_once_with('raw line')
