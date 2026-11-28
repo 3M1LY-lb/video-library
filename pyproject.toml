@@ -30,7 +30,7 @@ source_pkgs = ['video_library']
 omit = ['*/video_library/tests/*']
 
 [tool.coverage.report]
-fail_under = 98
+fail_under = 100
 precision = 2
 
 [tool.pixi.workspace]
