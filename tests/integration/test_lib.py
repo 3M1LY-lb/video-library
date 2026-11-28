@@ -30,6 +30,12 @@ DELETE_CATALOG = f"""
 match = '^shows/x/x\\.s01e01\\.mkv$'
 action = 'delete'
 {CATALOG}"""
+KEPT_CATALOG = f"""
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e02.mkv']
+{CATALOG}"""
 CHAIN = {
     'shows/x/x.s01e01.mkv': b'1',
     'shows/x/x.s01e02.mkv': b'22',
@@ -89,6 +95,7 @@ class WritePlanTests(TestCase):
         # first one.
         # The third sub-test writes its own drive, listing and catalog.
         # The fourth sub-test writes its own inputs.
+        # The fifth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -208,4 +215,24 @@ class WritePlanTests(TestCase):
                         'a delete row: shows/x/x.s01e01.mkv'
                     ),
                 ],
+            )
+
+        with t.subTest('a control character in an old INFO.yaml stops it'):
+            folder = t.root.parent / 'kept'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(KEPT_CATALOG)
+            old_info = inputs['texts'] / 'shows/x/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text(
+                "files:\n  x.s01e02.mkv:\n    group: 'G\x1b'\n"
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read line 3 of shows/x/INFO.yaml: '
+                '"    group: \'G\\x1b\'"',
             )

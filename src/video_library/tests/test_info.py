@@ -442,6 +442,8 @@ class ReadableTests(TestCase):
             (['files:', '  a.mkv:'], True),
             (['files:', '    group: G'], False),
             (['files:', '  a.mkv:', '    group: G'], True),
+            (['files:', '  a.mkv:', "    group: 'G\x1b'"], False),
+            (['files:', "  'a\x9b.mkv':"], False),
             (['crc32:', "  a.mkv: '0000000A'"], True),
             (['crc32:', '  a.mkv:'], False),
             (['show: x', '  a.mkv:'], False),
