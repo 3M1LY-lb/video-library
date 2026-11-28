@@ -364,6 +364,36 @@ class PlanCommandTests(TestCase):
         )
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
+    def test_check_refused_path(t) -> None:
+        run(*t.plan_arguments)
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write(
+                'delete\t/abs/a.mkv\t\t\n'
+                'move\tEmpty Folder/x.mkv\tshows/../../b.mkv\t\n'
+                'rmdir\tEmpty Folder/.\t\t\n'
+                'delete\tEmpty Folder//x.mkv\t\t\n'
+                'delete\tEmpty Folder/a\x1b[2J\u202e.mkv\t\t\n'
+            )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1)
+        for line in (
+            'path is absolute: /abs/a.mkv\n',
+            'path has a . or .. part: shows/../../b.mkv\n',
+            'path has a . or .. part: Empty Folder/.\n',
+            'path has an empty part: Empty Folder//x.mkv\n',
+            (
+                'path holds a control character: '
+                'Empty Folder/a\\x1b[2J\\u202e.mkv\n'
+            ),
+        ):
+            t.assertIn(line, ret.stdout)
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo

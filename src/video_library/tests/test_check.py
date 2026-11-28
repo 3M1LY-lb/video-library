@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, patch, sentinel
+from unittest.mock import Mock, call, patch, sentinel
 
 from video_library.check import PlanCheck, Row
 
@@ -166,6 +166,22 @@ class PlanCheckTests(TestCase):
             t.plan_check.__dict__.pop('_rows', None)
             ret = t.plan_check._rows
             t.assertEqual(ret, [Row('move', 'a b', 'c', '')])
+
+    @patch(f'{SRC}.path_problem', autospec=True)
+    def test__path_problems(t, path_problem: Mock) -> None:
+        path_problem.side_effect = {'a/../b': 'refused: a/../b'}.get
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'a/../b', ''),
+            Row('delete', 'c.mkv', '', ''),
+        ]
+
+        ret = t.plan_check._path_problems
+
+        t.assertEqual(ret, ['refused: a/../b'])
+        t.assertEqual(
+            path_problem.mock_calls,
+            [call('a.mkv'), call('a/../b'), call('c.mkv'), call('')],
+        )
 
     def test__line_problems(t) -> None:
         t.plan_check._table = 'move\ta\tb\n\nmove\ta\tb\t\nx\ty\tz\tw\tv\n'

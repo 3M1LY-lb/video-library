@@ -78,6 +78,12 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _path_problems(self) -> list[str]:
+        """Paths of the rows that are absolute, have a `.`, `..` or empty
+        part, or hold a control character."""
+        raise NotImplementedError
+
+    @property
     def _file_problems(self) -> list[str]:
         """Listed files outside `_removed` that do not appear exactly once,
         and listed files under `_removed` that a row names. A new path
