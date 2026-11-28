@@ -192,6 +192,17 @@ class PlacementTests(TestCase):
             ret = t.placement.regular_seasons
             t.assertIsNone(ret)
 
+    def test__stem(t) -> None:
+        with t.subTest('returns the name without its extension'):
+            t.placement._path = 'Show/Clip.One.mkv'
+            ret = t.placement._stem
+            t.assertEqual(ret, 'Clip.One')
+
+        with t.subTest('returns the whole name without an extension'):
+            t.placement._path = 'Show/Clip One'
+            ret = t.placement._stem
+            t.assertEqual(ret, 'Clip One')
+
 
 class ShowTests(TestCase):
     """Unit tests for video_library.placement.Show."""
