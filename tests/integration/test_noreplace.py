@@ -30,3 +30,15 @@ class RenameTests(TestCase):
             t.assertEqual(caught.exception.filename2, str(t.new))
             t.assertEqual(t.old.read_bytes(), b'other')
             t.assertEqual(t.new.read_bytes(), b'old')
+
+        with t.subTest('refuses a path that holds a NUL'):
+            free = t.old.with_name('free')
+            for old, new in (
+                (t.old, Path(f'{free}\0tail')),
+                (Path(f'{t.old}\0tail'), free),
+            ):
+                with t.assertRaises(ValueError) as caught:
+                    rename(old, new)
+                t.assertEqual(str(caught.exception), 'path holds a NUL')
+            t.assertEqual(t.old.read_bytes(), b'other')
+            t.assertFalse(free.exists())
