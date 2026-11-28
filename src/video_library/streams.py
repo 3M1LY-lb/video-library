@@ -32,7 +32,7 @@ class StreamTable:
     @cached_property
     def _rows(self) -> dict[str, 'StreamRow']:
         """The stream row of each path."""
-        header, *lines = self._text.splitlines()
+        header, *lines = self._lines
         names = header.split('\t')
         rows = (dict(zip(names, line.split('\t'))) for line in lines)
         return {row['path']: StreamRow(row) for row in rows}
@@ -41,7 +41,8 @@ class StreamTable:
     def _lines(self) -> list[str]:
         """The lines of the text, each ended by a line feed or by the end
         of the text."""
-        raise NotImplementedError
+        *lines, last = self._text.split('\n')
+        return [*lines, last] if last else lines
 
 
 class StreamRow:

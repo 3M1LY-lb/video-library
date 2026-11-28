@@ -152,6 +152,7 @@ changes no mode and no owner.
 - Each command that reads the listing stops at a listed path that is
   absolute, has a `.`, `..` or empty part, or holds a control character.
 - The stream table holds one `mediainfo` row per video, with a header line.
+  A line feed ends each line, and no other character ends a line.
 - The damage record holds the path, the size, the match kind and the
   evidence of each damaged file.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
