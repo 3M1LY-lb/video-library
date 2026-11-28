@@ -29,7 +29,7 @@ class Rule(NamedTuple):
     pad: int = 0
     language: str = ''
     tagless: bool = False
-    group: str = ''
+    group: str | None = None
     edition: str = ''
     readme: bool = False
     kept_entries: Sequence[str] = ()
