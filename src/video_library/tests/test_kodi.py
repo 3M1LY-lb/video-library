@@ -15,6 +15,7 @@ class EpisodesTests(TestCase):
             ('show.s01e05-e06.mkv', [(1, 5, 0), (1, 6, 0)]),
             ('show.s01e05.the.s02e03.show.mkv', [(1, 5, 0), (2, 3, 0)]),
             ('show.s01e05.2.fast.mkv', [(1, 5, 2)]),
+            ('show.s01e05b.mkv', [(1, 5, 2)]),
         ):
             with t.subTest(name):
                 ret = episodes(f'{SHOW}/{name}')
