@@ -24,7 +24,11 @@ class Expression(NamedTuple):
 
 
 def _compiled(*parts: str) -> re.Pattern[str]:
-    return re.compile(''.join(parts), re.IGNORECASE)
+    """Return the caseless expression of `parts`, with case folded in ASCII
+    only. Kodi compiles its episode expressions without UTF mode
+    (`xbmc/utils/RegExp.cpp`), and one read of `xbmc/Util.cpp` shows the
+    same constructor options for its title expressions."""
+    return re.compile(''.join(parts), re.IGNORECASE | re.ASCII)
 
 
 EXPRESSIONS = (
