@@ -11,8 +11,8 @@ from video_library.controls import CONTROLS, escaped
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
 NON_TEXT = re.compile(
     r'y|n|yes|no|true|false|on|off|null|~|\d{4}-\d\d-\d\d|'
-    r'[-+]?(?:0x[0-9a-f]+|0o[0-7]+|\.[0-9]+|'
-    r'[0-9][0-9_]*(?:\.[0-9_]*)?(?:e[-+]?[0-9]+)?)',
+    r'[-+]?(?:0b[01_]+|0x[0-9a-f_]+|0o[0-7]+|\.[0-9]+|'
+    r'[0-9][0-9_]*(?:\.[0-9_.]*)?(?:e[-+]?[0-9]+)?)',
     re.IGNORECASE,
 )
 EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
