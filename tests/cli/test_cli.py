@@ -247,6 +247,44 @@ class PlanCommandTests(TestCase):
                 t.assertIsNone(RAW_CONTROL.search(path.read_text()), path)
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
+    def test_refused_listing_path(t) -> None:
+        listing = t.inputs['listing'].read_text()
+        empty_plan = t.root / 'empty.tsv'
+        empty_plan.write_text('')
+        check_arguments = (
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(empty_plan),
+        )  # fmt: skip
+        for name, path, expected in (
+            ('absolute', '/abs/a.mkv',
+             'listing path is absolute: /abs/a.mkv'),
+            ('a .. part', 'Empty Folder/../../a.mkv',
+             'listing path has a . or .. part: Empty Folder/../../a.mkv'),
+            ('a . part', 'Empty Folder/./a.mkv',
+             'listing path has a . or .. part: Empty Folder/./a.mkv'),
+            ('an empty part', 'Empty Folder//a.mkv',
+             'listing path has an empty part: Empty Folder//a.mkv'),
+            ('a line separator', 'Empty Folder/a\u2028b.mkv',
+             ('listing path holds a control character: '
+              'Empty Folder/a\\u2028b.mkv')),
+            ('a control character', 'Empty Folder/a\x1b[2J\u202e.mkv',
+             ('listing path holds a control character: '
+              'Empty Folder/a\\x1b[2J\\u202e.mkv')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.inputs['listing'].write_text(f'{listing}f\t1\t{path}\n')
+
+                ret = run(*t.plan_arguments)
+                checked = run(*check_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
+                t.assertFalse(t.out.exists())
+                t.assertEqual(checked.returncode, 1)
+                t.assertIn(f'ValueError: {expected}\n', checked.stderr)
+                t.assertIsNone(RAW_CONTROL.search(checked.stderr))
+
     def test_plan_without_regular_seasons(t) -> None:
         t.inputs['catalog'].write_text(
             CATALOG.replace('regular_seasons = 1\n', '')

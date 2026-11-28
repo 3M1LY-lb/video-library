@@ -60,3 +60,22 @@ class Listing:
         of the text."""
         *lines, last = self._text.split('\n')
         return [*lines, last] if last else lines
+
+
+def path_problem(path: str) -> str:
+    """Return why the tool refuses a relative path, or ''.
+
+    Parameters
+    ----------
+    path
+        A path relative to the listed folder. The empty path names that
+        folder.
+
+    Returns
+    -------
+    str
+        The problem of a path that is absolute, has a `.`, `..` or empty
+        part, or holds a control character, with the path in its escape
+        form, or ''.
+    """
+    raise NotImplementedError
