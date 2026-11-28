@@ -473,6 +473,10 @@ class ScalarTests(TestCase):
             ("it's: odd", "'it''s: odd'"),
             ('#hash', "'#hash'"),
             ('HEVC\x00\x7f\x9b', "'HEVC\\x00\\x7f\\x9b'"),
+            ('0b101', "'0b101'"),
+            ('0x1_F', "'0x1_F'"),
+            ('1.2.3', "'1.2.3'"),
+            ('1..2', "'1..2'"),
         ):
             with t.subTest(value):
                 escaped.reset_mock()
