@@ -5,7 +5,8 @@ at tag 21.3-Omega. The episode walk follows
 `CVideoInfoScanner::EnumerateEpisodeItem`, and the title walk follows
 `CUtil::CleanString`. The replay leaves out the air-date check, the Roman
 numeral checks and most of the extension list, which planned names do not
-reach.
+reach. It also leaves out the match with an empty episode group, which no
+expression here makes.
 """
 
 import re
@@ -126,8 +127,6 @@ def episodes(path: str) -> tuple[str, list[Episode]]:
         if expression.by_date or expression.by_title:
             return expression.label, []
         first = _season_episode(match, expression.default_season)
-        if first is None:
-            continue
         rest = _following(match, expression, first)
         return expression.label, [first, *rest]
     return '', []
@@ -149,8 +148,7 @@ def _following(
             return found[1:]
         if repeat and (repeat_at <= multipart_at or multipart_at == -1):
             episode = _season_episode(repeat, expression.default_season)
-            if episode:
-                found.append(episode)
+            found.append(episode)
             remainder = repeat.group(3) or ''
             offset = 0
         elif multipart:
@@ -161,25 +159,16 @@ def _following(
             offset += multipart_at + len(multipart[0])
 
 
-def _season_episode(
-    match: re.Match[str], default_season: int
-) -> Episode | None:
+def _season_episode(match: re.Match[str], default_season: int) -> Episode:
     """Return the season, episode and sub-episode of one match."""
     season_text = match.group(1) or ''
     episode_text = match.group(2) or ''
-    if not season_text and not episode_text:
-        return None
     rest = ''
     if not season_text:
         season = default_season
         episode = _roman(episode_text)
         if episode == -1:
             episode, rest = _leading_number(episode_text)
-    elif not episode_text:
-        season = default_season
-        episode = _roman(season_text)
-        if episode == -1:
-            episode, _ = _leading_number(season_text)
     else:
         season = int(season_text)
         episode, rest = _leading_number(episode_text)
