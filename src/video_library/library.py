@@ -19,6 +19,7 @@ from video_library.streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
+SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
 ACTIONS = {'delete': 'delete', 'remove': 'remove', 'readme': 'remove'}
 ATTRIBUTES = (
     'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
@@ -642,11 +643,15 @@ class Library:
             No video matches the subtitle.
         """
         parts = path.split('/')
-        folders = [part.lower() for part in parts[:-1]]
+        subtitle_indexes = [
+            index
+            for index, part in enumerate(parts[:-1])
+                if part.lower() in SUBTITLE_FOLDERS
+        ]  # fmt: skip
         stem = parts[-1].rsplit('.', 1)[0]
         key = ''
-        if 'subs' in folders:
-            index = len(folders) - 1 - folders[::-1].index('subs')
+        if subtitle_indexes:
+            index = subtitle_indexes[-1]
             base = '/'.join(parts[:index])
             key = parts[index + 1] if index + 2 < len(parts) else ''
         else:
@@ -656,7 +661,7 @@ class Library:
             for video in self._videos
                 if video.rpartition('/')[0] == base
         ]  # fmt: skip
-        found = _matching_video(videos, stem, key, 'subs' in folders)
+        found = _matching_video(videos, stem, key, bool(subtitle_indexes))
         if not found:
             raise ValueError(f'subtitle without a video: {path}')
         return found
