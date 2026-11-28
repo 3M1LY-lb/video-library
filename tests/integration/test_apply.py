@@ -1170,6 +1170,20 @@ class DriveRunTests(TestCase):
         journal = t.paths['journal'].read_text()
         t.assertTrue(journal.endswith(entry_line('done', row)))
 
+    def test_delete_refilled(t) -> None:
+        # A file of the listed size takes the path of a done delete, as a
+        # later move of the plan can.
+        list(t.make(ROWS).delete())
+        refill = t.root / 'Bad/bad.mkv'
+        refill.write_bytes(b'new')
+
+        deletions = t.make(ROWS).deletions
+        ret = list(t.make(ROWS).delete())
+
+        t.assertEqual(deletions, ['done before: Bad/bad.mkv'])
+        t.assertEqual(ret, [])
+        t.assertEqual(refill.read_bytes(), b'new')
+
     def test_verify_problems(t) -> None:
         list(t.drive_run.apply(real=True))
 
