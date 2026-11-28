@@ -39,6 +39,8 @@ class PlacementTests(TestCase):
             ('Film/Film.mkv', {'movie': 'film.2001'}, 'movie'),
             ('Show/Show.S01E01.mkv', {'show': 'x'}, 'episode'),
             ('Show/Show.S01E01.m4v', {'show': 'x'}, 'episode'),
+            ('Show/Show.S01E01.wmv', {'show': 'x'}, 'episode'),
+            ('Film/Film.flv', {'movie': 'film.2001'}, 'movie'),
             ('Show/Show.S01E01.mkv', None, 'unplanned'),
             ('Film/cover.jpg', {'movie': 'film.2001'}, 'unplanned'),
         ):

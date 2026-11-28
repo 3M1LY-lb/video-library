@@ -262,6 +262,40 @@ class PlanCommandTests(TestCase):
             (movie / 'INFO.yaml').read_text(),
         )
 
+    def test_plan_video_types(t) -> None:
+        listing = t.inputs['listing'].read_text()
+        streams = t.inputs['streams'].read_text()
+        for extension in ('wmv', 'flv'):
+            with t.subTest(extension):
+                old = f'{SHOW}/Show.One.S01E03.1080p.WEB-DL-GRP.{extension}'
+                new = f'shows/show.one/show.one.s01e03.{extension}'
+                container = f'{extension}-container'
+                video = f'{extension}-video'
+                audio = f'{extension}-audio'
+                t.inputs['listing'].write_text(f'{listing}f\t10\t{old}\n')
+                t.inputs['streams'].write_text(
+                    f'{streams}\n{old}\t10\t{container}\t60\t\t{video}\t\t'
+                    f'1920\t1080\t8\t\t\ten:{audio}:2:\t\t'
+                )
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertIn(
+                    f'move\t{old}\t{new}\t\n',
+                    (t.out / 'plan.tsv').read_text(),
+                )
+                t.assertIn(
+                    f'  show.one.s01e03.{extension}:\n'
+                    '    resolution: 1080p\n'
+                    '    source: WEB-DL\n'
+                    f'    video: {video}\n'
+                    f'    audio: {audio} 2.0\n'
+                    '    languages: en\n'
+                    '    group: GRP\n',
+                    (t.out / 'preview/shows/show.one/INFO.yaml').read_text(),
+                )
+
     def test_refused_listing_path(t) -> None:
         listing = t.inputs['listing'].read_text()
         empty_plan = t.root / 'empty.tsv'

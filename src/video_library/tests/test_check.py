@@ -85,6 +85,16 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.extra.wmv', '')},
+                ['not an episode name: shows/show.one/show.one.extra.wmv'],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.extra.flv', '')},
+                ['not an episode name: shows/show.one/show.one.extra.flv'],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
                         'shows/show.one/show.one.s01e01.part.2.mkv', '')},
                 [('stem show.one.s01e01 is a prefix of '
                   'show.one.s01e01.part.2 in shows/show.one')],
@@ -95,6 +105,20 @@ class PlanCheckTests(TestCase):
                         '')},
                 [('stem show.one.s01e10.a.title is a prefix of '
                   'show.one.s01e10.a.title.cut in shows/show.one')],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e01.windows.media.wmv',
+                        '')},
+                [('stem show.one.s01e01 is a prefix of '
+                  'show.one.s01e01.windows.media in shows/show.one')],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e01.flash.video.flv',
+                        '')},
+                [('stem show.one.s01e01 is a prefix of '
+                  'show.one.s01e01.flash.video in shows/show.one')],
             ),
             (
                 {2: Row('move', 'S/Show.S01E10.mkv',
