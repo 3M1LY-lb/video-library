@@ -27,6 +27,9 @@ LANGUAGES = {
     'fr': 'fr', 'fre': 'fr', 'french': 'fr',
     'de': 'de', 'ger': 'de', 'german': 'de',
 }  # fmt: skip
+LANGUAGE_NAME = re.compile(
+    rf'({"|".join(LANGUAGES)})([- ]sdh)?', re.IGNORECASE
+)
 FACT_NAMES = ('source', 'edition', 'group')
 
 
@@ -91,7 +94,7 @@ class Placement:
     @property
     def language(self) -> str:
         """The language code of a subtitle, or an empty text."""
-        found = SUBTITLE_LANGUAGE.search(self._stem)
+        found = SUBTITLE_LANGUAGE.search(self._stem) or self._language_name
         word = found.group(1).lower() if found else ''
         if word in LANGUAGES:
             return LANGUAGES[word]
@@ -138,6 +141,11 @@ class Placement:
         if not self.extension:
             return self._file_name
         return self._file_name[: -len(self.extension) - 1]
+
+    @property
+    def _language_name(self) -> re.Match[str] | None:
+        """The match of the stem as a language name alone, or None."""
+        return LANGUAGE_NAME.fullmatch(self._stem)
 
     @property
     def _name(self) -> ReleaseName:

@@ -13,7 +13,7 @@ from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
-from video_library.placement import ARTWORK, Placement, Show
+from video_library.placement import ARTWORK, LANGUAGE_NAME, Placement, Show
 from video_library.release_name import ReleaseName
 from video_library.streams import StreamTable
 
@@ -776,7 +776,7 @@ def _matching_video(
         return stems[key]
     if key:
         return _same_episode(stems, ReleaseName(key))
-    if in_subs and len(videos) == 1:
+    if len(videos) == 1 and (in_subs or LANGUAGE_NAME.fullmatch(stem)):
         return videos[0]
     prefixes = [
         name
