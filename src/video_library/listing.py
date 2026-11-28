@@ -47,7 +47,7 @@ class Listing:
             A line holds a kind other than `f` or `d`.
         """
         rows = []
-        for line in self._text.splitlines():
+        for line in self._lines:
             kind, size, path = line.split('\t', 2)
             if kind not in ('f', 'd'):
                 raise ValueError(f'bad listing line: {kind!r}')
@@ -58,4 +58,5 @@ class Listing:
     def _lines(self) -> list[str]:
         """The lines of the text, each ended by a line feed or by the end
         of the text."""
-        raise NotImplementedError
+        *lines, last = self._text.split('\n')
+        return [*lines, last] if last else lines

@@ -139,7 +139,8 @@ changes no mode and no owner.
 ## Inputs
 
 - The listing holds one line per file or folder: the kind (`f` or `d`), the
-  size in bytes, and the path relative to the listed folder. A listed file
+  size in bytes, and the path relative to the listed folder. A line feed
+  ends each line, and no other character ends a line. A listed file
   or folder under `_removed/` gets no row and stays. `check` refuses a row
   whose old path is a listed file under `_removed/`, or whose new path
   equals one with case ignored. A file that moves to `_removed/` takes a
