@@ -110,6 +110,12 @@ class PlanCheckTests(TestCase):
                   'movies/film.dc.cut.2001/film.dc.cut.2001.mkv')],
             ),
             (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.title/film.title.mkv', '')},
+                [('movie folder without a year: '
+                  'movies/film.title/film.title.mkv')],
+            ),
+            (
                 {10: Row('rmdir', 'F', '', ''),
                  12: Row('rmdir', 'F/.actors', '', '')},
                 ['folder F is removed before a row inside it'],
@@ -122,6 +128,10 @@ class PlanCheckTests(TestCase):
             (
                 {7: Row('delete', 'D/bad.mkv', 'x/bad.mkv', '')},
                 ['bad row: delete D/bad.mkv x/bad.mkv'],
+            ),
+            (
+                {8: Row('copy', '', 'shows/show.one/INFO.yaml', '')},
+                ['bad row: copy shows/show.one/INFO.yaml'],
             ),
             (
                 {2: Row('move', 'S/Show.S01E10.mkv',
