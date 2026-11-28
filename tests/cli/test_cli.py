@@ -247,6 +247,21 @@ class PlanCommandTests(TestCase):
                 t.assertIsNone(RAW_CONTROL.search(path.read_text()), path)
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
+    def test_plan_stream_separator(t) -> None:
+        streams = t.inputs['streams']
+        streams.write_text(
+            streams.read_text().replace('\tHEVC\t', '\tHE\u2028VC\t')
+        )
+        movie = t.out / 'preview/movies/film.title.2001'
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertIn(
+            "    video: 'HE\\u2028VC 10-bit'\n",
+            (movie / 'INFO.yaml').read_text(),
+        )
+
     def test_refused_listing_path(t) -> None:
         listing = t.inputs['listing'].read_text()
         empty_plan = t.root / 'empty.tsv'

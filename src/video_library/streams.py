@@ -37,6 +37,12 @@ class StreamTable:
         rows = (dict(zip(names, line.split('\t'))) for line in lines)
         return {row['path']: StreamRow(row) for row in rows}
 
+    @property
+    def _lines(self) -> list[str]:
+        """The lines of the text, each ended by a line feed or by the end
+        of the text."""
+        raise NotImplementedError
+
 
 class StreamRow:
     """The streams of one video file."""

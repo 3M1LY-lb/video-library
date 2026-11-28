@@ -136,6 +136,17 @@ class StreamTableTests(TestCase):
             ret = t.stream_table.row('folder/other.mkv')
             t.assertIsNone(ret)
 
+    def test__lines(t) -> None:
+        with t.subTest('splits the text at each line feed only'):
+            t.stream_table._text = 'a\x85b\x0bc\x1cd\u2028e\u2029f\r\ng\n'
+            ret = t.stream_table._lines
+            t.assertEqual(ret, ['a\x85b\x0bc\x1cd\u2028e\u2029f\r', 'g'])
+
+        with t.subTest('reads a last line without a line feed'):
+            t.stream_table._text = 'a\nb'
+            ret = t.stream_table._lines
+            t.assertEqual(ret, ['a', 'b'])
+
 
 class StreamRowDisagreementsTests(TestCase):
     """Unit tests for video_library.streams.StreamRow.disagreements."""
