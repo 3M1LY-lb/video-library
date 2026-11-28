@@ -13,11 +13,12 @@ from video_library.library import (
     removed_files,
 )
 from video_library.listing import Listing, path_problem
+from video_library.placement import VIDEOS
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
-VIDEO_EXTENSIONS = ('.mkv', '.mp4', '.m4v', '.avi')
+VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
 
 
