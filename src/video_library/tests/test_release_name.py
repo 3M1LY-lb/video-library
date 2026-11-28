@@ -48,6 +48,8 @@ class ReleaseNameTests(TestCase):
             ('Show Name_ Sub_S01E05__A&B_- Show Name_ Sub.mp4', 'a.b'),
             ('Show Name S01E03- Two Words [ABCDEF12].mkv', 'two.words'),
             ('Show Name S01E04 Other Words.m4v', 'other.words'),
+            ('Show Name S01E05 Other Words.wmv', 'other.words'),
+            ('Show Name S01E06 Other Words.flv', 'other.words'),
             ('Show 2020 S01E02 Mr Name 2160p DSNP WEB-DL DDP5 1 H 265-G.mkv',
              'mr.name'),
             ('[Grp] Show - 06 - Don\'t Stop [ABCDEF12].mkv', 'dont.stop'),
