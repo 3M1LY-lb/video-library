@@ -105,7 +105,7 @@ CLEANUP = (
 VIDEO_EXTENSIONS = frozenset((
     '.mkv', '.mp4', '.m4v', '.avi', '.ts', '.rm', '.opus', '.mac', '.cue',
     '.sub', '.text', '.rt', '.iso', '.img', '.bin', '.dat', '.url', '.rec',
-    '.mod',
+    '.mod', '.wmv', '.flv',
 ))  # fmt: skip
 
 
