@@ -25,6 +25,11 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+DELETE_CATALOG = f"""
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.mkv$'
+action = 'delete'
+{CATALOG}"""
 CHAIN = {
     'shows/x/x.s01e01.mkv': b'1',
     'shows/x/x.s01e02.mkv': b'22',
@@ -83,6 +88,7 @@ class WritePlanTests(TestCase):
         # The second sub-test extends the listing and the drive of the
         # first one.
         # The third sub-test writes its own drive, listing and catalog.
+        # The fourth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -176,3 +182,30 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
             t.assertEqual(failures, [])
+
+        with t.subTest('a delete of a replaced file fails the check'):
+            folder = t.root.parent / 'delete'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(DELETE_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertEqual(
+                rows[:2],
+                [
+                    'delete\tshows/x/x.s01e01.mkv\t\t',
+                    f'move\t{NEW}\tshows/x/x.s01e01.mkv\t',
+                ],
+            )
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        'new path shows/x/x.s01e01.mkv meets the old path of '
+                        'a delete row: shows/x/x.s01e01.mkv'
+                    ),
+                ],
+            )

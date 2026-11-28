@@ -155,6 +155,12 @@ class PlanCheck:
         return problems
 
     @property
+    def _delete_problems(self) -> list[str]:
+        """New paths that meet the old path of an earlier delete row, with
+        case ignored. `_case_problems` reports a later row."""
+        raise NotImplementedError
+
+    @property
     def _name_problems(self) -> list[str]:
         """New library paths that break the name rules."""
         return [

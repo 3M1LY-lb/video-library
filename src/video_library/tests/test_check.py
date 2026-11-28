@@ -221,6 +221,30 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+    def test__delete_problems(t) -> None:
+        delete = Row('delete', 'shows/x/A.mkv', '', '')
+        move = Row('move', 'New/a.mkv', 'shows/x/a.mkv', '')
+
+        with t.subTest('refuses a new path of an earlier delete row'):
+            t.plan_check._rows = [delete, move]
+
+            ret = t.plan_check._delete_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'new path shows/x/a.mkv meets the old path of a '
+                        'delete row: shows/x/A.mkv'
+                    ),
+                ],
+            )
+
+        with t.subTest('leaves a later delete row to the case check'):
+            t.plan_check._rows = [move, delete]
+            ret = t.plan_check._delete_problems
+            t.assertEqual(ret, [])
+
     @patch(f'{SRC}.removed_files', autospec=True)
     def test__removed_files(t, removed_files: Mock) -> None:
         t.listing.files = sentinel.files
