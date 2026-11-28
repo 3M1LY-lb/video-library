@@ -282,9 +282,15 @@ class DriveRun:
         return failures[0] if failures else ''
 
     def _deleted(self, row: Row) -> bool:
-        """Return whether the journal and the drive show a row deleted."""
+        """Return whether the journal shows a row deleted: done, or started
+        while its path is empty.
+
+        A file that takes the path of a done delete is not the deleted file.
+        """
         state = self._states.get(row)
-        return state in ('start', 'done') and not self._path(row.old).exists()
+        if state == 'done':
+            return True
+        return state == 'start' and not self._path(row.old).exists()
 
     @property
     def _journal_failures(self) -> list[str]:
