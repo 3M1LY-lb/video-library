@@ -18,12 +18,16 @@ def rename(old: Path, new: Path) -> None:
 
     Raises
     ------
+    ValueError
+        `old` or `new` holds a NUL, where the call would end the path.
     FileExistsError
         `new` exists.
     OSError
         The rename fails for another reason, such as a filesystem that
         does not support the flag.
     """
+    if any('\0' in str(path) for path in (old, new)):
+        raise ValueError('path holds a NUL')
     renameat2 = getattr(CDLL(None, use_errno=True), 'renameat2', None)
     if renameat2 is None:
         number = errno.ENOSYS
