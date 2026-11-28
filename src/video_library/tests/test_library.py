@@ -684,6 +684,18 @@ class LibraryTests(TestCase):
                 'kept entries without a new file: shows/y/INFO.yaml',
             )
 
+        with t.subTest('leaves out a video outside the Kodi libraries'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {'o.mp4': placement('other')}
+            t.library._rules = {'o.mp4': rule(other='other/pack')}
+            t.library._targets = {'o.mp4': 'other/pack/o.mp4'}
+            t.library._attributes = {'o.mp4': sentinel.o}
+            t.library._kept_entries = {}
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {})
+
     def test__kept_entries(t) -> None:
         entries = {
             's02e01-s02e02': sentinel.kept, 's01e01-s01e02': sentinel.old,
@@ -837,16 +849,19 @@ class LibraryTests(TestCase):
             'S1/Read Me.txt': placement('readme'),
             'S2/Read Me.txt': placement('readme'),
             'F/info.md': placement('readme'),
+            'P/notes.txt': placement('readme'),
         }
         t.library._rules = {
             'S1/Read Me.txt': rule(show='x', readme=True),
             'S2/Read Me.txt': rule(show='x', readme=True),
             'F/info.md': rule(movie='m.2001', readme=True),
+            'P/notes.txt': rule(other='other/pack', readme=True),
         }
         t.read_text.side_effect = {
             'S1/Read Me.txt': '﻿Line one  \r\nLine two\r\n\r\n',
             'S2/Read Me.txt': 'Other\r\n',
             'F/info.md': 'Plain text',
+            'P/notes.txt': 'Pack notes',
         }.get
 
         ret = t.library._readmes
@@ -855,6 +870,7 @@ class LibraryTests(TestCase):
             ret,
             {
                 'movies/m.2001/README.md': 'Plain text\n',
+                'other/pack/README.md': 'Pack notes\n',
                 'shows/x/README.md': (
                     '# S1\n\nLine one\nLine two\n\n# S2\n\nOther\n'
                 ),
