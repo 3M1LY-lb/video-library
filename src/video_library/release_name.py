@@ -52,7 +52,10 @@ EDITION_NAMES = {'imax': 'IMAX'}
 LEADING_GROUP = re.compile(r'^\[([^\]]+)\]')
 BRACKET_TEXT = re.compile(r'\[([^\]]*)\]')
 TRAILING_GROUP = re.compile(r'-([a-z0-9]+(?:\.[a-z0-9]+)*)$', re.IGNORECASE)
-NOT_GROUP = re.compile(rf'(?:{TAG_WORDS}|dl|rip|hd|ma|\d+)', re.IGNORECASE)
+NOT_GROUP = re.compile(
+    rf'{EDGE}(?:{TAG_WORDS}|dl|rip|hd|ma|e?ac3)(?![a-z])', re.IGNORECASE
+)
+NUMBERS = re.compile(r'[0-9.]*')
 LINE_END = re.compile(r'[ ._-]+$')
 LETTER = re.compile(r'[a-z]', re.IGNORECASE)
 RESOLUTION = re.compile(r'(?<![0-9])(\d{3,4})[pi](?![a-z])', re.IGNORECASE)
@@ -168,7 +171,7 @@ class ReleaseName:
             return bracketed[-1]
         core = LINE_END.sub('', BRACKETS.sub('', self._bare))
         trailing = TRAILING_GROUP.search(core)
-        if not trailing or NOT_GROUP.fullmatch(trailing.group(1)):
+        if not trailing or _tags_only(trailing.group(1)):
             return ''
         tagged = TAG.search(core[: trailing.start()])
         return trailing.group(1) if tagged else ''
@@ -237,6 +240,12 @@ def _group_like(text: str) -> bool:
         or CRC32.fullmatch(f'[{text}]')
         or TITLE_END.search(text)
     )
+
+
+def _tags_only(text: str) -> bool:
+    """Return whether the text holds only stream tags and numbers."""
+    rest = NOT_GROUP.sub('', text)
+    return bool(NUMBERS.fullmatch(rest))
 
 
 def _resolution(text: str) -> str:
