@@ -40,6 +40,8 @@ that file. It does not refuse `sample` in a path that starts with
 with case ignored. A file that another row replaces moves out to
 `_removed/` with a `remove` row, because `apply` does not take the delete
 rows.
+`check` refuses an old or new path that is absolute, has a `.`, `..` or
+empty part, or holds a control character.
 
 ## Apply an approved plan
 

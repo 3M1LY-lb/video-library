@@ -12,7 +12,7 @@ from video_library.library import (
     in_removed,
     removed_files,
 )
-from video_library.listing import Listing
+from video_library.listing import Listing, path_problem
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
@@ -34,6 +34,7 @@ class PlanCheck:
         return [
             *self._line_problems,
             *self._row_problems,
+            *self._path_problems,
             *self._file_problems,
             *self._shared_problems,
             *self._case_problems,
@@ -81,7 +82,12 @@ class PlanCheck:
     def _path_problems(self) -> list[str]:
         """Paths of the rows that are absolute, have a `.`, `..` or empty
         part, or hold a control character."""
-        raise NotImplementedError
+        return [
+            problem
+            for row in self._rows
+            for path in (row.old, row.new)
+                if (problem := path_problem(path))
+        ]  # fmt: skip
 
     @property
     def _file_problems(self) -> list[str]:
