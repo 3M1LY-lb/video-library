@@ -29,7 +29,9 @@ python3 -I bin/video-library check \
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. `check` exits with 1 and prints one line per broken invariant, or
-exits with 0.
+exits with 0. Each command prints a control character (C0, DEL, C1, a
+bidi control, or a line or paragraph separator) of a path or a journal
+line in its escape form, such as `\x1b` for ESC.
 `check` splits each new path at its dots and slashes, and refuses the
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with

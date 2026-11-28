@@ -7,6 +7,7 @@ from pathlib import Path
 from re import error as PatternError
 
 from video_library.apply import DriveRun, RunStopped
+from video_library.controls import escaped
 from video_library.journal import JournalError
 from video_library.lib import check_plan, drive_run, write_plan
 
@@ -93,27 +94,33 @@ def _plan(arguments: Namespace) -> int:
             **inputs, verified_on=arguments.verified_on, out=arguments.out
         )
     except PLAN_STOPS as stop:
-        print(f'plan stopped: {stop}')
+        _print(f'plan stopped: {stop}')
         return 1
     counts = Counter(row.action for row in library.rows)
-    print(f'plan written to {arguments.out}')
-    print(f'rows: {len(library.rows)}')
+    _print(f'plan written to {arguments.out}')
+    _print(f'rows: {len(library.rows)}')
     for action, count in counts.items():
-        print(f'{action}: {count}')
-    print(f'rulings: {len(library.rulings)}')
+        _print(f'{action}: {count}')
+    _print(f'rulings: {len(library.rulings)}')
     return 0
+
+
+def _print(line: str) -> None:
+    """Print one line as it comes, with each control character in its
+    escape form."""
+    print(escaped(line), flush=True)
 
 
 def _check(arguments: Namespace) -> int:
     """Check the plan table and print each problem."""
     problems = check_plan(arguments.listing, arguments.plan)
     for problem in problems:
-        print(problem)
+        _print(problem)
     if problems:
-        print(f'check failed: {len(problems)} problems')
+        _print(f'check failed: {len(problems)} problems')
         return 1
     rows = arguments.plan.read_text(encoding='utf-8').splitlines()
-    print(f'check passed: {len(rows)} rows')
+    _print(f'check passed: {len(rows)} rows')
     return 0
 
 
@@ -122,7 +129,7 @@ def _drive(arguments: Namespace) -> int:
     try:
         return _drive_command(arguments)
     except STOPS as stop:
-        print(f'run stopped: {stop}')
+        _print(f'run stopped: {stop}')
         return 1
 
 
@@ -138,7 +145,7 @@ def _drive_command(arguments: Namespace) -> int:
     run = drive_run(*inputs, scope=scope)
     real = getattr(arguments, 'real', False)
     if scope and not run.step_count:
-        print(f'scope selects no row: {scope}')
+        _print(f'scope selects no row: {scope}')
         return 1
     if command == 'preflight':
         return _report(run.failures, 'preflight', f'{run.step_count}')
@@ -150,9 +157,9 @@ def _drive_command(arguments: Namespace) -> int:
         return _apply(run)
     count = _print_steps(getattr(run, command)(real=real))
     if not real:
-        print(f'dry run: {count} steps, nothing changed')
+        _print(f'dry run: {count} steps, nothing changed')
         return 0
-    print(f'{command} done: {count} steps')
+    _print(f'{command} done: {count} steps')
     return 0
 
 
@@ -161,16 +168,16 @@ def _apply(run: DriveRun) -> int:
     failures = run.failures
     if failures:
         for failure in failures:
-            print(failure)
-        print(f'run not started: {len(failures)} problems')
+            _print(failure)
+        _print(f'run not started: {len(failures)} problems')
         return 1
     try:
         count = _print_steps(run.apply(real=True))
     except STOPS as stop:
-        print(f'run stopped: {stop}')
+        _print(f'run stopped: {stop}')
         _verify(run)
         return 1
-    print(f'run done: {count} steps')
+    _print(f'run done: {count} steps')
     return _verify(run)
 
 
@@ -178,17 +185,17 @@ def _delete(run: DriveRun, real: bool) -> int:
     """List the delete rows, and delete their files in a real run."""
     deletions = run.deletions
     for line in deletions:
-        print(line)
+        _print(line)
     failures = run.delete_failures
     if failures:
-        print(f'delete not started: {len(failures)} problems')
+        _print(f'delete not started: {len(failures)} problems')
         return 1
-    print('delete has no undo.')
+    _print('delete has no undo.')
     if not real:
-        print(f'dry run: {len(deletions)} files, nothing changed')
+        _print(f'dry run: {len(deletions)} files, nothing changed')
         return 0
     count = _print_steps(run.delete())
-    print(f'delete done: {count} files')
+    _print(f'delete done: {count} files')
     return 0
 
 
@@ -196,7 +203,7 @@ def _print_steps(lines: Iterator[str]) -> int:
     """Print each line of a run as it comes, and return their count."""
     count = 0
     for count, line in enumerate(lines, start=1):
-        print(line, flush=True)
+        _print(line)
     return count
 
 
@@ -204,20 +211,20 @@ def _verify(run: DriveRun) -> int:
     """Print each verify problem, or the count of the verified rows."""
     problems = run.verify_problems
     for problem in problems:
-        print(problem)
+        _print(problem)
     if problems:
-        print(f'verify failed: {len(problems)} problems')
+        _print(f'verify failed: {len(problems)} problems')
         return 1
-    print(f'verify passed: {run.done_count} rows')
+    _print(f'verify passed: {run.done_count} rows')
     return 0
 
 
 def _report(problems: list[str], name: str, count: str) -> int:
     """Print each problem and the summary of one check."""
     for problem in problems:
-        print(problem)
+        _print(problem)
     if problems:
-        print(f'{name} failed: {len(problems)} problems')
+        _print(f'{name} failed: {len(problems)} problems')
         return 1
-    print(f'{name} passed' + (f': {count} steps' if count else ''))
+    _print(f'{name} passed' + (f': {count} steps' if count else ''))
     return 0
