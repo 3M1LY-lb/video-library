@@ -681,6 +681,20 @@ class DriveRunTests(TestCase):
         t.assertEqual(planted.read_bytes(), b'planted')
         t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
 
+    def test_undo_old_path_exists(t) -> None:
+        # A hand move puts the file back. The new path is then empty, and
+        # the rename of the undo fails on it before it meets the old path.
+        rows = ROWS[:1]
+        list(t.make(rows).apply(real=True))
+        old = t.root / 'Old/a.mkv'
+        (t.root / 'shows/x/x.s01e01.mkv').rename(old)
+
+        with t.assertRaises(RunStopped) as caught:
+            list(t.make(rows).undo(real=True))
+
+        t.assertEqual(str(caught.exception), 'old path exists: Old/a.mkv')
+        t.assertEqual(old.read_bytes(), b'aaaa')
+
     def test_undo_old_path_appears(t) -> None:
         list(t.drive_run.apply(real=True))
         planted = t.root / 'Old/a.mkv'
@@ -1183,6 +1197,18 @@ class DriveRunTests(TestCase):
         t.assertEqual(deletions, ['done before: Bad/bad.mkv'])
         t.assertEqual(ret, [])
         t.assertEqual(refill.read_bytes(), b'new')
+
+    def test_delete_changed_file(t) -> None:
+        # The file grows after the check of all rows, between two deletes.
+        deletes = t.make([*ROWS, Row('delete', 'Full/k', '', '')]).delete()
+        next(deletes)
+        (t.root / 'Full/k').write_bytes(b'grown')
+
+        with t.assertRaises(RunStopped) as caught:
+            next(deletes)
+
+        t.assertEqual(str(caught.exception), 'size 5, listing says 0: Full/k')
+        t.assertEqual((t.root / 'Full/k').read_bytes(), b'grown')
 
     def test_verify_problems(t) -> None:
         list(t.drive_run.apply(real=True))
