@@ -63,6 +63,8 @@ class CleanTitleTests(TestCase):
             ('film.title.2001.mkv', ('film title', '2001')),
             ('film.title.mkv', ('film title', '')),
             ('film.title.m4v', ('film title', '')),
+            ('film.title.wmv', ('film title', '')),
+            ('film.title.flv', ('film title', '')),
             ('Name With Spaces 1999', ('Name With Spaces', '1999')),
         ):
             with t.subTest(name):
