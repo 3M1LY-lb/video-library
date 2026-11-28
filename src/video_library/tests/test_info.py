@@ -1,8 +1,14 @@
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 from video_library import info
 from video_library.info import InfoFile, InfoItem, InfoText, scalar
 
+SRC = 'video_library.info'
+# The double of escaped returns this text for the one value of
+# test_scalar that holds control characters, and each other value as
+# it is.
+ESCAPED = {'HEVC\x00\x7f\x9b': 'HEVC\\x00\\x7f\\x9b'}
 PLAIN = {'resolution': '1080p', 'group': 'GRP'}
 OTHER = {'resolution': '720p', 'group': 'GRP'}
 OLD_FILE = (
@@ -449,7 +455,12 @@ class ReadableTests(TestCase):
 class ScalarTests(TestCase):
     """Unit tests for video_library.info.scalar."""
 
-    def test_scalar(t) -> None:
+    @patch(
+        f'{SRC}.escaped',
+        autospec=True,
+        side_effect=lambda value: ESCAPED.get(value, value),
+    )
+    def test_scalar(t, escaped: Mock) -> None:
         for value, expected in (
             ('1080p', '1080p'),
             ('Dolby Vision, HDR10', 'Dolby Vision, HDR10'),
@@ -459,7 +470,10 @@ class ScalarTests(TestCase):
             ('yes', "'yes'"),
             ("it's: odd", "'it''s: odd'"),
             ('#hash', "'#hash'"),
+            ('HEVC\x00\x7f\x9b', "'HEVC\\x00\\x7f\\x9b'"),
         ):
             with t.subTest(value):
+                escaped.reset_mock()
                 ret = scalar(value)
                 t.assertEqual(ret, expected)
+                escaped.assert_called_once_with(value)

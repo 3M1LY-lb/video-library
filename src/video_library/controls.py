@@ -1,0 +1,31 @@
+"""Control characters in drive content, and their escape form.
+
+The set holds C0, DEL, C1, the bidi controls, and the line and paragraph
+separators. A terminal or a text viewer acts on these characters: they
+move the cursor, change the state of the terminal, reorder the text on
+screen, or start a new line.
+"""
+
+import re
+
+CONTROLS = re.compile(
+    r'[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029'
+    r'\u202a-\u202e\u2066-\u2069]'
+)
+
+
+def escaped(text: str) -> str:
+    """Return `text` with each control character in its escape form.
+
+    Parameters
+    ----------
+    text
+        Text from drive content, such as release notes or a stream value.
+
+    Returns
+    -------
+    str
+        The text with each character of `CONTROLS` replaced by its escape
+        in a Python string literal, such as `\\x1b` or `\\u202e`.
+    """
+    raise NotImplementedError

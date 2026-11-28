@@ -969,3 +969,14 @@ class MatchingVideoTests(TestCase):
         with t.subTest('takes the only video of a Subs folder'):
             ret = library._matching_video(['F/Film.mkv'], '2_Eng', '', True)
             t.assertEqual(ret, 'F/Film.mkv')
+
+
+class CleanTextTests(TestCase):
+    """Unit tests for video_library.library._clean_text."""
+
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda line: f'<{line}>'
+    )
+    def test__clean_text(t, escaped: Mock) -> None:
+        ret = library._clean_text('a\x1b\tb \t\r\nc\x00\u2028e\rd\n')
+        t.assertEqual(ret, '<a\x1b\tb>\n<c\x00\u2028e>\n<d>\n')

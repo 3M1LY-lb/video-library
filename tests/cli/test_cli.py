@@ -1,3 +1,4 @@
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -59,6 +60,12 @@ case = 'The notes file may hold release notes.'
 options = ['a: make it the README.md.', 'b: remove it.']
 recommendation = 'a'
 """
+# C0 without TAB and LF, DEL, C1, the bidi controls, and the line and
+# paragraph separators. TAB separates the fields of plan.tsv.
+RAW_CONTROL = re.compile(
+    r'[\x00-\x08\x0b-\x1f\x7f-\x9f'
+    r'\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]'
+)
 
 
 def write_drive(root: Path) -> dict[str, Path]:
@@ -203,6 +210,42 @@ class PlanCommandTests(TestCase):
             (t.out / 'DISAGREEMENTS.txt').read_text(),
         )
         t.assertEqual((t.out / 'plan.tsv').stat().st_mode & 0o777, 0o664)
+
+    def test_plan_control_characters(t) -> None:
+        notes = t.inputs['texts'] / FILM / 'notes.txt'
+        notes.write_text(
+            'Notes\x1b[2J\x7f\x9b\u202e\tend\r\nline\x00\u2028two\n'
+        )
+        streams = t.inputs['streams']
+        streams.write_text(
+            streams.read_text()
+            .replace('\tHEVC\t', '\tHEVC\x1b[2J\t')
+            .replace('en:AAC:2:', 'en\u202e:AAC\x07:2:')
+        )
+        movie = t.out / 'preview/movies/film.title.2001'
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            (movie / 'README.md').read_text(),
+            'Notes\\x1b[2J\\x7f\\x9b\\u202e\\tend\nline\\x00\\u2028two\n',
+        )
+        info = (movie / 'INFO.yaml').read_text()
+        for line in (
+            "    video: 'HEVC\\x1b[2J 10-bit'\n",
+            "    audio: 'AAC\\x07 2.0'\n",
+            "    languages: 'en\\u202e'\n",
+        ):
+            t.assertIn(line, info)
+        t.assertIn(
+            'stream data says: HEVC\\x1b[2J 10-bit\n',
+            (t.out / 'DISAGREEMENTS.txt').read_text(),
+        )
+        for path in t.out.rglob('*'):
+            if path.is_file():
+                t.assertIsNone(RAW_CONTROL.search(path.read_text()), path)
+        t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
     def test_plan_without_regular_seasons(t) -> None:
         t.inputs['catalog'].write_text(

@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from video_library.report import (
     Disagreement,
@@ -12,6 +12,7 @@ from video_library.report import (
     rulings_text,
 )
 
+SRC = 'video_library.report'
 ROWS = [
     Row('move', 'Show/Show.S01E01.mkv', 'shows/x/x.s01e01.mkv', ''),
     Row('move', 'Film/Film.mkv', 'movies/film.2001/film.2001.mkv', 'case'),
@@ -160,7 +161,10 @@ class RulingsTextTests(TestCase):
 class DisagreementsTextTests(TestCase):
     """Unit tests for video_library.report.disagreements_text."""
 
-    def test_disagreements_text(t) -> None:
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda text: f'<{text}>'
+    )
+    def test_disagreements_text(t, escaped: Mock) -> None:
         found = [
             Disagreement('a/A.mkv', 'shows/x/x.s01e01.mkv', 'hdr', 'HDR10',
                          'none'),
@@ -179,7 +183,7 @@ class DisagreementsTextTests(TestCase):
             'was: a/A.mkv\n'
             'fact: hdr\n'
             'old name says: HDR10\n'
-            'stream data says: none\n'
+            'stream data says: <none>\n'
             '\n'
             'DAMAGE RECORD OVERRULED\n'
             '\n'
