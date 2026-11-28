@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from functools import cached_property
 from typing import NamedTuple
 
-from video_library.controls import escaped
+from video_library.controls import CONTROLS, escaped
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
 NON_TEXT = re.compile(
@@ -18,7 +18,7 @@ NON_TEXT = re.compile(
 EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
 SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
 EPISODE_NAME = re.compile(r'\.s(\d+)e(\d+)\.')
-SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:[^']|'')*')"
+SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
 LINE_FORMS = {

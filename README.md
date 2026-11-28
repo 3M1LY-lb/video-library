@@ -172,7 +172,8 @@ changes no mode and no owner.
   folder gets no new `INFO.yaml`, when a kept entry covers a file that the
   batch places, or when the old file holds a line that the tool does not
   write. For such a line, the message names the old file and the line
-  number.
+  number. A line that holds a control character is such a line, because
+  the tool writes each control character in its escape form.
 
 ## Plan files
 
