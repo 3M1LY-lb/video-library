@@ -183,10 +183,32 @@ class PlacementTests(TestCase):
                     'claims': {'resolution': '1080p', 'video': 'HEVC'},
                 },
             ),
+            (
+                'Film.2001.1080p.BluRay.x264-GRP.mkv',
+                {'group': ''},
+                {
+                    'source': 'BluRay',
+                    'edition': '',
+                    'group': '',
+                    'claims': {'resolution': '1080p', 'video': 'AVC'},
+                },
+            ),
+            (
+                'Film.2001.1080p.WEB.x264-GRP.mkv',
+                None,
+                {
+                    'source': 'WEB',
+                    'edition': '',
+                    'group': 'GRP',
+                    'claims': {'resolution': '1080p', 'video': 'AVC'},
+                },
+            ),
         ):
             with t.subTest(path):
                 t.placement._path = path
-                t.placement._rule = rule(movie='x', **fields)
+                t.placement._rule = (
+                    None if fields is None else rule(movie='x', **fields)
+                )
 
                 ret = t.placement.facts
 
