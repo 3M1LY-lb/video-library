@@ -893,6 +893,21 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'subtitle without a video: S/Other.srt'
             )
 
+        with t.subTest('takes the only video above a Subtitles folder'):
+            t.library._placements = {'F/Film.mp4': placement('movie')}
+            ret = t.library._video_of('F/Subtitles/2_English.srt')
+            t.assertEqual(ret, 'F/Film.mp4')
+
+        with t.subTest('takes the video that a folder in Subtitles names'):
+            t.library._placements = {
+                'F/Show.S01E01.mkv': placement('episode'),
+                'F/Show.S01E02.mkv': placement('episode'),
+            }
+
+            ret = t.library._video_of('F/Subtitles/Show.S01E02/2_English.srt')
+
+            t.assertEqual(ret, 'F/Show.S01E02.mkv')
+
     def test__nomedia(t) -> None:
         t.library._placements = {
             'a.mkv': placement('extra'),
