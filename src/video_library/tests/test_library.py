@@ -1013,6 +1013,20 @@ class MatchingVideoTests(TestCase):
             ret = library._matching_video(['F/Film.mkv'], '2_Eng', '', True)
             t.assertEqual(ret, 'F/Film.mkv')
 
+        with t.subTest('takes the only video for a language name alone'):
+            ret = library._matching_video(
+                ['F/Film.mkv'], 'English-SDH', '', False
+            )
+            t.assertEqual(ret, 'F/Film.mkv')
+
+        with t.subTest('finds none beside the only video for another stem'):
+            ret = library._matching_video(['F/Film.mkv'], 'Other', '', False)
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none of several videos for a language name'):
+            ret = library._matching_video(videos, 'English', '', False)
+            t.assertEqual(ret, '')
+
 
 class CleanTextTests(TestCase):
     """Unit tests for video_library.library._clean_text."""
