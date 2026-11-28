@@ -37,6 +37,7 @@ class PlanCheck:
             *self._file_problems,
             *self._shared_problems,
             *self._case_problems,
+            *self._delete_problems,
             *self._name_problems,
             *self._sample_problems,
             *self._kodi_problems,
@@ -158,7 +159,18 @@ class PlanCheck:
     def _delete_problems(self) -> list[str]:
         """New paths that meet the old path of an earlier delete row, with
         case ignored. `_case_problems` reports a later row."""
-        raise NotImplementedError
+        problems = []
+        deleted: dict[str, str] = {}
+        for row in self._rows:
+            old = deleted.get(row.new.casefold())
+            if old:
+                problems.append(
+                    f'new path {row.new} meets the old path of a delete row: '
+                    f'{old}'
+                )
+            if row.action == 'delete':
+                deleted[row.old.casefold()] = row.old
+        return problems
 
     @property
     def _name_problems(self) -> list[str]:

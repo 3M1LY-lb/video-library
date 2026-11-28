@@ -34,6 +34,10 @@ exits with 0.
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with
 `_removed/`, because Kodi does not scan that folder.
+`check` also refuses a new path that meets the old path of a delete row,
+with case ignored. A file that another row replaces moves out to
+`_removed/` with a `remove` row, because `apply` does not take the delete
+rows.
 
 ## Apply an approved plan
 
