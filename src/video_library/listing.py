@@ -3,6 +3,8 @@
 from functools import cached_property
 from typing import NamedTuple
 
+from video_library.controls import CONTROLS, escaped
+
 
 class ListedFile(NamedTuple):
     path: str
@@ -44,13 +46,17 @@ class Listing:
         Raises
         ------
         ValueError
-            A line holds a kind other than `f` or `d`.
+            A line holds a kind other than `f` or `d`, or a path that the
+            tool refuses.
         """
         rows = []
         for line in self._lines:
             kind, size, path = line.split('\t', 2)
             if kind not in ('f', 'd'):
                 raise ValueError(f'bad listing line: {kind!r}')
+            problem = path_problem(path)
+            if problem:
+                raise ValueError(f'listing {problem}')
             rows.append((kind, int(size), path))
         return rows
 
@@ -78,4 +84,15 @@ def path_problem(path: str) -> str:
         part, or holds a control character, with the path in its escape
         form, or ''.
     """
-    raise NotImplementedError
+    parts = path.split('/')
+    if path.startswith('/'):
+        reason = 'is absolute'
+    elif {'.', '..'} & set(parts):
+        reason = 'has a . or .. part'
+    elif path and '' in parts:
+        reason = 'has an empty part'
+    elif CONTROLS.search(path):
+        reason = 'holds a control character'
+    else:
+        return ''
+    return f'path {reason}: {escaped(path)}'

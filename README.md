@@ -147,6 +147,8 @@ changes no mode and no owner.
   number before its extension when a listed file holds its path there,
   such as `INFO.2.yaml`. A batch that replaces a file for the second time
   lists `_removed/` too, or preflight refuses the taken path.
+- Each command that reads the listing stops at a listed path that is
+  absolute, has a `.`, `..` or empty part, or holds a control character.
 - The stream table holds one `mediainfo` row per video, with a header line.
 - The damage record holds the path, the size, the match kind and the
   evidence of each damaged file.
