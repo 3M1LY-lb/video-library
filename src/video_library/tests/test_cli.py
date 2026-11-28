@@ -1,3 +1,4 @@
+from argparse import ArgumentTypeError
 from collections.abc import Iterator
 from io import StringIO
 from pathlib import Path
@@ -287,3 +288,12 @@ class PrintTests(TestCase):
 
         t.assertEqual(stdout.getvalue(), 'escaped line\n')
         escaped.assert_called_once_with('raw line')
+
+
+class ScopeTests(TestCase):
+    """Unit tests for video_library.cli._scope."""
+
+    def test_empty_scope(t) -> None:
+        with t.assertRaises(ArgumentTypeError) as caught:
+            cli._scope('/')
+        t.assertEqual(str(caught.exception), 'scope is empty')
