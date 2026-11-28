@@ -326,9 +326,15 @@ class Library:
 
     @property
     def _subtitle_groups(self) -> dict[tuple[str, str, str], list[str]]:
-        """The subtitles of each video, language and extension."""
+        """The subtitles of each video, language and extension.
+
+        Each SDH subtitle comes after the other subtitles of its group.
+        """
         groups: dict[tuple[str, str, str], list[str]] = {}
-        for path in sorted(self._subtitle_videos):
+        for path in sorted(
+            self._subtitle_videos,
+            key=lambda path: (self._placements[path].sdh, path),
+        ):
             placement = self._placements[path]
             rule = self._rules[path]
             tagless = bool(rule and rule.tagless)

@@ -103,7 +103,7 @@ class Placement:
     @property
     def sdh(self) -> bool:
         """Whether the stem is a language name alone with the SDH mark."""
-        raise NotImplementedError
+        return bool(self._language_name and self._language_name.group(2))
 
     @property
     def facts(self) -> dict[str, object]:
