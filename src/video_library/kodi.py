@@ -198,8 +198,6 @@ def _roman(text: str) -> int:
 def _leading_number(text: str) -> tuple[int, str]:
     """Return the leading number of `text` and the text after it."""
     digits = LEADING_NUMBER.match(text)[0]
-    if not digits:
-        return 0, text
     return int(digits), text[len(digits) :]
 
 
