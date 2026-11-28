@@ -882,6 +882,17 @@ class LibraryTests(TestCase):
         ret = t.library._readme(['a.txt', 'b.txt'])
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
 
+    def test__video_of(t) -> None:
+        with t.subTest('raises ValueError when no video matches'):
+            t.library._placements = {'S/Show.mkv': placement('episode')}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('S/Other.srt')
+
+            t.assertEqual(
+                str(caught.exception), 'subtitle without a video: S/Other.srt'
+            )
+
     def test__nomedia(t) -> None:
         t.library._placements = {
             'a.mkv': placement('extra'),
@@ -975,6 +986,7 @@ class MatchingVideoTests(TestCase):
             ('Show.S01E100.en', '', False, ''),
             ('2_English', 'Other', True, 'F/Other.mkv'),
             ('2_English', 'Show.S01E10.x265-G', True, 'F/Show.S01E10.mkv'),
+            ('2_English', 'Show.S02E05', True, ''),
             ('2_English', 'English', True, ''),
             ('2_English', '', True, ''),
         ):
