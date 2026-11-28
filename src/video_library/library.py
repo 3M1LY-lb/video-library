@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from video_library.catalog import Catalog, Rule, Ruling
+from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText
 from video_library.listing import ListedFile, Listing
@@ -799,6 +800,8 @@ def _source_name(path: str) -> str:
 
 
 def _clean_text(text: str) -> str:
-    """Return release notes with plain line ends and no trailing space."""
+    """Return release notes with plain line ends, no trailing space, and
+    each other control character in its escape form."""
     plain = text.lstrip('﻿').replace('\r\n', '\n').replace('\r', '\n')
-    return TRAILING_SPACE.sub('', plain).strip('\n') + '\n'
+    lines = TRAILING_SPACE.sub('', plain).strip('\n').split('\n')
+    return '\n'.join(map(escaped, lines)) + '\n'

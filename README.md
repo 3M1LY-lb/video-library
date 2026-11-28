@@ -189,6 +189,11 @@ changes no mode and no owner.
   apply step creates. In `INFO.yaml`, a folder key such as `extras` covers
   each file of that folder that has no key of its own.
 
+A control character (C0, DEL, C1, a bidi control, or a line or paragraph
+separator) of a release note or a stream value takes its escape form in
+the plan files, such as `\x1b` for ESC. A line end of the release notes
+stays, and a tab becomes `\t`.
+
 ## Tests
 
 ```bash

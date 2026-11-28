@@ -2,6 +2,7 @@
 
 from textwrap import fill
 
+from video_library.controls import escaped
 from video_library.library import (
     REMOVED,
     Disagreement,
@@ -101,7 +102,7 @@ def disagreements_text(
         f'was: {item.old}\n'
         f'fact: {item.fact}\n'
         f'old name says: {item.claim}\n'
-        f'stream data says: {item.held}'
+        f'stream data says: {escaped(item.held)}'
         for item in found
     )
     if overrides:

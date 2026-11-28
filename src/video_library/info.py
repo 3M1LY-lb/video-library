@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from functools import cached_property
 from typing import NamedTuple
 
+from video_library.controls import escaped
+
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
 NON_TEXT = re.compile(
     r'y|n|yes|no|true|false|on|off|null|~|\d{4}-\d\d-\d\d|'
@@ -265,10 +267,12 @@ class InfoFile:
 
 
 def scalar(value: str) -> str:
-    """Return `value` as a YAML scalar that reads back as this text."""
-    if PLAIN_SCALAR.fullmatch(value) and not NON_TEXT.fullmatch(value):
-        return value
-    quoted = value.replace("'", "''")
+    """Return `value` as a YAML scalar that reads back as this text, with
+    each control character in its escape form."""
+    text = escaped(value)
+    if PLAIN_SCALAR.fullmatch(text) and not NON_TEXT.fullmatch(text):
+        return text
+    quoted = text.replace("'", "''")
     return f"'{quoted}'"
 
 

@@ -28,4 +28,9 @@ def escaped(text: str) -> str:
         The text with each character of `CONTROLS` replaced by its escape
         in a Python string literal, such as `\\x1b` or `\\u202e`.
     """
-    raise NotImplementedError
+    return CONTROLS.sub(_escape, text)
+
+
+def _escape(found: re.Match[str]) -> str:
+    """Return the escape form of one control character."""
+    return found[0].encode('unicode_escape').decode('ascii')
