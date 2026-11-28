@@ -42,6 +42,17 @@ class EpisodesTests(TestCase):
                 ret = episodes(f'{SHOW}/{name}')
                 t.assertEqual(ret, expected)
 
+    def test_non_ascii_characters(t) -> None:
+        for name, expected in (
+            ('show.s01e05\u0131.mkv', ('L258 sNNeNN', [(1, 5, 0)])),
+            ('show.s01e05\u0130.mkv', ('L258 sNNeNN', [(1, 5, 0)])),
+            ('show.\u017f02e03.mkv', ('L261 e/ep', [(1, 3, 0)])),
+            ('show.s01e\u0661.mkv', ('', [])),
+        ):
+            with t.subTest(name):
+                ret = episodes(f'{SHOW}/{name}')
+                t.assertEqual(ret, expected)
+
 
 class CleanTitleTests(TestCase):
     """Unit tests for video_library.kodi.clean_title."""
@@ -63,6 +74,7 @@ class CleanTitleTests(TestCase):
             ('film.title.dc.2001', ('film title', '2001')),
             ('first.extended.cut.1999', ('first', '1999')),
             ('dc.title.2001', ('dc title', '2001')),
+            ('film.a\u212aa.title.2001', ('film a\u212aa title', '2001')),
         ):
             with t.subTest(name):
                 ret = clean_title(name)
