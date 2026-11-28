@@ -53,3 +53,9 @@ class Listing:
                 raise ValueError(f'bad listing line: {kind!r}')
             rows.append((kind, int(size), path))
         return rows
+
+    @property
+    def _lines(self) -> list[str]:
+        """The lines of the text, each ended by a line feed or by the end
+        of the text."""
+        raise NotImplementedError

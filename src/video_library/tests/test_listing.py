@@ -48,3 +48,14 @@ class ListingTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 t.listing._rows
             t.assertEqual(str(caught.exception), "bad listing line: 'x'")
+
+    def test__lines(t) -> None:
+        with t.subTest('splits the text at each line feed only'):
+            t.listing._text = 'f\t1\ta\x85b\x0bc\x1cd\u2028e\r\nd\t0\t\n'
+            ret = t.listing._lines
+            t.assertEqual(ret, ['f\t1\ta\x85b\x0bc\x1cd\u2028e\r', 'd\t0\t'])
+
+        with t.subTest('reads a last line without a line feed'):
+            t.listing._text = 'd\t0\t\nf\t1\ta'
+            ret = t.listing._lines
+            t.assertEqual(ret, ['d\t0\t', 'f\t1\ta'])
