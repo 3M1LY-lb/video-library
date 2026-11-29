@@ -22,6 +22,7 @@ TAG_CHOICES = {
 }
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
+LABEL = re.compile('[a-z0-9]+')
 
 
 class Rule(NamedTuple):
@@ -29,6 +30,7 @@ class Rule(NamedTuple):
     show: str = ''
     regular_seasons: int | None = None
     movie: str = ''
+    label: str = ''
     other: str = ''
     action: str = ''
     season: int | None = None
@@ -82,6 +84,8 @@ class Catalog:
             A rule names an unknown action.
             A rule names an unknown role, or a tagless rule names a role.
             A rule names an unknown region, or a tagless rule names a region.
+            A rule holds a label that is not lower-case ASCII letters and
+            digits.
         """
         return [self._rule(table) for table in self._tables.get('rule', [])]
 
@@ -122,6 +126,9 @@ class Catalog:
                 raise ValueError(f'unknown {key}: {value!r}')
             if value and table.get('tagless'):
                 raise ValueError(f'{key} on a tagless rule: {value!r}')
+        label = table.get('label', '')
+        if label and not LABEL.fullmatch(label):
+            raise ValueError(f'bad label: {label!r}')
         compiled = {
             key: re.compile(table[key])
             for key in EXPRESSION_KEYS
