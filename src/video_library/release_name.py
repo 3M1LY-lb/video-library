@@ -44,7 +44,7 @@ SERVICE_NAMES = {'amazon': 'AMZN', 'it': 'iT'}
 KIND = re.compile(
     rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web-?dl)|'
     r'(?P<WEBRip>web-?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
-    r'(?P<HDTV>hdtv))(?![a-z])',
+    r'(?P<HDTV>hdtv)|(?P<DVDRip>dvd-?rip)|(?P<DVDScr>dvd-?scr))(?![a-z])',
     re.IGNORECASE,
 )
 KIND_NAMES = {'WEBDL': 'WEB-DL'}
