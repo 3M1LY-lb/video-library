@@ -108,6 +108,7 @@ extra = true
 name = 'Rule Name'
 {CATALOG}"""
 TWO_EPISODES = 'New/Show.X.S01E02E03.1080p.WEB-DL.x264-GRP.mkv'
+NEW_SUBTITLE = 'New/Show.X.S01E01.1080p.WEB-DL.x264-GRP.en.srt'
 COUNT_CATALOG = f"""
 [[rule]]
 match = '^New/Show\\.X\\.S01E02E03\\.'
@@ -170,6 +171,7 @@ class WritePlanTests(TestCase):
         # The tenth sub-test writes its own inputs.
         # The eleventh sub-test writes its own inputs.
         # The twelfth sub-test writes its own inputs.
+        # The thirteenth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -493,3 +495,21 @@ class WritePlanTests(TestCase):
             rows = plan.read_text().splitlines()
 
             t.assertIn(f'move\t{TWO_EPISODES}\tshows/x/x.s01e02.mkv\t', rows)
+
+        with t.subTest('a subtitle name off the convention fails the check'):
+            folder = t.root.parent / 'subtitle-name'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            with inputs['listing'].open('a') as listing:
+                listing.write(f'f\t1\t{NEW_SUBTITLE}\n')
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            table = plan.read_text()
+            plan.write_text(
+                table.replace('x.s01e01.en.srt', 'x.s01e01.sdh.srt')
+            )
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertEqual(
+                problems, ['not a subtitle name: shows/x/x.s01e01.sdh.srt']
+            )

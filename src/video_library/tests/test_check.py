@@ -55,7 +55,10 @@ class PlanCheckTests(TestCase):
             with t.subTest('finds none in a multi-episode name', path=path):
                 rows = list(VALID)
                 rows[0] = Row('move', 'S/Show.S01E01.mkv', path, '')
+                subtitle = path.replace('.mkv', '.en.srt')
+                rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_video_stems', None)
 
                 ret = t.plan_check.problems
 
@@ -135,6 +138,12 @@ class PlanCheckTests(TestCase):
                   'show.one.s01e01.flash.video in shows/show.one')],
             ),
             (
+                {1: Row('move', 'S/Show.S01E01.srt',
+                        'shows/show.one/show.one.s01e01.sdh.srt', '')},
+                [('not a subtitle name: '
+                  'shows/show.one/show.one.s01e01.sdh.srt')],
+            ),
+            (
                 {2: Row('move', 'S/Show.S01E10.mkv',
                         'shows/show.one/show.one.s01e10.the.s02e03.mkv',
                         '')},
@@ -188,12 +197,15 @@ class PlanCheckTests(TestCase):
                   'shows/show.one/extras/Show.One.Clip.01.mkv')],
             ),
             (
-                {0: Row('move', 'S/Show.S01E01.mkv', 's/show.s01e01.mkv', '')},
+                {0: Row('move', 'S/Show.S01E01.mkv', 's/show.s01e01.mkv', ''),
+                 1: Row('move', 'S/Show.S01E01.srt', 's/show.s01e01.en.srt',
+                        '')},
                 [('old and new paths differ only in case: '
                   'S/Show.S01E01.mkv and s/show.s01e01.mkv')],
             ),
             (
-                {0: Row('move', 'S/Show.S01E01.mkv', 'f/film.mkv', '')},
+                {0: Row('move', 'S/Show.S01E01.mkv', 'f/film.mkv', ''),
+                 1: Row('move', 'S/Show.S01E01.srt', 'f/film.en.srt', '')},
                 [('new path f/film.mkv meets the old path of a later row: '
                   'F/Film.mkv')],
             ),
@@ -203,6 +215,7 @@ class PlanCheckTests(TestCase):
                 for index, row in change.items():
                     rows[index] = row
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_video_stems', None)
 
                 ret = t.plan_check.problems
 
@@ -397,5 +410,113 @@ class PlanCheckTests(TestCase):
             ]  # fmt: skip
 
             ret = t.plan_check._sample_problems
+
+            t.assertEqual(ret, [])
+
+    def test__video_stems(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'first.mkv', 'folder/first.mkv', ''),
+            Row('move', 'second.mp4', 'folder/second.title.mp4', ''),
+            Row('move', 'first.srt', 'folder/first.en.srt', ''),
+            Row('move', 'third.mkv', 'other/third.mkv', ''),
+            Row('remove', 'removed.mkv', '_removed/removed.mkv', ''),
+        ]
+
+        ret = t.plan_check._video_stems
+
+        t.assertEqual(
+            ret, {'folder': ['first', 'second.title'], 'other': ['third']}
+        )
+
+    def test__subtitle_problems(t) -> None:
+        stems = {'movies/film.2001': ['film.2001']}
+
+        for name in (
+            'film.2001.en.srt',
+            'film.2001.und.srt',
+            'film.2001.en.sdh.srt',
+            'film.2001.en.2.srt',
+            'film.2001.en.10.srt',
+            'film.2001.es.latam.2.forced.srt',
+            'film.2001.srt',
+            'film.2001.2.idx',
+        ):
+            with t.subTest('accepts a name of the convention', name=name):
+                t.plan_check._video_stems = stems
+                t.plan_check._rows = [
+                    Row('move', 'F/Film.srt', f'movies/film.2001/{name}', ''),
+                ]
+
+                ret = t.plan_check._subtitle_problems
+
+                t.assertEqual(ret, [])
+
+        for name in (
+            'film.2001.sdh.srt',
+            'film.2001.en.sdh.2.srt',
+            'film.2001.en.1.srt',
+            'film.2001.en.02.srt',
+            'film.2001.en.mexico.srt',
+            'film.2001.en.latam.spain.srt',
+            'film.2001.english.srt',
+            'film.2001en.srt',
+            'other.en.srt',
+        ):
+            with t.subTest('refuses a name off the convention', name=name):
+                t.plan_check._video_stems = stems
+                t.plan_check._rows = [
+                    Row('move', 'F/Film.srt', f'movies/film.2001/{name}', ''),
+                ]
+
+                ret = t.plan_check._subtitle_problems
+
+                t.assertEqual(
+                    ret, [f'not a subtitle name: movies/film.2001/{name}']
+                )
+
+        with t.subTest('refuses a subtitle without a video in its folder'):
+            t.plan_check._video_stems = stems
+            t.plan_check._rows = [
+                Row('move', 'F/Film.srt',
+                    'movies/other.2002/film.2001.en.srt', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._subtitle_problems
+
+            t.assertEqual(
+                ret,
+                ['not a subtitle name: movies/other.2002/film.2001.en.srt'],
+            )
+
+        with t.subTest('reads the stem of each video in its folder'):
+            t.plan_check._video_stems = {
+                'shows/show': ['show.s01e01', 'show.s01e02'],
+            }
+            t.plan_check._rows = [
+                Row('move', 'S/2.srt', 'shows/show/show.s01e02.en.srt', ''),
+            ]
+
+            ret = t.plan_check._subtitle_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves out a file that is not a subtitle'):
+            t.plan_check._video_stems = stems
+            t.plan_check._rows = [
+                Row('move', 'F/Poster.jpg',
+                    'movies/film.2001/film.2001-poster.jpg', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._subtitle_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves out a subtitle under _removed'):
+            t.plan_check._video_stems = stems
+            t.plan_check._rows = [
+                Row('remove', 'F/Film.srt', '_removed/F/Film.srt', ''),
+            ]
+
+            ret = t.plan_check._subtitle_problems
 
             t.assertEqual(ret, [])

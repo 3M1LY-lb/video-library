@@ -233,6 +233,17 @@ class PlanCheck:
                 if first != second and second.startswith(first)
         ]  # fmt: skip
 
+    @cached_property
+    def _video_stems(self) -> dict[str, list[str]]:
+        """The stems of the new video paths outside `_removed`, by folder."""
+        raise NotImplementedError
+
+    @property
+    def _subtitle_problems(self) -> list[str]:
+        """Subtitle names that are not a video stem of their folder, then
+        the tags, then the extension."""
+        raise NotImplementedError
+
     @property
     def _folder_problems(self) -> list[str]:
         """Listed folders that the plan empties without exactly one `rmdir`
