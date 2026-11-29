@@ -639,7 +639,7 @@ class Library:
             stem = _labelled(rule.movie, rule.label)
             return f'movies/{rule.movie}/{stem}.{placement.extension}'
         if kind == 'artwork':
-            return _artwork_target(path, rule.movie, placement.extension)
+            return _artwork_target(path, rule, placement.extension)
         return _other_target(path, rule, placement.extension)
 
     def _removed_path(self, path: str) -> str:
@@ -877,13 +877,14 @@ def _labelled(stem: str, label: str) -> str:
     return f'{stem}.{label}' if label else stem
 
 
-def _artwork_target(path: str, movie: str, extension: str) -> str:
+def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     """Return the new path of one artwork file of a movie."""
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
-        return f'movies/{movie}/.actors/{name}'
+        return f'movies/{rule.movie}/.actors/{name}'
     kind = ARTWORK.search(name.rsplit('.', 1)[0]).group(1)
-    return f'movies/{movie}/{movie}-{kind}.{extension}'
+    stem = _labelled(rule.movie, rule.label)
+    return f'movies/{rule.movie}/{stem}-{kind}.{extension}'
 
 
 def _other_target(path: str, rule: Rule, extension: str) -> str:
