@@ -800,7 +800,12 @@ class Library:
         rule = self._rules[path]
         candidates: list[str] = []
         if rule and rule.movie:
-            candidates = self._kept_videos.get(f'movies/{rule.movie}', [])
+            stem = _labelled(rule.movie, rule.label)
+            candidates = [
+                video
+                for video in self._kept_videos.get(f'movies/{rule.movie}', [])
+                    if not rule.label or PurePosixPath(video).stem == stem
+            ]  # fmt: skip
         elif rule and rule.show:
             code = self._episode_code(path)
             if None in code:
