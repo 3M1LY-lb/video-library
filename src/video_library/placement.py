@@ -188,7 +188,7 @@ class Placement:
     @property
     def number(self) -> int:
         """The number tag of a subtitle after its video stem, or 0."""
-        raise NotImplementedError
+        return int(self._tags.get('number', 0))
 
     @property
     def track(self) -> int:
