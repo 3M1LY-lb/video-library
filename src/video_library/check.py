@@ -247,6 +247,13 @@ class PlanCheck:
         """The stems of the new video paths outside `_removed`, by folder."""
         return _stems_by_folder(self._library_paths)
 
+    @property
+    def _settled_paths(self) -> list[str]:
+        """The new paths of the rows that move or create a file outside
+        `_removed` and hold no open ruling. `apply` holds back a row with
+        an open ruling, so its new path is provisional."""
+        raise NotImplementedError
+
     @cached_property
     def _video_stems(self) -> dict[str, list[str]]:
         """The stems of the new video paths outside `_removed` and of the

@@ -113,6 +113,28 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        stem = 'movies/film.title.2001/film.title.2001'
+        for first, second in (
+            ('mkv', 'mp4'),
+            ('mkv', 'ja.mp4'),
+            ('cd1.mkv', 'cd2.mkv'),
+        ):
+            with t.subTest(
+                'finds none in the stems of open rows', second=second
+            ):
+                rows = list(VALID)
+                rows[4] = Row('move', 'F/Film.mkv', f'{stem}.{first}', 'case')
+                rows[6] = Row(
+                    'move', 'F/Release Notes.nfo', f'{stem}.{second}', 'case'
+                )
+                t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_emptied_folders', None)
+
+                ret = t.plan_check.problems
+
+                t.assertEqual(ret, [])
+
         for change, expected in (
             (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
@@ -335,6 +357,25 @@ class PlanCheckTests(TestCase):
                         'movies/film.title.2001/film.title.2001.cd2.mkv', '')},
                 [('Kodi stacks film.title.2001.cd1.mkv and '
                   'film.title.2001.cd2.mkv in movies/film.title.2001')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.title.2001/film.title.2001.mkv', 'case'),
+                 6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001.mkv', 'case')},
+                [('new path used 2 times: '
+                  'movies/film.title.2001/film.title.2001.mkv')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.title.2001/film.title.2001.mkv', 'case'),
+                 6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001.MKV', 'case')},
+                [('new paths differ only in case: '
+                  'movies/film.title.2001/film.title.2001.MKV and '
+                  'movies/film.title.2001/film.title.2001.mkv'),
+                 ('name breaks the rules: '
+                  'movies/film.title.2001/film.title.2001.MKV')],
             ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
@@ -609,11 +650,26 @@ class PlanCheckTests(TestCase):
             Row('move', 'first.mkv', 'folder/first.mkv', ''),
             Row('move', 'first.srt', 'folder/first.en.srt', ''),
             Row('keep', 'folder/kept.mkv', 'folder/kept.mkv', ''),
+            Row('move', 'open.mkv', 'folder/open.mkv', 'case'),
         ]
 
         ret = t.plan_check._new_stems
 
         t.assertEqual(ret, {'folder': ['first']})
+
+    def test__settled_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'folder/a.mkv', ''),
+            Row('create', '', 'folder/INFO.yaml', ''),
+            Row('move', 'b.mkv', 'folder/b.mkv', 'case'),
+            Row('create', '', 'other/INFO.yaml', 'case'),
+            Row('remove', 'c.nfo', '_removed/c.nfo', ''),
+            Row('keep', 'folder/d.mkv', 'folder/d.mkv', ''),
+        ]
+
+        ret = t.plan_check._settled_paths
+
+        t.assertEqual(ret, ['folder/a.mkv', 'folder/INFO.yaml'])
 
     def test__video_stems(t) -> None:
         t.plan_check._rows = [
@@ -781,6 +837,7 @@ class PlanCheckTests(TestCase):
             Row('move', 'a.mkv', 'folder/a.mkv', ''),
             Row('remove', 'b.mkv', '_removed/b.mkv', ''),
             Row('keep', 'folder/c.mkv', 'folder/c.mkv', ''),
+            Row('move', 'd.mkv', 'folder/d.mkv', 'case'),
         ]
 
         ret = t.plan_check._new_names
