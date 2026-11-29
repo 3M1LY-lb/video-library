@@ -114,7 +114,7 @@ class InfoFile:
         entries: list[tuple[str, dict[str, str]]] = []
         run: list[InfoItem] = []
         folders: set[str] = set()
-        for item in [*self._items, None]:
+        for item in [*self._keyed, None]:
             if item and run and self._continues(run[-1], item):
                 run.append(item)
                 continue
@@ -135,10 +135,15 @@ class InfoFile:
         return [item.name for item in self._items if self._kept_covers(item)]
 
     def _kept_covers(self, item: InfoItem) -> bool:
-        """Return whether a kept entry covers a new file."""
+        """Return whether a kept entry covers a new file.
+
+        A copy of an episode takes the key of its file name or stays under
+        a kept range key, so only a kept key of that name stops the plan
+        at it.
+        """
         if item.name in self._kept_entries:
             return True
-        if not item.code:
+        if not item.code or item.copy:
             return False
         season, episode = item.last_code
         return self._meets_kept(item.code, (season, episode + 1))
@@ -154,18 +159,10 @@ class InfoFile:
     def _kept_spans(self) -> list[tuple[Code, Code]]:
         """The episode codes that each kept key of an episode file or a
         range covers: from the first code up to the second, without it."""
-        spans = []
+        spans = list(self._kept_ranges)
         for key in self._kept_entries:
-            episodes = EPISODE_RANGE.fullmatch(key)
-            seasons = SEASON_RANGE.fullmatch(key)
             episode = EPISODE_NAME.search(key)
-            if episodes:
-                first, start, last, end = map(int, episodes.groups())
-                spans.append(((first, start), (last, end + 1)))
-            elif seasons:
-                first, last = map(int, seasons.groups())
-                spans.append(((first, 0), (last + 1, 0)))
-            elif episode:
+            if episode:
                 season = int(episode.group(1))
                 numbers = NUMBER.findall(episode.group(2))
                 first, last = int(numbers[0]), int(numbers[-1])
@@ -176,7 +173,7 @@ class InfoFile:
     def _keyed(self) -> list[InfoItem]:
         """The new files, without the copies that stay under a kept range
         key."""
-        raise NotImplementedError
+        return [item for item in self._items if not self._ranged(item)]
 
     def _ranged(self, item: InfoItem) -> bool:
         """Return whether a kept range key covers a copy that its folder
@@ -185,13 +182,30 @@ class InfoFile:
         A range entry covers each file of its episodes that has no entry of
         its own.
         """
-        raise NotImplementedError
+        if not (item.copy and item.unkeyed):
+            return False
+        season, episode = item.last_code
+        high = (season, episode + 1)
+        return any(
+            max(item.code, start) < min(high, end)
+            for start, end in self._kept_ranges
+        )
 
     @cached_property
     def _kept_ranges(self) -> list[tuple[Code, Code]]:
         """The episode codes that each kept range key covers: from the
         first code up to the second, without it."""
-        raise NotImplementedError
+        spans = []
+        for key in self._kept_entries:
+            episodes = EPISODE_RANGE.fullmatch(key)
+            seasons = SEASON_RANGE.fullmatch(key)
+            if episodes:
+                first, start, last, end = map(int, episodes.groups())
+                spans.append(((first, start), (last, end + 1)))
+            elif seasons:
+                first, last = map(int, seasons.groups())
+                spans.append(((first, 0), (last + 1, 0)))
+        return spans
 
     def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
         """Return the entries of the files of a subfolder.
@@ -274,9 +288,12 @@ class InfoFile:
     def _continues(self, previous: InfoItem, item: InfoItem) -> bool:
         """Return whether `item` joins the run that `previous` ends.
 
-        A kept episode between the two ends the run.
+        A kept episode between the two ends the run, and a copy of an
+        episode does not join a run.
         """
         if not (previous.code and item.code):
+            return False
+        if previous.copy or item.copy:
             return False
         season, episode = previous.last_code
         return previous.attributes == item.attributes and not (
