@@ -96,6 +96,10 @@ class ReleaseNameTests(TestCase):
             ('[Grp]X_-_01_(Dual Audio_10bit_BD1080p_x265).mkv', 'BluRay'),
             ('X.S01E01.1080p.WEB.h264-GRP.mkv', 'WEB'),
             ('X 2009 1080p BluRay DD5 1 Hi10P x264-Grp.mkv', 'BluRay'),
+            ('X.2001.DVDRip.XviD-GRP.avi', 'DVDRip'),
+            ('X.2001.dvd-rip.x264-GRP.mkv', 'DVDRip'),
+            ('X.2001.DVDSCR.XviD-GRP.avi', 'DVDScr'),
+            ('X.2001.DvD-Scr.x264-GRP.mkv', 'DVDScr'),
             ('X.S01E01.mkv', ''),
         ):
             with t.subTest(name):
