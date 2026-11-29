@@ -36,6 +36,18 @@ match = '^shows/x/INFO\\.yaml$'
 action = 'remove'
 kept_entries = ['x.s01e02.mkv']
 {CATALOG}"""
+KEPT_FOLDER_CATALOG = f"""
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['extras']
+
+[[rule]]
+match = '^New/Clip\\.mkv$'
+show = 'x'
+regular_seasons = 1
+extra = true
+{CATALOG}"""
 CHAIN = {
     'shows/x/x.s01e01.mkv': b'1',
     'shows/x/x.s01e02.mkv': b'22',
@@ -119,6 +131,7 @@ class WritePlanTests(TestCase):
         # The fifth sub-test writes its own inputs.
         # The sixth sub-test writes its own inputs.
         # The seventh sub-test writes its own inputs.
+        # The eighth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -322,3 +335,44 @@ class WritePlanTests(TestCase):
             lines = info.read_text().splitlines()
 
             t.assertIn('    source: Rule Source', lines)
+
+        with t.subTest('a new extra takes its own key beside a kept folder'):
+            folder = t.root.parent / 'kept-folder'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(KEPT_FOLDER_CATALOG)
+            with inputs['listing'].open('a') as listing:
+                listing.write('f\t1\tNew/Clip.mkv\n')
+            with inputs['streams'].open('a') as streams:
+                streams.write(
+                    'New/Clip.mkv\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t'
+                    '8\t\t\ten:AAC:2:\t\t\n'
+                )
+            old_info = inputs['texts'] / 'shows/x/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text('files:\n  extras:\n    group: OLD\n')
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            info = t.out / 'preview/shows/x/INFO.yaml'
+            lines = info.read_text().splitlines()
+
+            t.assertEqual(
+                lines,
+                [
+                    'files:',
+                    '  x.clip.mkv:',
+                    '    resolution: 720p',
+                    '    video: AVC',
+                    '    audio: AAC 2.0',
+                    '    languages: en',
+                    '  x.s01e01.mkv:',
+                    '    resolution: 1080p',
+                    '    source: WEB-DL',
+                    '    video: AVC',
+                    '    audio: AAC 2.0',
+                    '    languages: en',
+                    '    group: GRP',
+                    '  extras:',
+                    '    group: OLD',
+                ],
+            )

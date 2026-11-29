@@ -11,6 +11,10 @@ SRC = 'video_library.info'
 ESCAPED = {'HEVC\x00\x7f\x9b': 'HEVC\\x00\\x7f\\x9b'}
 PLAIN = {'resolution': '1080p', 'group': 'GRP'}
 OTHER = {'resolution': '720p', 'group': 'GRP'}
+# The kept entry KEPT_EXTRAS holds the lines of these attributes in
+# another order and leaves out the empty value.
+KEPT = {'group': 'G: H', 'resolution': '1080p', 'audio': ''}
+KEPT_EXTRAS = "  extras:\n    resolution: 1080p\n    group: 'G: H'"
 OLD_FILE = (
     'show: show.one\n'
     'files:\n'
@@ -216,6 +220,32 @@ class InfoFileTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        for name, items, expected in (
+            (
+                'leaves out a new file with the attributes of a kept folder',
+                [extra('x.clip.mkv', KEPT), extra('x.trailer.mkv', KEPT)],
+                [],
+            ),
+            (
+                'gives each other new file its own key beside a kept folder',
+                [
+                    extra('x.clip.mkv', KEPT),
+                    extra('x.odd.mkv', OTHER),
+                    extra('x.other.mkv', OTHER),
+                ],
+                [('x.odd.mkv', OTHER), ('x.other.mkv', OTHER)],
+            ),
+        ):
+            with t.subTest(name):
+                t.info_file._items = items
+                t.info_file._kept_entries = {'extras': KEPT_EXTRAS}
+                t.info_file._kept_spans = []
+                t.info_file.__dict__.pop('_entries', None)
+
+                ret = t.info_file._entries
+
+                t.assertEqual(ret, expected)
+
         with t.subTest('raises ValueError for a kept entry of a new file'):
             t.info_file._items = [
                 item('x.s01e01.mkv', (1, 1), PLAIN),
@@ -252,7 +282,8 @@ class InfoFileTests(TestCase):
         t.info_file._kept_spans = [((2, 1), (2, 4))]
         for new, expected in (
             (item('x.clip.mkv', None, PLAIN), True),
-            (extra('x.trailer.mkv', PLAIN), True),
+            (extra('x.trailer.mkv', PLAIN), False),
+            (extra('x.clip.mkv', PLAIN), True),
             (item('x.s02e03.mkv', (2, 3), PLAIN), True),
             (item('x.s02e04.mkv', (2, 4), PLAIN), False),
             (item('x.trailer.mkv', None, PLAIN), False),
