@@ -62,8 +62,9 @@ names that Kodi stacks into one entry, such as `film.2001.ca.mkv` and
 `Kodi stacks film.2001.ca.mkv and film.2001.da.mkv in movies/film.2001`.
 The stack test replays the stack walk of Kodi 21.3. It tests a movie
 folder only, because Kodi stacks files only when it scans a movie folder.
-Each of the three tests refuses a set of videos only when a new path
-holds at least one of them.
+Each of the three tests refuses a set of videos only when a new path of a
+row without an open ruling holds at least one of them, because `apply`
+holds back a row with an open ruling, and its new path is provisional.
 
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
@@ -202,23 +203,32 @@ changes no mode and no owner.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
   a regular expression, which can match any part of a path, and the first
   matching rule decides a file. Each `[[ruling]]` table holds one case
-  that the plan cannot settle alone. The keys of a rule are the fields of
+  that the plan cannot settle alone: the key `id` names the case, and the
+  key `outcome` records the decision. A table without `outcome` leaves
+  its case open. The keys of a rule are the fields of
   `video_library.catalog.Rule`.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
   file where it is. `plan` stops at another word, such as
   `unknown action: 'copy'`.
-- The key `label` names one copy of a film: an audio language code such
-  as `ja`, an edition word such as `extended`, or a resolution tag such as
-  `1080p`. A label holds lower-case ASCII letters and digits only, and
-  `plan` stops at another text, such as `bad label: 'EN'`. A movie whose
-  rule holds a label takes the path `movies/<movie>/<movie>.<label>.<ext>`,
-  and its artwork takes the name `<movie>.<label>-<kind>.<ext>`, such as
-  `film.2001.ja-poster.jpg`. A file under `.actors/` takes the path
-  `movies/<movie>/.actors/<name>`, with no label. Without a label, a movie
-  takes `movies/<movie>/<movie>.<ext>`, and its artwork takes
-  `<movie>-<kind>.<ext>`. See "Two copies of a film".
+- The key `label` names one copy of a film or of an episode: an audio
+  language code such as `ja`, an edition word such as `extended`, or a
+  resolution tag such as `1080p`. A label holds lower-case ASCII letters
+  and digits only, and `plan` stops at another text, such as
+  `bad label: 'EN'`. A movie whose rule holds a label takes the path
+  `movies/<movie>/<movie>.<label>.<ext>`, and its artwork takes the name
+  `<movie>.<label>-<kind>.<ext>`, such as `film.2001.ja-poster.jpg`. A
+  file under `.actors/` takes the path `movies/<movie>/.actors/<name>`,
+  with no label. Without a label, a movie takes `movies/<movie>/<movie>.<ext>`,
+  and its artwork takes `<movie>-<kind>.<ext>`. See "Two copies of a film".
+- An episode whose rule holds a label takes the name
+  `<show>.<code>.<label>.<title>.<ext>`, such as `x.s01e01.ja.pilot.mkv`:
+  the label follows the episode code. An extra takes no label. On a
+  `keep` rule, `label` declares the label that the name of a kept episode
+  file already holds, and `plan` stops with
+  `kept copy without its label: <old path>` when the name does not hold
+  it. See "Two copies of an episode".
 - A listing can hold a library folder. A keep rule, such as
   `match = '^movies/'` with `action = 'keep'`, leaves each file of that
   folder in place, so that a late subtitle joins the video that the
@@ -231,7 +241,11 @@ changes no mode and no owner.
   With the keep rule alone, the plan creates a new `INFO.yaml` at the
   kept path, and `check` refuses the plan with `new path used 2 times`.
   A second copy of a film in its folder takes a rule with a label in place
-  of the keep rule (see "Two copies of a film").
+  of the keep rule (see "Two copies of a film"). A second copy of an
+  episode opens a case (see "Two copies of an episode"). When the catalog
+  settles the case with both copies kept, the library copy takes a rule
+  with a label in place of the keep rule, or a keep rule that declares
+  the label that its name already holds.
 - A listed `.nomedia` of a library folder is a kept file when no rule
   matches it. An unlisted `.nomedia` of an extras folder that gets a new
   extra gets a `create` row: `apply` reports an empty one as
@@ -257,8 +271,8 @@ changes no mode and no owner.
   `movies/<movie>/`. When the rule also sets `label`, the video is the
   only kept video of that folder with the stem `<movie>.<label>`. When the
   rule sets `show`, the video is the only kept video of `shows/<show>/`
-  outside `extras/` with the season and the
-  episode of the subtitle. The season and the episode come from the name
+  outside `extras/` with the season and the episode of the subtitle, also
+  when the rule sets `label`. The season and the episode come from the name
   of the subtitle file or from its rule, and not from the name of a
   folder. With none, or with more than one, `plan` stops with
   `subtitle without a video: <old path>`. With the keep rule
@@ -357,7 +371,9 @@ changes no mode and no owner.
   file that the batch places, or when the old file holds a line that the
   tool does not write. For such a line, the message names the old file and
   the line number. A line that holds a control character is such a line,
-  because the tool writes each control character in its escape form.
+  because the tool writes each control character in its escape form. A
+  kept range key, or a kept key of another file of the same episode, does
+  not cover a copy of an episode (see "Two copies of an episode").
 - When the plan renames a listed video inside its library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new file holds that entry under the new file name, with
@@ -437,6 +453,257 @@ The labels have these limits:
   `1999`, which Kodi reads as the year of the film, or `cd1` beside
   `cd2`, which Kodi stacks.
 
+## Two copies of an episode
+
+A show folder can hold two or more copies of one episode, such as two
+audio languages. Kodi lists each copy as a row of its own with the same
+episode number, so `apply` holds back the placed copies until the
+catalog settles the case.
+
+### The copies case
+
+Each placed episode file that shares an episode with another episode
+file of its show belongs to the case `copies-<show>.<code>`, where
+`<code>` is the code of the first episode that the file shares, such as
+`copies-x.s01e01`. The other file counts also when it is a kept file of
+the show folder, but a kept file does not belong to a case and stays as
+it is. A file of two episodes thus belongs to one case only.
+
+While the catalog holds no `outcome` for the case, the case is open. The
+plan then gives each placed copy whose rule does not hold a label a
+provisional label, `copy1`, `copy2` and so on in the order of the old
+paths, such as `x.s01e01.copy1.pilot.mkv`, so that two copies never take
+one name. A placed copy whose rule holds a label keeps that label. The
+rows of each placed copy and of its subtitles carry the id of the case.
+`check` passes such a plan, because a row of an open case alone does not
+make a test of video stems refuse a set of videos (see Commands).
+`preflight` and `apply --real` refuse each row of the case with
+`row has an open ruling: <old path>`, and the run changes nothing.
+
+The case has two options:
+
+- a: keep one copy. A `remove` rule moves each other copy to `_removed/`,
+  and then the case does not open.
+- b: keep all copies. The rule of each copy gives it a label, and a
+  `[[ruling]]` table with the id of the case and an `outcome` settles the
+  case (see the recipes).
+
+### Labels
+
+With a ruling, each copy needs a label: each placed copy of the case, and
+each kept episode file of the show folder that holds an episode of such a
+placed copy. The `label` key of the rule of a copy names the copy (see
+Inputs), and the subtitles of the copy take its new stem. `plan` stops at
+a copy that breaks this rule:
+
+- `copy without a label: <old path>`: the rule of the copy does not hold
+  a label. A kept copy counts as one without a label unless its keep rule
+  declares the label, because a label and a word of a title have the same
+  form.
+- `kept copy without its label: <old path>`: a keep rule declares a
+  label, and the name of the kept episode file does not hold it. This
+  stop applies also when the plan does not open a copies case, because
+  the declaration is false.
+- `copy with the label of a kept copy: <old path>`: a placed copy takes
+  the label that a kept copy of one of its episodes holds.
+
+A keep rule, such as `match = '^shows/x/x\.s01e01\.en\.'` with
+`action = 'keep'` and `label = 'en'`, can declare the label of a library copy
+that already holds one, so that the copy stays as it is (see the last recipe).
+The tool reads the label only as the word directly after the episode code, in
+the lower-case form that the tool writes: `x.s01e01.en.pilot.mkv` holds `en`,
+and `X.S01E01.en.Pilot.mkv` stops the plan with `kept copy without its label`.
+The tool accepts a title that starts with the label word, because the rule
+declares the label: `label = 'pilot'` on `x.s01e01.pilot.mkv` passes. Each
+such keep rule stands before the keep rule of the show folder (see Inputs).
+
+### Recipes
+
+The first three recipes start from the show folder `shows/x/` with one
+regular season. The folder holds `INFO.yaml`, `x.s01e01.pilot.mkv` with its
+subtitle `x.s01e01.pilot.en.srt`, and `x.s01e02.second.mkv`. A new copy
+of the first episode lies in `staging/<release>/`, shown as `<staged>/`,
+with a subtitle in `Subs/`. Here `<release>` stands for
+`Show.X.S01E01.Pilot.1080p.WEB-DL.x264-GRP`.
+
+To keep the library copy, a `remove` rule moves the new copy to `_removed/`,
+and the case does not open:
+
+```toml
+[[rule]]
+match = '^staging/'
+action = 'remove'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+```
+
+To keep the new copy, a `remove` rule moves the library copy and its
+subtitle to `_removed/`, and the new copy takes the name `x.s01e01.pilot.mkv`.
+The rule of `INFO.yaml` keeps the entry of the other episode only, because a
+kept entry of the old name covers the new file:
+
+```toml
+[[rule]]
+match = '^shows/x/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e02.second.mkv']
+
+[[rule]]
+match = '^shows/x/x\.s01e01\.'
+action = 'remove'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+```
+
+To keep both copies, the rule of the library copy gives it the label
+`en`, the rule of the new copy gives it `ja`, and a ruling settles the
+case:
+
+```toml
+[[rule]]
+match = '^shows/x/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e01.pilot.mkv', 'x.s01e02.second.mkv']
+
+[[rule]]
+match = '^shows/x/x\.s01e01\.'
+show = 'x'
+regular_seasons = 1
+label = 'en'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'ja'
+
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all copies'
+```
+
+This catalog gives these new names in `shows/x/`:
+
+```text
+old path                        new name
+shows/x/x.s01e01.pilot.mkv      x.s01e01.en.pilot.mkv
+shows/x/x.s01e01.pilot.en.srt   x.s01e01.en.pilot.en.srt
+<staged>/<release>.mkv          x.s01e01.ja.pilot.mkv
+<staged>/Subs/2_English.srt     x.s01e01.ja.pilot.en.srt
+```
+
+The new `INFO.yaml` holds the old entry of `x.s01e01.pilot.mkv` under
+`x.s01e01.en.pilot.mkv`, with its CRC32 value, and a new entry for
+`x.s01e01.ja.pilot.mkv`.
+
+The last recipe starts from a show folder that holds `INFO.yaml`,
+`x.s01e01.en.pilot.mkv`, `x.s01e01.ja.pilot.mkv` and `x.s01e02.second.mkv`.
+To add one more copy beside the two kept copies, a keep rule for each kept copy
+declares its label, and the rule of the new copy gives it a third label:
+
+```toml
+[[rule]]
+match = '^shows/x/INFO\.yaml$'
+action = 'remove'
+kept_entries = [
+  'x.s01e01.en.pilot.mkv',
+  'x.s01e01.ja.pilot.mkv',
+  'x.s01e02.second.mkv',
+]
+
+[[rule]]
+match = '^shows/x/x\.s01e01\.en\.'
+action = 'keep'
+label = 'en'
+
+[[rule]]
+match = '^shows/x/x\.s01e01\.ja\.'
+action = 'keep'
+label = 'ja'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'fr'
+
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all copies'
+```
+
+The new copy becomes `x.s01e01.fr.pilot.mkv`, and the kept copies stay
+as they are.
+
+### INFO.yaml of the copies
+
+The new `INFO.yaml` holds an entry for each copy, with one exception for
+a kept range key, because a range key covers each file of its episodes
+that has no key of its own (see Plan files). A kept range key, such as
+`s01e01-s01e02`, covers a library copy that the plan renames when the old
+file holds no key for that copy. The new file then holds no entry for
+that copy, and the range entry stays. Each new copy gets a key of its
+own. A library copy with a key of its own in the old file keeps that key,
+and the key keeps the lines of the old entry only when `kept_entries`
+lists the old name of the copy (see Inputs).
+
+When the old `INFO.yaml` holds the range entry `s01e01-s01e02` in place of
+the two entries of the episodes, the recipe that keeps both copies takes
+`kept_entries = ['s01e01-s01e02']`, and the new file reads:
+
+```yaml
+files:
+  x.s01e01.ja.pilot.mkv:
+    source: WEB-DL
+    group: GRP
+  s01e01-s01e02:
+    source: AMZN WEB-DL
+    group: OLD
+crc32:
+  x.s01e02.second.mkv: 'EEFF0011'
+  x.s01e01.en.pilot.mkv: 'AABBCCDD'
+crc32_verified: 2000-01-01
+```
+
+A kept range key over a new file that is not a copy still stops the
+plan. When the show folder holds only `x.s01e01.pilot.mkv` under the
+range key `s01e01-s01e02`, a staged second episode that becomes
+`x.s01e02.second.mkv` stops it with
+`kept entries cover new files: x.s01e02.second.mkv`.
+
+The copies have these limits:
+
+- Two placed copies with one label and different titles, such as
+  `x.s01e01.ja.pilot.mkv` and `x.s01e01.ja.the.pilot.mkv`, pass `check`.
+- A rule with `show` and a label doubles a label that the name of a
+  library copy already holds: `x.s01e01.en.pilot.mkv` becomes
+  `x.s01e01.en.en.pilot.mkv`, and `check` passes the plan. A keep rule
+  that declares the label leaves such a copy as it is.
+- In an open case, the new `INFO.yaml` lists the provisional names, and
+  its `create` row does not carry a ruling.
+- A file of two episodes belongs to the case of the first episode that
+  it shares, so `RULINGS.txt` can list the case of its second episode
+  with `files: 1`, although two files hold that episode.
+- A late subtitle of an episode with two kept copies stops the plan (see
+  Inputs).
+
 ## Plan files
 
 - `plan.tsv`: one row per listed file outside `_removed/`, per new file and
@@ -458,7 +725,9 @@ The labels have these limits:
   apply step creates. The plan creates an empty `.nomedia` in each extras
   folder that gets a new extra and holds no kept one, so that Kodi does
   not scan the extras. In `INFO.yaml`, a folder key such as `extras`
-  covers each file of that folder that has no key of its own.
+  covers each file of that folder that has no key of its own, and a range
+  key such as `s01e01-s01e02` covers each file of its episodes that has no
+  key of its own.
 
 A control character (C0, DEL, C1, a bidi control, or a line or paragraph
 separator) of a release note or a stream value takes its escape form in
