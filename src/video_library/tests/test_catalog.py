@@ -135,6 +135,45 @@ class CatalogTests(TestCase):
                 t.catalog._rules
             t.assertEqual(str(caught.exception), "unknown ruling: 'none'")
 
+        with t.subTest('reads each role, also an empty one'):
+            tables = [
+                {'match': 'forced', 'role': 'forced'},
+                {'match': 'sdh', 'role': 'sdh'},
+                {'match': 'empty', 'role': ''},
+                {'match': 'tagless-empty', 'tagless': True, 'role': ''},
+            ]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [rule.role for rule in ret],
+                [table['role'] for table in tables],
+            )
+
+        with t.subTest('raises ValueError on an unknown role'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'role': 'forcd'}]}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(str(caught.exception), "unknown role: 'forcd'")
+
+        with t.subTest('raises ValueError on a role of a tagless rule'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'tagless': True, 'role': 'sdh'}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception), "role on a tagless rule: 'sdh'"
+            )
+
     def test_rulings(t) -> None:
         ret = t.catalog.rulings
         t.assertEqual(

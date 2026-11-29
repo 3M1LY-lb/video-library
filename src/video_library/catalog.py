@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
+ROLES = frozenset(('forced', 'sdh'))
 EXPRESSION_KEYS = ('match', 'pattern')
 
 
@@ -32,6 +33,7 @@ class Rule(NamedTuple):
     pad: int = 0
     language: str = ''
     tagless: bool = False
+    role: str | None = None
     source: str | None = None
     group: str | None = None
     edition: str | None = None
