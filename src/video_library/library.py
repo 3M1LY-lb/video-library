@@ -13,7 +13,13 @@ from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
-from video_library.placement import ARTWORK, LANGUAGE_NAME, Placement, Show
+from video_library.placement import (
+    ARTWORK,
+    LANGUAGE_NAME,
+    VIDEOS,
+    Placement,
+    Show,
+)
 from video_library.release_name import ReleaseName
 from video_library.streams import StreamTable
 
@@ -685,6 +691,9 @@ class Library:
     def _video_of(self, path: str) -> str:
         """Return the video that a subtitle belongs to.
 
+        A subtitle whose folder holds no video takes the kept video that
+        fits its rule.
+
         Raises
         ------
         ValueError
@@ -709,19 +718,31 @@ class Library:
             for video in self._videos
                 if video.rpartition('/')[0] == base
         ]  # fmt: skip
-        found = _matching_video(videos, stem, key, bool(subtitle_indexes))
+        found = (
+            _matching_video(videos, stem, key, bool(subtitle_indexes))
+            if videos
+            else self._kept_video(path)
+        )
         if not found:
             raise ValueError(f'subtitle without a video: {path}')
         return found
 
     def _kept_video(self, path: str) -> str:
         """Return the only kept video that fits a subtitle rule, or ''."""
-        raise NotImplementedError
+        rule = self._rules[path]
+        candidates: list[str] = []
+        if rule and rule.movie:
+            candidates = self._kept_videos.get(f'movies/{rule.movie}', [])
+        return candidates[0] if len(candidates) == 1 else ''
 
     @cached_property
     def _kept_videos(self) -> dict[str, list[str]]:
         """The kept videos, by the show or movie folder of each."""
-        raise NotImplementedError
+        kept: dict[str, list[str]] = {}
+        for path, placement in self._placements.items():
+            if placement.kind == 'keep' and placement.extension in VIDEOS:
+                kept.setdefault(_library_folder(path), []).append(path)
+        return kept
 
     def _ruling(self, key: str) -> Ruling:
         """Return the ruling of one id, from the catalog or the tool."""
