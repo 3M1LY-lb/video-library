@@ -32,10 +32,15 @@ SITES = re.compile(
     r'\.[a-z]{2,3}$|^(bosoro|rekako|fodito|dulufa|fekazu|dinile|darani)$', re.IGNORECASE
 )
 EDGE = r'(?<![a-z0-9])'
+# iT and Amazon count only directly before a web kind, because both are
+# also title words.
 SERVICE = re.compile(
-    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|yt|ma)(?![a-z0-9])',
+    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|pmtp|yt|ma|'
+    r'(?:(?-i:iT)|amazon)(?=[ ._-]web(?:-?dl|-?rip)?(?![a-z])))'
+    r'(?![a-z0-9])',
     re.IGNORECASE,
 )
+SERVICE_NAMES = {'amazon': 'AMZN', 'it': 'iT'}
 KIND = re.compile(
     rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web-?dl)|'
     r'(?P<WEBRip>web-?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
@@ -141,10 +146,9 @@ class ReleaseName:
     @property
     def source(self) -> str:
         """The streaming service and the source kind, such as `NF WEB-DL`."""
-        service = SERVICE.search(self._tag_text)
         kind = KIND.search(self._tag_text)
         parts = (
-            service.group(1).upper() if service else '',
+            self._service,
             KIND_NAMES.get(kind.lastgroup, kind.lastgroup) if kind else '',
         )
         return ' '.join(filter(None, parts))
@@ -214,6 +218,13 @@ class ReleaseName:
             if found:
                 return found
         return None
+
+    @property
+    def _service(self) -> str:
+        """The streaming service of the name, or an empty text."""
+        found = SERVICE.search(self._tag_text)
+        tag = found.group(1) if found else ''
+        return SERVICE_NAMES.get(tag.lower(), tag.upper())
 
     @property
     def _tag_text(self) -> str:
