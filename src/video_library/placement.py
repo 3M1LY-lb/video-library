@@ -80,7 +80,9 @@ class Placement:
     @property
     def episode_count(self) -> int:
         """The number of episodes that the file holds."""
-        raise NotImplementedError
+        if self._rule and self._rule.episode_count is not None:
+            return self._rule.episode_count
+        return self._name.episode_count
 
     @property
     def title(self) -> str:
