@@ -364,6 +364,12 @@ class Library:
         }  # fmt: skip
 
     @cached_property
+    def _subtitle_placements(self) -> dict[str, Placement]:
+        """The placement of each subtitle, given the stem of the old file
+        name of its video."""
+        raise NotImplementedError
+
+    @cached_property
     def _rulings_of(self) -> dict[str, str]:
         """The open case of each held-back file."""
         settled = {ruling.id for ruling in self.ruled}

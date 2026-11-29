@@ -497,6 +497,7 @@ class LibraryTests(TestCase):
                 'subtitle', language='en', extension='idx'
             ),
         }
+        t.library._subtitle_placements = t.library._placements
         t.library._rules = {path: None for path in t.library._placements}
         t.library._rules['F/Subs/Film.idx'] = rule(movie='m', tagless=True)
         t.library._rules['F/Subs/Second.idx'] = rule(movie='m', tagless=True)
@@ -555,7 +556,7 @@ class LibraryTests(TestCase):
         with t.subTest(
             'groups by video, language, region, role and extension'
         ):
-            t.library._placements = {
+            t.library._subtitle_placements = {
                 'F/Subs/3_English.srt': subtitle('en'),
                 'F/Subs/2_English.srt': subtitle('en'),
                 'F/Forced.srt': subtitle('en', role='forced'),
@@ -567,7 +568,7 @@ class LibraryTests(TestCase):
                 ),
                 'G/Other.en.srt': subtitle('en'),
             }
-            t.library._rules = {path: None for path in t.library._placements}
+            t.library._rules = dict.fromkeys(t.library._subtitle_placements)
             t.library._rules['F/Film.idx'] = rule(tagless=True)
             t.library._subtitle_videos = {
                 'F/Subs/3_English.srt': 'F/video.mkv',
@@ -601,16 +602,16 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('orders each group by track, then by path'):
-            t.library._placements = {
+            t.library._subtitle_placements = {
                 'F/Subs/10_English.srt': subtitle('en', track=10),
                 'F/Film.en.srt': subtitle('en'),
                 'F/Subs/9_English.srt': subtitle('en', track=9),
                 'F/English.srt': subtitle('en'),
             }
-            t.library._rules = {path: None for path in t.library._placements}
-            t.library._subtitle_videos = {
-                path: 'F/video.mkv' for path in t.library._placements
-            }
+            t.library._rules = dict.fromkeys(t.library._subtitle_placements)
+            t.library._subtitle_videos = dict.fromkeys(
+                t.library._subtitle_placements, 'F/video.mkv'
+            )
 
             ret = t.library._subtitle_groups
 
@@ -625,6 +626,35 @@ class LibraryTests(TestCase):
                     ],
                 },
             )
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__subtitle_placements(t, placement_class: Mock) -> None:
+        t.library._subtitle_videos = {
+            'F/Film.2001.en.srt': 'F/Film.2001.1080p.mkv',
+            'G/Subs/2_English.srt': 'G/Show.S01E01.mkv',
+        }
+        t.library._rules = {
+            'F/Film.2001.en.srt': sentinel.rule_f,
+            'G/Subs/2_English.srt': sentinel.rule_g,
+        }
+        placement_class.side_effect = [sentinel.film_en, sentinel.show_en]
+
+        ret = t.library._subtitle_placements
+
+        t.assertEqual(
+            ret,
+            {
+                'F/Film.2001.en.srt': sentinel.film_en,
+                'G/Subs/2_English.srt': sentinel.show_en,
+            },
+        )
+        t.assertEqual(
+            placement_class.mock_calls,
+            [
+                call('F/Film.2001.en.srt', sentinel.rule_f, 'Film.2001.1080p'),
+                call('G/Subs/2_English.srt', sentinel.rule_g, 'Show.S01E01'),
+            ],
+        )
 
     def test__rulings_of(t) -> None:
         t.library._placements = {

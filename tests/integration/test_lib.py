@@ -66,6 +66,8 @@ SUBTITLE_FILES = (
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.mkv',
     f'{BESIDE_VIDEO}/English.srt',
     f'{BESIDE_VIDEO}/English-SDH.srt',
+    f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.en.forced.srt',
+    f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.srt',
     f'{IN_SUBTITLES}/in.subtitles.mp4',
     f'{IN_SUBTITLES}/Subtitles/9_English.srt',
     f'{IN_SUBTITLES}/Subtitles/10_English.srt',
@@ -332,6 +334,14 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 rows,
                 [
+                    (
+                        f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.en.forced.srt\t'
+                        'movies/one.2001/one.2001.en.forced.srt\t'
+                    ),
+                    (
+                        f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.srt\t'
+                        'movies/one.2001/one.2001.es.latam.srt\t'
+                    ),
                     (
                         f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.mkv\t'
                         'movies/one.2001/one.2001.mkv\t'
