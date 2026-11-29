@@ -561,6 +561,12 @@ class Library:
         return renamed
 
     @cached_property
+    def _namesakes(self) -> frozenset[str]:
+        """The old paths of the renamed videos that share their old file
+        name with another renamed video of their library folder."""
+        raise NotImplementedError
+
+    @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml, by the folder of that
         file.

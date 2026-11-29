@@ -1176,6 +1176,7 @@ class LibraryTests(TestCase):
             'movies/m': {'m.mkv': sentinel.m},
             'shows/x': {'x.s01e01.mkv': sentinel.x},
         }
+        t.library._namesakes = frozenset()
 
         with t.subTest('returns the new name of a video with a kept key'):
             t.library._renamed = {
@@ -1208,6 +1209,21 @@ class LibraryTests(TestCase):
             ret = t.library._carried
 
             t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a namesake'):
+            t.library.__dict__.pop('_carried', None)
+            t.library._renamed = {
+                'movies/m/m.mkv': 'm.en.mkv',
+                'shows/x/a/x.s01e01.mkv': 'x.s01e01.a.mkv',
+                'shows/x/b/x.s01e01.mkv': 'x.s01e01.b.mkv',
+            }
+            t.library._namesakes = frozenset(
+                {'shows/x/a/x.s01e01.mkv', 'shows/x/b/x.s01e01.mkv'}
+            )
+
+            ret = t.library._carried
+
+            t.assertEqual(ret, {'movies/m/m.mkv': 'm.en.mkv'})
 
     def test__renamed(t) -> None:
         with t.subTest('returns the new name of a video in its folder'):
@@ -1273,6 +1289,32 @@ class LibraryTests(TestCase):
             ret = t.library._renamed
 
             t.assertEqual(ret, {})
+
+    def test__namesakes(t) -> None:
+        with t.subTest('returns the videos of a folder with one old name'):
+            t.library._renamed = {
+                'shows/x/a/x.extra.mkv': 'x.extra.a.mkv',
+                'shows/x/b/x.extra.mkv': 'x.extra.b.mkv',
+                'shows/x/a/x.s01e01.mkv': 'x.s01e01.a.mkv',
+            }
+
+            ret = t.library._namesakes
+
+            t.assertEqual(
+                ret,
+                frozenset({'shows/x/a/x.extra.mkv', 'shows/x/b/x.extra.mkv'}),
+            )
+
+        with t.subTest('leaves out one old name in two library folders'):
+            t.library.__dict__.pop('_namesakes', None)
+            t.library._renamed = {
+                'shows/x/a/x.extra.mkv': 'x.extra.a.mkv',
+                'shows/y/a/x.extra.mkv': 'x.extra.b.mkv',
+            }
+
+            ret = t.library._namesakes
+
+            t.assertEqual(ret, frozenset())
 
     def test__kept_entries(t) -> None:
         entries = {
@@ -1407,6 +1449,7 @@ class LibraryTests(TestCase):
                 spec=['crc32'], crc32={'x.s01e01.mkv': '0000000B'}
             ),
         }
+        t.library._namesakes = frozenset()
 
         with t.subTest('returns the old value of a video under its new name'):
             t.library._renamed = {
@@ -1439,6 +1482,21 @@ class LibraryTests(TestCase):
             ret = t.library._moved_crc32
 
             t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a namesake'):
+            t.library.__dict__.pop('_moved_crc32', None)
+            t.library._renamed = {
+                'movies/m/m.mkv': 'm.en.mkv',
+                'shows/x/a/x.s01e01.mkv': 'x.s01e01.a.mkv',
+                'shows/x/b/x.s01e01.mkv': 'x.s01e01.b.mkv',
+            }
+            t.library._namesakes = frozenset(
+                {'shows/x/a/x.s01e01.mkv', 'shows/x/b/x.s01e01.mkv'}
+            )
+
+            ret = t.library._moved_crc32
+
+            t.assertEqual(ret, {'movies/m': {'m.en.mkv': '0000000A'}})
 
     def test__kept_dates(t) -> None:
         t.library._kept_infos = {
