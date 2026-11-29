@@ -603,8 +603,10 @@ class Library:
         """Return the INFO.yaml item of one video."""
         placement = self._placements[path]
         code = None
+        count = 1
         if placement.kind == 'episode':
             code = (placement.season, placement.episode)
+            count = placement.episode_count
         inner = target[len(_library_folder(target)) + 1 :]
         return InfoItem(
             target.rsplit('/', 1)[-1],
@@ -613,6 +615,7 @@ class Library:
             placement.crc32,
             self._crc32.results.get(path) == 'ok',
             inner.rpartition('/')[0],
+            count,
         )
 
     def _attributes_of(self, path: str) -> dict[str, str]:
