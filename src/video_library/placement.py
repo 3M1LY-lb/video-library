@@ -419,9 +419,10 @@ class Show:
         """The digit count of every episode number of the show."""
         return 3 if max(self._episodes_of, default=0) >= 100 else 2
 
-    def path(self, placement: ShowFile) -> str:
+    def path(self, placement: ShowFile, label: str) -> str:
         """Return the library path of an episode or an extra.
 
+        The label follows the episode code, and an extra does not take a label.
         An extra name that starts with the folder name and a dot does not
         take the folder name again.
         """

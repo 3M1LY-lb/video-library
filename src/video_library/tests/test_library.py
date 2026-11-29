@@ -412,9 +412,14 @@ class LibraryTests(TestCase):
             show.path.return_value = 'shows/x/x.s01e01.mkv'
             t.library._shows = {'x': show}
             t.library._subtitles = {'s.srt': ('movies/m/m.en.srt', '')}
+            episode = placement('episode', season=1, episode=1)
+            labelled = placement('episode', season=1, episode=1)
             cases = (
-                ('e.mkv', placement('episode', season=1, episode=1),
+                ('e.mkv', episode,
                  rule(show='x'),
+                 'shows/x/x.s01e01.mkv'),
+                ('l/e.mkv', labelled,
+                 rule(show='x', label='ja'),
                  'shows/x/x.s01e01.mkv'),
                 ('f/m.mkv', placement('movie'), rule(movie='m.2001'),
                  'movies/m.2001/m.2001.mkv'),
@@ -449,6 +454,10 @@ class LibraryTests(TestCase):
             ret = t.library._targets
 
             t.assertEqual(ret, {case[0]: case[3] for case in cases})
+            t.assertEqual(
+                show.path.call_args_list,
+                [call(episode, ''), call(labelled, 'ja')],
+            )
 
         with t.subTest('raises ValueError for an episode without a number'):
             t.library.__dict__.pop('_targets', None)

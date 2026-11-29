@@ -280,6 +280,17 @@ match = '^copies/ja/'
 movie = 'film.2001'
 label = 'ja'
 """
+LABELLED_EPISODE = (
+    'copies/ja/Show.X.S01E01.Pilot.en.srt',
+    'copies/ja/Show.X.S01E01.Pilot.mkv',
+)
+LABELLED_EPISODE_CATALOG = """
+[[rule]]
+match = '^copies/ja/'
+show = 'x'
+regular_seasons = 1
+label = 'ja'
+"""
 RENAMED_COPY = (
     'movies/film.2001/INFO.yaml',
     'movies/film.2001/film.2001.de.forced.srt',
@@ -1742,6 +1753,37 @@ class WritePlanTests(TestCase):
                 "  film.2001.ja.mkv: '11223344'\n"
                 "  film.2001.en.mp4: 'AABBCCDD'\n",
             )
+
+    def test_labelled_episode(t) -> None:
+        with t.subTest('a labelled episode and its subtitle pass the check'):
+            folders = ['', 'copies', 'copies/ja']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in LABELLED_EPISODE)
+            )
+            t.inputs['catalog'].write_text(LABELLED_EPISODE_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tcopies/ja/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.ja.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tcopies/ja/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.ja.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tcopies/ja\t\t',
+                    'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
 
     def test_new_episode_beside_a_kept_episode(t) -> None:
         with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):

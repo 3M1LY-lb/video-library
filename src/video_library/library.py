@@ -747,7 +747,7 @@ class Library:
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
-            return self._shows[rule.show].path(placement)
+            return self._shows[rule.show].path(placement, rule.label)
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
             return f'movies/{rule.movie}/{stem}.{placement.extension}'

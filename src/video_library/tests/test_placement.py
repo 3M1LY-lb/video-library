@@ -575,7 +575,7 @@ class ShowTests(TestCase):
                     extra_name=name,
                     extension='mkv',
                 )
-                ret = t.show.path(placement)
+                ret = t.show.path(placement, '')
                 t.assertEqual(ret, expected)
 
         with t.subTest('writes each code of a file at the width of the show'):
@@ -592,9 +592,35 @@ class ShowTests(TestCase):
                 extension='mkv',
             )
 
-            ret = t.show.path(placement)
+            ret = t.show.path(placement, '')
 
             t.assertEqual(ret, 'shows/show.one/show.one.s01e005e006.mkv')
+
+        for case, kind, title, expected in (
+            ('puts the label after the code', 'episode', 'pilot',
+             'shows/show.one/show.one.s01e05.ja.pilot.mkv'),
+            ('puts the label last without a title', 'episode', '',
+             'shows/show.one/show.one.s01e05.ja.mkv'),
+            ('gives an extra no label', 'extra', '',
+             'shows/show.one/extras/show.one.clip.mkv'),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.show._regular_seasons = 1
+                t.show._episodes_of = [5]
+                placement = Mock(
+                    spec=[*PLACEMENT_FACTS, 'extension'],
+                    kind=kind,
+                    season=1,
+                    episode=5,
+                    episode_count=1,
+                    title=title,
+                    extra_name='clip',
+                    extension='mkv',
+                )
+
+                ret = t.show.path(placement, 'ja')
+
+                t.assertEqual(ret, expected)
 
     def test__episodes_of(t) -> None:
         t.show._placements = [

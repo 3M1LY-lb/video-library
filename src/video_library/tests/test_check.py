@@ -95,6 +95,24 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        with t.subTest('finds none in two labelled copies of an episode'):
+            rows = list(VALID)
+            stem = 'shows/show.one/show.one.s01e01'
+            rows[0] = Row(
+                'move', 'S/Show.S01E01.mkv', f'{stem}.en.pilot.mkv', ''
+            )
+            rows[1] = Row(
+                'move', 'S/Show.S01E01.srt', f'{stem}.en.pilot.en.srt', ''
+            )
+            rows[3] = Row('move', 'S/Clip 1.mkv', f'{stem}.ja.pilot.mkv', '')
+            t.plan_check._rows = rows
+            t.plan_check.__dict__.pop('_video_stems', None)
+            t.plan_check.__dict__.pop('_emptied_folders', None)
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(ret, [])
+
         for change, expected in (
             (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
@@ -169,6 +187,16 @@ class PlanCheckTests(TestCase):
                   'show.one.s01e01.flash.video in shows/show.one')],
             ),
             (
+                {0: Row('move', 'S/Show.S01E01.mkv',
+                        'shows/show.one/show.one.s01e01.en.mkv', ''),
+                 1: Row('move', 'S/Show.S01E01.srt',
+                        'shows/show.one/show.one.s01e01.en.en.srt', ''),
+                 3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e01.eng.mkv', '')},
+                [('stem show.one.s01e01.en is a prefix of '
+                  'show.one.s01e01.eng in shows/show.one')],
+            ),
+            (
                 {1: Row('move', 'S/Show.S01E01.srt',
                         'shows/show.one/show.one.s01e01.sdh.srt', '')},
                 [('not a subtitle name: '
@@ -187,6 +215,24 @@ class PlanCheckTests(TestCase):
                         '')},
                 [('Kodi reads S01E10, S01E11, S02E03 from '
                   'shows/show.one/show.one.s01e10e11.the.s02e03.mkv')],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e02.2.mkv', '')},
+                [('Kodi reads S01E02.2 from '
+                  'shows/show.one/show.one.s01e02.2.mkv')],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e02.4k.mkv', '')},
+                [('Kodi reads S01E02.4 from '
+                  'shows/show.one/show.one.s01e02.4k.mkv')],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.s01e02.s01e03.mkv', '')},
+                [('Kodi reads S01E02, S01E03 from '
+                  'shows/show.one/show.one.s01e02.s01e03.mkv')],
             ),
             (
                 {4: Row('move', 'F/Film.mkv',
