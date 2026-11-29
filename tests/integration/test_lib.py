@@ -1202,3 +1202,33 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(problems, [])
+
+    def test_kept_movie_folder(t) -> None:
+        with t.subTest('a suspect kept video stays out of DISAGREEMENTS.txt'):
+            folder = t.root.parent / 'kept-movie'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(
+                'd\t0\t\nd\t0\tmovies\nd\t0\tmovies/film.2001\n'
+                'f\t1\tmovies/film.2001/film.2001.mkv\n'
+            )
+            inputs['damage'].write_text(
+                'movies/film.2001/film.2001.mkv\t1\tname\tsuspect\n'
+            )
+            inputs['crc32'].write_text(
+                'path\tsize\texpected\tactual\tresult\n'
+                'movies/film.2001/film.2001.mkv\t1\t0000000A\t0000000A\tok\n'
+            )
+            inputs['catalog'].write_text(KEPT_VIDEO_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            text = (out / 'DISAGREEMENTS.txt').read_text()
+
+            t.assertEqual(
+                text,
+                'DISAGREEMENTS\n'
+                '\n'
+                'The old name and the stream data disagree on these facts.\n'
+                'INFO.yaml takes the stream data.\n',
+            )

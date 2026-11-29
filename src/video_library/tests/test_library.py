@@ -314,9 +314,18 @@ class LibraryTests(TestCase):
         unread.disagreements.assert_not_called()
 
     def test_overrides(t) -> None:
-        t.damage.reasons = {'a.mkv': 'suspect', 'b.mkv': 'suspect'}
-        t.crc32.results = {'a.mkv': 'ok', 'b.mkv': 'mismatch'}
-        t.library._targets = {'a.mkv': 'shows/x/a.mkv'}
+        t.damage.reasons = {
+            'a.mkv': 'suspect',
+            'b.mkv': 'suspect',
+            'kept.mkv': 'suspect',
+        }
+        t.crc32.results = {
+            'a.mkv': 'ok',
+            'b.mkv': 'mismatch',
+            'kept.mkv': 'ok',
+        }
+        t.library._targets = {'a.mkv': 'shows/x/a.mkv', 'kept.mkv': 'kept.mkv'}
+        t.library._kept_paths = frozenset({'kept.mkv'})
 
         ret = t.library.overrides
 
