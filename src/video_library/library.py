@@ -627,6 +627,12 @@ class Library:
         return kept
 
     @cached_property
+    def _moved_crc32(self) -> dict[str, dict[str, str]]:
+        """The old CRC32 value that follows each renamed video to its new
+        file name, by the folder of the old INFO.yaml that holds the value."""
+        raise NotImplementedError
+
+    @cached_property
     def _kept_dates(self) -> dict[str, str]:
         """The date of the CRC32 test of each old INFO.yaml that keeps
         entries, by the folder of that file."""

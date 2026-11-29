@@ -1372,6 +1372,7 @@ class LibraryTests(TestCase):
             'shows/x/kept.mkv': placement('keep'),
         }
         t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
+        t.library._moved_crc32 = {}
 
         ret = t.library._kept_crc32
 
@@ -1379,6 +1380,65 @@ class LibraryTests(TestCase):
             ret,
             {'shows/x': {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}},
         )
+
+        with t.subTest('adds the value of a renamed video under its new name'):
+            t.library.__dict__.pop('_kept_crc32', None)
+            t.library._moved_crc32 = {
+                'shows/x': {'x.s02e01.title.mkv': '0000000B'},
+            }
+
+            ret = t.library._kept_crc32
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/x': {
+                        'x.s01e01.mkv': '0000000A',
+                        'kept.mkv': '0000000D',
+                        'x.s02e01.title.mkv': '0000000B',
+                    },
+                },
+            )
+
+    def test__moved_crc32(t) -> None:
+        t.library._kept_infos = {
+            'movies/m': Mock(spec=['crc32'], crc32={'m.mkv': '0000000A'}),
+            'shows/x': Mock(
+                spec=['crc32'], crc32={'x.s01e01.mkv': '0000000B'}
+            ),
+        }
+
+        with t.subTest('returns the old value of a video under its new name'):
+            t.library._renamed = {
+                'movies/m/m.mkv': 'm.en.mkv',
+                'shows/x/s01/x.s01e01.mkv': 'x.s01e01.title.mkv',
+            }
+
+            ret = t.library._moved_crc32
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m': {'m.en.mkv': '0000000A'},
+                    'shows/x': {'x.s01e01.title.mkv': '0000000B'},
+                },
+            )
+
+        with t.subTest('leaves out a video whose old name has no value'):
+            t.library.__dict__.pop('_moved_crc32', None)
+            t.library._renamed = {'movies/m/other.mkv': 'other.en.mkv'}
+
+            ret = t.library._moved_crc32
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video of a folder without an old file'):
+            t.library.__dict__.pop('_moved_crc32', None)
+            t.library._renamed = {'shows/y/y.s01e01.mkv': 'y.s01e01.a.mkv'}
+
+            ret = t.library._moved_crc32
+
+            t.assertEqual(ret, {})
 
     def test__kept_dates(t) -> None:
         t.library._kept_infos = {

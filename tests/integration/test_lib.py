@@ -341,6 +341,7 @@ CARRIED_INFO = (
     'crc32_verified: 2000-01-01\n'
 )
 STAGED_MP4 = f'{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP.mp4'
+STAGED_CRC32 = f'{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP.[11223344].mkv'
 CARRIED_NAME_CATALOG = """
 [[rule]]
 match = '^movies/film\\.2001/INFO\\.yaml$'
@@ -1654,6 +1655,56 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries cover new files: film.2001.mp4',
+            )
+
+        with t.subTest('a renamed copy carries its CRC32 value'):
+            folder = t.root.parent / 'carried-crc32'
+            folder.mkdir()
+            inputs = carried_inputs(folder, STAGED_VIDEO, RENAMED_COPY_CATALOG)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            text = (out / 'preview/movies/film.2001/INFO.yaml').read_text()
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  film.2001.ja.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  film.2001.en.mp4:\n'
+                '    source: AMZN WEB-DL\n'
+                '    group: OLD\n'
+                'crc32:\n'
+                "  film.2001.en.mp4: 'AABBCCDD'\n"
+                'crc32_verified: 2000-01-01\n',
+            )
+
+        with t.subTest('a carried CRC32 value and a new one share no date'):
+            folder = t.root.parent / 'carried-date'
+            folder.mkdir()
+            inputs = carried_inputs(folder, STAGED_CRC32, RENAMED_COPY_CATALOG)
+            out = folder / 'plan'
+            inputs['crc32'].write_text(
+                'path\tsize\texpected\tactual\tresult\n'
+                f'{STAGED_CRC32}\t1\t11223344\t11223344\tok\n'
+            )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            text = (out / 'preview/movies/film.2001/INFO.yaml').read_text()
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  film.2001.ja.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  film.2001.en.mp4:\n'
+                '    source: AMZN WEB-DL\n'
+                '    group: OLD\n'
+                'crc32:\n'
+                "  film.2001.ja.mkv: '11223344'\n"
+                "  film.2001.en.mp4: 'AABBCCDD'\n",
             )
 
     def test_new_episode_beside_a_kept_episode(t) -> None:
