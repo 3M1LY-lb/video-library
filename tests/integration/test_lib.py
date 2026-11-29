@@ -67,6 +67,7 @@ SUBTITLE_FILES = (
     f'{BESIDE_VIDEO}/English.srt',
     f'{BESIDE_VIDEO}/English-SDH.srt',
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.en.forced.srt',
+    f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.idx',
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.srt',
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.fr.2.srt',
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.fr.srt',
@@ -79,6 +80,10 @@ SUBTITLE_FILES = (
     f'{IN_SUBTITLES}/Subtitles/English SDH.srt',
 )
 SUBTITLE_CATALOG = """
+[[rule]]
+match = '\\.idx$'
+tagless = true
+
 [[rule]]
 match = '/11_English\\.srt$'
 role = 'forced'
@@ -339,6 +344,10 @@ class WritePlanTests(TestCase):
                     (
                         f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.en.forced.srt\t'
                         'movies/one.2001/one.2001.en.forced.srt\t'
+                    ),
+                    (
+                        f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.idx\t'
+                        'movies/one.2001/one.2001.idx\t'
                     ),
                     (
                         f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.srt\t'

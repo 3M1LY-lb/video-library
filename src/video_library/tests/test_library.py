@@ -565,7 +565,11 @@ class LibraryTests(TestCase):
                 'F/Latam.srt': subtitle('es', region='latam'),
                 'F/Film.srt': subtitle(''),
                 'F/Film.idx': placement(
-                    'subtitle', language='en', extension='idx', role='sdh'
+                    'subtitle',
+                    language='en',
+                    extension='idx',
+                    role='sdh',
+                    region='latam',
                 ),
                 'G/Other.en.srt': subtitle('en'),
             }
