@@ -18,6 +18,7 @@ REGIONS = frozenset(
 # The rule keys that take a value from a fixed set.
 TAG_CHOICES = {
     'role': ROLES,
+    'region': REGIONS,
 }
 EXPRESSION_KEYS = ('match', 'pattern')
 
@@ -78,6 +79,7 @@ class Catalog:
         ValueError
             A rule holds an unknown key or names an unknown ruling.
             A rule names an unknown role, or a tagless rule names a role.
+            A rule names an unknown region, or a tagless rule names a region.
         """
         return [self._rule(table) for table in self._tables.get('rule', [])]
 
