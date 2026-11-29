@@ -17,7 +17,8 @@ NON_TEXT = re.compile(
 )
 EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
 SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
-EPISODE_NAME = re.compile(r'\.s(\d+)e(\d+)\.')
+EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.')
+NUMBER = re.compile(r'\d+')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
@@ -49,7 +50,8 @@ class InfoItem(NamedTuple):
     @property
     def last_code(self) -> Code:
         """The code of the last episode of the file."""
-        raise NotImplementedError
+        season, episode = self.code
+        return (season, episode + self.count - 1)
 
 
 class InfoFile:
@@ -136,7 +138,7 @@ class InfoFile:
             return True
         if not item.code:
             return False
-        season, episode = item.code
+        season, episode = item.last_code
         return self._meets_kept(item.code, (season, episode + 1))
 
     def _meets_kept(self, low: Code, high: Code) -> bool:
@@ -148,8 +150,8 @@ class InfoFile:
 
     @cached_property
     def _kept_spans(self) -> list[tuple[Code, Code]]:
-        """The episode codes that each kept key of an episode or a range
-        covers: from the first code up to the second, without it."""
+        """The episode codes that each kept key of an episode file or a
+        range covers: from the first code up to the second, without it."""
         spans = []
         for key in self._kept_entries:
             episodes = EPISODE_RANGE.fullmatch(key)
@@ -162,8 +164,10 @@ class InfoFile:
                 first, last = map(int, seasons.groups())
                 spans.append(((first, 0), (last + 1, 0)))
             elif episode:
-                season, number = map(int, episode.groups())
-                spans.append(((season, number), (season, number + 1)))
+                season = int(episode.group(1))
+                numbers = NUMBER.findall(episode.group(2))
+                first, last = int(numbers[0]), int(numbers[-1])
+                spans.append(((season, first), (season, last + 1)))
         return spans
 
     def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
@@ -228,7 +232,7 @@ class InfoFile:
     @property
     def _width(self) -> int:
         """The digit count of the episode numbers in range keys."""
-        numbers = [item.code[1] for item in self._items if item.code]
+        numbers = [item.last_code[1] for item in self._items if item.code]
         return 3 if max(numbers, default=0) >= 100 else 2
 
     @property
@@ -237,7 +241,8 @@ class InfoFile:
         episodes: dict[int, list[int]] = {}
         for item in self._items:
             if item.code:
-                episodes.setdefault(item.code[0], []).append(item.code[1])
+                for season, episode in (item.code, item.last_code):
+                    episodes.setdefault(season, []).append(episode)
         return {
             season: (min(numbers), max(numbers))
             for season, numbers in episodes.items()
@@ -250,7 +255,7 @@ class InfoFile:
         """
         if not (previous.code and item.code):
             return False
-        season, episode = previous.code
+        season, episode = previous.last_code
         return previous.attributes == item.attributes and not (
             self._meets_kept((season, episode + 1), item.code)
         )
@@ -260,7 +265,7 @@ class InfoFile:
         if len(run) == 1:
             return run[0].name
         first_season, first_episode = run[0].code
-        last_season, last_episode = run[-1].code
+        last_season, last_episode = run[-1].last_code
         whole = (
             first_season < last_season
             and first_episode == self._season_bounds[first_season][0]
