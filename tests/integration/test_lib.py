@@ -263,6 +263,23 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+TWO_COPIES = (
+    'copies/en/film-poster.jpg',
+    'copies/en/film.mp4',
+    'copies/ja/film-poster.jpg',
+    'copies/ja/film.mkv',
+)
+TWO_COPIES_CATALOG = """
+[[rule]]
+match = '^copies/en/'
+movie = 'film.2001'
+label = 'en'
+
+[[rule]]
+match = '^copies/ja/'
+movie = 'film.2001'
+label = 'ja'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -1307,6 +1324,46 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 problems, ['stem film.2001 names 2 videos in movies/film.2001']
             )
+
+    def test_two_copies_of_a_movie(t) -> None:
+        with t.subTest('two labelled copies pass the check'):
+            folders = ['', 'copies', 'copies/en', 'copies/ja']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in TWO_COPIES)
+            )
+            t.inputs['catalog'].write_text(TWO_COPIES_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tcopies/en/film-poster.jpg\t'
+                        'movies/film.2001/film.2001.en-poster.jpg\t'
+                    ),
+                    (
+                        'move\tcopies/en/film.mp4\t'
+                        'movies/film.2001/film.2001.en.mp4\t'
+                    ),
+                    (
+                        'move\tcopies/ja/film-poster.jpg\t'
+                        'movies/film.2001/film.2001.ja-poster.jpg\t'
+                    ),
+                    (
+                        'move\tcopies/ja/film.mkv\t'
+                        'movies/film.2001/film.2001.ja.mkv\t'
+                    ),
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
+                    'rmdir\tcopies/en\t\t',
+                    'rmdir\tcopies/ja\t\t',
+                    'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
 
     def test_new_episode_beside_a_kept_episode(t) -> None:
         with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):
