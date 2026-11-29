@@ -77,11 +77,7 @@ class InfoFile:
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
-            lines.extend(
-                f'    {name}: {scalar(value)}'
-                for name, value in attributes.items()
-                    if value
-            )  # fmt: skip
+            lines.extend(_attribute_lines(attributes))
         lines.extend(self._kept_entries.values())
         if self._crc32:
             lines.append('crc32:')
@@ -133,7 +129,7 @@ class InfoFile:
         if item.name in self._kept_entries:
             return True
         if not item.code:
-            return item.folder in self._kept_entries
+            return False
         season, episode = item.code
         return self._meets_kept(item.code, (season, episode + 1))
 
@@ -168,13 +164,21 @@ class InfoFile:
         """Return the entries of the files of a subfolder.
 
         The folder name is the key of the attributes that most of its files
-        share. A file with other attributes keeps its own key.
+        share, unless a kept entry of the folder stands for the files with
+        its attributes. A file with other attributes keeps its own key.
         """
         items = [
             item
             for item in self._items
                 if not item.code and item.folder == folder
         ]  # fmt: skip
+        if folder in self._kept_entries:
+            kept = set(self._kept_entries[folder].splitlines()[1:])
+            return [
+                (item.name, item.attributes)
+                for item in items
+                    if set(_attribute_lines(item.attributes)) != kept
+            ]  # fmt: skip
         counts = Counter(tuple(item.attributes.items()) for item in items)
         shared, count = counts.most_common(1)[0]
         if count < 2:
@@ -274,6 +278,16 @@ def scalar(value: str) -> str:
         return text
     quoted = text.replace("'", "''")
     return f"'{quoted}'"
+
+
+def _attribute_lines(attributes: dict[str, str]) -> list[str]:
+    """Return the line of each attribute with a value, as an entry under
+    `files` holds it."""
+    return [
+        f'    {name}: {scalar(value)}'
+        for name, value in attributes.items()
+            if value
+    ]  # fmt: skip
 
 
 class InfoText:

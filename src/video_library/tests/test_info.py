@@ -514,3 +514,19 @@ class ScalarTests(TestCase):
                 ret = scalar(value)
                 t.assertEqual(ret, expected)
                 escaped.assert_called_once_with(value)
+
+
+class AttributeLinesTests(TestCase):
+    """Unit tests for video_library.info._attribute_lines."""
+
+    @patch(
+        f'{SRC}.scalar',
+        autospec=True,
+        side_effect=lambda value: f'<{value}>',
+    )
+    def test__attribute_lines(t, scalar_mock: Mock) -> None:
+        attributes = {'first': 'one', 'empty': '', 'last': 'two'}
+
+        ret = info._attribute_lines(attributes)
+
+        t.assertEqual(ret, ['    first: <one>', '    last: <two>'])

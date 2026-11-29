@@ -176,6 +176,9 @@ changes no mode and no owner.
   does not hold, and it writes `crc32_verified` only when every value that
   it lists passed the test on one date. A new range key covers no kept
   file. `plan` reads the old file from the text copies, at its old path.
+  A kept folder entry stands for each new file in that folder that has
+  the attributes of the entry. Each other new file there gets its own
+  key, and the tool writes no second folder key.
   `plan` stops when the old file has no entry of such a key, when its
   folder gets no new `INFO.yaml`, when a kept entry covers a file that the
   batch places, or when the old file holds a line that the tool does not
