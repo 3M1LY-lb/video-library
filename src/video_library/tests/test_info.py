@@ -42,6 +42,21 @@ def extra(name: str, attributes: dict[str, str]) -> InfoItem:
     return InfoItem(name, None, attributes, '', False, 'extras')
 
 
+def episode_copy(
+    name: str, code: tuple[int, int], attributes: dict[str, str]
+) -> InfoItem:
+    """Return an info item of a copy of an episode."""
+    return InfoItem(name, code, attributes, '', False, copy=True)
+
+
+def unkeyed_copy(
+    name: str, code: tuple[int, int], attributes: dict[str, str]
+) -> InfoItem:
+    """Return an info item of a copy of an episode that its folder holds
+    under no key of its own."""
+    return InfoItem(name, code, attributes, '', False, copy=True, unkeyed=True)
+
+
 class InfoItemTests(TestCase):
     """Unit tests for video_library.info.InfoItem."""
 
@@ -209,6 +224,18 @@ class InfoFileTests(TestCase):
                 ],
                 [('s03-s04', PLAIN)],
             ),
+            (
+                [
+                    episode_copy('x.s01e01.en.mkv', (1, 1), PLAIN),
+                    episode_copy('x.s01e01.ja.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                ],
+                [
+                    ('x.s01e01.en.mkv', PLAIN),
+                    ('x.s01e01.ja.mkv', PLAIN),
+                    ('x.s01e02.mkv', PLAIN),
+                ],
+            ),
         ):
             with t.subTest(expected[0][0]):
                 t.info_file._items = items
@@ -303,6 +330,19 @@ class InfoFileTests(TestCase):
                 'kept entries cover new files: x.s01e02.mkv',
             )
 
+        with t.subTest('gives no entry to a copy under a kept range key'):
+            t.info_file._items = [
+                unkeyed_copy('x.s01e01.en.mkv', (1, 1), PLAIN),
+                episode_copy('x.s01e01.ja.mkv', (1, 1), PLAIN),
+            ]
+            t.info_file._kept_entries = {'s01e01-s01e02': '  s01e01-s01e02:'}
+            t.info_file._kept_ranges = [((1, 1), (1, 3))]
+            t.info_file.__dict__.pop('_entries', None)
+
+            ret = t.info_file._entries
+
+            t.assertEqual(ret, [('x.s01e01.ja.mkv', PLAIN)])
+
     def test__covered(t) -> None:
         t.info_file._items = [
             item('x.s01e01.mkv', (1, 1), PLAIN),
@@ -318,8 +358,9 @@ class InfoFileTests(TestCase):
     def test__kept_covers(t) -> None:
         t.info_file._kept_entries = {
             'x.clip.mkv': '', 'extras': '', 's02e01-s02e03': '',
+            'x.s03e01.ja.mkv': '',
         }  # fmt: skip
-        t.info_file._kept_spans = [((2, 1), (2, 4))]
+        t.info_file._kept_spans = [((2, 1), (2, 4)), ((3, 1), (3, 2))]
         for new, expected in (
             (item('x.clip.mkv', None, PLAIN), True),
             (extra('x.trailer.mkv', PLAIN), False),
@@ -330,6 +371,9 @@ class InfoFileTests(TestCase):
             (item('x.trailer.mkv', None, PLAIN), False),
             (InfoItem('x.s01e01.mkv', (1, 1), PLAIN, '', False, 'extras'),
              False),
+            (episode_copy('x.s03e01.ja.mkv', (3, 1), PLAIN), True),
+            (episode_copy('x.s03e01.en.mkv', (3, 1), PLAIN), False),
+            (episode_copy('x.s02e02.en.mkv', (2, 2), PLAIN), False),
         ):  # fmt: skip
             with t.subTest(new.name, folder=new.folder):
                 ret = t.info_file._kept_covers(new)
@@ -356,18 +400,75 @@ class InfoFileTests(TestCase):
             ],
             '',
         )  # fmt: skip
+        # The spans of the range keys come from _kept_ranges alone.
+        t.info_file._kept_ranges = [((9, 1), (9, 2))]
 
         ret = t.info_file._kept_spans
 
         t.assertEqual(
             ret,
             [
-                ((2, 2), (2, 9)),
-                ((3, 0), (5, 0)),
+                ((9, 1), (9, 2)),
                 ((5, 10), (5, 11)),
-                ((1, 99), (1, 101)),
                 ((6, 1), (6, 3)),
             ],
+        )
+
+    def test__keyed(t) -> None:
+        t.info_file._kept_ranges = [((1, 1), (1, 3))]
+        unkeyed = unkeyed_copy('x.s01e01.en.mkv', (1, 1), PLAIN)
+        en = episode_copy('x.s01e01.en.mkv', (1, 1), PLAIN)
+        ja = episode_copy('x.s01e01.ja.mkv', (1, 1), PLAIN)
+        for name, items, expected in (
+            ('leaves out a copy under a kept range', [unkeyed, ja], [ja]),
+            ('keeps two new copies under a kept range', [en, ja], [en, ja]),
+        ):
+            with t.subTest(name):
+                t.info_file._items = items
+                ret = t.info_file._keyed
+                t.assertEqual(ret, expected)
+
+    def test__ranged(t) -> None:
+        # Only _kept_spans holds the span of the file key x.s02e01.ja.mkv.
+        t.info_file._kept_spans = [
+            ((1, 1), (1, 3)), ((2, 1), (2, 2)), ((3, 0), (5, 0)),
+        ]  # fmt: skip
+        t.info_file._kept_ranges = [((1, 1), (1, 3)), ((3, 0), (5, 0))]
+        for name, new, expected in (
+            ('covers a copy under a kept episode range',
+             unkeyed_copy('x.s01e02.en.mkv', (1, 2), PLAIN), True),
+            ('covers a copy under a kept season range',
+             unkeyed_copy('x.s04e09.en.mkv', (4, 9), PLAIN), True),
+            ('covers a two-episode copy that ends under a kept range',
+             InfoItem('x.s01e00e01.en.mkv', (1, 0), PLAIN, '', False,
+                      count=2, copy=True, unkeyed=True), True),
+            ('leaves a copy after a kept range',
+             unkeyed_copy('x.s01e03.en.mkv', (1, 3), PLAIN), False),
+            ('leaves a copy under the file key of another copy',
+             unkeyed_copy('x.s02e01.en.mkv', (2, 1), PLAIN), False),
+            ('leaves a new copy',
+             episode_copy('x.s01e02.ja.mkv', (1, 2), PLAIN), False),
+            ('leaves a file that is no copy',
+             InfoItem('x.s01e02.mkv', (1, 2), PLAIN, '', False,
+                      unkeyed=True), False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.info_file._ranged(new)
+                t.assertEqual(ret, expected)
+
+    def test__kept_ranges(t) -> None:
+        t.info_file._kept_entries = dict.fromkeys(
+            [
+                's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
+                'x.clip.mkv', 's01e099-s01e100',
+            ],
+            '',
+        )  # fmt: skip
+
+        ret = t.info_file._kept_ranges
+
+        t.assertEqual(
+            ret, [((2, 2), (2, 9)), ((3, 0), (5, 0)), ((1, 99), (1, 101))]
         )
 
     def test__crc32(t) -> None:
@@ -441,6 +542,12 @@ class InfoFileTests(TestCase):
             ('looks for a kept episode after the last code',
              item('x.s01e03e04.mkv', (1, 3), PLAIN, 2),
              item('x.s01e05.mkv', (1, 5), PLAIN), True),
+            ('ends at a copy',
+             item('x.s01e01.mkv', (1, 1), PLAIN),
+             episode_copy('x.s01e02.en.mkv', (1, 2), PLAIN), False),
+            ('ends after a copy',
+             episode_copy('x.s01e01.en.mkv', (1, 1), PLAIN),
+             item('x.s01e02.mkv', (1, 2), PLAIN), False),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = t.info_file._continues(previous, new)

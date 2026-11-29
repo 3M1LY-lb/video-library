@@ -46,6 +46,8 @@ class InfoItem(NamedTuple):
     verified: bool
     folder: str = ''
     count: int = 1
+    copy: bool = False
+    unkeyed: bool = False
 
     @property
     def last_code(self) -> Code:
@@ -169,6 +171,27 @@ class InfoFile:
                 first, last = int(numbers[0]), int(numbers[-1])
                 spans.append(((season, first), (season, last + 1)))
         return spans
+
+    @property
+    def _keyed(self) -> list[InfoItem]:
+        """The new files, without the copies that stay under a kept range
+        key."""
+        raise NotImplementedError
+
+    def _ranged(self, item: InfoItem) -> bool:
+        """Return whether a kept range key covers a copy that its folder
+        holds under no key of its own.
+
+        A range entry covers each file of its episodes that has no entry of
+        its own.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_ranges(self) -> list[tuple[Code, Code]]:
+        """The episode codes that each kept range key covers: from the
+        first code up to the second, without it."""
+        raise NotImplementedError
 
     def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
         """Return the entries of the files of a subfolder.
