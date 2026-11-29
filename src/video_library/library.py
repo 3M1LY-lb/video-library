@@ -1,6 +1,7 @@
 """The plan for a whole drive: where each file goes, and what is new."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from functools import cached_property
 from itertools import count
@@ -91,6 +92,26 @@ AUTO_RULINGS = {
         ),
         recommendation='b, because a file without a readable stream '
         'does not play.',
+    ),
+    'copies': Ruling(
+        id='copies',
+        case=(
+            'This episode has more than one video file. Files that the '
+            'show folder already holds count too. Kodi lists each file as '
+            'a row of its own with the same episode number.'
+        ),
+        options=(
+            (
+                'a: keep one file, and move the others to _removed by a '
+                'remove rule.'
+            ),
+            (
+                'b: keep all files. Give the rule of each file a label, '
+                'which stands after the episode code, and rule this case '
+                'in the catalog.'
+            ),
+        ),
+        recommendation='a, because Kodi has no versions of an episode.',
     ),
 }
 
@@ -494,6 +515,39 @@ class Library:
                 if inherited:
                     rulings[path] = inherited
         return rulings
+
+    @cached_property
+    def _open_copies(self) -> dict[str, str]:
+        """The copies case of each copy, until the catalog holds an outcome
+        of the case."""
+        raise NotImplementedError
+
+    @cached_property
+    def _copy_cases(self) -> dict[str, str]:
+        """The copies case of each placed episode file that shares an
+        episode with another episode file of its show, placed or kept.
+
+        The id names the show folder and the first episode that the file
+        shares.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _episode_shows(self) -> dict[str, str]:
+        """The show folder of each placed or kept episode file with a
+        number, in each show that the plan places files in."""
+        raise NotImplementedError
+
+    @cached_property
+    def _episode_codes(self) -> dict[str, list[str]]:
+        """The code of each episode of each placed or kept episode file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _code_counts(self) -> Counter[tuple[str, str]]:
+        """The number of episode files of each show that hold each episode
+        code."""
+        raise NotImplementedError
 
     @cached_property
     def _info_files(self) -> dict[str, str]:

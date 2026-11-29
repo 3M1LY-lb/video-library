@@ -622,6 +622,26 @@ class ShowTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_codes(t) -> None:
+        for case, episodes, expected in (
+            ('returns the code of each episode of a file', [5, 6],
+             ['s01e05', 's01e06']),
+            ('writes each code at the width of the show', [5, 6, 100],
+             ['s01e005', 's01e006']),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.show._episodes_of = episodes
+                placement = Mock(
+                    spec=['season', 'episode', 'episode_count'],
+                    season=1,
+                    episode=5,
+                    episode_count=2,
+                )
+
+                ret = t.show.codes(placement)
+
+                t.assertEqual(ret, expected)
+
     def test__episodes_of(t) -> None:
         t.show._placements = [
             Mock(

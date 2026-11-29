@@ -1000,6 +1000,7 @@ class LibraryTests(TestCase):
             'a.mkv': Mock(spec=['container'], container='MKV'),
             'b.mkv': Mock(spec=['container'], container='MKV'),
             'd.mkv': Mock(spec=['container'], container=''),
+            'g.mkv': Mock(spec=['container'], container=''),
         }.get
         t.catalog.rulings = {
             'subtitles-n': library.Ruling('subtitles-n', '', (), '', 'a'),
@@ -1008,6 +1009,20 @@ class LibraryTests(TestCase):
         t.library._rules['e.srt'] = rule(movie='n')
         t.library._subtitles['e.srt'] = ('w', 'subtitles-n')
         t.library._subtitle_videos['e.srt'] = 'b.mkv'
+        for path in ('f.mkv', 'g.mkv'):
+            t.library._placements[path] = placement('episode')
+        t.library._placements['f.srt'] = subtitle('en')
+        t.library._subtitles['f.srt'] = ('v', '')
+        t.library._subtitle_videos['f.srt'] = 'f.mkv'
+        t.library._rules |= {
+            'f.mkv': rule(show='x', ruling='case'),
+            'f.srt': rule(show='x', ruling='case'),
+            'g.mkv': rule(show='x'),
+        }
+        t.library._open_copies = {
+            'f.mkv': 'copies-x.s01e01',
+            'g.mkv': 'copies-x.s01e02',
+        }
 
         ret = t.library._rulings_of
 
@@ -1019,7 +1034,116 @@ class LibraryTests(TestCase):
                 'b.srt': 'subtitles-m',
                 'c.srt': 'stream-unreadable',
                 'd.mkv': 'stream-unreadable',
+                'f.mkv': 'copies-x.s01e01',
+                'f.srt': 'copies-x.s01e01',
+                'g.mkv': 'copies-x.s01e02',
             },
+        )
+
+    def test__open_copies(t) -> None:
+        t.library._copy_cases = {
+            'a.mkv': 'copies-x.s01e01',
+            'b.mkv': 'copies-x.s01e02',
+        }
+        t.catalog.rulings = {
+            'copies-x.s01e02': library.Ruling(
+                'copies-x.s01e02', '', (), '', 'b: keep both.'
+            ),
+        }
+
+        ret = t.library._open_copies
+
+        t.assertEqual(ret, {'a.mkv': 'copies-x.s01e01'})
+
+    def test__copy_cases(t) -> None:
+        files = {
+            'a.mkv': ('x', ['s01e01']),
+            'b.mkv': ('x', ['s01e01']),
+            'd.mkv': ('x', ['s01e02', 's01e03']),
+            'e.mkv': ('x', ['s01e03']),
+            'k.mkv': ('x', ['s01e01']),
+            'o.mkv': ('x', ['s01e04']),
+            'y.mkv': ('y', ['s01e01']),
+        }
+        t.library._episode_shows = {
+            path: show for path, (show, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes) in files.items()
+        }
+        t.library._code_counts = library.Counter({
+            ('x', 's01e01'): 3, ('x', 's01e02'): 1, ('x', 's01e03'): 2,
+            ('x', 's01e04'): 1, ('y', 's01e01'): 1,
+        })  # fmt: skip
+        t.library._kept_paths = frozenset({'k.mkv'})
+
+        ret = t.library._copy_cases
+
+        t.assertEqual(
+            ret,
+            {
+                'a.mkv': 'copies-x.s01e01',
+                'b.mkv': 'copies-x.s01e01',
+                'd.mkv': 'copies-x.s01e03',
+                'e.mkv': 'copies-x.s01e03',
+            },
+        )
+
+    def test__episode_shows(t) -> None:
+        t.library._placements = {
+            'e.mkv': placement('episode', season=1, episode=1),
+            'n.mkv': placement('episode', season=1),
+            'm.mkv': placement('movie'),
+            'shows/x/x.s01e01.mkv': placement('keep', season=1, episode=1),
+            'shows/x/notes.mkv': placement('keep'),
+            'shows/x/extras/x.s01e01.clip.mkv': placement(
+                'keep', season=1, episode=1
+            ),
+            'shows/y/y.s01e01.mkv': placement('keep', season=1, episode=1),
+        }
+        t.library._rules = {
+            'e.mkv': rule(show='x'),
+            'n.mkv': rule(show='x'),
+            'm.mkv': rule(movie='m.2001'),
+        }
+        t.library._shows = {'x': sentinel.show}
+        t.library._kept_videos = {
+            'shows/x': [
+                'shows/x/x.s01e01.mkv',
+                'shows/x/notes.mkv',
+                'shows/x/extras/x.s01e01.clip.mkv',
+            ],
+            'shows/y': ['shows/y/y.s01e01.mkv'],
+        }
+
+        ret = t.library._episode_shows
+
+        t.assertEqual(ret, {'e.mkv': 'x', 'shows/x/x.s01e01.mkv': 'x'})
+
+    def test__episode_codes(t) -> None:
+        show = Mock(spec=['codes'])
+        t.library._shows = {'x': show}
+        t.library._episode_shows = {'a.mkv': 'x'}
+        t.library._placements = {'a.mkv': sentinel.a}
+
+        ret = t.library._episode_codes
+
+        t.assertEqual(ret, {'a.mkv': show.codes.return_value})
+        show.codes.assert_called_once_with(sentinel.a)
+
+    def test__code_counts(t) -> None:
+        t.library._episode_shows = {'a.mkv': 'x', 'b.mkv': 'x', 'c.mkv': 'y'}
+        t.library._episode_codes = {
+            'a.mkv': ['s01e01', 's01e02'],
+            'b.mkv': ['s01e01'],
+            'c.mkv': ['s01e01'],
+        }
+
+        ret = t.library._code_counts
+
+        t.assertEqual(
+            ret,
+            {('x', 's01e01'): 2, ('x', 's01e02'): 1, ('y', 's01e01'): 1},
         )
 
     @patch(f'{SRC}.InfoFile', autospec=True)
@@ -1861,6 +1985,67 @@ class LibraryTests(TestCase):
         ret = t.library._nomedia
 
         t.assertEqual(ret, {'shows/x/extras/.nomedia': ''})
+
+    def test__ruling(t) -> None:
+        with t.subTest('returns the catalog ruling of an id'):
+            t.catalog.rulings = {'case': sentinel.ruling}
+            ret = t.library._ruling('case')
+            t.assertIs(ret, sentinel.ruling)
+
+        with t.subTest('returns the subtitles case of a folder'):
+            ret = t.library._ruling('subtitles-film')
+            t.assertEqual(
+                (ret.id, ret.recommendation),
+                (
+                    'subtitles-film',
+                    (
+                        'a, because it keeps every file and names none of '
+                        'them by a guess.'
+                    ),
+                ),
+            )
+
+        with t.subTest('returns the copies case of an episode'):
+            ret = t.library._ruling('copies-x.s01e01')
+            t.assertEqual(
+                ret,
+                library.Ruling(
+                    id='copies-x.s01e01',
+                    case=(
+                        'This episode has more than one video file. Files '
+                        'that the show folder already holds count too. '
+                        'Kodi lists each file as a row of its own with the '
+                        'same episode number.'
+                    ),
+                    options=(
+                        (
+                            'a: keep one file, and move the others to '
+                            '_removed by a remove rule.'
+                        ),
+                        (
+                            'b: keep all files. Give the rule of each file '
+                            'a label, which stands after the episode code, '
+                            'and rule this case in the catalog.'
+                        ),
+                    ),
+                    recommendation=(
+                        'a, because Kodi has no versions of an episode.'
+                    ),
+                ),
+            )
+
+        with t.subTest('returns the tool case of an id without a part'):
+            ret = t.library._ruling('stream-unreadable')
+            t.assertEqual(
+                (ret.id, ret.recommendation),
+                (
+                    'stream-unreadable',
+                    (
+                        'b, because a file without a readable stream does '
+                        'not play.'
+                    ),
+                ),
+            )
 
 
 class EmptiedFoldersTests(TestCase):

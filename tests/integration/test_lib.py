@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from video_library.apply import RunStopped
 from video_library.journal import Journal
 from video_library.lib import check_plan, drive_run, write_plan
 
@@ -391,6 +392,58 @@ KEPT_VIDEOS_CATALOG = f"""
 match = '^shows/x/extras/.*\\.mkv$'
 action = 'keep'
 {NEW_EXTRAS_RULE}"""
+EPISODE_COPIES = (
+    'copies/one/Show.X.S01E01.Pilot.en.srt',
+    'copies/one/Show.X.S01E01.Pilot.mkv',
+    'copies/two/Show.X.S01E01.Pilot.mkv',
+    'films/Film.2002.mkv',
+)
+FILM_RULE = """
+[[rule]]
+match = '^films/'
+movie = 'film.2002'
+"""
+OPEN_COPIES_CATALOG = f"""
+[[rule]]
+match = '^copies/'
+show = 'x'
+regular_seasons = 1
+{FILM_RULE}"""
+RULED_COPIES_CATALOG = f"""
+[[rule]]
+match = '^copies/one/'
+show = 'x'
+regular_seasons = 1
+label = 'one'
+
+[[rule]]
+match = '^copies/two/'
+show = 'x'
+regular_seasons = 1
+label = 'two'
+{FILM_RULE}
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'
+"""
+OPEN_COPIES_RULING = (
+    'id: copies-x.s01e01\n'
+    'case: This episode has more than one video file. Files\n'
+    '  that the show folder already holds count too. Kodi lists\n'
+    '  each file as a row of its own with the same episode\n'
+    '  number.\n'
+    'option a: keep one file, and move the others to _removed\n'
+    '  by a remove rule.\n'
+    'option b: keep all files. Give the rule of each file a\n'
+    '  label, which stands after the episode code, and rule\n'
+    '  this case in the catalog.\n'
+    'recommendation: a, because Kodi has no versions of an\n'
+    '  episode.\n'
+    'files: 3\n'
+    '  copies/one/Show.X.S01E01.Pilot.en.srt\n'
+    '  copies/one/Show.X.S01E01.Pilot.mkv\n'
+    '  copies/two/Show.X.S01E01.Pilot.mkv\n'
+)
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -449,6 +502,22 @@ def kept_extras_inputs(base: Path, catalog: str) -> dict[str, Path]:
         + ''.join(f'f\t1\t{path}\n' for path in (*KEPT_EXTRAS, *NEW_EXTRAS))
     )
     paths['catalog'].write_text(catalog)
+    return paths
+
+
+def episode_copies_inputs(base: Path, catalog: str) -> dict[str, Path]:
+    """Write the plan inputs and the drive of two copies of one episode
+    and of a film, and return the input paths."""
+    paths = replacement_inputs(base)
+    folders = ['', 'copies', 'copies/one', 'copies/two', 'films']
+    paths['listing'].write_text(
+        ''.join(f'd\t0\t{name}\n' for name in folders)
+        + ''.join(f'f\t1\t{path}\n' for path in EPISODE_COPIES)
+    )
+    paths['catalog'].write_text(catalog)
+    for path in EPISODE_COPIES:
+        (base / 'drive' / path).parent.mkdir(parents=True, exist_ok=True)
+        (base / 'drive' / path).write_bytes(b'k')
     return paths
 
 
@@ -1781,6 +1850,100 @@ class WritePlanTests(TestCase):
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tcopies/ja\t\t',
                     'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+    def test_two_copies_of_an_episode(t) -> None:
+        # Each sub-test reads the plan and the drive of the first one, and
+        # the last one writes its own.
+        folder = t.root.parent / 'episode-copies'
+        folder.mkdir()
+        inputs = episode_copies_inputs(folder, OPEN_COPIES_CATALOG)
+        out = folder / 'plan'
+        plan = out / 'plan.tsv'
+        root = folder / 'drive'
+        journal = folder / 'journal.tsv'
+
+        with t.subTest('the plan opens one case for the copies'):
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            blocks = (out / 'RULINGS.txt').read_text().split('\n\n')
+            t.assertEqual(blocks[2:], ['entries: 1', OPEN_COPIES_RULING])
+
+        with t.subTest('a full preflight reports each held row'):
+            run = drive_run(inputs['listing'], plan, root, journal)
+
+            failures = run.failures
+
+            t.assertEqual(
+                failures,
+                [
+                    (
+                        'row has an open ruling: '
+                        'copies/one/Show.X.S01E01.Pilot.en.srt'
+                    ),
+                    (
+                        'row has an open ruling: '
+                        'copies/one/Show.X.S01E01.Pilot.mkv'
+                    ),
+                    (
+                        'row has an open ruling: '
+                        'copies/two/Show.X.S01E01.Pilot.mkv'
+                    ),
+                    'row has an open ruling: shows/x/INFO.yaml',
+                ],
+            )
+
+        with t.subTest('a full real run stops at the first held row'):
+            before = drive_files(root)
+
+            with t.assertRaises(RunStopped) as caught:
+                list(run.apply(real=True))
+            after = drive_files(root)
+
+            t.assertEqual(
+                str(caught.exception),
+                'row has an open ruling: '
+                'copies/one/Show.X.S01E01.Pilot.en.srt',
+            )
+            t.assertEqual(after, before)
+
+        with t.subTest('a ruled case with labels holds no row'):
+            ruled = t.root.parent / 'ruled-copies'
+            ruled.mkdir()
+            ruled_inputs = episode_copies_inputs(ruled, RULED_COPIES_CATALOG)
+            ruled_out = ruled / 'plan'
+
+            write_plan(**ruled_inputs, verified_on='2001-02-03', out=ruled_out)
+            ruled_plan = ruled_out / 'plan.tsv'
+            rows = ruled_plan.read_text().splitlines()
+            problems = check_plan(ruled_inputs['listing'], ruled_plan)
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tcopies/one/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.one.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tcopies/one/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.one.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tcopies/two/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.two.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tfilms/Film.2002.mkv\t'
+                        'movies/film.2002/film.2002.mkv\t'
+                    ),
+                    'create\t\tmovies/film.2002/INFO.yaml\t',
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tcopies/one\t\t',
+                    'rmdir\tcopies/two\t\t',
+                    'rmdir\tcopies\t\t',
+                    'rmdir\tfilms\t\t',
                 ],
             )
             t.assertEqual(problems, [])

@@ -441,6 +441,11 @@ class Show:
         folder = f'{base}/{season}' if self._regular_seasons > 1 else base
         return f'{folder}/{name}.{placement.extension}'
 
+    def codes(self, placement: ShowFile) -> list[str]:
+        """Return the code of each episode of an episode file, in the form
+        that `path` writes."""
+        raise NotImplementedError
+
     @cached_property
     def _episodes_of(self) -> list[int]:
         """Every episode number of each episode file."""
