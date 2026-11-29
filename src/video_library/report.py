@@ -42,6 +42,7 @@ OVERRIDES_HEAD = (
 DELETED = 'none, these files are deleted'
 EMPTIED = 'none, these old folders go when they are empty'
 NEW_FILE = 'nothing, this is a new file'
+KEPT = 'here, this file stays'
 
 
 def plan_table(rows: list[Row]) -> str:
@@ -119,7 +120,10 @@ def _plan_entry(row: Row) -> tuple[str, str]:
         folder, name = DELETED, row.old.rsplit('/', 1)[-1]
     else:
         folder, _, name = row.new.rpartition('/')
-    was = row.old or NEW_FILE
+    if row.action == 'keep':
+        was = KEPT
+    else:
+        was = row.old or NEW_FILE
     ruling = f'\nruling: {row.ruling}' if row.ruling else ''
     return folder, f'{name}\nwas: {was}{ruling}'
 
