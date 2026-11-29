@@ -47,6 +47,20 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check.problems
             t.assertEqual(ret, [])
 
+        for path in (
+            'shows/show.one/show.one.s01e01e02.title.mkv',
+            'shows/show.one/show.one.s01e001e002.title.mkv',
+            'shows/show.one/show.one.s01e01e02e03.title.mkv',
+        ):
+            with t.subTest('finds none in a multi-episode name', path=path):
+                rows = list(VALID)
+                rows[0] = Row('move', 'S/Show.S01E01.mkv', path, '')
+                t.plan_check._rows = rows
+
+                ret = t.plan_check.problems
+
+                t.assertEqual(ret, [])
+
         for change, expected in (
             (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
@@ -126,6 +140,13 @@ class PlanCheckTests(TestCase):
                         '')},
                 [('Kodi reads S01E10, S02E03 from '
                   'shows/show.one/show.one.s01e10.the.s02e03.mkv')],
+            ),
+            (
+                {2: Row('move', 'S/Show.S01E10.mkv',
+                        'shows/show.one/show.one.s01e10e11.the.s02e03.mkv',
+                        '')},
+                [('Kodi reads S01E10, S01E11, S02E03 from '
+                  'shows/show.one/show.one.s01e10e11.the.s02e03.mkv')],
             ),
             (
                 {4: Row('move', 'F/Film.mkv',
