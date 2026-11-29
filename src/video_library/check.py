@@ -235,29 +235,29 @@ class PlanCheck:
 
     @property
     def _prefix_problems(self) -> list[str]:
-        """Video stems that start another video stem in their folder."""
+        """Video stems that start another video stem in their folder, where
+        a new path holds at least one of the two. Two kept stems do not
+        meet, because a library folder can hold them from before this
+        rule."""
         return [
             f'stem {first} is a prefix of {second} in {folder}'
-            for folder, names in self._video_stems.items()
-            for first in names
-            for second in names
+            for folder, names in self._new_stems.items()
+            for first in self._video_stems[folder]
+            for second in self._video_stems[folder]
                 if first != second and second.startswith(first)
+                and (first in names or second in names)
         ]  # fmt: skip
 
     @property
     def _new_stems(self) -> dict[str, list[str]]:
         """The stems of the new video paths outside `_removed`, by folder."""
-        raise NotImplementedError
+        return _stems_by_folder(self._library_paths)
 
     @cached_property
     def _video_stems(self) -> dict[str, list[str]]:
-        """The stems of the new video paths outside `_removed`, by folder."""
-        stems: dict[str, list[str]] = {}
-        for path in self._library_paths:
-            if path.endswith(VIDEO_EXTENSIONS):
-                folder, _, name = path.rpartition('/')
-                stems.setdefault(folder, []).append(name.rsplit('.', 1)[0])
-        return stems
+        """The stems of the new video paths outside `_removed` and of the
+        kept video paths, by folder."""
+        return _stems_by_folder([*self._library_paths, *self._kept_paths])
 
     @property
     def _subtitle_problems(self) -> list[str]:
@@ -329,7 +329,7 @@ class PlanCheck:
     @property
     def _kept_paths(self) -> list[str]:
         """The paths of the kept files."""
-        raise NotImplementedError
+        return [row.new for row in self._rows if row.action == 'keep']
 
 
 def _well_formed(row: Row) -> bool:
@@ -393,3 +393,13 @@ def _movie_problems(path: str) -> list[str]:
     if read == wanted:
         return []
     return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
+
+
+def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:
+    """Return the stems of the video `paths`, by folder."""
+    stems: dict[str, list[str]] = {}
+    for path in paths:
+        if path.endswith(VIDEO_EXTENSIONS):
+            folder, _, name = path.rpartition('/')
+            stems.setdefault(folder, []).append(name.rsplit('.', 1)[0])
+    return stems
