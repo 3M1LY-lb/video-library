@@ -331,8 +331,8 @@ class Library:
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
         """The subtitles of each video, language, region, role and extension.
 
-        A tagless subtitle takes no language and no role, even when its old
-        name carries the SDH mark.
+        A tagless subtitle takes no language, region or role, even when its
+        old name carries a tag or the SDH mark.
         """
         groups: dict[_SubtitleKey, list[str]] = {}
         for path in sorted(
@@ -347,11 +347,12 @@ class Library:
             rule = self._rules[path]
             tagless = bool(rule and rule.tagless)
             language = '' if tagless else placement.language or 'und'
+            region = '' if tagless else placement.region
             role = '' if tagless else placement.role
             key = (
                 self._subtitle_videos[path],
                 language,
-                placement.region,
+                region,
                 role,
                 placement.extension,
             )
