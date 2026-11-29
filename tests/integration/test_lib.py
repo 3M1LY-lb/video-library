@@ -594,6 +594,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
+            text = (t.out / 'PLAN.txt').read_text()
 
             t.assertEqual(
                 rows,
@@ -627,4 +628,22 @@ class WritePlanTests(TestCase):
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tNew\t\t',
                 ],
+            )
+            t.assertIn(
+                'folder: movies/film.2001\n'
+                '\n'
+                'INFO.yaml\n'
+                'was: here, this file stays\n'
+                '\n'
+                'film.2001-poster.jpg\n'
+                'was: here, this file stays\n'
+                '\n'
+                'film.2001.en.srt\n'
+                'was: here, this file stays\n'
+                '\n'
+                'film.2001.mkv\n'
+                'was: here, this file stays\n'
+                '\n'
+                'folder: _removed/movies/film.2001\n',
+                text,
             )

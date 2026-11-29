@@ -16,6 +16,7 @@ SRC = 'video_library.report'
 ROWS = [
     Row('move', 'Show/Show.S01E01.mkv', 'shows/x/x.s01e01.mkv', ''),
     Row('move', 'Film/Film.mkv', 'movies/film.2001/film.2001.mkv', 'case'),
+    Row('keep', 'shows/x/x.s01e02.mkv', 'shows/x/x.s01e02.mkv', ''),
     Row('move', 'Pack/Clip 1.mp4', 'clips/pack/clip.1.mp4', ''),
     Row('remove', 'Show/notes.nfo', '_removed/Show/notes.nfo', ''),
     Row('delete', 'Bad/bad.mkv', '', ''),
@@ -70,6 +71,9 @@ class PlanTextTests(TestCase):
             '\n'
             'x.s01e01.mkv\n'
             'was: Show/Show.S01E01.mkv\n'
+            '\n'
+            'x.s01e02.mkv\n'
+            'was: here, this file stays\n'
             '\n'
             'INFO.yaml\n'
             'was: nothing, this is a new file\n'
