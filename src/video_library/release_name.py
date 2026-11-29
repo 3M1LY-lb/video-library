@@ -133,6 +133,11 @@ class ReleaseName:
         return None
 
     @property
+    def episode_count(self) -> int:
+        """The number of episodes that the name states, 1 without a range."""
+        raise NotImplementedError
+
+    @property
     def title(self) -> str:
         """The episode title as a dotted name, or an empty name."""
         return slug(self._title_text)

@@ -30,11 +30,41 @@ class ReleaseNameTests(TestCase):
             ('[Grp] Show Name - 12 - Title [ABCDEF12].mkv', 12),
             ('[Grp]Show Name_-_04_(Dual Audio_10bit_BD1080p_x265).mkv', 4),
             ('Show Name Extra - 3 [ABCDEF12].mkv', 3),
+            ('X.S01E01E02.Title.mkv', 1),
             ('Film.Title.2001.1080p.BluRay.x264-GRP.mkv', None),
         ):
             with t.subTest(name):
                 t.release_name._name = name
                 ret = t.release_name.episode
+                t.assertEqual(ret, expected)
+
+    def test_episode_count(t) -> None:
+        for name, expected in (
+            ('X.s01e01-002.Title.mkv', 2),
+            ('X.S01E01E02.Title.mkv', 2),
+            ('X.s01E01-e02.Title.mkv', 2),
+            ('X.S01E09-010.Title.mkv', 2),
+            ('X.S01E01E02v2.Title.mkv', 2),
+            ('X.S01E01-02v2.Title.mkv', 2),
+            ('X.S01E01-E02v2.mkv', 2),
+            ('X.S01E01E02v23.Title.mkv', 1),
+            ('X.S01E02-01.Title.mkv', 1),
+            ('X.S01E03-03.Title.mkv', 1),
+            ('X.S01E01E03.Title.mkv', 1),
+            ('X.S01E01-24.Hours.mkv', 1),
+            ('X.S01E05-720.mkv', 1),
+            ('X.S01E01-2.Title.mkv', 1),
+            ('X.S01E01-1002.Title.mkv', 1),
+            ('X.S01E05-720p.WEB-DL.mkv', 1),
+            ('X.S01E05-10bit.mkv', 1),
+            ('X.S01E09-10bit.mkv', 1),
+            ('X - 1x01-02 - Title.mkv', 1),
+            ('[G] X - 01-02 [ABCDEF12].mkv', 1),
+            ('Film.Title.2001.1080p.mkv', 1),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.episode_count
                 t.assertEqual(ret, expected)
 
     def test_title(t) -> None:
@@ -54,6 +84,17 @@ class ReleaseNameTests(TestCase):
              'mr.name'),
             ('[Grp] Show - 06 - Don\'t Stop [ABCDEF12].mkv', 'dont.stop'),
             ('Show - 2x07 - New Words   [Group].mkv', 'new.words'),
+            ('X.s01e01-002.Title.mkv', 'title'),
+            ('X.S01E01E02.Title.mkv', 'title'),
+            ('X.S01E01-E02.Title.mkv', 'title'),
+            ('X.S01E01E02v2.Title.mkv', 'v2.title'),
+            ('X.S01E01E02.1080p.WEB-DL.mkv', ''),
+            ('X.S01E02-01.Title.mkv', '01.title'),
+            ('X.S01E01E03.Title.mkv', 'e03.title'),
+            ('X.S01E01-24.Hours.mkv', '24.hours'),
+            ('X.S01E05-720.mkv', '720'),
+            ('X.S01E05-720p.WEB-DL.mkv', ''),
+            ('X.S01E09-10bit.mkv', ''),
             ('Film.Title.2001.1080p.BluRay.x264-GRP.mkv', ''),
         ):  # fmt: skip
             with t.subTest(name):
