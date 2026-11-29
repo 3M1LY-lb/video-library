@@ -3136,6 +3136,33 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('check refuses a bad and a shared order tag'):
+            plan = t.out / 'plan.tsv'
+            t.inputs['listing'].write_text(
+                'd\t0\t\nd\t0\tstaging\n'
+                + ''.join(f'f\t1\tstaging/{name}.mkv\n' for name in 'abcd')
+            )
+            plan.write_text(
+                'move\tstaging/a.mkv\tsaga/2a.film.2001/film.2001.mkv\t\n'
+                'create\t\tsaga/2a.film.2001/INFO.yaml\t\n'
+                'move\tstaging/b.mkv\tsaga/020.0.one.2001/one.2001.mkv\t\n'
+                'create\t\tsaga/020.0.one.2001/INFO.yaml\t\n'
+                'move\tstaging/c.mkv\tsaga/020.0.two.2002/two.2002.mkv\t\n'
+                'create\t\tsaga/020.0.two.2002/INFO.yaml\t\n'
+                'move\tstaging/d.mkv\tclips/020.0.foo/x.mkv\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan)
+
+            t.assertEqual(
+                problems,
+                [
+                    'order tag of a wrong form: saga/2a.film.2001',
+                    'order tag 020.0 names 2 films in saga',
+                ],
+            )
+
         with t.subTest('places a late subtitle beside a kept film'):
             files = [KEPT_FILM, KEPT_FILM_INFO, LATE_SUBTITLE]
             t.inputs['listing'].write_text(listing_of(files))

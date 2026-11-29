@@ -239,6 +239,25 @@ class PlanCheck:
         return problems
 
     @property
+    def _order_problems(self) -> list[str]:
+        """Order tags of a wrong form, and order tags that two films of one
+        collection take."""
+        raise NotImplementedError
+
+    @property
+    def _order_tags(self) -> dict[str, str]:
+        """The order tag of each film folder of a collection, by folder."""
+        raise NotImplementedError
+
+    @property
+    def _collection_folders(self) -> list[str]:
+        """The film folders of the collections: the folders of the new
+        INFO.yaml paths one level below a root folder other than `shows`
+        and `movies`. The plan writes an INFO.yaml only in a library
+        folder."""
+        raise NotImplementedError
+
+    @property
     def _prefix_problems(self) -> list[str]:
         """Video stems that start another video stem in their folder, where
         a new path holds at least one of the two. Two kept stems do not
@@ -468,6 +487,13 @@ def _movie_problems(path: str) -> list[str]:
     if read == wanted:
         return []
     return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
+
+
+def _order_tag(folder: str, stems: list[str]) -> str:
+    """Return the order tag of the film folder of a collection: the part of
+    the folder name before the movie of one of its video `stems`, or ''.
+    The movie is a whole stem, or a stem without its label."""
+    raise NotImplementedError
 
 
 def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:

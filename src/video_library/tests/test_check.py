@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
-from video_library.check import PlanCheck, Row, _names_by_folder
+from video_library.check import PlanCheck, Row, _names_by_folder, _order_tag
 
 SRC = 'video_library.check'
 VALID = [
@@ -1011,6 +1011,80 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, ['folder/b.mkv'])
 
+    @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
+    def test__order_problems(t, order_tags: PropertyMock) -> None:
+        with t.subTest('refuses an order tag of a wrong form'):
+            order_tags.return_value = {
+                'saga/2a.film.2001': '2a',
+                'saga/film.2001': '',
+                'saga/030.5.film.2001': '030.5',
+            }
+
+            ret = t.plan_check._order_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'order tag of a wrong form: saga/2a.film.2001',
+                    'order tag of a wrong form: saga/film.2001',
+                ],
+            )
+
+        with t.subTest('refuses an order tag of two films of a collection'):
+            order_tags.return_value = {
+                'saga/020.0.one.2001': '020.0',
+                'saga/020.0.two.2002': '020.0',
+                'saga/020.5.three.2003': '020.5',
+                'other/020.0.four.2004': '020.0',
+            }
+
+            ret = t.plan_check._order_problems
+
+            t.assertEqual(ret, ['order tag 020.0 names 2 films in saga'])
+
+        with t.subTest('counts no tag of a wrong form as a shared tag'):
+            order_tags.return_value = {'saga/a.2001': '', 'saga/b.2002': ''}
+
+            ret = t.plan_check._order_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'order tag of a wrong form: saga/a.2001',
+                    'order tag of a wrong form: saga/b.2002',
+                ],
+            )
+
+    @patch.object(PlanCheck, '_video_stems', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_collection_folders', new_callable=PropertyMock)
+    def test__order_tags(
+        t, collection_folders: PropertyMock, video_stems: PropertyMock
+    ) -> None:
+        collection_folders.return_value = ['saga/020.0.film.2001', 'saga/x']
+        video_stems.return_value = {
+            'saga/020.0.film.2001': ['film.2001.en', 'film.2001.ja'],
+        }
+
+        ret = t.plan_check._order_tags
+
+        t.assertEqual(ret, {'saga/020.0.film.2001': '020.0', 'saga/x': ''})
+
+    @patch.object(PlanCheck, '_library_rows', new_callable=PropertyMock)
+    def test__collection_folders(t, library_rows: PropertyMock) -> None:
+        library_rows.return_value = [
+            Row('create', '', 'saga/020.0.film.2001/INFO.yaml', ''),
+            Row('create', '', 'movies/film.2001/INFO.yaml', ''),
+            Row('create', '', 'shows/x/INFO.yaml', ''),
+            Row('create', '', 'saga/020.0.film.2001/extras/INFO.yaml', ''),
+            Row('create', '', 'saga/INFO.yaml', ''),
+            Row('create', '', 'clips/020.0.foo/.nomedia', ''),
+            Row('move', 'a/INFO.yaml', 'clips/020.0.foo/INFO.yaml', ''),
+        ]
+
+        ret = t.plan_check._collection_folders
+
+        t.assertEqual(ret, ['saga/020.0.film.2001'])
+
 
 class NamesByFolderTests(TestCase):
     """Unit tests for video_library.check._names_by_folder."""
@@ -1036,3 +1110,36 @@ class NamesByFolderTests(TestCase):
     def test_leaves_out_other_files(t) -> None:
         ret = _names_by_folder(['folder/film.en.srt', 'folder/INFO.yaml'])
         t.assertEqual(ret, {})
+
+
+class OrderTagTests(TestCase):
+    """Unit tests for video_library.check._order_tag."""
+
+    def test__order_tag(t) -> None:
+        for folder, stems in (
+            ('saga/020.0.film.2001', ['film.2001']),
+            ('saga/020.0.9.film.one.1999', ['9.film.one.1999']),
+            ('saga/020.0.film.2001', ['other.2001', 'film.2001']),
+        ):
+            with t.subTest(
+                'returns the part before a whole stem',
+                folder=folder,
+                stems=stems,
+            ):
+                ret = _order_tag(folder, stems)
+                t.assertEqual(ret, '020.0')
+
+        with t.subTest('returns the part before a stem without its label'):
+            ret = _order_tag('saga/030.5.film.2001', ['film.2001.ja'])
+            t.assertEqual(ret, '030.5')
+
+        for folder, stems in (
+            ('saga/film.2001', ['film.2001']),
+            ('saga/020.0.film.2001', ['clip']),
+            ('saga/020.0.film.2001', []),
+        ):
+            with t.subTest(
+                'returns no tag when no stem fits', folder=folder, stems=stems
+            ):
+                ret = _order_tag(folder, stems)
+                t.assertEqual(ret, '')
