@@ -15,6 +15,7 @@ ruling = 'first-case'
 match = '^Show One/'
 show = 'show.one'
 season = 1
+episode_count = 2
 episode_offset = 4
 language = 'en'
 
@@ -84,6 +85,7 @@ class CatalogTests(TestCase):
                         match='^Show One/',
                         show='show.one',
                         season=1,
+                        episode_count=2,
                         episode_offset=4,
                         language='en',
                     ),

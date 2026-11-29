@@ -85,6 +85,24 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_episode_count(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E01E02.mkv', None, 2),
+            ('Show/Show.S01E03.mkv', {}, 1),
+            ('Show/Show.S01E04E05.mkv', {'episode_count': 1}, 1),
+            ('Show/Show.S01E06.mkv', {'episode_count': 2}, 2),
+            ('Show/Show.S01E07E08.mkv', {'episode_offset': 4}, 2),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = (
+                    None if fields is None else rule(show='x', **fields)
+                )
+
+                ret = t.placement.episode_count
+
+                t.assertEqual(ret, expected)
+
     def test_title(t) -> None:
         for path, fields, expected in (
             ('Show/Show.S01E02.Two.Words.1080p.mkv', {}, 'two.words'),

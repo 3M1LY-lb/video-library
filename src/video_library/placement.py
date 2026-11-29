@@ -78,6 +78,11 @@ class Placement:
         return self._base_episode + offset
 
     @property
+    def episode_count(self) -> int:
+        """The number of episodes that the file holds."""
+        raise NotImplementedError
+
+    @property
     def title(self) -> str:
         """The episode title as a dotted name, or an empty name.
 
