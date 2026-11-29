@@ -143,7 +143,7 @@ class Placement:
     @property
     def track(self) -> int:
         """The number that leads a name such as `9_English.srt`, or 0."""
-        raise NotImplementedError
+        return int(self._track_prefix.group(1)) if self._track_prefix else 0
 
     @property
     def facts(self) -> dict[str, object]:
@@ -190,6 +190,11 @@ class Placement:
     def _language_name(self) -> re.Match[str] | None:
         """The match of the stem as a language name alone, or None."""
         return LANGUAGE_NAME.fullmatch(self._stem)
+
+    @property
+    def _track_prefix(self) -> re.Match[str] | None:
+        """The match of the track number that leads the stem, or None."""
+        return SUBTITLE_TRACK.match(self._stem)
 
     @property
     def _name(self) -> ReleaseName:
