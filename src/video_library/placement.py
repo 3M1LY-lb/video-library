@@ -30,6 +30,7 @@ LANGUAGES = {
 LANGUAGE_NAME = re.compile(
     rf'({"|".join(LANGUAGES)})([- ]sdh)?', re.IGNORECASE
 )
+SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
 
 
@@ -138,6 +139,11 @@ class Placement:
     def region(self) -> str:
         """The region of a subtitle, or an empty text."""
         return self._rule.region if self._rule else ''
+
+    @property
+    def track(self) -> int:
+        """The number that leads a name such as `9_English.srt`, or 0."""
+        raise NotImplementedError
 
     @property
     def facts(self) -> dict[str, object]:

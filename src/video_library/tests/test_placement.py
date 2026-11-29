@@ -216,6 +216,18 @@ class PlacementTests(TestCase):
             ret = t.placement.region
             t.assertEqual(ret, '')
 
+    def test_track(t) -> None:
+        for path, expected in (
+            ('Film/Subs/9_English.srt', 9),
+            ('Film/Subs/10_English.srt', 10),
+            ('Film/English.srt', 0),
+            ('Film/2001.Film.en.srt', 0),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                ret = t.placement.track
+                t.assertEqual(ret, expected)
+
     def test_facts(t) -> None:
         for path, fields, expected in (
             (
