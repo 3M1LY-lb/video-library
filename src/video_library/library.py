@@ -622,6 +622,8 @@ class Library:
         """
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         shows: dict[str, str] = {}
+        collections: dict[str, str] = {}
+        orders: dict[str, str] = {}
         for path in self._videos:
             target = self._targets[path]
             folder = self._library_folder(target)
@@ -630,6 +632,8 @@ class Library:
             rule = self._rules[path]
             if rule and rule.movie:
                 shows[folder] = rule.show
+                collections[folder] = rule.collection
+                orders[folder] = rule.order
             # A folder keeps its INFO.yaml when all its videos carry entries.
             items.setdefault(folder, [])
             if path not in self._carried:
@@ -655,6 +659,8 @@ class Library:
                 kept_crc32=self._kept_crc32.get(folder, {}),
                 kept_verified_on=self._kept_dates.get(folder, ''),
                 kept_files=self._kept_files.get(folder, []),
+                collection=collections.get(folder, ''),
+                order=orders.get(folder, ''),
             ).text
             for folder in sorted(items)
         }
