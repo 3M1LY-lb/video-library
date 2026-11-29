@@ -7,8 +7,8 @@ from video_library.library import Disagreement, Library, Row, RulingEntry
 
 SRC = 'video_library.library'
 PLACEMENT_FACTS = [
-    'kind', 'season', 'episode', 'title', 'extra_name', 'extension',
-    'language', 'sdh', 'facts', 'crc32',
+    'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
+    'extension', 'language', 'sdh', 'facts', 'crc32',
 ]  # fmt: skip
 
 
@@ -637,7 +637,9 @@ class LibraryTests(TestCase):
     def test__info_files(t, info_file_class: Mock) -> None:
         info_file_class.return_value.text = 'text'
         t.library._placements = {
-            'e.mkv': placement('episode', season=1, episode=2, crc32=''),
+            'e.mkv': placement(
+                'episode', season=1, episode=2, episode_count=2, crc32=''
+            ),
             'm.mkv': placement('movie', crc32='0000ABCD'),
             'x.mkv': placement('extra', crc32=''),
         }
@@ -647,7 +649,7 @@ class LibraryTests(TestCase):
             'x.mkv': rule(show='x', extra=True),
         }
         t.library._targets = {
-            'e.mkv': 'shows/x/x.s01e02.mkv',
+            'e.mkv': 'shows/x/x.s01e02e03.mkv',
             'm.mkv': 'movies/m.2001/m.2001.mkv',
             'x.mkv': 'shows/x/extras/x.clip.mkv',
         }
@@ -694,7 +696,12 @@ class LibraryTests(TestCase):
                             'extras',
                         ),
                         library.InfoItem(
-                            'x.s01e02.mkv', (1, 2), sentinel.e, '', False
+                            'x.s01e02e03.mkv',
+                            (1, 2),
+                            sentinel.e,
+                            '',
+                            False,
+                            count=2,
                         ),
                     ],
                     show='',

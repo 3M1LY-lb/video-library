@@ -91,6 +91,14 @@ regular_seasons = 1
 extra = true
 name = 'Rule Name'
 {CATALOG}"""
+TWO_EPISODES = 'New/Show.X.S01E02E03.1080p.WEB-DL.x264-GRP.mkv'
+COUNT_CATALOG = f"""
+[[rule]]
+match = '^New/Show\\.X\\.S01E02E03\\.'
+show = 'x'
+regular_seasons = 1
+episode_count = 1
+{CATALOG}"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -144,6 +152,8 @@ class WritePlanTests(TestCase):
         # The eighth sub-test writes its own inputs.
         # The ninth sub-test writes its own inputs.
         # The tenth sub-test writes its own inputs.
+        # The eleventh sub-test writes its own inputs.
+        # The twelfth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -414,3 +424,40 @@ class WritePlanTests(TestCase):
             t.assertIn(
                 'move\tNew/Clip.mkv\tshows/x/extras/x.rule.name.mkv\t', rows
             )
+
+        with t.subTest('a two-episode file passes the check with both codes'):
+            folder = t.root.parent / 'two-episodes'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            with inputs['listing'].open('a') as listing:
+                listing.write(f'f\t1\t{TWO_EPISODES}\n')
+            with inputs['streams'].open('a') as streams:
+                streams.write(
+                    f'{TWO_EPISODES}\t1\tMatroska\t60\t\tAVC\t\t1920\t1080\t'
+                    '8\t\t\ten:AAC:2:\t\t\n'
+                )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+            info = t.out / 'preview/shows/x/INFO.yaml'
+            lines = info.read_text().splitlines()
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertIn(
+                f'move\t{TWO_EPISODES}\tshows/x/x.s01e02e03.mkv\t', rows
+            )
+            t.assertIn('  s01e01-s01e03:', lines)
+            t.assertEqual(problems, [])
+
+        with t.subTest('a rule episode count of 1 keeps one episode code'):
+            folder = t.root.parent / 'count'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(COUNT_CATALOG)
+            with inputs['listing'].open('a') as listing:
+                listing.write(f'f\t1\t{TWO_EPISODES}\n')
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+
+            t.assertIn(f'move\t{TWO_EPISODES}\tshows/x/x.s01e02.mkv\t', rows)
