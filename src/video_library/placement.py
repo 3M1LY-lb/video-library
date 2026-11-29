@@ -137,7 +137,7 @@ class Placement:
     @property
     def region(self) -> str:
         """The region of a subtitle, or an empty text."""
-        raise NotImplementedError
+        return self._rule.region if self._rule else ''
 
     @property
     def facts(self) -> dict[str, object]:
