@@ -339,6 +339,7 @@ class Library:
             self._subtitle_videos,
             key=lambda path: (
                 self._subtitle_placements[path].track,
+                self._subtitle_placements[path].number,
                 path,
             ),
         ):
