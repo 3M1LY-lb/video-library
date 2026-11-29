@@ -101,7 +101,7 @@ class PlanCheck:
         return [
             problem
             for row in self._rows
-            for path in (row.old, row.new)
+            for path in _row_paths(row)
                 if (problem := path_problem(path))
         ]  # fmt: skip
 
@@ -345,6 +345,14 @@ def _well_formed(row: Row) -> bool:
     if row.action == 'keep':
         return bool(row.old) and row.old == row.new
     return False
+
+
+def _row_paths(row: Row) -> tuple[str, ...]:
+    """Return the old and the new path of a row, or the one path of a keep
+    row."""
+    if row.action == 'keep':
+        return (row.old,)
+    return (row.old, row.new)
 
 
 def _named_by_rule(path: str) -> bool:
