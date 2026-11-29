@@ -337,9 +337,12 @@ class Library:
         groups: dict[_SubtitleKey, list[str]] = {}
         for path in sorted(
             self._subtitle_videos,
-            key=lambda path: (self._placements[path].track, path),
+            key=lambda path: (
+                self._subtitle_placements[path].track,
+                path,
+            ),
         ):
-            placement = self._placements[path]
+            placement = self._subtitle_placements[path]
             rule = self._rules[path]
             tagless = bool(rule and rule.tagless)
             language = '' if tagless else placement.language or 'und'
@@ -367,7 +370,10 @@ class Library:
     def _subtitle_placements(self) -> dict[str, Placement]:
         """The placement of each subtitle, given the stem of the old file
         name of its video."""
-        raise NotImplementedError
+        return {
+            path: Placement(path, self._rules[path], PurePosixPath(video).stem)
+            for path, video in self._subtitle_videos.items()
+        }
 
     @cached_property
     def _rulings_of(self) -> dict[str, str]:
