@@ -243,6 +243,40 @@ class CatalogTests(TestCase):
                 str(caught.exception), "region on a tagless rule: 'latam'"
             )
 
+        with t.subTest('reads each label, also an empty or a missing one'):
+            tables = [
+                {'match': 'language', 'label': 'en'},
+                {'match': 'edition', 'label': 'extended'},
+                {'match': 'resolution', 'label': '1080p'},
+                {'match': 'empty', 'label': ''},
+                {'match': 'missing'},
+            ]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [rule.label for rule in ret],
+                ['en', 'extended', '1080p', '', ''],
+            )
+
+        for label, message in (
+            ('EN', "bad label: 'EN'"),
+            ('en-us', "bad label: 'en-us'"),
+            ('en.us', "bad label: 'en.us'"),
+            ('é', "bad label: 'é'"),
+            ('en\n', "bad label: 'en\\n'"),
+        ):
+            with t.subTest('raises ValueError on a bad label', label=label):
+                t.catalog._tables = {'rule': [{'match': 'x', 'label': label}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
     def test_rulings(t) -> None:
         ret = t.catalog.rulings
         t.assertEqual(
