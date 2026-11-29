@@ -354,6 +354,10 @@ class ShowTests(TestCase):
              'shows/show.one/show.one.s00e01.pilot.mkv'),
             ('extra', None, None, '', 'clean.opening', 2,
              'shows/show.one/extras/show.one.clean.opening.mkv'),
+            ('extra', None, None, '', 'show.one.clip', 2,
+             'shows/show.one/extras/show.one.clip.mkv'),
+            ('extra', None, None, '', 'show.one', 2,
+             'shows/show.one/extras/show.one.show.one.mkv'),
         ):  # fmt: skip
             with t.subTest(expected):
                 t.show._regular_seasons = regular
