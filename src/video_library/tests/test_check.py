@@ -263,6 +263,14 @@ class PlanCheckTests(TestCase):
                 [('stem film.title.2001 names 2 videos in '
                   'movies/film.title.2001')],
             ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.title.2001/film.title.2001.cd1.mkv', ''),
+                 6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001.cd2.mkv', '')},
+                [('Kodi stacks film.title.2001.cd1.mkv and '
+                  'film.title.2001.cd2.mkv in movies/film.title.2001')],
+            ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
                 rows = list(VALID)
@@ -629,6 +637,91 @@ class PlanCheckTests(TestCase):
         names_by_folder.assert_called_once_with(
             ['folder/a.mkv', 'folder/c.mkv']
         )
+
+    @patch(f'{SRC}.stacks', autospec=True)
+    def test__stack_problems(t, stacks: Mock) -> None:
+        with t.subTest('refuses a stack that holds a new name'):
+            stacks.return_value = [['film.2001.ca.mkv', 'film.2001.da.mkv']]
+            t.plan_check._rows = [
+                Row('keep', 'movies/film.2001/film.2001.ca.mkv',
+                    'movies/film.2001/film.2001.ca.mkv', ''),
+                Row('move', 'F/Film.mkv', 'movies/film.2001/film.2001.da.mkv',
+                    ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'Kodi stacks film.2001.ca.mkv and film.2001.da.mkv in '
+                        'movies/film.2001'
+                    ),
+                ],
+            )
+            stacks.assert_called_once_with(
+                {'film.2001.ca.mkv', 'film.2001.da.mkv'}
+            )
+
+        with t.subTest('accepts a stack of kept names beside a new name'):
+            stacks.reset_mock()
+            stacks.return_value = [['film.2001.ca.mkv', 'film.2001.da.mkv']]
+            t.plan_check._rows = [
+                Row('keep', 'movies/film.2001/film.2001.ca.mkv',
+                    'movies/film.2001/film.2001.ca.mkv', ''),
+                Row('keep', 'movies/film.2001/film.2001.da.mkv',
+                    'movies/film.2001/film.2001.da.mkv', ''),
+                Row('move', 'F/Film.mkv', 'movies/film.2001/film.2001.en.mkv',
+                    ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('accepts a stack in a folder without a new name'):
+            stacks.reset_mock()
+            stacks.return_value = [['kept.2000.ca.mkv', 'kept.2000.da.mkv']]
+            t.plan_check._rows = [
+                Row('keep', 'movies/kept.2000/kept.2000.ca.mkv',
+                    'movies/kept.2000/kept.2000.ca.mkv', ''),
+                Row('keep', 'movies/kept.2000/kept.2000.da.mkv',
+                    'movies/kept.2000/kept.2000.da.mkv', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('walks the movie folders only'):
+            stacks.reset_mock()
+            stacks.return_value = []
+            t.plan_check._rows = [
+                Row('move', 'F/a.mkv',
+                    'movies/film.2001/extras/film.2001.clip.mkv', ''),
+                Row('move', 'S/a.mkv', 'shows/x/x.s01e01.mkv', ''),
+                Row('move', 'O/a.mkv', 'other/x/a.mkv', ''),
+                Row('move', 'F/b.mkv', 'movies/film.2001/film.2001.mkv', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(ret, [])
+            t.assertEqual(stacks.call_args_list, [call({'film.2001.mkv'})])
+
+    @patch(f'{SRC}._names_by_folder', autospec=True)
+    def test__new_names(t, names_by_folder: Mock) -> None:
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'folder/a.mkv', ''),
+            Row('remove', 'b.mkv', '_removed/b.mkv', ''),
+            Row('keep', 'folder/c.mkv', 'folder/c.mkv', ''),
+        ]
+
+        ret = t.plan_check._new_names
+
+        t.assertIs(ret, names_by_folder.return_value)
+        names_by_folder.assert_called_once_with(['folder/a.mkv'])
 
     def test__subtitle_problems(t) -> None:
         stems = {'movies/film.2001': ['film.2001']}

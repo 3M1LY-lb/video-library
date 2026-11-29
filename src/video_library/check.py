@@ -27,6 +27,7 @@ MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
+MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 # The tags of a subtitle name: a language that is not a role, then an
 # optional region, number and role; or a number alone, or no tag.
 SUBTITLE_TAGS = re.compile(
@@ -290,6 +291,19 @@ class PlanCheck:
         """The file names of the new video paths outside `_removed` and of
         the kept video paths, by folder."""
         return _names_by_folder([*self._library_paths, *self._kept_paths])
+
+    @property
+    def _stack_problems(self) -> list[str]:
+        """Video names of a movie folder that Kodi stacks into one entry,
+        where a new path holds at least one of the names. Kodi stacks files
+        only in the scan of a movie folder."""
+        raise NotImplementedError
+
+    @property
+    def _new_names(self) -> dict[str, set[str]]:
+        """The file names of the new video paths outside `_removed`, by
+        folder."""
+        raise NotImplementedError
 
     @property
     def _subtitle_problems(self) -> list[str]:
