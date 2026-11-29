@@ -18,7 +18,7 @@ from video_library.noreplace import rename
 
 MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
-ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete'))
+ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete', 'keep'))
 PROBE_PREFIX = '.video-library-probe-'
 PARTIAL_SUFFIX = '.video-library-partial'
 
@@ -53,7 +53,8 @@ class DriveRun:
 
     @property
     def failures(self) -> list[str]:
-        """Each preflight failure of the steps of this run."""
+        """Each preflight failure of the steps and the keep rows of this
+        run."""
         failures = []
         if not os.access(self._root, os.W_OK):
             failures.append(f'root is not writable: {self._root}')
@@ -63,7 +64,7 @@ class DriveRun:
             for row in self._rows
                 if row.action not in ACTIONS
         )  # fmt: skip
-        for row in self._steps:
+        for row in self._steps + self._kept_rows:
             failures.extend(self._row_failures(row))
         return list(dict.fromkeys(failures))
 
@@ -254,20 +255,23 @@ class DriveRun:
         return [
             row
             for row in self._rows
-                if row.action in RUN_ACTIONS
-                and row.new.startswith(f'{self._scope}/')
+                if row.action in RUN_ACTIONS and self._in_scope(row)
         ]  # fmt: skip
 
     @property
     def _kept_rows(self) -> list[Row]:
         """The keep rows that a preflight tests: all, or those of the scope
         folder."""
-        raise NotImplementedError
+        return [
+            row
+            for row in self._rows
+                if row.action == 'keep' and self._in_scope(row)
+        ]  # fmt: skip
 
     def _in_scope(self, row: Row) -> bool:
         """Return whether a row lies in the scope folder, or the run has no
         scope."""
-        raise NotImplementedError
+        return not self._scope or row.new.startswith(f'{self._scope}/')
 
     @property
     def _delete_rows(self) -> list[Row]:
@@ -418,10 +422,12 @@ class DriveRun:
         ]  # fmt: skip
 
     def _row_failures(self, row: Row) -> list[str]:
-        """Return the preflight failures of one step."""
+        """Return the preflight failures of one step or keep row."""
         refusal = self._refusal(row)
         if refusal:
             return [refusal]
+        if row.action == 'keep':
+            return self._old_failures(row)
         if row.action == 'rmdir' or self._done(row):
             return []
         failures = self._old_failures(row) if row.action in MOVES else []
