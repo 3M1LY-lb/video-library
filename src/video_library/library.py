@@ -482,24 +482,26 @@ class Library:
     @cached_property
     def _rulings_of(self) -> dict[str, str]:
         """The open case of each held-back file."""
-        settled = {ruling.id for ruling in self.ruled}
         return {
             path: ruling
             for path, ruling in self._cases_of.items()
-                if ruling not in settled
+                if ruling not in self._ruled_ids
         }  # fmt: skip
 
     @cached_property
     def _cases_of(self) -> dict[str, str]:
         """The case of each file that a ruling decides, open or ruled.
 
-        A kept file has no case.
+        A kept file has no case. An open copies case outranks each other
+        case of a copy and of its subtitles.
         """
         rulings = {}
         for path in self._videos:
             rule = self._rules[path]
             stream = self._streams.row(path)
-            if rule and rule.ruling:
+            if path in self._open_copies:
+                rulings[path] = self._open_copies[path]
+            elif rule and rule.ruling:
                 rulings[path] = rule.ruling
             elif stream is not None and not stream.container:
                 rulings[path] = 'stream-unreadable'
@@ -507,20 +509,31 @@ class Library:
             rule = self._rules[path]
             if placement.kind in VIDEO_KINDS or placement.kind == 'keep':
                 continue
-            if rule and rule.ruling:
+            video = self._subtitle_videos.get(path, '')
+            if video in self._open_copies:
+                rulings[path] = self._open_copies[video]
+            elif rule and rule.ruling:
                 rulings[path] = rule.ruling
             elif placement.kind == 'subtitle':
-                video = self._subtitle_videos[path]
                 inherited = rulings.get(video) or self._subtitles[path][1]
                 if inherited:
                     rulings[path] = inherited
         return rulings
 
     @cached_property
+    def _ruled_ids(self) -> frozenset[str]:
+        """The ids of the ruled cases of the catalog."""
+        return frozenset(ruling.id for ruling in self.ruled)
+
+    @cached_property
     def _open_copies(self) -> dict[str, str]:
         """The copies case of each copy, until the catalog holds an outcome
         of the case."""
-        raise NotImplementedError
+        return {
+            path: case
+            for path, case in self._copy_cases.items()
+                if case not in self._ruled_ids
+        }  # fmt: skip
 
     @cached_property
     def _copy_cases(self) -> dict[str, str]:
@@ -530,24 +543,54 @@ class Library:
         The id names the show folder and the first episode that the file
         shares.
         """
-        raise NotImplementedError
+        cases = {}
+        for path, show in self._episode_shows.items():
+            shared = [
+                code
+                for code in self._episode_codes[path]
+                    if self._code_counts[show, code] > 1
+            ]  # fmt: skip
+            if shared and path not in self._kept_paths:
+                cases[path] = f'copies-{show}.{shared[0]}'
+        return cases
 
     @cached_property
     def _episode_shows(self) -> dict[str, str]:
         """The show folder of each placed or kept episode file with a
         number, in each show that the plan places files in."""
-        raise NotImplementedError
+        shows = {
+            path: self._rules[path].show
+            for path in self._videos
+                if self._placements[path].kind == 'episode'
+                and None not in self._episode_code(path)
+        }  # fmt: skip
+        for show in self._shows:
+            folder = f'shows/{show}'
+            shows.update(
+                (video, show)
+                for video in self._kept_videos.get(folder, [])
+                    if not video.startswith(f'{folder}/extras/')
+                    and None not in self._episode_code(video)
+            )  # fmt: skip
+        return shows
 
     @cached_property
     def _episode_codes(self) -> dict[str, list[str]]:
         """The code of each episode of each placed or kept episode file."""
-        raise NotImplementedError
+        return {
+            path: self._shows[show].codes(self._placements[path])
+            for path, show in self._episode_shows.items()
+        }
 
     @cached_property
     def _code_counts(self) -> Counter[tuple[str, str]]:
         """The number of episode files of each show that hold each episode
         code."""
-        raise NotImplementedError
+        return Counter(
+            (show, code)
+            for path, show in self._episode_shows.items()
+            for code in self._episode_codes[path]
+        )  # fmt: skip
 
     @cached_property
     def _info_files(self) -> dict[str, str]:
@@ -965,7 +1008,8 @@ class Library:
         """Return the ruling of one id, from the catalog or the tool."""
         if key in self._catalog.rulings:
             return self._catalog.rulings[key]
-        base = 'subtitles' if key.startswith('subtitles-') else key
+        prefix = key.partition('-')[0]
+        base = prefix if prefix in ('subtitles', 'copies') else key
         return AUTO_RULINGS[base]._replace(id=key)
 
 

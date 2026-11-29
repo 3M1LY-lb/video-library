@@ -444,7 +444,10 @@ class Show:
     def codes(self, placement: ShowFile) -> list[str]:
         """Return the code of each episode of an episode file, in the form
         that `path` writes."""
-        raise NotImplementedError
+        return [
+            f's{placement.season:02d}e{number:0{self._width}d}'
+            for number in _episode_numbers(placement)
+        ]
 
     @cached_property
     def _episodes_of(self) -> list[int]:
