@@ -51,8 +51,11 @@ class PlacementTests(TestCase):
             ('Show/Show.S01E01.m4v', {'show': 'x'}, 'episode'),
             ('Show/Show.S01E01.wmv', {'show': 'x'}, 'episode'),
             ('Film/Film.flv', {'movie': 'film.2001'}, 'movie'),
+            ('shows/x/extras/.nomedia', None, 'keep'),
             ('Show/Show.S01E01.mkv', None, 'unplanned'),
             ('Film/cover.jpg', {'movie': 'film.2001'}, 'unplanned'),
+            ('New/x/extras/.nomedia', None, 'unplanned'),
+            ('shows/y/.nomedia', {'show': 'y'}, 'unplanned'),
         ):
             with t.subTest(path):
                 t.placement._path = path
@@ -486,6 +489,19 @@ class PlacementTests(TestCase):
                 ret = t.placement._stem_tail
 
                 t.assertEqual(ret, expected)
+
+    def test__library_nomedia(t) -> None:
+        for path, expected in (
+            ('shows/x/extras/.nomedia', True),
+            ('movies/film.2001/.nomedia', True),
+            ('shows/.nomedia', False),
+            ('New/x/extras/.nomedia', False),
+            ('shows/x/extras/x.clip.mkv', False),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                ret = t.placement._library_nomedia
+                t.assertIs(ret, expected)
 
 
 class ShowTests(TestCase):

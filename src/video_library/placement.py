@@ -322,6 +322,12 @@ class Placement:
         return 'episode'
 
     @property
+    def _library_nomedia(self) -> bool:
+        """Whether the file is the `.nomedia` of a folder under `shows/` or
+        `movies/`."""
+        raise NotImplementedError
+
+    @property
     def _pattern_groups(self) -> dict[str, str]:
         """The named groups that the rule pattern finds in the stem."""
         pattern = self._rule.pattern if self._rule else None
