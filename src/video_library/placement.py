@@ -292,11 +292,15 @@ class Show:
         return 3 if max(self._episodes_of, default=0) >= 100 else 2
 
     def path(self, placement: ShowFile) -> str:
-        """Return the library path of an episode or an extra."""
+        """Return the library path of an episode or an extra.
+
+        An extra name that starts with the folder name and a dot does not
+        take the folder name again.
+        """
         base = f'shows/{self._folder}'
         if placement.kind == 'extra':
-            name = f'{self._folder}.{placement.extra_name}'
-            return f'{base}/extras/{name}.{placement.extension}'
+            name = placement.extra_name.removeprefix(f'{self._folder}.')
+            return f'{base}/extras/{self._folder}.{name}.{placement.extension}'
         season = f's{placement.season:02d}'
         code = f'{season}e{placement.episode:0{self._width}d}'
         words = filter(None, (self._folder, code, placement.title))
