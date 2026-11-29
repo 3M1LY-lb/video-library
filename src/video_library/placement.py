@@ -323,3 +323,8 @@ class Show:
             for placement in self._placements
                 if placement.kind == 'episode' and placement.episode
         ]  # fmt: skip
+
+
+def _episode_numbers(placement: ShowFile) -> range:
+    """Return every episode number of an episode file."""
+    raise NotImplementedError

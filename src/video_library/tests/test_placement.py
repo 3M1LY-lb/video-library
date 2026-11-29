@@ -2,9 +2,11 @@ import re
 from unittest import TestCase
 from unittest.mock import Mock
 
-from video_library.placement import Placement, Rule, Show
+from video_library.placement import Placement, Rule, Show, _episode_numbers
 
-PLACEMENT_FACTS = ['kind', 'season', 'episode', 'title', 'extra_name']
+PLACEMENT_FACTS = [
+    'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
+]  # fmt: skip
 
 
 def rule(**fields: object) -> Rule:
@@ -385,9 +387,61 @@ class ShowTests(TestCase):
                     kind=kind,
                     season=season,
                     episode=episode,
+                    episode_count=1,
                     title=title,
                     extra_name=name,
                     extension='mkv',
                 )
                 ret = t.show.path(placement)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('writes each code of a file at the width of the show'):
+            t.show._regular_seasons = 1
+            t.show._episodes_of = [5, 6, 100]
+            placement = Mock(
+                spec=[*PLACEMENT_FACTS, 'extension'],
+                kind='episode',
+                season=1,
+                episode=5,
+                episode_count=2,
+                title='',
+                extra_name='',
+                extension='mkv',
+            )
+
+            ret = t.show.path(placement)
+
+            t.assertEqual(ret, 'shows/show.one/show.one.s01e005e006.mkv')
+
+    def test__episodes_of(t) -> None:
+        t.show._placements = [
+            Mock(
+                spec=['kind', 'episode', 'episode_count'],
+                kind=kind,
+                episode=episode,
+                episode_count=count,
+            )
+            for kind, episode, count in (
+                ('episode', 1, 1),
+                ('episode', 99, 2),
+                ('extra', 3, 1),
+                ('episode', None, 1),
+            )
+        ]
+
+        ret = t.show._episodes_of
+
+        t.assertEqual(ret, [1, 99, 100])
+
+
+class EpisodeNumbersTests(TestCase):
+    """Unit tests for video_library.placement._episode_numbers."""
+
+    def test_counts_from_the_first_episode(t) -> None:
+        placement = Mock(
+            spec=['episode', 'episode_count'], episode=99, episode_count=2
+        )
+
+        ret = _episode_numbers(placement)
+
+        t.assertEqual(ret, range(99, 101))
