@@ -4,7 +4,6 @@ import re
 from collections import Counter
 from functools import cached_property
 
-from video_library.catalog import REGIONS, ROLES
 from video_library.kodi import clean_title, episodes
 from video_library.library import (
     REMOVED,
@@ -14,7 +13,13 @@ from video_library.library import (
     removed_files,
 )
 from video_library.listing import Listing, path_problem
-from video_library.placement import SUBTITLES, VIDEOS
+from video_library.placement import (
+    NUMBER_TAG,
+    REGION_TAG,
+    ROLE_TAG,
+    SUBTITLES,
+    VIDEOS,
+)
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
@@ -22,9 +27,6 @@ MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
-ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
-REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
-NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9]\d+))'
 # The tags of a subtitle name: a language that is not a role, then an
 # optional region, number and role; or a number alone, or no tag.
 SUBTITLE_TAGS = re.compile(

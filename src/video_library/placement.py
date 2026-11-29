@@ -4,7 +4,7 @@ import re
 from functools import cached_property
 from typing import Protocol
 
-from video_library.catalog import Rule
+from video_library.catalog import REGIONS, ROLES, Rule
 from video_library.names import padded, slug
 from video_library.release_name import ReleaseName
 
@@ -19,6 +19,9 @@ ADVERT = re.compile(
     re.IGNORECASE,
 )
 ARTWORK = re.compile(r'-(poster|fanart|banner|clearlogo|landscape|thumb)$')
+ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
+REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
+NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9]\d+))'
 SUBTITLE_LANGUAGE = re.compile(r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE)
 LANGUAGES = {
     'en': 'en', 'eng': 'en', 'english': 'en',
