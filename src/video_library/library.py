@@ -915,13 +915,22 @@ class Library:
             self._crc32.results.get(path) == 'ok',
             inner.rpartition('/')[0],
             count,
+            copy=path in self._copy_cases,
+            unkeyed=path in self._unkeyed,
         )
 
     @cached_property
     def _unkeyed(self) -> frozenset[str]:
         """The old paths of the videos that stay in their library folder
         under no key of their own in its old INFO.yaml with kept entries."""
-        raise NotImplementedError
+        unkeyed = set()
+        for path in self._videos:
+            folder = _library_folder(path)
+            info = self._kept_infos.get(folder)
+            stays = folder == _library_folder(self._targets[path])
+            if stays and info and path.rpartition('/')[2] not in info.entries:
+                unkeyed.add(path)
+        return frozenset(unkeyed)
 
     def _attributes_of(self, path: str) -> dict[str, str]:
         """Return the INFO.yaml attributes of one video."""
