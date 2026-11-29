@@ -16,6 +16,7 @@ from video_library.names import slug
 from video_library.placement import (
     ARTWORK,
     LANGUAGE_NAME,
+    TOOL_TAGS,
     VIDEOS,
     Placement,
     Show,
@@ -334,7 +335,10 @@ class Library:
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
-        subtitles = {}
+        subtitles = {
+            path: (target, '')
+            for path, target in self._follower_targets.items()
+        }
         for key, paths in self._subtitle_groups.items():
             video, language, *_ = key
             target = self._video_targets[video]
@@ -353,18 +357,35 @@ class Library:
         is the old stem of the video and then tags that the tool writes.
         Its rule does not set a subtitle key.
         """
-        raise NotImplementedError
+        targets = {}
+        for path, video in self._subtitle_videos.items():
+            folder, _, name = path.rpartition('/')
+            base = name.rsplit('.', 1)[0]
+            old_stem = PurePosixPath(video).stem
+            tags = base.removeprefix(old_stem)
+            if (
+                _library_folder(path)
+                and video.rpartition('/')[0] == folder
+                and base.startswith(old_stem)
+                and TOOL_TAGS.fullmatch(tags)
+                and not _sets_subtitle_key(self._rules[path])
+            ):
+                stem = self._video_targets[video].rsplit('.', 1)[0]
+                extension = self._subtitle_placements[path].extension
+                targets[path] = f'{stem}{tags}.{extension}'
+        return targets
 
     @property
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
         """The subtitles of each video, language, region, role and extension.
 
         A tagless subtitle takes no language, region or role, even when its
-        old name carries a tag or the SDH mark.
+        old name carries a tag or the SDH mark. A subtitle that follows its
+        video is not in a group.
         """
         groups: dict[_SubtitleKey, list[str]] = {}
         for path in sorted(
-            self._subtitle_videos,
+            self._subtitle_videos.keys() - self._follower_targets.keys(),
             key=lambda path: (
                 self._subtitle_placements[path].track,
                 self._subtitle_placements[path].number,
@@ -875,7 +896,11 @@ def _rule_folder(rule: Rule) -> str:
 def _sets_subtitle_key(rule: Rule | None) -> bool:
     """Return whether a rule sets `language`, `region`, `role` or
     `tagless`."""
-    raise NotImplementedError
+    if rule is None:
+        return False
+    return rule.role is not None or bool(
+        rule.language or rule.region or rule.tagless
+    )
 
 
 def _subtitle_ruling(target: str, language: str, last: int) -> str:
