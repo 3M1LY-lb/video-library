@@ -174,6 +174,49 @@ class CatalogTests(TestCase):
                 str(caught.exception), "role on a tagless rule: 'sdh'"
             )
 
+        with t.subTest('reads each region, also an empty one'):
+            tables = [
+                {'match': 'spain', 'region': 'spain'},
+                {'match': 'latam', 'region': 'latam'},
+                {'match': 'portugal', 'region': 'portugal'},
+                {'match': 'brazil', 'region': 'brazil'},
+                {'match': 'simplified', 'region': 'simplified'},
+                {'match': 'traditional', 'region': 'traditional'},
+                {'match': 'empty', 'region': ''},
+                {'match': 'tagless-empty', 'tagless': True, 'region': ''},
+            ]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [rule.region for rule in ret],
+                [table['region'] for table in tables],
+            )
+
+        with t.subTest('raises ValueError on an unknown region'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'region': 'brasil'}]}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(str(caught.exception), "unknown region: 'brasil'")
+
+        with t.subTest('raises ValueError on a region of a tagless rule'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'tagless': True, 'region': 'latam'}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception), "region on a tagless rule: 'latam'"
+            )
+
     def test_rulings(t) -> None:
         ret = t.catalog.rulings
         t.assertEqual(

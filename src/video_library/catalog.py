@@ -12,6 +12,9 @@ from functools import cached_property
 from typing import Any, NamedTuple
 
 ROLES = frozenset(('forced', 'sdh'))
+REGIONS = frozenset(
+    ('spain', 'latam', 'portugal', 'brazil', 'simplified', 'traditional')
+)
 # The rule keys that take a value from a fixed set.
 TAG_CHOICES = {
     'role': ROLES,
@@ -38,6 +41,7 @@ class Rule(NamedTuple):
     language: str = ''
     tagless: bool = False
     role: str | None = None
+    region: str = ''
     source: str | None = None
     group: str | None = None
     edition: str | None = None
