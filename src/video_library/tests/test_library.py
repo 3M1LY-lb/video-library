@@ -418,6 +418,9 @@ class LibraryTests(TestCase):
                  'shows/x/x.s01e01.mkv'),
                 ('f/m.mkv', placement('movie'), rule(movie='m.2001'),
                  'movies/m.2001/m.2001.mkv'),
+                ('l/m.mkv', placement('movie'),
+                 rule(movie='m.2001', label='en'),
+                 'movies/m.2001/m.2001.en.mkv'),
                 ('f/m-poster.jpg', placement('artwork', extension='jpg'),
                  rule(movie='m.2001'), 'movies/m.2001/m.2001-poster.jpg'),
                 ('f/.actors/A_B.jpg', placement('artwork'),
@@ -1494,6 +1497,19 @@ class RemovedFilesTests(TestCase):
                 {'_removed', '_removed/shows/x/info.yaml', '_removed/a.nfo'}
             ),
         )
+
+
+class LabelledTests(TestCase):
+    """Unit tests for video_library.library._labelled."""
+
+    def test__labelled(t) -> None:
+        with t.subTest('puts the label after the stem'):
+            ret = library._labelled('m.2001', 'en')
+            t.assertEqual(ret, 'm.2001.en')
+
+        with t.subTest('keeps the stem without a label'):
+            ret = library._labelled('m.2001', '')
+            t.assertEqual(ret, 'm.2001')
 
 
 class MatchingVideoTests(TestCase):

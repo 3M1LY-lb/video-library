@@ -871,6 +871,11 @@ def _subtitle_ruling(target: str, language: str, last: int) -> str:
     return ''
 
 
+def _labelled(stem: str, label: str) -> str:
+    """Return `stem` with the label of its copy after it, if any."""
+    raise NotImplementedError
+
+
 def _artwork_target(path: str, movie: str, extension: str) -> str:
     """Return the new path of one artwork file of a movie."""
     name = path.rsplit('/', 1)[-1]

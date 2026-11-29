@@ -82,6 +82,19 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        with t.subTest('finds none in two labelled copies of a movie'):
+            rows = list(VALID)
+            stem = 'movies/film.title.2001/film.title.2001'
+            rows[4] = Row('move', 'F/Film.mkv', f'{stem}.en.mkv', '')
+            rows[6] = Row('move', 'F/Release Notes.nfo', f'{stem}.ja.mp4', '')
+            t.plan_check._rows = rows
+            t.plan_check.__dict__.pop('_video_stems', None)
+            t.plan_check.__dict__.pop('_emptied_folders', None)
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(ret, [])
+
         for change, expected in (
             (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
@@ -261,6 +274,12 @@ class PlanCheckTests(TestCase):
                 {6: Row('move', 'F/Release Notes.nfo',
                         'movies/film.title.2001/film.title.2001.mp4', '')},
                 [('stem film.title.2001 names 2 videos in '
+                  'movies/film.title.2001')],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001.ja.mp4', '')},
+                [('stem film.title.2001 is a prefix of film.title.2001.ja in '
                   'movies/film.title.2001')],
             ),
             (
