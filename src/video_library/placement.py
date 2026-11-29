@@ -260,6 +260,7 @@ class ShowFile(Protocol):
     kind: str
     season: int | None
     episode: int | None
+    episode_count: int
     title: str
     extra_name: str
     extension: str
@@ -309,7 +310,11 @@ class Show:
             name = placement.extra_name.removeprefix(f'{self._folder}.')
             return f'{base}/extras/{self._folder}.{name}.{placement.extension}'
         season = f's{placement.season:02d}'
-        code = f'{season}e{placement.episode:0{self._width}d}'
+        episodes = ''.join(
+            f'e{number:0{self._width}d}'
+            for number in _episode_numbers(placement)
+        )
+        code = f'{season}{episodes}'
         words = filter(None, (self._folder, code, placement.title))
         name = '.'.join(words)
         folder = f'{base}/{season}' if self._regular_seasons > 1 else base
@@ -317,14 +322,16 @@ class Show:
 
     @cached_property
     def _episodes_of(self) -> list[int]:
-        """The number of each episode."""
+        """Every episode number of each episode file."""
         return [
-            placement.episode
+            number
             for placement in self._placements
                 if placement.kind == 'episode' and placement.episode
+            for number in _episode_numbers(placement)
         ]  # fmt: skip
 
 
 def _episode_numbers(placement: ShowFile) -> range:
     """Return every episode number of an episode file."""
-    raise NotImplementedError
+    first = placement.episode
+    return range(first, first + placement.episode_count)
