@@ -1037,6 +1037,8 @@ class LibraryTests(TestCase):
             'e.mkv': sentinel.e, 'm.mkv': sentinel.m, 'x.mkv': sentinel.x,
         }  # fmt: skip
         t.library._kept_entries = {'shows/x': sentinel.kept}
+        t.library._carried_entries = {'shows/x': sentinel.kept}
+        t.library._carried = {}
         t.library._kept_crc32 = {'shows/x': sentinel.kept_crc32}
         t.library._kept_dates = {'shows/x': '1999-01-01'}
         t.crc32.results = {'m.mkv': 'ok'}
@@ -1147,6 +1149,131 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {})
 
+        with t.subTest('computes no item for a video with a carried entry'):
+            info_file_class.reset_mock()
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {'m.mkv': placement('movie', crc32='')}
+            t.library._rules = {'m.mkv': rule(movie='m.2001', show='x')}
+            t.library._targets = {'m.mkv': 'movies/m.2001/m.2001.en.mkv'}
+            t.library._carried = {'m.mkv': 'm.2001.en.mkv'}
+            t.library._kept_entries = {'movies/m.2001': sentinel.kept}
+            t.library._carried_entries = {'movies/m.2001': sentinel.carried}
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': 'text'})
+            info_file_class.assert_called_once_with(
+                [],
+                show='x',
+                verified_on='2001-02-03',
+                kept_entries=sentinel.carried,
+                kept_crc32={},
+                kept_verified_on='',
+            )
+
+    def test__carried(t) -> None:
+        t.library._kept_entries = {
+            'movies/m': {'m.mkv': sentinel.m},
+            'shows/x': {'x.s01e01.mkv': sentinel.x},
+        }
+
+        with t.subTest('returns the new name of a video with a kept key'):
+            t.library._renamed = {
+                'movies/m/m.mkv': 'm.en.mkv',
+                'shows/x/s01/x.s01e01.mkv': 'x.s01e01.title.mkv',
+            }
+
+            ret = t.library._carried
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m/m.mkv': 'm.en.mkv',
+                    'shows/x/s01/x.s01e01.mkv': 'x.s01e01.title.mkv',
+                },
+            )
+
+        with t.subTest('leaves out a video without a kept key'):
+            t.library.__dict__.pop('_carried', None)
+            t.library._renamed = {'movies/m/other.mkv': 'other.en.mkv'}
+
+            ret = t.library._carried
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video of a folder without kept entries'):
+            t.library.__dict__.pop('_carried', None)
+            t.library._renamed = {'shows/y/y.s01e01.mkv': 'y.s01e01.a.mkv'}
+
+            ret = t.library._carried
+
+            t.assertEqual(ret, {})
+
+    def test__renamed(t) -> None:
+        with t.subTest('returns the new name of a video in its folder'):
+            t.library._placements = {
+                'movies/m/m.mkv': placement('movie'),
+                'shows/x/s01/x.s01e01.mkv': placement('episode'),
+            }
+            t.library._targets = {
+                'movies/m/m.mkv': 'movies/m/m.en.mkv',
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e01.title.mkv',
+            }
+
+            ret = t.library._renamed
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m/m.mkv': 'm.en.mkv',
+                    'shows/x/s01/x.s01e01.mkv': 'x.s01e01.title.mkv',
+                },
+            )
+
+        with t.subTest('leaves out a video that keeps its file name'):
+            t.library.__dict__.pop('_renamed', None)
+            t.library._placements = {
+                'movies/m/same.mkv': placement('movie'),
+                'shows/x/x.s01e02.mkv': placement('episode'),
+            }
+            t.library._targets = {
+                'movies/m/same.mkv': 'movies/m/same.mkv',
+                'shows/x/x.s01e02.mkv': 'shows/x/s01/x.s01e02.mkv',
+            }
+
+            ret = t.library._renamed
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video that leaves its library folder'):
+            t.library.__dict__.pop('_renamed', None)
+            t.library._placements = {'movies/m/away.mkv': placement('movie')}
+            t.library._targets = {'movies/m/away.mkv': 'movies/n/n.mkv'}
+
+            ret = t.library._renamed
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video outside the libraries'):
+            t.library.__dict__.pop('_renamed', None)
+            t.library._placements = {'staging/clip.mkv': placement('other')}
+            t.library._targets = {
+                'staging/clip.mkv': 'other/pack/pack.clip.mkv'
+            }
+
+            ret = t.library._renamed
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a file that is not a video'):
+            t.library.__dict__.pop('_renamed', None)
+            t.library._placements = {'movies/m/m.srt': subtitle('en')}
+            t.library._targets = {'movies/m/m.srt': 'movies/m/m.en.srt'}
+
+            ret = t.library._renamed
+
+            t.assertEqual(ret, {})
+
     def test__kept_entries(t) -> None:
         entries = {
             's02e01-s02e02': sentinel.kept, 's01e01-s01e02': sentinel.old,
@@ -1199,6 +1326,35 @@ class LibraryTests(TestCase):
         info_text_class.assert_called_once_with(
             sentinel.text, 'shows/x/INFO.yaml'
         )
+
+    @patch(f'{SRC}.rekeyed', autospec=True)
+    def test__carried_entries(t, rekeyed: Mock) -> None:
+        rekeyed.side_effect = lambda entry, key: f'{entry} as {key}'
+        t.library._kept_entries = {
+            'movies/m': {'m.mkv': 'carried', 'kept.mkv': 'kept'},
+            'shows/x': {'s01e01-s01e02': 'range', 'x.s01e03.mkv': 'episode'},
+        }
+        t.library._carried = {
+            'movies/m/m.mkv': 'm.en.mkv',
+            'shows/x/s01/x.s01e03.mkv': 'x.s01e03.title.mkv',
+        }
+
+        ret = t.library._carried_entries
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m': {
+                    'm.mkv': 'carried as m.en.mkv',
+                    'kept.mkv': 'kept',
+                },
+                'shows/x': {
+                    's01e01-s01e02': 'range',
+                    'x.s01e03.mkv': 'episode as x.s01e03.title.mkv',
+                },
+            },
+        )
+        t.assertEqual(t.library._kept_entries['movies/m']['m.mkv'], 'carried')
 
     def test__kept_crc32(t) -> None:
         crc32 = {

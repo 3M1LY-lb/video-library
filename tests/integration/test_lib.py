@@ -331,6 +331,31 @@ match = '^staging/'
 movie = 'film.2001'
 label = 'ja'
 """
+CARRIED_INFO = (
+    'files:\n'
+    '  film.2001.mp4:\n'
+    '    source: AMZN WEB-DL\n'
+    '    group: OLD\n'
+    'crc32:\n'
+    "  film.2001.mp4: 'AABBCCDD'\n"
+    'crc32_verified: 2000-01-01\n'
+)
+STAGED_MP4 = f'{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP.mp4'
+CARRIED_NAME_CATALOG = """
+[[rule]]
+match = '^movies/film\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.2001.mp4']
+
+[[rule]]
+match = '^movies/film\\.2001/'
+movie = 'film.2001'
+label = 'en'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -355,6 +380,27 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
     paths['crc32'].write_text('path\tsize\texpected\tactual\tresult\n')
     paths['catalog'].write_text(CATALOG)
     paths['texts'].mkdir()
+    return paths
+
+
+def carried_inputs(base: Path, staged: str, catalog: str) -> dict[str, Path]:
+    """Write the plan inputs of a library copy with a kept INFO.yaml entry
+    and of a staged copy, and return their paths."""
+    paths = replacement_inputs(base)
+    folders = ['', 'movies', 'movies/film.2001', 'staging', STAGED]
+    files = [
+        'movies/film.2001/INFO.yaml',
+        'movies/film.2001/film.2001.mp4',
+        staged,
+    ]
+    paths['listing'].write_text(
+        ''.join(f'd\t0\t{name}\n' for name in folders)
+        + ''.join(f'f\t1\t{path}\n' for path in files)
+    )
+    paths['catalog'].write_text(catalog)
+    old_info = paths['texts'] / 'movies/film.2001/INFO.yaml'
+    old_info.parent.mkdir(parents=True)
+    old_info.write_text(CARRIED_INFO)
     return paths
 
 
@@ -1549,6 +1595,66 @@ class WritePlanTests(TestCase):
                 rows,
             )
             t.assertEqual(problems, [])
+
+        with t.subTest('a renamed copy carries its INFO.yaml entry'):
+            folder = t.root.parent / 'carried'
+            folder.mkdir()
+            inputs = carried_inputs(folder, STAGED_VIDEO, RENAMED_COPY_CATALOG)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = out / 'preview/movies/film.2001/INFO.yaml'
+            entries = info.read_text().partition('crc32:')[0]
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                entries,
+                'files:\n'
+                '  film.2001.ja.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  film.2001.en.mp4:\n'
+                '    source: AMZN WEB-DL\n'
+                '    group: OLD\n',
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a renamed copy carries its entry with one extension'):
+            folder = t.root.parent / 'carried-extension'
+            folder.mkdir()
+            inputs = carried_inputs(folder, STAGED_MP4, RENAMED_COPY_CATALOG)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = out / 'preview/movies/film.2001/INFO.yaml'
+            entries = info.read_text().partition('crc32:')[0]
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                entries,
+                'files:\n'
+                '  film.2001.ja.mp4:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  film.2001.en.mp4:\n'
+                '    source: AMZN WEB-DL\n'
+                '    group: OLD\n',
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a new copy under the old name stops the plan'):
+            folder = t.root.parent / 'carried-name'
+            folder.mkdir()
+            inputs = carried_inputs(folder, STAGED_MP4, CARRIED_NAME_CATALOG)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: film.2001.mp4',
+            )
 
     def test_new_episode_beside_a_kept_episode(t) -> None:
         with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):

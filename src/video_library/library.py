@@ -534,6 +534,19 @@ class Library:
         }
 
     @cached_property
+    def _carried(self) -> dict[str, str]:
+        """The new file name of each renamed video whose kept entry moves to
+        that name, by old path. A key of the kept entries of its library
+        folder is its old file name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _renamed(self) -> dict[str, str]:
+        """The new file name of each listed video that the plan renames in
+        its library folder, by old path."""
+        raise NotImplementedError
+
+    @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml, by the folder of that
         file.
@@ -564,6 +577,14 @@ class Library:
             for path, rule in sorted(self._rules.items())
                 if rule and rule.kept_entries
         }  # fmt: skip
+
+    @cached_property
+    def _carried_entries(self) -> dict[str, dict[str, str]]:
+        """The kept entries of each old INFO.yaml as the new file holds
+        them, by the folder of that file and the old key. The text of a
+        carried entry names the new file. The old key stays, so that a new
+        file under the old name stops the plan."""
+        raise NotImplementedError
 
     @cached_property
     def _kept_crc32(self) -> dict[str, dict[str, str]]:

@@ -301,6 +301,12 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
     ]  # fmt: skip
 
 
+def rekeyed(entry: str, key: str) -> str:
+    """Return the lines of an entry under `files`, with the key line of
+    `key` in place of its own."""
+    raise NotImplementedError
+
+
 class InfoText:
     """The text of an `INFO.yaml` file that this module wrote, and the path
     of that file for messages."""

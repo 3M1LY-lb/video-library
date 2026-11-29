@@ -2,7 +2,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from video_library import info
-from video_library.info import InfoFile, InfoItem, InfoText, scalar
+from video_library.info import InfoFile, InfoItem, InfoText, rekeyed, scalar
 
 SRC = 'video_library.info'
 # The double of escaped returns this text for the one value of
@@ -595,3 +595,22 @@ class AttributeLinesTests(TestCase):
         ret = info._attribute_lines(attributes)
 
         t.assertEqual(ret, ['    first: <one>', '    last: <two>'])
+
+
+class RekeyedTests(TestCase):
+    """Unit tests for video_library.info.rekeyed."""
+
+    @patch(
+        f'{SRC}.scalar',
+        autospec=True,
+        side_effect=lambda value: f'<{value}>',
+    )
+    def test_rekeyed(t, scalar_mock: Mock) -> None:
+        with t.subTest('puts the attribute lines under the key'):
+            entry = '  old.mkv:\n    group: OLD\n    source: WEB'
+            ret = rekeyed(entry, 'new.mkv')
+            t.assertEqual(ret, '  <new.mkv>:\n    group: OLD\n    source: WEB')
+
+        with t.subTest('puts a key line alone under the key'):
+            ret = rekeyed('  old.mkv:', 'new.mkv')
+            t.assertEqual(ret, '  <new.mkv>:')
