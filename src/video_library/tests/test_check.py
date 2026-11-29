@@ -393,6 +393,19 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._file_problems
             t.assertEqual(ret, ['row for an unlisted file: c.mkv'])
 
+    def test__case_problems(t) -> None:
+        with t.subTest('accepts kept paths that differ only in case'):
+            t.plan_check._rows = [
+                Row('keep', 'movies/x.2001/x.2001.EN.srt',
+                    'movies/x.2001/x.2001.EN.srt', ''),
+                Row('keep', 'movies/x.2001/x.2001.en.srt',
+                    'movies/x.2001/x.2001.en.srt', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._case_problems
+
+            t.assertEqual(ret, [])
+
     def test__delete_problems(t) -> None:
         delete = Row('delete', 'shows/x/A.mkv', '', '')
         move = Row('move', 'New/a.mkv', 'shows/x/a.mkv', '')

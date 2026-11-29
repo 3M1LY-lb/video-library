@@ -1220,6 +1220,7 @@ class WritePlanTests(TestCase):
             t.assertEqual(problems, [])
 
     def test_kept_movie_folder(t) -> None:
+        # The second sub-test extends the listing of the first one.
         with t.subTest('a suspect kept video stays out of DISAGREEMENTS.txt'):
             folder = t.root.parent / 'kept-movie'
             folder.mkdir()
@@ -1248,6 +1249,30 @@ class WritePlanTests(TestCase):
                 'The old name and the stream data disagree on these facts.\n'
                 'INFO.yaml takes the stream data.\n',
             )
+
+        with t.subTest('kept paths that differ only in case pass the check'):
+            with inputs['listing'].open('a') as listing:
+                listing.write(
+                    'f\t1\tmovies/film.2001/film.2001.EN.srt\n'
+                    'f\t1\tmovies/film.2001/film.2001.en.srt\n'
+                )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    f'keep\t{path}\t{path}\t'
+                    for path in (
+                        'movies/film.2001/film.2001.EN.srt',
+                        'movies/film.2001/film.2001.en.srt',
+                        'movies/film.2001/film.2001.mkv',
+                    )
+                ],
+            )
+            t.assertEqual(problems, [])
 
     def test_new_episode_beside_a_kept_episode(t) -> None:
         with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):
