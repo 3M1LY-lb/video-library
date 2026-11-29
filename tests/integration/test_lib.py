@@ -647,6 +647,19 @@ regular_seasons = 1
 """
 ONE_MORE_COPY_CATALOG = f"{KEPT_LABELS_CATALOG}label = 'fr'\n"
 KEPT_LABEL_COPY_CATALOG = f"{KEPT_LABELS_CATALOG}label = 'en'\n"
+COLLECTION_FILM = (
+    f'{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP-poster.jpg',
+    STAGED_VIDEO,
+    f'{STAGED}/Subs/2_English.srt',
+    f'{STAGED}/movie.nfo',
+)
+COLLECTION_CATALOG = """
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+collection = 'saga'
+order = '020.0'
+"""
 COLLECTION_COPIES_CATALOG = """
 [[rule]]
 match = '^copies/en/'
@@ -3029,6 +3042,61 @@ class WritePlanTests(TestCase):
                 t.assertEqual(after, before)
 
     def test_film_in_a_collection(t) -> None:
+        with t.subTest('places the files of a film in its collection'):
+            folders = ['', 'staging', STAGED, f'{STAGED}/Subs']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in COLLECTION_FILM)
+            )
+            t.inputs['catalog'].write_text(COLLECTION_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            previews = sorted((t.out / 'preview').rglob('INFO.yaml'))
+            info = previews[0].read_text().splitlines() if previews else []
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        f'move\t{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP-'
+                        'poster.jpg\t'
+                        'saga/020.0.film.2001/film.2001-poster.jpg\t'
+                    ),
+                    (
+                        f'move\t{STAGED_VIDEO}\t'
+                        'saga/020.0.film.2001/film.2001.mkv\t'
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/2_English.srt\t'
+                        'saga/020.0.film.2001/film.2001.en.srt\t'
+                    ),
+                    (
+                        f'remove\t{STAGED}/movie.nfo\t'
+                        f'_removed/{STAGED}/movie.nfo\t'
+                    ),
+                    'create\t\tsaga/020.0.film.2001/INFO.yaml\t',
+                    f'rmdir\t{STAGED}/Subs\t\t',
+                    f'rmdir\t{STAGED}\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(
+                [path.relative_to(t.out) for path in previews],
+                [Path('preview/saga/020.0.film.2001/INFO.yaml')],
+            )
+            t.assertEqual(
+                info[:4],
+                [
+                    'collection: saga',
+                    "order: '020.0'",
+                    'files:',
+                    '  film.2001.mkv:',
+                ],
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('puts two labelled copies in one film folder'):
             folders = ['', 'copies', 'copies/en', 'copies/ja']
             t.inputs['listing'].write_text(

@@ -1494,6 +1494,8 @@ class LibraryTests(TestCase):
                     kept_crc32={},
                     kept_verified_on='',
                     kept_files=[],
+                    collection='',
+                    order='',
                 ),
                 call(
                     [
@@ -1520,6 +1522,8 @@ class LibraryTests(TestCase):
                     kept_crc32=sentinel.kept_crc32,
                     kept_verified_on='1999-01-01',
                     kept_files=sentinel.kept_files,
+                    collection='',
+                    order='',
                 ),
             ],
         )
@@ -1599,6 +1603,8 @@ class LibraryTests(TestCase):
                 kept_crc32={},
                 kept_verified_on='',
                 kept_files=[],
+                collection='',
+                order='',
             )
 
         with t.subTest('marks the item of a copy'):
@@ -1698,6 +1704,35 @@ class LibraryTests(TestCase):
                         moved=True,
                     )
                 ],
+            )
+
+        with t.subTest('writes the INFO.yaml of a film in a collection'):
+            t.catalog.roots = frozenset(('shows', 'movies', 'saga'))
+            info_file_class.reset_mock()
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {'c.mkv': placement('movie', crc32='')}
+            t.library._rules = {
+                'c.mkv': rule(movie='m.2001', collection='saga', order='020.0')
+            }
+            t.library._targets = {'c.mkv': 'saga/020.0.m.2001/m.2001.mkv'}
+            t.library._attributes = {'c.mkv': sentinel.c}
+            t.library._kept_entries = {}
+            t.library._copy_cases = {}
+            t.library._unkeyed = frozenset()
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'saga/020.0.m.2001/INFO.yaml': 'text'})
+            info_file_class.assert_called_once_with(
+                [library.InfoItem('m.2001.mkv', None, sentinel.c, '', False)],
+                show='',
+                verified_on='2001-02-03',
+                kept_entries={},
+                kept_crc32={},
+                kept_verified_on='',
+                kept_files=[],
+                collection='saga',
+                order='020.0',
             )
 
         with t.subTest('raises ValueError for kept videos that lose entries'):
