@@ -697,13 +697,14 @@ class Library:
 
     @cached_property
     def _nomedia(self) -> dict[str, str]:
-        """The empty .nomedia file of each extras folder."""
+        """The empty .nomedia file of each extras folder without a kept one."""
         folders = {
             self._targets[path].rsplit('/', 1)[0]
             for path, placement in self._placements.items()
                 if placement.kind == 'extra'
         }  # fmt: skip
-        return {f'{folder}/.nomedia': '' for folder in sorted(folders)}
+        paths = {f'{folder}/.nomedia' for folder in folders}
+        return {path: '' for path in sorted(paths - self._kept_paths)}
 
     @property
     def _videos(self) -> list[str]:
