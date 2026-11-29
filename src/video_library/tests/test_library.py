@@ -416,6 +416,7 @@ class LibraryTests(TestCase):
             labelled = placement('episode', season=1, episode=1)
             t.library._provisional_labels = {}
             t.library._unlabelled_copies = frozenset()
+            t.library._mislabelled_copies = frozenset()
             cases = (
                 ('e.mkv', episode,
                  rule(show='x'),
@@ -508,6 +509,62 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception), 'copy without a label: kept.mkv'
             )
+
+        with t.subTest('raises ValueError for a kept copy without its label'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            t.library._placements = {
+                'kept.mkv': placement('keep', season=1, episode=1),
+            }
+            t.library._rules = {'kept.mkv': rule(action='keep', label='en')}
+            t.library._unlabelled_copies = frozenset()
+            t.library._mislabelled_copies = frozenset({'kept.mkv'})
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception), 'kept copy without its label: kept.mkv'
+            )
+
+    def test__mislabelled_copies(t) -> None:
+        files = {
+            'shows/x/x.s01e01.en.pilot.mkv': (1, 1, 'en'),
+            'shows/x/x.s01e02.pilot.mkv': (1, 2, 'en'),
+            'shows/x/s02/x.s02e01.pilot.mkv': (2, 1, 'en'),
+            'shows/x/x.s01e03.pilot.mkv': (1, 3, ''),
+            'shows/x/x.special.mkv': (None, None, 'en'),
+            'shows/x/extras/x.s01e04.clip.mkv': (1, 4, 'en'),
+            'movies/m.2001/m.2001.s01e05.mkv': (1, 5, 'en'),
+        }
+        t.library._kept_videos = {
+            'shows/x': [
+                'shows/x/x.s01e01.en.pilot.mkv',
+                'shows/x/x.s01e02.pilot.mkv',
+                'shows/x/s02/x.s02e01.pilot.mkv',
+                'shows/x/x.s01e03.pilot.mkv',
+                'shows/x/x.special.mkv',
+                'shows/x/extras/x.s01e04.clip.mkv',
+            ],
+            'movies/m.2001': ['movies/m.2001/m.2001.s01e05.mkv'],
+        }
+        t.library._placements = {
+            path: placement('keep', season=season, episode=episode)
+            for path, (season, episode, _) in files.items()
+        }
+        t.library._rules = {
+            path: rule(action='keep', label=label)
+            for path, (_, _, label) in files.items()
+        }
+
+        ret = t.library._mislabelled_copies
+
+        t.assertEqual(
+            ret,
+            frozenset({
+                'shows/x/x.s01e02.pilot.mkv', 'shows/x/s02/x.s02e01.pilot.mkv',
+            }),
+        )  # fmt: skip
 
     def test__unlabelled_copies(t) -> None:
         files = {
@@ -2355,6 +2412,33 @@ class LabelledTests(TestCase):
         with t.subTest('keeps the stem without a label'):
             ret = library._labelled('m.2001', '')
             t.assertEqual(ret, 'm.2001')
+
+
+class HoldsLabelTests(TestCase):
+    """Unit tests for video_library.library._holds_label."""
+
+    def test__holds_label(t) -> None:
+        for name, path, label, expected in (
+            ('returns True for the label after the code',
+             'shows/x/x.s01e01.en.pilot.mkv', 'en', True),
+            ('returns True for the label after a two-episode code',
+             'shows/x/x.s01e01e02.en.two.parts.mkv', 'en', True),
+            ('returns True for the label without a title',
+             'shows/x/x.s01e01.en.mkv', 'en', True),
+            ('returns True for a label that is a stream tag',
+             'shows/x/x.s01e01.web.pilot.mkv', 'web', True),
+            ('returns False without the label',
+             'shows/x/x.s01e01.pilot.mkv', 'en', False),
+            ('returns False for the label after the title',
+             'shows/x/x.s01e01.pilot.en.mkv', 'en', False),
+            ('returns False for a longer word',
+             'shows/x/x.s01e01.english.pilot.mkv', 'en', False),
+            ('returns False for an upper-case code',
+             'shows/x/x.S01E01.en.pilot.mkv', 'en', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._holds_label(path, label)
+                t.assertIs(ret, expected)
 
 
 class MatchingVideoTests(TestCase):

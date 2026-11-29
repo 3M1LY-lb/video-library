@@ -856,6 +856,17 @@ class Library:
         return _other_target(path, rule, placement.extension)
 
     @cached_property
+    def _mislabelled_copies(self) -> frozenset[str]:
+        """The old paths of the kept episode files whose rule declares a
+        label that the name does not hold directly after its episode code.
+
+        A kept episode file is a kept video with a number in a show folder,
+        outside its extras. A name whose title starts with the label word
+        also holds the label, because the rule declares it.
+        """
+        raise NotImplementedError
+
+    @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:
         """The old paths of the unlabelled copies of the ruled cases.
 
@@ -1180,6 +1191,13 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
     *folders, name = remainder.split('/')
     stem = slug(name.rsplit('.', 1)[0])
     return '/'.join([rule.other, *map(slug, folders), f'{stem}.{extension}'])
+
+
+def _holds_label(path: str, label: str) -> bool:
+    """Return whether the file name of `path` holds `label` as the word
+    directly after its episode code. The code reads in the lower-case form
+    that `Show.path` writes."""
+    raise NotImplementedError
 
 
 def _matching_video(

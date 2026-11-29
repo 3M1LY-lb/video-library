@@ -511,6 +511,18 @@ match = '^copies/c/'
 show = 'x'
 regular_seasons = 1
 {COPIES_RULING}"""
+FALSE_LABEL_CATALOG = f"""
+[[rule]]
+match = '^shows/'
+action = 'keep'
+label = 'en'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'new'
+{FILM_RULE}{COPIES_RULING}"""
 REMOVED_COPY_CATALOG = f"""
 [[rule]]
 match = '^copies/two/'
@@ -2130,6 +2142,30 @@ class WritePlanTests(TestCase):
                 'shows/x/x.s01e02.copy1.second.mkv\tcopies-x.s01e02',
                 rows,
             )
+
+    def test_kept_copy_without_its_label(t) -> None:
+        t.inputs['catalog'].write_text(FALSE_LABEL_CATALOG)
+        for name, other in (
+            ('beside a copy of a ruled case',
+             'staging/Show.X.S01E01.Pilot.mkv'),
+            ('beside another episode', 'staging/Show.X.S01E02.Second.mkv'),
+            ('in a show without a new file', 'films/Film.2002.mkv'),
+        ):  # fmt: skip
+            with t.subTest(f'the plan stops at a kept copy {name}'):
+                folders = ['', 'shows', 'shows/x', other.split('/')[0]]
+                files = (KEPT_COPY[0], other)
+                t.inputs['listing'].write_text(
+                    ''.join(f'd\t0\t{folder}\n' for folder in folders)
+                    + ''.join(f'f\t1\t{path}\n' for path in files)
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'kept copy without its label: shows/x/x.s01e01.pilot.mkv',
+                )
 
     def test_outcomes_of_two_copies_of_an_episode(t) -> None:
         # The sub-tests of one outcome run the steps of one drive in turn.
