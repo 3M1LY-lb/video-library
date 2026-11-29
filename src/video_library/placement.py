@@ -166,11 +166,13 @@ class Placement:
     def role(self) -> str:
         """The role of a subtitle: `forced`, `sdh`, or an empty text.
 
-        A rule role, also an empty one, replaces the SDH mark of the old
-        name.
+        A rule role, also an empty one, replaces the role tag and the SDH
+        mark of the old name.
         """
         if self._rule and self._rule.role is not None:
             return self._rule.role
+        if 'role' in self._tags:
+            return self._tags['role']
         return 'sdh' if self.sdh else ''
 
     @property
