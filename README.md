@@ -184,19 +184,35 @@ changes no mode and no owner.
   name, or else from the rule key `language`. A subtitle without either
   takes `und` and opens the case `subtitle-language`. `check` accepts
   only a language code of 2 or 3 lowercase letters that is not a role
-  word. A rule can set `region` to `spain`, `latam`, `portugal`,
-  `brazil`, `simplified` or `traditional`, and `role` to `forced` or
-  `sdh`. An old name that holds only a language name and the SDH mark,
-  such as `English SDH.srt`, gives the role `sdh` without a rule role,
-  and a rule role of `''` drops it. A rule with `tagless = true` takes no
-  role and no region, and it gives the name
+  word, and only a number from 2 to 99. A rule can set `region` to
+  `spain`, `latam`, `portugal`, `brazil`, `simplified` or `traditional`,
+  and `role` to `forced` or `sdh`. An old name that holds only a language
+  name and the SDH mark, such as `English SDH.srt`, gives the role `sdh`.
+  A rule with `tagless = true` takes no language, no region and no role,
+  even when the old name carries them, and it gives the name
   `<video stem>[.<n>].<ext>`.
+- An old subtitle name that starts with the old stem of its video, in the
+  same case, can hold tags of the convention after that stem. The tags
+  take one of three forms. The first form is a language code or name that
+  the tool knows, such as `en`, `eng` or `English`, then an optional
+  region, number and role. The second form is a code of 2 or 3 letters
+  that is not a role word, then the same tags with a region or a role
+  among them. The third form is a number alone. A number tag is 2 to 99.
+  The new name keeps the language, the region and the role of the tags,
+  and the number tag sets the place of the subtitle in its group. The
+  tool reads the region, number and role tags only after the video stem,
+  and not from the end of a whole name, because a film title can end in
+  words that look like tags.
+- A language tag replaces the last word of the old name and the rule
+  language. A rule region replaces the region tag. A rule role, also
+  `''`, replaces the role tag and the SDH mark.
 - The subtitles of one video with the same language, region, role and
   extension sort by the number that leads the old name, such as
-  `9_English.srt`, and then by old path. An old name without that number
-  sorts first. The first subtitle keeps the name without a number, and
-  the next ones take `.2`, `.3` and so on. Such a group of two or more
-  opens the case `subtitles-<folder>`, unless its language is `und`.
+  `9_English.srt`, then by the number tag, then by old path. An old name
+  without a leading number sorts first. The first subtitle keeps the name
+  without a number, and the next ones take `.2`, `.3` and so on. Such a
+  group of two or more opens the case `subtitles-<folder>`, unless its
+  language is `und`.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
   stand, for the files that the batch does not replace. The new file also
