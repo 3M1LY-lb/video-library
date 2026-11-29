@@ -595,6 +595,7 @@ class WritePlanTests(TestCase):
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
             text = (t.out / 'PLAN.txt').read_text()
+            problems = check_plan(inputs['listing'], plan)
 
             t.assertEqual(
                 rows,
@@ -647,3 +648,4 @@ class WritePlanTests(TestCase):
                 'folder: _removed/movies/film.2001\n',
                 text,
             )
+            t.assertEqual(problems, [])

@@ -24,13 +24,19 @@ VALID = [
     Row('rmdir', 'D', '', ''),
     Row('rmdir', 'F', '', ''),
     Row('rmdir', 'S', '', ''),
+    Row('keep', 'movies/kept.2000/INFO.yaml', 'movies/kept.2000/INFO.yaml',
+        ''),
+    Row('keep', 'movies/kept.2000/Kept.srt', 'movies/kept.2000/Kept.srt', ''),
+    Row('keep', 'movies/kept.2000/kept.2000.extended.mkv',
+        'movies/kept.2000/kept.2000.extended.mkv', ''),
+    Row('keep', 'movies/kept.2000/kept.mkv', 'movies/kept.2000/kept.mkv', ''),
 ]  # fmt: skip
 FILES = [
     row.old
     for row in VALID
-        if row.action in ('move', 'remove', 'delete')
+        if row.action in ('move', 'remove', 'delete', 'keep')
 ]  # fmt: skip
-FOLDERS = ['S', 'F', 'F/.actors', 'D']
+FOLDERS = ['S', 'F', 'F/.actors', 'D', 'movies', 'movies/kept.2000']
 
 
 class PlanCheckTests(TestCase):
@@ -209,6 +215,29 @@ class PlanCheckTests(TestCase):
                 [('new path f/film.mkv meets the old path of a later row: '
                   'F/Film.mkv')],
             ),
+            (
+                {14: Row('keep', 'movies/kept.2000/INFO.yaml',
+                         'movies/kept.2000/notes.yaml', '')},
+                [('bad row: keep movies/kept.2000/INFO.yaml '
+                  'movies/kept.2000/notes.yaml')],
+            ),
+            (
+                {14: Row('keep', '', '', '')},
+                ['bad row: keep',
+                 'file appears 0 times: movies/kept.2000/INFO.yaml',
+                 'row for an unlisted file: '],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/kept.2000/INFO.yaml', '')},
+                ['new path used 2 times: movies/kept.2000/INFO.yaml'],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/kept.2000/info.yaml', '')},
+                [('new paths differ only in case: movies/kept.2000/INFO.yaml '
+                  'and movies/kept.2000/info.yaml')],
+            ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
                 rows = list(VALID)
@@ -216,6 +245,7 @@ class PlanCheckTests(TestCase):
                     rows[index] = row
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_emptied_folders', None)
 
                 ret = t.plan_check.problems
 
@@ -305,6 +335,35 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+        with t.subTest('counts a keep row as the row of its file'):
+            t.plan_check._rows = [Row('keep', 'New/a.mkv', 'New/a.mkv', '')]
+            ret = t.plan_check._file_problems
+            t.assertEqual(ret, [])
+
+        with t.subTest('refuses a keep row for a listed file under _removed'):
+            t.plan_check._rows = [
+                *rows,
+                Row('keep', '_removed/b.nfo', '_removed/b.nfo', ''),
+            ]
+
+            ret = t.plan_check._file_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'row for a listed file under _removed: _removed/b.nfo',
+                    (
+                        'new path meets a listed file under _removed: '
+                        '_removed/b.nfo'
+                    ),
+                ],
+            )
+
+        with t.subTest('refuses a keep row for an unlisted file'):
+            t.plan_check._rows = [*rows, Row('keep', 'c.mkv', 'c.mkv', '')]
+            ret = t.plan_check._file_problems
+            t.assertEqual(ret, ['row for an unlisted file: c.mkv'])
+
     def test__delete_problems(t) -> None:
         delete = Row('delete', 'shows/x/A.mkv', '', '')
         move = Row('move', 'New/a.mkv', 'shows/x/a.mkv', '')
@@ -372,13 +431,14 @@ class PlanCheckTests(TestCase):
         t.plan_check._rows = [
             Row('move', 'New/a.mkv', 'shows/x/a.mkv', ''),
             Row('rmdir', 'New', '', ''),
+            Row('keep', 'shows/y/b.mkv', 'shows/y/b.mkv', ''),
         ]
 
         ret = t.plan_check._emptied_folders
 
         t.assertEqual(ret, emptied_folders.return_value)
         emptied_folders.assert_called_once_with(
-            sentinel.folders, ['shows/x/a.mkv', '']
+            sentinel.folders, ['shows/x/a.mkv', '', 'shows/y/b.mkv']
         )
 
     def test__sample_problems(t) -> None:
