@@ -1265,7 +1265,10 @@ def _rule_folder(rule: Rule) -> str:
 
 
 def _movie_folder(rule: Rule) -> str:
-    """Return the folder of the movie of a rule."""
+    """Return the folder of the movie of a rule: `movies/<movie>`, or
+    `<collection>/<order>.<movie>` in a collection."""
+    if rule.collection:
+        return f'{rule.collection}/{rule.order}.{rule.movie}'
     return f'movies/{rule.movie}'
 
 
