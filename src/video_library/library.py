@@ -609,8 +609,8 @@ class Library:
     @cached_property
     def _kept_crc32(self) -> dict[str, dict[str, str]]:
         """The CRC32 values that each old INFO.yaml keeps, by the folder of
-        that file: the values of the kept files and of the files that the
-        listing does not hold."""
+        that file: the values of the kept files, of the files that the
+        listing does not hold, and the values that follow renamed videos."""
         kept = {}
         for folder, info in self._kept_infos.items():
             dropped = {
@@ -624,13 +624,21 @@ class Library:
                 for name, value in info.crc32.items()
                     if name not in dropped
             }  # fmt: skip
+            kept[folder] |= self._moved_crc32.get(folder, {})
         return kept
 
     @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, str]]:
         """The old CRC32 value that follows each renamed video to its new
         file name, by the folder of the old INFO.yaml that holds the value."""
-        raise NotImplementedError
+        moved: dict[str, dict[str, str]] = {}
+        for path, name in self._renamed.items():
+            folder, old = _library_folder(path), path.rpartition('/')[2]
+            info = self._kept_infos.get(folder)
+            values = info.crc32 if info else {}
+            if old in values:
+                moved.setdefault(folder, {})[name] = values[old]
+        return moved
 
     @cached_property
     def _kept_dates(self) -> dict[str, str]:
