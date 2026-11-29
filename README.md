@@ -169,6 +169,12 @@ changes no mode and no owner.
   season folder such as `s01/`, and each special goes to `s00/`, also when
   the drive holds one season only. With one, the episodes and the specials
   stay in the show folder. `plan` stops when such a rule has no number.
+- A file name states two episodes when its second episode number is one
+  more than the first, such as `S01E01E02` or `s01e01-002`. The new name
+  of such a file holds both codes: `<show>.s01e01e02.<title>.<ext>`. Its
+  `INFO.yaml` entry covers both episodes. A rule can set `episode_count`,
+  the number of episodes of the file, in place of the number that the
+  name states.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
   stand, for the files that the batch does not replace. The new file also
