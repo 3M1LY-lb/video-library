@@ -142,7 +142,15 @@ class Placement:
 
     @property
     def language(self) -> str:
-        """The language code of a subtitle, or an empty text."""
+        """The language code of a subtitle, or an empty text.
+
+        A language tag after the video stem replaces the last word of the
+        stem and the rule language.
+        """
+        if 'language' in self._tags:
+            return LANGUAGES[self._tags['language']]
+        if 'code' in self._tags:
+            return self._tags['code']
         found = SUBTITLE_LANGUAGE.search(self._stem) or self._language_name
         word = found.group(1).lower() if found else ''
         if word in LANGUAGES:
@@ -222,12 +230,22 @@ class Placement:
 
         The first form that matches all of the stem tail gives the tags.
         """
-        raise NotImplementedError
+        for form in SUBTITLE_TAG_FORMS:
+            found = form.fullmatch(self._stem_tail)
+            if found:
+                return {
+                    name: value.removeprefix('.').lower()
+                    for name, value in found.groupdict().items()
+                        if value is not None
+                }  # fmt: skip
+        return {}
 
     @property
     def _stem_tail(self) -> str:
         """The rest of the stem after the video stem, or an empty text."""
-        raise NotImplementedError
+        if self._video_stem and self._stem.startswith(self._video_stem):
+            return self._stem.removeprefix(self._video_stem)
+        return ''
 
     @property
     def _language_name(self) -> re.Match[str] | None:
