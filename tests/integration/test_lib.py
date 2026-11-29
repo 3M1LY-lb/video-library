@@ -264,6 +264,32 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+KEPT_RANGE_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['s01e01-s01e02']
+
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.'
+show = 'x'
+regular_seasons = 1
+label = 'en'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'ja'
+
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'
+"""
 TWO_COPIES = (
     'copies/en/film-poster.jpg',
     'copies/en/film.mp4',
@@ -1939,6 +1965,15 @@ class WritePlanTests(TestCase):
                 ],
             )
 
+        with t.subTest('each copy has an INFO.yaml entry of its own'):
+            info = (out / 'preview/shows/x/INFO.yaml').read_text()
+            t.assertEqual(
+                info,
+                'files:\n'
+                '  x.s01e01.copy1.pilot.mkv:\n'
+                '  x.s01e01.copy2.pilot.mkv:\n',
+            )
+
         with t.subTest('a scoped real run after the check moves the film'):
             scoped = drive_run(
                 inputs['listing'], plan, root, journal, 'movies/film.2002'
@@ -2041,6 +2076,35 @@ class WritePlanTests(TestCase):
                 'crc32:\n'
                 "  x.s01e01.mkv: 'AABBCCDD'\n"
                 'crc32_verified: 2000-01-01\n',
+            )
+
+    def test_copy_under_a_kept_range(t) -> None:
+        with t.subTest('the renamed copy stays under the kept range key'):
+            folders = ['', 'shows', 'shows/x', 'staging']
+            files = [
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.pilot.mkv',
+                'shows/x/x.s01e02.second.mkv',
+                'staging/Show.X.S01E01.Pilot.mkv',
+            ]
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            t.inputs['catalog'].write_text(KEPT_RANGE_CATALOG)
+            old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text('files:\n  s01e01-s01e02:\n    group: OLD\n')
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            text = (t.out / 'preview/shows/x/INFO.yaml').read_text()
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  x.s01e01.ja.pilot.mkv:\n'
+                '  s01e01-s01e02:\n'
+                '    group: OLD\n',
             )
 
     def test_new_extras_beside_a_kept_nomedia(t) -> None:

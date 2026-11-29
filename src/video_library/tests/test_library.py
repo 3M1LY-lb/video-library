@@ -1209,6 +1209,8 @@ class LibraryTests(TestCase):
         t.library._carried = {}
         t.library._kept_crc32 = {'shows/x': sentinel.kept_crc32}
         t.library._kept_dates = {'shows/x': '1999-01-01'}
+        t.library._copy_cases = {}
+        t.library._unkeyed = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
 
         ret = t.library._info_files
@@ -1338,6 +1340,95 @@ class LibraryTests(TestCase):
                 kept_crc32={},
                 kept_verified_on='',
             )
+
+        with t.subTest('marks the item of a copy'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {
+                'c.mkv': placement(
+                    'episode', season=1, episode=1, episode_count=1, crc32=''
+                ),
+            }
+            t.library._rules = {'c.mkv': rule(show='x')}
+            t.library._targets = {'c.mkv': 'shows/x/x.s01e01.copy1.mkv'}
+            t.library._attributes = {'c.mkv': sentinel.c}
+            t.library._kept_entries = {}
+            t.library._copy_cases = {'c.mkv': 'copies-x.s01e01'}
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            items = info_file_class.call_args.args[0]
+            t.assertEqual(
+                items,
+                [
+                    library.InfoItem(
+                        'x.s01e01.copy1.mkv',
+                        (1, 1),
+                        sentinel.c,
+                        '',
+                        False,
+                        count=1,
+                        copy=True,
+                    )
+                ],
+            )
+
+        with t.subTest('marks the item of a video in its folder under no key'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {
+                'shows/x/c.mkv': placement(
+                    'episode', season=1, episode=1, episode_count=1, crc32=''
+                ),
+            }
+            t.library._rules = {'shows/x/c.mkv': rule(show='x')}
+            t.library._targets = {'shows/x/c.mkv': 'shows/x/x.s01e01.en.mkv'}
+            t.library._attributes = {'shows/x/c.mkv': sentinel.c}
+            t.library._copy_cases = {'shows/x/c.mkv': 'copies-x.s01e01'}
+            t.library._unkeyed = frozenset({'shows/x/c.mkv'})
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            items = info_file_class.call_args.args[0]
+            t.assertEqual(
+                items,
+                [
+                    library.InfoItem(
+                        'x.s01e01.en.mkv',
+                        (1, 1),
+                        sentinel.c,
+                        '',
+                        False,
+                        count=1,
+                        copy=True,
+                        unkeyed=True,
+                    )
+                ],
+            )
+
+    def test__unkeyed(t) -> None:
+        t.library._placements = {
+            path: placement('episode')
+            for path in (
+                'shows/x/unkeyed.mkv', 'shows/x/keyed.mkv',
+                'shows/x/moved.mkv', 'shows/y/no-info.mkv',
+                'staging/staged.mkv',
+            )
+        }  # fmt: skip
+        t.library._targets = {
+            'shows/x/unkeyed.mkv': 'shows/x/x.s01e01.en.mkv',
+            'shows/x/keyed.mkv': 'shows/x/x.s01e02.en.mkv',
+            'shows/x/moved.mkv': 'shows/z/z.s01e01.mkv',
+            'shows/y/no-info.mkv': 'shows/y/y.s01e01.mkv',
+            'staging/staged.mkv': 'shows/x/x.s01e03.mkv',
+        }
+        t.library._kept_infos = {
+            'shows/x': Mock(spec=['entries'], entries={'keyed.mkv': ''}),
+        }
+
+        ret = t.library._unkeyed
+
+        t.assertEqual(ret, frozenset({'shows/x/unkeyed.mkv'}))
 
     def test__carried(t) -> None:
         t.library._kept_entries = {

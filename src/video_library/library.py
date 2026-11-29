@@ -917,6 +917,12 @@ class Library:
             count,
         )
 
+    @cached_property
+    def _unkeyed(self) -> frozenset[str]:
+        """The old paths of the videos that stay in their library folder
+        under no key of their own in its old INFO.yaml with kept entries."""
+        raise NotImplementedError
+
     def _attributes_of(self, path: str) -> dict[str, str]:
         """Return the INFO.yaml attributes of one video."""
         facts = self._placements[path].facts
