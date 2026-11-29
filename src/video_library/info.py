@@ -304,7 +304,8 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
 def rekeyed(entry: str, key: str) -> str:
     """Return the lines of an entry under `files`, with the key line of
     `key` in place of its own."""
-    raise NotImplementedError
+    _, newline, attributes = entry.partition('\n')
+    return f'  {scalar(key)}:{newline}{attributes}'
 
 
 class InfoText:

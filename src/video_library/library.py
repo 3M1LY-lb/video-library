@@ -10,7 +10,7 @@ from typing import NamedTuple
 from video_library.catalog import Catalog, Rule, Ruling
 from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
-from video_library.info import InfoFile, InfoItem, InfoText
+from video_library.info import InfoFile, InfoItem, InfoText, rekeyed
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
 from video_library.placement import (
@@ -514,9 +514,10 @@ class Library:
             rule = self._rules[path]
             if rule and rule.movie:
                 shows[folder] = rule.show
-            items.setdefault(folder, []).append(
-                (target, self._info_item(path, target))
-            )
+            # A folder keeps its INFO.yaml when all its videos carry entries.
+            items.setdefault(folder, [])
+            if path not in self._carried:
+                items[folder].append((target, self._info_item(path, target)))
         orphans = sorted(set(self._kept_entries) - set(items))
         if orphans:
             names = ', '.join(f'{folder}/INFO.yaml' for folder in orphans)
@@ -526,7 +527,7 @@ class Library:
                 [item for _, item in sorted(items[folder], key=_target_of)],
                 show=shows.get(folder, ''),
                 verified_on=self._verified_on,
-                kept_entries=self._kept_entries.get(folder, {}),
+                kept_entries=self._carried_entries.get(folder, {}),
                 kept_crc32=self._kept_crc32.get(folder, {}),
                 kept_verified_on=self._kept_dates.get(folder, ''),
             ).text
@@ -538,13 +539,26 @@ class Library:
         """The new file name of each renamed video whose kept entry moves to
         that name, by old path. A key of the kept entries of its library
         folder is its old file name."""
-        raise NotImplementedError
+        carried = {}
+        for path, name in self._renamed.items():
+            kept = self._kept_entries.get(_library_folder(path), {})
+            if path.rpartition('/')[2] in kept:
+                carried[path] = name
+        return carried
 
     @cached_property
     def _renamed(self) -> dict[str, str]:
         """The new file name of each listed video that the plan renames in
         its library folder, by old path."""
-        raise NotImplementedError
+        renamed = {}
+        for path in self._videos:
+            target = self._targets[path]
+            folder = _library_folder(path)
+            name = target.rpartition('/')[2]
+            in_folder = folder != '' and _library_folder(target) == folder
+            if in_folder and name != path.rpartition('/')[2]:
+                renamed[path] = name
+        return renamed
 
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
@@ -584,7 +598,13 @@ class Library:
         them, by the folder of that file and the old key. The text of a
         carried entry names the new file. The old key stays, so that a new
         file under the old name stops the plan."""
-        raise NotImplementedError
+        entries = {
+            folder: dict(kept) for folder, kept in self._kept_entries.items()
+        }
+        for path, name in self._carried.items():
+            folder, key = _library_folder(path), path.rpartition('/')[2]
+            entries[folder][key] = rekeyed(entries[folder][key], name)
+        return entries
 
     @cached_property
     def _kept_crc32(self) -> dict[str, dict[str, str]]:
