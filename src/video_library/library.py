@@ -20,7 +20,12 @@ from video_library.streams import StreamTable
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
 SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
-ACTIONS = {'delete': 'delete', 'remove': 'remove', 'readme': 'remove'}
+ACTIONS = {
+    'delete': 'delete',
+    'remove': 'remove',
+    'readme': 'remove',
+    'keep': 'keep',
+}
 ATTRIBUTES = (
     'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
     'edition', 'group', 'damaged',
@@ -217,7 +222,11 @@ class Library:
     @cached_property
     def _replaced(self) -> frozenset[str]:
         """The old paths that the new path of another file takes."""
-        return frozenset(self._targets.values()) & frozenset(self._placements)
+        return frozenset(self._placements) & {
+            new
+            for old, new in self._targets.items()
+                if self._placements[old].kind != 'keep'
+        }  # fmt: skip
 
     @property
     def _created_rows(self) -> list[Row]:
@@ -389,7 +398,10 @@ class Library:
 
     @cached_property
     def _cases_of(self) -> dict[str, str]:
-        """The case of each file that a ruling decides, open or ruled."""
+        """The case of each file that a ruling decides, open or ruled.
+
+        A kept file has no case.
+        """
         rulings = {}
         for path in self._videos:
             rule = self._rules[path]
@@ -400,7 +412,7 @@ class Library:
                 rulings[path] = 'stream-unreadable'
         for path, placement in self._placements.items():
             rule = self._rules[path]
-            if placement.kind in VIDEO_KINDS:
+            if placement.kind in VIDEO_KINDS or placement.kind == 'keep':
                 continue
             if rule and rule.ruling:
                 rulings[path] = rule.ruling
@@ -580,6 +592,8 @@ class Library:
         kind = placement.kind
         if kind == 'delete':
             return ''
+        if kind == 'keep':
+            return path
         if kind in ('remove', 'readme'):
             return self._removed_path(path)
         if kind == 'episode' and None in (placement.season, placement.episode):
