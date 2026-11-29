@@ -436,7 +436,7 @@ class Show:
             for number in _episode_numbers(placement)
         )
         code = f'{season}{episodes}'
-        words = filter(None, (self._folder, code, placement.title))
+        words = filter(None, (self._folder, code, label, placement.title))
         name = '.'.join(words)
         folder = f'{base}/{season}' if self._regular_seasons > 1 else base
         return f'{folder}/{name}.{placement.extension}'
