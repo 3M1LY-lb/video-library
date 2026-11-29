@@ -62,15 +62,31 @@ episode_offset = 1
 """
 BESIDE_VIDEO = 'Beside.Video.2001.1080p.WEB-DL.x264-GRP'
 IN_SUBTITLES = 'In.Subtitles.2002.720p.WEB-DL.x264-GRP'
-SDH_FILES = (
+SUBTITLE_FILES = (
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.mkv',
     f'{BESIDE_VIDEO}/English.srt',
     f'{BESIDE_VIDEO}/English-SDH.srt',
     f'{IN_SUBTITLES}/in.subtitles.mp4',
-    f'{IN_SUBTITLES}/Subtitles/English.srt',
+    f'{IN_SUBTITLES}/Subtitles/9_English.srt',
+    f'{IN_SUBTITLES}/Subtitles/10_English.srt',
+    f'{IN_SUBTITLES}/Subtitles/11_English.srt',
+    f'{IN_SUBTITLES}/Subtitles/3_Spanish.srt',
+    f'{IN_SUBTITLES}/Subtitles/4_Spanish.srt',
     f'{IN_SUBTITLES}/Subtitles/English SDH.srt',
 )
-SDH_CATALOG = """
+SUBTITLE_CATALOG = """
+[[rule]]
+match = '/11_English\\.srt$'
+role = 'forced'
+
+[[rule]]
+match = '/3_Spanish\\.srt$'
+region = 'latam'
+
+[[rule]]
+match = '/4_Spanish\\.srt$'
+region = 'spain'
+
 [[rule]]
 match = '^Beside\\.Video\\.'
 movie = 'one.2001'
@@ -295,8 +311,8 @@ class WritePlanTests(TestCase):
                 '"    group: \'G\\x1b\'"',
             )
 
-        with t.subTest('a plain subtitle takes the plain tag before SDH'):
-            folder = t.root.parent / 'sdh'
+        with t.subTest('subtitles group by region and role, in track order'):
+            folder = t.root.parent / 'subtitles'
             folder.mkdir()
             inputs = replacement_inputs(folder)
             folders = [
@@ -304,9 +320,9 @@ class WritePlanTests(TestCase):
             ]  # fmt: skip
             inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in folders)
-                + ''.join(f'f\t1\t{path}\n' for path in SDH_FILES)
+                + ''.join(f'f\t1\t{path}\n' for path in SUBTITLE_FILES)
             )
-            inputs['catalog'].write_text(SDH_CATALOG)
+            inputs['catalog'].write_text(SUBTITLE_CATALOG)
 
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
@@ -320,19 +336,35 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         f'move\t{BESIDE_VIDEO}/English-SDH.srt\t'
-                        'movies/one.2001/one.2001.en.2.srt\tsubtitles-one.2001'
+                        'movies/one.2001/one.2001.en.sdh.srt\t'
                     ),
                     (
                         f'move\t{BESIDE_VIDEO}/English.srt\t'
-                        'movies/one.2001/one.2001.en.srt\tsubtitles-one.2001'
+                        'movies/one.2001/one.2001.en.srt\t'
                     ),
                     (
-                        f'move\t{IN_SUBTITLES}/Subtitles/English SDH.srt\t'
+                        f'move\t{IN_SUBTITLES}/Subtitles/10_English.srt\t'
                         'movies/two.2002/two.2002.en.2.srt\tsubtitles-two.2002'
                     ),
                     (
-                        f'move\t{IN_SUBTITLES}/Subtitles/English.srt\t'
+                        f'move\t{IN_SUBTITLES}/Subtitles/11_English.srt\t'
+                        'movies/two.2002/two.2002.en.forced.srt\t'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/Subtitles/3_Spanish.srt\t'
+                        'movies/two.2002/two.2002.es.latam.srt\t'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/Subtitles/4_Spanish.srt\t'
+                        'movies/two.2002/two.2002.es.spain.srt\t'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/Subtitles/9_English.srt\t'
                         'movies/two.2002/two.2002.en.srt\tsubtitles-two.2002'
+                    ),
+                    (
+                        f'move\t{IN_SUBTITLES}/Subtitles/English SDH.srt\t'
+                        'movies/two.2002/two.2002.en.sdh.srt\t'
                     ),
                     (
                         f'move\t{IN_SUBTITLES}/in.subtitles.mp4\t'
