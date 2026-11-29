@@ -21,7 +21,7 @@ from video_library.placement import (
     VIDEOS,
 )
 
-FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
+FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
@@ -154,7 +154,8 @@ class PlanCheck:
 
     @property
     def _case_problems(self) -> list[str]:
-        """Paths that meet on a filesystem that ignores case."""
+        """Paths that meet on a filesystem that ignores case. A kept path
+        meets another path only as a new path, because its file stays."""
         spellings: dict[str, set[str]] = {}
         for row in self._rows:
             if row.new:
@@ -167,7 +168,7 @@ class PlanCheck:
         olds = {
             row.old.casefold(): (index, row.old)
             for index, row in enumerate(self._rows)
-                if row.action in FILE_ACTIONS
+                if row.action in ('move', 'remove', 'delete')
         }  # fmt: skip
         for index, row in enumerate(self._rows):
             met = olds.get(row.new.casefold()) if row.new else None
@@ -329,6 +330,8 @@ def _well_formed(row: Row) -> bool:
         return bool(row.old) and not row.new
     if row.action == 'create':
         return not row.old and bool(row.new)
+    if row.action == 'keep':
+        return bool(row.old) and row.old == row.new
     return False
 
 
