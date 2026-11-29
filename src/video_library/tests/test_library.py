@@ -2783,6 +2783,15 @@ class LabelledTests(TestCase):
             t.assertEqual(ret, 'm.2001')
 
 
+class MovieFolderTests(TestCase):
+    """Unit tests for video_library.library._movie_folder."""
+
+    def test__movie_folder(t) -> None:
+        with t.subTest('returns the movie folder under movies'):
+            ret = library._movie_folder(rule(movie='m.2001'))
+            t.assertEqual(ret, 'movies/m.2001')
+
+
 class HoldsLabelTests(TestCase):
     """Unit tests for video_library.library._holds_label."""
 

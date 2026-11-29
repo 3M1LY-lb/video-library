@@ -915,7 +915,7 @@ class Library:
             return self._shows[rule.show].path(placement, label)
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
-            return f'movies/{rule.movie}/{stem}.{placement.extension}'
+            return f'{_movie_folder(rule)}/{stem}.{placement.extension}'
         if kind == 'artwork':
             return _artwork_target(path, rule, placement.extension)
         return _other_target(path, rule, placement.extension)
@@ -1162,7 +1162,7 @@ class Library:
             stem = _labelled(rule.movie, rule.label)
             candidates = [
                 video
-                for video in self._kept_videos.get(f'movies/{rule.movie}', [])
+                for video in self._kept_videos.get(_movie_folder(rule), [])
                     if not rule.label or PurePosixPath(video).stem == stem
             ]  # fmt: skip
         elif rule and rule.show:
@@ -1258,10 +1258,15 @@ def _library_folder(target: str) -> str:
 def _rule_folder(rule: Rule) -> str:
     """Return the library folder that a rule targets."""
     if rule.movie:
-        return f'movies/{rule.movie}'
+        return _movie_folder(rule)
     if rule.show:
         return f'shows/{rule.show}'
     return rule.other
+
+
+def _movie_folder(rule: Rule) -> str:
+    """Return the folder of the movie of a rule."""
+    return f'movies/{rule.movie}'
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:
@@ -1294,10 +1299,10 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     """Return the new path of one artwork file of a movie."""
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
-        return f'movies/{rule.movie}/.actors/{name}'
+        return f'{_movie_folder(rule)}/.actors/{name}'
     kind = ARTWORK.search(name.rsplit('.', 1)[0]).group(1)
     stem = _labelled(rule.movie, rule.label)
-    return f'movies/{rule.movie}/{stem}-{kind}.{extension}'
+    return f'{_movie_folder(rule)}/{stem}-{kind}.{extension}'
 
 
 def _other_target(path: str, rule: Rule, extension: str) -> str:
