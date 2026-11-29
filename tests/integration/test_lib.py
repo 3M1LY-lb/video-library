@@ -357,6 +357,29 @@ label = 'en'
 match = '^staging/'
 movie = 'film.2001'
 """
+KEPT_EXTRAS = (
+    'shows/x/extras/.nomedia',
+    'shows/x/extras/x.one.mkv',
+    'shows/x/extras/x.two.mkv',
+)
+NEW_EXTRAS = ('New/Clip.Four.mkv', 'New/Clip.Three.mkv')
+NEW_EXTRAS_RULE = """
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+extra = true
+"""
+KEPT_EXTRAS_CATALOG = f"""
+[[rule]]
+match = '^shows/x/'
+action = 'keep'
+{NEW_EXTRAS_RULE}"""
+KEPT_VIDEOS_CATALOG = f"""
+[[rule]]
+match = '^shows/x/extras/.*\\.mkv$'
+action = 'keep'
+{NEW_EXTRAS_RULE}"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -402,6 +425,19 @@ def carried_inputs(base: Path, staged: str, catalog: str) -> dict[str, Path]:
     old_info = paths['texts'] / 'movies/film.2001/INFO.yaml'
     old_info.parent.mkdir(parents=True)
     old_info.write_text(CARRIED_INFO)
+    return paths
+
+
+def kept_extras_inputs(base: Path, catalog: str) -> dict[str, Path]:
+    """Write the plan inputs of a show folder with kept extras and of two
+    new extras, and return their paths."""
+    paths = replacement_inputs(base)
+    folders = ['', 'New', 'shows', 'shows/x', 'shows/x/extras']
+    paths['listing'].write_text(
+        ''.join(f'd\t0\t{name}\n' for name in folders)
+        + ''.join(f'f\t1\t{path}\n' for path in (*KEPT_EXTRAS, *NEW_EXTRAS))
+    )
+    paths['catalog'].write_text(catalog)
     return paths
 
 
@@ -1746,3 +1782,96 @@ class WritePlanTests(TestCase):
                 "  x.s01e01.mkv: 'AABBCCDD'\n"
                 'crc32_verified: 2000-01-01\n',
             )
+
+    def test_new_extras_beside_a_kept_nomedia(t) -> None:
+        # The sub-tests of one catalog run the steps of one drive in turn.
+        for name, catalog in (
+            ('folder rule', KEPT_EXTRAS_CATALOG),
+            ('video rule', KEPT_VIDEOS_CATALOG),
+        ):
+            folder = t.root.parent / name.replace(' ', '-')
+            folder.mkdir()
+            inputs = kept_extras_inputs(folder, catalog)
+            out = folder / 'plan'
+            plan = out / 'plan.tsv'
+            root = folder / 'drive'
+
+            with t.subTest(f'{name}: the plan keeps the .nomedia'):
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+                rows = plan.read_text().splitlines()
+                problems = check_plan(inputs['listing'], plan)
+
+                t.assertEqual(
+                    rows,
+                    [
+                        (
+                            'move\tNew/Clip.Four.mkv\t'
+                            'shows/x/extras/x.clip.four.mkv\t'
+                        ),
+                        (
+                            'move\tNew/Clip.Three.mkv\t'
+                            'shows/x/extras/x.clip.three.mkv\t'
+                        ),
+                        *(f'keep\t{path}\t{path}\t' for path in KEPT_EXTRAS),
+                        'create\t\tshows/x/INFO.yaml\t',
+                        'rmdir\tNew\t\t',
+                    ],
+                )
+                t.assertEqual(problems, [])
+
+            with t.subTest(f'{name}: the plan passes the preflight'):
+                for path in (*KEPT_EXTRAS, *NEW_EXTRAS):
+                    (root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (root / path).write_bytes(b'k')
+                    os.utime(root / path, ns=(0, 0))
+                before = drive_files(root)
+                journal = folder / 'journal.tsv'
+                run = drive_run(inputs['listing'], plan, root, journal)
+
+                failures = run.failures
+
+                t.assertEqual(failures, [])
+
+            with t.subTest(f'{name}: a real run leaves the .nomedia'):
+                applied = list(run.apply(real=True))
+                problems = run.verify_problems
+                kept = drive_files(root)['shows/x/extras/.nomedia']
+
+                t.assertEqual(
+                    applied,
+                    [
+                        (
+                            'move: New/Clip.Four.mkv -> '
+                            'shows/x/extras/x.clip.four.mkv'
+                        ),
+                        (
+                            'move: New/Clip.Three.mkv -> '
+                            'shows/x/extras/x.clip.three.mkv'
+                        ),
+                        'create: shows/x/INFO.yaml',
+                        'removed folder: New',
+                    ],
+                )
+                t.assertEqual(problems, [])
+                t.assertEqual(kept, (b'k', 0))
+
+            with t.subTest(f'{name}: undo leaves the .nomedia'):
+                undone = list(run.undo(real=True))
+                after = drive_files(root)
+
+                t.assertEqual(
+                    undone,
+                    [
+                        'make folder: New',
+                        'remove new file: shows/x/INFO.yaml',
+                        (
+                            'move back: shows/x/extras/x.clip.three.mkv -> '
+                            'New/Clip.Three.mkv'
+                        ),
+                        (
+                            'move back: shows/x/extras/x.clip.four.mkv -> '
+                            'New/Clip.Four.mkv'
+                        ),
+                    ],
+                )
+                t.assertEqual(after, before)

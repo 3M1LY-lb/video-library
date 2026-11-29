@@ -1839,12 +1839,15 @@ class LibraryTests(TestCase):
             'a.mkv': placement('extra'),
             'b.mkv': placement('extra'),
             'c.mkv': placement('episode'),
+            'd.mkv': placement('extra'),
         }
         t.library._targets = {
             'a.mkv': 'shows/x/extras/x.clip.mkv',
             'b.mkv': 'shows/x/extras/x.trailer.mkv',
             'c.mkv': 'shows/y/y.s01e01.mkv',
+            'd.mkv': 'shows/z/extras/z.clip.mkv',
         }
+        t.library._kept_paths = frozenset({'shows/z/extras/.nomedia'})
 
         ret = t.library._nomedia
 
