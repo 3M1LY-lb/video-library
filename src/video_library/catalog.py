@@ -24,6 +24,7 @@ class Rule(NamedTuple):
     season: int | None = None
     episode: int | None = None
     episode_offset: int = 0
+    title: str | None = None
     pattern: re.Pattern[str] | None = None
     extra: bool = False
     pad: int = 0

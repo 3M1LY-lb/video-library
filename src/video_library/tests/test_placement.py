@@ -91,6 +91,13 @@ class PlacementTests(TestCase):
             ('Show/Show Short 5 of 7 - Some Name.mp4',
              {'pattern': re.compile(r'of \d+ - (?P<title>.+)')},
              'some.name'),
+            ('Show/Show.S01E03.Old.Words.1080p.mkv',
+             {'title': 'Rule Title'}, 'rule.title'),
+            ('Show/Show Short 6 of 7 - Pattern Name.mp4',
+             {'pattern': re.compile(r'of \d+ - (?P<title>.+)'),
+              'title': 'Rule Title'},
+             'rule.title'),
+            ('Show/Show.S01E04.Cleared.Words.1080p.mkv', {'title': ''}, ''),
         ):  # fmt: skip
             with t.subTest(path):
                 t.placement._path = path
