@@ -21,7 +21,7 @@ ADVERT = re.compile(
 ARTWORK = re.compile(r'-(poster|fanart|banner|clearlogo|landscape|thumb)$')
 ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
-NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9]\d+))'
+NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
 SUBTITLE_LANGUAGE = re.compile(r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE)
 LANGUAGES = {
     'en': 'en', 'eng': 'en', 'english': 'en',
