@@ -530,19 +530,20 @@ class Library:
     @cached_property
     def _kept_crc32(self) -> dict[str, dict[str, str]]:
         """The CRC32 values that each old INFO.yaml keeps, by the folder of
-        that file: the values of the files that the listing does not
-        hold."""
+        that file: the values of the kept files and of the files that the
+        listing does not hold."""
         kept = {}
         for folder, info in self._kept_infos.items():
-            listed = {
+            dropped = {
                 path.rpartition('/')[2]
                 for path in self._placements
                     if path.startswith(f'{folder}/')
+                    and path not in self._kept_paths
             }  # fmt: skip
             kept[folder] = {
                 name: value
                 for name, value in info.crc32.items()
-                    if name not in listed
+                    if name not in dropped
             }  # fmt: skip
         return kept
 
