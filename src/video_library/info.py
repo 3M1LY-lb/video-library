@@ -58,7 +58,8 @@ class InfoItem(NamedTuple):
 
 
 class InfoFile:
-    """The attributes, CRC32 values and show of the files in a folder.
+    """The attributes, CRC32 values and show of the files in a folder,
+    and the collection and the order tag of a film.
 
     One entry covers each run of episodes with the same attributes, and no
     range key covers an episode of a kept file. The kept entries of an
@@ -92,6 +93,9 @@ class InfoFile:
     def text(self) -> str:
         """The YAML text of the file."""
         lines = [f'show: {scalar(self._show)}'] if self._show else []
+        if self._collection:
+            lines.append(f'collection: {scalar(self._collection)}')
+            lines.append(f'order: {scalar(self._order)}')
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
