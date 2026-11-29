@@ -444,6 +444,12 @@ class Library:
         return '.'.join([stem, *filter(None, tags), extension])
 
     @cached_property
+    def _held_paths(self) -> frozenset[str]:
+        """The kept paths and the new paths of the subtitles that follow
+        their video."""
+        raise NotImplementedError
+
+    @cached_property
     def _kept_paths(self) -> frozenset[str]:
         """The paths of the kept files."""
         return frozenset(

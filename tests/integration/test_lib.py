@@ -309,6 +309,11 @@ match = '^staging/'
 movie = 'film.2001'
 label = 'ja'
 """
+PAST_FOLLOWERS = (
+    'movies/film.2001/film.2001.English.srt',
+    'movies/film.2001/film.2001.en.srt',
+    'movies/film.2001/film.2001.mp4',
+)
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -1467,6 +1472,39 @@ class WritePlanTests(TestCase):
                     f'rmdir\t{STAGED}/Subs\t\t',
                     f'rmdir\t{STAGED}\t\t',
                     'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a new subtitle numbers past the followers'):
+            folders = ['', 'movies', 'movies/film.2001']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in PAST_FOLLOWERS)
+            )
+            t.inputs['catalog'].write_text(RENAMED_COPY_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tmovies/film.2001/film.2001.English.srt\t'
+                        'movies/film.2001/film.2001.en.en.2.srt\t'
+                        'subtitles-film.2001'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.en.srt\t'
+                        'movies/film.2001/film.2001.en.en.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.mp4\t'
+                        'movies/film.2001/film.2001.en.mp4\t'
+                    ),
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
                 ],
             )
             t.assertEqual(problems, [])

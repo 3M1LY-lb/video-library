@@ -540,7 +540,7 @@ class LibraryTests(TestCase):
             'F/Film.mkv': 'movies/film.2001/film.2001.mkv',
             'T/Show.S02E03.x265.mkv': 'shows/x/s02/x.s02e03.mkv',
         }
-        t.library._kept_paths = frozenset()
+        t.library._held_paths = frozenset()
 
         ret = t.library._subtitles
 
@@ -601,7 +601,7 @@ class LibraryTests(TestCase):
             t.library._video_targets = {
                 'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
             }
-            t.library._kept_paths = frozenset(
+            t.library._held_paths = frozenset(
                 {'movies/film.2001/film.2001.en.srt'}
             )
 
@@ -629,7 +629,7 @@ class LibraryTests(TestCase):
             t.library._video_targets = {
                 'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
             }
-            t.library._kept_paths = frozenset(
+            t.library._held_paths = frozenset(
                 {'movies/film.2001/film.2001.en.srt'}
             )
 
@@ -869,8 +869,8 @@ class LibraryTests(TestCase):
             'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
         }
 
-        with t.subTest('returns 0 when no kept file holds a group name'):
-            t.library._kept_paths = frozenset({
+        with t.subTest('returns 0 when no held path is a group name'):
+            t.library._held_paths = frozenset({
                 'movies/film.2001/film.2001.EN.srt',
                 'movies/film.2001/film.2001.commentary.srt',
                 'movies/film.2001/film.2001.en.sdh.srt',
@@ -882,7 +882,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 0)
 
         with t.subTest('returns 1 for a held name without a number'):
-            t.library._kept_paths = frozenset(
+            t.library._held_paths = frozenset(
                 {'movies/film.2001/film.2001.en.srt'}
             )
 
@@ -891,7 +891,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 1)
 
         with t.subTest('returns the highest held number past a gap'):
-            t.library._kept_paths = frozenset({
+            t.library._held_paths = frozenset({
                 'movies/film.2001/film.2001.en.srt',
                 'movies/film.2001/film.2001.en.3.srt',
             })  # fmt: skip
@@ -901,7 +901,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 3)
 
         with t.subTest('returns a held number 99'):
-            t.library._kept_paths = frozenset(
+            t.library._held_paths = frozenset(
                 {'movies/film.2001/film.2001.en.99.srt'}
             )
 
@@ -910,7 +910,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 99)
 
         with t.subTest('returns 0 for a held number 100'):
-            t.library._kept_paths = frozenset(
+            t.library._held_paths = frozenset(
                 {'movies/film.2001/film.2001.en.100.srt'}
             )
 
@@ -939,6 +939,14 @@ class LibraryTests(TestCase):
             with t.subTest(name):
                 ret = t.library._subtitle_path(key, number)
                 t.assertEqual(ret, expected)
+
+    def test__held_paths(t) -> None:
+        t.library._kept_paths = frozenset({'kept.srt'})
+        t.library._follower_targets = {'follower.srt': 'new/follower.srt'}
+
+        ret = t.library._held_paths
+
+        t.assertEqual(ret, frozenset({'kept.srt', 'new/follower.srt'}))
 
     def test__kept_paths(t) -> None:
         t.library._placements = {
