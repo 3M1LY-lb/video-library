@@ -130,7 +130,9 @@ class Placement:
         A rule role, also an empty one, replaces the SDH mark of the old
         name.
         """
-        raise NotImplementedError
+        if self._rule and self._rule.role is not None:
+            return self._rule.role
+        return 'sdh' if self.sdh else ''
 
     @property
     def facts(self) -> dict[str, object]:
