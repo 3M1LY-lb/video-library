@@ -188,6 +188,65 @@ action = 'keep'
 match = '^staging/'
 show = 'x'
 """
+HELD_FOLDER_FILES = (
+    'movies/film.2001/INFO.yaml',
+    'movies/film.2001/film.2001.ar.srt',
+    'movies/film.2001/film.2001.es.2.srt',
+    'movies/film.2001/film.2001.es.forced.srt',
+    'movies/film.2001/film.2001.es.srt',
+    'movies/film.2001/film.2001.mkv',
+    'movies/film.2001/film.2001.pt.2.srt',
+)
+HELD_SUBTITLES = (
+    f'{STAGED}/Subs/6_Spanish.srt',
+    f'{STAGED}/Subs/7_Spanish.srt',
+    f'{STAGED}/Subs/8_Arabic.srt',
+    f'{STAGED}/Subs/9_Portuguese.srt',
+)
+HELD_CATALOG = """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '/Subs/6_'
+movie = 'film.2001'
+region = 'latam'
+role = 'forced'
+
+[[rule]]
+match = '/Subs/8_'
+movie = 'film.2001'
+language = 'ar'
+
+[[rule]]
+match = '/Subs/9_'
+movie = 'film.2001'
+language = 'pt'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+"""
+RULED_HELD_CATALOG = f"""{HELD_CATALOG}
+[[ruling]]
+id = 'subtitles-film.2001'
+outcome = 'a'
+"""
+STAGED_VIDEO = f'{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP.mkv'
+REPLACED_VIDEO_CATALOG = """
+[[rule]]
+match = '^movies/film\\.2001/film\\.2001\\.mkv$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -955,6 +1014,190 @@ class WritePlanTests(TestCase):
                 [
                     *(f'keep\t{path}\t{path}\t' for path in SHOW_FOLDER_FILES),
                     f'move\t{STAGED_EPISODE}\tshows/x/s02/x.s02e01.en.srt\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+    def test_subtitle_beside_kept_subtitles(t) -> None:
+        # The second sub-test plans again with the ruling, and the third
+        # and fourth sub-tests run the next command on its drive.
+        # The fifth sub-test writes its own inputs.
+        with t.subTest('a new subtitle takes the next number of its group'):
+            folder = t.root.parent / 'held-names'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            plan = out / 'plan.tsv'
+            folders = [
+                '', 'movies', 'movies/film.2001', 'staging', STAGED,
+                f'{STAGED}/Subs',
+            ]  # fmt: skip
+            files = [*HELD_FOLDER_FILES, *HELD_SUBTITLES]
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t{len(path)}\t{path}\n' for path in files)
+            )
+            inputs['catalog'].write_text(HELD_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertEqual(
+                rows,
+                [
+                    *(f'keep\t{path}\t{path}\t' for path in HELD_FOLDER_FILES),
+                    (
+                        f'move\t{STAGED}/Subs/6_Spanish.srt\t'
+                        'movies/film.2001/film.2001.es.latam.forced.srt\t'
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/7_Spanish.srt\t'
+                        'movies/film.2001/film.2001.es.3.srt\t'
+                        'subtitles-film.2001'
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/8_Arabic.srt\t'
+                        'movies/film.2001/film.2001.ar.2.srt\t'
+                        'subtitles-film.2001'
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/9_Portuguese.srt\t'
+                        'movies/film.2001/film.2001.pt.3.srt\t'
+                        'subtitles-film.2001'
+                    ),
+                    f'rmdir\t{STAGED}/Subs\t\t',
+                    f'rmdir\t{STAGED}\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('the ruled plan passes the preflight'):
+            inputs['catalog'].write_text(RULED_HELD_CATALOG)
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            root = folder / 'drive'
+            for path in files:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(path)
+                os.utime(root / path, ns=(0, 0))
+            before = drive_files(root)
+            journal = folder / 'journal.tsv'
+            run = drive_run(inputs['listing'], plan, root, journal)
+
+            failures = run.failures
+
+            t.assertEqual(failures, [])
+
+        with t.subTest('a real run leaves each kept file as it is'):
+            applied = list(run.apply(real=True))
+            problems = run.verify_problems
+            after = drive_files(root)
+
+            t.assertEqual(
+                applied,
+                [
+                    (
+                        f'move: {STAGED}/Subs/6_Spanish.srt -> '
+                        'movies/film.2001/film.2001.es.latam.forced.srt'
+                    ),
+                    (
+                        f'move: {STAGED}/Subs/7_Spanish.srt -> '
+                        'movies/film.2001/film.2001.es.3.srt'
+                    ),
+                    (
+                        f'move: {STAGED}/Subs/8_Arabic.srt -> '
+                        'movies/film.2001/film.2001.ar.2.srt'
+                    ),
+                    (
+                        f'move: {STAGED}/Subs/9_Portuguese.srt -> '
+                        'movies/film.2001/film.2001.pt.3.srt'
+                    ),
+                    f'removed folder: {STAGED}/Subs',
+                    f'removed folder: {STAGED}',
+                    'removed folder: staging',
+                ],
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                {path: after.get(path) for path in HELD_FOLDER_FILES},
+                {path: before[path] for path in HELD_FOLDER_FILES},
+            )
+
+        with t.subTest('undo moves the subtitles back and leaves the folder'):
+            undone = list(run.undo(real=True))
+            after = drive_files(root)
+
+            t.assertEqual(
+                undone,
+                [
+                    'make folder: staging',
+                    f'make folder: {STAGED}',
+                    f'make folder: {STAGED}/Subs',
+                    (
+                        'move back: movies/film.2001/film.2001.pt.3.srt '
+                        f'-> {STAGED}/Subs/9_Portuguese.srt'
+                    ),
+                    (
+                        'move back: movies/film.2001/film.2001.ar.2.srt '
+                        f'-> {STAGED}/Subs/8_Arabic.srt'
+                    ),
+                    (
+                        'move back: movies/film.2001/film.2001.es.3.srt '
+                        f'-> {STAGED}/Subs/7_Spanish.srt'
+                    ),
+                    (
+                        'move back: '
+                        'movies/film.2001/film.2001.es.latam.forced.srt '
+                        f'-> {STAGED}/Subs/6_Spanish.srt'
+                    ),
+                ],
+            )
+            t.assertEqual(after, before)
+
+        with t.subTest('a new video numbers its subtitle after a kept one'):
+            folder = t.root.parent / 'replaced-video'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            plan = out / 'plan.tsv'
+            folders = ['', 'movies', 'movies/film.2001', 'staging', STAGED]
+            files = [
+                'movies/film.2001/film.2001.en.srt',
+                'movies/film.2001/film.2001.mkv',
+                STAGED_VIDEO,
+                f'{STAGED}/English.srt',
+            ]
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            inputs['catalog'].write_text(REPLACED_VIDEO_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'remove\tmovies/film.2001/film.2001.mkv\t'
+                        '_removed/movies/film.2001/film.2001.mkv\t'
+                    ),
+                    (
+                        'keep\tmovies/film.2001/film.2001.en.srt\t'
+                        'movies/film.2001/film.2001.en.srt\t'
+                    ),
+                    (
+                        f'move\t{STAGED}/English.srt\t'
+                        'movies/film.2001/film.2001.en.2.srt\t'
+                        'subtitles-film.2001'
+                    ),
+                    f'move\t{STAGED_VIDEO}\tmovies/film.2001/film.2001.mkv\t',
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
+                    f'rmdir\t{STAGED}\t\t',
                     'rmdir\tstaging\t\t',
                 ],
             )

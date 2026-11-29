@@ -603,6 +603,30 @@ class LibraryTests(TestCase):
                 },
             )
 
+        with t.subTest('opens the case of one new file beside a held name'):
+            t.library.__dict__.pop('_subtitles', None)
+            t.library._subtitle_videos = {'F/English.srt': 'F/Film.mkv'}
+            t.library._subtitle_placements = {'F/English.srt': subtitle('en')}
+            t.library._rules = {'F/English.srt': None}
+            t.library._video_targets = {
+                'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
+            }
+            t.library._kept_paths = frozenset(
+                {'movies/film.2001/film.2001.en.srt'}
+            )
+
+            ret = t.library._subtitles
+
+            t.assertEqual(
+                ret,
+                {
+                    'F/English.srt': (
+                        'movies/film.2001/film.2001.en.2.srt',
+                        'subtitles-film.2001',
+                    ),
+                },
+            )
+
     def test__subtitle_groups(t) -> None:
         with t.subTest(
             'groups by video, language, region, role and extension'
