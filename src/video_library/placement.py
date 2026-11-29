@@ -79,7 +79,13 @@ class Placement:
 
     @property
     def title(self) -> str:
-        """The episode title as a dotted name, or an empty name."""
+        """The episode title as a dotted name, or an empty name.
+
+        A rule title, also an empty one, replaces the pattern title and
+        the title of the old name.
+        """
+        if self._rule and self._rule.title is not None:
+            return slug(self._rule.title)
         if 'title' in self._pattern_groups:
             return slug(self._pattern_groups['title'])
         return self._name.title
