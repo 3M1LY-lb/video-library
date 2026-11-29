@@ -837,6 +837,8 @@ class Library:
         kind = placement.kind
         if path in self._mislabelled_copies:
             raise ValueError(f'kept copy without its label: {path}')
+        if path in self._reused_labels:
+            raise ValueError(f'copy with the label of a kept copy: {path}')
         if path in self._unlabelled_copies:
             raise ValueError(f'copy without a label: {path}')
         if kind == 'delete':
@@ -881,14 +883,28 @@ class Library:
     def _reused_labels(self) -> frozenset[str]:
         """The old paths of the placed copies of the ruled cases whose label
         a kept copy of one of their episodes holds."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path, case in self._copy_cases.items()
+                if case in self._ruled_ids
+            for code in self._episode_codes[path]
+                if (self._episode_shows[path], code, self._rules[path].label)
+                in self._kept_labels
+        )  # fmt: skip
 
     @cached_property
     def _kept_labels(self) -> frozenset[tuple[str, str, str]]:
         """The show folder, the code and the label of each episode of each
         kept episode file whose name holds the label that its rule
         declares."""
-        raise NotImplementedError
+        return frozenset(
+            (show, code, self._rules[path].label)
+            for path, show in self._episode_shows.items()
+                if path in self._kept_paths
+                and self._rules[path].label
+                and _holds_label(path, self._rules[path].label)
+            for code in self._episode_codes[path]
+        )  # fmt: skip
 
     @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:
@@ -896,8 +912,8 @@ class Library:
 
         A copy of a ruled case is a placed copy of the case, or a kept
         episode file that holds an episode of a placed copy of the case. A
-        kept copy counts as one without a label: a label and a title word
-        have the same form, so a kept name does not show a label.
+        kept copy counts as one without a label unless its rule declares
+        the label, because a label and a title word have the same form.
         """
         return frozenset(
             path
@@ -906,7 +922,7 @@ class Library:
                     (show, code) for code in self._episode_codes[path]
                 )
                 and path not in self._open_copies
-                and (path in self._kept_paths or not self._rules[path].label)
+                and not self._rules[path].label
         )  # fmt: skip
 
     def _removed_path(self, path: str) -> str:
