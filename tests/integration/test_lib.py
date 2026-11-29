@@ -1908,6 +1908,61 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(after, before)
 
+        with t.subTest('the copies take provisional names on held rows'):
+            rows = plan.read_text().splitlines()
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tcopies/one/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.copy1.pilot.en.srt\t'
+                        'copies-x.s01e01'
+                    ),
+                    (
+                        'move\tcopies/one/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.copy1.pilot.mkv\tcopies-x.s01e01'
+                    ),
+                    (
+                        'move\tcopies/two/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.copy2.pilot.mkv\tcopies-x.s01e01'
+                    ),
+                    (
+                        'move\tfilms/Film.2002.mkv\t'
+                        'movies/film.2002/film.2002.mkv\t'
+                    ),
+                    'create\t\tmovies/film.2002/INFO.yaml\t',
+                    'create\t\tshows/x/INFO.yaml\tcopies-x.s01e01',
+                    'rmdir\tcopies/one\t\t',
+                    'rmdir\tcopies/two\t\t',
+                    'rmdir\tcopies\t\t',
+                    'rmdir\tfilms\t\t',
+                ],
+            )
+
+        with t.subTest('a scoped real run after the check moves the film'):
+            scoped = drive_run(
+                inputs['listing'], plan, root, journal, 'movies/film.2002'
+            )
+
+            problems = check_plan(inputs['listing'], plan)
+            failures = scoped.failures
+            applied = list(scoped.apply(real=True))
+            verified = scoped.verify_problems
+
+            t.assertEqual(problems, [])
+            t.assertEqual(failures, [])
+            t.assertEqual(
+                applied,
+                [
+                    (
+                        'move: films/Film.2002.mkv -> '
+                        'movies/film.2002/film.2002.mkv'
+                    ),
+                    'create: movies/film.2002/INFO.yaml',
+                ],
+            )
+            t.assertEqual(verified, [])
+
         with t.subTest('a ruled case with labels holds no row'):
             ruled = t.root.parent / 'ruled-copies'
             ruled.mkdir()

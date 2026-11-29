@@ -869,6 +869,13 @@ class Library:
         )  # fmt: skip
 
     @cached_property
+    def _provisional_labels(self) -> dict[str, str]:
+        """The provisional label of each copy of an open case whose rule
+        does not hold a label: copy1, copy2, and so on, in old path order among
+        the copies of the case."""
+        raise NotImplementedError
+
+    @cached_property
     def _taken(self) -> frozenset[str]:
         """The paths under `_removed` that listed files hold, with case
         folded."""

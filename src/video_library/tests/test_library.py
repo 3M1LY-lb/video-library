@@ -414,6 +414,7 @@ class LibraryTests(TestCase):
             t.library._subtitles = {'s.srt': ('movies/m/m.en.srt', '')}
             episode = placement('episode', season=1, episode=1)
             labelled = placement('episode', season=1, episode=1)
+            t.library._provisional_labels = {}
             cases = (
                 ('e.mkv', episode,
                  rule(show='x'),
@@ -471,6 +472,20 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'episode without a number: n.mkv'
             )
 
+        with t.subTest('gives a copy its provisional label'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            show.reset_mock()
+            copy = placement('episode', season=1, episode=1)
+            t.library._placements = {'c/e.mkv': copy}
+            t.library._rules = {'c/e.mkv': rule(show='x')}
+            t.library._provisional_labels = {'c/e.mkv': 'copy1'}
+
+            ret = t.library._targets
+
+            t.assertEqual(ret, {'c/e.mkv': 'shows/x/x.s01e01.mkv'})
+            show.path.assert_called_once_with(copy, 'copy1')
+
     def test__removed_path(t) -> None:
         t.library._taken = frozenset({
             '_removed/shows/x/info.yaml',
@@ -489,6 +504,26 @@ class LibraryTests(TestCase):
             with t.subTest(path):
                 ret = t.library._removed_path(path)
                 t.assertEqual(ret, expected)
+
+    def test__provisional_labels(t) -> None:
+        t.library._open_copies = {
+            'c.mkv': 'copies-x.s01e01',
+            'b.mkv': 'copies-x.s01e01',
+            'a.mkv': 'copies-x.s01e01',
+            'd.mkv': 'copies-x.s01e02',
+        }
+        t.library._rules = {
+            'a.mkv': rule(show='x'),
+            'b.mkv': rule(show='x', label='ja'),
+            'c.mkv': rule(show='x'),
+            'd.mkv': rule(show='x'),
+        }
+
+        ret = t.library._provisional_labels
+
+        t.assertEqual(
+            ret, {'a.mkv': 'copy1', 'c.mkv': 'copy2', 'd.mkv': 'copy1'}
+        )
 
     def test__reserved(t) -> None:
         t.library._taken = frozenset({'_removed/a/x.mkv'})
