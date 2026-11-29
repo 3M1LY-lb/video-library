@@ -1080,6 +1080,7 @@ class LibraryTests(TestCase):
             'x.s01e01.mkv': '0000000A',
             'x.s02e01.mkv': '0000000B',
             'x.clip.mkv': '0000000C',
+            'kept.mkv': '0000000D',
         }
         t.library._kept_infos = {'shows/x': Mock(spec=['crc32'], crc32=crc32)}
         t.library._placements = {
@@ -1087,11 +1088,16 @@ class LibraryTests(TestCase):
             'shows/x/extras/x.clip.mkv': placement('remove'),
             'shows/y/x.s01e01.mkv': placement('remove'),
             'shows/xy/x.s01e01.mkv': placement('remove'),
+            'shows/x/kept.mkv': placement('keep'),
         }
+        t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
 
         ret = t.library._kept_crc32
 
-        t.assertEqual(ret, {'shows/x': {'x.s01e01.mkv': '0000000A'}})
+        t.assertEqual(
+            ret,
+            {'shows/x': {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}},
+        )
 
     def test__kept_dates(t) -> None:
         t.library._kept_infos = {

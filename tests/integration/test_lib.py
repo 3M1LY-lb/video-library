@@ -247,6 +247,22 @@ action = 'keep'
 match = '^staging/'
 movie = 'film.2001'
 """
+NEXT_EPISODE = 'New/Show.X.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+KEPT_SHOW_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e01.mkv']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -1231,4 +1247,44 @@ class WritePlanTests(TestCase):
                 '\n'
                 'The old name and the stream data disagree on these facts.\n'
                 'INFO.yaml takes the stream data.\n',
+            )
+
+    def test_new_episode_beside_a_kept_episode(t) -> None:
+        with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):
+            folder = t.root.parent / 'kept-show'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            folders = ['', 'New', 'shows', 'shows/x']
+            files = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv', NEXT_EPISODE]
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            inputs['catalog'].write_text(KEPT_SHOW_CATALOG)
+            old_info = inputs['texts'] / 'shows/x/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text(
+                'files:\n'
+                '  x.s01e01.mkv:\n'
+                '    group: OLD\n'
+                'crc32:\n'
+                "  x.s01e01.mkv: 'AABBCCDD'\n"
+                'crc32_verified: 2000-01-01\n'
+            )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            text = (out / 'preview/shows/x/INFO.yaml').read_text()
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  x.s01e02.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  x.s01e01.mkv:\n'
+                '    group: OLD\n'
+                'crc32:\n'
+                "  x.s01e01.mkv: 'AABBCCDD'\n"
+                'crc32_verified: 2000-01-01\n',
             )
