@@ -44,6 +44,12 @@ class InfoItem(NamedTuple):
     crc32: str
     verified: bool
     folder: str = ''
+    count: int = 1
+
+    @property
+    def last_code(self) -> Code:
+        """The code of the last episode of the file."""
+        raise NotImplementedError
 
 
 class InfoFile:

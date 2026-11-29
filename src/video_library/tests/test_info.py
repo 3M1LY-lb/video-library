@@ -30,14 +30,29 @@ OLD_FILE = (
 )
 
 
-def item(name: str, code: object, attributes: dict[str, str]) -> InfoItem:
+def item(
+    name: str, code: object, attributes: dict[str, str], count: int = 1
+) -> InfoItem:
     """Return an info item without a CRC32 value."""
-    return InfoItem(name, code, attributes, '', False)
+    return InfoItem(name, code, attributes, '', False, count=count)
 
 
 def extra(name: str, attributes: dict[str, str]) -> InfoItem:
     """Return an info item in the extras folder."""
     return InfoItem(name, None, attributes, '', False, 'extras')
+
+
+class InfoItemTests(TestCase):
+    """Unit tests for video_library.info.InfoItem."""
+
+    def test_last_code(t) -> None:
+        for new, expected in (
+            (item('x.s01e09.mkv', (1, 9), PLAIN), (1, 9)),
+            (item('x.s01e09e10.mkv', (1, 9), PLAIN, 2), (1, 10)),
+        ):
+            with t.subTest(new.name):
+                ret = new.last_code
+                t.assertEqual(ret, expected)
 
 
 class InfoFileTests(TestCase):
@@ -169,6 +184,31 @@ class InfoFileTests(TestCase):
                 ],
                 [('s01e099-s01e100', PLAIN), ('x.s02e001.mkv', OTHER)],
             ),
+            (
+                [
+                    item('x.s01e01e02.mkv', (1, 1), PLAIN, 2),
+                    item('x.s01e03e04.mkv', (1, 3), PLAIN, 2),
+                    item('x.s01e05e06.mkv', (1, 5), PLAIN, 2),
+                    item('x.s01e07e08.mkv', (1, 7), PLAIN, 2),
+                    item('x.s01e09e10.mkv', (1, 9), PLAIN, 2),
+                    item('x.s01e11e12.mkv', (1, 11), OTHER, 2),
+                ],
+                [('s01e01-s01e10', PLAIN), ('x.s01e11e12.mkv', OTHER)],
+            ),
+            (
+                [
+                    item('x.s01e098.mkv', (1, 98), PLAIN),
+                    item('x.s01e099e100.mkv', (1, 99), PLAIN, 2),
+                ],
+                [('s01e098-s01e100', PLAIN)],
+            ),
+            (
+                [
+                    item('x.s03e01.mkv', (3, 1), PLAIN),
+                    item('x.s04e01e02.mkv', (4, 1), PLAIN, 2),
+                ],
+                [('s03-s04', PLAIN)],
+            ),
         ):
             with t.subTest(expected[0][0]):
                 t.info_file._items = items
@@ -286,6 +326,7 @@ class InfoFileTests(TestCase):
             (extra('x.clip.mkv', PLAIN), True),
             (item('x.s02e03.mkv', (2, 3), PLAIN), True),
             (item('x.s02e04.mkv', (2, 4), PLAIN), False),
+            (item('x.s02e00e01.mkv', (2, 0), PLAIN, 2), True),
             (item('x.trailer.mkv', None, PLAIN), False),
             (InfoItem('x.s01e01.mkv', (1, 1), PLAIN, '', False, 'extras'),
              False),
@@ -311,7 +352,7 @@ class InfoFileTests(TestCase):
         t.info_file._kept_entries = dict.fromkeys(
             [
                 's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
-                'x.clip.mkv', 's01e099-s01e100',
+                'x.clip.mkv', 's01e099-s01e100', 'x.s06e01e02.title.mkv',
             ],
             '',
         )  # fmt: skip
@@ -325,6 +366,7 @@ class InfoFileTests(TestCase):
                 ((3, 0), (5, 0)),
                 ((5, 10), (5, 11)),
                 ((1, 99), (1, 101)),
+                ((6, 1), (6, 3)),
             ],
         )
 
@@ -380,6 +422,29 @@ class InfoFileTests(TestCase):
         t.assertEqual(
             ret, {'a.mkv': '2001-02-03', 'b.mkv': '', 'k.mkv': '1999-01-01'}
         )
+
+    def test__continues(t) -> None:
+        t.info_file._kept_spans = [((1, 4), (1, 5))]
+        for name, previous, new, expected in (
+            ('joins a file with the same attributes',
+             item('x.s01e01.mkv', (1, 1), PLAIN),
+             item('x.s01e02.mkv', (1, 2), PLAIN), True),
+            ('ends at a file without a code',
+             item('x.s01e01.mkv', (1, 1), PLAIN),
+             item('x.clip.mkv', None, PLAIN), False),
+            ('ends at other attributes',
+             item('x.s01e01.mkv', (1, 1), PLAIN),
+             item('x.s01e02.mkv', (1, 2), OTHER), False),
+            ('ends at a kept episode between the two',
+             item('x.s01e03.mkv', (1, 3), PLAIN),
+             item('x.s01e05.mkv', (1, 5), PLAIN), False),
+            ('looks for a kept episode after the last code',
+             item('x.s01e03e04.mkv', (1, 3), PLAIN, 2),
+             item('x.s01e05.mkv', (1, 5), PLAIN), True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.info_file._continues(previous, new)
+                t.assertEqual(ret, expected)
 
 
 class InfoTextTests(TestCase):
