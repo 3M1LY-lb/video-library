@@ -70,6 +70,18 @@ class PlanCheckTests(TestCase):
 
                 t.assertEqual(ret, [])
 
+        with t.subTest('finds none in a subtitle of a kept video'):
+            rows = list(VALID)
+            subtitle = 'movies/kept.2000/kept.2000.extended.en.srt'
+            rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
+            t.plan_check._rows = rows
+            t.plan_check.__dict__.pop('_video_stems', None)
+            t.plan_check.__dict__.pop('_emptied_folders', None)
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(ret, [])
+
         for change, expected in (
             (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
@@ -237,6 +249,13 @@ class PlanCheckTests(TestCase):
                         'movies/kept.2000/info.yaml', '')},
                 [('new paths differ only in case: movies/kept.2000/INFO.yaml '
                   'and movies/kept.2000/info.yaml')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv', 'movies/kept.2000/kept.2000.mkv',
+                        '')},
+                [('stem kept.2000 is a prefix of kept.2000.extended in '
+                  'movies/kept.2000'),
+                 'stem kept is a prefix of kept.2000 in movies/kept.2000'],
             ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
@@ -473,6 +492,17 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    def test__new_stems(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'first.mkv', 'folder/first.mkv', ''),
+            Row('move', 'first.srt', 'folder/first.en.srt', ''),
+            Row('keep', 'folder/kept.mkv', 'folder/kept.mkv', ''),
+        ]
+
+        ret = t.plan_check._new_stems
+
+        t.assertEqual(ret, {'folder': ['first']})
+
     def test__video_stems(t) -> None:
         t.plan_check._rows = [
             Row('move', 'first.mkv', 'folder/first.mkv', ''),
@@ -480,12 +510,14 @@ class PlanCheckTests(TestCase):
             Row('move', 'first.srt', 'folder/first.en.srt', ''),
             Row('move', 'third.mkv', 'other/third.mkv', ''),
             Row('remove', 'removed.mkv', '_removed/removed.mkv', ''),
+            Row('keep', 'folder/kept.mkv', 'folder/kept.mkv', ''),
         ]
 
         ret = t.plan_check._video_stems
 
         t.assertEqual(
-            ret, {'folder': ['first', 'second.title'], 'other': ['third']}
+            ret,
+            {'folder': ['first', 'second.title', 'kept'], 'other': ['third']},
         )
 
     def test__subtitle_problems(t) -> None:
@@ -583,3 +615,14 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._subtitle_problems
 
             t.assertEqual(ret, [])
+
+    def test__kept_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'folder/a.mkv', ''),
+            Row('keep', 'folder/b.mkv', 'folder/b.mkv', ''),
+            Row('delete', 'c.mkv', '', ''),
+        ]
+
+        ret = t.plan_check._kept_paths
+
+        t.assertEqual(ret, ['folder/b.mkv'])

@@ -244,6 +244,11 @@ class PlanCheck:
                 if first != second and second.startswith(first)
         ]  # fmt: skip
 
+    @property
+    def _new_stems(self) -> dict[str, list[str]]:
+        """The stems of the new video paths outside `_removed`, by folder."""
+        raise NotImplementedError
+
     @cached_property
     def _video_stems(self) -> dict[str, list[str]]:
         """The stems of the new video paths outside `_removed`, by folder."""
@@ -320,6 +325,11 @@ class PlanCheck:
                 if row.action in ('move', 'create')
                 and not row.new.startswith(REMOVED)
         ]  # fmt: skip
+
+    @property
+    def _kept_paths(self) -> list[str]:
+        """The paths of the kept files."""
+        raise NotImplementedError
 
 
 def _well_formed(row: Row) -> bool:
