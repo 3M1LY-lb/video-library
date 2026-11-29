@@ -32,6 +32,9 @@ RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
 ORDER = re.compile('[0-9]{3}[.][0-9]')
 # The keys that place a film in a collection, with the form of each value.
 FILM_KEYS = {'collection': NAME, 'order': ORDER}
+FILM_NEEDS = ('collection', 'order', 'movie')
+LIBRARY_ROOTS = frozenset(('shows', 'movies'))
+ORDER_FORM = '3 digits, a dot and 1 digit, such as 090.0'
 
 
 class Rule(NamedTuple):
@@ -98,6 +101,11 @@ class Catalog:
             A rule names an unknown region, or a tagless rule names a region.
             A rule holds a label that is not lower-case ASCII letters and
             digits.
+            A rule holds a collection that is not a library name or that
+            is `shows` or `movies`, or an order that is not 3 digits, a
+            dot and 1 digit.
+            A rule holds a collection or an order without the other key or
+            without a movie.
         """
         return [self._rule(table) for table in self._tables.get('rule', [])]
 
@@ -152,6 +160,21 @@ class Catalog:
         label = table.get('label', '')
         if label and not LABEL.fullmatch(label):
             raise ValueError(f'bad label: {label!r}')
+        match = table.get('match', '')
+        film_keys = [key for key in FILM_KEYS if table.get(key, '') != '']
+        for key in film_keys:
+            value = table[key]
+            fits = isinstance(value, str) and FILM_KEYS[key].fullmatch(value)
+            if not fits or value in LIBRARY_ROOTS:
+                form = f'; an order is {ORDER_FORM}' if key == 'order' else ''
+                raise ValueError(
+                    f'bad {key} in the rule {match!r}: {value!r}{form}'
+                )
+        missing = [key for key in FILM_NEEDS if not table.get(key)]
+        if film_keys and missing:
+            raise ValueError(
+                f'{film_keys[0]} without {missing[0]} in the rule {match!r}'
+            )
         compiled = {
             key: re.compile(table[key])
             for key in EXPRESSION_KEYS
