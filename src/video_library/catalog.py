@@ -11,6 +11,8 @@ from collections.abc import Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
+from video_library.names import NAME
+
 ROLES = frozenset(('forced', 'sdh'))
 REGIONS = frozenset(
     ('spain', 'latam', 'portugal', 'brazil', 'simplified', 'traditional')
@@ -26,6 +28,10 @@ LABEL = re.compile('[a-z0-9]+')
 # A ruling id ends a row of plan.tsv, so its form keeps out each space and
 # control character.
 RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
+# A fixed width gives each order tag one spelling, and tags sort as text.
+ORDER = re.compile('[0-9]{3}[.][0-9]')
+# The keys that place a film in a collection, with the form of each value.
+FILM_KEYS = {'collection': NAME, 'order': ORDER}
 
 
 class Rule(NamedTuple):
@@ -34,6 +40,8 @@ class Rule(NamedTuple):
     regular_seasons: int | None = None
     movie: str = ''
     label: str = ''
+    collection: str = ''
+    order: str = ''
     other: str = ''
     action: str = ''
     season: int | None = None

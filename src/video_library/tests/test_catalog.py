@@ -295,6 +295,114 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        with t.subTest('reads a collection and an order, also empty ones'):
+            tables = [
+                {
+                    'match': 'whole',
+                    'movie': 'film.2001',
+                    'collection': 'saga-one.two',
+                    'order': '020.0',
+                },
+                {
+                    'match': 'decimal',
+                    'movie': 'film.2001',
+                    'collection': 'saga',
+                    'order': '030.5',
+                },
+                {'match': 'empty', 'collection': '', 'order': ''},
+                {'match': 'missing'},
+            ]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [(rule.collection, rule.order) for rule in ret],
+                [
+                    ('saga-one.two', '020.0'),
+                    ('saga', '030.5'),
+                    ('', ''),
+                    ('', ''),
+                ],
+            )
+
+        film = {'movie': 'film.2001', 'collection': 'saga', 'order': '020.0'}
+        form = '; an order is 3 digits, a dot and 1 digit, such as 090.0'
+        for key, value, message in (
+            ('collection', 'Saga', "bad collection in the rule 'x': 'Saga'"),
+            ('collection', 'a/b', "bad collection in the rule 'x': 'a/b'"),
+            ('collection', '..', "bad collection in the rule 'x': '..'"),
+            ('collection', '.a', "bad collection in the rule 'x': '.a'"),
+            ('collection', '\x1b', "bad collection in the rule 'x': '\\x1b'"),
+            ('collection', 'a\n', "bad collection in the rule 'x': 'a\\n'"),
+            ('collection', 1, "bad collection in the rule 'x': 1"),
+            ('collection', 'shows', "bad collection in the rule 'x': 'shows'"),
+            (
+                'collection',
+                'movies',
+                "bad collection in the rule 'x': 'movies'",
+            ),
+            ('order', '2', "bad order in the rule 'x': '2'" + form),
+            ('order', '02', "bad order in the rule 'x': '02'" + form),
+            ('order', '3.5', "bad order in the rule 'x': '3.5'" + form),
+            ('order', '20.0', "bad order in the rule 'x': '20.0'" + form),
+            ('order', '0200.0', "bad order in the rule 'x': '0200.0'" + form),
+            ('order', '020', "bad order in the rule 'x': '020'" + form),
+            ('order', '020.', "bad order in the rule 'x': '020.'" + form),
+            ('order', '020.00', "bad order in the rule 'x': '020.00'" + form),
+            ('order', '020,0', "bad order in the rule 'x': '020,0'" + form),
+            ('order', '/020.0', "bad order in the rule 'x': '/020.0'" + form),
+            (
+                'order',
+                '020.0\n',
+                "bad order in the rule 'x': '020.0\\n'" + form,
+            ),
+            (
+                'order',
+                '02\u0660.0',
+                "bad order in the rule 'x': '02\u0660.0'" + form,
+            ),
+            ('order', 20, "bad order in the rule 'x': 20" + form),
+            ('order', 20.5, "bad order in the rule 'x': 20.5" + form),
+            ('order', 0, "bad order in the rule 'x': 0" + form),
+        ):
+            with t.subTest(f'raises ValueError on a bad {key}', value=value):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', **film, key: value}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
+        for table, message in (
+            (
+                {'movie': 'film.2001', 'collection': 'saga'},
+                "collection without order in the rule 'x'",
+            ),
+            (
+                {'movie': 'film.2001', 'order': '020.0'},
+                "order without collection in the rule 'x'",
+            ),
+            (
+                {'show': 'x', 'collection': 'saga', 'order': '020.0'},
+                "collection without movie in the rule 'x'",
+            ),
+        ):
+            with t.subTest(
+                'raises ValueError on a key without its partners', **table
+            ):
+                t.catalog._tables = {'rule': [{'match': 'x', **table}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
     def test_rulings(t) -> None:
         with t.subTest('reads each ruling by its id'):
             ret = t.catalog.rulings
