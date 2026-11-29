@@ -2,14 +2,17 @@
 
 The expressions are the defaults of `xbmc/settings/AdvancedSettings.cpp`
 at tag 21.3-Omega. The episode walk follows
-`CVideoInfoScanner::EnumerateEpisodeItem`, and the title walk follows
-`CUtil::CleanString`. The replay leaves out the air-date check, the Roman
-numeral checks and most of the extension list, which planned names do not
-reach. It also leaves out the match with an empty episode group, which no
+`CVideoInfoScanner::EnumerateEpisodeItem`, the title walk follows
+`CUtil::CleanString`, and the stack walk follows
+`CFileItemList::StackFiles`. The replay leaves out the air-date check, the
+Roman numeral checks and most of the extension list, which planned names do
+not reach. It also leaves out the match with an empty episode group, which no
 expression here makes.
 """
 
 import re
+from collections.abc import Iterable
+from string import ascii_lowercase, ascii_uppercase
 from typing import NamedTuple
 
 Episode = tuple[int, int, int]
@@ -107,6 +110,18 @@ VIDEO_EXTENSIONS = frozenset((
     '.sub', '.text', '.rt', '.iso', '.img', '.bin', '.dat', '.url', '.rec',
     '.mod', '.wmv', '.flv',
 ))  # fmt: skip
+STACK_EXPRESSIONS = (
+    _compiled(
+        r'(.*?)([ _.-]*(?:cd|dvd|p(?:(?:ar)?t)|dis[ck])[ _.-]*[0-9]+)(.*?)',
+        r'(\.[^.]+)$',
+    ),
+    _compiled(
+        r'(.*?)([ _.-]*(?:cd|dvd|p(?:(?:ar)?t)|dis[ck])[ _.-]*[a-d])(.*?)',
+        r'(\.[^.]+)$',
+    ),
+    _compiled(r'(.*?)([ ._-]*[a-d])(.*?)(\.[^.]+)$'),
+)
+ASCII_LOWER = str.maketrans(ascii_uppercase, ascii_lowercase)
 
 
 def episodes(path: str) -> tuple[str, list[Episode]]:
@@ -238,3 +253,46 @@ def clean_title(name: str) -> tuple[str, str]:
     if ' ' not in title:
         title = title.replace('.', ' ')
     return title.replace('_', ' ').strip(), year
+
+
+def stacks(names: Iterable[str]) -> list[list[str]]:
+    """Return the groups of video names that Kodi joins into one entry.
+
+    The replay sorts the names with case folded, where
+    `CFileItemList::Stack` sorts the files by label with Kodi's own
+    alphanumeric compare. It walks the video names of the plan, where Kodi
+    walks the files of its video extension list.
+
+    Parameters
+    ----------
+    names
+        The video file names of one folder.
+
+    Returns
+    -------
+    list
+        Each group of two or more names, in sorted order.
+    """
+    raise NotImplementedError
+
+
+def _stack(names: list[str]) -> list[str]:
+    """Return the names at the start of `names` that Kodi joins into one
+    entry, or the first name alone."""
+    raise NotImplementedError
+
+
+def _walk(
+    expression: re.Pattern[str], names: list[str], offset: int
+) -> tuple[list[str], int | None]:
+    """Return the names that one walk of `expression` from `offset` joins
+    with the first name, and the offset of the next walk of `expression`,
+    or None."""
+    raise NotImplementedError
+
+
+def _parts(match: re.Match[str]) -> tuple[str, ...]:
+    """Return the title, the volume, the ignored text and the extension of
+    a stack match, with case folded in ASCII only, as Kodi compares them.
+    The title runs from the start of the name."""
+    raise NotImplementedError
