@@ -83,6 +83,14 @@ SOURCE_CATALOG = f"""{CATALOG}source = 'Rule Source'
 """
 TITLE_CATALOG = f"""{CATALOG}title = 'Rule Title'
 """
+NAME_CATALOG = f"""
+[[rule]]
+match = '^New/Clip\\.mkv$'
+show = 'x'
+regular_seasons = 1
+extra = true
+name = 'Rule Name'
+{CATALOG}"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -135,6 +143,7 @@ class WritePlanTests(TestCase):
         # The seventh sub-test writes its own inputs.
         # The eighth sub-test writes its own inputs.
         # The ninth sub-test writes its own inputs.
+        # The tenth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -390,3 +399,18 @@ class WritePlanTests(TestCase):
             rows = plan.read_text().splitlines()
 
             t.assertIn(f'move\t{NEW}\tshows/x/x.s01e01.rule.title.mkv\t', rows)
+
+        with t.subTest('a rule name sets the file name of an extra'):
+            folder = t.root.parent / 'name'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(NAME_CATALOG)
+            with inputs['listing'].open('a') as listing:
+                listing.write('f\t1\tNew/Clip.mkv\n')
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+
+            t.assertIn(
+                'move\tNew/Clip.mkv\tshows/x/extras/x.rule.name.mkv\t', rows
+            )

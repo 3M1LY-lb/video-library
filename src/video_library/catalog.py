@@ -27,6 +27,7 @@ class Rule(NamedTuple):
     title: str | None = None
     pattern: re.Pattern[str] | None = None
     extra: bool = False
+    name: str = ''
     pad: int = 0
     language: str = ''
     tagless: bool = False

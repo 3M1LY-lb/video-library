@@ -116,6 +116,13 @@ class PlacementTests(TestCase):
              {'pattern': re.compile(r'Show - (?P<name>.+)'), 'pad': 2},
              'opening.01'),
             ('Show/Plain Clip.mkv', {}, 'plain.clip'),
+            ('Show/Show - Opening 2.mkv',
+             {'pattern': re.compile(r'Show - (?P<name>.+)'),
+              'name': 'Rule Name'},
+             'rule.name'),
+            ('Show/Stem Clip.mkv', {'name': 'Rule Name'}, 'rule.name'),
+            ('Show/Padded Clip.mkv', {'name': 'Rule Name 3', 'pad': 2},
+             'rule.name.03'),
         ):  # fmt: skip
             with t.subTest(path):
                 t.placement._path = path
