@@ -14,12 +14,18 @@ EXTENSION = re.compile(
 SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)
 BRACKETS = re.compile(r'\[[^\]]*\]|\([^)]*\)')
 CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
+# Each marker has three groups: the season, the episode, and the last
+# episode of a range. An empty group holds the place of a fact that the
+# form does not state. A version mark, such as `v2`, can follow a range
+# and stays outside the marker.
 MARKERS = (
     re.compile(
-        r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?![0-9])', re.IGNORECASE
+        r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})'
+        r'(?:(?:-?e|-)(\d{2,3})(?=(?:v\d)?(?![a-z0-9])))?(?![0-9])',
+        re.IGNORECASE,
     ),
-    re.compile(r'(?<![a-z0-9])(\d{1,2})x(\d{2,3})(?![0-9])', re.IGNORECASE),
-    re.compile(r'[ _]-[ _]()(\d{1,3})(?![0-9a-z])', re.IGNORECASE),
+    re.compile(r'(?<![a-z0-9])(\d{1,2})x(\d{2,3})()(?![0-9])', re.IGNORECASE),
+    re.compile(r'[ _]-[ _]()(\d{1,3})()(?![0-9a-z])', re.IGNORECASE),
 )
 TAG_WORDS = (
     r'\d{3,4}[pi]|4k|uhd|blu-?ray|bdrip|brrip|web-?dl|web-?rip|web|hdtv|'
@@ -135,7 +141,7 @@ class ReleaseName:
     @property
     def episode_count(self) -> int:
         """The number of episodes that the name states, 1 without a range."""
-        raise NotImplementedError
+        return 2 if self._is_range else 1
 
     @property
     def title(self) -> str:
@@ -225,6 +231,14 @@ class ReleaseName:
         return None
 
     @property
+    def _is_range(self) -> bool:
+        """Whether the marker holds a range whose second number is the
+        first plus 1."""
+        if not self._marker or not self._marker.group(3):
+            return False
+        return int(self._marker.group(3)) == self.episode + 1
+
+    @property
     def _service(self) -> str:
         """The streaming service of the name, or an empty text."""
         found = SERVICE.search(self._tag_text)
@@ -243,10 +257,15 @@ class ReleaseName:
         """The text between the episode marker and the first tag."""
         if not self._marker:
             return ''
-        following = self._framed[self._marker.end() :]
+        following = self._framed[self._marker_end :]
         text = TITLE_LEAD.sub('', following)
         end = TITLE_END.search(text)
         return text[: end.start()] if end else text
+
+    @property
+    def _marker_end(self) -> int:
+        """The end of the episode marker, with a range only when it counts."""
+        return self._marker.end(3 if self._is_range else 2)
 
 
 def _group_like(text: str) -> bool:
