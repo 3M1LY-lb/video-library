@@ -2791,6 +2791,11 @@ class MovieFolderTests(TestCase):
             ret = library._movie_folder(rule(movie='m.2001'))
             t.assertEqual(ret, 'movies/m.2001')
 
+        with t.subTest('puts the order tag before the movie in a collection'):
+            film = rule(movie='m.2001', collection='saga', order='030.5')
+            ret = library._movie_folder(film)
+            t.assertEqual(ret, 'saga/030.5.m.2001')
+
 
 class HoldsLabelTests(TestCase):
     """Unit tests for video_library.library._holds_label."""
