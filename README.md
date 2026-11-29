@@ -232,6 +232,12 @@ changes no mode and no owner.
   kept path, and `check` refuses the plan with `new path used 2 times`.
   A second copy of a film in its folder takes a rule with a label in place
   of the keep rule (see "Two copies of a film").
+- A listed `.nomedia` of a library folder is a kept file when no rule
+  matches it. An unlisted `.nomedia` of an extras folder that gets a new
+  extra gets a `create` row: `apply` reports an empty one as
+  `done before: <path>` and leaves it, and `preflight` refuses a
+  non-empty one with `new path exists: <path>`. A listing that holds the
+  whole library folder gives its `.nomedia` a `keep` row.
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a
@@ -449,8 +455,10 @@ The labels have these limits:
 - `DISAGREEMENTS.txt`: each fact that an old name claims and the stream
   data contradicts.
 - `preview/`: each `INFO.yaml`, `README.md` and `.nomedia` file that the
-  apply step creates. In `INFO.yaml`, a folder key such as `extras` covers
-  each file of that folder that has no key of its own.
+  apply step creates. The plan creates an empty `.nomedia` in each extras
+  folder that gets a new extra and holds no kept one, so that Kodi does
+  not scan the extras. In `INFO.yaml`, a folder key such as `extras`
+  covers each file of that folder that has no key of its own.
 
 A control character (C0, DEL, C1, a bidi control, or a line or paragraph
 separator) of a release note or a stream value takes its escape form in
