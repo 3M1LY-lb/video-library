@@ -212,11 +212,13 @@ class PlanCheck:
 
     @property
     def _sample_problems(self) -> list[str]:
-        """New paths outside `_removed` with a part `sample`, case ignored."""
+        """New paths outside `_removed` with a part `sample`, case ignored.
+        A kept path does not count."""
         return [
             f'sample in path: {row.new}'
             for row in self._rows
-                if not row.new.startswith(REMOVED)
+                if row.action != 'keep'
+                and not row.new.startswith(REMOVED)
                 and 'sample' in re.split(r'[/.]', row.new.lower())
         ]  # fmt: skip
 
