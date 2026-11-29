@@ -18,7 +18,11 @@ class PlacementTests(TestCase):
     """Unit tests for video_library.placement.Placement."""
 
     def setUp(t) -> None:
-        t.placement = Placement('Show/Show.S01E02.1080p.mkv', rule(show='x'))
+        t.placement = Placement(
+            'Show/Show.S01E02.1080p.mkv',
+            rule(show='x'),
+            # Default: video_stem='',
+        )
 
     def test_kind(t) -> None:
         for path, fields, expected in (
@@ -168,6 +172,19 @@ class PlacementTests(TestCase):
         ):
             with t.subTest(path):
                 t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.language
+
+                t.assertEqual(ret, expected)
+
+        for path, fields, expected in (
+            ('Film/Film.2001.English.Forced.srt', {}, 'en'),
+            ('Film/Film.2001.it.forced.srt', {'language': 'ja'}, 'it'),
+        ):
+            with t.subTest(path, video_stem='Film.2001'):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
                 t.placement._rule = rule(show='x', **fields)
 
                 ret = t.placement.language
@@ -362,6 +379,64 @@ class PlacementTests(TestCase):
             t.placement._path = 'Show/Clip One'
             ret = t.placement._stem
             t.assertEqual(ret, 'Clip One')
+
+    def test__tags(t) -> None:
+        for path, expected in (
+            ('Film/Film.2001.en.srt', {'language': 'en'}),
+            ('Film/Film.2001.EN.SDH.srt', {'language': 'en', 'role': 'sdh'}),
+            ('Film/Film.2001.English.Forced.srt',
+             {'language': 'english', 'role': 'forced'}),
+            ('Film/Film.2001.eng.forced.srt',
+             {'language': 'eng', 'role': 'forced'}),
+            ('Film/Film.2001.es.latam.2.forced.srt',
+             {'language': 'es', 'region': 'latam', 'number': '2',
+              'role': 'forced'}),
+            ('Film/Film.2001.pt.brazil.srt',
+             {'code': 'pt', 'region': 'brazil'}),
+            ('Film/Film.2001.it.2.forced.srt',
+             {'code': 'it', 'number': '2', 'role': 'forced'}),
+            ('Film/Film.2001.Chi.Simplified.srt',
+             {'code': 'chi', 'region': 'simplified'}),
+            ('Film/Film.2001.port.brazil.srt', {}),
+            ('Film/Film.2001.2.srt', {'number': '2'}),
+            ('Film/Film.2001.srt', {}),
+            ('Film/Film.2001.it.srt', {}),
+            ('Film/Film.2001.it.2.srt', {}),
+            ('Film/Film.2001.forced.srt', {}),
+            ('Film/Film.2001.sdh.forced.srt', {}),
+            ('Film/Film.2001.en.sdh.2.srt', {}),
+            ('Film/Film.2001.Extended.en.forced.srt', {}),
+            ('Film/Film.2001.en.100.srt', {}),
+            ('Film/Film.2001.en.\u017fdh.srt', {}),
+            ('Film/Film.2001.1\u0662.srt', {}),
+        ):  # fmt: skip
+            with t.subTest(path, video_stem='Film.2001'):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
+
+                ret = t.placement._tags
+
+                t.assertEqual(ret, expected)
+
+    def test__stem_tail(t) -> None:
+        with t.subTest('default parameters'):
+            t.placement._path = 'Film/Film.2001.en.forced.srt'
+            ret = t.placement._stem_tail
+            t.assertEqual(ret, '')
+
+        for path, video_stem, expected in (
+            ('Film/Film.2001.en.forced.srt', 'Film.2001', '.en.forced'),
+            ('Film/The.Word.To.Spain.srt', 'The.Word.To.Spain', ''),
+            ('Film/film.2001.en.forced.srt', 'Film.2001', ''),
+            ('Film/Subs/3_English.srt', 'Film.2001', ''),
+        ):
+            with t.subTest(path, video_stem=video_stem):
+                t.placement._path = path
+                t.placement._video_stem = video_stem
+
+                ret = t.placement._stem_tail
+
+                t.assertEqual(ret, expected)
 
 
 class ShowTests(TestCase):

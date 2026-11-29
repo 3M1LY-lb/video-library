@@ -35,6 +35,28 @@ LANGUAGES = {
 LANGUAGE_NAME = re.compile(
     rf'({"|".join(LANGUAGES)})([- ]sdh)?', re.IGNORECASE | re.ASCII
 )
+LANGUAGE_TAG = rf'(?:\.(?:{"|".join(LANGUAGES)}))'
+TRAILING_TAGS = (
+    rf'(?P<region>{REGION_TAG})?(?P<number>{NUMBER_TAG})?'
+    rf'(?P<role>{ROLE_TAG})?'
+)
+# The forms of the tags that follow the video stem in a subtitle name, in
+# the order that they apply. The first form is a language word, then an
+# optional region, number and role. The second form is a short code that
+# is not a role, then the same tags with a region or a role among them.
+# The third form is a number alone.
+SUBTITLE_TAG_FORMS = (
+    re.compile(
+        rf'(?P<language>{LANGUAGE_TAG}){TRAILING_TAGS}',
+        re.IGNORECASE | re.ASCII,
+    ),
+    re.compile(
+        rf'(?!{ROLE_TAG}(?:\.|$))(?P<code>\.[a-z]{{2,3}})'
+        rf'(?={REGION_TAG}|{NUMBER_TAG}?{ROLE_TAG}){TRAILING_TAGS}',
+        re.IGNORECASE | re.ASCII,
+    ),
+    re.compile(rf'(?P<number>{NUMBER_TAG})'),
+)
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
 
@@ -42,9 +64,12 @@ FACT_NAMES = ('source', 'edition', 'group')
 class Placement:
     """One listed file, read with the catalog rule that matches it."""
 
-    def __init__(self, path: str, rule: Rule | None) -> None:
+    def __init__(
+        self, path: str, rule: Rule | None, video_stem: str = ''
+    ) -> None:
         self._path = path
         self._rule = rule
+        self._video_stem = video_stem
 
     @property
     def kind(self) -> str:
@@ -190,6 +215,19 @@ class Placement:
         if not self.extension:
             return self._file_name
         return self._file_name[: -len(self.extension) - 1]
+
+    @property
+    def _tags(self) -> dict[str, str]:
+        """The tags in the stem tail, by name, in lower case without dots.
+
+        The first form that matches all of the stem tail gives the tags.
+        """
+        raise NotImplementedError
+
+    @property
+    def _stem_tail(self) -> str:
+        """The rest of the stem after the video stem, or an empty text."""
+        raise NotImplementedError
 
     @property
     def _language_name(self) -> re.Match[str] | None:
