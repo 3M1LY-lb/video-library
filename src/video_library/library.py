@@ -741,6 +741,7 @@ class Library:
                 video
                 for video in self._kept_videos.get(f'shows/{rule.show}', [])
                     if self._episode_code(video) == code
+                    and not video.startswith(f'shows/{rule.show}/extras/')
             ]  # fmt: skip
         return candidates[0] if len(candidates) == 1 else ''
 
