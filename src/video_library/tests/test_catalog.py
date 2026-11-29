@@ -135,6 +135,32 @@ class CatalogTests(TestCase):
                 t.catalog._rules
             t.assertEqual(str(caught.exception), "unknown ruling: 'none'")
 
+        with t.subTest('reads each action, also an empty one'):
+            tables = [
+                {'match': 'remove', 'action': 'remove'},
+                {'match': 'delete', 'action': 'delete'},
+                {'match': 'keep', 'action': 'keep'},
+                {'match': 'empty', 'action': ''},
+            ]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [rule.action for rule in ret],
+                [table['action'] for table in tables],
+            )
+
+        with t.subTest('raises ValueError on an unknown action'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'action': 'kepe'}]}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(str(caught.exception), "unknown action: 'kepe'")
+
         with t.subTest('reads each role, also an empty one'):
             tables = [
                 {'match': 'forced', 'role': 'forced'},

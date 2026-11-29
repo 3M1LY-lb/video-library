@@ -125,6 +125,11 @@ show = 'x'
 regular_seasons = 1
 episode_count = 1
 {CATALOG}"""
+UNKNOWN_ACTION_CATALOG = f"""
+[[rule]]
+match = '^New/'
+action = 'kepe'
+{CATALOG}"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -181,6 +186,7 @@ class WritePlanTests(TestCase):
         # The eleventh sub-test writes its own inputs.
         # The twelfth sub-test writes its own inputs.
         # The thirteenth sub-test writes its own inputs.
+        # The fourteenth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -542,3 +548,14 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 problems, ['not a subtitle name: shows/x/x.s01e01.sdh.srt']
             )
+
+        with t.subTest('an unknown rule action stops the plan'):
+            folder = t.root.parent / 'unknown-action'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(UNKNOWN_ACTION_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(str(caught.exception), "unknown action: 'kepe'")
