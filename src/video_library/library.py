@@ -636,7 +636,8 @@ class Library:
         if kind in ('episode', 'extra'):
             return self._shows[rule.show].path(placement)
         if kind == 'movie':
-            return f'movies/{rule.movie}/{rule.movie}.{placement.extension}'
+            stem = _labelled(rule.movie, rule.label)
+            return f'movies/{rule.movie}/{stem}.{placement.extension}'
         if kind == 'artwork':
             return _artwork_target(path, rule.movie, placement.extension)
         return _other_target(path, rule, placement.extension)
@@ -873,7 +874,7 @@ def _subtitle_ruling(target: str, language: str, last: int) -> str:
 
 def _labelled(stem: str, label: str) -> str:
     """Return `stem` with the label of its copy after it, if any."""
-    raise NotImplementedError
+    return f'{stem}.{label}' if label else stem
 
 
 def _artwork_target(path: str, movie: str, extension: str) -> str:
