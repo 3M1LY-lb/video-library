@@ -523,6 +523,38 @@ show = 'x'
 regular_seasons = 1
 label = 'new'
 {FILM_RULE}{COPIES_RULING}"""
+LABELLED_COPIES = (
+    'shows/x/INFO.yaml',
+    'shows/x/x.s01e01.en.pilot.en.srt',
+    'shows/x/x.s01e01.en.pilot.mkv',
+    'shows/x/x.s01e01.ja.pilot.mkv',
+)
+LABELLED_COPIES_INFO = (
+    'files:\n  x.s01e01.en.pilot.mkv:\n  x.s01e01.ja.pilot.mkv:\n'
+)
+KEPT_LABELS_CATALOG = f"""{COPIES_RULING}
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e01.en.pilot.mkv', 'x.s01e01.ja.pilot.mkv']
+
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.en\\.'
+action = 'keep'
+label = 'en'
+
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.ja\\.'
+action = 'keep'
+label = 'ja'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+"""
+ONE_MORE_COPY_CATALOG = f"{KEPT_LABELS_CATALOG}label = 'fr'\n"
+KEPT_LABEL_COPY_CATALOG = f"{KEPT_LABELS_CATALOG}label = 'en'\n"
 REMOVED_COPY_CATALOG = f"""
 [[rule]]
 match = '^copies/two/'
@@ -602,6 +634,24 @@ def episode_copies_inputs(base: Path, catalog: str) -> dict[str, Path]:
     for path in EPISODE_COPIES:
         (base / 'drive' / path).parent.mkdir(parents=True, exist_ok=True)
         (base / 'drive' / path).write_bytes(b'k')
+    return paths
+
+
+def labelled_copies_inputs(
+    base: Path, staged: str, catalog: str
+) -> dict[str, Path]:
+    """Write the plan inputs of a show folder with two labelled copies of
+    one episode and of one staged copy, and return their paths."""
+    paths = replacement_inputs(base)
+    folders = ['', 'shows', 'shows/x', 'staging']
+    paths['listing'].write_text(
+        ''.join(f'd\t0\t{name}\n' for name in folders)
+        + ''.join(f'f\t1\t{path}\n' for path in (*LABELLED_COPIES, staged))
+    )
+    paths['catalog'].write_text(catalog)
+    old_info = paths['texts'] / 'shows/x/INFO.yaml'
+    old_info.parent.mkdir(parents=True)
+    old_info.write_text(LABELLED_COPIES_INFO)
     return paths
 
 
@@ -2165,6 +2215,72 @@ class WritePlanTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     'kept copy without its label: shows/x/x.s01e01.pilot.mkv',
+                )
+
+    def test_one_more_copy_beside_labelled_copies(t) -> None:
+        folder = t.root.parent / 'one-more-copy'
+        folder.mkdir()
+        inputs = labelled_copies_inputs(
+            folder, 'staging/Show.X.S01E01.Pilot.mkv', ONE_MORE_COPY_CATALOG
+        )
+        out = folder / 'plan'
+
+        write_plan(**inputs, verified_on='2001-02-03', out=out)
+        rows = (out / 'plan.tsv').read_text().splitlines()
+        problems = check_plan(inputs['listing'], out / 'plan.tsv')
+        info = (out / 'preview/shows/x/INFO.yaml').read_text()
+
+        t.assertEqual(
+            rows,
+            [
+                'remove\tshows/x/INFO.yaml\t_removed/shows/x/INFO.yaml\t',
+                (
+                    'keep\tshows/x/x.s01e01.en.pilot.en.srt\t'
+                    'shows/x/x.s01e01.en.pilot.en.srt\t'
+                ),
+                (
+                    'keep\tshows/x/x.s01e01.en.pilot.mkv\t'
+                    'shows/x/x.s01e01.en.pilot.mkv\t'
+                ),
+                (
+                    'keep\tshows/x/x.s01e01.ja.pilot.mkv\t'
+                    'shows/x/x.s01e01.ja.pilot.mkv\t'
+                ),
+                (
+                    'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
+                    'shows/x/x.s01e01.fr.pilot.mkv\t'
+                ),
+                'create\t\tshows/x/INFO.yaml\t',
+                'rmdir\tstaging\t\t',
+            ],
+        )
+        t.assertEqual(problems, [])
+        t.assertEqual(
+            info,
+            'files:\n'
+            '  x.s01e01.fr.pilot.mkv:\n'
+            '  x.s01e01.en.pilot.mkv:\n'
+            '  x.s01e01.ja.pilot.mkv:\n',
+        )
+
+    def test_copy_with_the_label_of_a_kept_copy(t) -> None:
+        for name, staged in (
+            ('the same title', 'staging/Show.X.S01E01.Pilot.mkv'),
+            ('another title', 'staging/Show.X.S01E01.First.mkv'),
+        ):
+            with t.subTest(f'the plan stops at a new copy with {name}'):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                inputs = labelled_copies_inputs(
+                    folder, staged, KEPT_LABEL_COPY_CATALOG
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'copy with the label of a kept copy: {staged}',
                 )
 
     def test_outcomes_of_two_copies_of_an_episode(t) -> None:

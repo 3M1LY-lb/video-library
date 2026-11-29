@@ -417,6 +417,7 @@ class LibraryTests(TestCase):
             t.library._provisional_labels = {}
             t.library._unlabelled_copies = frozenset()
             t.library._mislabelled_copies = frozenset()
+            t.library._reused_labels = frozenset()
             cases = (
                 ('e.mkv', episode,
                  rule(show='x'),
@@ -527,6 +528,25 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'kept copy without its label: kept.mkv'
             )
 
+        with t.subTest('raises ValueError for a copy with a kept label'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            t.library._placements = {
+                'placed.mkv': placement('episode', season=1, episode=1),
+            }
+            t.library._rules = {'placed.mkv': rule(show='x', label='en')}
+            t.library._unlabelled_copies = frozenset()
+            t.library._mislabelled_copies = frozenset()
+            t.library._reused_labels = frozenset({'placed.mkv'})
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                'copy with the label of a kept copy: placed.mkv',
+            )
+
     def test__mislabelled_copies(t) -> None:
         files = {
             'shows/x/x.s01e01.en.pilot.mkv': (1, 1, 'en'),
@@ -566,11 +586,79 @@ class LibraryTests(TestCase):
             }),
         )  # fmt: skip
 
+    def test__reused_labels(t) -> None:
+        files = {
+            'reused.mkv': ('x', ['s01e01'], 'en', 'copies-x.s01e01'),
+            'pair.mkv': ('x', ['s01e01', 's01e02'], 'ja', 'copies-x.s01e01'),
+            'own.mkv': ('x', ['s01e01'], 'fr', 'copies-x.s01e01'),
+            'open.mkv': ('x', ['s01e03'], 'en', 'copies-x.s01e03'),
+            'other-show.mkv': ('y', ['s01e01'], 'en', 'copies-y.s01e01'),
+        }
+        t.library._copy_cases = {
+            path: case for path, (_, _, _, case) in files.items()
+        }
+        t.library._ruled_ids = frozenset({
+            'copies-x.s01e01', 'copies-y.s01e01',
+        })  # fmt: skip
+        t.library._episode_shows = {
+            path: show for path, (show, _, _, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes, _, _) in files.items()
+        }
+        t.library._rules = {
+            path: rule(show=show, label=label)
+            for path, (show, _, label, _) in files.items()
+        }
+        t.library._kept_labels = frozenset({
+            ('x', 's01e01', 'en'), ('x', 's01e02', 'ja'),
+            ('x', 's01e03', 'en'),
+        })  # fmt: skip
+
+        ret = t.library._reused_labels
+
+        t.assertEqual(ret, frozenset({'reused.mkv', 'pair.mkv'}))
+
+    def test__kept_labels(t) -> None:
+        files = {
+            'shows/x/x.s01e01.en.pilot.mkv':
+                ('x', ['s01e01'], rule(action='keep', label='en')),
+            'shows/x/x.s01e02e03.ja.two.mkv':
+                ('x', ['s01e02', 's01e03'], rule(action='keep', label='ja')),
+            'shows/x/x.s01e04.pilot.mkv':
+                ('x', ['s01e04'], rule(action='keep', label='en')),
+            'shows/x/x.s01e05.pilot.mkv':
+                ('x', ['s01e05'], rule(action='keep')),
+            'staging/x.s01e06.en.mkv':
+                ('x', ['s01e06'], rule(show='x', label='en')),
+        }  # fmt: skip
+        t.library._episode_shows = {
+            path: show for path, (show, _, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes, _) in files.items()
+        }
+        t.library._rules = {
+            path: file_rule for path, (_, _, file_rule) in files.items()
+        }
+        t.library._kept_paths = frozenset(files) - {'staging/x.s01e06.en.mkv'}
+
+        ret = t.library._kept_labels
+
+        t.assertEqual(
+            ret,
+            frozenset({
+                ('x', 's01e01', 'en'), ('x', 's01e02', 'ja'),
+                ('x', 's01e03', 'ja'),
+            }),
+        )  # fmt: skip
+
     def test__unlabelled_copies(t) -> None:
         files = {
             'unlabelled.mkv': ('x', ['s01e01'], rule(show='x')),
             'labelled.mkv': ('x', ['s01e01'], rule(show='x', label='label')),
             'kept.mkv': ('x', ['s01e01'], rule(action='keep')),
+            'kept-en.mkv': ('x', ['s01e01'], rule(action='keep', label='en')),
             'kept-pair.mkv': ('x', ['s01e02', 's01e03'], rule(action='keep')),
             'kept-unruled.mkv': ('x', ['s01e04'], rule(action='keep')),
             'unruled.mkv': ('x', ['s01e04'], rule(show='x')),
@@ -591,6 +679,7 @@ class LibraryTests(TestCase):
         })  # fmt: skip
         t.library._kept_paths = frozenset({
             'kept.mkv', 'kept-pair.mkv', 'kept-unruled.mkv',
+            'kept-en.mkv',
         })  # fmt: skip
         t.library._open_copies = {'open.mkv': 'copies-x.s01e03'}
 

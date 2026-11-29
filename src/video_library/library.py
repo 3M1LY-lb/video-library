@@ -878,6 +878,19 @@ class Library:
         )  # fmt: skip
 
     @cached_property
+    def _reused_labels(self) -> frozenset[str]:
+        """The old paths of the placed copies of the ruled cases whose label
+        a kept copy of one of their episodes holds."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_labels(self) -> frozenset[tuple[str, str, str]]:
+        """The show folder, the code and the label of each episode of each
+        kept episode file whose name holds the label that its rule
+        declares."""
+        raise NotImplementedError
+
+    @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:
         """The old paths of the unlabelled copies of the ruled cases.
 
