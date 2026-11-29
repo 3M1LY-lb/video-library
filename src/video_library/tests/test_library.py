@@ -1414,6 +1414,27 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, '')
 
+        with t.subTest('takes the kept copy that the rule labels'):
+            t.library._rules = {'a.srt': rule(movie='one', label='ja')}
+            t.library._kept_videos = {
+                'movies/one': [
+                    'movies/one/one.en.mp4',
+                    'movies/one/one.ja.mkv',
+                ]
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, 'movies/one/one.ja.mkv')
+
+        with t.subTest('finds none for a label that no kept video carries'):
+            t.library._rules = {'a.srt': rule(movie='one', label='ja')}
+            t.library._kept_videos = {'movies/one': ['movies/one/one.en.mp4']}
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, '')
+
         with t.subTest('finds none for a movie folder without a kept video'):
             t.library._rules = {'a.srt': rule(movie='two')}
             t.library._kept_videos = {'movies/one': ['movies/one/one.mkv']}

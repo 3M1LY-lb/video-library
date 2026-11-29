@@ -314,6 +314,23 @@ PAST_FOLLOWERS = (
     'movies/film.2001/film.2001.en.srt',
     'movies/film.2001/film.2001.mp4',
 )
+LATE_COPY = (
+    'movies/film.2001/INFO.yaml',
+    'movies/film.2001/film.2001.en.es.srt',
+    'movies/film.2001/film.2001.en.mp4',
+    'movies/film.2001/film.2001.ja.mkv',
+    f'{STAGED}/Subs/4_Spanish.srt',
+)
+LATE_COPY_CATALOG = """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+label = 'ja'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -1506,6 +1523,30 @@ class WritePlanTests(TestCase):
                     ),
                     'create\t\tmovies/film.2001/INFO.yaml\t',
                 ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a late subtitle joins the kept copy of its label'):
+            folders = [
+                '', 'movies', 'movies/film.2001', 'staging', STAGED,
+                f'{STAGED}/Subs',
+            ]  # fmt: skip
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in LATE_COPY)
+            )
+            t.inputs['catalog'].write_text(LATE_COPY_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertIn(
+                (
+                    f'move\t{STAGED}/Subs/4_Spanish.srt\t'
+                    'movies/film.2001/film.2001.ja.es.srt\t'
+                ),
+                rows,
             )
             t.assertEqual(problems, [])
 
