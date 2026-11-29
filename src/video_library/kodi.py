@@ -260,8 +260,11 @@ def stacks(names: Iterable[str]) -> list[list[str]]:
 
     The replay sorts the names with case folded, where
     `CFileItemList::Stack` sorts the files by label with Kodi's own
-    alphanumeric compare. It walks the video names of the plan, where Kodi
-    walks the files of its video extension list.
+    alphanumeric compare. So the replay can miss a stack of names whose
+    numbers have different lengths, such as `cd2` and `cd10`. It walks the
+    video names of the plan, where Kodi walks the files of its video
+    extension list. It folds the case of ASCII letters only, where Kodi
+    compiles its expressions with UTF-8 awareness.
 
     Parameters
     ----------
@@ -273,13 +276,26 @@ def stacks(names: Iterable[str]) -> list[list[str]]:
     list
         Each group of two or more names, in sorted order.
     """
-    raise NotImplementedError
+    found = []
+    rest = sorted(names, key=str.casefold)
+    while rest:
+        stack = _stack(rest)
+        if len(stack) > 1:
+            found.append(stack)
+        rest = rest[len(stack) :]
+    return found
 
 
 def _stack(names: list[str]) -> list[str]:
     """Return the names at the start of `names` that Kodi joins into one
     entry, or the first name alone."""
-    raise NotImplementedError
+    for expression in STACK_EXPRESSIONS:
+        offset: int | None = 0
+        while offset is not None:
+            joined, offset = _walk(expression, names, offset)
+            if len(joined) > 1:
+                return joined
+    return names[:1]
 
 
 def _walk(
@@ -288,11 +304,31 @@ def _walk(
     """Return the names that one walk of `expression` from `offset` joins
     with the first name, and the offset of the next walk of `expression`,
     or None."""
-    raise NotImplementedError
+    first, *rest = names
+    head = expression.search(first, offset)
+    if not head:
+        return [first], None
+    parts = _parts(head)
+    joined = [first]
+    for second in rest:
+        tail = expression.search(second, offset)
+        if not tail:
+            break
+        other = _parts(tail)
+        if other[0] != parts[0]:
+            break
+        if other[1] != parts[1] and other[2:] == parts[2:]:
+            joined.append(second)
+        elif other[1] == parts[1] and other[2] != parts[2]:
+            return joined, tail.start(3)
+        else:
+            break
+    return joined, None
 
 
 def _parts(match: re.Match[str]) -> tuple[str, ...]:
     """Return the title, the volume, the ignored text and the extension of
     a stack match, with case folded in ASCII only, as Kodi compares them.
     The title runs from the start of the name."""
-    raise NotImplementedError
+    parts = (match.string[: match.start(2)], *match.groups()[1:])
+    return tuple(part.translate(ASCII_LOWER) for part in parts)
