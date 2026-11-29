@@ -280,6 +280,35 @@ match = '^copies/ja/'
 movie = 'film.2001'
 label = 'ja'
 """
+RENAMED_COPY = (
+    'movies/film.2001/INFO.yaml',
+    'movies/film.2001/film.2001.de.forced.srt',
+    'movies/film.2001/film.2001.en.2.srt',
+    'movies/film.2001/film.2001.en.srt',
+    'movies/film.2001/film.2001.es.2.srt',
+    'movies/film.2001/film.2001.it.srt',
+    'movies/film.2001/film.2001.mp4',
+    'movies/film.2001/film.2001.pt.2.srt',
+    STAGED_VIDEO,
+    f'{STAGED}/Subs/2_English.srt',
+    f'{STAGED}/Subs/3_Japanese.srt',
+)
+RENAMED_COPY_CATALOG = """
+[[rule]]
+match = '^movies/film\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.2001.mp4']
+
+[[rule]]
+match = '^movies/film\\.2001/'
+movie = 'film.2001'
+label = 'en'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+label = 'ja'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -1361,6 +1390,83 @@ class WritePlanTests(TestCase):
                     'rmdir\tcopies/en\t\t',
                     'rmdir\tcopies/ja\t\t',
                     'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a renamed copy keeps the tags of its subtitles'):
+            folders = [
+                '',
+                'movies',
+                'movies/film.2001',
+                'staging',
+                STAGED,
+                f'{STAGED}/Subs',
+            ]
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in RENAMED_COPY)
+            )
+            t.inputs['catalog'].write_text(RENAMED_COPY_CATALOG)
+            old_info = t.inputs['texts'] / 'movies/film.2001/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text('files:\n  film.2001.mp4:\n    group: OLD\n')
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'remove\tmovies/film.2001/INFO.yaml\t'
+                        '_removed/movies/film.2001/INFO.yaml\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.de.forced.srt\t'
+                        'movies/film.2001/film.2001.en.de.forced.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.en.2.srt\t'
+                        'movies/film.2001/film.2001.en.en.2.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.en.srt\t'
+                        'movies/film.2001/film.2001.en.en.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.es.2.srt\t'
+                        'movies/film.2001/film.2001.en.es.2.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.it.srt\t'
+                        'movies/film.2001/film.2001.en.it.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.mp4\t'
+                        'movies/film.2001/film.2001.en.mp4\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.pt.2.srt\t'
+                        'movies/film.2001/film.2001.en.pt.2.srt\t'
+                    ),
+                    (
+                        f'move\t{STAGED_VIDEO}\t'
+                        'movies/film.2001/film.2001.ja.mkv\t'
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/2_English.srt\t'
+                        'movies/film.2001/film.2001.ja.en.srt\t'
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/3_Japanese.srt\t'
+                        'movies/film.2001/film.2001.ja.ja.srt\t'
+                    ),
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
+                    f'rmdir\t{STAGED}/Subs\t\t',
+                    f'rmdir\t{STAGED}\t\t',
+                    'rmdir\tstaging\t\t',
                 ],
             )
             t.assertEqual(problems, [])

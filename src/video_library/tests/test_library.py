@@ -645,6 +645,90 @@ class LibraryTests(TestCase):
                 },
             )
 
+        with t.subTest('gives each follower its new path and an empty case'):
+            t.library.__dict__.pop('_subtitles', None)
+            t.library._follower_targets = {
+                'movies/m/m.it.srt': 'movies/m/m.en.it.srt'
+            }
+            t.library._subtitle_videos = {
+                'movies/m/m.it.srt': 'movies/m/m.mp4'
+            }
+
+            ret = t.library._subtitles
+
+            t.assertEqual(
+                ret, {'movies/m/m.it.srt': ('movies/m/m.en.it.srt', '')}
+            )
+
+    def test__follower_targets(t) -> None:
+        t.library._video_targets = {
+            'movies/m/m.mp4': 'movies/m/m.en.mp4',
+            'shows/x/x.s01e01.mkv': 'shows/x/s01/x.s01e01.mkv',
+            'movies/k/k.mkv': 'movies/k/k.mkv',
+            'staging/s/s.mkv': 'movies/s/s.mkv',
+        }
+
+        with t.subTest('gives each follower the new stem of its video'):
+            t.library._subtitle_videos = {
+                'movies/m/m.en.srt': 'movies/m/m.mp4',
+                'movies/m/m.es.2.srt': 'movies/m/m.mp4',
+                'movies/m/m.de.forced.srt': 'movies/m/m.mp4',
+                'movies/m/m.it.srt': 'movies/m/m.mp4',
+                'movies/m/m.pt.2.srt': 'movies/m/m.mp4',
+                'movies/m/m.srt': 'movies/m/m.mp4',
+                'movies/m/m.3.SRT': 'movies/m/m.mp4',
+                'shows/x/x.s01e01.en.srt': 'shows/x/x.s01e01.mkv',
+                'movies/k/k.en.srt': 'movies/k/k.mkv',
+            }
+            t.library._rules = dict.fromkeys(
+                t.library._subtitle_videos, rule(movie='m', label='en')
+            )
+            t.library._rules['movies/k/k.en.srt'] = None
+            t.library._subtitle_placements = dict.fromkeys(
+                t.library._subtitle_videos, subtitle('')
+            )
+
+            ret = t.library._follower_targets
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m/m.en.srt': 'movies/m/m.en.en.srt',
+                    'movies/m/m.es.2.srt': 'movies/m/m.en.es.2.srt',
+                    'movies/m/m.de.forced.srt': 'movies/m/m.en.de.forced.srt',
+                    'movies/m/m.it.srt': 'movies/m/m.en.it.srt',
+                    'movies/m/m.pt.2.srt': 'movies/m/m.en.pt.2.srt',
+                    'movies/m/m.srt': 'movies/m/m.en.srt',
+                    'movies/m/m.3.SRT': 'movies/m/m.en.3.srt',
+                    'shows/x/x.s01e01.en.srt': 'shows/x/s01/x.s01e01.en.srt',
+                    'movies/k/k.en.srt': 'movies/k/k.en.srt',
+                },
+            )
+
+        for name, path, video, path_rule in (
+            ('leaves out a subtitle outside a library folder',
+             'staging/s/s.en.srt', 'staging/s/s.mkv', None),
+            ('leaves out a subtitle in another folder than its video',
+             'movies/m/Subs/m.en.srt', 'movies/m/m.mp4', None),
+            ('leaves out a stem that does not start with the video stem',
+             'movies/m/.en.srt', 'movies/m/m.mp4', None),
+            ('leaves out a word that is not a tag',
+             'movies/m/m.commentary.srt', 'movies/m/m.mp4', None),
+            ('leaves out a language name',
+             'movies/m/m.English.srt', 'movies/m/m.mp4', None),
+            ('leaves out a subtitle whose rule sets a subtitle key',
+             'movies/m/m.en.srt', 'movies/m/m.mp4', rule(role='')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library.__dict__.pop('_follower_targets', None)
+                t.library._subtitle_videos = {path: video}
+                t.library._rules = {path: path_rule}
+                t.library._subtitle_placements = {path: subtitle('')}
+
+                ret = t.library._follower_targets
+
+                t.assertEqual(ret, {})
+
     def test__subtitle_groups(t) -> None:
         with t.subTest(
             'groups by video, language, region, role and extension'
@@ -722,6 +806,30 @@ class LibraryTests(TestCase):
                         'F/Film.en.2.srt',
                         'F/Subs/9_English.srt',
                         'F/Subs/10_English.srt',
+                    ],
+                },
+            )
+
+        with t.subTest('leaves out each follower'):
+            t.library._subtitle_placements = {
+                'movies/m/m.en.srt': subtitle('en'),
+                'F/Subs/2_English.srt': subtitle('en'),
+            }
+            t.library._rules = dict.fromkeys(t.library._subtitle_placements)
+            t.library._subtitle_videos = dict.fromkeys(
+                t.library._subtitle_placements, 'movies/m/m.mp4'
+            )
+            t.library._follower_targets = {
+                'movies/m/m.en.srt': 'movies/m/m.en.en.srt'
+            }
+
+            ret = t.library._subtitle_groups
+
+            t.assertEqual(
+                ret,
+                {
+                    ('movies/m/m.mp4', 'en', '', '', 'srt'): [
+                        'F/Subs/2_English.srt',
                     ],
                 },
             )
@@ -1503,6 +1611,24 @@ class RemovedFilesTests(TestCase):
                 {'_removed', '_removed/shows/x/info.yaml', '_removed/a.nfo'}
             ),
         )
+
+
+class SetsSubtitleKeyTests(TestCase):
+    """Unit tests for video_library.library._sets_subtitle_key."""
+
+    def test__sets_subtitle_key(t) -> None:
+        for name, path_rule, expected in (
+            ('returns False without a rule', None, False),
+            ('returns False for a rule without a subtitle key',
+             rule(movie='m', label='en'), False),
+            ('returns True for a language', rule(language='en'), True),
+            ('returns True for a region', rule(region='latam'), True),
+            ('returns True for an empty role', rule(role=''), True),
+            ('returns True for tagless', rule(tagless=True), True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._sets_subtitle_key(path_rule)
+                t.assertIs(ret, expected)
 
 
 class LabelledTests(TestCase):

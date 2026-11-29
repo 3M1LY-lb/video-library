@@ -344,6 +344,17 @@ class Library:
                 subtitles[path] = (self._subtitle_path(key, number), ruling)
         return subtitles
 
+    @cached_property
+    def _follower_targets(self) -> dict[str, str]:
+        """The new path of each subtitle that follows its video: the new
+        stem of the video, the tags of the old name, and the extension.
+
+        A follower lies beside its video in a library folder. Its old stem
+        is the old stem of the video and then tags that the tool writes.
+        Its rule does not set a subtitle key.
+        """
+        raise NotImplementedError
+
     @property
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
         """The subtitles of each video, language, region, role and extension.
@@ -859,6 +870,12 @@ def _rule_folder(rule: Rule) -> str:
     if rule.show:
         return f'shows/{rule.show}'
     return rule.other
+
+
+def _sets_subtitle_key(rule: Rule | None) -> bool:
+    """Return whether a rule sets `language`, `region`, `role` or
+    `tagless`."""
+    raise NotImplementedError
 
 
 def _subtitle_ruling(target: str, language: str, last: int) -> str:
