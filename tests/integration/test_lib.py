@@ -1274,6 +1274,40 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('a new copy beside a kept copy fails the check'):
+            folder = t.root.parent / 'second-copy'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            folders = ['', 'movies', 'movies/film.2001', 'staging', STAGED]
+            files = ['movies/film.2001/film.2001.mp4', STAGED_VIDEO]
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            inputs['catalog'].write_text(KEPT_VIDEO_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'keep\tmovies/film.2001/film.2001.mp4\t'
+                        'movies/film.2001/film.2001.mp4\t'
+                    ),
+                    f'move\t{STAGED_VIDEO}\tmovies/film.2001/film.2001.mkv\t',
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
+                    f'rmdir\t{STAGED}\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(
+                problems, ['stem film.2001 names 2 videos in movies/film.2001']
+            )
+
     def test_new_episode_beside_a_kept_episode(t) -> None:
         with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):
             folder = t.root.parent / 'kept-show'

@@ -264,6 +264,24 @@ class PlanCheck:
         return _stems_by_folder([*self._library_paths, *self._kept_paths])
 
     @property
+    def _equal_stem_problems(self) -> list[str]:
+        """Video stems that two or more videos of one folder take, where a
+        new path holds at least one of the videos. Kodi pairs each subtitle
+        and each artwork file of the stem with each of the videos."""
+        raise NotImplementedError
+
+    @property
+    def _stem_counts(self) -> dict[str, Counter[str]]:
+        """The count of video names of each stem, by folder."""
+        raise NotImplementedError
+
+    @property
+    def _video_names(self) -> dict[str, set[str]]:
+        """The file names of the new video paths outside `_removed` and of
+        the kept video paths, by folder."""
+        raise NotImplementedError
+
+    @property
     def _subtitle_problems(self) -> list[str]:
         """Subtitle names that are not a video stem of their folder, then
         the tags, then the extension."""
@@ -415,3 +433,8 @@ def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:
             folder, _, name = path.rpartition('/')
             stems.setdefault(folder, []).append(name.rsplit('.', 1)[0])
     return stems
+
+
+def _names_by_folder(paths: list[str]) -> dict[str, set[str]]:
+    """Return the file names of the video `paths`, by folder."""
+    raise NotImplementedError

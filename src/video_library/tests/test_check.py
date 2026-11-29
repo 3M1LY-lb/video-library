@@ -1,7 +1,7 @@
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
-from video_library.check import PlanCheck, Row
+from video_library.check import PlanCheck, Row, _names_by_folder
 
 SRC = 'video_library.check'
 VALID = [
@@ -256,6 +256,12 @@ class PlanCheckTests(TestCase):
                 [('stem kept.2000 is a prefix of kept.2000.extended in '
                   'movies/kept.2000'),
                  'stem kept is a prefix of kept.2000 in movies/kept.2000'],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001.mp4', '')},
+                [('stem film.title.2001 names 2 videos in '
+                  'movies/film.title.2001')],
             ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
@@ -553,6 +559,77 @@ class PlanCheckTests(TestCase):
             {'folder': ['first', 'second.title', 'kept'], 'other': ['third']},
         )
 
+    @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_stem_counts', new_callable=PropertyMock)
+    def test__equal_stem_problems(
+        t, stem_counts: PropertyMock, new_stems: PropertyMock
+    ) -> None:
+        with t.subTest('refuses a stem of two videos where one is new'):
+            stem_counts.return_value = {
+                'movies/film.2001': {'film.2001': 2, 'film.2001.en': 1},
+            }
+            new_stems.return_value = {
+                'movies/film.2001': ['film.2001', 'film.2001.en'],
+            }
+
+            ret = t.plan_check._equal_stem_problems
+
+            t.assertEqual(
+                ret, ['stem film.2001 names 2 videos in movies/film.2001']
+            )
+
+        with t.subTest('accepts a stem of two kept videos'):
+            stem_counts.return_value = {
+                'movies/film.2001': {'film.2001': 2, 'film.2001.en': 1},
+                'movies/kept.2000': {'kept.2000': 2},
+            }
+            new_stems.return_value = {'movies/film.2001': ['film.2001.en']}
+
+            ret = t.plan_check._equal_stem_problems
+
+            t.assertEqual(ret, [])
+
+    @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
+    def test__stem_counts(t, video_names: PropertyMock) -> None:
+        # A list in reverse order stands in for the set of names, so that
+        # the order of the stems shows the sort.
+        video_names.return_value = {
+            'movies/film.2001': [
+                'film.2001.mp4',
+                'film.2001.mkv',
+                'film.2001.en.mkv',
+            ],
+            'movies/kept.2000': ['kept.2000.mkv'],
+        }
+
+        ret = t.plan_check._stem_counts
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/film.2001': {'film.2001.en': 1, 'film.2001': 2},
+                'movies/kept.2000': {'kept.2000': 1},
+            },
+        )
+        t.assertEqual(
+            list(ret['movies/film.2001']), ['film.2001.en', 'film.2001']
+        )
+
+    @patch(f'{SRC}._names_by_folder', autospec=True)
+    def test__video_names(t, names_by_folder: Mock) -> None:
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'folder/a.mkv', ''),
+            Row('remove', 'b.mkv', '_removed/b.mkv', ''),
+            Row('keep', 'folder/c.mkv', 'folder/c.mkv', ''),
+        ]
+
+        ret = t.plan_check._video_names
+
+        t.assertIs(ret, names_by_folder.return_value)
+        names_by_folder.assert_called_once_with(
+            ['folder/a.mkv', 'folder/c.mkv']
+        )
+
     def test__subtitle_problems(t) -> None:
         stems = {'movies/film.2001': ['film.2001']}
 
@@ -659,3 +736,29 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._kept_paths
 
         t.assertEqual(ret, ['folder/b.mkv'])
+
+
+class NamesByFolderTests(TestCase):
+    """Unit tests for video_library.check._names_by_folder."""
+
+    def test_groups_by_folder(t) -> None:
+        paths = [
+            'movies/film.2001/film.2001.mkv',
+            'movies/film.2001/film.2001.mp4',
+            'movies/film.2001/film.2001.mkv',
+            'movies/kept.2000/kept.2000.mkv',
+        ]
+
+        ret = _names_by_folder(paths)
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/film.2001': {'film.2001.mkv', 'film.2001.mp4'},
+                'movies/kept.2000': {'kept.2000.mkv'},
+            },
+        )
+
+    def test_leaves_out_other_files(t) -> None:
+        ret = _names_by_folder(['folder/film.en.srt', 'folder/INFO.yaml'])
+        t.assertEqual(ret, {})
