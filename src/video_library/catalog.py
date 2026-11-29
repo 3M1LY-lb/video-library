@@ -12,6 +12,10 @@ from functools import cached_property
 from typing import Any, NamedTuple
 
 ROLES = frozenset(('forced', 'sdh'))
+# The rule keys that take a value from a fixed set.
+TAG_CHOICES = {
+    'role': ROLES,
+}
 EXPRESSION_KEYS = ('match', 'pattern')
 
 
@@ -69,6 +73,7 @@ class Catalog:
         ------
         ValueError
             A rule holds an unknown key or names an unknown ruling.
+            A rule names an unknown role, or a tagless rule names a role.
         """
         return [self._rule(table) for table in self._tables.get('rule', [])]
 
@@ -100,6 +105,12 @@ class Catalog:
         ruling = table.get('ruling', '')
         if ruling and ruling not in self.rulings:
             raise ValueError(f'unknown ruling: {ruling!r}')
+        for key, allowed in TAG_CHOICES.items():
+            value = table.get(key)
+            if value and value not in allowed:
+                raise ValueError(f'unknown {key}: {value!r}')
+            if value and table.get('tagless'):
+                raise ValueError(f'{key} on a tagless rule: {value!r}')
         compiled = {
             key: re.compile(table[key])
             for key in EXPRESSION_KEYS
