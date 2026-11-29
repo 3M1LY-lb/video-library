@@ -21,6 +21,7 @@ TAG_CHOICES = {
     'region': REGIONS,
 }
 EXPRESSION_KEYS = ('match', 'pattern')
+RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 
 
 class Rule(NamedTuple):
@@ -78,6 +79,7 @@ class Catalog:
         ------
         ValueError
             A rule holds an unknown key or names an unknown ruling.
+            A rule names an unknown action.
             A rule names an unknown role, or a tagless rule names a role.
             A rule names an unknown region, or a tagless rule names a region.
         """
@@ -111,6 +113,9 @@ class Catalog:
         ruling = table.get('ruling', '')
         if ruling and ruling not in self.rulings:
             raise ValueError(f'unknown ruling: {ruling!r}')
+        action = table.get('action')
+        if action and action not in RULE_ACTIONS:
+            raise ValueError(f'unknown action: {action!r}')
         for key, allowed in TAG_CHOICES.items():
             value = table.get(key)
             if value and value not in allowed:
