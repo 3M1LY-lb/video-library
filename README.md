@@ -28,14 +28,17 @@ python3 -I bin/video-library check \
 
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
-with 1. `check` exits with 1 and prints one line per broken invariant, or
-exits with 0. Each command prints a control character (C0, DEL, C1, a
-bidi control, or a line or paragraph separator) of a path or a journal
-line in its escape form, such as `\x1b` for ESC.
+with 1. Otherwise `plan` prints the number of rows, the number of rows of
+each action, such as `keep: 2`, and the number of rulings. `check` exits
+with 1 and prints one line per broken invariant, or exits with 0. Each
+command prints a control character (C0, DEL, C1, a bidi control, or a
+line or paragraph separator) of a path or a journal line in its escape
+form, such as `\x1b` for ESC.
 `check` splits each new path at its dots and slashes, and refuses the
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with
-`_removed/`, because Kodi does not scan that folder.
+`_removed/`, because Kodi does not scan that folder. It does not refuse
+`sample` in a kept path either.
 `check` also refuses a new path that meets the old path of a delete row,
 with case ignored. A file that another row replaces moves out to
 `_removed/` with a `remove` row, because `apply` does not take the delete
@@ -45,6 +48,18 @@ empty part, or holds a control character.
 `check` refuses a subtitle name that is not, in order, the stem of a
 video in its new folder, the subtitle tags (see Inputs), and the
 extension.
+
+A `keep` row (see Plan files) needs two equal paths that are not empty,
+and `check` counts it as the one row of its listed file. `check` does not
+test a kept path against the name rules, the names that Kodi reads or the
+subtitle names, because the plan leaves that file as it is. A kept path
+stays taken, so `check` refuses a row that puts another file there, with
+case ignored. `check` also refuses an `rmdir` row for a folder that holds
+a kept file. A kept video counts as a video of its folder for the
+subtitle names, and for the test that refuses a video stem that starts
+another video stem of its folder. `check` does not test two kept stems
+against each other, or two kept paths against each other for case,
+because a library folder can already hold such files.
 
 ## Apply an approved plan
 
@@ -61,24 +76,30 @@ python3 -I bin/video-library <command> \
 
 - `preflight` checks the root, the journal and each step of the run: the
   old paths and their sizes, the new paths and the new folders, the
-  preview files and the device. It reports every failure and changes
+  preview files and the device. It also checks each kept file of the run
+  like the old path of a move: the path stays inside the root, and the
+  file exists with the listed size. It reports every failure and changes
   nothing.
 - `apply` runs the plan check first. Without `--real` it lists the steps
   and changes nothing. With `--real` it runs the preflight and the probe,
   renames the files, creates the new files from `preview/`, and removes
-  each emptied old folder. Then it verifies the done rows.
+  each emptied old folder. Then it verifies the done rows. A `keep` row
+  gets no step, no journal line and no count.
 - `--scope <new folder>` limits `preflight` and `apply` to the rows of one
   new folder. A scoped run removes no folder.
 - `verify` confirms each done row of the journal on the drive, and counts
-  the rows that it checked.
+  the rows that it checked. A `keep` row has no journal line, so `verify`
+  does not check or count it.
 - `undo` reverses the done rows of the journal, newest first. Without
-  `--real` it lists the reversals and changes nothing.
+  `--real` it lists the reversals and changes nothing. It does not change
+  a kept file.
 - `delete` lists each delete row with its size on the drive, or with the
   reason that the row fails the check. With `--real` it deletes the files
   only when every row passes the check. A delete has no undo. A row that
   the journal shows done stays done, also when another file takes its
   path later. The folders that the deletes empty stay until `apply --real`
   runs again, and that run takes only the folder steps that remain.
+  `delete` does not list or count a `keep` row.
 
 ### The probe
 
@@ -163,9 +184,26 @@ changes no mode and no owner.
   paths. A file named as release notes in the catalog becomes a
   `README.md`.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
-  a regular expression, and the first matching rule decides a file. Each
-  `[[ruling]]` table holds one case that the plan cannot settle alone. The
-  keys of a rule are the fields of `video_library.catalog.Rule`.
+  a regular expression, which can match any part of a path, and the first
+  matching rule decides a file. Each `[[ruling]]` table holds one case
+  that the plan cannot settle alone. The keys of a rule are the fields of
+  `video_library.catalog.Rule`.
+- A rule without `action` places its files by its other keys. The key
+  `action` takes one of three words: `remove` moves the file to
+  `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
+  file where it is. `plan` stops at another word, such as
+  `unknown action: 'copy'`.
+- A listing can hold a library folder. A keep rule, such as
+  `match = '^movies/'` with `action = 'keep'`, leaves each file of that
+  folder in place, so that a late subtitle joins the video that the
+  library already holds. Because the first matching rule decides a file,
+  the keep rule stands before each rule that could also match a file of
+  the library folder, such as `match = '/Subs/'`. A rule that takes one
+  file of the library folder out stands before the keep rule.
+- A library folder that gets a new video takes a `remove` rule with
+  `kept_entries` (see below) for its `INFO.yaml`, before its keep rule.
+  With the keep rule alone, the plan creates a new `INFO.yaml` at the
+  kept path, and `check` refuses the plan with `new path used 2 times`.
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a
@@ -178,6 +216,21 @@ changes no mode and no owner.
   `INFO.yaml` entry covers both episodes. A rule can set `episode_count`,
   the number of episodes of the file, in place of the number that the
   name states.
+- When the old folder of a subtitle holds no video that the plan places,
+  the subtitle joins a kept video. The old folder of a subtitle in a
+  `Subs/` or `Subtitles/` folder is the folder above that folder. When the
+  rule of the subtitle sets `movie`, the video is the only kept video of
+  `movies/<movie>/`. When the rule sets `show`, the video is the only kept
+  video of `shows/<show>/` outside `extras/` with the season and the
+  episode of the subtitle. The season and the episode come from the name
+  of the subtitle file or from its rule, and not from the name of a
+  folder. With none, or with more than one, `plan` stops with
+  `subtitle without a video: <old path>`. With the keep rule
+  `match = '^movies/'` and a rule `match = '^staging/'` with
+  `movie = 'film.2001'`, the subtitle
+  `staging/Film.2001.1080p.WEB-DL.x264-GRP/Subs/6_Spanish.srt` becomes
+  `movies/film.2001/film.2001.es.srt` beside the kept
+  `movies/film.2001/film.2001.mkv`.
 - A subtitle takes the name
   `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
   `film.2001.es.latam.2.forced.srt`. The language code comes from the old
@@ -199,44 +252,66 @@ changes no mode and no owner.
   that is not a role word, then the same tags with a region or a role
   among them. The third form is a number alone. A number tag is 2 to 99.
   The new name keeps the language, the region and the role of the tags,
-  and the number tag sets the place of the subtitle in its group. The
-  tool reads the region, number and role tags only after the video stem,
-  and not from the end of a whole name, because a film title can end in
-  words that look like tags.
+  and the number tag sets the place of the subtitle among the new
+  subtitles of its group. The tool reads the region, number and role tags
+  only after the video stem, and not from the end of a whole name,
+  because a film title can end in words that look like tags.
 - A language tag replaces the last word of the old name and the rule
   language. A rule region replaces the region tag. A rule role, also
   `''`, replaces the role tag and the SDH mark.
-- The subtitles of one video with the same language, region, role and
-  extension sort by the number that leads the old name, such as
-  `9_English.srt`, then by the number tag, then by old path. An old name
-  without a leading number sorts first. The first subtitle keeps the name
-  without a number, and the next ones take `.2`, `.3` and so on. Such a
-  group of two or more opens the case `subtitles-<folder>`, unless its
-  language is `und`.
+- The new subtitles of one video with the same language, region, role and
+  extension form a group. They sort by the number that leads the old name,
+  such as `9_English.srt`, then by the number tag, then by old path. An
+  old name without a leading number sorts first. The first subtitle takes
+  the name without a number, and the next ones take `.2`, `.3` and so on.
+- A kept file beside the new path of the video can hold a name of the
+  group. A kept name counts when the tool would write that name itself,
+  and only then: `film.2001.en.2.srt` counts, `film.2001.English.srt` does
+  not. A kept name without a number is number 1. The first new subtitle
+  then takes the number one past the highest kept number from 1 to 99. A
+  gap stays, and no kept file changes its name: beside the kept
+  `film.2001.en.srt` and `film.2001.en.3.srt`, a new English subtitle
+  takes `film.2001.en.4.srt`.
+- A group that holds two or more files, with its kept names counted, opens
+  the case `subtitles-<folder>`, unless its language is `und`. One new
+  subtitle beside a kept name of its group thus opens the case.
+- The count has two limits. A kept name that differs from a new name only
+  in case, such as `film.2001.EN.srt` beside a new `film.2001.en.srt`,
+  makes `check` refuse the plan with `new paths differ only in case`. A
+  group with the kept number 99 gives its next new subtitle the number
+  100, and `check` refuses that name.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
   stand, for the files that the batch does not replace. The new file also
-  keeps the CRC32 values of the old file for the files that the listing
-  does not hold, and it writes `crc32_verified` only when every value that
-  it lists passed the test on one date. A new range key covers no kept
-  file. `plan` reads the old file from the text copies, at its old path.
-  A kept folder entry stands for each new file in that folder that has
-  the attributes of the entry. Each other new file there gets its own
-  key, and the tool writes no second folder key.
+  keeps the CRC32 values of the old file for the kept files and for the
+  files that the listing does not hold, and it writes `crc32_verified`
+  only when every value that it lists passed the test on one date. A new
+  range key covers no file of
+  an entry in `kept_entries`. `plan` reads the old file from the text
+  copies, at its old path. A folder entry in `kept_entries` stands for
+  each new file in that folder that has the attributes of the entry. Each
+  other new file there gets its own key, and the tool writes no second
+  folder key.
   `plan` stops when the old file has no entry of such a key, when its
-  folder gets no new `INFO.yaml`, when a kept entry covers a file that the
-  batch places, or when the old file holds a line that the tool does not
-  write. For such a line, the message names the old file and the line
-  number. A line that holds a control character is such a line, because
-  the tool writes each control character in its escape form.
+  folder gets no new `INFO.yaml`, when an entry in `kept_entries` covers a
+  file that the batch places, or when the old file holds a line that the
+  tool does not write. For such a line, the message names the old file and
+  the line number. A line that holds a control character is such a line,
+  because the tool writes each control character in its escape form.
 
 ## Plan files
 
 - `plan.tsv`: one row per listed file outside `_removed/`, per new file and
   per listed folder outside `_removed/` that holds no new path.
-  The columns are the action (`move`, `remove`, `delete`, `create` or
-  `rmdir`), the old path, the new path, and the id of an open ruling.
-- `PLAN.txt`: the same plan grouped by new folder, for review.
+  The columns are the action (`move`, `remove`, `delete`, `create`, `keep`
+  or `rmdir`), the old path, the new path, and the id of an open ruling.
+  A `keep` row holds the path of a kept file as its old and its new path,
+  and no ruling. The kept file replaces nothing, and no created file reads
+  it, so it gets no `INFO.yaml` entry, no case and no line in
+  `DISAGREEMENTS.txt`. A folder that holds a kept file gets no `rmdir`
+  row.
+- `PLAN.txt`: the same plan grouped by new folder, for review. A kept file
+  shows `was: here, this file stays`.
 - `RULINGS.txt`: each open case, its options, the recommendation, and the
   old paths that it holds back.
 - `DISAGREEMENTS.txt`: each fact that an old name claims and the stream
