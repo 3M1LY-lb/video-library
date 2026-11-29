@@ -57,6 +57,14 @@ SUBTITLE_TAG_FORMS = (
     ),
     re.compile(rf'(?P<number>{NUMBER_TAG})'),
 )
+# The tags of a subtitle name that the tool writes: a language that is not
+# a role, then an optional region, number and role; or a number alone, or
+# no tag.
+TOOL_TAGS = re.compile(
+    rf'(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}}'
+    rf'{REGION_TAG}?{NUMBER_TAG}?{ROLE_TAG}?'
+    rf'|{NUMBER_TAG}?'
+)
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
 

@@ -13,13 +13,7 @@ from video_library.library import (
     removed_files,
 )
 from video_library.listing import Listing, path_problem
-from video_library.placement import (
-    NUMBER_TAG,
-    REGION_TAG,
-    ROLE_TAG,
-    SUBTITLES,
-    VIDEOS,
-)
+from video_library.placement import SUBTITLES, TOOL_TAGS, VIDEOS
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
@@ -28,13 +22,6 @@ VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
-# The tags of a subtitle name: a language that is not a role, then an
-# optional region, number and role; or a number alone, or no tag.
-SUBTITLE_TAGS = re.compile(
-    rf'(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}}'
-    rf'{REGION_TAG}?{NUMBER_TAG}?{ROLE_TAG}?'
-    rf'|{NUMBER_TAG}?'
-)
 
 
 class PlanCheck:
@@ -327,7 +314,7 @@ class PlanCheck:
                 for stem in self._video_stems.get(folder, [])
                     if base.startswith(stem)
             ]  # fmt: skip
-            if not any(SUBTITLE_TAGS.fullmatch(tag) for tag in tags):
+            if not any(TOOL_TAGS.fullmatch(tag) for tag in tags):
                 problems.append(f'not a subtitle name: {path}')
         return problems
 
