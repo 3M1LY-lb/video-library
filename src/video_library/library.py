@@ -733,6 +733,15 @@ class Library:
         candidates: list[str] = []
         if rule and rule.movie:
             candidates = self._kept_videos.get(f'movies/{rule.movie}', [])
+        elif rule and rule.show:
+            code = self._episode_code(path)
+            if None in code:
+                return ''
+            candidates = [
+                video
+                for video in self._kept_videos.get(f'shows/{rule.show}', [])
+                    if self._episode_code(video) == code
+            ]  # fmt: skip
         return candidates[0] if len(candidates) == 1 else ''
 
     @cached_property
@@ -746,7 +755,8 @@ class Library:
 
     def _episode_code(self, path: str) -> tuple[int | None, int | None]:
         """Return the season and the episode number of a listed file."""
-        raise NotImplementedError
+        placement = self._placements[path]
+        return placement.season, placement.episode
 
     def _ruling(self, key: str) -> Ruling:
         """Return the ruling of one id, from the catalog or the tool."""
