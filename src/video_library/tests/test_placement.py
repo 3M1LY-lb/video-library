@@ -194,6 +194,46 @@ class PlacementTests(TestCase):
                 },
             ),
             (
+                'Film.2001.1080p.WEB-DL.x264-GRP.mkv',
+                {'source': 'Rule Source'},
+                {
+                    'source': 'Rule Source',
+                    'edition': '',
+                    'group': 'GRP',
+                    'claims': {'resolution': '1080p', 'video': 'AVC'},
+                },
+            ),
+            (
+                'Film.2001.1080p.WEBRip.x264-GRP.mkv',
+                {'source': ''},
+                {
+                    'source': '',
+                    'edition': '',
+                    'group': 'GRP',
+                    'claims': {'resolution': '1080p', 'video': 'AVC'},
+                },
+            ),
+            (
+                'Film.2001.REMASTERED.1080p.BluRay.x264-GRP.mkv',
+                {'edition': ''},
+                {
+                    'source': 'BluRay',
+                    'edition': '',
+                    'group': 'GRP',
+                    'claims': {'resolution': '1080p', 'video': 'AVC'},
+                },
+            ),
+            (
+                'Film.2001.IMAX.1080p.WEBRip.x264-GRP.mkv',
+                {},
+                {
+                    'source': 'WEBRip',
+                    'edition': 'IMAX',
+                    'group': 'GRP',
+                    'claims': {'resolution': '1080p', 'video': 'AVC'},
+                },
+            ),
+            (
                 'Film.2001.1080p.WEB.x264-GRP.mkv',
                 None,
                 {

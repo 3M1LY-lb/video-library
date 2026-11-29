@@ -102,15 +102,21 @@ class CatalogTests(TestCase):
                 ],
             )
 
-        with t.subTest('reads an empty group apart from a missing group'):
+        with t.subTest('reads an empty fact apart from a missing one'):
             t.catalog._tables = {
-                'rule': [{'match': 'x', 'group': ''}, {'match': 'y'}]
+                'rule': [
+                    {'match': 'x', 'source': '', 'edition': '', 'group': ''},
+                    {'match': 'y'},
+                ]
             }
             t.catalog.__dict__.pop('_rules', None)
 
             ret = t.catalog._rules
 
-            t.assertEqual([rule.group for rule in ret], ['', None])
+            t.assertEqual(
+                [(rule.source, rule.edition, rule.group) for rule in ret],
+                [('', '', ''), (None, None, None)],
+            )
 
         with t.subTest('raises ValueError on an unknown rule key'):
             t.catalog._tables = {'rule': [{'match': 'x', 'shwo': 'y'}]}

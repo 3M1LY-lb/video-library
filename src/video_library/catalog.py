@@ -29,8 +29,9 @@ class Rule(NamedTuple):
     pad: int = 0
     language: str = ''
     tagless: bool = False
+    source: str | None = None
     group: str | None = None
-    edition: str = ''
+    edition: str | None = None
     readme: bool = False
     kept_entries: Sequence[str] = ()
     ruling: str = ''

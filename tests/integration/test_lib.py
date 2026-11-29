@@ -67,6 +67,8 @@ movie = 'one.2001'
 match = '^In\\.Subtitles\\.'
 movie = 'two.2002'
 """
+SOURCE_CATALOG = f"""{CATALOG}source = 'Rule Source'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -116,6 +118,7 @@ class WritePlanTests(TestCase):
         # The fourth sub-test writes its own inputs.
         # The fifth sub-test writes its own inputs.
         # The sixth sub-test writes its own inputs.
+        # The seventh sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -307,3 +310,15 @@ class WritePlanTests(TestCase):
                     f'rmdir\t{IN_SUBTITLES}\t\t',
                 ],
             )
+
+        with t.subTest('a rule source replaces the source line of INFO.yaml'):
+            folder = t.root.parent / 'source'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(SOURCE_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            info = t.out / 'preview/shows/x/INFO.yaml'
+            lines = info.read_text().splitlines()
+
+            t.assertIn('    source: Rule Source', lines)
