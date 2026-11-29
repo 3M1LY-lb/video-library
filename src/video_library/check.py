@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from functools import cached_property
 
+from video_library.catalog import REGIONS, ROLES
 from video_library.kodi import clean_title, episodes
 from video_library.library import (
     REMOVED,
@@ -13,13 +14,24 @@ from video_library.library import (
     removed_files,
 )
 from video_library.listing import Listing, path_problem
-from video_library.placement import VIDEOS
+from video_library.placement import SUBTITLES, VIDEOS
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete'))
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
+SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
+ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
+REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
+NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9]\d+))'
+# The tags of a subtitle name: a language that is not a role, then an
+# optional region, number and role; or a number alone, or no tag.
+SUBTITLE_TAGS = re.compile(
+    rf'(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}}'
+    rf'{REGION_TAG}?{NUMBER_TAG}?{ROLE_TAG}?'
+    rf'|{NUMBER_TAG}?'
+)
 
 
 class PlanCheck:
@@ -44,6 +56,7 @@ class PlanCheck:
             *self._sample_problems,
             *self._kodi_problems,
             *self._prefix_problems,
+            *self._subtitle_problems,
             *self._folder_problems,
         ]
 
@@ -220,14 +233,9 @@ class PlanCheck:
     @property
     def _prefix_problems(self) -> list[str]:
         """Video stems that start another video stem in their folder."""
-        stems: dict[str, list[str]] = {}
-        for path in self._library_paths:
-            if path.endswith(VIDEO_EXTENSIONS):
-                folder, _, name = path.rpartition('/')
-                stems.setdefault(folder, []).append(name.rsplit('.', 1)[0])
         return [
             f'stem {first} is a prefix of {second} in {folder}'
-            for folder, names in stems.items()
+            for folder, names in self._video_stems.items()
             for first in names
             for second in names
                 if first != second and second.startswith(first)
@@ -236,13 +244,31 @@ class PlanCheck:
     @cached_property
     def _video_stems(self) -> dict[str, list[str]]:
         """The stems of the new video paths outside `_removed`, by folder."""
-        raise NotImplementedError
+        stems: dict[str, list[str]] = {}
+        for path in self._library_paths:
+            if path.endswith(VIDEO_EXTENSIONS):
+                folder, _, name = path.rpartition('/')
+                stems.setdefault(folder, []).append(name.rsplit('.', 1)[0])
+        return stems
 
     @property
     def _subtitle_problems(self) -> list[str]:
         """Subtitle names that are not a video stem of their folder, then
         the tags, then the extension."""
-        raise NotImplementedError
+        problems = []
+        for path in self._library_paths:
+            if not path.endswith(SUBTITLE_EXTENSIONS):
+                continue
+            folder, _, name = path.rpartition('/')
+            base = name.rsplit('.', 1)[0]
+            tags = [
+                base.removeprefix(stem)
+                for stem in self._video_stems.get(folder, [])
+                    if base.startswith(stem)
+            ]  # fmt: skip
+            if not any(SUBTITLE_TAGS.fullmatch(tag) for tag in tags):
+                problems.append(f'not a subtitle name: {path}')
+        return problems
 
     @property
     def _folder_problems(self) -> list[str]:
