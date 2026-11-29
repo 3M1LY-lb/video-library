@@ -835,6 +835,8 @@ class Library:
         """Return the new path of one file that is not a subtitle."""
         rule = self._rules[path]
         kind = placement.kind
+        if path in self._unlabelled_copies:
+            raise ValueError(f'copy without a label: {path}')
         if kind == 'delete':
             return ''
         if kind == 'keep':
@@ -862,7 +864,15 @@ class Library:
         kept copy counts as one without a label: a label and a title word
         have the same form, so a kept name does not show a label.
         """
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path, show in self._episode_shows.items()
+                if not self._ruled_episodes.isdisjoint(
+                    (show, code) for code in self._episode_codes[path]
+                )
+                and path not in self._open_copies
+                and (path in self._kept_paths or not self._rules[path].label)
+        )  # fmt: skip
 
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
@@ -897,7 +907,12 @@ class Library:
     def _ruled_episodes(self) -> frozenset[tuple[str, str]]:
         """The show folder and the code of each episode of each placed copy
         of a ruled case."""
-        raise NotImplementedError
+        return frozenset(
+            (self._episode_shows[path], code)
+            for path, case in self._copy_cases.items()
+                if case in self._ruled_ids
+            for code in self._episode_codes[path]
+        )  # fmt: skip
 
     @cached_property
     def _taken(self) -> frozenset[str]:
