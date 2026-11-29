@@ -844,7 +844,8 @@ class Library:
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
-            return self._shows[rule.show].path(placement, rule.label)
+            label = self._provisional_labels.get(path, rule.label)
+            return self._shows[rule.show].path(placement, label)
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
             return f'movies/{rule.movie}/{stem}.{placement.extension}'
@@ -873,7 +874,13 @@ class Library:
         """The provisional label of each copy of an open case whose rule
         does not hold a label: copy1, copy2, and so on, in old path order among
         the copies of the case."""
-        raise NotImplementedError
+        labels = {}
+        numbers: Counter[str] = Counter()
+        for path, case in sorted(self._open_copies.items()):
+            if not self._rules[path].label:
+                numbers[case] += 1
+                labels[path] = f'copy{numbers[case]}'
+        return labels
 
     @cached_property
     def _taken(self) -> frozenset[str]:
