@@ -157,6 +157,7 @@ class PlacementTests(TestCase):
             ('Show/Show.S01E01.es.srt', {}, 'es'),
             ('Film/Subs/3_English.srt', {}, 'en'),
             ('Film/Subs/2_Eng.srt', {}, 'en'),
+            ('Film/Subs/\u0662_English.srt', {}, ''),
             ('Show/Show.S01E01.srt', {'language': 'en'}, 'en'),
             ('Show/Show.S01E01-Grp.srt', {}, ''),
             ('Film/Subtitles/English.srt', {}, 'en'),
@@ -181,6 +182,7 @@ class PlacementTests(TestCase):
             ('Film/FRENCH-sdh.srt', True),
             ('Film/English_SDH.srt', False),
             ('Film/Film.en.sdh.srt', False),
+            ('Film/English-\u017fdh.srt', False),
         ):
             with t.subTest(path):
                 t.placement._path = path
