@@ -109,15 +109,12 @@ class Placement:
     def facts(self) -> dict[str, object]:
         """The source, edition, group and stream claims of the names.
 
-        A rule group, also an empty one, replaces the group of the names.
+        A rule source, edition or group, also an empty one, replaces that
+        fact of the names.
         """
-        overrides = {'edition': self._rule.edition if self._rule else ''}
         facts: dict[str, object] = {
-            name: overrides.get(name) or self._first(name)
-            for name in FACT_NAMES
+            name: self._fact(name) for name in FACT_NAMES
         }
-        if self._rule and self._rule.group is not None:
-            facts['group'] = self._rule.group
         facts['claims'] = self._claims
         return facts
 
@@ -216,6 +213,11 @@ class Placement:
         if 'episode' in self._pattern_groups:
             return int(self._pattern_groups['episode'])
         return self._name.episode
+
+    def _fact(self, name: str) -> str:
+        """Return the rule value of a fact, or the first value of the names."""
+        ruled = getattr(self._rule, name) if self._rule else None
+        return self._first(name) if ruled is None else ruled
 
     @property
     def _claims(self) -> dict[str, str]:
