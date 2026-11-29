@@ -286,18 +286,28 @@ class PlanCheckTests(TestCase):
 
     @patch(f'{SRC}.path_problem', autospec=True)
     def test__path_problems(t, path_problem: Mock) -> None:
-        path_problem.side_effect = {'a/../b': 'refused: a/../b'}.get
+        path_problem.side_effect = {
+            'a/../b': 'refused: a/../b',
+            'd/./e': 'refused: d/./e',
+        }.get
         t.plan_check._rows = [
             Row('move', 'a.mkv', 'a/../b', ''),
             Row('delete', 'c.mkv', '', ''),
+            Row('keep', 'd/./e', 'd/./e', ''),
         ]
 
         ret = t.plan_check._path_problems
 
-        t.assertEqual(ret, ['refused: a/../b'])
+        t.assertEqual(ret, ['refused: a/../b', 'refused: d/./e'])
         t.assertEqual(
             path_problem.mock_calls,
-            [call('a.mkv'), call('a/../b'), call('c.mkv'), call('')],
+            [
+                call('a.mkv'),
+                call('a/../b'),
+                call('c.mkv'),
+                call(''),
+                call('d/./e'),
+            ],
         )
 
     def test__line_problems(t) -> None:
