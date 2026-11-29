@@ -1173,6 +1173,37 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, '2x1.mkv')
 
+        with t.subTest('finds none for a kept extra with the episode code'):
+            t.library._rules = {'a.srt': rule(show='x')}
+            t.library._kept_videos = {'shows/x': ['shows/x/extras/x.c.mkv']}
+            t.library._placements = {
+                'a.srt': subtitle('en', season=2, episode=1),
+                'shows/x/extras/x.c.mkv': placement(
+                    'keep', season=2, episode=1
+                ),
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('takes the kept episode beside a kept extra'):
+            t.library._rules = {'a.srt': rule(show='x')}
+            t.library._kept_videos = {
+                'shows/x': ['shows/x/extras/x.c.mkv', 'shows/x/2x1.mkv']
+            }
+            t.library._placements = {
+                'a.srt': subtitle('en', season=2, episode=1),
+                'shows/x/extras/x.c.mkv': placement(
+                    'keep', season=2, episode=1
+                ),
+                'shows/x/2x1.mkv': placement('keep', season=2, episode=1),
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, 'shows/x/2x1.mkv')
+
         with t.subTest('finds none for a subtitle without an episode number'):
             t.library._rules = {'a.srt': rule(show='x')}
             t.library._kept_videos = {'shows/x': ['clip.mkv']}
