@@ -835,6 +835,8 @@ class Library:
         """Return the new path of one file that is not a subtitle."""
         rule = self._rules[path]
         kind = placement.kind
+        if path in self._mislabelled_copies:
+            raise ValueError(f'kept copy without its label: {path}')
         if path in self._unlabelled_copies:
             raise ValueError(f'copy without a label: {path}')
         if kind == 'delete':
@@ -864,7 +866,16 @@ class Library:
         outside its extras. A name whose title starts with the label word
         also holds the label, because the rule declares it.
         """
-        raise NotImplementedError
+        return frozenset(
+            video
+            for folder, videos in self._kept_videos.items()
+                if folder.startswith('shows/')
+            for video in videos
+                if not video.startswith(f'{folder}/extras/')
+                and None not in self._episode_code(video)
+                and self._rules[video].label
+                and not _holds_label(video, self._rules[video].label)
+        )  # fmt: skip
 
     @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:
@@ -1195,9 +1206,10 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
 
 def _holds_label(path: str, label: str) -> bool:
     """Return whether the file name of `path` holds `label` as the word
-    directly after its episode code. The code reads in the lower-case form
-    that `Show.path` writes."""
-    raise NotImplementedError
+    directly after its episode code. The function reads the code only in
+    the lower-case form that `Show.path` writes."""
+    pattern = rf'(?<![^.])s\d+(?:e\d+)+\.{re.escape(label)}(?![^.])'
+    return bool(re.search(pattern, PurePosixPath(path).stem))
 
 
 def _matching_video(
