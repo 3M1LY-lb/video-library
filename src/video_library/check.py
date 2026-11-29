@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from functools import cached_property
 
-from video_library.kodi import clean_title, episodes
+from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     REMOVED,
     Row,
@@ -60,6 +60,7 @@ class PlanCheck:
             *self._kodi_problems,
             *self._prefix_problems,
             *self._equal_stem_problems,
+            *self._stack_problems,
             *self._subtitle_problems,
             *self._folder_problems,
         ]
@@ -297,13 +298,19 @@ class PlanCheck:
         """Video names of a movie folder that Kodi stacks into one entry,
         where a new path holds at least one of the names. Kodi stacks files
         only in the scan of a movie folder."""
-        raise NotImplementedError
+        return [
+            f'Kodi stacks {" and ".join(stack)} in {folder}'
+            for folder, names in self._video_names.items()
+                if MOVIE_FOLDER_PATH.fullmatch(folder)
+            for stack in stacks(names)
+                if set(stack) & self._new_names.get(folder, set())
+        ]  # fmt: skip
 
     @property
     def _new_names(self) -> dict[str, set[str]]:
         """The file names of the new video paths outside `_removed`, by
         folder."""
-        raise NotImplementedError
+        return _names_by_folder(self._library_paths)
 
     @property
     def _subtitle_problems(self) -> list[str]:
