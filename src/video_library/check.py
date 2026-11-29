@@ -58,6 +58,7 @@ class PlanCheck:
             *self._sample_problems,
             *self._kodi_problems,
             *self._prefix_problems,
+            *self._equal_stem_problems,
             *self._subtitle_problems,
             *self._folder_problems,
         ]
@@ -268,18 +269,27 @@ class PlanCheck:
         """Video stems that two or more videos of one folder take, where a
         new path holds at least one of the videos. Kodi pairs each subtitle
         and each artwork file of the stem with each of the videos."""
-        raise NotImplementedError
+        return [
+            f'stem {stem} names {count} videos in {folder}'
+            for folder, counts in self._stem_counts.items()
+            for stem, count in counts.items()
+                if count > 1
+                and stem in self._new_stems.get(folder, [])
+        ]  # fmt: skip
 
     @property
     def _stem_counts(self) -> dict[str, Counter[str]]:
         """The count of video names of each stem, by folder."""
-        raise NotImplementedError
+        return {
+            folder: Counter(name.rsplit('.', 1)[0] for name in sorted(names))
+            for folder, names in self._video_names.items()
+        }
 
     @property
     def _video_names(self) -> dict[str, set[str]]:
         """The file names of the new video paths outside `_removed` and of
         the kept video paths, by folder."""
-        raise NotImplementedError
+        return _names_by_folder([*self._library_paths, *self._kept_paths])
 
     @property
     def _subtitle_problems(self) -> list[str]:
@@ -437,4 +447,9 @@ def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:
 
 def _names_by_folder(paths: list[str]) -> dict[str, set[str]]:
     """Return the file names of the video `paths`, by folder."""
-    raise NotImplementedError
+    names: dict[str, set[str]] = {}
+    for path in paths:
+        if path.endswith(VIDEO_EXTENSIONS):
+            folder, _, name = path.rpartition('/')
+            names.setdefault(folder, set()).add(name)
+    return names
