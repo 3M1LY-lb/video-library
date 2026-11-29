@@ -714,6 +714,15 @@ class Library:
             raise ValueError(f'subtitle without a video: {path}')
         return found
 
+    def _kept_video(self, path: str) -> str:
+        """Return the only kept video that fits a subtitle rule, or ''."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_videos(self) -> dict[str, list[str]]:
+        """The kept videos, by the show or movie folder of each."""
+        raise NotImplementedError
+
     def _ruling(self, key: str) -> Ruling:
         """Return the ruling of one id, from the catalog or the tool."""
         if key in self._catalog.rulings:

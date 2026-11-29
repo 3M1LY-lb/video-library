@@ -152,6 +152,26 @@ ruling = 'folder-case'
 [[ruling]]
 id = 'folder-case'
 """
+STAGED = 'staging/Film.2001.1080p.WEB-DL.x264-GRP'
+STAGED_SUBTITLES = (
+    f'{STAGED}/Subs/6_Spanish.srt',
+    f'{STAGED}/film.2001.en.forced.srt',
+)
+KEPT_VIDEO_CATALOG = """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '/Subs/'
+movie = 'film.2001'
+region = 'latam'
+role = 'forced'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -769,3 +789,125 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 failures, ['old path missing: movies/film.2001/film.2001.mkv']
             )
+
+    def test_subtitle_for_a_kept_video(t) -> None:
+        # The second, third and fourth sub-tests run the next command on
+        # the drive of the plan of the first one.
+        with t.subTest('a subtitle joins the kept video that its rule names'):
+            folder = t.root.parent / 'kept-video'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            plan = out / 'plan.tsv'
+            folders = [
+                '', 'movies', 'movies/film.2001', 'staging', STAGED,
+                f'{STAGED}/Subs',
+            ]  # fmt: skip
+            files = [*MOVIE_FOLDER_FILES, *STAGED_SUBTITLES]
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            inputs['catalog'].write_text(KEPT_VIDEO_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertEqual(
+                rows,
+                [
+                    *(
+                        f'keep\t{path}\t{path}\t'
+                        for path in MOVIE_FOLDER_FILES
+                    ),
+                    (
+                        f'move\t{STAGED}/Subs/6_Spanish.srt\t'
+                        'movies/film.2001/film.2001.es.latam.forced.srt\t'
+                    ),
+                    (
+                        f'move\t{STAGED}/film.2001.en.forced.srt\t'
+                        'movies/film.2001/film.2001.en.forced.srt\t'
+                    ),
+                    f'rmdir\t{STAGED}/Subs\t\t',
+                    f'rmdir\t{STAGED}\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('the plan passes the preflight'):
+            root = folder / 'drive'
+            for path in files:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(b'k')
+                os.utime(root / path, ns=(0, 0))
+            before = drive_files(root)
+            journal = folder / 'journal.tsv'
+            run = drive_run(inputs['listing'], plan, root, journal)
+
+            failures = run.failures
+
+            t.assertEqual(failures, [])
+
+        with t.subTest('a real run moves the subtitles beside the kept video'):
+            applied = list(run.apply(real=True))
+            problems = run.verify_problems
+            kept = drive_files(root / 'movies/film.2001')
+
+            t.assertEqual(
+                applied,
+                [
+                    (
+                        f'move: {STAGED}/Subs/6_Spanish.srt -> '
+                        'movies/film.2001/film.2001.es.latam.forced.srt'
+                    ),
+                    (
+                        f'move: {STAGED}/film.2001.en.forced.srt -> '
+                        'movies/film.2001/film.2001.en.forced.srt'
+                    ),
+                    f'removed folder: {STAGED}/Subs',
+                    f'removed folder: {STAGED}',
+                    'removed folder: staging',
+                ],
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                kept,
+                dict.fromkeys(
+                    [
+                        'INFO.yaml',
+                        'film.2001-poster.jpg',
+                        'film.2001.en.forced.srt',
+                        'film.2001.en.srt',
+                        'film.2001.es.latam.forced.srt',
+                        'film.2001.mkv',
+                        'film.2001.nfo',
+                    ],
+                    (b'k', 0),
+                ),
+            )
+
+        with t.subTest('undo moves the subtitles back and leaves the folder'):
+            undone = list(run.undo(real=True))
+
+            after = drive_files(root)
+
+            t.assertEqual(
+                undone,
+                [
+                    'make folder: staging',
+                    f'make folder: {STAGED}',
+                    f'make folder: {STAGED}/Subs',
+                    (
+                        'move back: movies/film.2001/film.2001.en.forced.srt '
+                        f'-> {STAGED}/film.2001.en.forced.srt'
+                    ),
+                    (
+                        'move back: '
+                        'movies/film.2001/film.2001.es.latam.forced.srt '
+                        f'-> {STAGED}/Subs/6_Spanish.srt'
+                    ),
+                ],
+            )
+            t.assertEqual(after, before)
