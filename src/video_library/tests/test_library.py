@@ -522,6 +522,7 @@ class LibraryTests(TestCase):
             'F/Film.mkv': 'movies/film.2001/film.2001.mkv',
             'T/Show.S02E03.x265.mkv': 'shows/x/s02/x.s02e03.mkv',
         }
+        t.library._kept_paths = frozenset()
 
         ret = t.library._subtitles
 
@@ -567,6 +568,40 @@ class LibraryTests(TestCase):
                 ),
             },
         )
+
+        with t.subTest('numbers the new files of a group after a held name'):
+            t.library.__dict__.pop('_subtitles', None)
+            t.library._subtitle_videos = {
+                'F/Subs/2_English.srt': 'F/Film.mkv',
+                'F/Subs/3_English.srt': 'F/Film.mkv',
+            }
+            t.library._subtitle_placements = {
+                'F/Subs/2_English.srt': subtitle('en'),
+                'F/Subs/3_English.srt': subtitle('en'),
+            }
+            t.library._rules = dict.fromkeys(t.library._subtitle_videos)
+            t.library._video_targets = {
+                'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
+            }
+            t.library._kept_paths = frozenset(
+                {'movies/film.2001/film.2001.en.srt'}
+            )
+
+            ret = t.library._subtitles
+
+            t.assertEqual(
+                ret,
+                {
+                    'F/Subs/2_English.srt': (
+                        'movies/film.2001/film.2001.en.2.srt',
+                        'subtitles-film.2001',
+                    ),
+                    'F/Subs/3_English.srt': (
+                        'movies/film.2001/film.2001.en.3.srt',
+                        'subtitles-film.2001',
+                    ),
+                },
+            )
 
     def test__subtitle_groups(t) -> None:
         with t.subTest(
@@ -677,6 +712,95 @@ class LibraryTests(TestCase):
                 call('G/Subs/2_English.srt', sentinel.rule_g, 'Show.S01E01'),
             ],
         )
+
+    def test__held_number(t) -> None:
+        key = ('F/Film.mkv', 'en', '', '', 'srt')
+        t.library._video_targets = {
+            'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
+        }
+
+        with t.subTest('returns 0 when no kept file holds a group name'):
+            t.library._kept_paths = frozenset({
+                'movies/film.2001/film.2001.EN.srt',
+                'movies/film.2001/film.2001.commentary.srt',
+                'movies/film.2001/film.2001.en.sdh.srt',
+                'movies/other/film.2001.en.srt',
+            })  # fmt: skip
+
+            ret = t.library._held_number(key)
+
+            t.assertEqual(ret, 0)
+
+        with t.subTest('returns 1 for a held name without a number'):
+            t.library._kept_paths = frozenset(
+                {'movies/film.2001/film.2001.en.srt'}
+            )
+
+            ret = t.library._held_number(key)
+
+            t.assertEqual(ret, 1)
+
+        with t.subTest('returns the highest held number past a gap'):
+            t.library._kept_paths = frozenset({
+                'movies/film.2001/film.2001.en.srt',
+                'movies/film.2001/film.2001.en.3.srt',
+            })  # fmt: skip
+
+            ret = t.library._held_number(key)
+
+            t.assertEqual(ret, 3)
+
+        with t.subTest('returns a held number 99'):
+            t.library._kept_paths = frozenset(
+                {'movies/film.2001/film.2001.en.99.srt'}
+            )
+
+            ret = t.library._held_number(key)
+
+            t.assertEqual(ret, 99)
+
+        with t.subTest('returns 0 for a held number 100'):
+            t.library._kept_paths = frozenset(
+                {'movies/film.2001/film.2001.en.100.srt'}
+            )
+
+            ret = t.library._held_number(key)
+
+            t.assertEqual(ret, 0)
+
+    def test__subtitle_path(t) -> None:
+        t.library._video_targets = {
+            'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
+        }
+        for name, number, key, expected in (
+            ('gives number 1 no number tag', 1,
+             ('F/Film.mkv', 'es', 'latam', 'forced', 'srt'),
+             'movies/film.2001/film.2001.es.latam.forced.srt'),
+            ('puts a number past 1 after the region', 2,
+             ('F/Film.mkv', 'es', 'latam', 'forced', 'srt'),
+             'movies/film.2001/film.2001.es.latam.2.forced.srt'),
+            ('gives a tagless number 1 the video stem alone', 1,
+             ('F/Film.mkv', '', '', '', 'idx'),
+             'movies/film.2001/film.2001.idx'),
+            ('gives a tagless number past 1 the number alone', 2,
+             ('F/Film.mkv', '', '', '', 'idx'),
+             'movies/film.2001/film.2001.2.idx'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.library._subtitle_path(key, number)
+                t.assertEqual(ret, expected)
+
+    def test__kept_paths(t) -> None:
+        t.library._placements = {
+            'kept/kept.en.srt': placement('keep', extension='srt'),
+            'kept/kept.mkv': placement('keep'),
+            'New/new.en.srt': subtitle('en'),
+            'New/new.mkv': placement('movie'),
+        }
+
+        ret = t.library._kept_paths
+
+        t.assertEqual(ret, frozenset({'kept/kept.en.srt', 'kept/kept.mkv'}))
 
     def test__rulings_of(t) -> None:
         t.library._placements = {

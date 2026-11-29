@@ -26,6 +26,7 @@ from video_library.streams import StreamTable
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
 SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
+_SUBTITLE_NUMBERS = range(1, 100)
 ACTIONS = {
     'delete': 'delete',
     'remove': 'remove',
@@ -391,6 +392,20 @@ class Library:
             path: Placement(path, self._rules[path], PurePosixPath(video).stem)
             for path, video in self._subtitle_videos.items()
         }
+
+    def _held_number(self, key: _SubtitleKey) -> int:
+        """Return the highest number of a subtitle group that a kept file
+        holds, or 0."""
+        raise NotImplementedError
+
+    def _subtitle_path(self, key: _SubtitleKey, number: int) -> str:
+        """Return the new path of the subtitle with one number in a group."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_paths(self) -> frozenset[str]:
+        """The paths of the kept files."""
+        raise NotImplementedError
 
     @cached_property
     def _rulings_of(self) -> dict[str, str]:
