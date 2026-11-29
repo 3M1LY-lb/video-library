@@ -97,6 +97,8 @@ class InfoFileTests(TestCase):
             kept_crc32={},
             kept_verified_on='',
             kept_files=[],
+            # Default: collection='',
+            # Default: order='',
         )
 
     def test_text(t) -> None:
@@ -155,6 +157,25 @@ class InfoFileTests(TestCase):
                 '    group: GRP\n'
                 '  s02e01-s02e08:\n'
                 '    group: OLD\n',
+            )
+
+        with t.subTest('names the collection and the order tag of a film'):
+            t.info_file._show = 'show.one'
+            t.info_file._collection = 'saga'
+            t.info_file._order = '020.0'
+            t.info_file._entries = [('film.2001.mkv', {'audio': 'AAC 2.0'})]
+            t.info_file._kept_entries = {}
+
+            ret = t.info_file.text
+
+            t.assertEqual(
+                ret,
+                'show: show.one\n'
+                'collection: saga\n'
+                "order: '020.0'\n"
+                'files:\n'
+                '  film.2001.mkv:\n'
+                '    audio: AAC 2.0\n',
             )
 
     def test__entries(t) -> None:
