@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from functools import cached_property
 
-from video_library.catalog import RULING_ID
+from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     REMOVED,
@@ -47,6 +47,7 @@ class PlanCheck:
             *self._name_problems,
             *self._sample_problems,
             *self._kodi_problems,
+            *self._order_problems,
             *self._prefix_problems,
             *self._equal_stem_problems,
             *self._stack_problems,
@@ -242,12 +243,30 @@ class PlanCheck:
     def _order_problems(self) -> list[str]:
         """Order tags of a wrong form, and order tags that two films of one
         collection take."""
-        raise NotImplementedError
+        problems = [
+            f'order tag of a wrong form: {folder}'
+            for folder, tag in self._order_tags.items()
+                if not ORDER.fullmatch(tag)
+        ]  # fmt: skip
+        counts = Counter(
+            (folder.partition('/')[0], tag)
+            for folder, tag in self._order_tags.items()
+                if ORDER.fullmatch(tag)
+        )  # fmt: skip
+        problems.extend(
+            f'order tag {tag} names {count} films in {collection}'
+            for (collection, tag), count in counts.items()
+                if count > 1
+        )  # fmt: skip
+        return problems
 
     @property
     def _order_tags(self) -> dict[str, str]:
         """The order tag of each film folder of a collection, by folder."""
-        raise NotImplementedError
+        return {
+            folder: _order_tag(folder, self._video_stems.get(folder, []))
+            for folder in self._collection_folders
+        }
 
     @property
     def _collection_folders(self) -> list[str]:
@@ -255,7 +274,14 @@ class PlanCheck:
         INFO.yaml paths one level below a root folder other than `shows`
         and `movies`. The plan writes an INFO.yaml only in a library
         folder."""
-        raise NotImplementedError
+        return [
+            row.new.removesuffix('/INFO.yaml')
+            for row in self._library_rows
+                if row.action == 'create'
+                and row.new.endswith('/INFO.yaml')
+                and row.new.count('/') == 2
+                and row.new.partition('/')[0] not in LIBRARY_ROOTS
+        ]  # fmt: skip
 
     @property
     def _prefix_problems(self) -> list[str]:
@@ -493,7 +519,12 @@ def _order_tag(folder: str, stems: list[str]) -> str:
     """Return the order tag of the film folder of a collection: the part of
     the folder name before the movie of one of its video `stems`, or ''.
     The movie is a whole stem, or a stem without its label."""
-    raise NotImplementedError
+    name = folder.rpartition('/')[2]
+    for stem in stems:
+        for movie in (stem, stem.rpartition('.')[0]):
+            if movie and name.endswith(f'.{movie}'):
+                return name.removesuffix(f'.{movie}')
+    return ''
 
 
 def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:
