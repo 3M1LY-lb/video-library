@@ -28,6 +28,10 @@ class PlacementTests(TestCase):
         for path, fields, expected in (
             ('Junk/a.mkv', {'action': 'delete'}, 'delete'),
             ('Junk/a.mkv', {'action': 'remove'}, 'remove'),
+            ('Keep/k.mkv', {'action': 'keep'}, 'keep'),
+            ('Keep/k.en.srt', {'action': 'keep'}, 'keep'),
+            ('Keep/k-poster.jpg', {'action': 'keep', 'movie': 'k'}, 'keep'),
+            ('Keep/INFO.yaml', {'action': 'keep'}, 'keep'),
             ('Show/notes.txt', {'show': 'x', 'readme': True}, 'readme'),
             ('.0a1b.parts', None, 'remove'),
             ('Film/release.nfo', None, 'remove'),

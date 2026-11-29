@@ -140,6 +140,17 @@ class LibraryTests(TestCase):
                 ],
             )
 
+        with t.subTest('gives a kept file its keep row'):
+            t.library._placements = {'movies/m/m.mkv': placement('keep')}
+            t.library._targets = {'movies/m/m.mkv': 'movies/m/m.mkv'}
+            t.library._replaced = frozenset()
+
+            ret = t.library._file_rows
+
+            t.assertEqual(
+                ret, [Row('keep', 'movies/m/m.mkv', 'movies/m/m.mkv', '')]
+            )
+
     def test__row_order(t) -> None:
         t.library._replaced = frozenset({'b.mkv', 'c.mkv'})
         t.library._targets = {
@@ -173,10 +184,12 @@ class LibraryTests(TestCase):
         t.library._placements = {
             'New/a.mkv': placement('episode'),
             'shows/x/a.mkv': placement('remove'),
+            'movies/m/m.mkv': placement('keep'),
         }
         t.library._targets = {
             'New/a.mkv': 'shows/x/a.mkv',
             'shows/x/a.mkv': '_removed/shows/x/a.mkv',
+            'movies/m/m.mkv': 'movies/m/m.mkv',
         }
 
         ret = t.library._replaced
@@ -408,6 +421,8 @@ class LibraryTests(TestCase):
                 ('r.txt', placement('readme'), rule(show='x', readme=True),
                  '_removed/r.txt'),
                 ('d.mkv', placement('delete'), rule(action='delete'), ''),
+                ('k/k.srt', placement('keep', extension='srt'),
+                 rule(action='keep'), 'k/k.srt'),
                 ('s.srt', placement('subtitle'), None, 'movies/m/m.en.srt'),
             )  # fmt: skip
             t.library._placements = {case[0]: case[1] for case in cases}
@@ -671,6 +686,7 @@ class LibraryTests(TestCase):
             'b.srt': placement('subtitle'),
             'c.srt': placement('subtitle'),
             'd.mkv': placement('movie'),
+            'k.mkv': placement('keep'),
         }
         t.library._rules = {
             'a.mkv': rule(show='x', ruling='case'),
@@ -679,6 +695,7 @@ class LibraryTests(TestCase):
             'b.srt': rule(movie='m'),
             'c.srt': rule(movie='m'),
             'd.mkv': rule(movie='n'),
+            'k.mkv': rule(action='keep', ruling='case'),
         }
         t.library._subtitles = {
             'a.srt': ('x', 'subtitles-x'),

@@ -130,6 +130,26 @@ UNKNOWN_ACTION_CATALOG = f"""
 match = '^New/'
 action = 'kepe'
 {CATALOG}"""
+MOVIE_FOLDER_FILES = (
+    'movies/film.2001/INFO.yaml',
+    'movies/film.2001/film.2001-poster.jpg',
+    'movies/film.2001/film.2001.en.srt',
+    'movies/film.2001/film.2001.mkv',
+    'movies/film.2001/film.2001.nfo',
+)
+KEEP_CATALOG = f"""
+[[rule]]
+match = '^movies/film\\.2001/film\\.2001\\.nfo$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/'
+action = 'keep'
+ruling = 'folder-case'
+{CATALOG}
+[[ruling]]
+id = 'folder-case'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -187,6 +207,7 @@ class WritePlanTests(TestCase):
         # The twelfth sub-test writes its own inputs.
         # The thirteenth sub-test writes its own inputs.
         # The fourteenth sub-test writes its own inputs.
+        # The fifteenth sub-test writes its own inputs.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -559,3 +580,51 @@ class WritePlanTests(TestCase):
                 write_plan(**inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(str(caught.exception), "unknown action: 'kepe'")
+
+        with t.subTest('a kept library folder stays where it is'):
+            folder = t.root.parent / 'keep'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(KEEP_CATALOG)
+            with inputs['listing'].open('a') as listing:
+                listing.write(
+                    'd\t0\tmovies\nd\t0\tmovies/film.2001\n'
+                    + ''.join(f'f\t1\t{path}\n' for path in MOVIE_FOLDER_FILES)
+                )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'remove\tshows/x/x.s01e01.mkv\t'
+                        '_removed/shows/x/x.s01e01.mkv\t'
+                    ),
+                    f'move\t{NEW}\tshows/x/x.s01e01.mkv\t',
+                    (
+                        'keep\tmovies/film.2001/INFO.yaml\t'
+                        'movies/film.2001/INFO.yaml\t'
+                    ),
+                    (
+                        'keep\tmovies/film.2001/film.2001-poster.jpg\t'
+                        'movies/film.2001/film.2001-poster.jpg\t'
+                    ),
+                    (
+                        'keep\tmovies/film.2001/film.2001.en.srt\t'
+                        'movies/film.2001/film.2001.en.srt\t'
+                    ),
+                    (
+                        'keep\tmovies/film.2001/film.2001.mkv\t'
+                        'movies/film.2001/film.2001.mkv\t'
+                    ),
+                    (
+                        'remove\tmovies/film.2001/film.2001.nfo\t'
+                        '_removed/movies/film.2001/film.2001.nfo\t'
+                    ),
+                    'remove\tshows/x/INFO.yaml\t_removed/shows/x/INFO.yaml\t',
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tNew\t\t',
+                ],
+            )
