@@ -177,8 +177,13 @@ class Placement:
 
     @property
     def region(self) -> str:
-        """The region of a subtitle, or an empty text."""
-        return self._rule.region if self._rule else ''
+        """The region of a subtitle, or an empty text.
+
+        A rule region that is not empty replaces the region tag.
+        """
+        if self._rule and self._rule.region:
+            return self._rule.region
+        return self._tags.get('region', '')
 
     @property
     def track(self) -> int:
