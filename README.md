@@ -42,6 +42,9 @@ with case ignored. A file that another row replaces moves out to
 rows.
 `check` refuses an old or new path that is absolute, has a `.`, `..` or
 empty part, or holds a control character.
+`check` refuses a subtitle name that is not, in order, the stem of a
+video in its new folder, the subtitle tags (see Inputs), and the
+extension.
 
 ## Apply an approved plan
 
@@ -175,6 +178,25 @@ changes no mode and no owner.
   `INFO.yaml` entry covers both episodes. A rule can set `episode_count`,
   the number of episodes of the file, in place of the number that the
   name states.
+- A subtitle takes the name
+  `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
+  `film.2001.es.latam.2.forced.srt`. The language code comes from the old
+  name, or else from the rule key `language`. A subtitle without either
+  takes `und` and opens the case `subtitle-language`. `check` accepts
+  only a language code of 2 or 3 lowercase letters that is not a role
+  word. A rule can set `region` to `spain`, `latam`, `portugal`,
+  `brazil`, `simplified` or `traditional`, and `role` to `forced` or
+  `sdh`. An old name that holds only a language name and the SDH mark,
+  such as `English SDH.srt`, gives the role `sdh` without a rule role,
+  and a rule role of `''` drops it. A rule with `tagless = true` takes no
+  role and no region, and it gives the name
+  `<video stem>[.<n>].<ext>`.
+- The subtitles of one video with the same language, region, role and
+  extension sort by the number that leads the old name, such as
+  `9_English.srt`, and then by old path. An old name without that number
+  sorts first. The first subtitle keeps the name without a number, and
+  the next ones take `.2`, `.3` and so on. Such a group of two or more
+  opens the case `subtitles-<folder>`, unless its language is `und`.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
   stand, for the files that the batch does not replace. The new file also
