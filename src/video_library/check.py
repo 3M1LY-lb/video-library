@@ -308,11 +308,15 @@ def _episode_problems(path: str) -> list[str]:
     """Return the problems of one episode path."""
     show = path.split('/')[1]
     stem = path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
-    planned = re.match(rf'{re.escape(show)}\.s(\d+)e(\d+)(?:\.|$)', stem)
+    planned = re.match(rf'{re.escape(show)}\.s(\d+)((?:e\d+)+)(?:\.|$)', stem)
     if not planned:
         return [f'not an episode name: {path}']
     _, found = episodes(f'/videos/{path}')
-    wanted = [(int(planned.group(1)), int(planned.group(2)), 0)]
+    season = int(planned.group(1))
+    wanted = [
+        (season, int(episode), 0)
+        for episode in re.findall(r'\d+', planned.group(2))
+    ]
     if found == wanted:
         return []
     read = ', '.join(_episode_code(*episode) for episode in found) or 'none'
