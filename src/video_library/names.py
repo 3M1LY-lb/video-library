@@ -7,6 +7,7 @@ JOINERS = re.compile(r'[\s._&+/]+')
 DROPPED = re.compile(r'[^a-z0-9 -]')
 LOOSE_HYPHEN = re.compile(r'(?<![a-z0-9])-|-(?![a-z0-9])')
 NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
+NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 
 
 def slug(text: str) -> str:

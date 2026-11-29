@@ -14,10 +14,10 @@ from video_library.library import (
     removed_files,
 )
 from video_library.listing import Listing, path_problem
+from video_library.names import NAME
 from video_library.placement import SUBTITLES, TOOL_TAGS, VIDEOS
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
-NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
