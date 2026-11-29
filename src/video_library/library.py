@@ -335,7 +335,7 @@ class Library:
             video, language, *_ = key
             target = self._video_targets[video]
             held = self._held_number(key)
-            ruling = _subtitle_ruling(target, language, paths)
+            ruling = _subtitle_ruling(target, language, held + len(paths))
             for number, path in enumerate(paths, held + 1):
                 subtitles[path] = (self._subtitle_path(key, number), ruling)
         return subtitles
@@ -855,11 +855,12 @@ def _rule_folder(rule: Rule) -> str:
     return rule.other
 
 
-def _subtitle_ruling(target: str, language: str, paths: list[str]) -> str:
-    """Return the automatic case of a subtitle, or ''."""
+def _subtitle_ruling(target: str, language: str, last: int) -> str:
+    """Return the automatic case of a subtitle group whose last file takes
+    the number `last`, or ''."""
     if language == 'und':
         return 'subtitle-language'
-    if len(paths) > 1:
+    if last > 1:
         folder = _library_folder(target) or target.rpartition('/')[0]
         return f'subtitles-{folder.rsplit("/", 1)[-1]}'
     return ''
