@@ -541,6 +541,8 @@ class Library:
         folder is its old file name."""
         carried = {}
         for path, name in self._renamed.items():
+            if path in self._namesakes:
+                continue
             kept = self._kept_entries.get(_library_folder(path), {})
             if path.rpartition('/')[2] in kept:
                 carried[path] = name
@@ -564,7 +566,16 @@ class Library:
     def _namesakes(self) -> frozenset[str]:
         """The old paths of the renamed videos that share their old file
         name with another renamed video of their library folder."""
-        raise NotImplementedError
+        groups: dict[tuple[str, str], list[str]] = {}
+        for path in self._renamed:
+            key = (_library_folder(path), path.rpartition('/')[2])
+            groups.setdefault(key, []).append(path)
+        return frozenset(
+            path
+            for paths in groups.values()
+                if len(paths) > 1
+            for path in paths
+        )  # fmt: skip
 
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
@@ -639,6 +650,8 @@ class Library:
         file name, by the folder of the old INFO.yaml that holds the value."""
         moved: dict[str, dict[str, str]] = {}
         for path, name in self._renamed.items():
+            if path in self._namesakes:
+                continue
             folder, old = _library_folder(path), path.rpartition('/')[2]
             info = self._kept_infos.get(folder)
             values = info.crc32 if info else {}
