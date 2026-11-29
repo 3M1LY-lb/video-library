@@ -49,6 +49,22 @@ empty part, or holds a control character.
 video in its new folder, the subtitle tags (see Inputs), and the
 extension.
 
+`check` refuses a video stem that starts another video stem of its
+folder, such as `film.2001` beside `film.2001.ja`, with
+`stem film.2001 is a prefix of film.2001.ja in movies/film.2001`. It
+refuses two videos of one folder with one stem, such as `film.2001.mkv`
+and `film.2001.mp4`, with
+`stem film.2001 names 2 videos in movies/film.2001`, because Kodi pairs
+each subtitle and each artwork file of the stem with each of the videos.
+In a movie folder, such as `movies/film.2001/`, it also refuses video
+names that Kodi stacks into one entry, such as `film.2001.ca.mkv` and
+`film.2001.da.mkv`, with
+`Kodi stacks film.2001.ca.mkv and film.2001.da.mkv in movies/film.2001`.
+The stack test replays the stack walk of Kodi 21.3. It tests a movie
+folder only, because Kodi stacks files only when it scans a movie folder.
+Each of the three tests refuses a set of videos only when a new path
+holds at least one of them.
+
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
 test a kept path against the name rules, the names that Kodi reads or the
@@ -56,10 +72,10 @@ subtitle names, because the plan leaves that file as it is. A kept path
 stays taken, so `check` refuses a row that puts another file there, with
 case ignored. `check` also refuses an `rmdir` row for a folder that holds
 a kept file. A kept video counts as a video of its folder for the
-subtitle names, and for the test that refuses a video stem that starts
-another video stem of its folder. `check` does not test two kept stems
-against each other, or two kept paths against each other for case,
-because a library folder can already hold such files.
+subtitle names and for the three tests of video stems and stacks. `check`
+does not test two kept videos against each other, or two kept paths
+against each other for case, because a library folder can already hold
+such files.
 
 ## Apply an approved plan
 
@@ -193,6 +209,16 @@ changes no mode and no owner.
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
   file where it is. `plan` stops at another word, such as
   `unknown action: 'copy'`.
+- The key `label` names one copy of a film: an audio language code such
+  as `ja`, an edition word such as `extended`, or a resolution tag such as
+  `1080p`. A label holds lower-case ASCII letters and digits only, and
+  `plan` stops at another text, such as `bad label: 'EN'`. A movie whose
+  rule holds a label takes the path `movies/<movie>/<movie>.<label>.<ext>`,
+  and its artwork takes the name `<movie>.<label>-<kind>.<ext>`, such as
+  `film.2001.ja-poster.jpg`. A file under `.actors/` takes the path
+  `movies/<movie>/.actors/<name>`, with no label. Without a label, a movie
+  takes `movies/<movie>/<movie>.<ext>`, and its artwork takes
+  `<movie>-<kind>.<ext>`. See "Two copies of a film".
 - A listing can hold a library folder. A keep rule, such as
   `match = '^movies/'` with `action = 'keep'`, leaves each file of that
   folder in place, so that a late subtitle joins the video that the
@@ -204,6 +230,8 @@ changes no mode and no owner.
   `kept_entries` (see below) for its `INFO.yaml`, before its keep rule.
   With the keep rule alone, the plan creates a new `INFO.yaml` at the
   kept path, and `check` refuses the plan with `new path used 2 times`.
+  A second copy of a film in its folder takes a rule with a label in place
+  of the keep rule (see "Two copies of a film").
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a
@@ -220,8 +248,10 @@ changes no mode and no owner.
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
   rule of the subtitle sets `movie`, the video is the only kept video of
-  `movies/<movie>/`. When the rule sets `show`, the video is the only kept
-  video of `shows/<show>/` outside `extras/` with the season and the
+  `movies/<movie>/`. When the rule also sets `label`, the video is the
+  only kept video of that folder with the stem `<movie>.<label>`. When the
+  rule sets `show`, the video is the only kept video of `shows/<show>/`
+  outside `extras/` with the season and the
   episode of the subtitle. The season and the episode come from the name
   of the subtitle file or from its rule, and not from the name of a
   folder. With none, or with more than one, `plan` stops with
@@ -230,14 +260,18 @@ changes no mode and no owner.
   `movie = 'film.2001'`, the subtitle
   `staging/Film.2001.1080p.WEB-DL.x264-GRP/Subs/6_Spanish.srt` becomes
   `movies/film.2001/film.2001.es.srt` beside the kept
-  `movies/film.2001/film.2001.mkv`.
+  `movies/film.2001/film.2001.mkv`. With `label = 'ja'` in the rule of
+  `staging/`, the subtitle becomes `movies/film.2001/film.2001.ja.es.srt`
+  beside the kept `movies/film.2001/film.2001.ja.mkv`.
 - A subtitle takes the name
   `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
   `film.2001.es.latam.2.forced.srt`. The language code comes from the old
   name, or else from the rule key `language`. A subtitle without either
-  takes `und` and opens the case `subtitle-language`. `check` accepts
-  only a language code of 2 or 3 lowercase letters that is not a role
-  word, and only a number from 2 to 99. A rule can set `region` to
+  takes `und` and opens the case `subtitle-language`. A subtitle that
+  follows its video (see below) keeps the tags of its old name and takes
+  no `und`. `check` accepts only a language code of 2 or 3 lowercase
+  letters that is not a role word, and only a number from 2 to 99. A rule
+  can set `region` to
   `spain`, `latam`, `portugal`, `brazil`, `simplified` or `traditional`,
   and `role` to `forced` or `sdh`. An old name that holds only a language
   name and the SDH mark, such as `English SDH.srt`, gives the role `sdh`.
@@ -251,53 +285,151 @@ changes no mode and no owner.
   region, number and role. The second form is a code of 2 or 3 letters
   that is not a role word, then the same tags with a region or a role
   among them. The third form is a number alone. A number tag is 2 to 99.
-  The new name keeps the language, the region and the role of the tags,
-  and the number tag sets the place of the subtitle among the new
-  subtitles of its group. The tool reads the region, number and role tags
-  only after the video stem, and not from the end of a whole name,
-  because a film title can end in words that look like tags.
+  The new name keeps the language, the region and the role of the tags.
+  The number tag sets the place of the subtitle among the new subtitles
+  of its group, and a follower keeps its number tag. The tool reads the
+  region, number and role tags only after the video stem, and not from
+  the end of a whole name, because a film title can end in words that
+  look like tags.
 - A language tag replaces the last word of the old name and the rule
   language. A rule region replaces the region tag. A rule role, also
   `''`, replaces the role tag and the SDH mark.
-- The new subtitles of one video with the same language, region, role and
-  extension form a group. They sort by the number that leads the old name,
-  such as `9_English.srt`, then by the number tag, then by old path. An
-  old name without a leading number sorts first. The first subtitle takes
-  the name without a number, and the next ones take `.2`, `.3` and so on.
-- A kept file beside the new path of the video can hold a name of the
-  group. A kept name counts when the tool would write that name itself,
-  and only then: `film.2001.en.2.srt` counts, `film.2001.English.srt` does
-  not. A kept name without a number is number 1. The first new subtitle
-  then takes the number one past the highest kept number from 1 to 99. A
-  gap stays, and no kept file changes its name: beside the kept
-  `film.2001.en.srt` and `film.2001.en.3.srt`, a new English subtitle
-  takes `film.2001.en.4.srt`.
-- A group that holds two or more files, with its kept names counted, opens
-  the case `subtitles-<folder>`, unless its language is `und`. One new
-  subtitle beside a kept name of its group thus opens the case.
+- A subtitle of a library folder follows its video when three conditions
+  hold. Its video is a listed video of the same folder. Its old name is
+  the old stem of that video, in the same case, then tags that the tool
+  writes, then the extension. Its rule sets none of `language`, `region`,
+  `role` and `tagless`. The tags that the tool writes are a code of 2 or 3
+  lowercase letters that is not a role word, then an optional region,
+  number and role; or a number alone; or no tag. A follower takes the new
+  stem of its video and keeps its own tags. It is in no group, opens no
+  case, and takes no new number.
+  With the rule `match = '^movies/film\.2001/'`, `movie = 'film.2001'`
+  and `label = 'en'`, the video `film.2001.mp4` becomes
+  `film.2001.en.mp4`, and its follower `film.2001.de.forced.srt` becomes
+  `film.2001.en.de.forced.srt`.
+- The new subtitles of one video that do not follow it, with the same
+  language, region, role and extension, form a group. They sort by the
+  number that leads the old name, such as `9_English.srt`, then by the
+  number tag, then by old path. An old name without a leading number
+  sorts first. The first subtitle takes the name without a number, and the
+  next ones take `.2`, `.3` and so on.
+- The held names of a group are the names of the kept files beside the
+  new path of the video and the new names of the followers. A held name
+  counts when the tool would write that name itself, and only then:
+  `film.2001.en.2.srt` counts, `film.2001.English.srt` does not. A held
+  name without a number is number 1. The first new subtitle then takes
+  the number one past the highest held number from 1 to 99. A gap stays,
+  and no held name changes: beside the kept `film.2001.en.srt` and
+  `film.2001.en.3.srt`, a new English subtitle takes `film.2001.en.4.srt`.
+  When `film.2001.mp4` becomes `film.2001.en.mp4`, its follower
+  `film.2001.en.srt` becomes `film.2001.en.en.srt`, and
+  `film.2001.English.srt`, which does not follow, takes
+  `film.2001.en.en.2.srt`.
+- A group that holds two or more files, with its held names counted,
+  opens the case `subtitles-<folder>`, unless its language is `und`. One
+  new subtitle beside a held name of its group thus opens the case.
 - The count has two limits. A kept name that differs from a new name only
   in case, such as `film.2001.EN.srt` beside a new `film.2001.en.srt`,
   makes `check` refuse the plan with `new paths differ only in case`. A
-  group with the kept number 99 gives its next new subtitle the number
+  group with the held number 99 gives its next new subtitle the number
   100, and `check` refuses that name.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
-  stand, for the files that the batch does not replace. The new file also
-  keeps the CRC32 values of the old file for the kept files and for the
-  files that the listing does not hold, and it writes `crc32_verified`
+  stand, for the files that the batch does not replace. The kept entry of
+  a video that the plan renames in its library folder moves to the new
+  name (see below). The new file also keeps the CRC32 values of the old file
+  for the kept files, for the files that the listing does not hold, and
+  for the renamed videos under their new names. It writes `crc32_verified`
   only when every value that it lists passed the test on one date. A new
-  range key covers no file of
-  an entry in `kept_entries`. `plan` reads the old file from the text
-  copies, at its old path. A folder entry in `kept_entries` stands for
-  each new file in that folder that has the attributes of the entry. Each
-  other new file there gets its own key, and the tool writes no second
-  folder key.
+  range key covers no file of an entry in `kept_entries`. `plan` reads the
+  old file from the text copies, at its old path. A folder entry in
+  `kept_entries` stands for each new file in that folder that has the
+  attributes of the entry. Each other new file there gets its own key, and
+  the tool writes no second folder key.
   `plan` stops when the old file has no entry of such a key, when its
   folder gets no new `INFO.yaml`, when an entry in `kept_entries` covers a
   file that the batch places, or when the old file holds a line that the
   tool does not write. For such a line, the message names the old file and
   the line number. A line that holds a control character is such a line,
   because the tool writes each control character in its escape form.
+- When the plan renames a listed video inside its library folder, and the
+  old file holds an entry of `kept_entries` under the old file name of
+  that video, the new file holds that entry under the new file name, with
+  its lines as they stand. The plan computes no second entry for that
+  video, and the stop for an entry that covers a placed file does not
+  apply to it. The move has two limits. A new file that takes the old name
+  still stops the plan, such as with
+  `kept entries cover new files: film.2001.mp4`. When two renamed videos
+  of one library folder have one old file name, in two subfolders, no
+  entry and no value moves.
+
+## Two copies of a film
+
+A movie folder can hold two copies of one film. Each copy needs a label
+(see Inputs), because `check` refuses a video stem that starts another
+video stem of its folder (see Commands): the plain `film.2001` beside
+`film.2001.ja` fails.
+
+To add a second copy to a library folder, the listing holds the library
+folder and the staged copy. The catalog holds three rules, in this order:
+a `remove` rule with `kept_entries` for the `INFO.yaml` of the library
+folder, a rule for the library folder with `movie` and the label of the
+first copy, and a rule for the staged copy with `movie` and its own
+label:
+
+```toml
+[[rule]]
+match = '^movies/film\.2001/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['film.2001.mp4']
+
+[[rule]]
+match = '^movies/film\.2001/'
+movie = 'film.2001'
+label = 'en'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+label = 'ja'
+```
+
+With the staged copy in `staging/Film.2001.1080p.WEB-DL.x264-GRP/`, shown
+as `<staged>/`, this catalog gives these new names in `movies/film.2001/`:
+
+```text
+old path                                      new name
+movies/film.2001/film.2001.mp4                film.2001.en.mp4
+movies/film.2001/film.2001-poster.jpg         film.2001.en-poster.jpg
+movies/film.2001/film.2001.en.srt             film.2001.en.en.srt
+movies/film.2001/film.2001.de.forced.srt      film.2001.en.de.forced.srt
+<staged>/Film.2001.1080p.WEB-DL.x264-GRP.mkv  film.2001.ja.mkv
+<staged>/Subs/2_English.srt                   film.2001.ja.en.srt
+```
+
+The two subtitles of the first copy follow their video (see Inputs). The
+new `INFO.yaml` holds the old entry of `film.2001.mp4` under
+`film.2001.en.mp4`, with its CRC32 value, and a new entry for
+`film.2001.ja.mkv`. When the library folder holds a `.actors/` folder, a
+keep rule for it, such as `match = '^movies/film\.2001/\.actors/'` with
+`action = 'keep'`, stands before the rule of the library folder. Without
+it, each file there gets a `move` row onto its own path, and `check`
+refuses the row with `old and new paths differ only in case`.
+
+The labels have these limits:
+
+- The second copy has artwork only when its release brings it. The plan
+  gives the artwork of the first copy the label of that copy, and it
+  copies no file.
+- The two copies share one `.actors/` folder.
+- `check` compares video stems with case. A kept `Film.2001.mp4` beside a
+  new `film.2001.mkv` passes its tests.
+- The kept entry and the CRC32 value follow a renamed video also when a
+  kept file of the library folder, such as `extras/film.2001.mp4`, has the
+  same file name. That kept file then has no entry.
+- The catalog accepts a label that `check` then refuses: a year, such as
+  `1999`, which Kodi reads as the year of the film, or `cd1` beside
+  `cd2`, which Kodi stacks.
 
 ## Plan files
 
