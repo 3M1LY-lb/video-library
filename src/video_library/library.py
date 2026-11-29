@@ -427,12 +427,12 @@ class Library:
         }
 
     def _held_number(self, key: _SubtitleKey) -> int:
-        """Return the highest number of a subtitle group that a kept file
-        holds, or 0."""
+        """Return the highest number of a subtitle group that a held path
+        takes, or 0."""
         held = [
             number
             for number in _SUBTITLE_NUMBERS
-                if self._subtitle_path(key, number) in self._kept_paths
+                if self._subtitle_path(key, number) in self._held_paths
         ]  # fmt: skip
         return max(held, default=0)
 
@@ -447,7 +447,7 @@ class Library:
     def _held_paths(self) -> frozenset[str]:
         """The kept paths and the new paths of the subtitles that follow
         their video."""
-        raise NotImplementedError
+        return self._kept_paths.union(self._follower_targets.values())
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:
