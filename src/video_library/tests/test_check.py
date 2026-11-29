@@ -492,6 +492,16 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        with t.subTest('accepts sample in a kept path'):
+            t.plan_check._rows = [
+                Row('keep', 'movies/x.2001/sample.jpg',
+                    'movies/x.2001/sample.jpg', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._sample_problems
+
+            t.assertEqual(ret, [])
+
     def test__new_stems(t) -> None:
         t.plan_check._rows = [
             Row('move', 'first.mkv', 'folder/first.mkv', ''),
