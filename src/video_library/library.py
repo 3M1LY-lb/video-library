@@ -46,13 +46,15 @@ AUTO_RULINGS = {
         id='subtitles',
         case=(
             'These videos have more than one subtitle file with the same '
-            'language, region and role. Kodi lists each file, so each needs '
-            'its own name.'
+            'language, region and role. Files that the library folder '
+            'already holds with the same tags count too. Kodi lists each '
+            'file, so each needs its own name.'
         ),
         options=(
             (
-                'a: keep all files. The first keeps the plain tags, and the '
-                'next ones add .2 and .3 after the language and region tags.'
+                'a: keep all files. Each new file takes the next number of '
+                'its group, after the language and region tags. Number 1 is '
+                'the name without a number.'
             ),
             'b: keep the first file only, and move the others to _removed.',
             (
