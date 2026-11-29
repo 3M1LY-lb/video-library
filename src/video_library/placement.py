@@ -186,6 +186,11 @@ class Placement:
         return self._tags.get('region', '')
 
     @property
+    def number(self) -> int:
+        """The number tag of a subtitle after its video stem, or 0."""
+        raise NotImplementedError
+
+    @property
     def track(self) -> int:
         """The number that leads a name such as `9_English.srt`, or 0."""
         return int(self._track_prefix.group(1)) if self._track_prefix else 0

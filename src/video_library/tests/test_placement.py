@@ -267,6 +267,19 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_number(t) -> None:
+        for path, expected in (
+            ('Film/Film.2001.en.12.srt', 12),
+            ('Film/Film.2001.en.srt', 0),
+        ):
+            with t.subTest(path, video_stem='Film.2001'):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
+
+                ret = t.placement.number
+
+                t.assertEqual(ret, expected)
+
     def test_track(t) -> None:
         for path, expected in (
             ('Film/Subs/9_English.srt', 9),
