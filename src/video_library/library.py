@@ -183,11 +183,13 @@ class Library:
 
     @cached_property
     def overrides(self) -> list[tuple[str, str]]:
-        """The suspect files of the damage record that pass the CRC32."""
+        """The suspect files of the damage record that pass the CRC32. The
+        list leaves out the kept files."""
         return [
             (path, self._targets[path])
             for path in sorted(self._damage.reasons)
                 if self._overruled(path)
+                and path not in self._kept_paths
         ]  # fmt: skip
 
     @property
