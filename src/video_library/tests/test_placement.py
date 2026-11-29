@@ -224,6 +224,22 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        for path, fields, expected in (
+            ('Film/Film.2001.en.forced.srt', None, 'forced'),
+            ('Film/Film.2001.EN.SDH.srt', {}, 'sdh'),
+            ('Film/Plain/Film.2001.en.forced.srt', {'role': ''}, ''),
+        ):
+            with t.subTest(path, video_stem='Film.2001'):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
+                t.placement._rule = (
+                    None if fields is None else rule(show='x', **fields)
+                )
+
+                ret = t.placement.role
+
+                t.assertEqual(ret, expected)
+
     def test_region(t) -> None:
         with t.subTest('returns the region that the rule gives'):
             t.placement._rule = rule(show='x', region='latam')
