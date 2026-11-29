@@ -124,6 +124,15 @@ class Placement:
         return bool(self._language_name and self._language_name.group(2))
 
     @property
+    def role(self) -> str:
+        """The role of a subtitle: `forced`, `sdh`, or an empty text.
+
+        A rule role, also an empty one, replaces the SDH mark of the old
+        name.
+        """
+        raise NotImplementedError
+
+    @property
     def facts(self) -> dict[str, object]:
         """The source, edition, group and stream claims of the names.
 

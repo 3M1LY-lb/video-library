@@ -187,6 +187,24 @@ class PlacementTests(TestCase):
                 ret = t.placement.sdh
                 t.assertIs(ret, expected)
 
+    def test_role(t) -> None:
+        for path, fields, expected in (
+            ('Film/English.srt', {}, ''),
+            ('Film/English-SDH.srt', {}, 'sdh'),
+            ('Film/Subtitles/Eng SDH.srt', None, 'sdh'),
+            ('Film/Forced/English.srt', {'role': 'forced'}, 'forced'),
+            ('Film/Plain/English-SDH.srt', {'role': ''}, ''),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = (
+                    None if fields is None else rule(show='x', **fields)
+                )
+
+                ret = t.placement.role
+
+                t.assertEqual(ret, expected)
+
     def test_facts(t) -> None:
         for path, fields, expected in (
             (
