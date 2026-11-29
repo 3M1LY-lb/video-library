@@ -244,15 +244,15 @@ class PlanCheck:
 
     @property
     def _new_stems(self) -> dict[str, list[str]]:
-        """The stems of the new video paths outside `_removed`, by folder."""
-        return _stems_by_folder(self._library_paths)
+        """The stems of the settled video paths, by folder."""
+        return _stems_by_folder(self._settled_paths)
 
     @property
     def _settled_paths(self) -> list[str]:
         """The new paths of the rows that move or create a file outside
-        `_removed` and hold no open ruling. `apply` holds back a row with
-        an open ruling, so its new path is provisional."""
-        raise NotImplementedError
+        `_removed` and do not hold an open ruling. `apply` holds back a row
+        with an open ruling, so its new path is provisional."""
+        return [row.new for row in self._library_rows if not row.ruling]
 
     @cached_property
     def _video_stems(self) -> dict[str, list[str]]:
@@ -302,9 +302,8 @@ class PlanCheck:
 
     @property
     def _new_names(self) -> dict[str, set[str]]:
-        """The file names of the new video paths outside `_removed`, by
-        folder."""
-        return _names_by_folder(self._library_paths)
+        """The file names of the settled video paths, by folder."""
+        return _names_by_folder(self._settled_paths)
 
     @property
     def _subtitle_problems(self) -> list[str]:
@@ -366,8 +365,13 @@ class PlanCheck:
     @property
     def _library_paths(self) -> list[str]:
         """The new paths of moved and created files outside `_removed`."""
+        return [row.new for row in self._library_rows]
+
+    @property
+    def _library_rows(self) -> list[Row]:
+        """The rows that move or create a file outside `_removed`."""
         return [
-            row.new
+            row
             for row in self._rows
                 if row.action in ('move', 'create')
                 and not row.new.startswith(REMOVED)
