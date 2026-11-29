@@ -22,7 +22,9 @@ ARTWORK = re.compile(r'-(poster|fanart|banner|clearlogo|landscape|thumb)$')
 ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
-SUBTITLE_LANGUAGE = re.compile(r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE)
+SUBTITLE_LANGUAGE = re.compile(
+    r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE | re.ASCII
+)
 LANGUAGES = {
     'en': 'en', 'eng': 'en', 'english': 'en',
     'es': 'es', 'spa': 'es', 'spanish': 'es',
@@ -31,7 +33,7 @@ LANGUAGES = {
     'de': 'de', 'ger': 'de', 'german': 'de',
 }  # fmt: skip
 LANGUAGE_NAME = re.compile(
-    rf'({"|".join(LANGUAGES)})([- ]sdh)?', re.IGNORECASE
+    rf'({"|".join(LANGUAGES)})([- ]sdh)?', re.IGNORECASE | re.ASCII
 )
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
