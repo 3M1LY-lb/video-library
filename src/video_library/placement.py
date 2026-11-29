@@ -92,8 +92,13 @@ class Placement:
 
     @property
     def extra_name(self) -> str:
-        """The name of an extra, as a dotted name."""
-        name = slug(self._pattern_groups.get('name', self._stem))
+        """The name of an extra, as a dotted name.
+
+        A rule name that is not empty replaces the pattern name and the stem.
+        """
+        name = slug(
+            self._rule_name or self._pattern_groups.get('name', self._stem)
+        )
         width = self._rule.pad if self._rule else 0
         return padded(name, width) if width else name
 
@@ -219,6 +224,11 @@ class Placement:
         if 'episode' in self._pattern_groups:
             return int(self._pattern_groups['episode'])
         return self._name.episode
+
+    @property
+    def _rule_name(self) -> str:
+        """The name that the rule gives an extra, or an empty text."""
+        return self._rule.name if self._rule else ''
 
     def _fact(self, name: str) -> str:
         """Return the rule value of a fact, or the first value of the names."""
