@@ -68,6 +68,8 @@ SUBTITLE_FILES = (
     f'{BESIDE_VIDEO}/English-SDH.srt',
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.en.forced.srt',
     f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.srt',
+    f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.fr.2.srt',
+    f'{BESIDE_VIDEO}/{BESIDE_VIDEO}.fr.srt',
     f'{IN_SUBTITLES}/in.subtitles.mp4',
     f'{IN_SUBTITLES}/Subtitles/9_English.srt',
     f'{IN_SUBTITLES}/Subtitles/10_English.srt',
@@ -341,6 +343,14 @@ class WritePlanTests(TestCase):
                     (
                         f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.es.latam.srt\t'
                         'movies/one.2001/one.2001.es.latam.srt\t'
+                    ),
+                    (
+                        f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.fr.2.srt\t'
+                        'movies/one.2001/one.2001.fr.2.srt\tsubtitles-one.2001'
+                    ),
+                    (
+                        f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.fr.srt\t'
+                        'movies/one.2001/one.2001.fr.srt\tsubtitles-one.2001'
                     ),
                     (
                         f'move\t{BESIDE_VIDEO}/{BESIDE_VIDEO}.mkv\t'

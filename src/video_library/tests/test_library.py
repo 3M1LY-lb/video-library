@@ -9,6 +9,7 @@ SRC = 'video_library.library'
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
     'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
+    'number',
 ]  # fmt: skip
 
 
@@ -16,7 +17,7 @@ def placement(kind: str, **facts: object) -> Mock:
     """Return a placement double of one kind."""
     values = {
         'season': None, 'episode': None, 'extension': 'mkv',
-        'role': '', 'region': '', 'track': 0,
+        'role': '', 'region': '', 'track': 0, 'number': 0,
     } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
 
@@ -601,9 +602,10 @@ class LibraryTests(TestCase):
                 },
             )
 
-        with t.subTest('orders each group by track, then by path'):
+        with t.subTest('orders each group by track, number, then path'):
             t.library._subtitle_placements = {
                 'F/Subs/10_English.srt': subtitle('en', track=10),
+                'F/Film.en.2.srt': subtitle('en', number=2),
                 'F/Film.en.srt': subtitle('en'),
                 'F/Subs/9_English.srt': subtitle('en', track=9),
                 'F/English.srt': subtitle('en'),
@@ -621,6 +623,7 @@ class LibraryTests(TestCase):
                     ('F/video.mkv', 'en', '', '', 'srt'): [
                         'F/English.srt',
                         'F/Film.en.srt',
+                        'F/Film.en.2.srt',
                         'F/Subs/9_English.srt',
                         'F/Subs/10_English.srt',
                     ],
