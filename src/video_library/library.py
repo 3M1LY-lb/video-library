@@ -853,6 +853,17 @@ class Library:
             return _artwork_target(path, rule, placement.extension)
         return _other_target(path, rule, placement.extension)
 
+    @cached_property
+    def _unlabelled_copies(self) -> frozenset[str]:
+        """The old paths of the unlabelled copies of the ruled cases.
+
+        A copy of a ruled case is a placed copy of the case, or a kept
+        episode file that holds an episode of a placed copy of the case. A
+        kept copy counts as one without a label: a label and a title word
+        have the same form, so a kept name does not show a label.
+        """
+        raise NotImplementedError
+
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
         path under that folder, or, when a listed file takes that path, the
@@ -881,6 +892,12 @@ class Library:
                 numbers[case] += 1
                 labels[path] = f'copy{numbers[case]}'
         return labels
+
+    @cached_property
+    def _ruled_episodes(self) -> frozenset[tuple[str, str]]:
+        """The show folder and the code of each episode of each placed copy
+        of a ruled case."""
+        raise NotImplementedError
 
     @cached_property
     def _taken(self) -> frozenset[str]:

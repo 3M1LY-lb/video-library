@@ -415,6 +415,7 @@ class LibraryTests(TestCase):
             episode = placement('episode', season=1, episode=1)
             labelled = placement('episode', season=1, episode=1)
             t.library._provisional_labels = {}
+            t.library._unlabelled_copies = frozenset()
             cases = (
                 ('e.mkv', episode,
                  rule(show='x'),
@@ -486,6 +487,62 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {'c/e.mkv': 'shows/x/x.s01e01.mkv'})
             show.path.assert_called_once_with(copy, 'copy1')
 
+        with t.subTest('raises ValueError for the first copy without a label'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            t.library._placements = {
+                'kept.mkv': placement('keep', season=1, episode=1),
+                'placed.mkv': placement('episode', season=1, episode=1),
+            }
+            t.library._rules = {
+                'kept.mkv': rule(action='keep'),
+                'placed.mkv': rule(show='x'),
+            }
+            t.library._unlabelled_copies = frozenset({
+                'placed.mkv', 'kept.mkv',
+            })  # fmt: skip
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception), 'copy without a label: kept.mkv'
+            )
+
+    def test__unlabelled_copies(t) -> None:
+        files = {
+            'unlabelled.mkv': ('x', ['s01e01'], rule(show='x')),
+            'labelled.mkv': ('x', ['s01e01'], rule(show='x', label='label')),
+            'kept.mkv': ('x', ['s01e01'], rule(action='keep')),
+            'kept-pair.mkv': ('x', ['s01e02', 's01e03'], rule(action='keep')),
+            'kept-unruled.mkv': ('x', ['s01e04'], rule(action='keep')),
+            'unruled.mkv': ('x', ['s01e04'], rule(show='x')),
+            'open.mkv': ('x', ['s01e03'], rule(show='x')),
+            'other-show.mkv': ('y', ['s01e01'], rule(show='y')),
+        }
+        t.library._episode_shows = {
+            path: show for path, (show, _, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes, _) in files.items()
+        }
+        t.library._rules = {
+            path: file_rule for path, (_, _, file_rule) in files.items()
+        }
+        t.library._ruled_episodes = frozenset({
+            ('x', 's01e01'), ('x', 's01e03'),
+        })  # fmt: skip
+        t.library._kept_paths = frozenset({
+            'kept.mkv', 'kept-pair.mkv', 'kept-unruled.mkv',
+        })  # fmt: skip
+        t.library._open_copies = {'open.mkv': 'copies-x.s01e03'}
+
+        ret = t.library._unlabelled_copies
+
+        t.assertEqual(
+            ret, frozenset({'unlabelled.mkv', 'kept.mkv', 'kept-pair.mkv'})
+        )
+
     def test__removed_path(t) -> None:
         t.library._taken = frozenset({
             '_removed/shows/x/info.yaml',
@@ -524,6 +581,36 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret, {'a.mkv': 'copy1', 'c.mkv': 'copy2', 'd.mkv': 'copy1'}
         )
+
+    def test__ruled_episodes(t) -> None:
+        files = {
+            'ruled.mkv': ('x', ['s01e01'], 'copies-x.s01e01'),
+            'ruled-pair.mkv': ('x', ['s01e02', 's01e03'], 'copies-x.s01e03'),
+            'open.mkv': ('x', ['s01e04'], 'copies-x.s01e04'),
+            'other-show.mkv': ('y', ['s01e01'], 'copies-y.s01e01'),
+        }
+        t.library._copy_cases = {
+            path: case for path, (_, _, case) in files.items()
+        }
+        t.library._episode_shows = {
+            path: show for path, (show, _, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes, _) in files.items()
+        }
+        t.library._ruled_ids = frozenset({
+            'copies-x.s01e01', 'copies-x.s01e03', 'copies-y.s01e01',
+        })  # fmt: skip
+
+        ret = t.library._ruled_episodes
+
+        t.assertEqual(
+            ret,
+            frozenset({
+                ('x', 's01e01'), ('x', 's01e02'), ('x', 's01e03'),
+                ('y', 's01e01'),
+            }),
+        )  # fmt: skip
 
     def test__reserved(t) -> None:
         t.library._taken = frozenset({'_removed/a/x.mkv'})

@@ -470,6 +470,52 @@ OPEN_COPIES_RULING = (
     '  copies/one/Show.X.S01E01.Pilot.mkv\n'
     '  copies/two/Show.X.S01E01.Pilot.mkv\n'
 )
+COPIES_RULING = """
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'
+"""
+UNLABELLED_COPIES_CATALOG = f'{OPEN_COPIES_CATALOG}{COPIES_RULING}'
+KEPT_COPY = ('shows/x/x.s01e01.pilot.mkv', 'staging/Show.X.S01E01.Pilot.mkv')
+KEPT_COPY_CATALOG = f"""
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'new'
+{COPIES_RULING}"""
+PAIR_COPIES = (
+    'copies/a/Show.X.S01E01E02.Pilot.mkv',
+    'copies/b/Show.X.S01E01.Pilot.mkv',
+    'copies/c/Show.X.S01E02.Second.mkv',
+)
+PAIR_COPIES_CATALOG = f"""
+[[rule]]
+match = '^copies/a/'
+show = 'x'
+regular_seasons = 1
+label = 'a'
+
+[[rule]]
+match = '^copies/b/'
+show = 'x'
+regular_seasons = 1
+label = 'b'
+
+[[rule]]
+match = '^copies/c/'
+show = 'x'
+regular_seasons = 1
+{COPIES_RULING}"""
+REMOVED_COPY_CATALOG = f"""
+[[rule]]
+match = '^copies/two/'
+action = 'remove'
+{OPEN_COPIES_CATALOG}"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -2037,6 +2083,181 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(problems, [])
+
+    def test_copy_without_a_label(t) -> None:
+        with t.subTest('a ruled case stops at a copy without a label'):
+            folder = t.root.parent / 'unlabelled-copies'
+            folder.mkdir()
+            inputs = episode_copies_inputs(folder, UNLABELLED_COPIES_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'copy without a label: copies/one/Show.X.S01E01.Pilot.mkv',
+            )
+
+        with t.subTest('a ruled case stops at a kept copy'):
+            folders = ['', 'shows', 'shows/x', 'staging']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in KEPT_COPY)
+            )
+            t.inputs['catalog'].write_text(KEPT_COPY_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'copy without a label: shows/x/x.s01e01.pilot.mkv',
+            )
+
+        with t.subTest('an open case beside a ruled case holds its copy'):
+            folders = ['', 'copies', 'copies/a', 'copies/b', 'copies/c']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in PAIR_COPIES)
+            )
+            t.inputs['catalog'].write_text(PAIR_COPIES_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                'move\tcopies/c/Show.X.S01E02.Second.mkv\t'
+                'shows/x/x.s01e02.copy1.second.mkv\tcopies-x.s01e02',
+                rows,
+            )
+
+    def test_outcomes_of_two_copies_of_an_episode(t) -> None:
+        # The sub-tests of one outcome run the steps of one drive in turn.
+        film_steps = [
+            'move: films/Film.2002.mkv -> movies/film.2002/film.2002.mkv',
+            'create: movies/film.2002/INFO.yaml',
+            'create: shows/x/INFO.yaml',
+            'removed folder: copies/one',
+            'removed folder: copies/two',
+            'removed folder: copies',
+            'removed folder: films',
+        ]
+        film_back = (
+            'move back: movies/film.2002/film.2002.mkv -> films/Film.2002.mkv'
+        )
+        for name, catalog, copy_steps, copies_back, info in (
+            (
+                'keep one',
+                REMOVED_COPY_CATALOG,
+                [
+                    (
+                        'move: copies/one/Show.X.S01E01.Pilot.en.srt -> '
+                        'shows/x/x.s01e01.pilot.en.srt'
+                    ),
+                    (
+                        'move: copies/one/Show.X.S01E01.Pilot.mkv -> '
+                        'shows/x/x.s01e01.pilot.mkv'
+                    ),
+                    (
+                        'remove: copies/two/Show.X.S01E01.Pilot.mkv -> '
+                        '_removed/copies/two/Show.X.S01E01.Pilot.mkv'
+                    ),
+                ],
+                [
+                    (
+                        'move back: '
+                        '_removed/copies/two/Show.X.S01E01.Pilot.mkv -> '
+                        'copies/two/Show.X.S01E01.Pilot.mkv'
+                    ),
+                    (
+                        'move back: shows/x/x.s01e01.pilot.mkv -> '
+                        'copies/one/Show.X.S01E01.Pilot.mkv'
+                    ),
+                    (
+                        'move back: shows/x/x.s01e01.pilot.en.srt -> '
+                        'copies/one/Show.X.S01E01.Pilot.en.srt'
+                    ),
+                ],
+                'files:\n  x.s01e01.pilot.mkv:\n',
+            ),
+            (
+                'keep both',
+                RULED_COPIES_CATALOG,
+                [
+                    (
+                        'move: copies/one/Show.X.S01E01.Pilot.en.srt -> '
+                        'shows/x/x.s01e01.one.pilot.en.srt'
+                    ),
+                    (
+                        'move: copies/one/Show.X.S01E01.Pilot.mkv -> '
+                        'shows/x/x.s01e01.one.pilot.mkv'
+                    ),
+                    (
+                        'move: copies/two/Show.X.S01E01.Pilot.mkv -> '
+                        'shows/x/x.s01e01.two.pilot.mkv'
+                    ),
+                ],
+                [
+                    (
+                        'move back: shows/x/x.s01e01.two.pilot.mkv -> '
+                        'copies/two/Show.X.S01E01.Pilot.mkv'
+                    ),
+                    (
+                        'move back: shows/x/x.s01e01.one.pilot.mkv -> '
+                        'copies/one/Show.X.S01E01.Pilot.mkv'
+                    ),
+                    (
+                        'move back: shows/x/x.s01e01.one.pilot.en.srt -> '
+                        'copies/one/Show.X.S01E01.Pilot.en.srt'
+                    ),
+                ],
+                (
+                    'files:\n'
+                    '  x.s01e01.one.pilot.mkv:\n'
+                    '  x.s01e01.two.pilot.mkv:\n'
+                ),
+            ),
+        ):
+            folder = t.root.parent / name.replace(' ', '-')
+            folder.mkdir()
+            inputs = episode_copies_inputs(folder, catalog)
+            out = folder / 'plan'
+            plan = out / 'plan.tsv'
+            root = folder / 'drive'
+
+            with t.subTest(f'{name}: the plan passes the check and preflight'):
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+                journal = folder / 'journal.tsv'
+                run = drive_run(inputs['listing'], plan, root, journal)
+
+                problems = check_plan(inputs['listing'], plan)
+                failures = run.failures
+
+                t.assertEqual(problems, [])
+                t.assertEqual(failures, [])
+
+            with t.subTest(f'{name}: a real run places the copies'):
+                before = drive_files(root)
+
+                applied = list(run.apply(real=True))
+                problems = run.verify_problems
+                text = (root / 'shows/x/INFO.yaml').read_text()
+
+                t.assertEqual(applied, [*copy_steps, *film_steps])
+                t.assertEqual(problems, [])
+                t.assertEqual(text, info)
+
+            with t.subTest(f'{name}: undo restores the drive'):
+                undone = list(run.undo(real=True))
+                after = drive_files(root)
+                moved_back = [
+                    line
+                    for line in undone
+                        if line.startswith('move back: ')
+                ]  # fmt: skip
+
+                t.assertEqual(moved_back, [film_back, *copies_back])
+                t.assertEqual(after, before)
 
     def test_new_episode_beside_a_kept_episode(t) -> None:
         with t.subTest('the new INFO.yaml keeps the CRC32 of a kept episode'):
