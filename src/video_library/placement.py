@@ -135,6 +135,11 @@ class Placement:
         return 'sdh' if self.sdh else ''
 
     @property
+    def region(self) -> str:
+        """The region of a subtitle, or an empty text."""
+        raise NotImplementedError
+
+    @property
     def facts(self) -> dict[str, object]:
         """The source, edition, group and stream claims of the names.
 

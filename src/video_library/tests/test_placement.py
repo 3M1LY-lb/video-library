@@ -205,6 +205,17 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_region(t) -> None:
+        with t.subTest('returns the region that the rule gives'):
+            t.placement._rule = rule(show='x', region='latam')
+            ret = t.placement.region
+            t.assertEqual(ret, 'latam')
+
+        with t.subTest('returns an empty text without a rule'):
+            t.placement._rule = None
+            ret = t.placement.region
+            t.assertEqual(ret, '')
+
     def test_facts(t) -> None:
         for path, fields, expected in (
             (
