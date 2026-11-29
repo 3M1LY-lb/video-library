@@ -172,6 +172,22 @@ role = 'forced'
 match = '^staging/'
 movie = 'film.2001'
 """
+SHOW_FOLDER_FILES = (
+    'shows/x/INFO.yaml',
+    'shows/x/s01/x.s01e01.mkv',
+    'shows/x/s02/x.s02e01.mkv',
+    'shows/x/s02/x.s02e02.mkv',
+)
+STAGED_EPISODE = 'staging/Show.X.S02E01.1080p.WEB-DL.x264-GRP.en.srt'
+KEPT_EPISODE_CATALOG = """
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -793,6 +809,7 @@ class WritePlanTests(TestCase):
     def test_subtitle_for_a_kept_video(t) -> None:
         # The second, third and fourth sub-tests run the next command on
         # the drive of the plan of the first one.
+        # The fifth sub-test writes its own inputs.
         with t.subTest('a subtitle joins the kept video that its rule names'):
             folder = t.root.parent / 'kept-video'
             folder.mkdir()
@@ -911,3 +928,34 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(after, before)
+
+        with t.subTest('a subtitle joins the kept video of its episode'):
+            folder = t.root.parent / 'kept-episode'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            plan = out / 'plan.tsv'
+            folders = [
+                '', 'shows', 'shows/x', 'shows/x/s01', 'shows/x/s02',
+                'staging',
+            ]  # fmt: skip
+            files = [*SHOW_FOLDER_FILES, STAGED_EPISODE]
+            inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            inputs['catalog'].write_text(KEPT_EPISODE_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = plan.read_text().splitlines()
+            problems = check_plan(inputs['listing'], plan)
+
+            t.assertEqual(
+                rows,
+                [
+                    *(f'keep\t{path}\t{path}\t' for path in SHOW_FOLDER_FILES),
+                    f'move\t{STAGED_EPISODE}\tshows/x/s02/x.s02e01.en.srt\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])

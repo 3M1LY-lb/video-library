@@ -744,6 +744,10 @@ class Library:
                 kept.setdefault(_library_folder(path), []).append(path)
         return kept
 
+    def _episode_code(self, path: str) -> tuple[int | None, int | None]:
+        """Return the season and the episode number of a listed file."""
+        raise NotImplementedError
+
     def _ruling(self, key: str) -> Ruling:
         """Return the ruling of one id, from the catalog or the tool."""
         if key in self._catalog.rulings:

@@ -1142,6 +1142,62 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, '')
 
+        with t.subTest('takes the movie folder of a movie rule with a show'):
+            t.library._rules = {'a.srt': rule(movie='one', show='x')}
+            t.library._kept_videos = {
+                'movies/one': ['movies/one/one.mkv'],
+                'shows/x': ['1x1.mkv'],
+            }
+            t.library._placements = {
+                'a.srt': subtitle('en', season=1, episode=1),
+                '1x1.mkv': placement('keep', season=1, episode=1),
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, 'movies/one/one.mkv')
+
+        with t.subTest('takes the kept video of the episode of the subtitle'):
+            t.library._rules = {'a.srt': rule(show='x')}
+            t.library._kept_videos = {
+                'shows/x': ['1x1.mkv', '2x1.mkv', '2x2.mkv']
+            }
+            t.library._placements = {
+                'a.srt': subtitle('en', season=2, episode=1),
+                '1x1.mkv': placement('keep', season=1, episode=1),
+                '2x1.mkv': placement('keep', season=2, episode=1),
+                '2x2.mkv': placement('keep', season=2, episode=2),
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, '2x1.mkv')
+
+        with t.subTest('finds none for a subtitle without an episode number'):
+            t.library._rules = {'a.srt': rule(show='x')}
+            t.library._kept_videos = {'shows/x': ['clip.mkv']}
+            t.library._placements = {
+                'a.srt': subtitle('en'),
+                'clip.mkv': placement('keep'),
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none for a rule without a movie or a show'):
+            t.library._rules = {'a.srt': rule()}
+            t.library._kept_videos = {'': ['other/a.mkv']}
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, '')
+
+    def test__episode_code(t) -> None:
+        t.library._placements = {'a.srt': subtitle('en', season=2, episode=1)}
+        ret = t.library._episode_code('a.srt')
+        t.assertEqual(ret, (2, 1))
+
     def test__kept_videos(t) -> None:
         t.library._placements = {
             'shows/x/s02/x.s02e01.mkv': placement('keep'),
