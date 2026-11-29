@@ -78,6 +78,8 @@ AUTO_RULINGS = {
     ),
 }
 
+type _SubtitleKey = tuple[str, str, str, str, str]
+
 
 class Row(NamedTuple):
     action: str
@@ -313,33 +315,41 @@ class Library:
         """The new path and the open case of each subtitle."""
         subtitles = {}
         for key, paths in self._subtitle_groups.items():
-            video, language, extension = key
+            video, language, region, role, extension = key
             target = self._video_targets[video]
             stem = target.rsplit('.', 1)[0]
             ruling = _subtitle_ruling(target, language, paths)
             for index, path in enumerate(paths):
-                number = f'.{index + 1}' if index else ''
-                tag = f'.{language}' if language else ''
-                name = f'{stem}{tag}{number}.{extension}'
+                number = str(index + 1) if index else ''
+                tags = (language, region, number, role)
+                name = '.'.join([stem, *filter(None, tags), extension])
                 subtitles[path] = (name, ruling)
         return subtitles
 
     @property
-    def _subtitle_groups(self) -> dict[tuple[str, str, str], list[str]]:
-        """The subtitles of each video, language and extension.
+    def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
+        """The subtitles of each video, language, region, role and extension.
 
-        Each SDH subtitle comes after the other subtitles of its group.
+        A tagless subtitle takes no language and no role, even when its old
+        name carries the SDH mark.
         """
-        groups: dict[tuple[str, str, str], list[str]] = {}
+        groups: dict[_SubtitleKey, list[str]] = {}
         for path in sorted(
             self._subtitle_videos,
-            key=lambda path: (self._placements[path].sdh, path),
+            key=lambda path: (self._placements[path].track, path),
         ):
             placement = self._placements[path]
             rule = self._rules[path]
             tagless = bool(rule and rule.tagless)
             language = '' if tagless else placement.language or 'und'
-            key = (self._subtitle_videos[path], language, placement.extension)
+            role = '' if tagless else placement.role
+            key = (
+                self._subtitle_videos[path],
+                language,
+                placement.region,
+                role,
+                placement.extension,
+            )
             groups.setdefault(key, []).append(path)
         return groups
 
