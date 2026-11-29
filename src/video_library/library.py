@@ -332,15 +332,12 @@ class Library:
         """The new path and the open case of each subtitle."""
         subtitles = {}
         for key, paths in self._subtitle_groups.items():
-            video, language, region, role, extension = key
+            video, language, *_ = key
             target = self._video_targets[video]
-            stem = target.rsplit('.', 1)[0]
+            held = self._held_number(key)
             ruling = _subtitle_ruling(target, language, paths)
-            for index, path in enumerate(paths):
-                number = str(index + 1) if index else ''
-                tags = (language, region, number, role)
-                name = '.'.join([stem, *filter(None, tags), extension])
-                subtitles[path] = (name, ruling)
+            for number, path in enumerate(paths, held + 1):
+                subtitles[path] = (self._subtitle_path(key, number), ruling)
         return subtitles
 
     @property
@@ -396,16 +393,28 @@ class Library:
     def _held_number(self, key: _SubtitleKey) -> int:
         """Return the highest number of a subtitle group that a kept file
         holds, or 0."""
-        raise NotImplementedError
+        held = [
+            number
+            for number in _SUBTITLE_NUMBERS
+                if self._subtitle_path(key, number) in self._kept_paths
+        ]  # fmt: skip
+        return max(held, default=0)
 
     def _subtitle_path(self, key: _SubtitleKey, number: int) -> str:
         """Return the new path of the subtitle with one number in a group."""
-        raise NotImplementedError
+        video, language, region, role, extension = key
+        stem = self._video_targets[video].rsplit('.', 1)[0]
+        tags = (language, region, str(number) if number > 1 else '', role)
+        return '.'.join([stem, *filter(None, tags), extension])
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:
         """The paths of the kept files."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path, placement in self._placements.items()
+                if placement.kind == 'keep'
+        )  # fmt: skip
 
     @cached_property
     def _rulings_of(self) -> dict[str, str]:
