@@ -160,10 +160,12 @@ class PlanCheck:
         for row in self._rows:
             if row.new:
                 spellings.setdefault(row.new.casefold(), set()).add(row.new)
+        # Two kept paths do not meet, because both files stay.
         problems = [
             f'new paths differ only in case: {" and ".join(sorted(names))}'
             for names in spellings.values()
                 if len(names) > 1
+                and not names.issubset(self._kept_paths)
         ]  # fmt: skip
         olds = {
             row.old.casefold(): (index, row.old)
