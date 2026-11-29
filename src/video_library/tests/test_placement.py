@@ -251,6 +251,22 @@ class PlacementTests(TestCase):
             ret = t.placement.region
             t.assertEqual(ret, '')
 
+        for path, fields, expected in (
+            ('Film/Film.2001.es.latam.srt', None, 'latam'),
+            ('Film/Film.2001.pt.brazil.srt', {}, 'brazil'),
+            ('Spain/Film.2001.es.latam.srt', {'region': 'spain'}, 'spain'),
+        ):
+            with t.subTest(path, video_stem='Film.2001'):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
+                t.placement._rule = (
+                    None if fields is None else rule(show='x', **fields)
+                )
+
+                ret = t.placement.region
+
+                t.assertEqual(ret, expected)
+
     def test_track(t) -> None:
         for path, expected in (
             ('Film/Subs/9_English.srt', 9),
