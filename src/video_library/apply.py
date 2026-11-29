@@ -259,6 +259,17 @@ class DriveRun:
         ]  # fmt: skip
 
     @property
+    def _kept_rows(self) -> list[Row]:
+        """The keep rows that a preflight tests: all, or those of the scope
+        folder."""
+        raise NotImplementedError
+
+    def _in_scope(self, row: Row) -> bool:
+        """Return whether a row lies in the scope folder, or the run has no
+        scope."""
+        raise NotImplementedError
+
+    @property
     def _delete_rows(self) -> list[Row]:
         """The delete rows of the plan."""
         return [row for row in self._rows if row.action == 'delete']

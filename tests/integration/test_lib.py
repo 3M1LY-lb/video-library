@@ -1,7 +1,9 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from video_library.journal import Journal
 from video_library.lib import check_plan, drive_run, write_plan
 
 STREAM_HEADER = (
@@ -177,6 +179,18 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
     return paths
 
 
+def drive_files(root: Path) -> dict[str, tuple[bytes, int]]:
+    """Return the bytes and the modification time in nanoseconds of each
+    file under `root`, by relative path."""
+    return {
+        str(path.relative_to(root)): (
+            path.read_bytes(), path.stat().st_mtime_ns
+        )
+        for path in root.rglob('*')
+            if path.is_file()
+    }  # fmt: skip
+
+
 class WritePlanTests(TestCase):
     """Integration tests for video_library.lib.write_plan."""
 
@@ -208,6 +222,9 @@ class WritePlanTests(TestCase):
         # The thirteenth sub-test writes its own inputs.
         # The fourteenth sub-test writes its own inputs.
         # The fifteenth sub-test writes its own inputs.
+        # The sixteenth sub-test writes the drive of the plan of the
+        # fifteenth one, and each later sub-test runs the next command on
+        # that drive.
         plan = t.out / 'plan.tsv'
 
         with t.subTest('a replacement passes the check and the preflight'):
@@ -649,3 +666,106 @@ class WritePlanTests(TestCase):
                 text,
             )
             t.assertEqual(problems, [])
+
+        with t.subTest('a kept library folder passes the preflight'):
+            root = folder / 'drive'
+            files = {**DRIVE, **dict.fromkeys(MOVIE_FOLDER_FILES, b'k')}
+            for path, data in files.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(data)
+                os.utime(root / path, ns=(0, 0))
+            before = drive_files(root)
+            journal = folder / 'journal.tsv'
+            run = drive_run(inputs['listing'], plan, root, journal)
+
+            failures = run.failures
+
+            t.assertEqual(failures, [])
+
+        with t.subTest('a real run leaves each kept file in place'):
+            applied = list(run.apply(real=True))
+            problems = run.verify_problems
+            count = run.done_count
+            kept = drive_files(root / 'movies/film.2001')
+            named = {
+                path
+                for entry in Journal(journal).entries
+                for path in (entry.row.old, entry.row.new)
+            }  # fmt: skip
+
+            t.assertEqual(
+                applied,
+                [
+                    (
+                        'remove: shows/x/x.s01e01.mkv -> '
+                        '_removed/shows/x/x.s01e01.mkv'
+                    ),
+                    f'move: {NEW} -> shows/x/x.s01e01.mkv',
+                    (
+                        'remove: movies/film.2001/film.2001.nfo -> '
+                        '_removed/movies/film.2001/film.2001.nfo'
+                    ),
+                    'remove: shows/x/INFO.yaml -> _removed/shows/x/INFO.yaml',
+                    'create: shows/x/INFO.yaml',
+                    'removed folder: New',
+                ],
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(count, 6)
+            t.assertEqual(
+                kept,
+                dict.fromkeys(
+                    [
+                        'INFO.yaml',
+                        'film.2001-poster.jpg',
+                        'film.2001.en.srt',
+                        'film.2001.mkv',
+                    ],
+                    (b'k', 0),
+                ),
+            )
+            t.assertEqual(
+                named & set(MOVIE_FOLDER_FILES),
+                {'movies/film.2001/film.2001.nfo'},
+            )
+
+        with t.subTest('undo moves the files back and leaves each kept file'):
+            undone = list(run.undo(real=True))
+
+            after = drive_files(root)
+
+            t.assertEqual(
+                undone,
+                [
+                    'make folder: New',
+                    'remove new file: shows/x/INFO.yaml',
+                    (
+                        'move back: _removed/shows/x/INFO.yaml -> '
+                        'shows/x/INFO.yaml'
+                    ),
+                    (
+                        'move back: _removed/movies/film.2001/film.2001.nfo '
+                        '-> movies/film.2001/film.2001.nfo'
+                    ),
+                    'remove new folder: _removed/movies/film.2001',
+                    'remove new folder: _removed/movies',
+                    f'move back: shows/x/x.s01e01.mkv -> {NEW}',
+                    (
+                        'move back: _removed/shows/x/x.s01e01.mkv -> '
+                        'shows/x/x.s01e01.mkv'
+                    ),
+                    'remove new folder: _removed/shows/x',
+                    'remove new folder: _removed/shows',
+                    'remove new folder: _removed',
+                ],
+            )
+            t.assertEqual(after, before)
+
+        with t.subTest('preflight refuses a missing kept file'):
+            (root / 'movies/film.2001/film.2001.mkv').unlink()
+
+            failures = run.failures
+
+            t.assertEqual(
+                failures, ['old path missing: movies/film.2001/film.2001.mkv']
+            )

@@ -39,6 +39,7 @@ REPLACEMENT_SIZES = {
     'shows/x/x.s01e01.mkv': 4,
     'New/x.s01e01.mkv': 5,
 }
+KEEP = Row('keep', 'Kept/k.mkv', 'Kept/k.mkv', '')
 
 
 class PowerCut(Exception):
@@ -312,6 +313,49 @@ class DriveRunTests(TestCase):
                     's01/x.s01e01.mkv',
                 ],
             )
+
+    def test_failures_keep(t) -> None:
+        kept = t.root / KEEP.old
+        kept.parent.mkdir()
+        kept.write_bytes(b'kk')
+        t.sizes[KEEP.old] = 2
+        rows = [*ROWS, KEEP]
+
+        with t.subTest('preflight accepts a kept file of the listed size'):
+            ret = t.make(rows).failures
+            t.assertEqual(ret, [])
+
+        with t.subTest('preflight reports a kept file of another size'):
+            kept.write_bytes(b'kkk')
+            ret = t.make(rows).failures
+            t.assertEqual(ret, ['size 3, listing says 2: Kept/k.mkv'])
+
+        with t.subTest('preflight reports a missing kept file'):
+            kept.unlink()
+            ret = t.make(rows).failures
+            t.assertEqual(ret, ['old path missing: Kept/k.mkv'])
+
+        with t.subTest('preflight refuses an outside kept path before a read'):
+            (t.base / 'outside.mkv').write_bytes(b'outside')
+            outside = Row('keep', '../outside.mkv', '../outside.mkv', '')
+
+            ret = t.make([*ROWS, outside]).failures
+
+            t.assertEqual(ret, ['path leaves the root: ../outside.mkv'])
+
+        with t.subTest('a scoped preflight tests the kept files of its scope'):
+            gone = [
+                Row('keep', path, path, '')
+                for path in (
+                    'shows/x/gone.mkv',
+                    'shows/xy/gone.mkv',
+                    'Old/gone.mkv',
+                )
+            ]
+
+            ret = t.make([*ROWS, *gone], scope='shows/x').failures
+
+            t.assertEqual(ret, ['old path missing: shows/x/gone.mkv'])
 
     def test_replace(t) -> None:
         # Each sub-test takes the next step of one replacement, so each
@@ -813,6 +857,44 @@ class DriveRunTests(TestCase):
             ],
         )
 
+    def test_apply_keep(t) -> None:
+        with t.subTest('a dry run lists no step of a keep row'):
+            run = t.make([*ROWS, KEEP])
+
+            ret = list(run.apply(real=False))
+            count = run.step_count
+
+            t.assertEqual(
+                ret,
+                [
+                    'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+                    'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
+                    'remove: Old/junk.nfo -> _removed/Old/junk.nfo',
+                    'create: shows/x/INFO.yaml',
+                    'remove folder if empty: Bad',
+                    'remove folder if empty: Old',
+                    'remove folder if empty: Full',
+                ],
+            )
+            t.assertEqual(count, 7)
+
+        with t.subTest('a scoped dry run lists no step of a keep row'):
+            in_scope = Row('keep', 'shows/x/k.mkv', 'shows/x/k.mkv', '')
+            run = t.make([*ROWS, in_scope], scope='shows/x')
+
+            ret = list(run.apply(real=False))
+            count = run.step_count
+
+            t.assertEqual(
+                ret,
+                [
+                    'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+                    'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
+                    'create: shows/x/INFO.yaml',
+                ],
+            )
+            t.assertEqual(count, 3)
+
     def test_apply_resume(t) -> None:
         (t.root / 'shows/x').mkdir(parents=True)
         os.rename(t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv')
@@ -1209,6 +1291,15 @@ class DriveRunTests(TestCase):
 
         t.assertEqual(str(caught.exception), 'size 5, listing says 0: Full/k')
         t.assertEqual((t.root / 'Full/k').read_bytes(), b'grown')
+
+    def test_delete_keep(t) -> None:
+        run = t.make([*ROWS, KEEP])
+
+        deletions = run.deletions
+        ret = list(run.delete())
+
+        t.assertEqual(deletions, ['delete: Bad/bad.mkv (3 bytes)'])
+        t.assertEqual(ret, ['deleted: Bad/bad.mkv'])
 
     def test_verify_problems(t) -> None:
         list(t.drive_run.apply(real=True))
