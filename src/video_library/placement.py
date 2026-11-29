@@ -97,6 +97,8 @@ class Placement:
             return 'artwork'
         if self.extension in VIDEOS and rule:
             return self._video_kind
+        if not rule and self._library_nomedia:
+            return 'keep'
         return 'unplanned'
 
     @property
@@ -325,7 +327,11 @@ class Placement:
     def _library_nomedia(self) -> bool:
         """Whether the file is the `.nomedia` of a folder under `shows/` or
         `movies/`."""
-        raise NotImplementedError
+        return (
+            self._file_name == '.nomedia'
+            and self._path.startswith(('shows/', 'movies/'))
+            and self._path.count('/') > 1
+        )
 
     @property
     def _pattern_groups(self) -> dict[str, str]:
