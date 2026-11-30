@@ -609,15 +609,20 @@ class Library:
 
         A `movie.nfo` file takes the one placed or kept video in the film
         folder of its rule. A file with another name takes the video of its
-        name, as a subtitle does.
+        name, as a subtitle does. When a rule moves the video with the name
+        of the file in its folder to `_removed` or deletes it, the file
+        takes the video of the film folder of its rule, as a `movie.nfo`
+        file does.
 
         Raises
         ------
         ValueError
-            No video matches the file, or the film folder of a `movie.nfo`
-            file holds two or more videos.
+            No video matches the file, or the film folder that the file
+            follows holds two or more videos.
         """
-        if path.rpartition('/')[2].lower() != 'movie.nfo':
+        name = path.rpartition('/')[2]
+        stem = path.rsplit('.', 1)[0]
+        if name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
             return self._video_of(path)
         folder = _movie_folder(self._rules[path])
         films = [
@@ -635,7 +640,13 @@ class Library:
     @cached_property
     def _ruled_out_stems(self) -> frozenset[str]:
         """The path without extension of each video that a rule moves out."""
-        raise NotImplementedError
+        return frozenset(
+            video.rsplit('.', 1)[0]
+            for video, rule in self._rules.items()
+                if rule
+                and rule.action in ('remove', 'delete')
+                and self._placements[video].extension in VIDEOS
+        )  # fmt: skip
 
     @cached_property
     def _subtitle_placements(self) -> dict[str, Placement]:
