@@ -88,6 +88,7 @@ class InfoFileTests(TestCase):
             kept_entries={},
             kept_crc32={},
             kept_verified_on='',
+            kept_files=[],
         )
 
     def test_text(t) -> None:

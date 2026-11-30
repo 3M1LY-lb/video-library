@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import NamedTuple
 
@@ -72,6 +72,7 @@ class InfoFile:
         kept_entries: Mapping[str, str],
         kept_crc32: Mapping[str, str],
         kept_verified_on: str,
+        kept_files: Sequence[InfoItem],
     ) -> None:
         self._items = items
         self._show = show
@@ -79,6 +80,7 @@ class InfoFile:
         self._kept_entries = kept_entries
         self._kept_crc32 = kept_crc32
         self._kept_verified_on = kept_verified_on
+        self._kept_files = kept_files
 
     @property
     def text(self) -> str:

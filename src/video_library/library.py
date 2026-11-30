@@ -636,6 +636,7 @@ class Library:
                 kept_entries=self._carried_entries.get(folder, {}),
                 kept_crc32=self._kept_crc32.get(folder, {}),
                 kept_verified_on=self._kept_dates.get(folder, ''),
+                kept_files=self._kept_files.get(folder, []),
             ).text
             for folder in sorted(items)
         }
@@ -812,6 +813,14 @@ class Library:
         return {
             folder: info.verified_on
             for folder, info in self._kept_infos.items()
+        }
+
+    @cached_property
+    def _kept_files(self) -> dict[str, list[InfoItem]]:
+        """The INFO.yaml item of each kept video, by its library folder."""
+        return {
+            folder: [self._kept_item(video) for video in videos]
+            for folder, videos in self._kept_videos.items()
         }
 
     @cached_property

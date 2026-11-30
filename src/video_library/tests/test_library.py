@@ -1445,6 +1445,7 @@ class LibraryTests(TestCase):
         t.library._carried = {}
         t.library._kept_crc32 = {'shows/x': sentinel.kept_crc32}
         t.library._kept_dates = {'shows/x': '1999-01-01'}
+        t.library._kept_files = {'shows/x': sentinel.kept_files}
         t.library._copy_cases = {}
         t.library._unkeyed = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
@@ -1472,6 +1473,7 @@ class LibraryTests(TestCase):
                     kept_entries={},
                     kept_crc32={},
                     kept_verified_on='',
+                    kept_files=[],
                 ),
                 call(
                     [
@@ -1497,6 +1499,7 @@ class LibraryTests(TestCase):
                     kept_entries=sentinel.kept,
                     kept_crc32=sentinel.kept_crc32,
                     kept_verified_on='1999-01-01',
+                    kept_files=sentinel.kept_files,
                 ),
             ],
         )
@@ -1575,6 +1578,7 @@ class LibraryTests(TestCase):
                 kept_entries=sentinel.carried,
                 kept_crc32={},
                 kept_verified_on='',
+                kept_files=[],
             )
 
         with t.subTest('marks the item of a copy'):
@@ -2148,6 +2152,24 @@ class LibraryTests(TestCase):
         ret = t.library._kept_dates
 
         t.assertEqual(ret, {'shows/x': '2001-02-03'})
+
+    @patch.object(Library, '_kept_item', autospec=True)
+    def test__kept_files(t, kept_item: Mock) -> None:
+        kept_item.side_effect = lambda library, path: f'item of {path}'
+        t.library._kept_videos = {
+            'movies/m': ['movies/m/m.mkv'],
+            'shows/x': ['shows/x/a.mkv', 'shows/x/b.mkv'],
+        }
+
+        ret = t.library._kept_files
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m': ['item of movies/m/m.mkv'],
+                'shows/x': ['item of shows/x/a.mkv', 'item of shows/x/b.mkv'],
+            },
+        )
 
     def test__attributes(t) -> None:
         facts = {
