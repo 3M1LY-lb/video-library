@@ -364,7 +364,7 @@ class Library:
             video, language, *_ = key
             target = self._video_targets[video]
             held = self._held_number(key)
-            ruling = _subtitle_ruling(target, language, held + len(paths))
+            ruling = self._subtitle_ruling(target, language, held + len(paths))
             for number, path in enumerate(paths, held + 1):
                 subtitles[path] = (self._subtitle_path(key, number), ruling)
         return subtitles
@@ -385,7 +385,7 @@ class Library:
             old_stem = PurePosixPath(video).stem
             tags = base.removeprefix(old_stem)
             if (
-                _library_folder(path)
+                self._library_folder(path)
                 and video.rpartition('/')[0] == folder
                 and base.startswith(old_stem)
                 and TOOL_TAGS.fullmatch(tags)
@@ -395,6 +395,14 @@ class Library:
                 extension = self._subtitle_placements[path].extension
                 targets[path] = f'{stem}{tags}.{extension}'
         return targets
+
+    def _library_folder(self, target: str) -> str:
+        """Return the folder of a library path one level below a library
+        root, or ''."""
+        parts = target.split('/')
+        if parts[0] in self._catalog.roots:
+            return '/'.join(parts[:2])
+        return ''
 
     @property
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
@@ -456,6 +464,16 @@ class Library:
                 if self._subtitle_path(key, number) in self._held_paths
         ]  # fmt: skip
         return max(held, default=0)
+
+    def _subtitle_ruling(self, target: str, language: str, last: int) -> str:
+        """Return the automatic case of a subtitle group whose last file takes
+        the number `last`, or ''."""
+        if language == 'und':
+            return 'subtitle-language'
+        if last > 1:
+            folder = self._library_folder(target) or target.rpartition('/')[0]
+            return f'subtitles-{folder.rsplit("/", 1)[-1]}'
+        return ''
 
     def _subtitle_path(self, key: _SubtitleKey, number: int) -> str:
         """Return the new path of the subtitle with one number in a group."""
@@ -606,7 +624,7 @@ class Library:
         shows: dict[str, str] = {}
         for path in self._videos:
             target = self._targets[path]
-            folder = _library_folder(target)
+            folder = self._library_folder(target)
             if not folder:
                 continue
             rule = self._rules[path]
@@ -650,7 +668,7 @@ class Library:
         for path, name in self._renamed.items():
             if path in self._namesakes:
                 continue
-            kept = self._kept_entries.get(_library_folder(path), {})
+            kept = self._kept_entries.get(self._library_folder(path), {})
             if path.rpartition('/')[2] in kept:
                 carried[path] = name
         return carried
@@ -672,7 +690,7 @@ class Library:
         name with another renamed video of their library folder."""
         groups: dict[tuple[str, str], list[str]] = {}
         for path in self._renamed:
-            key = (_library_folder(path), path.rpartition('/')[2])
+            key = (self._library_folder(path), path.rpartition('/')[2])
             groups.setdefault(key, []).append(path)
         return frozenset(
             path
@@ -745,7 +763,7 @@ class Library:
 
         A video under `extras/` holds no episode code.
         """
-        inner = path[len(_library_folder(path)) + 1 :]
+        inner = path[len(self._library_folder(path)) + 1 :]
         directory, _, name = inner.rpartition('/')
         code = self._episode_code(path)
         episodic = None not in code and not inner.startswith('extras/')
@@ -769,7 +787,7 @@ class Library:
             folder: dict(kept) for folder, kept in self._kept_entries.items()
         }
         for path, name in self._carried.items():
-            folder, key = _library_folder(path), path.rpartition('/')[2]
+            folder, key = self._library_folder(path), path.rpartition('/')[2]
             entries[folder][key] = rekeyed(entries[folder][key], name)
         return entries
 
@@ -802,7 +820,7 @@ class Library:
         for path, name in self._renamed.items():
             if path in self._namesakes:
                 continue
-            folder, old = _library_folder(path), path.rpartition('/')[2]
+            folder, old = self._library_folder(path), path.rpartition('/')[2]
             info = self._kept_infos.get(folder)
             values = info.crc32 if info else {}
             if old in values:
@@ -1050,7 +1068,7 @@ class Library:
         if placement.kind == 'episode':
             code = (placement.season, placement.episode)
             count = placement.episode_count
-        inner = target[len(_library_folder(target)) + 1 :]
+        inner = target[len(self._library_folder(target)) + 1 :]
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
@@ -1070,9 +1088,9 @@ class Library:
         under no key of their own in its old INFO.yaml with kept entries."""
         unkeyed = set()
         for path in self._videos:
-            folder = _library_folder(path)
+            folder = self._library_folder(path)
             info = self._kept_infos.get(folder)
-            stays = folder == _library_folder(self._targets[path])
+            stays = folder == self._library_folder(self._targets[path])
             if stays and info and path.rpartition('/')[2] not in info.entries:
                 unkeyed.add(path)
         return frozenset(unkeyed)
@@ -1084,8 +1102,8 @@ class Library:
         moved = set()
         for path in self._videos:
             target = self._targets[path]
-            folder = _library_folder(path)
-            in_folder = folder != '' and _library_folder(target) == folder
+            folder = self._library_folder(path)
+            in_folder = folder != '' and self._library_folder(target) == folder
             if in_folder and target != path:
                 moved.add(path)
         return frozenset(moved)
@@ -1183,7 +1201,7 @@ class Library:
         kept: dict[str, list[str]] = {}
         for path, placement in self._placements.items():
             if placement.kind == 'keep' and placement.extension in VIDEOS:
-                kept.setdefault(_library_folder(path), []).append(path)
+                kept.setdefault(self._library_folder(path), []).append(path)
         return kept
 
     def _episode_code(self, path: str) -> tuple[int | None, int | None]:
@@ -1247,14 +1265,6 @@ def removed_files(files: list[ListedFile]) -> frozenset[str]:
     )  # fmt: skip
 
 
-def _library_folder(target: str) -> str:
-    """Return the show or movie folder of a library path, or ''."""
-    parts = target.split('/')
-    if parts[0] in ('shows', 'movies'):
-        return '/'.join(parts[:2])
-    return ''
-
-
 def _rule_folder(rule: Rule) -> str:
     """Return the library folder that a rule targets."""
     if rule.movie:
@@ -1280,17 +1290,6 @@ def _sets_subtitle_key(rule: Rule | None) -> bool:
     return rule.role is not None or bool(
         rule.language or rule.region or rule.tagless
     )
-
-
-def _subtitle_ruling(target: str, language: str, last: int) -> str:
-    """Return the automatic case of a subtitle group whose last file takes
-    the number `last`, or ''."""
-    if language == 'und':
-        return 'subtitle-language'
-    if last > 1:
-        folder = _library_folder(target) or target.rpartition('/')[0]
-        return f'subtitles-{folder.rsplit("/", 1)[-1]}'
-    return ''
 
 
 def _labelled(stem: str, label: str) -> str:

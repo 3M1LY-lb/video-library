@@ -1,3 +1,4 @@
+import re
 from unittest import TestCase
 from unittest.mock import sentinel
 
@@ -441,6 +442,14 @@ class CatalogTests(TestCase):
                     t.catalog.rulings
 
                 t.assertEqual(str(caught.exception), message)
+
+    def test_roots(t) -> None:
+        with t.subTest('holds shows and movies'):
+            t.catalog._rules = [Rule(re.compile('^a/'), movie='m')]
+
+            ret = t.catalog.roots
+
+            t.assertEqual(ret, frozenset(('shows', 'movies')))
 
 
 class IsRulingIdTests(TestCase):

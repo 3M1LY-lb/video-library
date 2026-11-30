@@ -134,6 +134,11 @@ class Catalog:
         return {ruling.id: ruling for ruling in rulings}
 
     @cached_property
+    def roots(self) -> frozenset[str]:
+        """The top folders of the library folders."""
+        return LIBRARY_ROOTS
+
+    @cached_property
     def _tables(self) -> dict[str, Any]:
         """The parsed TOML text."""
         return tomllib.loads(self._text)

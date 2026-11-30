@@ -37,7 +37,11 @@ class LibraryTests(TestCase):
 
     def setUp(t) -> None:
         t.listing = Mock(spec=['files', 'folders'], files=[], folders=[])
-        t.catalog = Mock(spec=['rule', 'rulings'], rulings={})
+        t.catalog = Mock(
+            spec=['rule', 'rulings', 'roots'],
+            rulings={},
+            roots=frozenset(('shows', 'movies')),
+        )
         t.streams = Mock(spec=['row'])
         t.damage = Mock(spec=['reasons'], reasons={})
         t.crc32 = Mock(spec=['results'], results={})
@@ -1006,6 +1010,21 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, {})
 
+    def test__library_folder(t) -> None:
+        with t.subTest('returns the folder below a library root'):
+            t.catalog.roots = frozenset(('shows', 'x'))
+
+            ret = t.library._library_folder('x/010.0.f/f.mkv')
+
+            t.assertEqual(ret, 'x/010.0.f')
+
+        with t.subTest("returns '' for a path outside the roots"):
+            t.catalog.roots = frozenset(('shows', 'x'))
+
+            ret = t.library._library_folder('staging/f/f.mkv')
+
+            t.assertEqual(ret, '')
+
     def test__subtitle_groups(t) -> None:
         with t.subTest(
             'groups by video, language, region, role and extension'
@@ -1863,6 +1882,16 @@ class LibraryTests(TestCase):
             ret = t.library._moved
 
             t.assertEqual(ret, frozenset())
+
+        with t.subTest('returns a video that moves in a film folder'):
+            t.catalog.roots = frozenset(('shows', 'movies', 'x'))
+            t.library.__dict__.pop('_moved', None)
+            t.library._placements = {'x/010.0.f/f.mkv': placement('movie')}
+            t.library._targets = {'x/010.0.f/f.mkv': 'x/010.0.f/f.en.mkv'}
+
+            ret = t.library._moved
+
+            t.assertEqual(ret, frozenset({'x/010.0.f/f.mkv'}))
 
     def test__renamed(t) -> None:
         with t.subTest('returns the new name of a video in its folder'):
