@@ -1448,6 +1448,7 @@ class LibraryTests(TestCase):
         t.library._kept_files = {'shows/x': sentinel.kept_files}
         t.library._copy_cases = {}
         t.library._unkeyed = frozenset()
+        t.library._moved = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
 
         ret = t.library._info_files
@@ -1646,7 +1647,42 @@ class LibraryTests(TestCase):
                 ],
             )
 
+        with t.subTest('marks the item of a video that the plan moves'):
+            info_file_class.reset_mock()
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {
+                'shows/x/r.mkv': placement(
+                    'episode', season=1, episode=2, episode_count=1, crc32=''
+                ),
+            }
+            t.library._rules = {'shows/x/r.mkv': rule(show='x')}
+            t.library._targets = {'shows/x/r.mkv': 'shows/x/x.s01e02.mkv'}
+            t.library._attributes = {'shows/x/r.mkv': sentinel.r}
+            t.library._copy_cases = {}
+            t.library._unkeyed = frozenset()
+            t.library._moved = frozenset({'shows/x/r.mkv'})
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            items = info_file_class.call_args.args[0]
+            t.assertEqual(
+                items,
+                [
+                    library.InfoItem(
+                        'x.s01e02.mkv',
+                        (1, 2),
+                        sentinel.r,
+                        '',
+                        False,
+                        count=1,
+                        moved=True,
+                    )
+                ],
+            )
+
         with t.subTest('raises ValueError for kept videos that lose entries'):
+            t.library._moved = frozenset()
             t.library.__dict__.pop('_info_files', None)
             t.library._placements = {
                 'e.mkv': placement(
@@ -1763,6 +1799,70 @@ class LibraryTests(TestCase):
             ret = t.library._carried
 
             t.assertEqual(ret, {'movies/m/m.mkv': 'm.en.mkv'})
+
+    def test__moved(t) -> None:
+        with t.subTest('returns a video that the plan moves in its folder'):
+            t.library._placements = {
+                'movies/m/m.mkv': placement('movie'),
+                'shows/x/old/x.s01e01.mkv': placement('episode'),
+                'shows/x/x.s01e02.mkv': placement('episode'),
+            }
+            t.library._targets = {
+                'movies/m/m.mkv': 'movies/m/m.en.mkv',
+                'shows/x/old/x.s01e01.mkv': 'shows/x/x.s01e01.mkv',
+                'shows/x/x.s01e02.mkv': 'shows/x/s01/x.s01e02.mkv',
+            }
+
+            ret = t.library._moved
+
+            t.assertEqual(
+                ret,
+                frozenset(
+                    {
+                        'movies/m/m.mkv',
+                        'shows/x/old/x.s01e01.mkv',
+                        'shows/x/x.s01e02.mkv',
+                    }
+                ),
+            )
+
+        with t.subTest('leaves out a video that keeps its path'):
+            t.library.__dict__.pop('_moved', None)
+            t.library._placements = {'movies/m/same.mkv': placement('movie')}
+            t.library._targets = {'movies/m/same.mkv': 'movies/m/same.mkv'}
+
+            ret = t.library._moved
+
+            t.assertEqual(ret, frozenset())
+
+        with t.subTest('leaves out a video that leaves its library folder'):
+            t.library.__dict__.pop('_moved', None)
+            t.library._placements = {'movies/m/away.mkv': placement('movie')}
+            t.library._targets = {'movies/m/away.mkv': 'movies/n/n.mkv'}
+
+            ret = t.library._moved
+
+            t.assertEqual(ret, frozenset())
+
+        with t.subTest('leaves out a video outside the libraries'):
+            t.library.__dict__.pop('_moved', None)
+            t.library._placements = {'staging/clip.mkv': placement('other')}
+            t.library._targets = {
+                'staging/clip.mkv': 'other/pack/pack.clip.mkv'
+            }
+
+            ret = t.library._moved
+
+            t.assertEqual(ret, frozenset())
+
+        with t.subTest('leaves out a file that is not a video'):
+            t.library.__dict__.pop('_moved', None)
+            t.library._placements = {'movies/m/m.srt': subtitle('en')}
+            t.library._targets = {'movies/m/m.srt': 'movies/m/m.en.srt'}
+
+            ret = t.library._moved
+
+            t.assertEqual(ret, frozenset())
 
     def test__renamed(t) -> None:
         with t.subTest('returns the new name of a video in its folder'):

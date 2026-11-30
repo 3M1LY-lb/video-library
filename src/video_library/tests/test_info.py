@@ -64,6 +64,14 @@ def unkeyed_copy(
     return InfoItem(name, code, attributes, '', False, copy=True, unkeyed=True)
 
 
+def moved_video(
+    name: str, code: tuple[int, int], attributes: dict[str, str]
+) -> InfoItem:
+    """Return an info item of a library video that the plan moves to
+    another path in its folder."""
+    return InfoItem(name, code, attributes, '', False, moved=True)
+
+
 class InfoItemTests(TestCase):
     """Unit tests for video_library.info.InfoItem."""
 
@@ -408,6 +416,7 @@ class InfoFileTests(TestCase):
             'x.s03e01.ja.mkv': '',
         }  # fmt: skip
         t.info_file._kept_spans = [((3, 1), (3, 2))]
+        t.info_file._kept_ranges = [((2, 1), (2, 4))]
         for new, expected in (
             (item('x.clip.mkv', None, PLAIN), True),
             (extra('x.trailer.mkv', PLAIN), False),
@@ -422,6 +431,10 @@ class InfoFileTests(TestCase):
             (episode_copy('x.s03e01.ja.mkv', (3, 1), PLAIN), True),
             (episode_copy('x.s03e01.en.mkv', (3, 1), PLAIN), False),
             (episode_copy('x.s02e02.en.mkv', (2, 2), PLAIN), False),
+            (moved_video('x.s02e02.mkv', (2, 2), PLAIN), True),
+            (moved_video('x.s02e05.mkv', (2, 5), PLAIN), False),
+            (episode_copy('x.s02e01.ja.mkv', (2, 1), PLAIN)._replace(
+                moved=True), False),
         ):  # fmt: skip
             with t.subTest(new.name, folder=new.folder):
                 ret = t.info_file._kept_covers(new)

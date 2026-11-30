@@ -309,6 +309,26 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+MOVED_UNDER_RANGE_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['s01e01-s01e02']
+
+[[rule]]
+match = '^shows/x/(Show|old/|x\\.s01e02)'
+show = 'x'
+regular_seasons = {seasons}
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = {seasons}
+"""
 KEPT_RANGE_CATALOG = """
 [[rule]]
 match = '^shows/x/INFO\\.yaml$'
@@ -2524,6 +2544,48 @@ class WritePlanTests(TestCase):
                 '  s01e01-s01e02:\n'
                 '    group: OLD\n',
             )
+
+    def test_moved_video_under_a_kept_range(t) -> None:
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        for move, folder, name, seasons in (
+            ('a rename', 'shows/x', 'Show.X.S01E02.WEB-DL.mkv', 1),
+            ('a move to the top', 'shows/x/old', 'x.s01e02.mkv', 1),
+            ('a move into a season folder', 'shows/x', 'x.s01e02.mkv', 2),
+        ):
+            folders = sorted({'', 'New', 'shows', 'shows/x', folder})
+            files = [
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.mkv',
+                f'{folder}/{name}',
+                THIRD_EPISODE,
+            ]
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{path}\n' for path in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            catalog = MOVED_UNDER_RANGE_CATALOG.format(seasons=seasons)
+            t.inputs['catalog'].write_text(catalog)
+            for entries, own in (
+                ('a range entry', ''),
+                ('an own entry and a range entry',
+                 f'  {name}:\n    group: OWN\n'),
+            ):  # fmt: skip
+                with t.subTest(f'{entries} of the old file stops {move}'):
+                    old_info.write_text(
+                        f'files:\n{own}  s01e01-s01e02:\n    group: OLD\n'
+                    )
+
+                    with t.assertRaises(ValueError) as caught:
+                        write_plan(
+                            **t.inputs, verified_on='2001-02-03', out=t.out
+                        )
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        'kept entries cover new files: x.s01e02.mkv',
+                    )
+                    t.assertFalse(t.out.exists())
 
     def test_new_episodes_under_a_kept_range(t) -> None:
         old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'

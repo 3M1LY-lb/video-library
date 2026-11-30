@@ -48,6 +48,7 @@ class InfoItem(NamedTuple):
     count: int = 1
     copy: bool = False
     unkeyed: bool = False
+    moved: bool = False
 
     @property
     def last_code(self) -> Code:

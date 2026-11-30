@@ -1079,6 +1079,12 @@ class Library:
                 unkeyed.add(path)
         return frozenset(unkeyed)
 
+    @cached_property
+    def _moved(self) -> frozenset[str]:
+        """The old paths of the listed videos that the plan moves to another
+        path in their library folder."""
+        raise NotImplementedError
+
     def _attributes_of(self, path: str) -> dict[str, str]:
         """Return the INFO.yaml attributes of one video."""
         facts = self._placements[path].facts
