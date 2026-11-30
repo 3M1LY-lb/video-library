@@ -3,6 +3,7 @@
 The catalog is a TOML text. Each `[[rule]]` table matches old paths by
 a regular expression, and the first matching rule decides a file. Each
 `[[ruling]]` table holds one case that the plan cannot settle alone.
+Each `[[collection]]` table holds the Kodi values of one collection.
 """
 
 import re
@@ -112,8 +113,14 @@ class Catalog:
             dot and 1 digit.
             A rule holds a collection or an order without the other key or
             without a movie.
+            A collection table holds a name that no rule holds as its
+            collection, or a fault that `collection_tables` names.
         """
-        return [self._rule(table) for table in self._tables.get('rule', [])]
+        rules = [self._rule(table) for table in self._tables.get('rule', [])]
+        for name in self.collection_tables:
+            if not any(rule.collection == name for rule in rules):
+                raise ValueError(f'collection table {name!r} without a rule')
+        return rules
 
     @cached_property
     def rulings(self) -> dict[str, Ruling]:
@@ -153,7 +160,28 @@ class Catalog:
             text with a character other than white space.
             Two collection tables hold the same name.
         """
-        raise NotImplementedError
+        tables: dict[str, CollectionTable] = {}
+        for number, table in enumerate(self._tables.get('collection', []), 1):
+            name = table.get('name') if isinstance(table, dict) else None
+            if not (isinstance(name, str) and name):
+                raise ValueError(f'collection table {number} without a name')
+            for key, value in table.items():
+                if key not in CollectionTable._fields:
+                    raise ValueError(
+                        f'unknown key in the collection table {name!r}: '
+                        f'{key!r}'
+                    )
+                if key != 'name' and not (
+                    isinstance(value, str) and value.strip()
+                ):
+                    raise ValueError(
+                        f'bad {key} in the collection table {name!r}: '
+                        f'{value!r}'
+                    )
+            if name in tables:
+                raise ValueError(f'collection table {name!r} twice')
+            tables[name] = CollectionTable(**table)
+        return tables
 
     @cached_property
     def roots(self) -> frozenset[str]:
