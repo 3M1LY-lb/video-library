@@ -205,8 +205,11 @@ changes no mode and no owner.
   matching rule decides a file. Each `[[ruling]]` table holds one case
   that the plan cannot settle alone: the key `id` names the case, and the
   key `outcome` records the decision. A table without `outcome` leaves
-  its case open. The keys of a rule are the fields of
-  `video_library.catalog.Rule`.
+  its case open. An id, and the key `ruling` of a rule, hold only
+  lower-case ASCII letters, digits, dots and hyphens, with a letter or a
+  digit first, and `plan` stops at another text, such as
+  `bad ruling id: 'Case'` for an id and `bad ruling: 'Case'` for a rule.
+  The keys of a rule are the fields of `video_library.catalog.Rule`.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
