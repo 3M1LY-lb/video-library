@@ -70,6 +70,31 @@ RAW_CONTROL = re.compile(
 LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
 
 
+COLLECTION_LISTING = [
+    ('d', ''),
+    ('d', 'staging'),
+    ('d', 'staging/film.one'),
+    ('f', 'staging/film.one/film.one.mkv'),
+    ('f', 'staging/film.one/film.one.nfo'),
+    ('d', 'staging/film.two'),
+    ('f', 'staging/film.two/film.two.mkv'),
+]
+COLLECTION_CATALOG = """
+[[rule]]
+match = '^staging/film[.]one/'
+movie = 'film.one'
+collection = 'x'
+order = '010.0'
+
+[[rule]]
+match = '^staging/film[.]two/'
+movie = 'film.two'
+collection = 'x'
+order = '020.0'
+"""
+KODI_NFO = '<?xml version="1.0"?>\n<movie><title>Film One</title></movie>\n'
+
+
 def write_drive(root: Path) -> dict[str, Path]:
     """Write the input files of an invented drive under `root`."""
     paths = {
@@ -289,6 +314,32 @@ class PlanCommandTests(TestCase):
                     'ruling: stream-unreadable\n',
                     (t.out / 'PLAN.txt').read_text(),
                 )
+
+    def test_plan_film_without_a_kodi_nfo(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n' for kind, path in COLLECTION_LISTING
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(COLLECTION_CATALOG)
+        nfo = t.inputs['texts'] / 'staging/film.one/film.one.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text(KODI_NFO)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    'no Kodi .nfo file in x/020.0.film.two: Kodi reads the '
+                    'folder name, with the order tag'
+                ),
+            ],
+        )
 
     def test_plan_line_breaks(t) -> None:
         damage = t.inputs['damage'].read_text()

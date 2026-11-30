@@ -224,6 +224,13 @@ class Library:
         ]  # fmt: skip
 
     @property
+    def notes(self) -> list[str]:
+        """One line for each film folder of a collection that the plan
+        fills and that holds no Kodi `.nfo` file after the plan. Kodi then
+        reads the folder name, with the order tag."""
+        raise NotImplementedError
+
+    @property
     def _file_rows(self) -> list[Row]:
         """The row of each listed file: replaced files first, then old path
         order.
@@ -435,6 +442,17 @@ class Library:
             stem = self._video_targets[video].rsplit('.', 1)[0]
             targets[path] = f'{stem}.nfo'
         return targets
+
+    @cached_property
+    def _film_folders(self) -> set[str]:
+        """The film folder of each placed film of a collection."""
+        raise NotImplementedError
+
+    @cached_property
+    def _nfo_folders(self) -> set[str]:
+        """The folders of the new paths of the movie `.nfo` files and of
+        the kept `.nfo` files."""
+        raise NotImplementedError
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:

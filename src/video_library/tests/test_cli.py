@@ -65,7 +65,9 @@ class MainTests(TestCase):
             t.assertEqual(ret, 0)
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
 
-        with t.subTest('plan writes the plan and counts its rows'):
+        with t.subTest(
+            'plan writes the plan, counts its rows, and prints its notes'
+        ):
             stdout.truncate(0)
             stdout.seek(0)
             write_plan.return_value.rows = [
@@ -73,6 +75,7 @@ class MainTests(TestCase):
                 for action in ('move', 'move', 'rmdir')
             ]
             write_plan.return_value.rulings = [sentinel.ruling]
+            write_plan.return_value.notes = ['note one', 'note two']
 
             ret = main(PLAN_ARGUMENTS)
 
@@ -93,7 +96,9 @@ class MainTests(TestCase):
                 '<rows: 3>\n'
                 '<move: 2>\n'
                 '<rmdir: 1>\n'
-                '<rulings: 1>\n',
+                '<rulings: 1>\n'
+                '<note one>\n'
+                '<note two>\n',
             )
 
         for stop, expected in (

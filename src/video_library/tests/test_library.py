@@ -472,6 +472,58 @@ class LibraryTests(TestCase):
         t.read_text.assert_called_once_with('f/f.nfo', 1048576)
         nfo_text.assert_called_once_with(sentinel.text, 'f/f.nfo')
 
+    def test_notes(t) -> None:
+        t.library._film_folders = {'x/020.0.b', 'x/010.0.a', 'x/030.0.c'}
+        t.library._nfo_folders = {'x/030.0.c', 'x/040.0.d'}
+
+        ret = t.library.notes
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'no Kodi .nfo file in x/010.0.a: Kodi reads the folder '
+                    'name, with the order tag'
+                ),
+                (
+                    'no Kodi .nfo file in x/020.0.b: Kodi reads the folder '
+                    'name, with the order tag'
+                ),
+            ],
+        )
+
+    def test__film_folders(t) -> None:
+        t.library._placements = {
+            'a.mkv': placement('movie'),
+            'b.mkv': placement('movie'),
+            'b.nfo': placement('nfo', extension='nfo'),
+            'e.mkv': placement('episode'),
+            'm.mkv': placement('movie'),
+        }
+        t.library._rules = {
+            'a.mkv': rule(movie='a', collection='x', order='010.0'),
+            'b.mkv': rule(
+                movie='b', collection='x', order='020.0', label='hd'
+            ),
+            'b.nfo': rule(movie='b', collection='x', order='030.0'),
+            'e.mkv': rule(show='s'),
+            'm.mkv': rule(movie='m'),
+        }
+
+        ret = t.library._film_folders
+
+        t.assertEqual(ret, {'x/010.0.a', 'x/020.0.b'})
+
+    def test__nfo_folders(t) -> None:
+        t.library._nfo_targets = {'f/f.nfo': 'x/010.0.a/a.nfo'}
+        t.library._kept_paths = frozenset(
+            {'x/020.0.b/b.nfo', 'x/030.0.c/c.mkv', 'x/040.0.d/D.NFO'}
+        )
+
+        ret = t.library._nfo_folders
+
+        t.assertEqual(ret, {'x/010.0.a', 'x/020.0.b', 'x/040.0.d'})
+
     def test__collection_problems(t) -> None:
         t.catalog.collections = {
             name: rule(match=re.compile(pattern))
