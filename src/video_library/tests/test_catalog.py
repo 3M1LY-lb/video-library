@@ -273,6 +273,7 @@ class CatalogTests(TestCase):
                 {'match': 'language', 'label': 'en'},
                 {'match': 'edition', 'label': 'extended'},
                 {'match': 'resolution', 'label': '1080p'},
+                {'match': 'words', 'label': '3d.hsbs'},
                 {'match': 'empty', 'label': ''},
                 {'match': 'missing'},
             ]
@@ -283,13 +284,18 @@ class CatalogTests(TestCase):
 
             t.assertEqual(
                 [rule.label for rule in ret],
-                ['en', 'extended', '1080p', '', ''],
+                ['en', 'extended', '1080p', '3d.hsbs', '', ''],
             )
 
         for label, message in (
             ('EN', "bad label: 'EN'"),
             ('en-us', "bad label: 'en-us'"),
-            ('en.us', "bad label: 'en.us'"),
+            ('.3d', "bad label: '.3d'"),
+            ('3d.', "bad label: '3d.'"),
+            ('3d..hsbs', "bad label: '3d..hsbs'"),
+            ('3d/hsbs', "bad label: '3d/hsbs'"),
+            ('3D.hsbs', "bad label: '3D.hsbs'"),
+            ('3d hsbs', "bad label: '3d hsbs'"),
             ('é', "bad label: 'é'"),
             ('en\n', "bad label: 'en\\n'"),
         ):

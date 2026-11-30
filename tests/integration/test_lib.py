@@ -825,6 +825,20 @@ order = '010.0'
 {LATE_SUBTITLE_CATALOG}"""
 UNREADABLE_FILM = 'staging/film.one/film.one.mkv\t1' + '\t' * 13
 
+LABELLED_3D_COPY = 'copies/a/film.mkv'
+SEVERAL_WORDS_CATALOG = """
+[[rule]]
+match = '^copies/a/'
+movie = 'film.one.2001'
+label = '3d.hsbs'
+"""
+PREFIX_LABEL_CATALOG = f"""{SEVERAL_WORDS_CATALOG}
+[[rule]]
+match = '^copies/b/'
+movie = 'film.one.2001'
+label = '3d'
+"""
+
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
     """Write the plan inputs of a drive that replaces one library file
@@ -2248,6 +2262,47 @@ class WritePlanTests(TestCase):
                 'crc32:\n'
                 "  film.2001.ja.mkv: '11223344'\n"
                 "  film.2001.en.mp4: 'AABBCCDD'\n",
+            )
+
+    def test_label_of_several_words(t) -> None:
+        with t.subTest('names a copy by each word of its label'):
+            t.inputs['listing'].write_text(listing_of([LABELLED_3D_COPY]))
+            t.inputs['catalog'].write_text(SEVERAL_WORDS_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        f'move\t{LABELLED_3D_COPY}\t'
+                        'movies/film.one.2001/film.one.2001.3d.hsbs.mkv\t'
+                    ),
+                    'create\t\tmovies/film.one.2001/INFO.yaml\t',
+                    'rmdir\tcopies/a\t\t',
+                    'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('refuses a label that starts another label'):
+            files = [LABELLED_3D_COPY, 'copies/b/film.mkv']
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(PREFIX_LABEL_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        'stem film.one.2001.3d is a prefix of '
+                        'film.one.2001.3d.hsbs in movies/film.one.2001'
+                    ),
+                ],
             )
 
     def test_labelled_episode(t) -> None:
