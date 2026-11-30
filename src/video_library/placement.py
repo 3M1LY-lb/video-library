@@ -87,13 +87,15 @@ class Placement:
     @property
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`,
-        `subtitle`, `artwork`, `readme`, `remove`, `delete`, `keep`, or
-        `unplanned`."""
+        `subtitle`, `nfo`, `artwork`, `readme`, `remove`, `delete`, `keep`,
+        or `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
         if rule and rule.readme:
             return 'readme'
+        if self._movie_nfo:
+            return 'nfo'
         if self._removed:
             return 'remove'
         if self.extension in SUBTITLES:

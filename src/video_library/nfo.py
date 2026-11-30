@@ -1,7 +1,9 @@
 """The `.nfo` files that Kodi reads beside a movie."""
 
-from functools import cached_property
+from contextlib import suppress
+from functools import cached_property, partial
 from typing import NamedTuple, NoReturn
+from xml.parsers.expat import ExpatError, ParserCreate
 
 # The most bytes that the plan reads of the text copy of a `.nfo` file.
 NFO_LIMIT = 1_048_576
@@ -23,7 +25,9 @@ class NfoText:
         ValueError
             The text holds a DOCTYPE, which can declare an entity.
         """
-        raise NotImplementedError
+        return NfoValues(
+            movie=self._outline.root == 'movie',
+        )
 
     @cached_property
     def _outline(self) -> '_Outline':
@@ -35,7 +39,13 @@ class NfoText:
         ValueError
             The text holds a DOCTYPE, which can declare an entity.
         """
-        raise NotImplementedError
+        outline = _Outline()
+        parser = ParserCreate()
+        parser.StartDoctypeDeclHandler = partial(_refuse_doctype, self._path)
+        parser.StartElementHandler = outline.start
+        with suppress(ExpatError):
+            parser.Parse(self._raw_text, True)
+        return outline
 
 
 class NfoValues(NamedTuple):
@@ -56,9 +66,9 @@ class _Outline:
 
     def start(self, name: str, _: object) -> None:
         """Keep the start of the element `name`."""
-        raise NotImplementedError
+        self.root = self.root or name
 
 
 def _refuse_doctype(path: str, *_: object) -> NoReturn:
     """Raise ValueError for the DOCTYPE of the `.nfo` file at `path`."""
-    raise NotImplementedError
+    raise ValueError(f'.nfo file with a DOCTYPE: {path}')

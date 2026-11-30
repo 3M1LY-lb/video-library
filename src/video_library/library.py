@@ -13,7 +13,7 @@ from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
-from video_library.nfo import NfoText, NfoValues
+from video_library.nfo import NFO_LIMIT, NfoText, NfoValues
 from video_library.placement import (
     ARTWORK,
     LANGUAGE_NAME,
@@ -304,7 +304,9 @@ class Library:
         """
         placements = {
             listed.path: Placement(
-                listed.path, self._catalog.rule(listed.path)
+                listed.path,
+                self._catalog.rule(listed.path),
+                movie_nfo=listed.path in self._movie_nfos,
             )
             for listed in self._listing.files
                 if not in_removed(listed.path)
@@ -333,11 +335,20 @@ class Library:
         OSError
             A text copy is missing or unreadable.
         """
-        raise NotImplementedError
+        return {
+            listed.path: values
+            for listed in self._listing.files
+                if listed.path.lower().endswith('.nfo')
+                and not in_removed(listed.path)
+                and (rule := self._catalog.rule(listed.path))
+                and rule.collection
+                and not (rule.action or rule.readme)
+                and (values := self._nfo_text(listed.path).values).movie
+        }  # fmt: skip
 
     def _nfo_text(self, path: str) -> NfoText:
         """Return the text copy of the `.nfo` file at `path`."""
-        raise NotImplementedError
+        return NfoText(self._read_text(path, NFO_LIMIT), path)
 
     @cached_property
     def _collection_problems(self) -> list[str]:
@@ -403,22 +414,27 @@ class Library:
         subtitles = {
             path: target for path, (target, _) in self._subtitles.items()
         }
-        return self._video_targets | subtitles
+        return self._video_targets | subtitles | self._nfo_targets
 
     @cached_property
     def _video_targets(self) -> dict[str, str]:
-        """The new path of each file that is not a subtitle."""
+        """The new path of each file that is not a subtitle or a movie
+        `.nfo` file."""
         return {
             path: self._target(path, placement)
             for path, placement in self._placements.items()
-                if placement.kind != 'subtitle'
+                if placement.kind not in ('subtitle', 'nfo')
         }  # fmt: skip
 
     @cached_property
     def _nfo_targets(self) -> dict[str, str]:
         """The new path of each movie `.nfo` file: the new stem of its
         video and the extension `nfo`."""
-        raise NotImplementedError
+        targets = {}
+        for path, video in self._nfo_videos.items():
+            stem = self._video_targets[video].rsplit('.', 1)[0]
+            targets[path] = f'{stem}.nfo'
+        return targets
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -516,7 +532,11 @@ class Library:
     @cached_property
     def _nfo_videos(self) -> dict[str, str]:
         """The video of each movie `.nfo` file."""
-        raise NotImplementedError
+        return {
+            path: self._nfo_video(path)
+            for path, placement in self._placements.items()
+                if placement.kind == 'nfo'
+        }  # fmt: skip
 
     def _nfo_video(self, path: str) -> str:
         """Return the video of a movie `.nfo` file.
@@ -531,7 +551,20 @@ class Library:
             No video matches the file, or the film folder of a `movie.nfo`
             file holds two or more videos.
         """
-        raise NotImplementedError
+        if path.rpartition('/')[2].lower() != 'movie.nfo':
+            return self._video_of(path)
+        folder = _movie_folder(self._rules[path])
+        films = [
+            video
+            for video, target in self._video_targets.items()
+                if target.rpartition('/')[0] == folder
+                and self._placements[video].extension in VIDEOS
+        ]  # fmt: skip
+        if len(films) > 1:
+            raise ValueError(f'cannot choose a copy for the .nfo file: {path}')
+        if not films:
+            raise ValueError(f'.nfo file without a video: {path}')
+        return films[0]
 
     @cached_property
     def _subtitle_placements(self) -> dict[str, Placement]:
@@ -621,6 +654,10 @@ class Library:
                 rulings[path] = rule.ruling
             elif placement.kind == 'subtitle':
                 inherited = rulings.get(video) or self._subtitles[path][1]
+                if inherited:
+                    rulings[path] = inherited
+            elif placement.kind == 'nfo':
+                inherited = rulings.get(self._nfo_videos[path])
                 if inherited:
                     rulings[path] = inherited
         return rulings
@@ -1227,15 +1264,15 @@ class Library:
         return '\n'.join(texts)
 
     def _video_of(self, path: str) -> str:
-        """Return the video that a subtitle belongs to.
+        """Return the video of a subtitle or of a movie `.nfo` file.
 
-        A subtitle whose folder holds no video takes the kept video that
-        fits its rule.
+        A file whose folder holds no video takes the kept video that fits
+        its rule.
 
         Raises
         ------
         ValueError
-            No video matches the subtitle.
+            No video matches the file.
         """
         parts = path.split('/')
         subtitle_indexes = [
@@ -1261,12 +1298,14 @@ class Library:
             if videos
             else self._kept_video(path)
         )
-        if not found:
-            raise ValueError(f'subtitle without a video: {path}')
-        return found
+        if found:
+            return found
+        if path.lower().endswith('.nfo'):
+            raise ValueError(f'.nfo file without a video: {path}')
+        raise ValueError(f'subtitle without a video: {path}')
 
     def _kept_video(self, path: str) -> str:
-        """Return the only kept video that fits a subtitle rule, or ''."""
+        """Return the only kept video that fits the rule of a file, or ''."""
         rule = self._rules[path]
         candidates: list[str] = []
         if rule and rule.movie:

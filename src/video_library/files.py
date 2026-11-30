@@ -52,7 +52,11 @@ class TextCopies:
             more than `limit` bytes.
         """
         _check_inside(path, 'copies')
-        data = (self._root / path).read_bytes()
+        size = -1 if limit is None else limit + 1
+        with (self._root / path).open('rb') as copy:
+            data = copy.read(size)
+        if limit is not None and len(data) > limit:
+            raise ValueError(f'text copy over {limit} bytes: {path}')
         encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'
         return data.decode(encoding, errors='replace')
 
