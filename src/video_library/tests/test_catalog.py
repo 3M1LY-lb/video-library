@@ -385,6 +385,26 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        for value, message in (
+            ('a/b.2001', "bad movie in the rule 'x': 'a/b.2001'"),
+            ('../film.2001', "bad movie in the rule 'x': '../film.2001'"),
+            ('..', "bad movie in the rule 'x': '..'"),
+            ('.film.2001', "bad movie in the rule 'x': '.film.2001'"),
+            ('Film.2001', "bad movie in the rule 'x': 'Film.2001'"),
+            (' ', "bad movie in the rule 'x': ' '"),
+            ('film.2001\n', "bad movie in the rule 'x': 'film.2001\\n'"),
+            (2001, "bad movie in the rule 'x': 2001"),
+            (0, "bad movie in the rule 'x': 0"),
+        ):
+            with t.subTest('raises ValueError on a bad movie', value=value):
+                t.catalog._tables = {'rule': [{'match': 'x', 'movie': value}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
         for table, message in (
             (
                 {'movie': 'film.2001', 'collection': 'saga'},

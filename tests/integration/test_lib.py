@@ -133,6 +133,13 @@ UNKNOWN_ACTION_CATALOG = f"""
 match = '^New/'
 action = 'kepe'
 {CATALOG}"""
+SLASH_MOVIE_CATALOG = f"""
+[[rule]]
+match = '[.]S01E01[.]'
+movie = 'a/b.2001'
+collection = 'x'
+order = '010.0'
+{CATALOG}"""
 MOVIE_FOLDER_FILES = (
     'movies/film.2001/INFO.yaml',
     'movies/film.2001/film.2001-poster.jpg',
@@ -1343,6 +1350,22 @@ class WritePlanTests(TestCase):
                 write_plan(**inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(str(caught.exception), "unknown action: 'kepe'")
+
+        with t.subTest('a movie of another form than a name stops the plan'):
+            folder = t.root.parent / 'slash-movie'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            inputs['catalog'].write_text(SLASH_MOVIE_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                "bad movie in the rule '[.]S01E01[.]': 'a/b.2001'",
+            )
 
         with t.subTest('a kept library folder stays where it is'):
             folder = t.root.parent / 'keep'
