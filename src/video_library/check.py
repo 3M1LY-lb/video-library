@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from functools import cached_property
 
+from video_library.catalog import RULING_ID
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     REMOVED,
@@ -37,6 +38,7 @@ class PlanCheck:
         return [
             *self._line_problems,
             *self._row_problems,
+            *self._ruling_problems,
             *self._path_problems,
             *self._file_problems,
             *self._shared_problems,
@@ -87,7 +89,11 @@ class PlanCheck:
     @property
     def _ruling_problems(self) -> list[str]:
         """Rows with a ruling that `RULING_ID` does not match in full."""
-        raise NotImplementedError
+        return [
+            f'row has a bad ruling {row.ruling!r}: {row.old or row.new}'
+            for row in self._rows
+                if row.ruling and not RULING_ID.fullmatch(row.ruling)
+        ]  # fmt: skip
 
     @property
     def _path_problems(self) -> list[str]:
