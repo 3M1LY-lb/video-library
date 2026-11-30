@@ -29,11 +29,12 @@ python3 -I bin/video-library check \
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. Otherwise `plan` prints the number of rows, the number of rows of
-each action, such as `keep: 2`, and the number of rulings. `check` exits
-with 1 and prints one line per broken invariant, or exits with 0. Each
-command prints a control character (C0, DEL, C1, a bidi control, or a
-line or paragraph separator) of a path or a journal line in its escape
-form, such as `\x1b` for ESC.
+each action, such as `keep: 2`, and the number of rulings. Then it prints
+the notes on the films of a collection (see "A film in a collection").
+`check` exits with 1 and prints one line per broken invariant, or exits
+with 0. Each command prints a control character (C0, DEL, C1, a bidi
+control, or a line or paragraph separator) of a path or a journal line in
+its escape form, such as `\x1b` for ESC.
 `check` splits each new path at its dots and slashes, and refuses the
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with
@@ -66,7 +67,9 @@ names that Kodi stacks into one entry, such as `film.2001.ca.mkv` and
 `film.2001.da.mkv`, with
 `Kodi stacks film.2001.ca.mkv and film.2001.da.mkv in movies/film.2001`.
 The stack test replays the stack walk of Kodi 21.3. It tests a movie
-folder only, because Kodi stacks files only when it scans a movie folder.
+folder and the film folder of a collection only. Kodi stacks files only
+when it scans a movie folder. Kodi scans the film folder of a collection
+as a movie folder (see "Names and order tags").
 Each of the three tests refuses a set of videos only when a new path of a
 row without an open ruling holds at least one of them, because `apply`
 holds back a row with an open ruling, and its new path is provisional.
@@ -210,7 +213,8 @@ changes no mode and no owner.
   `bad CRC32 result: 'ok\r'`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
-  `README.md`.
+  `README.md`. `plan` also reads the copy of each `.nfo` file of a film in
+  a collection (see "A film in a collection").
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
   a regular expression, which can match any part of a path, and the first
   matching rule decides a file. Each `[[ruling]]` table holds one case
@@ -236,6 +240,52 @@ changes no mode and no owner.
   file under `.actors/` takes the path `movies/<movie>/.actors/<name>`,
   with no label. Without a label, a movie takes `movies/<movie>/<movie>.<ext>`,
   and its artwork takes `<movie>-<kind>.<ext>`. See "Two copies of a film".
+- The keys `collection` and `order` place a film in a collection: a folder
+  at the root of the drive that holds films in an order. A rule that holds
+  one of the two keys also holds the other one and `movie`. Such a movie
+  takes the path `<collection>/<order>.<movie>/<movie>.<ext>`, such as
+  `x/010.0.film.one.2001/film.one.2001.mkv`, in place of
+  `movies/<movie>/<movie>.<ext>`. With a label, it takes
+  `<collection>/<order>.<movie>/<movie>.<label>.<ext>`. Its subtitles, its
+  artwork and its `README.md` take the names that they take in
+  `movies/<movie>/`. See "A film in a collection".
+- A collection takes the form of a library name: words of lower-case ASCII
+  letters and digits, joined by dots, with a hyphen allowed inside a word.
+  It is not `shows` or `movies`. `plan` stops at another text, such as
+  `bad collection in the rule '^staging/one/': 'X'`.
+- The key `movie` takes the form of a library name too, under `movies/`
+  and in a collection. The form applies to each rule that holds the key,
+  even a rule that sets `action`. `plan` stops at another text, such as with
+  `bad movie in the rule '^staging/one/': 'a/b.2001'`, and at a value that
+  is not a text, such as with `bad movie in the rule '^staging/one/': 2001`.
+- An order is a tag of 3 digits, a dot and 1 digit, such as `010.0`. The
+  tags sort as text, so the film folders of a collection list in the order
+  of their tags. Write the tag in quotes, because TOML reads `order = 10.0`
+  as a number. `plan` stops at another value, such as with
+  `bad order in the rule '^staging/one/': 10.0; an order is 3 digits, a
+  dot and 1 digit, such as 090.0`.
+- `plan` stops at a rule with only one of the two keys, or without `movie`,
+  such as with `collection without order in the rule '^staging/one/'` or
+  `collection without movie in the rule '^staging/one/'`.
+- A `[[collection]]` table holds two Kodi values of one collection. The
+  key `name` names the collection. The key `set` holds the name of the
+  Kodi movie set of its films. The key `sort_prefix` holds the start of
+  the Kodi sort title of each of its films. A table can leave out `set`
+  and `sort_prefix`, and a collection does not need a table. `plan`
+  compares these values with the Kodi `.nfo` files, and the tool does not
+  write them (see "A film in a collection").
+- The sort key of a film in a collection is the `sort_prefix` of its table
+  and then its order tag without the dot, such as `pre0100` for the prefix
+  `pre` and the order `010.0`.
+- `plan` stops at a fault of a `[[collection]]` table. A table without a
+  name stops it with `collection table 2 without a name`, where the number
+  counts the tables from 1. A key other than `name`, `set` and
+  `sort_prefix` stops it with
+  `unknown key in the collection table 'x': 'title'`. A value that is not
+  a text with a character other than white space stops it with
+  `bad set in the collection table 'x': ' '`. A second table with one name
+  stops it with `collection table 'x' twice`. A name that no rule holds as
+  its collection stops it with `collection table 'x' without a rule`.
 - An episode whose rule holds a label takes the name
   `<show>.<code>.<label>.<title>.<ext>`, such as `x.s01e01.ja.pilot.mkv`:
   the label follows the episode code. An extra takes no label. On a
@@ -506,6 +556,191 @@ The labels have these limits:
 - The catalog accepts a label that `check` then refuses: a year, such as
   `1999`, which Kodi reads as the year of the film, or `cd1` beside
   `cd2`, which Kodi stacks.
+
+## A film in a collection
+
+A collection holds each film in a film folder `<order>.<movie>/`, and the
+order tag leads the folder name (see Inputs). A film folder is a library
+folder, so the rules of Inputs for a library folder apply to it, such as
+the keep rule and `kept_entries`.
+
+With two staged films in `staging/one/` and `staging/two/`, this catalog
+places them in the collection `x`:
+
+```toml
+[[rule]]
+match = '^staging/one/'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+
+[[rule]]
+match = '^staging/two/'
+movie = 'film.two.2002'
+collection = 'x'
+order = '020.0'
+
+[[collection]]
+name = 'x'
+set = 'set one'
+sort_prefix = 'pre'
+```
+
+The catalog gives these new paths, where `<release>` stands for
+`Film.Two.2002.1080p.WEB-DL.x264-GRP`:
+
+```text
+old path                         new path
+staging/one/film.one.2001.mkv    x/010.0.film.one.2001/film.one.2001.mkv
+staging/one/film.one.2001.nfo    x/010.0.film.one.2001/film.one.2001.nfo
+staging/one/info.nfo             _removed/staging/one/info.nfo
+staging/two/<release>.mkv        x/020.0.film.two.2002/film.two.2002.mkv
+staging/two/movie.nfo            x/020.0.film.two.2002/film.two.2002.nfo
+```
+
+The two `.nfo` files of the films are Kodi `.nfo` files, and `info.nfo`
+is a file of plain text (see "Kodi .nfo files"). Each film folder gets a
+new `INFO.yaml`. Its first lines name the collection and the order tag.
+The tag stays in quotes, so that YAML reads it as a text:
+
+```yaml
+collection: x
+order: '010.0'
+files:
+```
+
+### Names and order tags
+
+`check` tests the film folders of a collection:
+
+- The name of the film ends in its year, as under `movies/`. The catalog
+  accepts a movie without a year, but `check` refuses its videos, such as
+  with `movie folder without a year: x/010.0.film.one/film.one.mkv`. Kodi
+  ends the title of a film at its year. Without a year, Kodi reads the
+  label of a copy as a part of the title.
+- `check` replays the name reading of Kodi against the folder name
+  without its order tag, as under `movies/`. For the movie
+  `film.six.1080p.2006`, it gives
+  `Kodi reads 'film six' 2006 from <new path>`.
+- `check` refuses video names that Kodi stacks into one entry, as under
+  `movies/`. For two copies with the labels `a` and `b`, it gives
+  `Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in x/010.0.film.one.2001`.
+- `check` refuses a film folder whose order tag has another form than 3
+  digits, a dot and 1 digit, such as the kept folder `x/10.film.one.2001/`,
+  with `order tag of a wrong form: x/10.film.one.2001`. The order tag is
+  the part of the folder name before the movie name of one of its videos.
+- `check` refuses one order tag on two films of one collection, such as
+  with `order tag 020.0 names 2 films in x`. It counts the kept film
+  folders of the collection too.
+- `check` knows a collection only by a new film folder in it, because the
+  plan table does not name the collections. So it tests the kept film
+  folders of a collection only when the plan adds a film folder there.
+
+`plan` stops when a collection names a root folder of other files: the
+root folder of a listed file outside a film folder `<order>.<movie>/`,
+such as the folder of the staged files, or the root folder of the new
+path of a file outside the Kodi libraries, such as from a rule with
+`other = 'x'`. With `collection = 'staging'` in the rule of
+`staging/one/`, it stops with `collection in the rule '^staging/one/'
+names a folder of other files: 'staging'`. The test ignores case,
+because a drive can ignore case, so a folder `Staging/` stops the
+collection `staging` too. A collection is a root of the library, so the
+stop keeps a folder of other files out of the library.
+
+### Two copies
+
+Two copies of one film share one film folder. The rule of each copy holds
+the same `movie`, `collection` and `order`, and a label of its own, such
+as `en` and `ja`. The copies then take the names `film.one.2001.en.mkv`
+and `film.one.2001.ja.mkv` in `x/010.0.film.one.2001/`. Each copy needs a
+label, because `check` refuses a video stem that starts another video
+stem of its folder (see Commands):
+`stem film.one.2001 is a prefix of film.one.2001.ja in x/010.0.film.one.2001`.
+`check` also refuses two copies whose labels make Kodi stack their videos
+into one entry, such as `a` and `b` (see "Names and order tags"). The
+labels `hd` and `sd` pass.
+
+### Kodi .nfo files
+
+Kodi reads the title, the sort title and the movie set of a film from its
+`.nfo` file. `plan` counts a `.nfo` file as a Kodi `.nfo` file when its
+text is XML with the root element `movie`. To tell, `plan` reads the text
+copy of each `.nfo` file outside `_removed/` whose rule holds `collection`
+and sets neither `action` nor `readme`. A missing or unreadable copy
+stops `plan`.
+
+- A Kodi `.nfo` file follows its video: the video of its name in its old
+  folder, as for a subtitle (see Inputs). It takes the new stem of that
+  video and the extension `nfo`, such as `film.one.2001.en.nfo`.
+- A Kodi `movie.nfo` file follows the one video of the film folder of its
+  rule, placed or kept, such as `film.two.2002.nfo` in the example above.
+- A late Kodi `.nfo` file, in an old folder without a video, goes beside
+  the kept video of the film folder of its rule. A late subtitle of the
+  film does the same (see Inputs). With the keep rule `match = '^x/'` and
+  a rule with `movie = 'film.five.2005'`, `collection = 'x'` and
+  `order = '050.0'`, `staging/late/film.five.2005.nfo` becomes
+  `film.five.2005.nfo` beside the kept
+  `x/050.0.film.five.2005/film.five.2005.mkv`.
+- Each other `.nfo` file moves to `_removed/`: a file of plain text, such
+  as `info.nfo` in the example above, and each `.nfo` file of a rule
+  without `collection`. A rule that sets `action` or `readme` decides its
+  `.nfo` file as it decides each other file.
+
+`plan` stops at these `.nfo` files:
+
+- `.nfo file with a DOCTYPE: <old path>`: the text copy holds a DOCTYPE.
+  The read refuses it, so that no entity expands and no external file
+  loads.
+- `text copy over 1048576 bytes: <old path>`: the text copy holds more
+  than 1 MiB.
+- `cannot choose a copy for the .nfo file: <old path>`: a `movie.nfo` file
+  whose film folder holds two or more videos, such as two copies.
+- `.nfo file without a video: <old path>`: a Kodi `.nfo` file for which
+  `plan` finds no video.
+
+### Notes of the plan
+
+After its counts, `plan` prints a note for each of these findings. A note
+does not stop the plan. The tool does not write the text of a `.nfo`
+file.
+
+```text
+no Kodi .nfo file in <folder>: Kodi reads the folder name, with the order tag
+XML fault in <new path>: the plan reads the values before the fault
+set '<set>' in <new path>: the catalog gives '<set of the table>'
+sort title '<sort title>' in <new path>: the sort key is '<sort key>'
+```
+
+- The first note names a film folder that the plan fills and that holds
+  no Kodi `.nfo` file after the plan. Kodi then reads the folder name,
+  with its order tag, as the name of the film. A kept `.nfo` file of the
+  folder counts, and `plan` does not read its text.
+- The second note names a Kodi `.nfo` file that the plan places, when its
+  XML form holds a fault. Text after the root element does not count. A
+  value whose element is open at the fault gets no note, such as the set
+  of `<movie><set>set one</sett></movie>`. The next notes of the file
+  compare the other values that the plan reads before the fault.
+- The third note names a Kodi `.nfo` file that the plan places, when the
+  table holds a `set` and the file holds another set or none. The set of
+  the file is the text of the `name` element of the first `set` element
+  below the root, also when that text is empty, or the text of that `set`
+  element when it holds no `name` element.
+- The fourth note names a Kodi `.nfo` file that the plan places, when the
+  table holds a `sort_prefix` and the sort title of the file does not fit
+  the sort key (see Inputs). The sort title is the text of the first
+  `sorttitle` element below the root. The sort title of a film without a
+  label fits when it equals the sort key, such as `pre0100`. The sort
+  title of a copy with a label fits when it starts with the sort key, such
+  as `pre0100 en`.
+- The text of an element ends at its first child element.
+- Each comparison ignores the white space at the ends of a value.
+- A note shows at most 80 characters of a value of the file: a longer
+  value shows its first 80 characters and then `...` after the quotes.
+  Each comparison reads the whole value.
+
+In the example above, a `movie.nfo` file with the set `set two` and the
+sort title `other` gives two notes for
+`x/020.0.film.two.2002/film.two.2002.nfo`.
 
 ## Two copies of an episode
 
