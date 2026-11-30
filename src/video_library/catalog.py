@@ -23,6 +23,9 @@ TAG_CHOICES = {
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 LABEL = re.compile('[a-z0-9]+')
+# A ruling id ends a row of plan.tsv, so its form keeps out each space and
+# control character.
+RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
 
 
 class Rule(NamedTuple):
@@ -135,3 +138,8 @@ class Catalog:
                 if key in table
         }  # fmt: skip
         return Rule(**(table | compiled))
+
+
+def _is_ruling_id(value: object) -> bool:
+    """Return whether `value` is a text that `RULING_ID` matches in full."""
+    raise NotImplementedError

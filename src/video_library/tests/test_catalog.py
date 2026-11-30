@@ -1,6 +1,7 @@
 from unittest import TestCase
+from unittest.mock import sentinel
 
-from video_library.catalog import Catalog, Rule, Ruling
+from video_library.catalog import Catalog, Rule, Ruling, _is_ruling_id
 
 TEXT = """
 [[rule]]
@@ -134,6 +135,23 @@ class CatalogTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 t.catalog._rules
             t.assertEqual(str(caught.exception), "unknown ruling: 'none'")
+
+        for ruling, message in (
+            ('\r', "bad ruling: '\\r'"),
+            (0, 'bad ruling: 0'),
+        ):
+            with t.subTest(
+                'raises ValueError on a ruling of another form', ruling=ruling
+            ):
+                tables = [{'match': 'x', 'ruling': ruling}]
+                t.catalog._tables = {'rule': tables}
+                t.catalog.__dict__.pop('_rules', None)
+                t.catalog.rulings = {ruling: sentinel.ruling}
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
 
         with t.subTest('reads each action, also an empty one'):
             tables = [
@@ -278,22 +296,77 @@ class CatalogTests(TestCase):
                 t.assertEqual(str(caught.exception), message)
 
     def test_rulings(t) -> None:
-        ret = t.catalog.rulings
-        t.assertEqual(
-            ret,
-            {
-                'first-case': Ruling(
-                    id='first-case',
-                    case='The case text.',
-                    options=('a: one way', 'b: another way'),
-                    recommendation='a',
-                ),
-                'settled-case': Ruling(
-                    id='settled-case',
-                    case='',
-                    options=(),
-                    recommendation='',
-                    outcome='b, as ruled.',
-                ),
-            },
-        )
+        with t.subTest('reads each ruling by its id'):
+            ret = t.catalog.rulings
+            t.assertEqual(
+                ret,
+                {
+                    'first-case': Ruling(
+                        id='first-case',
+                        case='The case text.',
+                        options=('a: one way', 'b: another way'),
+                        recommendation='a',
+                    ),
+                    'settled-case': Ruling(
+                        id='settled-case',
+                        case='',
+                        options=(),
+                        recommendation='',
+                        outcome='b, as ruled.',
+                    ),
+                },
+            )
+
+        for ruling_id, message in (
+            ('\r', "bad ruling id: '\\r'"),
+            ('\nrmdir\tunlisted-empty\t\t',
+             "bad ruling id: '\\nrmdir\\tunlisted-empty\\t\\t'"),
+            (5, 'bad ruling id: 5'),
+        ):  # fmt: skip
+            with t.subTest(
+                'raises ValueError on an id of another form', id=ruling_id
+            ):
+                t.catalog._tables = {'ruling': [{'id': ruling_id}]}
+                t.catalog.__dict__.pop('rulings', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog.rulings
+
+                t.assertEqual(str(caught.exception), message)
+
+
+class IsRulingIdTests(TestCase):
+    """Unit tests for video_library.catalog._is_ruling_id."""
+
+    def test_accepts_a_text_of_the_form(t) -> None:
+        for value in (
+            'case',
+            'copies-show.one.s01e01',
+            'subtitles-film.2001',
+            '0',
+        ):
+            with t.subTest(value=value):
+                ret = _is_ruling_id(value)
+                t.assertIs(ret, True)
+
+    def test_refuses_a_text_of_another_form(t) -> None:
+        for value in (
+            '',
+            'Case',
+            'a case',
+            'a_case',
+            '-case',
+            '.case',
+            'case\n',
+            '\r',
+            'é',
+        ):
+            with t.subTest(value=value):
+                ret = _is_ruling_id(value)
+                t.assertIs(ret, False)
+
+    def test_refuses_a_value_that_is_not_text(t) -> None:
+        for value in (0, 5, 1.5, True, None):
+            with t.subTest(value=value):
+                ret = _is_ruling_id(value)
+                t.assertIs(ret, False)

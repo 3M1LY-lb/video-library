@@ -349,6 +349,36 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_ruling_id(t) -> None:
+        for ruling_id, expected in (
+            ('"\\r"', "bad ruling: '\\r'"),
+            ('"\\nrmdir\\tunlisted-empty\\t\\t"',
+             "bad ruling: '\\nrmdir\\tunlisted-empty\\t\\t'"),
+            ('"\\ncreate\\t\\tzz/note.md\\t"',
+             "bad ruling: '\\ncreate\\t\\tzz/note.md\\t'"),
+        ):  # fmt: skip
+            with t.subTest('stops at a ruling of another form', id=ruling_id):
+                t.inputs['catalog'].write_text(
+                    CATALOG.replace("'notes-case'", ruling_id)
+                )
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
+                t.assertFalse(t.out.exists())
+
+        with t.subTest('stops at an id of another form that no rule names'):
+            t.inputs['catalog'].write_text(
+                CATALOG.replace("id = 'notes-case'", 'id = "\\r"')
+            )
+
+            ret = run(*t.plan_arguments)
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(ret.stdout, "plan stopped: bad ruling id: '\\r'\n")
+            t.assertFalse(t.out.exists())
+
     def test_plan_again(t) -> None:
         run(*t.plan_arguments)
         first = {
