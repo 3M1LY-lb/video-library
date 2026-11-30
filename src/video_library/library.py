@@ -326,6 +326,7 @@ class Library:
                 listed.path,
                 self._catalog.rule(listed.path),
                 movie_nfo=listed.path in self._movie_nfos,
+                listed_videos=self._listed_videos,
             )
             for listed in self._listing.files
                 if not in_removed(listed.path)
@@ -372,7 +373,11 @@ class Library:
     @cached_property
     def _listed_videos(self) -> frozenset[str]:
         """The path of each listed video file, without its extension."""
-        raise NotImplementedError
+        return frozenset(
+            listed.path.rpartition('.')[0]
+            for listed in self._listing.files
+                if listed.path.rpartition('.')[2].lower() in VIDEOS
+        )  # fmt: skip
 
     @cached_property
     def _collection_problems(self) -> list[str]:

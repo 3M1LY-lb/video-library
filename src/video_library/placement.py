@@ -307,7 +307,11 @@ class Placement:
             (name.startswith('.') and self.extension == 'parts')
             or self.extension in ALWAYS_REMOVED
             or '_meta.' in name
-            or (self.extension in ADVERT_KINDS and bool(ADVERT.search(name)))
+            or (
+                self.extension in ADVERT_KINDS
+                and bool(ADVERT.search(name))
+                and not (self._video_artwork and self._artwork)
+            )
         )
 
     @property
@@ -315,12 +319,17 @@ class Placement:
         """Whether the file is an image outside `.actors/` whose stem is
         the stem of a listed video of its folder, a hyphen, and an artwork
         word."""
-        raise NotImplementedError
+        return (
+            self.extension in IMAGES
+            and '/.actors/' not in f'/{self._path}'
+            and bool(ARTWORK.search(self._stem))
+            and self._artwork_owner in self._listed_videos
+        )
 
     @property
     def _artwork_owner(self) -> str:
         """The path without its extension and its artwork word."""
-        raise NotImplementedError
+        return ARTWORK.sub('', self._path.rpartition('.')[0])
 
     @property
     def _artwork(self) -> bool:
