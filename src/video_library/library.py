@@ -661,11 +661,8 @@ class Library:
         its library folder, by old path."""
         renamed = {}
         for path in self._videos:
-            target = self._targets[path]
-            folder = _library_folder(path)
-            name = target.rpartition('/')[2]
-            in_folder = folder != '' and _library_folder(target) == folder
-            if in_folder and name != path.rpartition('/')[2]:
+            name = self._targets[path].rpartition('/')[2]
+            if path in self._moved and name != path.rpartition('/')[2]:
                 renamed[path] = name
         return renamed
 

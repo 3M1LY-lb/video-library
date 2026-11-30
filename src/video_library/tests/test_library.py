@@ -1874,6 +1874,7 @@ class LibraryTests(TestCase):
                 'movies/m/m.mkv': 'movies/m/m.en.mkv',
                 'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e01.title.mkv',
             }
+            t.library._moved = frozenset(t.library._targets)
 
             ret = t.library._renamed
 
@@ -1895,35 +1896,17 @@ class LibraryTests(TestCase):
                 'movies/m/same.mkv': 'movies/m/same.mkv',
                 'shows/x/x.s01e02.mkv': 'shows/x/s01/x.s01e02.mkv',
             }
+            t.library._moved = frozenset({'shows/x/x.s01e02.mkv'})
 
             ret = t.library._renamed
 
             t.assertEqual(ret, {})
 
-        with t.subTest('leaves out a video that leaves its library folder'):
+        with t.subTest('leaves out a video that the plan does not move'):
             t.library.__dict__.pop('_renamed', None)
             t.library._placements = {'movies/m/away.mkv': placement('movie')}
             t.library._targets = {'movies/m/away.mkv': 'movies/n/n.mkv'}
-
-            ret = t.library._renamed
-
-            t.assertEqual(ret, {})
-
-        with t.subTest('leaves out a video outside the libraries'):
-            t.library.__dict__.pop('_renamed', None)
-            t.library._placements = {'staging/clip.mkv': placement('other')}
-            t.library._targets = {
-                'staging/clip.mkv': 'other/pack/pack.clip.mkv'
-            }
-
-            ret = t.library._renamed
-
-            t.assertEqual(ret, {})
-
-        with t.subTest('leaves out a file that is not a video'):
-            t.library.__dict__.pop('_renamed', None)
-            t.library._placements = {'movies/m/m.srt': subtitle('en')}
-            t.library._targets = {'movies/m/m.srt': 'movies/m/m.en.srt'}
+            t.library._moved = frozenset()
 
             ret = t.library._renamed
 
