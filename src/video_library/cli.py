@@ -103,6 +103,8 @@ def _plan(arguments: Namespace) -> int:
     for action, count in counts.items():
         _print(f'{action}: {count}')
     _print(f'rulings: {len(library.rulings)}')
+    for note in library.notes:
+        _print(note)
     return 0
 
 

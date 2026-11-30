@@ -228,7 +228,11 @@ class Library:
         """One line for each film folder of a collection that the plan
         fills and that holds no Kodi `.nfo` file after the plan. Kodi then
         reads the folder name, with the order tag."""
-        raise NotImplementedError
+        return [
+            f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
+            'with the order tag'
+            for folder in sorted(self._film_folders - self._nfo_folders)
+        ]
 
     @property
     def _file_rows(self) -> list[Row]:
@@ -446,13 +450,22 @@ class Library:
     @cached_property
     def _film_folders(self) -> set[str]:
         """The film folder of each placed film of a collection."""
-        raise NotImplementedError
+        return {
+            _movie_folder(self._rules[path])
+            for path, placement in self._placements.items()
+                if placement.kind == 'movie'
+                and self._rules[path].collection
+        }  # fmt: skip
 
     @cached_property
     def _nfo_folders(self) -> set[str]:
         """The folders of the new paths of the movie `.nfo` files and of
         the kept `.nfo` files."""
-        raise NotImplementedError
+        return {
+            path.rpartition('/')[0]
+            for path in [*self._nfo_targets.values(), *self._kept_paths]
+                if path.lower().endswith('.nfo')
+        }  # fmt: skip
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
