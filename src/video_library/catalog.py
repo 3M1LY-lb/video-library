@@ -25,7 +25,7 @@ TAG_CHOICES = {
 }
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
-LABEL = re.compile('[a-z0-9]+')
+LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
 # A ruling id ends a row of plan.tsv, so its form keeps out each space and
 # control character.
 RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
@@ -106,8 +106,8 @@ class Catalog:
             A rule names an unknown action.
             A rule names an unknown role, or a tagless rule names a role.
             A rule names an unknown region, or a tagless rule names a region.
-            A rule holds a label that is not lower-case ASCII letters and
-            digits.
+            A rule holds a label that is not one word or more of lower-case
+            ASCII letters and digits, joined by single dots.
             A rule holds a movie that is not a library name.
             A rule holds a collection that is not a library name or that
             is `shows` or `movies`, or an order that is not 3 digits, a
