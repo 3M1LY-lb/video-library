@@ -59,8 +59,8 @@ def write_plan(
         Listing(table_lines(listing)),
         Catalog(catalog.read_text(encoding='utf-8')),
         StreamTable(table_lines(streams)),
-        DamageRecord(damage.read_text(encoding='utf-8').splitlines()),
-        Crc32Table(crc32.read_text(encoding='utf-8').splitlines()),
+        DamageRecord(table_lines(damage)),
+        Crc32Table(table_lines(crc32)),
         TextCopies(texts).read,
         verified_on,
     )
@@ -94,8 +94,7 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
         One line of text per broken invariant.
     """
     drive = Listing(table_lines(listing))
-    lines = plan.read_text(encoding='utf-8').splitlines()
-    return PlanCheck(drive, lines).problems
+    return PlanCheck(drive, table_lines(plan)).problems
 
 
 def drive_run(
@@ -124,7 +123,7 @@ def drive_run(
     files = Listing(table_lines(listing)).files
     return DriveRun(
         root,
-        rows_of(plan.read_text(encoding='utf-8').splitlines()),
+        rows_of(table_lines(plan)),
         {listed.path: listed.size for listed in files},
         plan.parent / 'preview',
         journal,

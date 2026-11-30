@@ -8,6 +8,7 @@ from re import error as PatternError
 
 from video_library.apply import DriveRun, RunStopped
 from video_library.controls import escaped
+from video_library.files import table_lines
 from video_library.journal import JournalError
 from video_library.lib import check_plan, drive_run, write_plan
 
@@ -119,7 +120,7 @@ def _check(arguments: Namespace) -> int:
     if problems:
         _print(f'check failed: {len(problems)} problems')
         return 1
-    rows = arguments.plan.read_text(encoding='utf-8').splitlines()
+    rows = table_lines(arguments.plan)
     _print(f'check passed: {len(rows)} rows')
     return 0
 
