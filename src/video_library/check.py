@@ -228,22 +228,30 @@ class PlanCheck:
 
     @property
     def _kodi_problems(self) -> list[str]:
-        """Show and movie names that Kodi reads otherwise than planned."""
+        """Show, movie, and collection film names that Kodi reads otherwise
+        than planned."""
         problems = []
         for path in self._library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
                 continue
+            folder = path.rpartition('/')[0]
             if path.startswith('shows/') and '/extras/' not in path:
                 problems.extend(_episode_problems(path))
             elif path.startswith('movies/'):
                 problems.extend(_movie_problems(path))
+            elif folder in self._collection_movies:
+                movie = self._collection_movies[folder]
+                problems.extend(_reading_problems(path, movie))
         return problems
 
     @property
     def _collection_movies(self) -> dict[str, str]:
         """The movie of each film folder of a collection, by folder: the
         folder name without its order tag."""
-        raise NotImplementedError
+        return {
+            folder: folder.rpartition('/')[2].removeprefix(f'{tag}.')
+            for folder, tag in self._order_tags.items()
+        }
 
     @property
     def _order_problems(self) -> list[str]:
@@ -527,23 +535,23 @@ def _episode_code(season: int, episode: int, sub: int) -> str:
 
 def _movie_problems(path: str) -> list[str]:
     """Return the problems of one movie path."""
-    folder = path.split('/')[1]
-    name = path.rsplit('/', 1)[-1]
-    planned = MOVIE_FOLDER.fullmatch(folder)
-    if not planned:
-        return [f'movie folder without a year: {path}']
-    wanted = (planned.group(1).replace('.', ' '), planned.group(2))
-    read = clean_title(name)
-    if read == wanted:
-        return []
-    return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
+    return _reading_problems(path, path.split('/')[1])
 
 
 def _reading_problems(path: str, movie: str) -> list[str]:
     """Return the problems of a film path against `movie`, the name of its
     film: `movie` holds no year, or Kodi reads the file name otherwise
     than `movie`."""
-    raise NotImplementedError
+    name = path.rsplit('/', 1)[-1]
+    planned = MOVIE_FOLDER.fullmatch(movie)
+    if not planned:
+        return [f'movie folder without a year: {path}']
+    title, year = planned.groups()
+    wanted = (title.replace('.', ' '), year)
+    read = clean_title(name)
+    if read == wanted:
+        return []
+    return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
 
 
 def _order_tag(folder: str, stems: list[str]) -> str:
