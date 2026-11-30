@@ -3189,6 +3189,23 @@ class WritePlanTests(TestCase):
                 ],
             )
 
+        with t.subTest('check refuses the order tag of a kept film'):
+            plan = t.out / 'plan.tsv'
+            files = [KEPT_FILM, KEPT_FILM_INFO, 'staging/a.mkv']
+            t.inputs['listing'].write_text(listing_of(files))
+            plan.write_text(
+                'move\tstaging/a.mkv\t'
+                'x/010.0.film.two.2002/film.two.2002.mkv\t\n'
+                f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t\n'
+                f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t\n'
+                'create\t\tx/010.0.film.two.2002/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan)
+
+            t.assertEqual(problems, ['order tag 010.0 names 2 films in x'])
+
         with t.subTest('places a late subtitle beside a kept film'):
             files = [KEPT_FILM, KEPT_FILM_INFO, LATE_SUBTITLE]
             t.inputs['listing'].write_text(listing_of(files))

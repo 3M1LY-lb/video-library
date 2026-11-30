@@ -1056,18 +1056,34 @@ class PlanCheckTests(TestCase):
             )
 
     @patch.object(PlanCheck, '_video_stems', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_kept_film_folders', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_collection_folders', new_callable=PropertyMock)
     def test__order_tags(
-        t, collection_folders: PropertyMock, video_stems: PropertyMock
+        t,
+        collection_folders: PropertyMock,
+        kept_film_folders: PropertyMock,
+        video_stems: PropertyMock,
     ) -> None:
         collection_folders.return_value = ['saga/020.0.film.2001', 'saga/x']
+        kept_film_folders.return_value = [
+            'saga/010.0.film.one',
+            'saga/020.0.film.2001',
+        ]
         video_stems.return_value = {
             'saga/020.0.film.2001': ['film.2001.en', 'film.2001.ja'],
+            'saga/010.0.film.one': ['film.one'],
         }
 
         ret = t.plan_check._order_tags
 
-        t.assertEqual(ret, {'saga/020.0.film.2001': '020.0', 'saga/x': ''})
+        t.assertEqual(
+            ret,
+            {
+                'saga/020.0.film.2001': '020.0',
+                'saga/x': '',
+                'saga/010.0.film.one': '010.0',
+            },
+        )
 
     @patch.object(PlanCheck, '_library_rows', new_callable=PropertyMock)
     def test__collection_folders(t, library_rows: PropertyMock) -> None:
@@ -1084,6 +1100,38 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._collection_folders
 
         t.assertEqual(ret, ['saga/020.0.film.2001'])
+
+    @patch.object(PlanCheck, '_collections', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    def test__kept_film_folders(
+        t, kept_paths: PropertyMock, collections: PropertyMock
+    ) -> None:
+        collections.return_value = {'x'}
+        kept_paths.return_value = [
+            'x/020.0.film.two/film.two.mkv',
+            'x/010.0.film.one/film.one.mkv',
+            'x/010.0.film.one/INFO.yaml',
+            'x/020.0.film.two/extras/clip.mkv',
+            'x/a.mkv',
+            'other/pack/INFO.yaml',
+            'movies/film.one/film.one.mkv',
+        ]
+
+        ret = t.plan_check._kept_film_folders
+
+        t.assertEqual(ret, ['x/010.0.film.one', 'x/020.0.film.two'])
+
+    @patch.object(PlanCheck, '_collection_folders', new_callable=PropertyMock)
+    def test__collections(t, collection_folders: PropertyMock) -> None:
+        collection_folders.return_value = [
+            'x/010.0.film.one',
+            'x/020.0.film.two',
+            'y/010.0.film.three',
+        ]
+
+        ret = t.plan_check._collections
+
+        t.assertEqual(ret, {'x', 'y'})
 
 
 class NamesByFolderTests(TestCase):

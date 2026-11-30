@@ -284,6 +284,17 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _kept_film_folders(self) -> list[str]:
+        """The folders of the kept paths one level below a collection."""
+        raise NotImplementedError
+
+    @cached_property
+    def _collections(self) -> set[str]:
+        """The root folders of the new film folders. The plan table does
+        not show a collection without a new film folder."""
+        raise NotImplementedError
+
+    @property
     def _prefix_problems(self) -> list[str]:
         """Video stems that start another video stem in their folder, where
         a new path holds at least one of the two. Two kept stems do not
