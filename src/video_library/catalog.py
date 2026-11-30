@@ -136,7 +136,11 @@ class Catalog:
     @cached_property
     def roots(self) -> frozenset[str]:
         """The top folders of the library folders."""
-        return LIBRARY_ROOTS
+        return LIBRARY_ROOTS.union(
+            rule.collection
+            for rule in self._rules
+                if rule.collection
+        )  # fmt: skip
 
     @cached_property
     def _tables(self) -> dict[str, Any]:
