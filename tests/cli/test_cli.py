@@ -412,6 +412,25 @@ class PlanCommandTests(TestCase):
             t.assertEqual(ret.stdout, "plan stopped: bad ruling id: '\\r'\n")
             t.assertFalse(t.out.exists())
 
+    def test_plan_table_control_characters(t) -> None:
+        t.inputs['catalog'].write_text(
+            CATALOG.replace(
+                "movie = 'film.title.2001'\n\n[[ruling]]",
+                'other = "clips/a\\t\\ncreate\\t\\tzz"\n\n[[ruling]]',
+            )
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: plan row 2 new field holds a control character: '
+            'clips/a\\t\\ncreate\\t\\tzz/2001.1080p.bluray.x264-mov/'
+            'film.title.2001.1080p.bluray.x264-mov.mkv\n',
+        )
+        t.assertFalse(t.out.exists())
+
     def test_plan_again(t) -> None:
         run(*t.plan_arguments)
         first = {

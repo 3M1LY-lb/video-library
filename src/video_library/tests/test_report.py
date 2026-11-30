@@ -1,3 +1,4 @@
+from itertools import product
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -23,18 +24,45 @@ ROWS = [
     Row('create', '', 'shows/x/INFO.yaml', ''),
     Row('rmdir', 'Show', '', ''),
 ]
+# The tab and the line breaks of str.splitlines.
+SEPARATORS = '\t\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
 
 
 class PlanTableTests(TestCase):
     """Unit tests for video_library.report.plan_table."""
 
-    def test_plan_table(t) -> None:
-        ret = plan_table(ROWS[:2])
-        t.assertEqual(
-            ret,
-            'move\tShow/Show.S01E01.mkv\tshows/x/x.s01e01.mkv\t\n'
-            'move\tFilm/Film.mkv\tmovies/film.2001/film.2001.mkv\tcase\n',
-        )
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda text: f'<{text}>'
+    )
+    def test_plan_table(t, escaped: Mock) -> None:
+        with t.subTest('joins the fields of each row'):
+            ret = plan_table(ROWS[:2])
+            t.assertEqual(
+                ret,
+                'move\tShow/Show.S01E01.mkv\tshows/x/x.s01e01.mkv\t\n'
+                'move\tFilm/Film.mkv\tmovies/film.2001/film.2001.mkv\tcase\n',
+            )
+
+        for (number, row), key, character in product(
+            enumerate(ROWS), Row._fields, SEPARATORS
+        ):
+            with t.subTest(
+                'raises ValueError on a control character in a field',
+                row=number,
+                key=key,
+                character=character,
+            ):
+                value = f'{getattr(row, key)}{character}x'
+                rows = [ROWS[0], row._replace(**{key: value})]
+
+                with t.assertRaises(ValueError) as caught:
+                    plan_table(rows)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'plan row 2 {key} field holds a control character: '
+                    f'<{value}>',
+                )
 
 
 class RowsOfTests(TestCase):
