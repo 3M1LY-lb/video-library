@@ -2,7 +2,13 @@ import re
 from unittest import TestCase
 from unittest.mock import sentinel
 
-from video_library.catalog import Catalog, Rule, Ruling, _is_ruling_id
+from video_library.catalog import (
+    Catalog,
+    CollectionTable,
+    Rule,
+    Ruling,
+    _is_ruling_id,
+)
 
 TEXT = """
 [[rule]]
@@ -404,6 +410,30 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        with t.subTest('raises ValueError on a collection without a rule'):
+            t.catalog._tables = {
+                'rule': [
+                    {
+                        'match': 'x',
+                        'movie': 'm',
+                        'collection': 'x',
+                        'order': '010.0',
+                    }
+                ]
+            }
+            t.catalog.collection_tables = {
+                'x': CollectionTable(name='x'),
+                'y': CollectionTable(name='y'),
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception), "collection table 'y' without a rule"
+            )
+
     def test_rulings(t) -> None:
         with t.subTest('reads each ruling by its id'):
             ret = t.catalog.rulings
@@ -440,6 +470,69 @@ class CatalogTests(TestCase):
 
                 with t.assertRaises(ValueError) as caught:
                     t.catalog.rulings
+
+                t.assertEqual(str(caught.exception), message)
+
+    def test_collection_tables(t) -> None:
+        with t.subTest('holds no table when the catalog holds none'):
+            ret = t.catalog.collection_tables
+            t.assertEqual(ret, {})
+
+        with t.subTest('reads each table by its name, with its defaults'):
+            t.catalog._tables = {
+                'collection': [
+                    {'name': 'x', 'set': 'set one', 'sort_prefix': 'pre'},
+                    {'name': 'y'},
+                ]
+            }
+            t.catalog.__dict__.pop('collection_tables', None)
+
+            ret = t.catalog.collection_tables
+
+            t.assertEqual(
+                ret,
+                {
+                    'x': CollectionTable(
+                        name='x', set='set one', sort_prefix='pre'
+                    ),
+                    'y': CollectionTable(name='y', set='', sort_prefix=''),
+                },
+            )
+
+        for tables, message in (
+            ([{'name': 'x'}, {'set': 'set one'}],
+             'collection table 2 without a name'),
+            ([1], 'collection table 1 without a name'),
+            ([{'name': ''}], 'collection table 1 without a name'),
+            ([{'name': ['x']}], 'collection table 1 without a name'),
+            ([{'name': 'x', 'colour': 'red'}],
+             "unknown key in the collection table 'x': 'colour'"),
+            ([{'name': 'x', 'set': 3}],
+             "bad set in the collection table 'x': 3"),
+            ([{'name': 'x', 'set': 0}],
+             "bad set in the collection table 'x': 0"),
+            ([{'name': 'x', 'set': False}],
+             "bad set in the collection table 'x': False"),
+            ([{'name': 'x', 'set': ''}],
+             "bad set in the collection table 'x': ''"),
+            ([{'name': 'x', 'set': ' '}],
+             "bad set in the collection table 'x': ' '"),
+            ([{'name': 'x', 'set': ['a']}],
+             "bad set in the collection table 'x': ['a']"),
+            ([{'name': 'x', 'sort_prefix': ''}],
+             "bad sort_prefix in the collection table 'x': ''"),
+            ([{'name': 'x', 'sort_prefix': '\t\n'}],
+             "bad sort_prefix in the collection table 'x': '\\t\\n'"),
+            ([{'name': 'x', 'sort_prefix': {'a': 1}}],
+             "bad sort_prefix in the collection table 'x': {'a': 1}"),
+            ([{'name': 'x'}, {'name': 'x'}], "collection table 'x' twice"),
+        ):  # fmt: skip
+            with t.subTest('raises ValueError on a bad table', tables=tables):
+                t.catalog._tables = {'collection': tables}
+                t.catalog.__dict__.pop('collection_tables', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog.collection_tables
 
                 t.assertEqual(str(caught.exception), message)
 

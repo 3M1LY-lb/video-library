@@ -76,6 +76,12 @@ class Ruling(NamedTuple):
     outcome: str = ''
 
 
+class CollectionTable(NamedTuple):
+    name: str
+    set: str = ''
+    sort_prefix: str = ''
+
+
 class Catalog:
     """The rules and the rulings of one drive."""
 
@@ -132,6 +138,22 @@ class Catalog:
             if not _is_ruling_id(ruling.id):
                 raise ValueError(f'bad ruling id: {ruling.id!r}')
         return {ruling.id: ruling for ruling in rulings}
+
+    @cached_property
+    def collection_tables(self) -> dict[str, CollectionTable]:
+        """The collection tables by collection name.
+
+        Raises
+        ------
+        ValueError
+            A collection table does not hold a name of 1 or more
+            characters.
+            A collection table holds an unknown key.
+            A collection table holds a set or a sort_prefix that is not a
+            text with a character other than white space.
+            Two collection tables hold the same name.
+        """
+        raise NotImplementedError
 
     @cached_property
     def roots(self) -> frozenset[str]:

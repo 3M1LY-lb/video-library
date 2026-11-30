@@ -341,6 +341,43 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_collection_table(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n' for kind, path in COLLECTION_LISTING
+            )
+        )
+        t.inputs['damage'].write_text('')
+        nfo = t.inputs['texts'] / 'staging/film.one/film.one.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text(KODI_NFO)
+
+        with t.subTest('stops at a table with a set of another type'):
+            t.inputs['catalog'].write_text(
+                f"{COLLECTION_CATALOG}\n[[collection]]\nname = 'x'\nset = 3\n"
+            )
+
+            ret = run(*t.plan_arguments)
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(ret.stderr, '')
+            t.assertEqual(
+                ret.stdout,
+                "plan stopped: bad set in the collection table 'x': 3\n",
+            )
+            t.assertFalse(t.out.exists())
+
+        with t.subTest('plans a catalog with a valid table'):
+            t.inputs['catalog'].write_text(
+                f"{COLLECTION_CATALOG}\n[[collection]]\nname = 'x'\n"
+                "set = 'set one'\nsort_prefix = 'pre'\n"
+            )
+
+            ret = run(*t.plan_arguments)
+
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(ret.stderr, '')
+
     def test_plan_line_breaks(t) -> None:
         damage = t.inputs['damage'].read_text()
         crc32 = t.inputs['crc32'].read_text()
