@@ -22,8 +22,26 @@ class StreamRowTests(TestCase):
         t.stream_row = StreamRow(fields(container='Matroska'))
 
     def test_container(t) -> None:
-        ret = t.stream_row.container
-        t.assertEqual(ret, 'Matroska')
+        with t.subTest('returns the container'):
+            ret = t.stream_row.container
+            t.assertEqual(ret, 'Matroska')
+
+        with t.subTest('keeps a value with a visible character'):
+            t.stream_row._fields = fields(container=' \rMPEG-4\x00')
+            ret = t.stream_row.container
+            t.assertEqual(ret, ' \rMPEG-4\x00')
+
+        for name, container in (
+            ('empty', ''),
+            ('a carriage return', '\r'),
+            ('a NUL', '\x00'),
+            ('a space', ' '),
+            ('white space and control characters', ' \t\x1b\x7f\x85 '),
+        ):
+            with t.subTest('returns empty for a value of', value=name):
+                t.stream_row._fields = fields(container=container)
+                ret = t.stream_row.container
+                t.assertEqual(ret, '')
 
     def test_resolution(t) -> None:
         for width, height, expected in (

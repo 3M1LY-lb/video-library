@@ -265,6 +265,31 @@ class PlanCommandTests(TestCase):
             (movie / 'INFO.yaml').read_text(),
         )
 
+    def test_plan_unreadable_container(t) -> None:
+        streams = t.inputs['streams'].read_text()
+        for name, container in (
+            ('a carriage return', '\r'),
+            ('a NUL', '\x00'),
+            ('a space', ' '),
+        ):
+            with t.subTest('holds a video without a container', value=name):
+                t.inputs['streams'].write_text(
+                    streams.replace(
+                        f'{FILM}.mkv\t10\tMatroska\t',
+                        f'{FILM}.mkv\t10\t{container}\t',
+                    )
+                )
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertIn(
+                    'film.title.2001.mkv\n'
+                    f'was: {FILM}/{FILM}.mkv\n'
+                    'ruling: stream-unreadable\n',
+                    (t.out / 'PLAN.txt').read_text(),
+                )
+
     def test_plan_line_breaks(t) -> None:
         damage = t.inputs['damage'].read_text()
         crc32 = t.inputs['crc32'].read_text()
