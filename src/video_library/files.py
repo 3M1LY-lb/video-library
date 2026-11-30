@@ -24,7 +24,8 @@ def table_lines(path: Path) -> list[str]:
         The lines of the file, each ended by a line feed or by the end of
         the file, without the line feed.
     """
-    *lines, last = path.read_text(encoding='utf-8').split('\n')
+    # Path.read_text turns each CR and each CR LF into a LF.
+    *lines, last = path.read_bytes().decode('utf-8').split('\n')
     return [*lines, last] if last else lines
 
 
