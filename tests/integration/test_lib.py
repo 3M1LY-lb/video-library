@@ -705,6 +705,32 @@ collection = 'x'
 order = '010.0'
 label = 'ja'
 """
+FIRST_COPY = 'x/010.0.film.one.2001/film.one.2001.mkv'
+FIRST_COPY_INFO = 'x/010.0.film.one.2001/INFO.yaml'
+SECOND_COPY = 'staging/Film.One.2001.2160p.WEB-DL.x265-GRP.mkv'
+FILM_INFO_TEXT = (
+    "collection: x\norder: '010.0'\nfiles:\n  film.one.2001.mkv:\n"
+)
+SECOND_COPY_CATALOG = """
+[[rule]]
+match = '^x/010\\.0\\.film\\.one\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.one.2001.mkv']
+
+[[rule]]
+match = '^x/010\\.0\\.film\\.one\\.2001/'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+label = 'hd'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+label = 'uhd'
+"""
 REMOVED_COPY_CATALOG = f"""
 [[rule]]
 match = '^copies/two/'
@@ -3201,3 +3227,46 @@ class WritePlanTests(TestCase):
                 str(caught.exception),
                 f'kept videos without kept entries: {KEPT_FILM}',
             )
+
+        with t.subTest('reads the INFO.yaml of a film for a second copy'):
+            files = [FIRST_COPY, FIRST_COPY_INFO, SECOND_COPY]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(SECOND_COPY_CATALOG)
+            old_info = t.inputs['texts'] / FIRST_COPY_INFO
+            old_info.parent.mkdir(parents=True, exist_ok=True)
+            old_info.write_text(FILM_INFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            info = (t.out / 'preview' / FIRST_COPY_INFO).read_text()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        f'move\t{SECOND_COPY}\t'
+                        'x/010.0.film.one.2001/film.one.2001.uhd.mkv\t'
+                    ),
+                    f'remove\t{FIRST_COPY_INFO}\t_removed/{FIRST_COPY_INFO}\t',
+                    (
+                        f'move\t{FIRST_COPY}\t'
+                        'x/010.0.film.one.2001/film.one.2001.hd.mkv\t'
+                    ),
+                    f'create\t\t{FIRST_COPY_INFO}\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(
+                info.splitlines(),
+                [
+                    'collection: x',
+                    "order: '010.0'",
+                    'files:',
+                    '  film.one.2001.uhd.mkv:',
+                    '    source: WEB-DL',
+                    '    group: GRP',
+                    '  film.one.2001.hd.mkv:',
+                ],
+            )
+            t.assertEqual(problems, [])

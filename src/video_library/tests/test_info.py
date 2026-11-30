@@ -736,6 +736,21 @@ class InfoTextTests(TestCase):
                                                 '    group: G']},
             )  # fmt: skip
 
+        with t.subTest('reads the film key lines'):
+            t.info_text.__dict__.pop('_sections', None)
+            t.info_text._text = "collection: x\norder: '010.0'\nfiles:\n"
+
+            ret = t.info_text._sections
+
+            t.assertEqual(
+                ret,
+                {
+                    'collection': ['collection: x'],
+                    'order': ["order: '010.0'"],
+                    'files': ['files:'],
+                },
+            )
+
         for name, text, expected in (
             ('a blank line', 'files:\n  a.mkv:\n\n    group: G\n',
              "cannot read line 3 of shows/x/INFO.yaml: ''"),
@@ -759,6 +774,13 @@ class InfoTextTests(TestCase):
             ('a date of another form', 'crc32_verified: 3 May\n',
              ("cannot read line 1 of shows/x/INFO.yaml: "
               "'crc32_verified: 3 May'")),
+            ('a collection of another form', 'collection: X\n',
+             "cannot read line 1 of shows/x/INFO.yaml: 'collection: X'"),
+            ('a library root as a collection', 'collection: movies\n',
+             "cannot read line 1 of shows/x/INFO.yaml: 'collection: movies'"),
+            ('an order of another form', "order: '10.0'\n",
+             ('cannot read line 1 of shows/x/INFO.yaml: '
+              '"order: \'10.0\'"')),
         ):  # fmt: skip
             with t.subTest(f'raises ValueError for {name}'):
                 t.info_text._text = text
@@ -785,6 +807,13 @@ class ReadableTests(TestCase):
             (['crc32:', "  a.mkv: '0000000A'"], True),
             (['crc32:', '  a.mkv:'], False),
             (['show: x', '  a.mkv:'], False),
+            (['collection: x'], True),
+            (["collection: '123'"], True),
+            (["order: '010.0'"], True),
+            (['collection: X'], False),
+            (['collection: movies'], False),
+            (["collection: 'shows'"], False),
+            (["order: '10.0'"], False),
             ([''], False),
         ):
             with t.subTest(lines=lines):
