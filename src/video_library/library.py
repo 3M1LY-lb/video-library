@@ -718,8 +718,12 @@ class Library:
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
-        when a new INFO.yaml replaces the old one: the old file covers each,
-        and no kept entry covers it."""
+        when a new INFO.yaml replaces the old one.
+
+        A kept video loses its entry when the old file covers it and no
+        kept entry covers it, or when the kept entries leave out the old
+        key of its file name, also under a kept range key.
+        """
         path = f'{folder}/INFO.yaml'
         videos = self._kept_videos.get(folder, [])
         old = self._placements.get(path)
@@ -730,11 +734,13 @@ class Library:
             info = InfoText(self._read_text(path), path)
         entries = info.entries
         kept = self._kept_entries.get(folder, {})
+        left_out = entries.keys() - kept.keys()
+        items = dict(zip(videos, self._kept_files[folder]))
         return [
             video
-            for video in videos
-                if covers(entries, self._kept_item(video))
-                and not covers(kept, self._kept_item(video))
+            for video, item in items.items()
+                if (covers(entries, item) and not covers(kept, item))
+                or item.name in left_out
         ]  # fmt: skip
 
     def _kept_item(self, path: str) -> InfoItem:

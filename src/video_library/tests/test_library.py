@@ -1908,17 +1908,11 @@ class LibraryTests(TestCase):
             sentinel.text, 'shows/x/INFO.yaml'
         )
 
-    @patch.object(Library, '_kept_item', autospec=True)
     @patch(f'{SRC}.InfoText', autospec=True)
     @patch(f'{SRC}.covers', autospec=True)
-    def test__dropped_videos(
-        t, covers: Mock, info_text_class: Mock, kept_item: Mock
-    ) -> None:
+    def test__dropped_videos(t, covers: Mock, info_text_class: Mock) -> None:
         # The double of covers finds the name of an item among the keys,
         # and the key 'range' covers each item.
-        kept_item.side_effect = lambda _, path: library.InfoItem(
-            f'item of {path}', None, {}, '', False
-        )
         covers.side_effect = lambda keys, item: (
             item.name in keys or 'range' in keys
         )
@@ -1930,6 +1924,12 @@ class LibraryTests(TestCase):
                 'shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv',
             ],
         }  # fmt: skip
+        t.library._kept_files = {
+            'shows/x': [
+                library.InfoItem(f'item of {path}', None, {}, '', False)
+                for path in t.library._kept_videos['shows/x']
+            ],
+        }
         t.read_text.return_value = sentinel.text
         t.library._kept_infos = {}
 
@@ -1952,14 +1952,14 @@ class LibraryTests(TestCase):
             info_text_class.reset_mock()
             t.read_text.reset_mock()
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
-            t.library._kept_infos = {'shows/x': info_text_class.return_value}
-            t.library._kept_entries = {
-                'shows/x': {'item of shows/x/kept.mkv': ''}
-            }
+            kept_info = Mock(spec=['entries'])
+            kept_info.entries = dict.fromkeys(['item of shows/x/bare.mkv'], '')
+            t.library._kept_infos = {'shows/x': kept_info}
+            t.library._kept_entries = {}
 
             ret = t.library._dropped_videos('shows/x')
 
-            t.assertEqual(ret, ['shows/x/lost.mkv'])
+            t.assertEqual(ret, ['shows/x/bare.mkv'])
             t.read_text.assert_not_called()
             info_text_class.assert_not_called()
 
