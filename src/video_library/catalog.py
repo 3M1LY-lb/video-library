@@ -108,6 +108,7 @@ class Catalog:
             A rule names an unknown region, or a tagless rule names a region.
             A rule holds a label that is not lower-case ASCII letters and
             digits.
+            A rule holds a movie that is not a library name.
             A rule holds a collection that is not a library name or that
             is `shows` or `movies`, or an order that is not 3 digits, a
             dot and 1 digit.
@@ -229,6 +230,10 @@ class Catalog:
         if label and not LABEL.fullmatch(label):
             raise ValueError(f'bad label: {label!r}')
         match = table.get('match', '')
+        movie = table.get('movie', '')
+        fits = isinstance(movie, str) and NAME.fullmatch(movie)
+        if movie != '' and not fits:
+            raise ValueError(f'bad movie in the rule {match!r}: {movie!r}')
         film_keys = [key for key in FILM_KEYS if table.get(key, '') != '']
         for key in film_keys:
             value = table[key]
