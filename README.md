@@ -375,19 +375,59 @@ changes no mode and no owner.
   for the kept files, for the files that the listing does not hold, and
   for the renamed videos under their new names. It writes `crc32_verified`
   only when every value that it lists passed the test on one date. A new
-  range key covers no file of an entry in `kept_entries`. `plan` reads the
-  old file from the text copies, at its old path. A folder entry in
-  `kept_entries` stands for each new file in that folder that has the
-  attributes of the entry. Each other new file there gets its own key, and
-  the tool writes no second folder key.
+  range key covers no episode of an entry in `kept_entries` and no episode
+  of a kept video. `plan` reads the old file from the text
+  copies, at its old path. A folder entry in `kept_entries` stands for each
+  new file in that folder that has the attributes of the entry. Each other
+  new file there gets its own key, and the tool writes no second folder key.
   `plan` stops when the old file has no entry of such a key, when its
   folder gets no new `INFO.yaml`, when an entry in `kept_entries` covers a
   file that the batch places, or when the old file holds a line that the
   tool does not write. For such a line, the message names the old file and
   the line number. A line that holds a control character is such a line,
   because the tool writes each control character in its escape form. A
-  kept range key, or a kept key of another file of the same episode, does
-  not cover a copy of an episode (see "Two copies of an episode").
+  new file under a kept range key, such as `s01e01-s01e02` or `s01-s02`,
+  gets a key of its own, and `plan` does not stop at it. This rule does not
+  apply to a library video that the plan moves to another path in its
+  folder, such as into a season folder, with or without a new file name. A
+  library copy that the plan renames, with no key in the old file, stays
+  under the range key. A library video that is not a copy and that the
+  plan moves to another path in its folder under a kept range key stops
+  the plan with `kept entries cover new files: <name>`. To move such a
+  video, leave the range key out of `kept_entries`. When the range key also
+  covers a kept video, give that video a rule that places it too. `plan`
+  then writes new entries for these videos and drops the lines of the old
+  range entry. A renamed video whose old name `kept_entries` lists does not
+  stop the plan (see the limits of the move below). A kept key of another
+  file of the same episode does not cover a copy of an episode (see "Two
+  copies of an episode").
+- `plan` stops with `kept videos without kept entries: <paths>` when a new
+  `INFO.yaml` replaces the old file of a folder, the old file holds an
+  entry of a kept video, and no key in `kept_entries` is an entry of that
+  video. A kept episode in a file type that the tool does not list as a
+  video, such as `.webm`, is not a kept video for this stop. An entry of a
+  video is its own key, the key of its folder, such as `extras`, or a range
+  key of one of its episodes. When the old file holds the own key of the
+  video, `kept_entries` must keep that key, also when a kept range key
+  covers the video. The old key of the file name of a kept video is the
+  entry of that video, also when another file of the folder has that name.
+  When the plan also places a file of that name in the folder, that key in
+  `kept_entries` stops the plan with `kept entries cover new files: <name>`.
+  To pass both stops for a kept episode outside `extras`, give it a rule
+  that places it under another name, such as with `label`, and leave the
+  key out of `kept_entries`. `plan` then writes a new entry for that video
+  and drops the lines of the old entry. A rule with `extra = true` gives a
+  kept video under `extras` no other name, so this way out does not apply
+  to it. The stop applies also to a `remove` or `delete` rule without
+  `kept_entries`.
+  For such a rule, `plan` reads the old file from its text copy when the folder
+  holds a kept video and gets a new `INFO.yaml`, and a missing or
+  unreadable copy stops `plan`. `plan` then cannot tell which entries the
+  plan drops. Add the copy, or correct the old file on the drive and its
+  copy to the lines that the tool writes, and run `plan` again. When the
+  rule of `shows/x/INFO.yaml` in the second recipe of "Two copies of an
+  episode" leaves out `kept_entries`, `plan` stops
+  with `kept videos without kept entries: shows/x/x.s01e02.second.mkv`.
 - When the plan renames a listed video inside its library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new file holds that entry under the new file name, with
@@ -674,9 +714,11 @@ that has no key of its own (see Plan files). A kept range key, such as
 `s01e01-s01e02`, covers a library copy that the plan renames when the old
 file holds no key for that copy. The new file then holds no entry for
 that copy, and the range entry stays. Each new copy gets a key of its
-own. A library copy with a key of its own in the old file keeps that key,
-and the key keeps the lines of the old entry only when `kept_entries`
-lists the old name of the copy (see Inputs).
+own. A library copy that the plan renames, with a key of its own in the
+old file, keeps that key, and the key keeps the lines of the old entry
+only when `kept_entries` lists the old name of the copy (see Inputs). A
+kept library copy that has a key of its own in the old file
+needs that key in `kept_entries`, also under a kept range key (see Inputs).
 
 When the old `INFO.yaml` holds the range entry `s01e01-s01e02` in place of
 the two entries of the episodes, the recipe that keeps both copies takes
@@ -696,10 +738,10 @@ crc32:
 crc32_verified: 2000-01-01
 ```
 
-A kept range key over a new file that is not a copy still stops the
-plan. When the show folder holds only `x.s01e01.pilot.mkv` under the
-range key `s01e01-s01e02`, a staged second episode that becomes
-`x.s01e02.second.mkv` stops it with
+When the show folder holds only `x.s01e01.pilot.mkv` under the range key
+`s01e01-s01e02`, a staged second episode that becomes `x.s01e02.second.mkv`
+gets its own entry, and the range entry stays (see Inputs). A kept key that
+is the file name of a new file still stops the plan, such as with
 `kept entries cover new files: x.s01e02.second.mkv`.
 
 The copies have these limits:
