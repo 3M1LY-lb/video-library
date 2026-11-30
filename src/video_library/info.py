@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import cached_property
 from typing import NamedTuple
 
@@ -195,17 +195,7 @@ class InfoFile:
     def _kept_ranges(self) -> list[tuple[Code, Code]]:
         """The episode codes that each kept range key covers: from the
         first code up to the second, without it."""
-        spans = []
-        for key in self._kept_entries:
-            episodes = EPISODE_RANGE.fullmatch(key)
-            seasons = SEASON_RANGE.fullmatch(key)
-            if episodes:
-                first, start, last, end = map(int, episodes.groups())
-                spans.append(((first, start), (last, end + 1)))
-            elif seasons:
-                first, last = map(int, seasons.groups())
-                spans.append(((first, 0), (last + 1, 0)))
-        return spans
+        return _range_spans(self._kept_entries)
 
     def _folder_entries(self, folder: str) -> list[tuple[str, dict[str, str]]]:
         """Return the entries of the files of a subfolder.
@@ -339,6 +329,22 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
         for name, value in attributes.items()
             if value
     ]  # fmt: skip
+
+
+def _range_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
+    """Return the episode codes that each range key of `keys` covers: from
+    the first code up to the second, without it."""
+    spans = []
+    for key in keys:
+        episodes = EPISODE_RANGE.fullmatch(key)
+        seasons = SEASON_RANGE.fullmatch(key)
+        if episodes:
+            first, start, last, end = map(int, episodes.groups())
+            spans.append(((first, start), (last, end + 1)))
+        elif seasons:
+            first, last = map(int, seasons.groups())
+            spans.append(((first, 0), (last + 1, 0)))
+    return spans
 
 
 def rekeyed(entry: str, key: str) -> str:

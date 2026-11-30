@@ -456,19 +456,15 @@ class InfoFileTests(TestCase):
                 ret = t.info_file._ranged(new)
                 t.assertEqual(ret, expected)
 
-    def test__kept_ranges(t) -> None:
-        t.info_file._kept_entries = dict.fromkeys(
-            [
-                's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
-                'x.clip.mkv', 's01e099-s01e100',
-            ],
-            '',
-        )  # fmt: skip
+    @patch(f'{SRC}._range_spans', autospec=True)
+    def test__kept_ranges(t, range_spans: Mock) -> None:
+        t.info_file._kept_entries = {'s02e02-s02e08': '', 'extras': ''}
 
         ret = t.info_file._kept_ranges
 
-        t.assertEqual(
-            ret, [((2, 2), (2, 9)), ((3, 0), (5, 0)), ((1, 99), (1, 101))]
+        t.assertIs(ret, range_spans.return_value)
+        range_spans.assert_called_once_with(
+            {'s02e02-s02e08': '', 'extras': ''}
         )
 
     def test__crc32(t) -> None:
@@ -702,6 +698,22 @@ class AttributeLinesTests(TestCase):
         ret = info._attribute_lines(attributes)
 
         t.assertEqual(ret, ['    first: <one>', '    last: <two>'])
+
+
+class RangeSpansTests(TestCase):
+    """Unit tests for video_library.info._range_spans."""
+
+    def test__range_spans(t) -> None:
+        keys = [
+            's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
+            'x.clip.mkv', 's01e099-s01e100',
+        ]  # fmt: skip
+
+        ret = info._range_spans(keys)
+
+        t.assertEqual(
+            ret, [((2, 2), (2, 9)), ((3, 0), (5, 0)), ((1, 99), (1, 101))]
+        )
 
 
 class RekeyedTests(TestCase):
