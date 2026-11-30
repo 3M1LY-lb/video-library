@@ -2,7 +2,7 @@
 
 from textwrap import fill
 
-from video_library.controls import escaped
+from video_library.controls import CONTROLS, escaped
 from video_library.library import (
     REMOVED,
     Disagreement,
@@ -46,7 +46,20 @@ KEPT = 'here, this file stays'
 
 
 def plan_table(rows: list[Row]) -> str:
-    """Return `plan.tsv`: action, old path, new path and ruling per row."""
+    """Return `plan.tsv`: action, old path, new path and ruling per row.
+
+    Raises
+    ------
+    ValueError
+        A field holds a control character, which can end its row early.
+    """
+    for number, row in enumerate(rows, start=1):
+        for key, value in row._asdict().items():
+            if CONTROLS.search(value):
+                raise ValueError(
+                    f'plan row {number} {key} field holds a control '
+                    f'character: {escaped(value)}'
+                )
     return ''.join('\t'.join(row) + '\n' for row in rows)
 
 
