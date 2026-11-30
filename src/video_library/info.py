@@ -59,9 +59,10 @@ class InfoItem(NamedTuple):
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder.
 
-    One entry covers each run of episodes with the same attributes. The
-    kept entries of an older file follow the new entries as they stand,
-    and its kept CRC32 values follow the new values.
+    One entry covers each run of episodes with the same attributes, and no
+    range key covers an episode of a kept file. The kept entries of an
+    older file follow the new entries as they stand, and its kept CRC32
+    values follow the new values.
     """
 
     def __init__(
@@ -280,8 +281,8 @@ class InfoFile:
     def _continues(self, previous: InfoItem, item: InfoItem) -> bool:
         """Return whether `item` joins the run that `previous` ends.
 
-        A kept episode between the two ends the run, and a copy of an
-        episode does not join a run.
+        A kept entry or a kept file of an episode between the two ends the
+        run, and a copy of an episode does not join a run.
         """
         if not (previous.code and item.code):
             return False
@@ -289,19 +290,31 @@ class InfoFile:
             return False
         season, episode = previous.last_code
         return previous.attributes == item.attributes and not (
-            self._meets_kept((season, episode + 1), item.code)
+            self._meets_held((season, episode + 1), item.code)
         )
 
     def _meets_held(self, low: Code, high: Code) -> bool:
         """Return whether a kept entry or a kept file covers an episode code
         from `low` up to `high`, without `high`."""
-        raise NotImplementedError
+        return any(
+            max(low, start) < min(high, end) for start, end in self._held_spans
+        )
+
+    @property
+    def _held_spans(self) -> list[tuple[Code, Code]]:
+        """The spans of `_kept_spans`, then the spans of `_file_spans`."""
+        return [*self._kept_spans, *self._file_spans]
 
     @cached_property
     def _file_spans(self) -> list[tuple[Code, Code]]:
         """The episode codes of each kept file with a code: from the first
         code up to the code after the last, without it."""
-        raise NotImplementedError
+        spans = []
+        for kept in self._kept_files:
+            if kept.code:
+                season, episode = kept.last_code
+                spans.append((kept.code, (season, episode + 1)))
+        return spans
 
     def _key(self, run: list[InfoItem]) -> str:
         """Return the key of one run: a file name or a range."""
@@ -313,7 +326,7 @@ class InfoFile:
             first_season < last_season
             and first_episode == self._season_bounds[first_season][0]
             and last_episode == self._season_bounds[last_season][1]
-            and not self._meets_kept((first_season, 0), (last_season + 1, 0))
+            and not self._meets_held((first_season, 0), (last_season + 1, 0))
         )
         if whole:
             return f's{first_season:02d}-s{last_season:02d}'

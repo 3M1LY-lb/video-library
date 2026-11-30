@@ -613,6 +613,14 @@ class InfoFileTests(TestCase):
                 ret = t.info_file._meets_held(low, high)
                 t.assertEqual(ret, expected)
 
+    def test__held_spans(t) -> None:
+        t.info_file._kept_spans = [((1, 2), (1, 3))]
+        t.info_file._file_spans = [((2, 2), (2, 3))]
+
+        ret = t.info_file._held_spans
+
+        t.assertEqual(ret, [((1, 2), (1, 3)), ((2, 2), (2, 3))])
+
     def test__file_spans(t) -> None:
         t.info_file._kept_files = [
             item('x.s01e02.mkv', (1, 2), {}),
