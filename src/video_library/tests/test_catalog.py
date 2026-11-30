@@ -464,6 +464,19 @@ class CatalogTests(TestCase):
 
             t.assertEqual(ret, frozenset(('shows', 'movies', 'x', 'y')))
 
+    def test_collections(t) -> None:
+        rules = [
+            Rule(re.compile('^a/'), movie='m', collection='x'),
+            Rule(re.compile('^b/'), movie='n', collection='x'),
+            Rule(re.compile('^c/'), movie='o', collection='y'),
+            Rule(re.compile('^d/'), show='s'),
+        ]
+        t.catalog._rules = rules
+
+        ret = t.catalog.collections
+
+        t.assertEqual(ret, {'x': rules[0], 'y': rules[2]})
+
 
 class IsRulingIdTests(TestCase):
     """Unit tests for video_library.catalog._is_ruling_id."""

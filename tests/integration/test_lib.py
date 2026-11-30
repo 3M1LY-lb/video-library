@@ -731,6 +731,36 @@ collection = 'x'
 order = '010.0'
 label = 'uhd'
 """
+STAGING_COLLECTION_CATALOG = """
+[[rule]]
+match = '^staging/'
+movie = 'film.one'
+collection = 'staging'
+order = '010.0'
+"""
+CASE_COLLECTION_CATALOG = """
+[[rule]]
+match = '^X/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+"""
+OTHER_COLLECTION_CATALOG = """
+[[rule]]
+match = '^docs/'
+other = 'x'
+movie = 'film.two.2002'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+"""
 REMOVED_COPY_CATALOG = f"""
 [[rule]]
 match = '^copies/two/'
@@ -3287,3 +3317,44 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(problems, [])
+
+        with t.subTest('stops on a collection in the folder of staged files'):
+            t.inputs['listing'].write_text(listing_of([STAGED_VIDEO]))
+            t.inputs['catalog'].write_text(STAGING_COLLECTION_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "collection in the rule '^staging/' names a folder of other "
+                "files: 'staging'",
+            )
+
+        with t.subTest('stops on a collection with a folder in another case'):
+            files = ['X/a.txt', STAGED_VIDEO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(CASE_COLLECTION_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "collection in the rule '^staging/' names a folder of other "
+                "files: 'x'",
+            )
+
+        with t.subTest('stops on a collection in the folder of another rule'):
+            files = ['docs/a/a.mkv', STAGED_VIDEO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OTHER_COLLECTION_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "collection in the rule '^staging/' names a folder of other "
+                "files: 'x'",
+            )

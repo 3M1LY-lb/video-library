@@ -38,9 +38,10 @@ class LibraryTests(TestCase):
     def setUp(t) -> None:
         t.listing = Mock(spec=['files', 'folders'], files=[], folders=[])
         t.catalog = Mock(
-            spec=['rule', 'rulings', 'roots'],
+            spec=['rule', 'rulings', 'roots', 'collections'],
             rulings={},
             roots=frozenset(('shows', 'movies')),
+            collections={},
         )
         t.streams = Mock(spec=['row'])
         t.damage = Mock(spec=['reasons'], reasons={})
@@ -376,6 +377,106 @@ class LibraryTests(TestCase):
                 placement_class.mock_calls,
                 [call('a', sentinel.rule_a), call('b', sentinel.rule_b)],
             )
+
+        with t.subTest('raises ValueError for a collection problem'):
+            placement_class.reset_mock()
+            t.catalog.rule.reset_mock()
+            t.library.__dict__.pop('_placements', None)
+            t.listing.files = [Mock(spec=['path'], path='a')]
+            t.catalog.rule.side_effect = [sentinel.rule_a]
+            placement_class.side_effect = [placement('movie')]
+            t.library._collection_problems = ['problem a', 'problem b']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._placements
+
+            t.assertEqual(str(caught.exception), 'problem a')
+
+    def test__collection_problems(t) -> None:
+        t.catalog.collections = {
+            name: rule(match=re.compile(pattern))
+            for name, pattern in (('x', '^x/'), ('staging', '^staging/'))
+        }
+        t.library._other_folders = {'staging', 'shows'}
+
+        ret = t.library._collection_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    "collection in the rule '^staging/' names a folder of "
+                    "other files: 'staging'"
+                )
+            ],
+        )
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__other_folders(t, placement_class: Mock) -> None:
+        with t.subTest('takes the roots of files outside film folders'):
+            t.listing.files = [
+                Mock(spec=['path'], path=path)
+                for path in (
+                    'x/010.0.film.one/film.one.mkv',
+                    'x/010.0.film.one/extras/clip.mkv',
+                    'staging/a.mkv',
+                    'staging/b/b.mkv',
+                    'y/010.0/a.mkv',
+                    'movies/m/m.mkv',
+                )
+            ]
+            t.catalog.rule.return_value = rule(collection='x')
+            placement_class.return_value = placement('movie')
+
+            ret = t.library._other_folders
+
+            t.assertEqual(ret, {'staging', 'y', 'movies'})
+
+        with t.subTest('folds the case of a root'):
+            t.library.__dict__.pop('_other_folders', None)
+            t.listing.files = [Mock(spec=['path'], path='Staging/a.mkv')]
+
+            ret = t.library._other_folders
+
+            t.assertEqual(ret, {'staging'})
+
+        with t.subTest('takes the other folder of a file of the kind other'):
+            t.library.__dict__.pop('_other_folders', None)
+            placement_class.reset_mock()
+            paths = ['x/010.0.a/a.mkv', 'x/010.0.b/b.mkv']
+            t.listing.files = [
+                Mock(spec=['path'], path=path) for path in paths
+            ]
+            rules = [rule(other='Col/a', movie='m'), rule(other='zzz')]
+            t.catalog.rule.side_effect = rules
+            placement_class.side_effect = [
+                placement('other'),
+                placement('remove'),
+            ]
+
+            ret = t.library._other_folders
+
+            t.assertEqual(ret, {'col'})
+            t.assertEqual(
+                placement_class.mock_calls,
+                [call(paths[0], rules[0]), call(paths[1], rules[1])],
+            )
+
+        with t.subTest('skips a removed and an unplanned file'):
+            t.library.__dict__.pop('_other_folders', None)
+            placement_class.reset_mock()
+            t.catalog.rule.reset_mock()
+            t.listing.files = [
+                Mock(spec=['path'], path=path)
+                for path in ('_removed/x/010.0.a/a.mkv', 'x/010.0.b/b.mkv')
+            ]
+            t.catalog.rule.side_effect = [None]
+
+            ret = t.library._other_folders
+
+            t.assertEqual(ret, {'_removed'})
+            t.assertEqual(t.catalog.rule.mock_calls, [call('x/010.0.b/b.mkv')])
+            placement_class.assert_not_called()
 
     @patch(f'{SRC}.Show', autospec=True)
     def test__shows(t, show_class: Mock) -> None:

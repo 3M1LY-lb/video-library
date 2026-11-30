@@ -309,6 +309,21 @@ class Library:
         return placements
 
     @cached_property
+    def _collection_problems(self) -> list[str]:
+        """The collections of the catalog that name a root folder of other
+        files."""
+        raise NotImplementedError
+
+    @cached_property
+    def _other_folders(self) -> set[str]:
+        """The root folders of other files, case-folded for a drive that
+        ignores case: of the listed files outside a film folder, and of the
+        files of the kind `other`, from the folder `other` of their rule.
+        `_placements` reads this set through `_collection_problems`, so the
+        set reads the rules and not the new paths."""
+        raise NotImplementedError
+
+    @cached_property
     def _rules(self) -> dict[str, Rule | None]:
         """The catalog rule of each listed file."""
         return {path: self._catalog.rule(path) for path in self._placements}

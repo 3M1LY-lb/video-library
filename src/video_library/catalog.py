@@ -143,6 +143,11 @@ class Catalog:
         )  # fmt: skip
 
     @cached_property
+    def collections(self) -> dict[str, Rule]:
+        """The first rule of each collection, by the collection."""
+        raise NotImplementedError
+
+    @cached_property
     def _tables(self) -> dict[str, Any]:
         """The parsed TOML text."""
         return tomllib.loads(self._text)
