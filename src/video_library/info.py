@@ -141,14 +141,17 @@ class InfoFile:
     def _kept_covers(self, item: InfoItem) -> bool:
         """Return whether a kept entry covers a new file.
 
-        A kept range key does not stop the plan at a new file. A copy of an
-        episode takes the key of its file name or stays under a kept range
-        key, so only a kept key of that name stops the plan at it.
+        A kept range key stops the plan only at a library video that the
+        plan moves to another path in its folder. A copy of an episode
+        takes the key of its file name or stays under a kept range key, so
+        only a kept key of that name stops the plan at it.
         """
         if item.name in self._kept_entries:
             return True
         if not item.code or item.copy:
             return False
+        if item.moved and self._in_kept_range(item):
+            return True
         season, episode = item.last_code
         return self._meets_kept(item.code, (season, episode + 1))
 

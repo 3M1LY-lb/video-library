@@ -1064,6 +1064,7 @@ class Library:
             count,
             copy=path in self._copy_cases,
             unkeyed=path in self._unkeyed,
+            moved=path in self._moved,
         )
 
     @cached_property
@@ -1083,7 +1084,14 @@ class Library:
     def _moved(self) -> frozenset[str]:
         """The old paths of the listed videos that the plan moves to another
         path in their library folder."""
-        raise NotImplementedError
+        moved = set()
+        for path in self._videos:
+            target = self._targets[path]
+            folder = _library_folder(path)
+            in_folder = folder != '' and _library_folder(target) == folder
+            if in_folder and target != path:
+                moved.add(path)
+        return frozenset(moved)
 
     def _attributes_of(self, path: str) -> dict[str, str]:
         """Return the INFO.yaml attributes of one video."""
