@@ -823,6 +823,28 @@ movie = 'film.one'
 collection = 'x'
 order = '010.0'
 {LATE_SUBTITLE_CATALOG}"""
+OUT_COPY = 'staging/film.one/film.one.a.mkv'
+OUT_COPY_NFO = 'staging/film.one/film.one.a.nfo'
+STAY_COPY = 'staging/film.one/film.one.b.mkv'
+STAY_COPY_NFO = 'staging/film.one/film.one.b.nfo'
+OUT_COPY_CATALOG = f"""
+[[rule]]
+match = '^staging/film\\.one/film\\.one\\.a\\.nfo$'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+
+[[rule]]
+match = '^staging/film\\.one/film\\.one\\.a\\.'
+action = 'remove'
+{STAGED_FILM_CATALOG}"""
+OTHER_FILM_CATALOG = f"""
+[[rule]]
+match = '^staging/film\\.one/film\\.one\\.mkv$'
+movie = 'film.two.2002'
+collection = 'x'
+order = '020.0'
+{OUT_COPY_CATALOG}"""
 UNREADABLE_FILM = 'staging/film.one/film.one.mkv\t1' + '\t' * 13
 
 LABELLED_3D_COPY = 'copies/a/film.mkv'
@@ -3562,7 +3584,8 @@ class WritePlanTests(TestCase):
         # The second sub-test extends the texts of the first one, and
         # the stop sub-tests reuse the listing and the catalog of the
         # second one. Each later sub-test writes its own listing and
-        # catalog.
+        # catalog. The sub-tests of a removed copy reuse the text copy of
+        # its .nfo file that the first of them writes.
         texts = t.inputs['texts']
         t.inputs['catalog'].write_text(STAGED_FILM_CATALOG)
 
@@ -3735,6 +3758,162 @@ class WritePlanTests(TestCase):
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],
+            )
+
+        with t.subTest('puts the Kodi .nfo of a removed copy beside the film'):
+            files = [OUT_COPY, OUT_COPY_NFO, STAY_COPY]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OUT_COPY_CATALOG)
+            (texts / OUT_COPY_NFO).write_text(KODI_NFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    f'remove\t{OUT_COPY}\t_removed/{OUT_COPY}\t',
+                    (
+                        f'move\t{OUT_COPY_NFO}\t'
+                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                    ),
+                    (
+                        f'move\t{STAY_COPY}\t'
+                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                    ),
+                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'rmdir\tstaging/film.one\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('gives two Kodi .nfo files one new path'):
+            files = [
+                OUT_COPY,
+                OUT_COPY_NFO,
+                STAY_COPY,
+                STAY_COPY_NFO,
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OUT_COPY_CATALOG)
+            (texts / STAY_COPY_NFO).write_text(KODI_NFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    f'remove\t{OUT_COPY}\t_removed/{OUT_COPY}\t',
+                    (
+                        f'move\t{OUT_COPY_NFO}\t'
+                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                    ),
+                    (
+                        f'move\t{STAY_COPY}\t'
+                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                    ),
+                    (
+                        f'move\t{STAY_COPY_NFO}\t'
+                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                    ),
+                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'rmdir\tstaging/film.one\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        'new path used 2 times: '
+                        'x/010.0.film.one.2001/film.one.2001.nfo'
+                    )
+                ],
+            )
+
+        with t.subTest('stops the .nfo of a removed copy beside two copies'):
+            files = [
+                OUT_COPY,
+                OUT_COPY_NFO,
+                STAY_COPY,
+                'staging/film.one/film.one.c.mkv',
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OUT_COPY_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'cannot choose a copy for the .nfo file: {OUT_COPY_NFO}',
+            )
+
+        with t.subTest('stops the .nfo of a removed copy when no copy stays'):
+            files = [OUT_COPY, OUT_COPY_NFO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OUT_COPY_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'.nfo file without a video: {OUT_COPY_NFO}',
+            )
+
+        with t.subTest('stops the .nfo of a removed copy beside another film'):
+            files = [OUT_COPY, OUT_COPY_NFO, 'staging/film.one/film.one.mkv']
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OTHER_FILM_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'.nfo file without a video: {OUT_COPY_NFO}',
+            )
+
+        with t.subTest('stops the .nfo of a copy that its name moves out'):
+            files = [
+                'staging/meta/x_meta.mkv',
+                'staging/meta/x_meta.nfo',
+                'staging/film.one.mkv',
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(STAGED_FILM_CATALOG)
+            (texts / 'staging/meta').mkdir(parents=True)
+            (texts / 'staging/meta/x_meta.nfo').write_text(KODI_NFO_TEXT)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                '.nfo file without a video: staging/meta/x_meta.nfo',
+            )
+
+        with t.subTest('stops a language .nfo beside one removed copy'):
+            files = [
+                OUT_COPY,
+                'staging/film.one/en.nfo',
+                'staging/film.one.mkv',
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(OUT_COPY_CATALOG)
+            (texts / 'staging/film.one/en.nfo').write_text(KODI_NFO_TEXT)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                '.nfo file without a video: staging/film.one/en.nfo',
             )
 
         with t.subTest('holds a Kodi .nfo back with its video'):

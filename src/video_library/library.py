@@ -633,6 +633,11 @@ class Library:
         return films[0]
 
     @cached_property
+    def _ruled_out_stems(self) -> frozenset[str]:
+        """The path without extension of each video that a rule moves out."""
+        raise NotImplementedError
+
+    @cached_property
     def _subtitle_placements(self) -> dict[str, Placement]:
         """The placement of each subtitle, given the stem of the old file
         name of its video."""

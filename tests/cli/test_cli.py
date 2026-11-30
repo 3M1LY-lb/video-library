@@ -548,6 +548,49 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_kodi_nfo_of_a_removed_copy(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'staging'),
+                    ('d', 'staging/film.one'),
+                    ('f', 'staging/film.one/film.one.a.mkv'),
+                    ('f', 'staging/film.one/film.one.a.nfo'),
+                    ('f', 'staging/film.one/film.one.b.mkv'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/film[.]one/film[.]one[.]a[.]nfo$'\n"
+            "movie = 'film.one.2001'\ncollection = 'x'\norder = '010.0'\n\n"
+            "[[rule]]\nmatch = '^staging/film[.]one/film[.]one[.]a[.]'\n"
+            "action = 'remove'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
+            "collection = 'x'\norder = '010.0'\n\n"
+            "[[collection]]\nname = 'x'\nsort_prefix = 'pre'\n"
+        )
+        nfo = t.inputs['texts'] / 'staging/film.one/film.one.a.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text('<movie><sorttitle>other</sorttitle></movie>')
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    "sort title 'other' in "
+                    'x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
+                    "'pre0100'"
+                ),
+            ],
+        )
+
     def test_plan_kodi_nfo_outside_a_collection(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(

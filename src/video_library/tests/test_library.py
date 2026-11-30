@@ -1354,6 +1354,8 @@ class LibraryTests(TestCase):
     def test__nfo_video(t, video_of: Mock) -> None:
         t.library._rules = {
             's/Movie.nfo': rule(movie='f', collection='x', order='010.0'),
+            's/r.nfo': rule(movie='f', collection='x', order='010.0'),
+            's/d.nfo': rule(movie='f', collection='x', order='010.0'),
         }
         t.library._placements = {
             's/f.mkv': placement('movie'),
@@ -1361,6 +1363,7 @@ class LibraryTests(TestCase):
             'x/010.0.f/k.mkv': placement('keep'),
             'x/010.0.f/INFO.yaml': placement('keep', extension='yaml'),
         }
+        t.library._ruled_out_stems = frozenset(('s/r', 's/d', 's/z'))
 
         with t.subTest('takes the video of the name of another .nfo file'):
             video_of.return_value = 'o/o.mkv'
@@ -1404,6 +1407,54 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception), '.nfo file without a video: s/Movie.nfo'
             )
+
+        with t.subTest('takes the film of its rule for a ruled-out video'):
+            t.library._video_targets = {'s/f.mkv': 'x/010.0.f/f.mkv'}
+            video_of.reset_mock()
+            video_of.return_value = 's/g.mkv'
+
+            removed = t.library._nfo_video('s/r.nfo')
+            deleted = t.library._nfo_video('s/d.nfo')
+
+            t.assertEqual((removed, deleted), ('s/f.mkv', 's/f.mkv'))
+            video_of.assert_not_called()
+
+        for path in ('s/n.nfo', 'z/r.nfo', 's/r.a.nfo', 's/en.nfo'):
+            with t.subTest(
+                'raises the error of _video_of without a ruled-out video',
+                path=path,
+            ):
+                error = ValueError(f'.nfo file without a video: {path}')
+                video_of.side_effect = error
+
+                with t.assertRaises(ValueError) as caught:
+                    t.library._nfo_video(path)
+
+                t.assertIs(caught.exception, error)
+
+    def test__ruled_out_stems(t) -> None:
+        t.library._rules = {
+            's/r.mkv': rule(action='remove'),
+            's/d.mkv': rule(action='delete'),
+            'z/r.mkv': rule(action='remove'),
+            's/k.mkv': rule(action='keep'),
+            's/x_meta.mkv': rule(movie='f', collection='x', order='010.0'),
+            's/u.mkv': None,
+            's/t.txt': rule(action='remove'),
+        }
+        t.library._placements = {
+            's/r.mkv': placement('remove'),
+            's/d.mkv': placement('delete'),
+            'z/r.mkv': placement('remove'),
+            's/k.mkv': placement('keep'),
+            's/x_meta.mkv': placement('remove'),
+            's/u.mkv': placement('remove'),
+            's/t.txt': placement('remove', extension='txt'),
+        }
+
+        ret = t.library._ruled_out_stems
+
+        t.assertEqual(ret, frozenset(('s/r', 's/d', 'z/r')))
 
     def test__follower_targets(t) -> None:
         t.library._video_targets = {
