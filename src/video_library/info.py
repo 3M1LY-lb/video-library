@@ -292,6 +292,17 @@ class InfoFile:
             self._meets_kept((season, episode + 1), item.code)
         )
 
+    def _meets_held(self, low: Code, high: Code) -> bool:
+        """Return whether a kept entry or a kept file covers an episode code
+        from `low` up to `high`, without `high`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _file_spans(self) -> list[tuple[Code, Code]]:
+        """The episode codes of each kept file with a code: from the first
+        code up to the code after the last, without it."""
+        raise NotImplementedError
+
     def _key(self, run: list[InfoItem]) -> str:
         """Return the key of one run: a file name or a range."""
         if len(run) == 1:

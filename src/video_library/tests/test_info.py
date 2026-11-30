@@ -351,6 +351,40 @@ class InfoFileTests(TestCase):
 
             t.assertEqual(ret, [('x.s01e01.ja.mkv', PLAIN)])
 
+        for name, items, span, expected in (
+            (
+                'ends a run before a kept file',
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.s01e04.mkv', (1, 4), PLAIN),
+                ],
+                ((1, 3), (1, 4)),
+                [('s01e01-s01e02', PLAIN), ('x.s01e04.mkv', PLAIN)],
+            ),
+            (
+                'claims no whole season that holds a kept file',
+                [
+                    item('x.s01e01.mkv', (1, 1), PLAIN),
+                    item('x.s01e02.mkv', (1, 2), PLAIN),
+                    item('x.s02e01.mkv', (2, 1), PLAIN),
+                    item('x.s02e02.mkv', (2, 2), PLAIN),
+                ],
+                ((2, 3), (2, 4)),
+                [('s01e01-s02e02', PLAIN)],
+            ),
+        ):
+            with t.subTest(name):
+                t.info_file._items = items
+                t.info_file._kept_entries = {}
+                t.info_file._kept_spans = []
+                t.info_file._file_spans = [span]
+                t.info_file.__dict__.pop('_entries', None)
+
+                ret = t.info_file._entries
+
+                t.assertEqual(ret, expected)
+
     def test__covered(t) -> None:
         t.info_file._items = [
             item('x.s01e01.mkv', (1, 1), PLAIN),
@@ -556,6 +590,39 @@ class InfoFileTests(TestCase):
             with t.subTest(name):
                 ret = t.info_file._continues(previous, new)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('ends at a kept file between the two'):
+            t.info_file._file_spans = [((1, 2), (1, 3))]
+
+            ret = t.info_file._continues(
+                item('x.s01e01.mkv', (1, 1), PLAIN),
+                item('x.s01e03.mkv', (1, 3), PLAIN),
+            )
+
+            t.assertFalse(ret)
+
+    def test__meets_held(t) -> None:
+        t.info_file._kept_spans = [((1, 2), (1, 3))]
+        t.info_file._file_spans = [((2, 2), (2, 3))]
+        for low, high, expected in (
+            ((1, 1), (1, 3), True),
+            ((2, 1), (2, 3), True),
+            ((1, 3), (2, 2), False),
+        ):
+            with t.subTest(low=low, high=high):
+                ret = t.info_file._meets_held(low, high)
+                t.assertEqual(ret, expected)
+
+    def test__file_spans(t) -> None:
+        t.info_file._kept_files = [
+            item('x.s01e02.mkv', (1, 2), {}),
+            item('x.s01e03e04.mkv', (1, 3), {}, 2),
+            extra('x.clip.mkv', {}),
+        ]
+
+        ret = t.info_file._file_spans
+
+        t.assertEqual(ret, [((1, 2), (1, 3)), ((1, 3), (1, 5))])
 
 
 class InfoTextTests(TestCase):

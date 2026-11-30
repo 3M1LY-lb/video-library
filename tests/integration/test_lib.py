@@ -2550,6 +2550,42 @@ class WritePlanTests(TestCase):
                 )
                 t.assertFalse(t.out.exists())
 
+    def test_kept_video_between_new_episodes(t) -> None:
+        with t.subTest('no new range key covers a kept video'):
+            folders = ['', 'New', 'shows', 'shows/x']
+            files = [
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e02.mkv',
+                'shows/x/x.s01e04.mkv',
+                NEW,
+                THIRD_EPISODE,
+            ]
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
+            t.inputs['catalog'].write_text(KEPT_LATER_CATALOG)
+            old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text('files:\n  x.s01e04.mkv:\n    group: OLD\n')
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            text = (t.out / 'preview/shows/x/INFO.yaml').read_text()
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  x.s01e01.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  x.s01e03.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  x.s01e04.mkv:\n'
+                '    group: OLD\n',
+            )
+
     def test_new_extras_beside_a_kept_nomedia(t) -> None:
         # The sub-tests of one catalog run the steps of one drive in turn.
         for name, catalog in (
