@@ -264,6 +264,36 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+THIRD_EPISODE = 'New/Show.X.S01E03.1080p.WEB-DL.x264-GRP.mkv'
+REPLACED_INFO_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+"""
+KEPT_LATER_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e04.mkv']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+"""
 KEPT_RANGE_CATALOG = """
 [[rule]]
 match = '^shows/x/INFO\\.yaml$'
@@ -2479,6 +2509,46 @@ class WritePlanTests(TestCase):
                 '  s01e01-s01e02:\n'
                 '    group: OLD\n',
             )
+
+    def test_kept_video_with_an_old_entry(t) -> None:
+        folders = ['', 'New', 'shows', 'shows/x']
+        files = [
+            'shows/x/INFO.yaml',
+            'shows/x/x.s01e02.mkv',
+            'shows/x/x.s01e04.mkv',
+            NEW,
+            THIRD_EPISODE,
+        ]
+        t.inputs['listing'].write_text(
+            ''.join(f'd\t0\t{name}\n' for name in folders)
+            + ''.join(f'f\t1\t{path}\n' for path in files)
+        )
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text(
+            'files:\n'
+            '  x.s01e02.mkv:\n'
+            '    group: OLD\n'
+            '  x.s01e04.mkv:\n'
+            '    group: OLD\n'
+        )
+        for name, catalog, videos in (
+            ('a kept entry of another video', KEPT_LATER_CATALOG,
+             'shows/x/x.s01e02.mkv'),
+            ('a rule without kept entries', REPLACED_INFO_CATALOG,
+             'shows/x/x.s01e02.mkv, shows/x/x.s01e04.mkv'),
+        ):  # fmt: skip
+            with t.subTest(f'{name} stops the plan'):
+                t.inputs['catalog'].write_text(catalog)
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'kept videos without kept entries: {videos}',
+                )
+                t.assertFalse(t.out.exists())
 
     def test_new_extras_beside_a_kept_nomedia(t) -> None:
         # The sub-tests of one catalog run the steps of one drive in turn.

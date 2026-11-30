@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from functools import cached_property
 from typing import NamedTuple
 
@@ -352,6 +352,13 @@ def rekeyed(entry: str, key: str) -> str:
     `key` in place of its own."""
     _, newline, attributes = entry.partition('\n')
     return f'  {scalar(key)}:{newline}{attributes}'
+
+
+def covers(keys: Collection[str], item: InfoItem) -> bool:
+    """Return whether one of `keys` is an entry of the file of `item`: its
+    own key, the key of its folder, or a range key of one of its
+    episodes."""
+    raise NotImplementedError
 
 
 class InfoText:

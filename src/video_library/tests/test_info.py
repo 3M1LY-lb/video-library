@@ -2,7 +2,14 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from video_library import info
-from video_library.info import InfoFile, InfoItem, InfoText, rekeyed, scalar
+from video_library.info import (
+    InfoFile,
+    InfoItem,
+    InfoText,
+    covers,
+    rekeyed,
+    scalar,
+)
 
 SRC = 'video_library.info'
 # The double of escaped returns this text for the one value of
@@ -733,3 +740,38 @@ class RekeyedTests(TestCase):
         with t.subTest('puts a key line alone under the key'):
             ret = rekeyed('  old.mkv:', 'new.mkv')
             t.assertEqual(ret, '  <new.mkv>:')
+
+
+class CoversTests(TestCase):
+    """Unit tests for video_library.info.covers."""
+
+    @patch(
+        f'{SRC}._range_spans',
+        autospec=True,
+        return_value=[((2, 2), (2, 4)), ((4, 0), (6, 0))],
+    )
+    def test_covers(t, range_spans: Mock) -> None:
+        keys = ['x.s01e01.mkv', 'extras', 's02e02-s02e03', 's04-s05']
+        for name, new, expected in (
+            ('covers a file under its own key',
+             item('x.s01e01.mkv', (1, 1), PLAIN), True),
+            ('covers a file under the key of its folder',
+             extra('x.clip.mkv', PLAIN), True),
+            ('covers an episode under a range key',
+             item('x.s02e03.mkv', (2, 3), PLAIN), True),
+            ('covers a file whose last episode is under a range key',
+             item('x.s02e01e02.mkv', (2, 1), PLAIN, 2), True),
+            ('covers an episode under a season range key',
+             item('x.s05e09.mkv', (5, 9), PLAIN), True),
+            ('leaves an episode after a range key',
+             item('x.s02e04.mkv', (2, 4), PLAIN), False),
+            ('leaves an episode under the key of another file',
+             item('x.s01e01.other.mkv', (1, 1), PLAIN), False),
+            ('leaves a file without a code or a key',
+             item('x.trailer.mkv', None, PLAIN), False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = covers(keys, new)
+                t.assertEqual(ret, expected)
+
+        range_spans.assert_called_with(keys)

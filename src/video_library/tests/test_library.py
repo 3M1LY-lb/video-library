@@ -1414,8 +1414,11 @@ class LibraryTests(TestCase):
             {('x', 's01e01'): 2, ('x', 's01e02'): 1, ('y', 's01e01'): 1},
         )
 
+    @patch.object(Library, '_dropped_videos', autospec=True, return_value=[])
     @patch(f'{SRC}.InfoFile', autospec=True)
-    def test__info_files(t, info_file_class: Mock) -> None:
+    def test__info_files(
+        t, info_file_class: Mock, dropped_videos: Mock
+    ) -> None:
         info_file_class.return_value.text = 'text'
         t.library._placements = {
             'e.mkv': placement(
@@ -1639,6 +1642,46 @@ class LibraryTests(TestCase):
                 ],
             )
 
+        with t.subTest('raises ValueError for kept videos that lose entries'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {
+                'e.mkv': placement(
+                    'episode', season=1, episode=1, episode_count=1, crc32=''
+                ),
+                'm.mkv': placement('movie', crc32=''),
+            }
+            t.library._rules = {
+                'e.mkv': rule(show='x'),
+                'm.mkv': rule(movie='m.2001'),
+            }
+            t.library._targets = {
+                'e.mkv': 'shows/x/x.s01e01.mkv',
+                'm.mkv': 'movies/m.2001/m.2001.mkv',
+            }
+            t.library._attributes = {'e.mkv': sentinel.e, 'm.mkv': sentinel.m}
+            t.library._carried = {}
+            t.library._kept_entries = {}
+            t.library._copy_cases = {}
+            t.library._unkeyed = frozenset()
+            dropped_videos.reset_mock()
+            dropped_videos.side_effect = lambda library, folder: {
+                'movies/m.2001': ['movies/m.2001/m.mkv'],
+                'shows/x': ['shows/x/b.mkv', 'shows/x/a.mkv'],
+            }[folder]  # fmt: skip
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._info_files
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos without kept entries: movies/m.2001/m.mkv, '
+                'shows/x/a.mkv, shows/x/b.mkv',
+            )
+            t.assertEqual(
+                dropped_videos.mock_calls,
+                [call(t.library, 'movies/m.2001'), call(t.library, 'shows/x')],
+            )
+
     def test__unkeyed(t) -> None:
         t.library._placements = {
             path: placement('episode')
@@ -1860,6 +1903,113 @@ class LibraryTests(TestCase):
         info_text_class.assert_called_once_with(
             sentinel.text, 'shows/x/INFO.yaml'
         )
+
+    @patch.object(Library, '_kept_item', autospec=True)
+    @patch(f'{SRC}.InfoText', autospec=True)
+    @patch(f'{SRC}.covers', autospec=True)
+    def test__dropped_videos(
+        t, covers: Mock, info_text_class: Mock, kept_item: Mock
+    ) -> None:
+        # The double of covers finds the item of a video among the keys.
+        kept_item.side_effect = lambda library, path: f'item of {path}'
+        covers.side_effect = lambda keys, item: item in keys
+        info_text_class.return_value.entries = dict.fromkeys(
+            ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
+        )
+        t.library._kept_videos = {
+            'shows/x': [
+                'shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv',
+            ],
+        }  # fmt: skip
+        t.read_text.return_value = sentinel.text
+        t.library._kept_infos = {}
+
+        with t.subTest('returns the kept videos that no kept entry covers'):
+            t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
+            t.library._kept_entries = {
+                'shows/x': {'item of shows/x/kept.mkv': ''}
+            }
+
+            ret = t.library._dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv'])
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml')
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/x/INFO.yaml'
+            )
+
+        with t.subTest('reads the old file of kept entries from _kept_infos'):
+            covers.reset_mock()
+            info_text_class.reset_mock()
+            t.read_text.reset_mock()
+            t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
+            t.library._kept_infos = {'shows/x': info_text_class.return_value}
+            t.library._kept_entries = {
+                'shows/x': {'item of shows/x/kept.mkv': ''}
+            }
+
+            ret = t.library._dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv'])
+            t.read_text.assert_not_called()
+            info_text_class.assert_not_called()
+
+        with t.subTest('returns each covered video without kept entries'):
+            covers.reset_mock()
+            info_text_class.reset_mock()
+            t.read_text.reset_mock()
+            t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
+            t.library._kept_infos = {}
+            t.library._kept_entries = {}
+
+            ret = t.library._dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
+
+        for name, folder, placements in (
+            ('reads no old file in a folder without kept videos', 'shows/y',
+             {'shows/y/INFO.yaml': placement('remove')}),
+            ('reads no old file that the plan keeps', 'shows/x',
+             {'shows/x/INFO.yaml': placement('keep')}),
+            ('reads no old file in a folder without one', 'shows/x', {}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.read_text.reset_mock()
+                t.library._placements = placements
+
+                ret = t.library._dropped_videos(folder)
+
+                t.assertEqual(ret, [])
+                t.read_text.assert_not_called()
+
+    def test__kept_item(t) -> None:
+        t.library._placements = {
+            'shows/x/x.s01e02e03.mkv': placement(
+                'keep', season=1, episode=2, episode_count=2
+            ),
+            'shows/x/s01/x.s01e04.mkv': placement(
+                'keep', season=1, episode=4, episode_count=1
+            ),
+            'shows/x/extras/x.s01e05.clip.mkv': placement(
+                'keep', season=1, episode=5, episode_count=1
+            ),
+            'movies/m.2001/m.2001.mkv': placement('keep', episode_count=1),
+        }
+        for path, expected in (
+            ('shows/x/x.s01e02e03.mkv',
+             library.InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False,
+                              count=2)),
+            ('shows/x/s01/x.s01e04.mkv',
+             library.InfoItem('x.s01e04.mkv', (1, 4), {}, '', False, 's01')),
+            ('shows/x/extras/x.s01e05.clip.mkv',
+             library.InfoItem('x.s01e05.clip.mkv', None, {}, '', False,
+                              'extras')),
+            ('movies/m.2001/m.2001.mkv',
+             library.InfoItem('m.2001.mkv', None, {}, '', False)),
+        ):  # fmt: skip
+            with t.subTest(path):
+                ret = t.library._kept_item(path)
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.rekeyed', autospec=True)
     def test__carried_entries(t, rekeyed: Mock) -> None:

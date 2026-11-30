@@ -706,6 +706,19 @@ class Library:
                 if rule and rule.kept_entries
         }  # fmt: skip
 
+    def _dropped_videos(self, folder: str) -> list[str]:
+        """Return the kept videos of a library folder that lose their entry
+        when a new INFO.yaml replaces the old one: the old file covers each,
+        and no kept entry covers it."""
+        raise NotImplementedError
+
+    def _kept_item(self, path: str) -> InfoItem:
+        """Return the INFO.yaml item of one kept video, without attributes.
+
+        A video under `extras/` holds no episode code.
+        """
+        raise NotImplementedError
+
     @cached_property
     def _carried_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml as the new file holds
