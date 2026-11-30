@@ -13,7 +13,7 @@ from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
-from video_library.nfo import NFO_LIMIT, NfoText, NfoValues
+from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from video_library.placement import (
     ARTWORK,
     LANGUAGE_NAME,
@@ -466,6 +466,20 @@ class Library:
             for path in [*self._nfo_targets.values(), *self._kept_paths]
                 if path.lower().endswith('.nfo')
         }  # fmt: skip
+
+    @cached_property
+    def _nfo_notes(self) -> list[str]:
+        """One line for an XML fault of each movie `.nfo` file, and one line
+        for each value of the file that differs from the collection table
+        of its film, in old path order."""
+        raise NotImplementedError
+
+    def _film_nfo(self, path: str) -> FilmNfo:
+        """Return the movie `.nfo` file at `path` with the rule of its video
+        and the collection table of that rule, or with an empty table when
+        the catalog holds none. The file of a kept video takes its own rule
+        when the rule of the video holds no collection."""
+        raise NotImplementedError
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:

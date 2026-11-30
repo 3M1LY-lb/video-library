@@ -475,6 +475,7 @@ class LibraryTests(TestCase):
     def test_notes(t) -> None:
         t.library._film_folders = {'x/020.0.b', 'x/010.0.a', 'x/030.0.c'}
         t.library._nfo_folders = {'x/030.0.c', 'x/040.0.d'}
+        t.library._nfo_notes = ['nfo note one', 'nfo note two']
 
         ret = t.library.notes
 
@@ -489,6 +490,8 @@ class LibraryTests(TestCase):
                     'no Kodi .nfo file in x/020.0.b: Kodi reads the folder '
                     'name, with the order tag'
                 ),
+                'nfo note one',
+                'nfo note two',
             ],
         )
 
@@ -523,6 +526,137 @@ class LibraryTests(TestCase):
         ret = t.library._nfo_folders
 
         t.assertEqual(ret, {'x/010.0.a', 'x/020.0.b', 'x/040.0.d'})
+
+    @patch.object(Library, '_film_nfo', autospec=True)
+    def test__nfo_notes(t, film_nfo: Mock) -> None:
+        t.library._nfo_targets = {
+            'f/b.nfo': 'x/010.0.b/b.nfo',
+            'f/a.nfo': 'x/020.0.a/a.nfo',
+            'f/c.nfo': 'x/030.0.c/c.nfo',
+        }
+        film_nfo.side_effect = [
+            Mock(spec=['notes'], notes=['note a1', 'note a2']),
+            Mock(spec=['notes'], notes=['note b']),
+            Mock(spec=['notes'], notes=[]),
+        ]
+
+        ret = t.library._nfo_notes
+
+        t.assertEqual(ret, ['note a1', 'note a2', 'note b'])
+        t.assertEqual(
+            film_nfo.mock_calls,
+            [
+                call(t.library, 'f/a.nfo'),
+                call(t.library, 'f/b.nfo'),
+                call(t.library, 'f/c.nfo'),
+            ],
+        )
+
+    @patch(f'{SRC}.FilmNfo', autospec=True)
+    def test__film_nfo(t, film_nfo: Mock) -> None:
+        t.library._nfo_targets = {
+            'f/a.nfo': 'x/010.0.a/a.nfo',
+            'f/b.nfo': 'y/010.0.b/b.nfo',
+            'f/c.nfo': 'x/020.0.c/c.nfo',
+            'f/d.nfo': 'movies/d/d.nfo',
+            'f/e.nfo': 'x/030.0.e/e.nfo',
+        }
+        t.library._movie_nfos = {
+            'f/a.nfo': sentinel.values_a,
+            'f/b.nfo': sentinel.values_b,
+            'f/c.nfo': sentinel.values_c,
+            'f/d.nfo': sentinel.values_d,
+            'f/e.nfo': sentinel.values_e,
+        }
+        t.library._nfo_videos = {
+            'f/a.nfo': 'f/a.mkv',
+            'f/b.nfo': 'f/b.mkv',
+            'f/c.nfo': 'x/020.0.c/c.mkv',
+            'f/d.nfo': 'f/d.mkv',
+            'f/e.nfo': 'x/030.0.e/e.mkv',
+        }
+        t.library._placements = {
+            'x/020.0.c/c.mkv': placement('keep'),
+            'f/d.mkv': placement('movie'),
+            'x/030.0.e/e.mkv': placement('keep'),
+        }
+        t.library._rules = {
+            'f/a.nfo': rule(movie='a', collection='x', order='090.0'),
+            'f/a.mkv': rule(
+                movie='a', collection='x', order='010.0', label='hd'
+            ),
+            'f/b.mkv': rule(movie='b', collection='y', order='010.0'),
+            'f/c.nfo': rule(movie='c', collection='x', order='020.0'),
+            'x/020.0.c/c.mkv': rule(),
+            'f/d.nfo': rule(movie='d', collection='x', order='030.0'),
+            'f/d.mkv': rule(movie='d'),
+            'f/e.nfo': rule(movie='e', collection='y', order='040.0'),
+            'x/030.0.e/e.mkv': rule(movie='e', collection='x', order='030.0'),
+        }
+        t.catalog.collection_tables = {'x': sentinel.table_x}
+
+        with t.subTest('a collection with a table'):
+            ret = t.library._film_nfo('f/a.nfo')
+
+            t.assertIs(ret, film_nfo.return_value)
+            film_nfo.assert_called_once_with(
+                'x/010.0.a/a.nfo',
+                sentinel.values_a,
+                t.library._rules['f/a.mkv'],
+                sentinel.table_x,
+            )
+
+        with t.subTest('a collection without a table'):
+            film_nfo.reset_mock()
+
+            ret = t.library._film_nfo('f/b.nfo')
+
+            t.assertIs(ret, film_nfo.return_value)
+            film_nfo.assert_called_once_with(
+                'y/010.0.b/b.nfo',
+                sentinel.values_b,
+                t.library._rules['f/b.mkv'],
+                library.CollectionTable('y'),
+            )
+
+        with t.subTest('a kept video'):
+            film_nfo.reset_mock()
+
+            ret = t.library._film_nfo('f/c.nfo')
+
+            t.assertIs(ret, film_nfo.return_value)
+            film_nfo.assert_called_once_with(
+                'x/020.0.c/c.nfo',
+                sentinel.values_c,
+                t.library._rules['f/c.nfo'],
+                sentinel.table_x,
+            )
+
+        with t.subTest('a kept video under a rule with a collection'):
+            film_nfo.reset_mock()
+
+            ret = t.library._film_nfo('f/e.nfo')
+
+            t.assertIs(ret, film_nfo.return_value)
+            film_nfo.assert_called_once_with(
+                'x/030.0.e/e.nfo',
+                sentinel.values_e,
+                t.library._rules['x/030.0.e/e.mkv'],
+                sentinel.table_x,
+            )
+
+        with t.subTest('a placed video outside a collection'):
+            film_nfo.reset_mock()
+
+            ret = t.library._film_nfo('f/d.nfo')
+
+            t.assertIs(ret, film_nfo.return_value)
+            film_nfo.assert_called_once_with(
+                'movies/d/d.nfo',
+                sentinel.values_d,
+                t.library._rules['f/d.mkv'],
+                library.CollectionTable(''),
+            )
 
     def test__collection_problems(t) -> None:
         t.catalog.collections = {

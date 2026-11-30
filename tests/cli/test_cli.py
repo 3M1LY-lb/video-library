@@ -378,6 +378,198 @@ class PlanCommandTests(TestCase):
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertEqual(ret.stderr, '')
 
+    def test_plan_kodi_nfo_values(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    *COLLECTION_LISTING,
+                    ('f', 'staging/film.two/film.two.nfo'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            f"{COLLECTION_CATALOG}\n[[collection]]\nname = 'x'\n"
+            "set = 'set one'\nsort_prefix = 'pre'\n"
+        )
+        texts = {
+            'film.one': (
+                '<movie><sorttitle>other</sorttitle>'
+                '<set><name>set two</name></sett>'
+            ),
+            'film.two': (
+                '<movie><sorttitle>other</sorttitle><set>set two</set></movie>'
+            ),
+        }
+        for film, text in texts.items():
+            nfo = t.inputs['texts'] / f'staging/{film}/{film}.nfo'
+            nfo.parent.mkdir(parents=True)
+            nfo.write_text(text)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-5:],
+            [
+                'rulings: 0',
+                (
+                    'XML fault in x/010.0.film.one/film.one.nfo: the plan '
+                    'reads the values before the fault'
+                ),
+                (
+                    "sort title 'other' in x/010.0.film.one/film.one.nfo: the "
+                    "sort key is 'pre0100'"
+                ),
+                (
+                    "set 'set two' in x/020.0.film.two/film.two.nfo: the "
+                    "catalog gives 'set one'"
+                ),
+                (
+                    "sort title 'other' in x/020.0.film.two/film.two.nfo: the "
+                    "sort key is 'pre0200'"
+                ),
+            ],
+        )
+
+    def test_plan_kodi_nfo_sort_title_of_a_copy(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'staging'),
+                    ('d', 'staging/one'),
+                    ('f', 'staging/one/film.one.2001.mkv'),
+                    ('f', 'staging/one/film.one.2001.nfo'),
+                    ('d', 'staging/two'),
+                    ('f', 'staging/two/film.two.2002.mkv'),
+                    ('f', 'staging/two/film.two.2002.nfo'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/one/.*[.]mkv$'\n"
+            "movie = 'film.one.2001'\ncollection = 'x'\norder = '010.0'\n"
+            "label = 'hd'\n\n"
+            "[[rule]]\nmatch = '^staging/one/'\n"
+            "movie = 'film.one.2001'\ncollection = 'x'\norder = '010.0'\n\n"
+            "[[rule]]\nmatch = '^staging/two/.*[.]mkv$'\n"
+            "movie = 'film.two.2002'\ncollection = 'x'\norder = '020.0'\n\n"
+            "[[rule]]\nmatch = '^staging/two/'\n"
+            "movie = 'film.two.2002'\ncollection = 'x'\norder = '020.0'\n"
+            "label = 'hd'\n\n"
+            "[[collection]]\nname = 'x'\nsort_prefix = 'pre'\n"
+        )
+        for film, sort_title in (
+            ('one/film.one.2001', 'pre0100 hd'),
+            ('two/film.two.2002', 'pre0200 hd'),
+        ):
+            nfo = t.inputs['texts'] / f'staging/{film}.nfo'
+            nfo.parent.mkdir(parents=True)
+            nfo.write_text(
+                f'<movie><sorttitle>{sort_title}</sorttitle></movie>'
+            )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    "sort title 'pre0200 hd' in "
+                    'x/020.0.film.two.2002/film.two.2002.nfo: the sort key is '
+                    "'pre0200'"
+                ),
+            ],
+        )
+
+    def test_plan_kodi_nfo_sort_title_beside_a_kept_film(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'staging'),
+                    ('f', 'staging/film.one.2001.nfo'),
+                    ('d', 'x'),
+                    ('d', 'x/010.0.film.one.2001'),
+                    ('f', 'x/010.0.film.one.2001/film.one.2001.mkv'),
+                    ('f', 'x/010.0.film.one.2001/INFO.yaml'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^x/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
+            "collection = 'x'\norder = '010.0'\n\n"
+            "[[collection]]\nname = 'x'\nsort_prefix = 'pre'\n"
+        )
+        nfo = t.inputs['texts'] / 'staging/film.one.2001.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text('<movie><sorttitle>other</sorttitle></movie>')
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    "sort title 'other' in "
+                    'x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
+                    "'pre0100'"
+                ),
+            ],
+        )
+
+    def test_plan_kodi_nfo_outside_a_collection(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'staging'),
+                    ('f', 'staging/film.one.2001.mkv'),
+                    ('f', 'staging/film.one.2001.nfo'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/.*[.]mkv$'\n"
+            "movie = 'film.one.2001'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
+            "collection = 'x'\norder = '010.0'\n\n"
+            "[[collection]]\nname = 'x'\nset = 'set one'\n"
+            "sort_prefix = 'pre'\n"
+        )
+        nfo = t.inputs['texts'] / 'staging/film.one.2001.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text(
+            '<movie><set>set two</set><sorttitle>other</sorttitle></sett>'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    'XML fault in movies/film.one.2001/film.one.2001.nfo: '
+                    'the plan reads the values before the fault'
+                ),
+            ],
+        )
+
     def test_plan_line_breaks(t) -> None:
         damage = t.inputs['damage'].read_text()
         crc32 = t.inputs['crc32'].read_text()

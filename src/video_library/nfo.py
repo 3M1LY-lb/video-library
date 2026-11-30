@@ -5,8 +5,85 @@ from functools import cached_property, partial
 from typing import NamedTuple, NoReturn
 from xml.parsers.expat import ExpatError, ParserCreate
 
+from video_library.catalog import CollectionTable, Rule
+
 # The most bytes that the plan reads of the text copy of a `.nfo` file.
 NFO_LIMIT = 1_048_576
+# The most characters of a value of a `.nfo` file that a note shows.
+_NOTE_LIMIT = 80
+# The paths from the root down of the movie set, in both forms that Kodi
+# reads, and of the sort title.
+_SET = ('movie', 'set')
+_SET_NAME = ('movie', 'set', 'name')
+_SORT_TITLE = ('movie', 'sorttitle')
+# The paths of the elements that an outline keeps. The outline keeps the
+# first element at each path only.
+_PATHS = (('movie',), _SET, _SET_NAME, _SORT_TITLE)
+
+
+class FilmNfo:
+    """The Kodi `.nfo` file of a film of a collection, against the
+    collection table."""
+
+    def __init__(
+        self,
+        path: str,
+        values: 'NfoValues',
+        rule: Rule,
+        table: CollectionTable,
+    ) -> None:
+        self._path = path
+        self._values = values
+        self._rule = rule
+        self._table = table
+
+    @property
+    def notes(self) -> list[str]:
+        """One line for an XML fault of the file, then one line for each
+        value of the file that differs from the table: the set, then the
+        sort title. Each line holds the new path of the file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _set_differs(self) -> bool:
+        """Whether the table holds a set and the file holds another set,
+        which no fault cuts."""
+        raise NotImplementedError
+
+    @cached_property
+    def _shown_set(self) -> str:
+        """The set of the file as a note shows it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _table_set(self) -> str:
+        """The set of the table, without the white space at its ends."""
+        raise NotImplementedError
+
+    @cached_property
+    def _sort_title_differs(self) -> bool:
+        """Whether the table holds a sort prefix and the sort title of the
+        file, which no fault cuts, does not fit the sort key. The sort
+        title of a copy with a label fits when it starts with the sort key,
+        and another sort title fits when it equals the sort key."""
+        raise NotImplementedError
+
+    @cached_property
+    def _shown_sort_title(self) -> str:
+        """The sort title of the file as a note shows it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _sort_key(self) -> str:
+        """The sort prefix of the table and the order tag of the rule
+        without its dot, without the white space at the ends."""
+        raise NotImplementedError
+
+
+def _show(value: str) -> str:
+    """Return `value` in quotes as a note shows it: its first `_NOTE_LIMIT`
+    characters, and `...` after the quotes when it holds more."""
+    raise NotImplementedError
 
 
 class NfoText:
@@ -47,6 +124,14 @@ class NfoText:
             parser.Parse(self._raw_text, True)
         return outline
 
+    @cached_property
+    def _set(self) -> str | None:
+        """The movie set: the text of the `name` element of the first `set`
+        element below the root, also when that text is empty, or of the `set`
+        element without a `name` element. The value is None when a fault cuts
+        the `set` element."""
+        raise NotImplementedError
+
 
 class NfoValues(NamedTuple):
     """The values of one `.nfo` file that the plan keeps after the read."""
@@ -63,10 +148,44 @@ class _Outline:
     def __init__(self) -> None:
         # The name of the root element, or '' before the first element.
         self.root = ''
+        # The count of the open elements.
+        self._depth = 0
+        # The path of the innermost open element that the outline keeps.
+        self._path: tuple[str, ...] = ()
+        # The text of each kept element before its first child element.
+        self._texts: dict[tuple[str, ...], list[str]] = {}
+        # The paths of the kept elements that close.
+        self._closed: set[tuple[str, ...]] = set()
+        # The text of the open element when the outline keeps it, or None.
+        self._text: list[str] | None = None
 
     def start(self, name: str, _: object) -> None:
         """Keep the start of the element `name`."""
         self.root = self.root or name
+
+    def end(self, _: str) -> None:
+        """Keep the end of the innermost open element."""
+        raise NotImplementedError
+
+    def data(self, text: str) -> None:
+        """Keep `text` when it is the text of a kept element."""
+        raise NotImplementedError
+
+    def text(self, path: tuple[str, ...]) -> str | None:
+        """Return the text of the kept element at `path` before its first
+        child element, without the white space at its ends: '' when the
+        read meets no such element, and None when a fault cuts it."""
+        raise NotImplementedError
+
+    def holds(self, path: tuple[str, ...]) -> bool:
+        """Whether the read meets the kept element at `path`."""
+        raise NotImplementedError
+
+    @property
+    def fault(self) -> bool:
+        """Whether an XML fault stops the read inside the root element.
+        Text after the root element does not count."""
+        raise NotImplementedError
 
 
 def _refuse_doctype(path: str, *_: object) -> NoReturn:
