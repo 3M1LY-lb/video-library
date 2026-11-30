@@ -232,8 +232,9 @@ changes no mode and no owner.
   `unknown action: 'copy'`.
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
-  resolution tag such as `1080p`. A label holds lower-case ASCII letters
-  and digits only, and `plan` stops at another text, such as
+  resolution tag such as `1080p`. A label holds one word or more of
+  lower-case ASCII letters and digits, joined by single dots, such as
+  `3d.hsbs`, and `plan` stops at another text, such as
   `bad label: 'EN'`. A movie whose rule holds a label takes the path
   `movies/<movie>/<movie>.<label>.<ext>`, and its artwork takes the name
   `<movie>.<label>-<kind>.<ext>`, such as `film.2001.ja-poster.jpg`. A
@@ -799,7 +800,7 @@ a copy that breaks this rule:
 A keep rule, such as `match = '^shows/x/x\.s01e01\.en\.'` with
 `action = 'keep'` and `label = 'en'`, can declare the label of a library copy
 that already holds one, so that the copy stays as it is (see the last recipe).
-The tool reads the label only as the word directly after the episode code, in
+The tool reads the label only as the words directly after the episode code, in
 the lower-case form that the tool writes: `x.s01e01.en.pilot.mkv` holds `en`,
 and `X.S01E01.en.Pilot.mkv` stops the plan with `kept copy without its label`.
 The tool accepts a title that starts with the label word, because the rule
