@@ -351,13 +351,21 @@ class LibraryTests(TestCase):
             ]  # fmt: skip
             placement_class.side_effect = made
             t.library._movie_nfos = {}
+            t.library._listed_videos = sentinel.videos
 
             ret = t.library._placements
 
             t.assertEqual(ret, {'a': made[0]})
             t.assertEqual(
                 placement_class.mock_calls,
-                [call('a', sentinel.rule_a, movie_nfo=False)],
+                [
+                    call(
+                        'a',
+                        sentinel.rule_a,
+                        movie_nfo=False,
+                        listed_videos=sentinel.videos,
+                    )
+                ],
             )
 
         with t.subTest('raises ValueError for an unplanned file'):
@@ -365,6 +373,7 @@ class LibraryTests(TestCase):
             t.catalog.rule.reset_mock()
             t.library.__dict__.pop('_placements', None)
             t.library._movie_nfos = {}
+            t.library._listed_videos = sentinel.videos
             t.listing.files = [
                 Mock(spec=['path'], path=name) for name in ('a', 'b')
             ]
@@ -379,8 +388,18 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 placement_class.mock_calls,
                 [
-                    call('a', sentinel.rule_a, movie_nfo=False),
-                    call('b', sentinel.rule_b, movie_nfo=False),
+                    call(
+                        'a',
+                        sentinel.rule_a,
+                        movie_nfo=False,
+                        listed_videos=sentinel.videos,
+                    ),
+                    call(
+                        'b',
+                        sentinel.rule_b,
+                        movie_nfo=False,
+                        listed_videos=sentinel.videos,
+                    ),
                 ],
             )
 
@@ -395,6 +414,7 @@ class LibraryTests(TestCase):
             made = [placement('nfo'), placement('remove')]
             placement_class.side_effect = made
             t.library._movie_nfos = {'f.nfo': sentinel.nfo_text}
+            t.library._listed_videos = sentinel.videos
 
             ret = t.library._placements
 
@@ -402,8 +422,18 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 placement_class.mock_calls,
                 [
-                    call('f.nfo', sentinel.rule_f, movie_nfo=True),
-                    call('r.nfo', sentinel.rule_r, movie_nfo=False),
+                    call(
+                        'f.nfo',
+                        sentinel.rule_f,
+                        movie_nfo=True,
+                        listed_videos=sentinel.videos,
+                    ),
+                    call(
+                        'r.nfo',
+                        sentinel.rule_r,
+                        movie_nfo=False,
+                        listed_videos=sentinel.videos,
+                    ),
                 ],
             )
 
@@ -412,6 +442,7 @@ class LibraryTests(TestCase):
             t.catalog.rule.reset_mock()
             t.library.__dict__.pop('_placements', None)
             t.library._movie_nfos = {}
+            t.library._listed_videos = sentinel.videos
             t.listing.files = [Mock(spec=['path'], path='a')]
             t.catalog.rule.side_effect = [sentinel.rule_a]
             placement_class.side_effect = [placement('movie')]
@@ -657,6 +688,16 @@ class LibraryTests(TestCase):
                 t.library._rules['f/d.mkv'],
                 library.CollectionTable(''),
             )
+
+    def test__listed_videos(t) -> None:
+        t.listing.files = [
+            Mock(spec=['path'], path=name)
+            for name in ('x/a.b.mkv', 'x/C.MP4', 'x/a.b-poster.jpg', 'x/mkv')
+        ]
+
+        ret = t.library._listed_videos
+
+        t.assertEqual(ret, frozenset({'x/a.b', 'x/C'}))
 
     def test__collection_problems(t) -> None:
         t.catalog.collections = {

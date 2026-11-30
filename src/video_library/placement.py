@@ -78,11 +78,13 @@ class Placement:
         rule: Rule | None,
         video_stem: str = '',
         movie_nfo: bool = False,
+        listed_videos: frozenset[str] = frozenset(),
     ) -> None:
         self._path = path
         self._rule = rule
         self._video_stem = video_stem
         self._movie_nfo = movie_nfo
+        self._listed_videos = listed_videos
 
     @property
     def kind(self) -> str:
@@ -307,6 +309,18 @@ class Placement:
             or '_meta.' in name
             or (self.extension in ADVERT_KINDS and bool(ADVERT.search(name)))
         )
+
+    @property
+    def _video_artwork(self) -> bool:
+        """Whether the file is an image outside `.actors/` whose stem is
+        the stem of a listed video of its folder, a hyphen, and an artwork
+        word."""
+        raise NotImplementedError
+
+    @property
+    def _artwork_owner(self) -> str:
+        """The path without its extension and its artwork word."""
+        raise NotImplementedError
 
     @property
     def _artwork(self) -> bool:

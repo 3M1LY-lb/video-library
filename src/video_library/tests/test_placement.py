@@ -23,6 +23,7 @@ class PlacementTests(TestCase):
             rule(show='x'),
             # Default: video_stem='',
             # Default: movie_nfo=False,
+            # Default: listed_videos=frozenset(),
         )
 
     def test_kind(t) -> None:
@@ -85,6 +86,25 @@ class PlacementTests(TestCase):
             ret = t.placement.kind
 
             t.assertEqual(ret, 'remove')
+
+        for path, fields, expected in (
+            ('x/film.one-rekako-poster.jpg', {'movie': 'f.2001'}, 'artwork'),
+            ('x/film.one-rekako-poster.jpg', {'action': 'remove'}, 'remove'),
+            ('x/film.one-rekako-thumb.jpg', {'show': 'x'}, 'remove'),
+            ('x/film.one-rekako-sample.jpg', {'movie': 'f.2001'}, 'remove'),
+            ('x/.actors/www.site-poster.jpg', {'movie': 'f.2001'}, 'remove'),
+        ):
+            with t.subTest(f'{path} {fields} beside its video'):
+                t.placement._path = path
+                t.placement._rule = rule(**fields)
+                t.placement._movie_nfo = False
+                t.placement._listed_videos = frozenset(
+                    {'x/film.one-rekako', 'x/.actors/www.site'}
+                )
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, expected)
 
     def test_season(t) -> None:
         for path, fields, expected in (
@@ -508,6 +528,45 @@ class PlacementTests(TestCase):
                 t.placement._video_stem = video_stem
 
                 ret = t.placement._stem_tail
+
+                t.assertEqual(ret, expected)
+
+    def test__video_artwork(t) -> None:
+        name = 'film.one-rekako'
+        video = f'x/{name}'
+        t.placement._listed_videos = frozenset(
+            {video, 'x/film.two.2002-dinile.extended', 'x/.actors/www.site'}
+        )
+        for path, expected in (
+            (f'{video}-poster.jpg', True),
+            (f'{video}-fanart.png', True),
+            ('x/rekako-poster.jpg', False),
+            (f'{video}-sample.jpg', False),
+            (f'{video}.jpg', False),
+            ('x/film.two.2002-dinile-poster.jpg', False),
+            (f'{video}.extended-poster.jpg', False),
+            (f'x/.actors/{name}-poster.jpg', False),
+            ('x/.actors/www.site-poster.jpg', False),
+            (f'y/{name}-poster.jpg', False),
+            (f'{video}-poster.txt', False),
+            (f'x/{name.upper()}-poster.jpg', False),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._video_artwork
+
+                t.assertIs(ret, expected)
+
+    def test__artwork_owner(t) -> None:
+        for path, expected in (
+            ('x/film.one-rekako-poster.jpg', 'x/film.one-rekako'),
+            ('x/film.one-rekako.JPG', 'x/film.one-rekako'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._artwork_owner
 
                 t.assertEqual(ret, expected)
 

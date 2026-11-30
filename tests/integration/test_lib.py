@@ -1578,6 +1578,68 @@ class WritePlanTests(TestCase):
                 failures, ['old path missing: movies/film.2001/film.2001.mkv']
             )
 
+    def test_artwork_with_an_advert_word(t) -> None:
+        video = 'x/film.one.2001.1080p.bluray-rekako'
+        files = [
+            f'{video}.mkv',
+            f'{video}-poster.jpg',
+            f'{video}-sample.jpg',
+            'x/rekako-poster.jpg',
+        ]
+        t.inputs['listing'].write_text(listing_of(files))
+
+        with t.subTest('places the artwork of a video beside its film'):
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^x/'\nmovie = 'film.one.2001'\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                f'move\t{video}-poster.jpg\t'
+                'movies/film.one.2001/film.one.2001-poster.jpg\t',
+                rows,
+            )
+            t.assertIn(
+                f'remove\t{video}-sample.jpg\t_removed/{video}-sample.jpg\t',
+                rows,
+            )
+            t.assertIn(
+                'remove\tx/rekako-poster.jpg\t_removed/x/rekako-poster.jpg\t',
+                rows,
+            )
+
+        with t.subTest('a rule with an action decides first'):
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^x/'\naction = 'remove'\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                f'remove\t{video}-poster.jpg\t_removed/{video}-poster.jpg\t',
+                rows,
+            )
+
+        with t.subTest('a thumb that the artwork test does not place'):
+            episode = 's/Show.X.S01E01.WEB-REKAKO'
+            t.inputs['listing'].write_text(
+                listing_of([f'{episode}.mkv', f'{episode}-thumb.jpg'])
+            )
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^s/'\nshow = 'x'\nregular_seasons = 1\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                f'remove\t{episode}-thumb.jpg\t_removed/{episode}-thumb.jpg\t',
+                rows,
+            )
+
     def test_subtitle_for_a_kept_video(t) -> None:
         # The second, third and fourth sub-tests run the next command on
         # the drive of the plan of the first one.

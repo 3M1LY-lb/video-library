@@ -370,6 +370,11 @@ class Library:
         return NfoText(self._read_text(path, NFO_LIMIT), path)
 
     @cached_property
+    def _listed_videos(self) -> frozenset[str]:
+        """The path of each listed video file, without its extension."""
+        raise NotImplementedError
+
+    @cached_property
     def _collection_problems(self) -> list[str]:
         """The collections of the catalog that name a root folder of other
         files."""
