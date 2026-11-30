@@ -314,6 +314,25 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(ret.returncode, 0, ret.stdout)
                 t.assertIn(expected, (t.out / written).read_text())
 
+    def test_plan_crc32_result(t) -> None:
+        crc32 = t.inputs['crc32'].read_text()
+        episode = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+        for name, crc32_text, expected in (
+            ('CR LF line ends',
+             f'{crc32}{episode}\t10\t0\t0\tok\n'.replace('\n', '\r\n'),
+             "bad CRC32 result: 'ok\\r'"),
+            ('another word', f'{crc32}{episode}\t10\t0\t0\tOK\n',
+             "bad CRC32 result: 'OK'"),
+        ):  # fmt: skip
+            with t.subTest('stops at another result', table=name):
+                t.inputs['crc32'].write_bytes(crc32_text.encode())
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
+                t.assertFalse(t.out.exists())
+
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
         streams = t.inputs['streams'].read_text()
