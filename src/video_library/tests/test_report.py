@@ -42,14 +42,14 @@ class RowsOfTests(TestCase):
 
     def test_rows_of(t) -> None:
         with t.subTest('reads the rows that plan_table writes'):
-            ret = rows_of('move\ta b\tc\t\nrmdir\td\t\t\n')
+            ret = rows_of(['move\ta b\tc\t', 'rmdir\td\t\t'])
             t.assertEqual(
                 ret, [Row('move', 'a b', 'c', ''), Row('rmdir', 'd', '', '')]
             )
 
         with t.subTest('raises ValueError on a line of another shape'):
             with t.assertRaises(ValueError) as caught:
-                rows_of('move\ta\tb\n')
+                rows_of(['move\ta\tb'])
             t.assertEqual(str(caught.exception), 'bad plan line 1')
 
 

@@ -124,7 +124,7 @@ class StreamTableTests(TestCase):
 
     def setUp(t) -> None:
         t.stream_table = StreamTable(
-            HEADER + 'folder/video.mkv\t10\tMatroska' + '\t' * 12 + '\n'
+            [HEADER.rstrip('\n'), 'folder/video.mkv\t10\tMatroska' + '\t' * 12]
         )
 
     def test_row(t) -> None:
@@ -135,17 +135,6 @@ class StreamTableTests(TestCase):
         with t.subTest('returns None for a path without a row'):
             ret = t.stream_table.row('folder/other.mkv')
             t.assertIsNone(ret)
-
-    def test__lines(t) -> None:
-        with t.subTest('splits the text at each line feed only'):
-            t.stream_table._text = 'a\x85b\x0bc\x1cd\u2028e\u2029f\r\ng\n'
-            ret = t.stream_table._lines
-            t.assertEqual(ret, ['a\x85b\x0bc\x1cd\u2028e\u2029f\r', 'g'])
-
-        with t.subTest('reads a last line without a line feed'):
-            t.stream_table._text = 'a\nb'
-            ret = t.stream_table._lines
-            t.assertEqual(ret, ['a', 'b'])
 
 
 class StreamRowDisagreementsTests(TestCase):

@@ -15,26 +15,26 @@ class DamageRecord:
     Each line holds the path, the size, the match kind and the evidence.
     """
 
-    def __init__(self, text: str) -> None:
-        self._text = text
+    def __init__(self, lines: list[str]) -> None:
+        self._lines = lines
 
     @cached_property
     def reasons(self) -> dict[str, str]:
         """The short damage reason of each path."""
-        lines = (line.split('\t') for line in self._text.splitlines())
-        return {path: _reason(evidence) for path, _, _, evidence in lines}
+        rows = (line.split('\t') for line in self._lines)
+        return {path: _reason(evidence) for path, _, _, evidence in rows}
 
 
 class Crc32Table:
     """The CRC32 test result of each tested file, from a table."""
 
-    def __init__(self, text: str) -> None:
-        self._text = text
+    def __init__(self, lines: list[str]) -> None:
+        self._lines = lines
 
     @cached_property
     def results(self) -> dict[str, str]:
         """The result of each path: `ok` or `mismatch`."""
-        _, *lines = self._text.splitlines()
+        _, *lines = self._lines
         rows = (line.split('\t') for line in lines)
         return {path: result for path, _, _, _, result in rows}
 

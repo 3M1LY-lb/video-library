@@ -5,7 +5,7 @@ from pathlib import Path
 from video_library.apply import DriveRun
 from video_library.catalog import Catalog
 from video_library.check import PlanCheck
-from video_library.files import PlanFolder, TextCopies
+from video_library.files import PlanFolder, TextCopies, table_lines
 from video_library.health import Crc32Table, DamageRecord
 from video_library.library import Library
 from video_library.listing import Listing
@@ -56,11 +56,11 @@ def write_plan(
         The planned library.
     """
     library = Library(
-        Listing(listing.read_text(encoding='utf-8')),
+        Listing(table_lines(listing)),
         Catalog(catalog.read_text(encoding='utf-8')),
-        StreamTable(streams.read_text(encoding='utf-8')),
-        DamageRecord(damage.read_text(encoding='utf-8')),
-        Crc32Table(crc32.read_text(encoding='utf-8')),
+        StreamTable(table_lines(streams)),
+        DamageRecord(damage.read_text(encoding='utf-8').splitlines()),
+        Crc32Table(crc32.read_text(encoding='utf-8').splitlines()),
         TextCopies(texts).read,
         verified_on,
     )
@@ -93,8 +93,9 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
     list
         One line of text per broken invariant.
     """
-    drive = Listing(listing.read_text(encoding='utf-8'))
-    return PlanCheck(drive, plan.read_text(encoding='utf-8')).problems
+    drive = Listing(table_lines(listing))
+    lines = plan.read_text(encoding='utf-8').splitlines()
+    return PlanCheck(drive, lines).problems
 
 
 def drive_run(
@@ -120,10 +121,10 @@ def drive_run(
     DriveRun
         The run, which has taken no step yet.
     """
-    files = Listing(listing.read_text(encoding='utf-8')).files
+    files = Listing(table_lines(listing)).files
     return DriveRun(
         root,
-        rows_of(plan.read_text(encoding='utf-8')),
+        rows_of(plan.read_text(encoding='utf-8').splitlines()),
         {listed.path: listed.size for listed in files},
         plan.parent / 'preview',
         journal,

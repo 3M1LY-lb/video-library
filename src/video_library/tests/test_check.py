@@ -45,7 +45,7 @@ class PlanCheckTests(TestCase):
     def setUp(t) -> None:
         t.listing = Mock(spec=['files', 'folders'], folders=FOLDERS)
         t.listing.files = [Mock(spec=['path'], path=path) for path in FILES]
-        t.plan_check = PlanCheck(t.listing, '')
+        t.plan_check = PlanCheck(t.listing, [])
 
     def test_problems(t) -> None:
         with t.subTest('finds none in a valid plan'):
@@ -397,14 +397,14 @@ class PlanCheckTests(TestCase):
 
     def test__rows(t) -> None:
         with t.subTest('reads each line with four fields'):
-            t.plan_check._table = 'move\ta b\tc\t\nrmdir\td\t\t\n'
+            t.plan_check._lines = ['move\ta b\tc\t', 'rmdir\td\t\t']
             ret = t.plan_check._rows
             t.assertEqual(
                 ret, [Row('move', 'a b', 'c', ''), Row('rmdir', 'd', '', '')]
             )
 
         with t.subTest('leaves out a line with another field count'):
-            t.plan_check._table = 'move\ta\tb\n\nmove\ta b\tc\t\n'
+            t.plan_check._lines = ['move\ta\tb', '', 'move\ta b\tc\t']
             t.plan_check.__dict__.pop('_rows', None)
             ret = t.plan_check._rows
             t.assertEqual(ret, [Row('move', 'a b', 'c', '')])
@@ -465,8 +465,15 @@ class PlanCheckTests(TestCase):
         )
 
     def test__line_problems(t) -> None:
-        t.plan_check._table = 'move\ta\tb\n\nmove\ta\tb\t\nx\ty\tz\tw\tv\n'
+        t.plan_check._lines = [
+            'move\ta\tb',
+            '',
+            'move\ta\tb\t',
+            'x\ty\tz\tw\tv',
+        ]
+
         ret = t.plan_check._line_problems
+
         t.assertEqual(
             ret,
             [

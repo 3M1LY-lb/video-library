@@ -50,8 +50,8 @@ def plan_table(rows: list[Row]) -> str:
     return ''.join('\t'.join(row) + '\n' for row in rows)
 
 
-def rows_of(table: str) -> list[Row]:
-    """Return the rows of a `plan.tsv` text.
+def rows_of(lines: list[str]) -> list[Row]:
+    """Return the rows of the lines of a `plan.tsv`.
 
     Raises
     ------
@@ -59,7 +59,7 @@ def rows_of(table: str) -> list[Row]:
         A line does not hold exactly four fields.
     """
     rows = []
-    for number, line in enumerate(table.splitlines(), start=1):
+    for number, line in enumerate(lines, start=1):
         fields = line.split('\t')
         if len(fields) != len(Row._fields):
             raise ValueError(f'bad plan line {number}')

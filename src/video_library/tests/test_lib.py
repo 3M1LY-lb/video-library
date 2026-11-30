@@ -24,7 +24,7 @@ class WritePlanTests(TestCase):
         targets = (
             'Library', 'Listing', 'Catalog', 'StreamTable', 'DamageRecord',
             'Crc32Table', 'TextCopies', 'PlanFolder', 'plan_table',
-            'plan_text', 'rulings_text', 'disagreements_text',
+            'plan_text', 'rulings_text', 'disagreements_text', 'table_lines',
         )  # fmt: skip
         for target in targets:
             patcher = patch(f'{SRC}.{target}', autospec=True)
@@ -39,12 +39,16 @@ class WritePlanTests(TestCase):
         library.disagreements = sentinel.disagreements
         library.overrides = sentinel.overrides
         library.created = sentinel.created
+        t.table_lines.side_effect = {
+            sentinel.listing: sentinel.listing_lines,
+            sentinel.streams: sentinel.stream_lines,
+        }.get
 
         ret = write_plan(
-            listing=text_file(sentinel.listing_text),
-            streams=text_file(sentinel.streams_text),
-            damage=text_file(sentinel.damage_text),
-            crc32=text_file(sentinel.crc32_text),
+            listing=sentinel.listing,
+            streams=sentinel.streams,
+            damage=text_file('damage\n'),
+            crc32=text_file('crc32\n'),
             texts=sentinel.texts,
             catalog=text_file(sentinel.catalog_text),
             verified_on='2001-02-03',
@@ -61,7 +65,8 @@ class WritePlanTests(TestCase):
             t.TextCopies.return_value.read,
             '2001-02-03',
         )
-        t.Listing.assert_called_once_with(sentinel.listing_text)
+        t.Listing.assert_called_once_with(sentinel.listing_lines)
+        t.StreamTable.assert_called_once_with(sentinel.stream_lines)
         t.TextCopies.assert_called_once_with(sentinel.texts)
         t.PlanFolder.assert_called_once_with(sentinel.out)
         t.PlanFolder.return_value.write.assert_called_once_with(
@@ -85,37 +90,45 @@ class WritePlanTests(TestCase):
 class CheckPlanTests(TestCase):
     """Unit tests for video_library.lib.check_plan."""
 
+    @patch(f'{SRC}.table_lines', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.PlanCheck', autospec=True)
-    def test_check_plan(t, plan_check: Mock, listing: Mock) -> None:
+    def test_check_plan(
+        t, plan_check: Mock, listing: Mock, table_lines: Mock
+    ) -> None:
         plan_check.return_value.problems = sentinel.problems
+        table_lines.side_effect = {
+            sentinel.listing: sentinel.listing_lines,
+        }.get
 
-        ret = check_plan(
-            text_file(sentinel.listing_text), text_file(sentinel.table)
-        )
+        ret = check_plan(sentinel.listing, text_file('row\n'))
 
         t.assertIs(ret, sentinel.problems)
-        listing.assert_called_once_with(sentinel.listing_text)
-        plan_check.assert_called_once_with(
-            listing.return_value, sentinel.table
-        )
+        listing.assert_called_once_with(sentinel.listing_lines)
+        plan_check.assert_called_once_with(listing.return_value, ['row'])
 
 
 class DriveRunTests(TestCase):
     """Unit tests for video_library.lib.drive_run."""
 
+    @patch(f'{SRC}.table_lines', autospec=True)
     @patch(f'{SRC}.rows_of', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.DriveRun', autospec=True)
-    def test_drive_run(t, run: Mock, listing: Mock, rows_of: Mock) -> None:
+    def test_drive_run(
+        t, run: Mock, listing: Mock, rows_of: Mock, table_lines: Mock
+    ) -> None:
         listing.return_value.files = [Mock(spec=['path', 'size'], path='a',
                                            size=3)]  # fmt: skip
 
-        plan = text_file(sentinel.table)
+        plan = text_file('row\n')
         plan.parent = Path('plans')
+        table_lines.side_effect = {
+            sentinel.listing: sentinel.listing_lines,
+        }.get
 
         ret = drive_run(
-            text_file(sentinel.listing_text),
+            sentinel.listing,
             plan,
             sentinel.root,
             sentinel.journal,
@@ -123,7 +136,8 @@ class DriveRunTests(TestCase):
         )
 
         t.assertIs(ret, run.return_value)
-        rows_of.assert_called_once_with(sentinel.table)
+        listing.assert_called_once_with(sentinel.listing_lines)
+        rows_of.assert_called_once_with(['row'])
         run.assert_called_once_with(
             sentinel.root,
             rows_of.return_value,

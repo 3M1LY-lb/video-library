@@ -28,9 +28,9 @@ MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 class PlanCheck:
     """A plan table, checked against the listing that it plans."""
 
-    def __init__(self, listing: Listing, table: str) -> None:
+    def __init__(self, listing: Listing, lines: list[str]) -> None:
         self._listing = listing
-        self._table = table
+        self._lines = lines
 
     @property
     def problems(self) -> list[str]:
@@ -75,7 +75,7 @@ class PlanCheck:
     @property
     def _fields(self) -> list[list[str]]:
         """The tab-separated fields of each line of the table."""
-        return [line.split('\t') for line in self._table.splitlines()]
+        return [line.split('\t') for line in self._lines]
 
     @property
     def _row_problems(self) -> list[str]:

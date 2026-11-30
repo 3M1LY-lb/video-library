@@ -8,10 +8,12 @@ class DamageRecordTests(TestCase):
 
     def setUp(t) -> None:
         t.damage_record = DamageRecord(
-            'cut.mkv\t10\tpath\t/x/cut.mkv [compare.txt:7 TRUNCATED]\n'
-            'short.mkv\t10\tpath\t/x/short.mkv [notes:1 short copy, 62 %]\n'
-            'odd.mkv\t10\tpath\t/x/odd.mkv [notes:2 full size, suspect]\n'
-            'other.mkv\t10\tpath\t/x/other.mkv [notes:3]\n'
+            [
+                'cut.mkv\t10\tpath\t/x/cut.mkv [compare.txt:7 TRUNCATED]',
+                'short.mkv\t10\tpath\t/x/short.mkv [notes:1 short copy, 62 %]',
+                'odd.mkv\t10\tpath\t/x/odd.mkv [notes:2 full size, suspect]',
+                'other.mkv\t10\tpath\t/x/other.mkv [notes:3]',
+            ]
         )
 
     def test_reasons(t) -> None:
@@ -32,9 +34,11 @@ class Crc32TableTests(TestCase):
 
     def setUp(t) -> None:
         t.crc32_table = Crc32Table(
-            'path\tsize\texpected\tactual\tresult\n'
-            'good.mkv\t10\t0000ABCD\t0000ABCD\tok\n'
-            'bad.mkv\t10\t0000ABCD\t1111ABCD\tmismatch\n'
+            [
+                'path\tsize\texpected\tactual\tresult',
+                'good.mkv\t10\t0000ABCD\t0000ABCD\tok',
+                'bad.mkv\t10\t0000ABCD\t1111ABCD\tmismatch',
+            ]
         )
 
     def test_results(t) -> None:

@@ -3,7 +3,29 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from video_library.files import PlanFolder, TextCopies
+from video_library.files import PlanFolder, TextCopies, table_lines
+
+# The line breaks of str.splitlines without LF and CR.
+LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
+
+
+class TableLinesTests(TestCase):
+    """Integration tests for video_library.files.table_lines."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.table = Path(folder.name) / 'table.tsv'
+
+    def test_ends_a_line_at_a_line_feed_only(t) -> None:
+        t.table.write_bytes(f'a{LINE_BREAKS}b\nc\n'.encode())
+        ret = table_lines(t.table)
+        t.assertEqual(ret, [f'a{LINE_BREAKS}b', 'c'])
+
+    def test_reads_a_last_line_without_a_line_feed(t) -> None:
+        t.table.write_bytes(b'a\nb')
+        ret = table_lines(t.table)
+        t.assertEqual(ret, ['a', 'b'])
 
 
 class TextCopiesTests(TestCase):

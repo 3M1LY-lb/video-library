@@ -22,8 +22,8 @@ class Track(NamedTuple):
 class StreamTable:
     """The stream rows of a tab-separated table with a header line."""
 
-    def __init__(self, text: str) -> None:
-        self._text = text
+    def __init__(self, lines: list[str]) -> None:
+        self._lines = lines
 
     def row(self, path: str) -> 'StreamRow | None':
         """Return the stream row of `path`, or None when it has none."""
@@ -36,13 +36,6 @@ class StreamTable:
         names = header.split('\t')
         rows = (dict(zip(names, line.split('\t'))) for line in lines)
         return {row['path']: StreamRow(row) for row in rows}
-
-    @property
-    def _lines(self) -> list[str]:
-        """The lines of the text, each ended by a line feed or by the end
-        of the text."""
-        *lines, last = self._text.split('\n')
-        return [*lines, last] if last else lines
 
 
 class StreamRow:

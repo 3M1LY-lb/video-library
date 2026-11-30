@@ -10,6 +10,24 @@ FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 
 
+def table_lines(path: Path) -> list[str]:
+    """Return the lines of a table file that a command reads.
+
+    Parameters
+    ----------
+    path
+        A UTF-8 table, such as the listing or `plan.tsv`.
+
+    Returns
+    -------
+    list
+        The lines of the file, each ended by a line feed or by the end of
+        the file, without the line feed.
+    """
+    *lines, last = path.read_text(encoding='utf-8').split('\n')
+    return [*lines, last] if last else lines
+
+
 class TextCopies:
     """Copies of the small text files of a drive, at their old paths."""
 

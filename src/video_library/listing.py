@@ -18,8 +18,8 @@ class Listing:
     relative to the listed folder. The root folder has an empty path.
     """
 
-    def __init__(self, text: str) -> None:
-        self._text = text
+    def __init__(self, lines: list[str]) -> None:
+        self._lines = lines
 
     @cached_property
     def files(self) -> list[ListedFile]:
@@ -59,13 +59,6 @@ class Listing:
                 raise ValueError(f'listing {problem}')
             rows.append((kind, int(size), path))
         return rows
-
-    @property
-    def _lines(self) -> list[str]:
-        """The lines of the text, each ended by a line feed or by the end
-        of the text."""
-        *lines, last = self._text.split('\n')
-        return [*lines, last] if last else lines
 
 
 def path_problem(path: str) -> str:

@@ -66,6 +66,8 @@ RAW_CONTROL = re.compile(
     r'[\x00-\x08\x0b-\x1f\x7f-\x9f'
     r'\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]'
 )
+# The line breaks of str.splitlines without LF and CR.
+LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
 
 
 def write_drive(root: Path) -> dict[str, Path]:
@@ -250,7 +252,7 @@ class PlanCommandTests(TestCase):
     def test_plan_stream_separator(t) -> None:
         streams = t.inputs['streams']
         streams.write_text(
-            streams.read_text().replace('\tHEVC\t', '\tHE\u2028VC\t')
+            streams.read_text().replace('\tHEVC\t', f'\tHE{LINE_BREAKS}VC\t')
         )
         movie = t.out / 'preview/movies/film.title.2001'
 
@@ -258,7 +260,8 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stderr)
         t.assertIn(
-            "    video: 'HE\\u2028VC 10-bit'\n",
+            "    video: 'HE\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029VC"
+            " 10-bit'\n",
             (movie / 'INFO.yaml').read_text(),
         )
 
@@ -317,6 +320,9 @@ class PlanCommandTests(TestCase):
             ('a line separator', 'Empty Folder/a\u2028b.mkv',
              ('listing path holds a control character: '
               'Empty Folder/a\\u2028b.mkv')),
+            ('the other line breaks', f'Empty Folder/a{LINE_BREAKS}b.mkv',
+             ('listing path holds a control character: Empty Folder/a'
+              '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv')),
             ('a control character', 'Empty Folder/a\x1b[2J\u202e.mkv',
              ('listing path holds a control character: '
               'Empty Folder/a\\x1b[2J\\u202e.mkv')),
