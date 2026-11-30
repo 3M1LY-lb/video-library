@@ -377,13 +377,16 @@ class PlanCheck:
 
     @property
     def _stack_problems(self) -> list[str]:
-        """Video names of a movie folder that Kodi stacks into one entry,
-        where a new path holds at least one of the names. Kodi stacks files
-        only in the scan of a movie folder."""
+        """Video names of a movie folder or of a film folder of a
+        collection that Kodi stacks into one entry, where a new path holds
+        at least one of the names. Kodi stacks files only in the scan of a
+        movie folder, and it scans the film folder of a collection as a
+        movie folder."""
         return [
             f'Kodi stacks {" and ".join(stack)} in {folder}'
             for folder, names in self._video_names.items()
                 if MOVIE_FOLDER_PATH.fullmatch(folder)
+                or folder in self._collection_movies
             for stack in stacks(names)
                 if set(stack) & self._new_names.get(folder, set())
         ]  # fmt: skip
