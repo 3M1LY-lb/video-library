@@ -621,6 +621,24 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+        with t.subTest('refuses an rmdir row of an unlisted folder, once'):
+            t.plan_check._rows = [
+                *rows,
+                Row('rmdir', 'zz', '', ''),
+                Row('rmdir', 'aa', '', ''),
+                Row('rmdir', 'zz', '', ''),
+            ]
+
+            ret = t.plan_check._folder_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    'rmdir row for an unlisted folder: aa',
+                    'rmdir row for an unlisted folder: zz',
+                ],
+            )
+
     @patch(f'{SRC}.emptied_folders', autospec=True)
     def test__emptied_folders(t, emptied_folders: Mock) -> None:
         t.listing.folders = sentinel.folders

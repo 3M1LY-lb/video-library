@@ -463,6 +463,24 @@ class PlanCommandTests(TestCase):
             'check failed: 1 problems\n',
         )
 
+    def test_check_unlisted_folder(t) -> None:
+        run(*t.plan_arguments)
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write('rmdir\tunlisted-empty\t\t\n')
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'rmdir row for an unlisted folder: unlisted-empty\n'
+            'check failed: 1 problems\n',
+        )
+
     def test_check_refused_path(t) -> None:
         run(*t.plan_arguments)
         with (t.out / 'plan.tsv').open('a') as table:
