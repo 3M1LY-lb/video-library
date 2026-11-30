@@ -560,10 +560,12 @@ def _reading_problems(path: str, movie: str) -> list[str]:
 def _order_tag(folder: str, stems: list[str]) -> str:
     """Return the order tag of the film folder of a collection: the part of
     the folder name before the movie of one of its video `stems`, or ''.
-    The movie is a whole stem, or a stem without its label."""
+    The movie is a whole stem, or a stem without the words of its label."""
     name = folder.rpartition('/')[2]
     for stem in stems:
-        for movie in (stem, stem.rpartition('.')[0]):
+        words = stem.split('.')
+        for count in range(len(words), 0, -1):
+            movie = '.'.join(words[:count])
             if movie and name.endswith(f'.{movie}'):
                 return name.removesuffix(f'.{movie}')
     return ''
