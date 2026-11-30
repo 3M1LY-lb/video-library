@@ -265,6 +265,30 @@ class PlanCommandTests(TestCase):
             (movie / 'INFO.yaml').read_text(),
         )
 
+    def test_plan_line_breaks(t) -> None:
+        damage = t.inputs['damage'].read_text()
+        crc32 = t.inputs['crc32'].read_text()
+        episode = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+        for name, damage_text, crc32_text, written, expected in (
+            ('damage record',
+             damage.replace(' [', f'{LINE_BREAKS} ['), crc32,
+             'preview/shows/show.one/INFO.yaml', '    damaged: truncated\n'),
+            ('CRC32 table',
+             damage.replace('TRUNCATED', 'suspect'),
+             f'{crc32}{episode}\t10\t0{LINE_BREAKS}\t0\tok\n',
+             'DISAGREEMENTS.txt',
+             ('Their CRC32 test passed, so INFO.yaml marks no damage.\n\n'
+              'file: shows/show.one/show.one.s01e02.mkv\n')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.inputs['damage'].write_text(damage_text)
+                t.inputs['crc32'].write_text(crc32_text)
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertIn(expected, (t.out / written).read_text())
+
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
         streams = t.inputs['streams'].read_text()
@@ -448,6 +472,24 @@ class PlanCommandTests(TestCase):
             ret.stdout,
         )
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
+
+    def test_check_line_breaks(t) -> None:
+        run(*t.plan_arguments)
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write(f'delete\tEmpty Folder/a{LINE_BREAKS}b.mkv\t\t\n')
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertIn(
+            'path holds a control character: Empty Folder/a'
+            '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv\n',
+            ret.stdout,
+        )
 
     def test_check_ruling_field(t) -> None:
         run(*t.plan_arguments)

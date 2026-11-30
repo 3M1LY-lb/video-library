@@ -42,13 +42,15 @@ class WritePlanTests(TestCase):
         t.table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
             sentinel.streams: sentinel.stream_lines,
+            sentinel.damage: sentinel.damage_lines,
+            sentinel.crc32: sentinel.crc32_lines,
         }.get
 
         ret = write_plan(
             listing=sentinel.listing,
             streams=sentinel.streams,
-            damage=text_file('damage\n'),
-            crc32=text_file('crc32\n'),
+            damage=sentinel.damage,
+            crc32=sentinel.crc32,
             texts=sentinel.texts,
             catalog=text_file(sentinel.catalog_text),
             verified_on='2001-02-03',
@@ -67,6 +69,8 @@ class WritePlanTests(TestCase):
         )
         t.Listing.assert_called_once_with(sentinel.listing_lines)
         t.StreamTable.assert_called_once_with(sentinel.stream_lines)
+        t.DamageRecord.assert_called_once_with(sentinel.damage_lines)
+        t.Crc32Table.assert_called_once_with(sentinel.crc32_lines)
         t.TextCopies.assert_called_once_with(sentinel.texts)
         t.PlanFolder.assert_called_once_with(sentinel.out)
         t.PlanFolder.return_value.write.assert_called_once_with(
@@ -99,13 +103,16 @@ class CheckPlanTests(TestCase):
         plan_check.return_value.problems = sentinel.problems
         table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
+            sentinel.plan: sentinel.plan_lines,
         }.get
 
-        ret = check_plan(sentinel.listing, text_file('row\n'))
+        ret = check_plan(sentinel.listing, sentinel.plan)
 
         t.assertIs(ret, sentinel.problems)
         listing.assert_called_once_with(sentinel.listing_lines)
-        plan_check.assert_called_once_with(listing.return_value, ['row'])
+        plan_check.assert_called_once_with(
+            listing.return_value, sentinel.plan_lines
+        )
 
 
 class DriveRunTests(TestCase):
@@ -121,10 +128,10 @@ class DriveRunTests(TestCase):
         listing.return_value.files = [Mock(spec=['path', 'size'], path='a',
                                            size=3)]  # fmt: skip
 
-        plan = text_file('row\n')
-        plan.parent = Path('plans')
+        plan = Path('plans/plan.tsv')
         table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
+            plan: sentinel.plan_lines,
         }.get
 
         ret = drive_run(
@@ -137,7 +144,7 @@ class DriveRunTests(TestCase):
 
         t.assertIs(ret, run.return_value)
         listing.assert_called_once_with(sentinel.listing_lines)
-        rows_of.assert_called_once_with(['row'])
+        rows_of.assert_called_once_with(sentinel.plan_lines)
         run.assert_called_once_with(
             sentinel.root,
             rows_of.return_value,

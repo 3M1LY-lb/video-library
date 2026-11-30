@@ -43,7 +43,7 @@ class MainTests(TestCase):
         ['program', 'check', '--listing', 'l.tsv', '--plan', 'p.tsv'],
     )
     @patch(f'{SRC}.drive_run', autospec=True)
-    @patch(f'{SRC}.Path.read_text', autospec=True)
+    @patch(f'{SRC}.table_lines', autospec=True)
     @patch('sys.stdout', new_callable=StringIO)
     @patch(f'{SRC}.check_plan', autospec=True)
     @patch(f'{SRC}.write_plan', autospec=True)
@@ -52,13 +52,13 @@ class MainTests(TestCase):
         write_plan: Mock,
         check_plan: Mock,
         stdout: StringIO,
-        read_text: Mock,
+        table_lines: Mock,
         drive_run: Mock,
         escaped: Mock,
     ) -> None:
         with t.subTest('default parameters'):
             check_plan.return_value = []
-            read_text.return_value = 'a\n'
+            table_lines.return_value = ['a']
 
             ret = main()
 
@@ -139,14 +139,15 @@ class MainTests(TestCase):
             stdout.truncate(0)
             stdout.seek(0)
             check_plan.reset_mock()
-            read_text.reset_mock()
+            table_lines.reset_mock()
             check_plan.return_value = []
-            read_text.return_value = 'a\nb\n'
+            table_lines.return_value = ['a', 'b']
 
             ret = main(arguments)
 
             t.assertEqual(ret, 0)
             t.assertEqual(stdout.getvalue(), '<check passed: 2 rows>\n')
+            table_lines.assert_called_once_with(Path('p.tsv'))
 
         drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
                  '--journal', 'j.tsv']  # fmt: skip
