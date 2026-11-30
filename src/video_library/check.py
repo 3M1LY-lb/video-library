@@ -338,8 +338,9 @@ class PlanCheck:
     @property
     def _folder_problems(self) -> list[str]:
         """Listed folders that the plan empties without exactly one `rmdir`
-        row in place, and `rmdir` rows of the listed folders that the plan
-        does not empty."""
+        row in place, `rmdir` rows of the listed folders that the plan
+        does not empty, and `rmdir` rows of unlisted folders. `plan` writes
+        an `rmdir` row only for a folder line of the listing."""
         removed = [
             (index, row.old)
             for index, row in enumerate(self._rows)
@@ -358,6 +359,10 @@ class PlanCheck:
                 if folder not in self._emptied_folders
                 and counts[folder]
         )  # fmt: skip
+        problems.extend(
+            f'rmdir row for an unlisted folder: {folder}'
+            for folder in sorted(set(counts) - set(self._listing.folders))
+        )
         for index, folder in removed:
             later = self._rows[index + 1 :]
             if any(row.old.startswith(f'{folder}/') for row in later):
