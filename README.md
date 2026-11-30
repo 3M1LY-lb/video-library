@@ -682,6 +682,30 @@ stops `plan`.
   `order = '050.0'`, `staging/late/film.five.2005.nfo` becomes
   `film.five.2005.nfo` beside the kept
   `x/050.0.film.five.2005/film.five.2005.mkv`.
+- A rule with `action = 'remove'` or `action = 'delete'` can move out the
+  video with the name of a Kodi `.nfo` file in its old folder. The `.nfo`
+  file then follows the one video of the film folder of its rule, as a
+  `movie.nfo` file does. The file needs a rule of its own, ahead of the
+  rule that moves its video out. When a rule places the copy
+  `staging/copies/b.mkv` in `x/030.0.film.three.2003/`, these two rules
+  move the copy `staging/copies/a.mkv` out and give `a.nfo` the new path
+  `x/030.0.film.three.2003/film.three.2003.nfo`:
+
+  ```toml
+  [[rule]]
+  match = '^staging/copies/a\.nfo$'
+  movie = 'film.three.2003'
+  collection = 'x'
+  order = '030.0'
+
+  [[rule]]
+  match = '^staging/copies/a\.'
+  action = 'remove'
+  ```
+
+  When `b.mkv` has a Kodi `.nfo` file of its own, the two files take one
+  new path, and `check` refuses the plan. A rule with `action = 'remove'`
+  for one of the two files ends the clash.
 - Each other `.nfo` file moves to `_removed/`: a file of plain text, such
   as `info.nfo` in the example above, and each `.nfo` file of a rule
   without `collection`. A rule that sets `action` or `readme` decides its
@@ -694,10 +718,14 @@ stops `plan`.
   loads.
 - `text copy over 1048576 bytes: <old path>`: the text copy holds more
   than 1 MiB.
-- `cannot choose a copy for the .nfo file: <old path>`: a `movie.nfo` file
-  whose film folder holds two or more videos, such as two copies.
+- `cannot choose a copy for the .nfo file: <old path>`: a `movie.nfo` file,
+  or a Kodi `.nfo` file whose video moves out, when the film folder of its
+  rule holds two or more videos, such as two copies.
 - `.nfo file without a video: <old path>`: a Kodi `.nfo` file for which
-  `plan` finds no video.
+  `plan` finds no video. A file whose video moves out also stops when the
+  film folder of its rule holds no video. A rule for the file that names
+  the film of the copy that stays, or a rule with `action = 'remove'` for
+  the file, ends the stop.
 
 ### Notes of the plan
 
