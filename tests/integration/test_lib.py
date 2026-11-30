@@ -294,6 +294,21 @@ match = '^New/'
 show = 'x'
 regular_seasons = 1
 """
+KEPT_FIRST_FOUR_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['s01e01-s01e04']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+"""
 KEPT_RANGE_CATALOG = """
 [[rule]]
 match = '^shows/x/INFO\\.yaml$'
@@ -2509,6 +2524,60 @@ class WritePlanTests(TestCase):
                 '  s01e01-s01e02:\n'
                 '    group: OLD\n',
             )
+
+    def test_new_episodes_under_a_kept_range(t) -> None:
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text('files:\n  s01e01-s01e04:\n    group: OLD\n')
+        t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
+        t.inputs['catalog'].write_text(KEPT_FIRST_FOUR_CATALOG)
+        for name, new, expected in (
+            (
+                'a new episode takes its own key',
+                [THIRD_EPISODE],
+                (
+                    'files:\n'
+                    '  x.s01e03.mkv:\n'
+                    '    source: WEB-DL\n'
+                    '    group: GRP\n'
+                    '  s01e01-s01e04:\n'
+                    '    group: OLD\n'
+                ),
+            ),
+            (
+                'two adjacent new episodes take no range key',
+                [NEXT_EPISODE, THIRD_EPISODE],
+                (
+                    'files:\n'
+                    '  x.s01e02.mkv:\n'
+                    '    source: WEB-DL\n'
+                    '    group: GRP\n'
+                    '  x.s01e03.mkv:\n'
+                    '    source: WEB-DL\n'
+                    '    group: GRP\n'
+                    '  s01e01-s01e04:\n'
+                    '    group: OLD\n'
+                ),
+            ),
+        ):
+            with t.subTest(name):
+                folders = ['', 'New', 'shows', 'shows/x']
+                files = [
+                    'shows/x/INFO.yaml',
+                    'shows/x/x.s01e01.mkv',
+                    'shows/x/x.s01e04.mkv',
+                    *new,
+                ]
+                t.inputs['listing'].write_text(
+                    ''.join(f'd\t0\t{folder}\n' for folder in folders)
+                    + ''.join(f'f\t1\t{path}\n' for path in files)
+                )
+                out = t.out.with_name(f'plan-{len(new)}')
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+                text = (out / 'preview/shows/x/INFO.yaml').read_text()
+
+                t.assertEqual(text, expected)
 
     def test_kept_video_with_an_old_entry(t) -> None:
         folders = ['', 'New', 'shows', 'shows/x']

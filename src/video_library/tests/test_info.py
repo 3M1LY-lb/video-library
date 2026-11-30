@@ -251,7 +251,7 @@ class InfoFileTests(TestCase):
                 ret = t.info_file._entries
                 t.assertEqual(ret, expected)
 
-        for name, items, kept, span, expected in (
+        for name, items, kept, ranges, spans, expected in (
             (
                 'claims no whole season that holds a kept entry',
                 [
@@ -260,7 +260,8 @@ class InfoFileTests(TestCase):
                     item('x.s02e01.mkv', (2, 1), PLAIN),
                 ],
                 's02e02-s02e08',
-                ((2, 2), (2, 9)),
+                [((2, 2), (2, 9))],
+                [],
                 [('s01e01-s02e01', PLAIN)],
             ),
             (
@@ -271,7 +272,8 @@ class InfoFileTests(TestCase):
                     item('x.s01e04.mkv', (1, 4), PLAIN),
                 ],
                 'x.s01e03.mkv',
-                ((1, 3), (1, 4)),
+                [],
+                [((1, 3), (1, 4))],
                 [('s01e01-s01e02', PLAIN), ('x.s01e04.mkv', PLAIN)],
             ),
             (
@@ -281,14 +283,16 @@ class InfoFileTests(TestCase):
                     item('x.s04e01.mkv', (4, 1), PLAIN),
                 ],
                 's02-s03',
-                ((2, 0), (4, 0)),
+                [((2, 0), (4, 0))],
+                [],
                 [('x.s01e01.mkv', PLAIN), ('x.s04e01.mkv', PLAIN)],
             ),
         ):
             with t.subTest(name):
                 t.info_file._items = items
                 t.info_file._kept_entries = {kept: f'  {kept}:'}
-                t.info_file._kept_spans = [span]
+                t.info_file._kept_ranges = ranges
+                t.info_file._kept_spans = spans
                 t.info_file.__dict__.pop('_entries', None)
 
                 ret = t.info_file._entries
@@ -377,6 +381,7 @@ class InfoFileTests(TestCase):
             with t.subTest(name):
                 t.info_file._items = items
                 t.info_file._kept_entries = {}
+                t.info_file._kept_ranges = []
                 t.info_file._kept_spans = []
                 t.info_file._file_spans = [span]
                 t.info_file.__dict__.pop('_entries', None)
@@ -402,14 +407,15 @@ class InfoFileTests(TestCase):
             'x.clip.mkv': '', 'extras': '', 's02e01-s02e03': '',
             'x.s03e01.ja.mkv': '',
         }  # fmt: skip
-        t.info_file._kept_spans = [((2, 1), (2, 4)), ((3, 1), (3, 2))]
+        t.info_file._kept_spans = [((3, 1), (3, 2))]
         for new, expected in (
             (item('x.clip.mkv', None, PLAIN), True),
             (extra('x.trailer.mkv', PLAIN), False),
             (extra('x.clip.mkv', PLAIN), True),
-            (item('x.s02e03.mkv', (2, 3), PLAIN), True),
+            (item('x.s02e03.mkv', (2, 3), PLAIN), False),
             (item('x.s02e04.mkv', (2, 4), PLAIN), False),
-            (item('x.s02e00e01.mkv', (2, 0), PLAIN, 2), True),
+            (item('x.s02e00e01.mkv', (2, 0), PLAIN, 2), False),
+            (item('x.s03e01.mkv', (3, 1), PLAIN), True),
             (item('x.trailer.mkv', None, PLAIN), False),
             (InfoItem('x.s01e01.mkv', (1, 1), PLAIN, '', False, 'extras'),
              False),
@@ -442,19 +448,12 @@ class InfoFileTests(TestCase):
             ],
             '',
         )  # fmt: skip
-        # The spans of the range keys come from _kept_ranges alone.
+        # The spans of the range keys stay in _kept_ranges.
         t.info_file._kept_ranges = [((9, 1), (9, 2))]
 
         ret = t.info_file._kept_spans
 
-        t.assertEqual(
-            ret,
-            [
-                ((9, 1), (9, 2)),
-                ((5, 10), (5, 11)),
-                ((6, 1), (6, 3)),
-            ],
-        )
+        t.assertEqual(ret, [((5, 10), (5, 11)), ((6, 1), (6, 3))])
 
     def test__keyed(t) -> None:
         t.info_file._kept_ranges = [((1, 1), (1, 3))]
@@ -577,6 +576,7 @@ class InfoFileTests(TestCase):
 
     def test__continues(t) -> None:
         t.info_file._kept_spans = [((1, 4), (1, 5))]
+        t.info_file._kept_ranges = [((9, 2), (9, 3))]
         for name, previous, new, expected in (
             ('joins a file with the same attributes',
              item('x.s01e01.mkv', (1, 1), PLAIN),
@@ -599,6 +599,12 @@ class InfoFileTests(TestCase):
             ('ends after a copy',
              episode_copy('x.s01e01.en.mkv', (1, 1), PLAIN),
              item('x.s01e02.mkv', (1, 2), PLAIN), False),
+            ('ends at a file under a kept range key',
+             item('x.s09e01.mkv', (9, 1), PLAIN),
+             item('x.s09e02.mkv', (9, 2), PLAIN), False),
+            ('ends after a file under a kept range key',
+             item('x.s09e02.mkv', (9, 2), PLAIN),
+             item('x.s09e03.mkv', (9, 3), PLAIN), False),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = t.info_file._continues(previous, new)
@@ -627,12 +633,15 @@ class InfoFileTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__held_spans(t) -> None:
+        t.info_file._kept_ranges = [((3, 0), (4, 0))]
         t.info_file._kept_spans = [((1, 2), (1, 3))]
         t.info_file._file_spans = [((2, 2), (2, 3))]
 
         ret = t.info_file._held_spans
 
-        t.assertEqual(ret, [((1, 2), (1, 3)), ((2, 2), (2, 3))])
+        t.assertEqual(
+            ret, [((3, 0), (4, 0)), ((1, 2), (1, 3)), ((2, 2), (2, 3))]
+        )
 
     def test__file_spans(t) -> None:
         t.info_file._kept_files = [
