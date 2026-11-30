@@ -33,10 +33,20 @@ class Crc32Table:
 
     @cached_property
     def results(self) -> dict[str, str]:
-        """The result of each path: `ok` or `mismatch`."""
+        """The result of each path: `ok` or `mismatch`.
+
+        Raises
+        ------
+        ValueError
+            A result is another text.
+        """
         _, *lines = self._lines
         rows = (line.split('\t') for line in lines)
-        return {path: result for path, _, _, _, result in rows}
+        results = {path: result for path, _, _, _, result in rows}
+        for result in results.values():
+            if result not in ('ok', 'mismatch'):
+                raise ValueError(f'bad CRC32 result: {result!r}')
+        return results
 
 
 def _reason(evidence: str) -> str:
