@@ -347,6 +347,9 @@ class PlanCommandTests(TestCase):
             ('the other line breaks', f'Empty Folder/a{LINE_BREAKS}b.mkv',
              ('listing path holds a control character: Empty Folder/a'
               '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv')),
+            ('a carriage return', 'Empty Folder/a\rf\t7\tb.mkv',
+             ('listing path holds a control character: '
+              'Empty Folder/a\\rf\\t7\\tb.mkv')),
             ('a control character', 'Empty Folder/a\x1b[2J\u202e.mkv',
              ('listing path holds a control character: '
               'Empty Folder/a\\x1b[2J\\u202e.mkv')),
@@ -490,6 +493,30 @@ class PlanCommandTests(TestCase):
             '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv\n',
             ret.stdout,
         )
+
+    def test_check_carriage_return(t) -> None:
+        run(*t.plan_arguments)
+        table = t.out / 'plan.tsv'
+        rows = table.read_bytes()
+        for name, data, expected in (
+            ('in a ruling field',
+             rows.replace(b'\tnotes-case\n', b'\tnotes-case\r\n'),
+             f"row has a bad ruling 'notes-case\\r': {FILM}/notes.txt\n"),
+            ('in a path',
+             rows + b'delete\tEmpty Folder/a\rb.mkv\t\t\n',
+             'path holds a control character: Empty Folder/a\\rb.mkv\n'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                table.write_bytes(data)
+
+                ret = run(
+                    'check',
+                    '--listing', str(t.inputs['listing']),
+                    '--plan', str(table),
+                )  # fmt: skip
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(expected, ret.stdout)
 
     def test_check_ruling_field(t) -> None:
         run(*t.plan_arguments)

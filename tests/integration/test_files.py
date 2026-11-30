@@ -27,6 +27,11 @@ class TableLinesTests(TestCase):
         ret = table_lines(t.table)
         t.assertEqual(ret, ['a', 'b'])
 
+    def test_keeps_a_carriage_return(t) -> None:
+        t.table.write_bytes(b'a\rb\r\nc\n')
+        ret = table_lines(t.table)
+        t.assertEqual(ret, ['a\rb\r', 'c'])
+
 
 class TextCopiesTests(TestCase):
     """Integration tests for video_library.files.TextCopies."""
