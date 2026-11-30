@@ -84,6 +84,7 @@ class Catalog:
         ------
         ValueError
             A rule holds an unknown key or names an unknown ruling.
+            A rule names a ruling that `RULING_ID` does not match in full.
             A rule names an unknown action.
             A rule names an unknown role, or a tagless rule names a role.
             A rule names an unknown region, or a tagless rule names a region.
@@ -94,8 +95,14 @@ class Catalog:
 
     @cached_property
     def rulings(self) -> dict[str, Ruling]:
-        """The rulings by id."""
-        rulings = (
+        """The rulings by id.
+
+        Raises
+        ------
+        ValueError
+            A ruling holds an id that `RULING_ID` does not match in full.
+        """
+        rulings = [
             Ruling(
                 id=table['id'],
                 case=table.get('case', ''),
@@ -104,7 +111,10 @@ class Catalog:
                 outcome=table.get('outcome', ''),
             )
             for table in self._tables.get('ruling', [])
-        )
+        ]
+        for ruling in rulings:
+            if not _is_ruling_id(ruling.id):
+                raise ValueError(f'bad ruling id: {ruling.id!r}')
         return {ruling.id: ruling for ruling in rulings}
 
     @cached_property
@@ -118,6 +128,8 @@ class Catalog:
             if key not in Rule._fields:
                 raise ValueError(f'unknown rule key: {key!r}')
         ruling = table.get('ruling', '')
+        if ruling != '' and not _is_ruling_id(ruling):
+            raise ValueError(f'bad ruling: {ruling!r}')
         if ruling and ruling not in self.rulings:
             raise ValueError(f'unknown ruling: {ruling!r}')
         action = table.get('action')
@@ -142,4 +154,4 @@ class Catalog:
 
 def _is_ruling_id(value: object) -> bool:
     """Return whether `value` is a text that `RULING_ID` matches in full."""
-    raise NotImplementedError
+    return isinstance(value, str) and bool(RULING_ID.fullmatch(value))
