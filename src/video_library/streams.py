@@ -3,6 +3,8 @@
 from functools import cached_property
 from typing import NamedTuple
 
+from video_library.controls import CONTROLS
+
 HDR_NAMES = {
     'Dolby Vision': 'Dolby Vision',
     'SMPTE ST 2086': 'HDR10',
@@ -46,8 +48,13 @@ class StreamRow:
 
     @property
     def container(self) -> str:
-        """The container format, empty when `mediainfo` read none."""
-        return self._fields['container']
+        """The container format, empty when `mediainfo` read none.
+
+        A value of white space and control characters only reads as none.
+        """
+        if CONTROLS.sub('', self._fields['container']).strip():
+            return self._fields['container']
+        return ''
 
     @property
     def resolution(self) -> str:
