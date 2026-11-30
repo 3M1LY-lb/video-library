@@ -647,6 +647,51 @@ regular_seasons = 1
 """
 ONE_MORE_COPY_CATALOG = f"{KEPT_LABELS_CATALOG}label = 'fr'\n"
 KEPT_LABEL_COPY_CATALOG = f"{KEPT_LABELS_CATALOG}label = 'en'\n"
+COLLECTION_COPIES_CATALOG = """
+[[rule]]
+match = '^copies/en/'
+movie = 'film.2001'
+collection = 'saga'
+order = '020.0'
+label = 'en'
+
+[[rule]]
+match = '^copies/ja/'
+movie = 'film.2001'
+collection = 'saga'
+order = '020.0'
+label = 'ja'
+"""
+KEPT_FILM = 'x/010.0.film.one/film.one.mkv'
+KEPT_FILM_INFO = 'x/010.0.film.one/INFO.yaml'
+LATE_SUBTITLE = 'staging/Film.One.2001.1080p.WEB-DL.x264-GRP.en.srt'
+LATE_SUBTITLE_CATALOG = """
+[[rule]]
+match = '^x/010\\.0\\.film\\.one/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one'
+collection = 'x'
+order = '010.0'
+"""
+DROPPED_ENTRY_CATALOG = """
+[[rule]]
+match = '^x/010\\.0\\.film\\.one/INFO\\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^x/010\\.0\\.film\\.one/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one'
+collection = 'x'
+order = '010.0'
+label = 'ja'
+"""
 REMOVED_COPY_CATALOG = f"""
 [[rule]]
 match = '^copies/two/'
@@ -2982,3 +3027,82 @@ class WritePlanTests(TestCase):
                     ],
                 )
                 t.assertEqual(after, before)
+
+    def test_film_in_a_collection(t) -> None:
+        with t.subTest('puts two labelled copies in one film folder'):
+            folders = ['', 'copies', 'copies/en', 'copies/ja']
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in TWO_COPIES)
+            )
+            t.inputs['catalog'].write_text(COLLECTION_COPIES_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tcopies/en/film-poster.jpg\t'
+                        'saga/020.0.film.2001/film.2001.en-poster.jpg\t'
+                    ),
+                    (
+                        'move\tcopies/en/film.mp4\t'
+                        'saga/020.0.film.2001/film.2001.en.mp4\t'
+                    ),
+                    (
+                        'move\tcopies/ja/film-poster.jpg\t'
+                        'saga/020.0.film.2001/film.2001.ja-poster.jpg\t'
+                    ),
+                    (
+                        'move\tcopies/ja/film.mkv\t'
+                        'saga/020.0.film.2001/film.2001.ja.mkv\t'
+                    ),
+                    'create\t\tsaga/020.0.film.2001/INFO.yaml\t',
+                    'rmdir\tcopies/en\t\t',
+                    'rmdir\tcopies/ja\t\t',
+                    'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('places a late subtitle beside a kept film'):
+            files = [KEPT_FILM, KEPT_FILM_INFO, LATE_SUBTITLE]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        f'move\t{LATE_SUBTITLE}\t'
+                        'x/010.0.film.one/film.one.en.srt\t'
+                    ),
+                    f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t',
+                    f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('stops on a kept film that loses its INFO.yaml entry'):
+            files = [KEPT_FILM, KEPT_FILM_INFO, STAGED_VIDEO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(DROPPED_ENTRY_CATALOG)
+            old_info = t.inputs['texts'] / KEPT_FILM_INFO
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text('files:\n  film.one.mkv:\n')
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'kept videos without kept entries: {KEPT_FILM}',
+            )

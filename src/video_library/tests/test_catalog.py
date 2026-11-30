@@ -451,6 +451,19 @@ class CatalogTests(TestCase):
 
             t.assertEqual(ret, frozenset(('shows', 'movies')))
 
+        with t.subTest('adds the collection of each rule'):
+            t.catalog.__dict__.pop('roots', None)
+            t.catalog._rules = [
+                Rule(re.compile('^a/'), movie='m', collection='x'),
+                Rule(re.compile('^b/'), movie='n', collection='x'),
+                Rule(re.compile('^c/'), movie='o', collection='y'),
+                Rule(re.compile('^d/'), show='s'),
+            ]
+
+            ret = t.catalog.roots
+
+            t.assertEqual(ret, frozenset(('shows', 'movies', 'x', 'y')))
+
 
 class IsRulingIdTests(TestCase):
     """Unit tests for video_library.catalog._is_ruling_id."""
