@@ -73,11 +73,16 @@ class Placement:
     """One listed file, read with the catalog rule that matches it."""
 
     def __init__(
-        self, path: str, rule: Rule | None, video_stem: str = ''
+        self,
+        path: str,
+        rule: Rule | None,
+        video_stem: str = '',
+        movie_nfo: bool = False,
     ) -> None:
         self._path = path
         self._rule = rule
         self._video_stem = video_stem
+        self._movie_nfo = movie_nfo
 
     @property
     def kind(self) -> str:

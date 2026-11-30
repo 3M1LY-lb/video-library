@@ -35,13 +35,21 @@ class TextCopies:
     def __init__(self, root: Path) -> None:
         self._root = root
 
-    def read(self, path: str) -> str:
+    def read(self, path: str, limit: int | None = None) -> str:
         """Return the text of the copy of the file at the old `path`.
+
+        Parameters
+        ----------
+        path
+            The old path of the file.
+        limit
+            The most bytes that the read takes, or None for the whole copy.
 
         Raises
         ------
         ValueError
-            The path leaves the folder of the copies.
+            The path leaves the folder of the copies, or the copy holds
+            more than `limit` bytes.
         """
         _check_inside(path, 'copies')
         data = (self._root / path).read_bytes()

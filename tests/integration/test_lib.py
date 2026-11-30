@@ -768,6 +768,57 @@ action = 'remove'
 {OPEN_COPIES_CATALOG}"""
 
 
+STAGED_FILM_CATALOG = """
+[[rule]]
+match = '^staging/'
+movie = 'film.one.2001'
+collection = 'x'
+order = '010.0'
+"""
+FILM_NFO = 'staging/film.one/film.one.nfo'
+RELEASE_NFO = 'staging/film.one/release.nfo'
+LATE_NFO = 'staging/film.one.nfo'
+KODI_NFO_TEXT = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>\n'
+    '<movie>\n'
+    '  <title>Film One</title>\n'
+    '  <sorttitle>010.0 Film One</sorttitle>\n'
+    '  <set>set one</set>\n'
+    '</movie>\n'
+)
+RELEASE_NFO_TEXT = ' GRP presents\n Film.One.2001.1080p.WEB-DL.x264-GRP\n'
+DOCTYPE_NFO_TEXT = (
+    '<!DOCTYPE movie [<!ENTITY a "aaaa">]>\n'
+    '<movie><title>&a;</title></movie>\n'
+)
+MOVIE_NFO = 'staging/film.one/movie.nfo'
+RULED_NFO = 'staging/film.one/extra.nfo'
+NFO_COPIES_CATALOG = """
+[[rule]]
+match = '^staging/film\\.one/film\\.one\\.a\\.mkv$'
+movie = 'film.one'
+label = 'a'
+collection = 'x'
+order = '010.0'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one'
+label = 'b'
+collection = 'x'
+order = '010.0'
+"""
+RULED_NFO_CATALOG = f"""
+[[rule]]
+match = '^staging/film\\.one/extra\\.nfo$'
+action = 'remove'
+movie = 'film.one'
+collection = 'x'
+order = '010.0'
+{LATE_SUBTITLE_CATALOG}"""
+UNREADABLE_FILM = 'staging/film.one/film.one.mkv\t1' + '\t' * 13
+
+
 def replacement_inputs(base: Path) -> dict[str, Path]:
     """Write the plan inputs of a drive that replaces one library file
     with a new copy, and return their paths."""
@@ -3105,6 +3156,9 @@ class WritePlanTests(TestCase):
                 + ''.join(f'f\t1\t{path}\n' for path in COLLECTION_FILM)
             )
             t.inputs['catalog'].write_text(COLLECTION_CATALOG)
+            release_notes = t.inputs['texts'] / f'{STAGED}/movie.nfo'
+            release_notes.parent.mkdir(parents=True)
+            release_notes.write_text(RELEASE_NFO_TEXT)
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
@@ -3357,4 +3411,211 @@ class WritePlanTests(TestCase):
                 str(caught.exception),
                 "collection in the rule '^staging/' names a folder of other "
                 "files: 'x'",
+            )
+
+    def test_kodi_nfo_of_a_collection_film(t) -> None:
+        # The second sub-test extends the texts of the first one, and
+        # the stop sub-tests reuse the listing and the catalog of the
+        # second one. Each later sub-test writes its own listing and
+        # catalog.
+        texts = t.inputs['texts']
+        t.inputs['catalog'].write_text(STAGED_FILM_CATALOG)
+
+        with t.subTest('keeps a Kodi .nfo beside its video'):
+            files = ['staging/film.one/film.one.mkv', FILM_NFO, RELEASE_NFO]
+            t.inputs['listing'].write_text(listing_of(files))
+            (texts / 'staging/film.one').mkdir(parents=True)
+            (texts / FILM_NFO).write_text(KODI_NFO_TEXT)
+            (texts / RELEASE_NFO).write_text(RELEASE_NFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tstaging/film.one/film.one.mkv\t'
+                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                    ),
+                    (
+                        f'move\t{FILM_NFO}\t'
+                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                    ),
+                    f'remove\t{RELEASE_NFO}\t_removed/{RELEASE_NFO}\t',
+                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'rmdir\tstaging/film.one\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('puts a late Kodi .nfo beside the kept film'):
+            files = [KEPT_FILM, KEPT_FILM_INFO, LATE_NFO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+            (texts / LATE_NFO).write_text(KODI_NFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    f'move\t{LATE_NFO}\tx/010.0.film.one/film.one.nfo\t',
+                    f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t',
+                    f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('stops on a .nfo without a text copy'):
+            (texts / LATE_NFO).unlink()
+
+            with t.assertRaises(FileNotFoundError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(caught.exception.filename, str(texts / LATE_NFO))
+
+        with t.subTest('stops on a .nfo with a DOCTYPE'):
+            (texts / LATE_NFO).write_text(DOCTYPE_NFO_TEXT)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception), f'.nfo file with a DOCTYPE: {LATE_NFO}'
+            )
+
+        with t.subTest('stops on a .nfo over the read limit'):
+            (texts / LATE_NFO).write_text(KODI_NFO_TEXT.ljust(1048577))
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'text copy over 1048576 bytes: {LATE_NFO}',
+            )
+
+        with t.subTest('keeps a Kodi movie.nfo beside the film of its rule'):
+            files = ['staging/film.one/film.one.mkv', MOVIE_NFO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(STAGED_FILM_CATALOG)
+            (texts / MOVIE_NFO).write_text(KODI_NFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tstaging/film.one/film.one.mkv\t'
+                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                    ),
+                    (
+                        f'move\t{MOVIE_NFO}\t'
+                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                    ),
+                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'rmdir\tstaging/film.one\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('stops on a movie.nfo beside two copies'):
+            files = [
+                'staging/film.one/film.one.a.mkv',
+                'staging/film.one/film.one.b.mkv',
+                MOVIE_NFO,
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(NFO_COPIES_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'cannot choose a copy for the .nfo file: {MOVIE_NFO}',
+            )
+
+        with t.subTest('stops on a movie.nfo without a video'):
+            t.inputs['listing'].write_text(listing_of([MOVIE_NFO]))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'.nfo file without a video: {MOVIE_NFO}',
+            )
+
+        with t.subTest('stops on a Kodi .nfo without a video'):
+            t.inputs['listing'].write_text(listing_of([FILM_NFO]))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception), f'.nfo file without a video: {FILM_NFO}'
+            )
+
+        with t.subTest('reads no text copy under a rule with an action'):
+            files = ['staging/film.one/film.one.mkv', FILM_NFO, RULED_NFO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(RULED_NFO_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertEqual(
+                rows,
+                [
+                    f'remove\t{RULED_NFO}\t_removed/{RULED_NFO}\t',
+                    (
+                        'move\tstaging/film.one/film.one.mkv\t'
+                        'x/010.0.film.one/film.one.mkv\t'
+                    ),
+                    f'move\t{FILM_NFO}\tx/010.0.film.one/film.one.nfo\t',
+                    'create\t\tx/010.0.film.one/INFO.yaml\t',
+                    'rmdir\tstaging/film.one\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+
+        with t.subTest('holds a Kodi .nfo back with its video'):
+            files = ['staging/film.one/film.one.mkv', FILM_NFO]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+            t.inputs['streams'].write_text(
+                f'{STREAM_HEADER}\n{UNREADABLE_FILM}\n'
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tstaging/film.one/film.one.mkv\t'
+                        'x/010.0.film.one/film.one.mkv\tstream-unreadable'
+                    ),
+                    (
+                        f'move\t{FILM_NFO}\tx/010.0.film.one/film.one.nfo\t'
+                        'stream-unreadable'
+                    ),
+                    'create\t\tx/010.0.film.one/INFO.yaml\tstream-unreadable',
+                    'rmdir\tstaging/film.one\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
             )

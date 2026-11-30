@@ -350,18 +350,21 @@ class LibraryTests(TestCase):
                 placement('movie'), placement('remove'), placement('remove'),
             ]  # fmt: skip
             placement_class.side_effect = made
+            t.library._movie_nfos = {}
 
             ret = t.library._placements
 
             t.assertEqual(ret, {'a': made[0]})
             t.assertEqual(
-                placement_class.mock_calls, [call('a', sentinel.rule_a)]
+                placement_class.mock_calls,
+                [call('a', sentinel.rule_a, movie_nfo=False)],
             )
 
         with t.subTest('raises ValueError for an unplanned file'):
             placement_class.reset_mock()
             t.catalog.rule.reset_mock()
             t.library.__dict__.pop('_placements', None)
+            t.library._movie_nfos = {}
             t.listing.files = [
                 Mock(spec=['path'], path=name) for name in ('a', 'b')
             ]
@@ -375,13 +378,40 @@ class LibraryTests(TestCase):
             t.assertEqual(str(caught.exception), 'unplanned files: b')
             t.assertEqual(
                 placement_class.mock_calls,
-                [call('a', sentinel.rule_a), call('b', sentinel.rule_b)],
+                [
+                    call('a', sentinel.rule_a, movie_nfo=False),
+                    call('b', sentinel.rule_b, movie_nfo=False),
+                ],
+            )
+
+        with t.subTest('marks each movie .nfo file'):
+            placement_class.reset_mock()
+            t.catalog.rule.reset_mock()
+            t.library.__dict__.pop('_placements', None)
+            t.listing.files = [
+                Mock(spec=['path'], path=name) for name in ('f.nfo', 'r.nfo')
+            ]
+            t.catalog.rule.side_effect = [sentinel.rule_f, sentinel.rule_r]
+            made = [placement('nfo'), placement('remove')]
+            placement_class.side_effect = made
+            t.library._movie_nfos = {'f.nfo': sentinel.nfo_text}
+
+            ret = t.library._placements
+
+            t.assertEqual(ret, {'f.nfo': made[0], 'r.nfo': made[1]})
+            t.assertEqual(
+                placement_class.mock_calls,
+                [
+                    call('f.nfo', sentinel.rule_f, movie_nfo=True),
+                    call('r.nfo', sentinel.rule_r, movie_nfo=False),
+                ],
             )
 
         with t.subTest('raises ValueError for a collection problem'):
             placement_class.reset_mock()
             t.catalog.rule.reset_mock()
             t.library.__dict__.pop('_placements', None)
+            t.library._movie_nfos = {}
             t.listing.files = [Mock(spec=['path'], path='a')]
             t.catalog.rule.side_effect = [sentinel.rule_a]
             placement_class.side_effect = [placement('movie')]
@@ -391,6 +421,56 @@ class LibraryTests(TestCase):
                 t.library._placements
 
             t.assertEqual(str(caught.exception), 'problem a')
+
+    @patch.object(Library, '_nfo_text', autospec=True)
+    def test__movie_nfos(t, nfo_text: Mock) -> None:
+        film_rule = rule(movie='f', collection='x', order='010.0')
+        rules = {
+            'f/f.nfo': film_rule,
+            'f/F.NFO': film_rule,
+            'f/r.nfo': film_rule,
+            'f/f.mkv': film_rule,
+            'f/action.nfo': rule(
+                action='remove', movie='f', collection='x', order='010.0'
+            ),
+            'f/readme.nfo': rule(
+                readme=True, movie='f', collection='x', order='010.0'
+            ),
+            'm/m.nfo': rule(movie='m'),
+            'n/n.nfo': None,
+            '_removed/f/f.nfo': film_rule,
+        }
+        t.listing.files = [Mock(spec=['path'], path=name) for name in rules]
+        t.catalog.rule.side_effect = rules.get
+        texts = [
+            Mock(spec=['values'], values=Mock(spec=['movie'], movie=movie))
+            for movie in (True, True, False)
+        ]
+        nfo_text.side_effect = texts
+
+        ret = t.library._movie_nfos
+
+        t.assertEqual(
+            ret, {'f/f.nfo': texts[0].values, 'f/F.NFO': texts[1].values}
+        )
+        t.assertEqual(
+            nfo_text.mock_calls,
+            [
+                call(t.library, 'f/f.nfo'),
+                call(t.library, 'f/F.NFO'),
+                call(t.library, 'f/r.nfo'),
+            ],
+        )
+
+    @patch(f'{SRC}.NfoText', autospec=True)
+    def test__nfo_text(t, nfo_text: Mock) -> None:
+        t.read_text.return_value = sentinel.text
+
+        ret = t.library._nfo_text('f/f.nfo')
+
+        t.assertIs(ret, nfo_text.return_value)
+        t.read_text.assert_called_once_with('f/f.nfo', 1048576)
+        nfo_text.assert_called_once_with(sentinel.text, 'f/f.nfo')
 
     def test__collection_problems(t) -> None:
         t.catalog.collections = {
@@ -517,6 +597,7 @@ class LibraryTests(TestCase):
             show.path.return_value = 'shows/x/x.s01e01.mkv'
             t.library._shows = {'x': show}
             t.library._subtitles = {'s.srt': ('movies/m/m.en.srt', '')}
+            t.library._nfo_targets = {'f/f.nfo': 'x/010.0.f/f.nfo'}
             episode = placement('episode', season=1, episode=1)
             labelled = placement('episode', season=1, episode=1)
             t.library._provisional_labels = {}
@@ -556,6 +637,9 @@ class LibraryTests(TestCase):
                 ('k/k.srt', placement('keep', extension='srt'),
                  rule(action='keep'), 'k/k.srt'),
                 ('s.srt', placement('subtitle'), None, 'movies/m/m.en.srt'),
+                ('f/f.nfo', placement('nfo', extension='nfo'),
+                 rule(movie='f', collection='x', order='010.0'),
+                 'x/010.0.f/f.nfo'),
             )  # fmt: skip
             t.library._placements = {case[0]: case[1] for case in cases}
             t.library._rules = {case[0]: case[2] for case in cases}
@@ -574,6 +658,7 @@ class LibraryTests(TestCase):
             t.library._placements = {'n.mkv': placement('episode', season=1)}
             t.library._rules = {'n.mkv': rule(show='x')}
             t.library._subtitles = {}
+            t.library._nfo_targets = {}
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
             t.assertEqual(
@@ -1042,6 +1127,98 @@ class LibraryTests(TestCase):
                 ret, {'movies/m/m.it.srt': ('movies/m/m.en.it.srt', '')}
             )
 
+    def test__nfo_targets(t) -> None:
+        t.library._nfo_videos = {
+            'f/f.nfo': 'f/f.mkv',
+            'h/f.hd.nfo': 'h/f.mkv',
+            'late/k.nfo': 'x/010.0.k/k.mkv',
+        }
+        t.library._video_targets = {
+            'f/f.mkv': 'x/010.0.f/f.mkv',
+            'h/f.mkv': 'x/010.0.f/f.hd.mkv',
+            'x/010.0.k/k.mkv': 'x/010.0.k/k.mkv',
+        }
+
+        ret = t.library._nfo_targets
+
+        t.assertEqual(
+            ret,
+            {
+                'f/f.nfo': 'x/010.0.f/f.nfo',
+                'h/f.hd.nfo': 'x/010.0.f/f.hd.nfo',
+                'late/k.nfo': 'x/010.0.k/k.nfo',
+            },
+        )
+
+    @patch.object(Library, '_nfo_video', autospec=True)
+    def test__nfo_videos(t, nfo_video: Mock) -> None:
+        t.library._placements = {
+            'f/f.nfo': placement('nfo', extension='nfo'),
+            'f/f.mkv': placement('movie'),
+            'f/r.nfo': placement('remove', extension='nfo'),
+        }
+        nfo_video.return_value = 'f/f.mkv'
+
+        ret = t.library._nfo_videos
+
+        t.assertEqual(ret, {'f/f.nfo': 'f/f.mkv'})
+        t.assertEqual(nfo_video.mock_calls, [call(t.library, 'f/f.nfo')])
+
+    @patch.object(Library, '_video_of', autospec=True)
+    def test__nfo_video(t, video_of: Mock) -> None:
+        t.library._rules = {
+            's/Movie.nfo': rule(movie='f', collection='x', order='010.0'),
+        }
+        t.library._placements = {
+            's/f.mkv': placement('movie'),
+            's/g.mkv': placement('movie'),
+            'x/010.0.f/k.mkv': placement('keep'),
+            'x/010.0.f/INFO.yaml': placement('keep', extension='yaml'),
+        }
+
+        with t.subTest('takes the video of the name of another .nfo file'):
+            video_of.return_value = 'o/o.mkv'
+
+            ret = t.library._nfo_video('o/o.nfo')
+
+            t.assertEqual(ret, 'o/o.mkv')
+            t.assertEqual(video_of.mock_calls, [call(t.library, 'o/o.nfo')])
+
+        with t.subTest('takes the one film of the film folder of its rule'):
+            t.library._video_targets = {
+                's/f.mkv': 'x/010.0.f/f.mkv',
+                's/g.mkv': 'x/020.0.g/g.mkv',
+                'x/010.0.f/INFO.yaml': 'x/010.0.f/INFO.yaml',
+            }
+
+            ret = t.library._nfo_video('s/Movie.nfo')
+
+            t.assertEqual(ret, 's/f.mkv')
+
+        with t.subTest('raises ValueError for two copies of the film'):
+            t.library._video_targets = {
+                's/f.mkv': 'x/010.0.f/f.mkv',
+                'x/010.0.f/k.mkv': 'x/010.0.f/k.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._nfo_video('s/Movie.nfo')
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot choose a copy for the .nfo file: s/Movie.nfo',
+            )
+
+        with t.subTest('raises ValueError for a film folder without a video'):
+            t.library._video_targets = {'s/g.mkv': 'x/020.0.g/g.mkv'}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._nfo_video('s/Movie.nfo')
+
+            t.assertEqual(
+                str(caught.exception), '.nfo file without a video: s/Movie.nfo'
+            )
+
     def test__follower_targets(t) -> None:
         t.library._video_targets = {
             'movies/m/m.mp4': 'movies/m/m.en.mp4',
@@ -1365,6 +1542,8 @@ class LibraryTests(TestCase):
             'b.srt': placement('subtitle'),
             'c.srt': placement('subtitle'),
             'd.mkv': placement('movie'),
+            'b.nfo': placement('nfo', extension='nfo'),
+            'd.nfo': placement('nfo', extension='nfo'),
             'k.mkv': placement('keep'),
         }
         t.library._rules = {
@@ -1374,6 +1553,8 @@ class LibraryTests(TestCase):
             'b.srt': rule(movie='m'),
             'c.srt': rule(movie='m'),
             'd.mkv': rule(movie='n'),
+            'b.nfo': rule(movie='m', collection='x', order='010.0'),
+            'd.nfo': rule(movie='n', collection='x', order='020.0'),
             'k.mkv': rule(action='keep', ruling='case'),
         }
         t.library._subtitles = {
@@ -1384,6 +1565,7 @@ class LibraryTests(TestCase):
         t.library._subtitle_videos = {
             'a.srt': 'a.mkv', 'b.srt': 'b.mkv', 'c.srt': 'd.mkv',
         }  # fmt: skip
+        t.library._nfo_videos = {'b.nfo': 'b.mkv', 'd.nfo': 'd.mkv'}
         t.streams.row.side_effect = {
             'a.mkv': Mock(spec=['container'], container='MKV'),
             'b.mkv': Mock(spec=['container'], container='MKV'),
@@ -1422,6 +1604,7 @@ class LibraryTests(TestCase):
                 'b.srt': 'subtitles-m',
                 'c.srt': 'stream-unreadable',
                 'd.mkv': 'stream-unreadable',
+                'd.nfo': 'stream-unreadable',
                 'f.mkv': 'copies-x.s01e01',
                 'f.srt': 'copies-x.s01e01',
                 'g.mkv': 'copies-x.s01e02',
@@ -2559,6 +2742,16 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception), 'subtitle without a video: S/Other.srt'
+            )
+
+        with t.subTest('names a .nfo file without a video'):
+            t.library._placements = {'S/Show.mkv': placement('episode')}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('S/Other.nfo')
+
+            t.assertEqual(
+                str(caught.exception), '.nfo file without a video: S/Other.nfo'
             )
 
         with t.subTest('takes the only video above a Subtitles folder'):

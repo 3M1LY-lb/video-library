@@ -2,11 +2,10 @@
 
 import re
 from collections import Counter
-from collections.abc import Callable
 from functools import cached_property
 from itertools import count
 from pathlib import PurePosixPath
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from video_library.catalog import ORDER, Catalog, Rule, Ruling
 from video_library.controls import escaped
@@ -14,6 +13,7 @@ from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
+from video_library.nfo import NfoText, NfoValues
 from video_library.placement import (
     ARTWORK,
     LANGUAGE_NAME,
@@ -141,6 +141,12 @@ class Disagreement(NamedTuple):
     held: str
 
 
+class _TextReader(Protocol):
+    """The read of the text copy of a file at its old path."""
+
+    def __call__(self, path: str, limit: int | None = None) -> str: ...
+
+
 class Library:
     """The planned library of one drive, built from its listing."""
 
@@ -151,7 +157,7 @@ class Library:
         streams: StreamTable,
         damage: DamageRecord,
         crc32: Crc32Table,
-        read_text: Callable[[str], str],
+        read_text: _TextReader,
         verified_on: str,
     ) -> None:
         self._listing = listing
@@ -315,6 +321,25 @@ class Library:
         return placements
 
     @cached_property
+    def _movie_nfos(self) -> dict[str, NfoValues]:
+        """The values of each listed `.nfo` file outside `_removed` whose
+        rule names a collection and sets neither `action` nor `readme`, and
+        that Kodi reads as the `.nfo` file of a movie.
+
+        Raises
+        ------
+        ValueError
+            A text copy holds more than the read limit or a DOCTYPE.
+        OSError
+            A text copy is missing or unreadable.
+        """
+        raise NotImplementedError
+
+    def _nfo_text(self, path: str) -> NfoText:
+        """Return the text copy of the `.nfo` file at `path`."""
+        raise NotImplementedError
+
+    @cached_property
     def _collection_problems(self) -> list[str]:
         """The collections of the catalog that name a root folder of other
         files."""
@@ -388,6 +413,12 @@ class Library:
             for path, placement in self._placements.items()
                 if placement.kind != 'subtitle'
         }  # fmt: skip
+
+    @cached_property
+    def _nfo_targets(self) -> dict[str, str]:
+        """The new path of each movie `.nfo` file: the new stem of its
+        video and the extension `nfo`."""
+        raise NotImplementedError
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -481,6 +512,26 @@ class Library:
             for path, placement in self._placements.items()
                 if placement.kind == 'subtitle'
         }  # fmt: skip
+
+    @cached_property
+    def _nfo_videos(self) -> dict[str, str]:
+        """The video of each movie `.nfo` file."""
+        raise NotImplementedError
+
+    def _nfo_video(self, path: str) -> str:
+        """Return the video of a movie `.nfo` file.
+
+        A `movie.nfo` file takes the one placed or kept video in the film
+        folder of its rule. A file with another name takes the video of its
+        name, as a subtitle does.
+
+        Raises
+        ------
+        ValueError
+            No video matches the file, or the film folder of a `movie.nfo`
+            file holds two or more videos.
+        """
+        raise NotImplementedError
 
     @cached_property
     def _subtitle_placements(self) -> dict[str, Placement]:

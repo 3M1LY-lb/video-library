@@ -43,6 +43,14 @@ class TextCopiesTests(TestCase):
         t.text_copies = TextCopies(t.root)
 
     def test_read(t) -> None:
+        with t.subTest('default parameters'):
+            (t.root / 'release').mkdir()
+            (t.root / 'release' / 'whole.txt').write_bytes(b'whole copy')
+
+            ret = t.text_copies.read('release/whole.txt')
+
+            t.assertEqual(ret, 'whole copy')
+
         for name, data, expected in (
             ('utf8.txt', 'plain ’ text'.encode(), 'plain ’ text'),
             ('utf16.txt', 'wide text'.encode('utf-16'), 'wide text'),
@@ -60,6 +68,26 @@ class TextCopiesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 "path leaves the copies: '../outside.txt'",
+            )
+
+        with t.subTest('reads a copy at the limit'):
+            (t.root / 'release').mkdir(exist_ok=True)
+            (t.root / 'release' / 'limit.nfo').write_bytes(b'1234')
+
+            ret = t.text_copies.read('release/limit.nfo', limit=4)
+
+            t.assertEqual(ret, '1234')
+
+        with t.subTest('raises ValueError on a copy over the limit'):
+            (t.root / 'release').mkdir(exist_ok=True)
+            (t.root / 'release' / 'over.nfo').write_bytes(b'12345')
+
+            with t.assertRaises(ValueError) as caught:
+                t.text_copies.read('release/over.nfo', limit=4)
+
+            t.assertEqual(
+                str(caught.exception),
+                'text copy over 4 bytes: release/over.nfo',
             )
 
 

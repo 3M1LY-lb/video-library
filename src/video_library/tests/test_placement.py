@@ -22,6 +22,7 @@ class PlacementTests(TestCase):
             'Show/Show.S01E02.1080p.mkv',
             rule(show='x'),
             # Default: video_stem='',
+            # Default: movie_nfo=False,
         )
 
     def test_kind(t) -> None:
@@ -64,6 +65,26 @@ class PlacementTests(TestCase):
                 ret = t.placement.kind
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('returns nfo for a movie .nfo file'):
+            t.placement._path = 'Film/film.one.nfo'
+            t.placement._rule = rule(
+                movie='film.one', collection='x', order='010.0'
+            )
+            t.placement._movie_nfo = True
+
+            ret = t.placement.kind
+
+            t.assertEqual(ret, 'nfo')
+
+        with t.subTest('returns the action of a rule of a movie .nfo file'):
+            t.placement._path = 'Film/film.one.nfo'
+            t.placement._rule = rule(action='remove')
+            t.placement._movie_nfo = True
+
+            ret = t.placement.kind
+
+            t.assertEqual(ret, 'remove')
 
     def test_season(t) -> None:
         for path, fields, expected in (
