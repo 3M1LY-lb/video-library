@@ -3290,6 +3290,48 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, ['order tag 010.0 names 2 films in x'])
 
+        with t.subTest('check replays the Kodi reading of a film'):
+            plan = t.out / 'plan.tsv'
+            files = ['staging/a.mkv', 'staging/b.mkv']
+            t.inputs['listing'].write_text(listing_of(files))
+            plan.write_text(
+                'move\tstaging/a.mkv\t'
+                'x/010.0.film.one.2001/film.one.2001.mkv\t\n'
+                'create\t\tx/010.0.film.one.2001/INFO.yaml\t\n'
+                'move\tstaging/b.mkv\t'
+                'x/020.0.film.two.dc.2002/film.two.dc.2002.mkv\t\n'
+                'create\t\tx/020.0.film.two.dc.2002/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan)
+
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        "Kodi reads 'film two' 2002 from "
+                        'x/020.0.film.two.dc.2002/film.two.dc.2002.mkv'
+                    ),
+                ],
+            )
+
+        with t.subTest('check refuses a film name without a year'):
+            plan = t.out / 'plan.tsv'
+            t.inputs['listing'].write_text(listing_of(['staging/a.mkv']))
+            plan.write_text(
+                'move\tstaging/a.mkv\tx/010.0.film.one/film.one.mkv\t\n'
+                'create\t\tx/010.0.film.one/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan)
+
+            t.assertEqual(
+                problems,
+                ['movie folder without a year: x/010.0.film.one/film.one.mkv'],
+            )
+
         with t.subTest('places a late subtitle beside a kept film'):
             files = [KEPT_FILM, KEPT_FILM_INFO, LATE_SUBTITLE]
             t.inputs['listing'].write_text(listing_of(files))

@@ -1,7 +1,13 @@
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
-from video_library.check import PlanCheck, Row, _names_by_folder, _order_tag
+from video_library.check import (
+    PlanCheck,
+    Row,
+    _names_by_folder,
+    _order_tag,
+    _reading_problems,
+)
 
 SRC = 'video_library.check'
 VALID = [
@@ -1011,6 +1017,107 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, ['folder/b.mkv'])
 
+    @patch(f'{SRC}._reading_problems', autospec=True)
+    @patch(f'{SRC}._movie_problems', autospec=True)
+    @patch(f'{SRC}._episode_problems', autospec=True)
+    @patch.object(PlanCheck, '_collection_movies', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    def test__kodi_problems(
+        t,
+        library_paths: PropertyMock,
+        collection_movies: PropertyMock,
+        episode_problems: Mock,
+        movie_problems: Mock,
+        reading_problems: Mock,
+    ) -> None:
+        collection_movies.return_value = {
+            'x/010.0.film.one.2001': 'film.one.2001',
+        }
+        episode_problems.return_value = ['episode']
+        movie_problems.return_value = ['movie']
+        reading_problems.return_value = ['film']
+
+        with t.subTest('replays an episode'):
+            library_paths.return_value = ['shows/show.one/show.one.s01e01.mkv']
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, ['episode'])
+            t.assertEqual(
+                episode_problems.mock_calls,
+                [call('shows/show.one/show.one.s01e01.mkv')],
+            )
+
+        with t.subTest('replays a movie'):
+            movie_problems.reset_mock()
+            library_paths.return_value = ['movies/film.2001/film.2001.mkv']
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, ['movie'])
+            t.assertEqual(
+                movie_problems.mock_calls,
+                [call('movies/film.2001/film.2001.mkv')],
+            )
+
+        with t.subTest('replays a film of a collection'):
+            reading_problems.reset_mock()
+            library_paths.return_value = [
+                'x/010.0.film.one.2001/film.one.2001.mkv'
+            ]
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, ['film'])
+            t.assertEqual(
+                reading_problems.mock_calls,
+                [
+                    call(
+                        'x/010.0.film.one.2001/film.one.2001.mkv',
+                        'film.one.2001',
+                    )
+                ],
+            )
+
+        with t.subTest('skips a show extra, a text file and another folder'):
+            episode_problems.reset_mock()
+            movie_problems.reset_mock()
+            reading_problems.reset_mock()
+            library_paths.return_value = [
+                'shows/show.one/extras/clip.mkv',
+                'x/010.0.film.one.2001/INFO.yaml',
+                'x/pack/clip.mkv',
+            ]
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, [])
+            t.assertEqual(
+                episode_problems.mock_calls
+                + movie_problems.mock_calls
+                + reading_problems.mock_calls,
+                [],
+            )
+
+    @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
+    def test__collection_movies(t, order_tags: PropertyMock) -> None:
+        order_tags.return_value = {
+            'x/010.0.film.one.2001': '010.0',
+            'x/2a.film.two': '2a',
+            'x/film.three': '',
+        }
+
+        ret = t.plan_check._collection_movies
+
+        t.assertEqual(
+            ret,
+            {
+                'x/010.0.film.one.2001': 'film.one.2001',
+                'x/2a.film.two': 'film.two',
+                'x/film.three': 'film.three',
+            },
+        )
+
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__order_problems(t, order_tags: PropertyMock) -> None:
         with t.subTest('refuses an order tag of a wrong form'):
@@ -1158,6 +1265,52 @@ class NamesByFolderTests(TestCase):
     def test_leaves_out_other_files(t) -> None:
         ret = _names_by_folder(['folder/film.en.srt', 'folder/INFO.yaml'])
         t.assertEqual(ret, {})
+
+
+class ReadingProblemsTests(TestCase):
+    """Unit tests for video_library.check._reading_problems."""
+
+    clean_title: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.clean_title', autospec=True)
+        t.clean_title = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test_finds_none_in_the_planned_reading(t) -> None:
+        t.clean_title.return_value = ('film one', '2001')
+
+        ret = _reading_problems(
+            'x/010.0.film.one.2001/film.one.2001.mkv', 'film.one.2001'
+        )
+
+        t.assertEqual(ret, [])
+
+    def test_finds_a_film_without_a_year(t) -> None:
+        ret = _reading_problems('x/010.0.film.one/film.one.mkv', 'film.one')
+
+        t.assertEqual(
+            ret, ['movie folder without a year: x/010.0.film.one/film.one.mkv']
+        )
+        t.assertEqual(t.clean_title.mock_calls, [])
+
+    def test_finds_another_reading(t) -> None:
+        t.clean_title.return_value = ('film', '2002')
+
+        ret = _reading_problems(
+            'x/020.0.film.two.2002/film.two.2002.mkv', 'film.two.2002'
+        )
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    "Kodi reads 'film' 2002 from "
+                    'x/020.0.film.two.2002/film.two.2002.mkv'
+                ),
+            ],
+        )
+        t.assertEqual(t.clean_title.mock_calls, [call('film.two.2002.mkv')])
 
 
 class OrderTagTests(TestCase):

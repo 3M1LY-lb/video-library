@@ -240,6 +240,12 @@ class PlanCheck:
         return problems
 
     @property
+    def _collection_movies(self) -> dict[str, str]:
+        """The movie of each film folder of a collection, by folder: the
+        folder name without its order tag."""
+        raise NotImplementedError
+
+    @property
     def _order_problems(self) -> list[str]:
         """Order tags of a wrong form, and order tags that two films of one
         collection take."""
@@ -531,6 +537,13 @@ def _movie_problems(path: str) -> list[str]:
     if read == wanted:
         return []
     return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
+
+
+def _reading_problems(path: str, movie: str) -> list[str]:
+    """Return the problems of a film path against `movie`, the name of its
+    film: `movie` holds no year, or Kodi reads the file name otherwise
+    than `movie`."""
+    raise NotImplementedError
 
 
 def _order_tag(folder: str, stems: list[str]) -> str:
