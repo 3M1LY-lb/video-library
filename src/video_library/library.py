@@ -11,7 +11,7 @@ from typing import NamedTuple
 from video_library.catalog import Catalog, Rule, Ruling
 from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
-from video_library.info import InfoFile, InfoItem, InfoText, rekeyed
+from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
 from video_library.placement import (
@@ -600,6 +600,7 @@ class Library:
         ------
         ValueError
             The kept entries of an old INFO.yaml have no new file.
+            A new INFO.yaml drops the old entry of a kept video.
         """
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         shows: dict[str, str] = {}
@@ -619,6 +620,14 @@ class Library:
         if orphans:
             names = ', '.join(f'{folder}/INFO.yaml' for folder in orphans)
             raise ValueError(f'kept entries without a new file: {names}')
+        dropped = sorted(
+            video
+            for folder in sorted(items)
+            for video in self._dropped_videos(folder)
+        )  # fmt: skip
+        if dropped:
+            names = ', '.join(dropped)
+            raise ValueError(f'kept videos without kept entries: {names}')
         return {
             f'{folder}/INFO.yaml': InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
@@ -710,14 +719,41 @@ class Library:
         """Return the kept videos of a library folder that lose their entry
         when a new INFO.yaml replaces the old one: the old file covers each,
         and no kept entry covers it."""
-        raise NotImplementedError
+        path = f'{folder}/INFO.yaml'
+        videos = self._kept_videos.get(folder, [])
+        old = self._placements.get(path)
+        if not (videos and old and old.kind != 'keep'):
+            return []
+        info = self._kept_infos.get(folder)
+        if info is None:
+            info = InfoText(self._read_text(path), path)
+        entries = info.entries
+        kept = self._kept_entries.get(folder, {})
+        return [
+            video
+            for video in videos
+                if covers(entries, self._kept_item(video))
+                and not covers(kept, self._kept_item(video))
+        ]  # fmt: skip
 
     def _kept_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one kept video, without attributes.
 
         A video under `extras/` holds no episode code.
         """
-        raise NotImplementedError
+        inner = path[len(_library_folder(path)) + 1 :]
+        directory, _, name = inner.rpartition('/')
+        code = self._episode_code(path)
+        episodic = None not in code and not inner.startswith('extras/')
+        return InfoItem(
+            name,
+            code if episodic else None,
+            {},
+            '',
+            False,
+            directory,
+            self._placements[path].episode_count,
+        )
 
     @cached_property
     def _carried_entries(self) -> dict[str, dict[str, str]]:

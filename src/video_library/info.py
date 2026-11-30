@@ -358,7 +358,16 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
     """Return whether one of `keys` is an entry of the file of `item`: its
     own key, the key of its folder, or a range key of one of its
     episodes."""
-    raise NotImplementedError
+    if item.name in keys or item.folder in keys:
+        return True
+    if not item.code:
+        return False
+    season, episode = item.last_code
+    high = (season, episode + 1)
+    return any(
+        max(item.code, start) < min(high, end)
+        for start, end in _range_spans(keys)
+    )
 
 
 class InfoText:
