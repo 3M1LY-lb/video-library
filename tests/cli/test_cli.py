@@ -93,6 +93,25 @@ collection = 'x'
 order = '020.0'
 """
 KODI_NFO = '<?xml version="1.0"?>\n<movie><title>Film One</title></movie>\n'
+COPIES_LISTING = [
+    ('d', ''),
+    ('d', 'staging'),
+    ('f', 'staging/a.mkv'),
+    ('f', 'staging/b.mkv'),
+    ('f', 'staging/hd.mkv'),
+    ('f', 'staging/sd.mkv'),
+]
+# Two copies of each of two films of the collection x. Kodi stacks the
+# labels a and b, and it does not stack the labels hd and sd.
+COPIES_TABLE = (
+    'move\tstaging/a.mkv\tx/010.0.film.one.2001/film.one.2001.a.mkv\t\n'
+    'move\tstaging/b.mkv\tx/010.0.film.one.2001/film.one.2001.b.mkv\t\n'
+    'create\t\tx/010.0.film.one.2001/INFO.yaml\t\n'
+    'move\tstaging/hd.mkv\tx/020.0.film.two.2002/film.two.2002.hd.mkv\t\n'
+    'move\tstaging/sd.mkv\tx/020.0.film.two.2002/film.two.2002.sd.mkv\t\n'
+    'create\t\tx/020.0.film.two.2002/INFO.yaml\t\n'
+    'rmdir\tstaging\t\t\n'
+)
 
 
 def write_drive(root: Path) -> dict[str, Path]:
@@ -928,6 +947,27 @@ class PlanCommandTests(TestCase):
             ),
         ):
             t.assertIn(line, ret.stdout)
+
+    def test_check_collection_stack(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(f'{kind}\t10\t{path}\n' for kind, path in COPIES_LISTING)
+        )
+        table = t.root / 'plan.tsv'
+        table.write_text(COPIES_TABLE)
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(table),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in '
+            'x/010.0.film.one.2001\n'
+            'check failed: 1 problems\n',
+        )
 
 
 class ApplyCommandTests(TestCase):

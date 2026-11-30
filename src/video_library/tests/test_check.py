@@ -824,10 +824,14 @@ class PlanCheckTests(TestCase):
             ['folder/a.mkv', 'folder/c.mkv']
         )
 
+    @patch.object(PlanCheck, '_collection_movies', new_callable=PropertyMock)
     @patch(f'{SRC}.stacks', autospec=True)
-    def test__stack_problems(t, stacks: Mock) -> None:
+    def test__stack_problems(
+        t, stacks: Mock, collection_movies: PropertyMock
+    ) -> None:
         with t.subTest('refuses a stack that holds a new name'):
             stacks.return_value = [['film.2001.ca.mkv', 'film.2001.da.mkv']]
+            collection_movies.return_value = {}
             t.plan_check._rows = [
                 Row('keep', 'movies/film.2001/film.2001.ca.mkv',
                     'movies/film.2001/film.2001.ca.mkv', ''),
@@ -853,6 +857,7 @@ class PlanCheckTests(TestCase):
         with t.subTest('accepts a stack of kept names beside a new name'):
             stacks.reset_mock()
             stacks.return_value = [['film.2001.ca.mkv', 'film.2001.da.mkv']]
+            collection_movies.return_value = {}
             t.plan_check._rows = [
                 Row('keep', 'movies/film.2001/film.2001.ca.mkv',
                     'movies/film.2001/film.2001.ca.mkv', ''),
@@ -869,6 +874,7 @@ class PlanCheckTests(TestCase):
         with t.subTest('accepts a stack in a folder without a new name'):
             stacks.reset_mock()
             stacks.return_value = [['kept.2000.ca.mkv', 'kept.2000.da.mkv']]
+            collection_movies.return_value = {}
             t.plan_check._rows = [
                 Row('keep', 'movies/kept.2000/kept.2000.ca.mkv',
                     'movies/kept.2000/kept.2000.ca.mkv', ''),
@@ -880,21 +886,59 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
-        with t.subTest('walks the movie folders only'):
+        with t.subTest('walks the movie and collection film folders only'):
             stacks.reset_mock()
             stacks.return_value = []
+            collection_movies.return_value = {
+                'x/010.0.film.one.2001': 'film.one.2001'
+            }
             t.plan_check._rows = [
                 Row('move', 'F/a.mkv',
                     'movies/film.2001/extras/film.2001.clip.mkv', ''),
                 Row('move', 'S/a.mkv', 'shows/x/x.s01e01.mkv', ''),
                 Row('move', 'O/a.mkv', 'other/x/a.mkv', ''),
                 Row('move', 'F/b.mkv', 'movies/film.2001/film.2001.mkv', ''),
+                Row('move', 'C/a.mkv',
+                    'x/010.0.film.one.2001/film.one.2001.mkv', ''),
             ]  # fmt: skip
 
             ret = t.plan_check._stack_problems
 
             t.assertEqual(ret, [])
-            t.assertEqual(stacks.call_args_list, [call({'film.2001.mkv'})])
+            t.assertEqual(
+                stacks.call_args_list,
+                [call({'film.2001.mkv'}), call({'film.one.2001.mkv'})],
+            )
+
+        with t.subTest('refuses a stack in a collection film folder'):
+            stacks.reset_mock()
+            stacks.return_value = [
+                ['film.one.2001.a.mkv', 'film.one.2001.b.mkv']
+            ]
+            collection_movies.return_value = {
+                'x/010.0.film.one.2001': 'film.one.2001'
+            }
+            t.plan_check._rows = [
+                Row('move', 'C/a.mkv',
+                    'x/010.0.film.one.2001/film.one.2001.a.mkv', ''),
+                Row('move', 'C/b.mkv',
+                    'x/010.0.film.one.2001/film.one.2001.b.mkv', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'Kodi stacks film.one.2001.a.mkv and '
+                        'film.one.2001.b.mkv in x/010.0.film.one.2001'
+                    ),
+                ],
+            )
+            stacks.assert_called_once_with(
+                {'film.one.2001.a.mkv', 'film.one.2001.b.mkv'}
+            )
 
     @patch(f'{SRC}._names_by_folder', autospec=True)
     def test__new_names(t, names_by_folder: Mock) -> None:
