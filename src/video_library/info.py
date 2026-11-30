@@ -6,7 +6,9 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import NamedTuple
 
+from video_library.catalog import LIBRARY_ROOTS, ORDER
 from video_library.controls import CONTROLS, escaped
+from video_library.names import NAME
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
 NON_TEXT = re.compile(
@@ -22,8 +24,16 @@ NUMBER = re.compile(r'\d+')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
+# The film key lines hold the values that the catalog accepts, plain or
+# quoted.
+COLLECTION_LINE = re.compile(
+    rf"collection: ('?)(?!(?:{'|'.join(LIBRARY_ROOTS)})\1$){NAME.pattern}\1"
+)
+ORDER_LINE = re.compile(rf"order: ('?){ORDER.pattern}\1")
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
+    'collection': (COLLECTION_LINE, NEVER),
+    'order': (ORDER_LINE, NEVER),
     'files': (
         re.compile('files:'),
         re.compile(rf'  {SCALAR}:|    \w+: {SCALAR}'),
