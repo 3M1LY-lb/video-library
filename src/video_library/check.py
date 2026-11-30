@@ -85,6 +85,11 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _ruling_problems(self) -> list[str]:
+        """Rows with a ruling that `RULING_ID` does not match in full."""
+        raise NotImplementedError
+
+    @property
     def _path_problems(self) -> list[str]:
         """Paths of the rows that are absolute, have a `.`, `..` or empty
         part, or hold a control character."""

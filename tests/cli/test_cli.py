@@ -443,6 +443,26 @@ class PlanCommandTests(TestCase):
         )
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
+    def test_check_ruling_field(t) -> None:
+        run(*t.plan_arguments)
+        table = t.out / 'plan.tsv'
+        table.write_text(
+            table.read_text().replace('\tnotes-case\n', '\tNotes\x1bcase\n')
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(table),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            f"row has a bad ruling 'Notes\\x1bcase': {FILM}/notes.txt\n"
+            'check failed: 1 problems\n',
+        )
+
     def test_check_refused_path(t) -> None:
         run(*t.plan_arguments)
         with (t.out / 'plan.tsv').open('a') as table:

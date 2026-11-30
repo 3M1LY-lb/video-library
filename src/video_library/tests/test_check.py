@@ -137,6 +137,11 @@ class PlanCheckTests(TestCase):
 
         for change, expected in (
             (
+                {2: Row('move', 'S/Show.S01E10.mkv',
+                        'shows/show.one/show.one.s01e10.a.title.mkv', 'Case')},
+                ["row has a bad ruling 'Case': S/Show.S01E10.mkv"],
+            ),
+            (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
                 [
                     'file appears 2 times: S/Show.S01E01.mkv',
@@ -403,6 +408,35 @@ class PlanCheckTests(TestCase):
             t.plan_check.__dict__.pop('_rows', None)
             ret = t.plan_check._rows
             t.assertEqual(ret, [Row('move', 'a b', 'c', '')])
+
+    def test__ruling_problems(t) -> None:
+        with t.subTest('accepts an empty ruling and a ruling of the form'):
+            t.plan_check._rows = [
+                Row('move', 'a.mkv', 'b.mkv', ''),
+                Row('create', '', 'c/INFO.yaml', 'copies-x.s01e01'),
+            ]
+
+            ret = t.plan_check._ruling_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('refuses a ruling of another form'):
+            t.plan_check._rows = [
+                Row('move', 'a.mkv', 'b.mkv', 'Case'),
+                Row('create', '', 'c/INFO.yaml', 'a\x1bcase'),
+                Row('rmdir', 'd', '', 'a case'),
+            ]
+
+            ret = t.plan_check._ruling_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    "row has a bad ruling 'Case': a.mkv",
+                    "row has a bad ruling 'a\\x1bcase': c/INFO.yaml",
+                    "row has a bad ruling 'a case': d",
+                ],
+            )
 
     @patch(f'{SRC}.path_problem', autospec=True)
     def test__path_problems(t, path_problem: Mock) -> None:
