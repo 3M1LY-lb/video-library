@@ -1378,6 +1378,14 @@ class OrderTagTests(TestCase):
             ret = _order_tag('saga/030.5.film.2001', ['film.2001.ja'])
             t.assertEqual(ret, '030.5')
 
+        with t.subTest('returns the part before a label of several words'):
+            ret = _order_tag('saga/030.5.film.2001', ['film.2001.3d.hsbs'])
+            t.assertEqual(ret, '030.5')
+
+        with t.subTest('returns no tag for a stem that starts with a dot'):
+            ret = _order_tag('saga/030.5.', ['.2001'])
+            t.assertEqual(ret, '')
+
         for folder, stems in (
             ('saga/film.2001', ['film.2001']),
             ('saga/020.0.film.2001', ['clip']),

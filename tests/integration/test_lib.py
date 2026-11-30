@@ -838,6 +838,9 @@ match = '^copies/b/'
 movie = 'film.one.2001'
 label = '3d'
 """
+SEVERAL_WORDS_FILM_CATALOG = f"""{SEVERAL_WORDS_CATALOG}collection = 'x'
+order = '010.0'
+"""
 
 
 def replacement_inputs(base: Path) -> dict[str, Path]:
@@ -2304,6 +2307,28 @@ class WritePlanTests(TestCase):
                     ),
                 ],
             )
+
+        with t.subTest('checks a film in a collection with one such copy'):
+            t.inputs['listing'].write_text(listing_of([LABELLED_3D_COPY]))
+            t.inputs['catalog'].write_text(SEVERAL_WORDS_FILM_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        f'move\t{LABELLED_3D_COPY}\t'
+                        'x/010.0.film.one.2001/film.one.2001.3d.hsbs.mkv\t'
+                    ),
+                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'rmdir\tcopies/a\t\t',
+                    'rmdir\tcopies\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
 
     def test_labelled_episode(t) -> None:
         with t.subTest('a labelled episode and its subtitle pass the check'):
