@@ -265,7 +265,7 @@ class PlanCheck:
         """The order tag of each film folder of a collection, by folder."""
         return {
             folder: _order_tag(folder, self._video_stems.get(folder, []))
-            for folder in self._collection_folders
+            for folder in [*self._collection_folders, *self._kept_film_folders]
         }
 
     @property
@@ -286,13 +286,20 @@ class PlanCheck:
     @property
     def _kept_film_folders(self) -> list[str]:
         """The folders of the kept paths one level below a collection."""
-        raise NotImplementedError
+        return sorted({
+            path.rpartition('/')[0]
+            for path in self._kept_paths
+                if path.count('/') == 2
+                and path.partition('/')[0] in self._collections
+        })  # fmt: skip
 
     @cached_property
     def _collections(self) -> set[str]:
         """The root folders of the new film folders. The plan table does
         not show a collection without a new film folder."""
-        raise NotImplementedError
+        return {
+            folder.partition('/')[0] for folder in self._collection_folders
+        }
 
     @property
     def _prefix_problems(self) -> list[str]:
