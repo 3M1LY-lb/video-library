@@ -214,7 +214,9 @@ changes no mode and no owner.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film in
-  a collection (see "A film in a collection").
+  a collection (see "A film in a collection"). `plan` reads a text copy
+  as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
+  mark, and it replaces each part that does not decode with U+FFFD.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
   a regular expression, which can match any part of a path, and the first
   matching rule decides a file. Each `[[ruling]]` table holds one case
@@ -230,6 +232,17 @@ changes no mode and no owner.
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
   file where it is. `plan` stops at another word, such as
   `unknown action: 'copy'`.
+- `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds an
+  advert word of `ADVERT` in `video_library/placement.py`, such as
+  `rekako`, to `_removed/`, before the artwork test and after a rule with
+  `action` or `readme`. So no rule places such an image beside its
+  video, also when the image name repeats the video name, such as
+  `film.one.2001.1080p.bluray-rekako-poster.jpg`.
+- `plan` stops with one error, `unplanned files: <old paths>`, that
+  names each listed file outside `_removed/` that the plan cannot place,
+  such as a video without a rule, or `cover.jpg` under a rule with
+  `movie`, because its name does not end in `-poster` or another artwork
+  word. A rule with `action = 'remove'` for the file ends the stop.
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
