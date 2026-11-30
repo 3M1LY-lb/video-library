@@ -1914,9 +1914,14 @@ class LibraryTests(TestCase):
     def test__dropped_videos(
         t, covers: Mock, info_text_class: Mock, kept_item: Mock
     ) -> None:
-        # The double of covers finds the item of a video among the keys.
-        kept_item.side_effect = lambda library, path: f'item of {path}'
-        covers.side_effect = lambda keys, item: item in keys
+        # The double of covers finds the name of an item among the keys,
+        # and the key 'range' covers each item.
+        kept_item.side_effect = lambda _, path: library.InfoItem(
+            f'item of {path}', None, {}, '', False
+        )
+        covers.side_effect = lambda keys, item: (
+            item.name in keys or 'range' in keys
+        )
         info_text_class.return_value.entries = dict.fromkeys(
             ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
         )
@@ -1965,6 +1970,26 @@ class LibraryTests(TestCase):
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
             t.library._kept_infos = {}
             t.library._kept_entries = {}
+
+            ret = t.library._dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
+
+        with t.subTest('returns each kept video whose own key is left out'):
+            covers.reset_mock()
+            info_text_class.reset_mock()
+            t.read_text.reset_mock()
+            t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
+            t.library._kept_infos = {}
+            info_text_class.return_value.entries = dict.fromkeys(
+                [
+                    'item of shows/x/lost.mkv',
+                    'item of shows/x/kept.mkv',
+                    'range',
+                ],
+                '',
+            )
+            t.library._kept_entries = {'shows/x': {'range': ''}}
 
             ret = t.library._dropped_videos('shows/x')
 

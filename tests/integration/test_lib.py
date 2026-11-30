@@ -2619,6 +2619,39 @@ class WritePlanTests(TestCase):
                 )
                 t.assertFalse(t.out.exists())
 
+    def test_kept_video_with_an_own_key_under_a_kept_range(t) -> None:
+        with t.subTest('a kept range key does not stand for an own key'):
+            folders = ['', 'New', 'shows', 'shows/x']
+            files = [
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.mkv',
+                'shows/x/x.s01e04.mkv',
+                THIRD_EPISODE,
+            ]
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in folders)
+                + ''.join(f'f\t1\t{path}\n' for path in files)
+            )
+            t.inputs['catalog'].write_text(KEPT_FIRST_FOUR_CATALOG)
+            old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+            old_info.parent.mkdir(parents=True)
+            old_info.write_text(
+                'files:\n'
+                '  x.s01e01.mkv:\n'
+                '    group: OWN\n'
+                '  s01e01-s01e04:\n'
+                '    group: OLD\n'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos without kept entries: shows/x/x.s01e01.mkv',
+            )
+            t.assertFalse(t.out.exists())
+
     def test_kept_video_between_new_episodes(t) -> None:
         with t.subTest('no new range key covers a kept video'):
             folders = ['', 'New', 'shows', 'shows/x']
