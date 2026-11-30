@@ -187,6 +187,11 @@ class InfoFile:
         """
         if not (item.copy and item.unkeyed):
             return False
+        return self._in_kept_range(item)
+
+    def _in_kept_range(self, item: InfoItem) -> bool:
+        """Return whether a kept range key covers an episode of a new
+        file."""
         season, episode = item.last_code
         high = (season, episode + 1)
         return any(

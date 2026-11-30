@@ -470,32 +470,45 @@ class InfoFileTests(TestCase):
                 ret = t.info_file._keyed
                 t.assertEqual(ret, expected)
 
-    def test__ranged(t) -> None:
-        # Only _kept_spans holds the span of the file key x.s02e01.ja.mkv.
-        t.info_file._kept_spans = [
-            ((1, 1), (1, 3)), ((2, 1), (2, 2)), ((3, 0), (5, 0)),
-        ]  # fmt: skip
-        t.info_file._kept_ranges = [((1, 1), (1, 3)), ((3, 0), (5, 0))]
-        for name, new, expected in (
-            ('covers a copy under a kept episode range',
-             unkeyed_copy('x.s01e02.en.mkv', (1, 2), PLAIN), True),
-            ('covers a copy under a kept season range',
-             unkeyed_copy('x.s04e09.en.mkv', (4, 9), PLAIN), True),
-            ('covers a two-episode copy that ends under a kept range',
-             InfoItem('x.s01e00e01.en.mkv', (1, 0), PLAIN, '', False,
-                      count=2, copy=True, unkeyed=True), True),
-            ('leaves a copy after a kept range',
-             unkeyed_copy('x.s01e03.en.mkv', (1, 3), PLAIN), False),
-            ('leaves a copy under the file key of another copy',
-             unkeyed_copy('x.s02e01.en.mkv', (2, 1), PLAIN), False),
+    @patch.object(InfoFile, '_in_kept_range', autospec=True)
+    def test__ranged(t, in_kept_range: Mock) -> None:
+        with t.subTest('asks for a kept range key over a copy'):
+            new = unkeyed_copy('x.s01e02.en.mkv', (1, 2), PLAIN)
+
+            ret = t.info_file._ranged(new)
+
+            t.assertIs(ret, in_kept_range.return_value)
+            in_kept_range.assert_called_once_with(t.info_file, new)
+
+        for name, new in (
             ('leaves a new copy',
-             episode_copy('x.s01e02.ja.mkv', (1, 2), PLAIN), False),
+             episode_copy('x.s01e02.ja.mkv', (1, 2), PLAIN)),
             ('leaves a file that is no copy',
              InfoItem('x.s01e02.mkv', (1, 2), PLAIN, '', False,
-                      unkeyed=True), False),
+                      unkeyed=True)),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = t.info_file._ranged(new)
+                t.assertFalse(ret)
+
+    def test__in_kept_range(t) -> None:
+        # Only _kept_spans holds the span of the file key x.s02e01.ja.mkv.
+        t.info_file._kept_spans = [((2, 1), (2, 2))]
+        t.info_file._kept_ranges = [((1, 1), (1, 3)), ((3, 0), (5, 0))]
+        for name, new, expected in (
+            ('covers a file under a kept episode range',
+             item('x.s01e02.mkv', (1, 2), PLAIN), True),
+            ('covers a file under a kept season range',
+             item('x.s04e09.mkv', (4, 9), PLAIN), True),
+            ('covers a two-episode file that ends under a kept range',
+             item('x.s01e00e01.mkv', (1, 0), PLAIN, 2), True),
+            ('leaves a file after a kept range',
+             item('x.s01e03.mkv', (1, 3), PLAIN), False),
+            ('leaves a file under the file key of another file',
+             item('x.s02e01.mkv', (2, 1), PLAIN), False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.info_file._in_kept_range(new)
                 t.assertEqual(ret, expected)
 
     @patch(f'{SRC}._range_spans', autospec=True)
