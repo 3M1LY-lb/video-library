@@ -45,6 +45,11 @@ with case ignored. A file that another row replaces moves out to
 rows.
 `check` refuses an old or new path that is absolute, has a `.`, `..` or
 empty part, or holds a control character.
+`check` refuses a ruling field that is not empty and not of the form of a
+ruling id (see Inputs), such as a field that ends in a carriage return,
+with `row has a bad ruling 'notes-case\r': Film/notes.txt`. It refuses
+an `rmdir` row for a folder that the listing does not hold as a folder,
+with `rmdir row for an unlisted folder: Old Folder`.
 `check` refuses a subtitle name that is not, in order, the stem of a
 video in its new folder, the subtitle tags (see Inputs), and the
 extension.
@@ -194,9 +199,15 @@ changes no mode and no owner.
   absolute, has a `.`, `..` or empty part, or holds a control character.
 - The stream table holds one `mediainfo` row per video, with a header line.
   A line feed ends each line, and no other character ends a line.
+  A video whose `container` field is empty, or holds only white space and
+  control characters, opens the case `stream-unreadable`.
 - The damage record holds the path, the size, the match kind and the
-  evidence of each damaged file.
+  evidence of each damaged file. A line feed ends each line, and no other
+  character ends a line.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
+  A line feed ends each line, and no other character ends a line.
+  `plan` stops at a result other than `ok` or `mismatch`, such as
+  `bad CRC32 result: 'ok\r'`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`.
@@ -713,6 +724,12 @@ The copies have these limits:
   per listed folder outside `_removed/` that holds no new path.
   The columns are the action (`move`, `remove`, `delete`, `create`, `keep`
   or `rmdir`), the old path, the new path, and the id of an open ruling.
+  A line feed ends each line, and no other character ends a line, so a
+  carriage return before the line feed stays in the last field, and
+  `check` refuses that row.
+  `plan` stops at a field that holds a control character, such as a tab
+  and a line feed in a new path that a rule forms, and writes no plan
+  file.
   A `keep` row holds the path of a kept file as its old and its new path,
   and no ruling. The kept file replaces nothing, and no created file reads
   it, so it gets no `INFO.yaml` entry, no case and no line in
