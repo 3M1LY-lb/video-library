@@ -140,9 +140,9 @@ class InfoFile:
     def _kept_covers(self, item: InfoItem) -> bool:
         """Return whether a kept entry covers a new file.
 
-        A copy of an episode takes the key of its file name or stays under
-        a kept range key, so only a kept key of that name stops the plan
-        at it.
+        A kept range key does not stop the plan at a new file. A copy of an
+        episode takes the key of its file name or stays under a kept range
+        key, so only a kept key of that name stops the plan at it.
         """
         if item.name in self._kept_entries:
             return True
@@ -152,17 +152,17 @@ class InfoFile:
         return self._meets_kept(item.code, (season, episode + 1))
 
     def _meets_kept(self, low: Code, high: Code) -> bool:
-        """Return whether a kept entry covers an episode code from `low`
-        up to `high`, without `high`."""
+        """Return whether a kept key of an episode file covers an episode
+        code from `low` up to `high`, without `high`."""
         return any(
             max(low, start) < min(high, end) for start, end in self._kept_spans
         )
 
     @cached_property
     def _kept_spans(self) -> list[tuple[Code, Code]]:
-        """The episode codes that each kept key of an episode file or a
-        range covers: from the first code up to the second, without it."""
-        spans = list(self._kept_ranges)
+        """The episode codes that each kept key of an episode file covers:
+        from the first code up to the second, without it."""
+        spans = []
         for key in self._kept_entries:
             episode = EPISODE_NAME.search(key)
             if episode:
@@ -287,11 +287,14 @@ class InfoFile:
         """Return whether `item` joins the run that `previous` ends.
 
         A kept entry or a kept file of an episode between the two ends the
-        run, and a copy of an episode does not join a run.
+        run. A copy of an episode, or a file under a kept range key, does
+        not join a run.
         """
         if not (previous.code and item.code):
             return False
         if previous.copy or item.copy:
+            return False
+        if self._in_kept_range(previous) or self._in_kept_range(item):
             return False
         season, episode = previous.last_code
         return previous.attributes == item.attributes and not (
@@ -307,8 +310,8 @@ class InfoFile:
 
     @property
     def _held_spans(self) -> list[tuple[Code, Code]]:
-        """The spans of `_kept_spans`, then the spans of `_file_spans`."""
-        return [*self._kept_spans, *self._file_spans]
+        """The spans of `_kept_ranges`, `_kept_spans` and `_file_spans`."""
+        return [*self._kept_ranges, *self._kept_spans, *self._file_spans]
 
     @cached_property
     def _file_spans(self) -> list[tuple[Code, Code]]:
