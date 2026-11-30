@@ -329,6 +329,33 @@ match = '^New/'
 show = 'x'
 regular_seasons = {seasons}
 """
+SHARED_NAME_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = {kept}
+{rule}
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+"""
+REMOVE_PILOT_RULE = """
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.'
+action = 'remove'
+"""
+EXTRA_RULE = """
+[[rule]]
+match = '^staging/extra/'
+show = 'x'
+regular_seasons = 1
+extra = true
+"""
 KEPT_RANGE_CATALOG = """
 [[rule]]
 match = '^shows/x/INFO\\.yaml$'
@@ -730,6 +757,19 @@ def drive_files(root: Path) -> dict[str, tuple[bytes, int]]:
         for path in root.rglob('*')
             if path.is_file()
     }  # fmt: skip
+
+
+def listing_of(files: list[str]) -> str:
+    """Return the listing of the files and of each folder above them."""
+    parts = [path.split('/') for path in files]
+    folders = {
+        '/'.join(names[:depth])
+        for names in parts
+        for depth in range(len(names))
+    }  # fmt: skip
+    rows = [f'd\t0\t{folder}\n' for folder in sorted(folders)]
+    rows += [f'f\t1\t{path}\n' for path in files]
+    return ''.join(rows)
 
 
 class WritePlanTests(TestCase):
@@ -2713,6 +2753,106 @@ class WritePlanTests(TestCase):
                 'kept videos without kept entries: shows/x/x.s01e01.mkv',
             )
             t.assertFalse(t.out.exists())
+
+    def test_kept_video_with_the_name_of_another_file(t) -> None:
+        pilot = 'Show.X.S01E01.Pilot.1080p.WEB-DL.x264-GRP'
+        third = 'Show.X.S01E03.Third.1080p.WEB-DL.x264-GRP'
+        replaced = [
+            'shows/x/INFO.yaml',
+            'shows/x/x.s01e01.pilot.mkv',
+            'shows/x/extras/x.s01e01.pilot.mkv',
+            'shows/x/x.s01e02.second.mkv',
+        ]
+        others = [
+            'shows/x/INFO.yaml',
+            'shows/x/x.s01e01.pilot.mkv',
+            'shows/x/x.s01e02.second.mkv',
+            f'staging/{third}/{third}.mkv',
+        ]
+        t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text(
+            'files:\n'
+            '  x.s01e01.pilot.mkv:\n'
+            '    group: OLD\n'
+            '  x.s01e02.second.mkv:\n'
+            '    group: OLD\n'
+        )
+        # No other file of the same name exempts the old key of a kept video.
+        stops = [
+            (
+                'a video that the plan replaces',
+                [*replaced, f'staging/{pilot}/{pilot}.mkv'],
+                ['x.s01e02.second.mkv'],
+                REMOVE_PILOT_RULE,
+                'shows/x/extras/x.s01e01.pilot.mkv',
+            ),
+            (
+                'a file that the plan removes',
+                [*replaced, f'staging/{third}/{third}.mkv'],
+                ['x.s01e02.second.mkv'],
+                REMOVE_PILOT_RULE,
+                'shows/x/extras/x.s01e01.pilot.mkv',
+            ),
+            (
+                'a file that the plan places in a subfolder',
+                [*others, 'staging/extra/x.s01e02.second.mkv'],
+                ['x.s01e01.pilot.mkv'],
+                EXTRA_RULE,
+                'shows/x/x.s01e02.second.mkv',
+            ),
+            (
+                'another kept video',
+                [*others, 'shows/x/extras/x.s01e02.second.mkv'],
+                ['x.s01e01.pilot.mkv'],
+                '',
+                (
+                    'shows/x/extras/x.s01e02.second.mkv, '
+                    'shows/x/x.s01e02.second.mkv'
+                ),
+            ),
+        ]
+        for other, files, kept, rule, dropped in stops:
+            with t.subTest(f'a kept video with the name of {other} stops'):
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(
+                    SHARED_NAME_CATALOG.format(kept=kept, rule=rule)
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'kept videos without kept entries: {dropped}',
+                )
+                t.assertFalse(t.out.exists())
+
+        with t.subTest('the old key in kept_entries gives a plan'):
+            files = [*replaced, f'staging/{third}/{third}.mkv']
+            kept = ['x.s01e01.pilot.mkv', 'x.s01e02.second.mkv']
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(
+                SHARED_NAME_CATALOG.format(kept=kept, rule=REMOVE_PILOT_RULE)
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            text = (t.out / 'preview/shows/x/INFO.yaml').read_text()
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  x.s01e03.third.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  x.s01e01.pilot.mkv:\n'
+                '    group: OLD\n'
+                '  x.s01e02.second.mkv:\n'
+                '    group: OLD\n',
+            )
+            t.assertEqual(problems, [])
 
     def test_kept_video_between_new_episodes(t) -> None:
         with t.subTest('no new range key covers a kept video'):
