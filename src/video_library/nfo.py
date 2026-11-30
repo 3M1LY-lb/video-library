@@ -42,23 +42,41 @@ class FilmNfo:
         """One line for an XML fault of the file, then one line for each
         value of the file that differs from the table: the set, then the
         sort title. Each line holds the new path of the file."""
-        raise NotImplementedError
+        notes: list[str] = []
+        if self._values.fault:
+            notes.append(
+                f'XML fault in {self._path}: the plan reads the values '
+                'before the fault'
+            )
+        if self._set_differs:
+            notes.append(
+                f'set {self._shown_set} in {self._path}: the catalog gives '
+                f'{self._table_set!r}'
+            )
+        if self._sort_title_differs:
+            notes.append(
+                f'sort title {self._shown_sort_title} in {self._path}: the '
+                f'sort key is {self._sort_key!r}'
+            )
+        return notes
 
     @cached_property
     def _set_differs(self) -> bool:
         """Whether the table holds a set and the file holds another set,
         which no fault cuts."""
-        raise NotImplementedError
+        if self._values.set is None:
+            return False
+        return bool(self._table_set) and self._values.set != self._table_set
 
     @cached_property
     def _shown_set(self) -> str:
         """The set of the file as a note shows it."""
-        raise NotImplementedError
+        return _show(self._values.set)
 
     @cached_property
     def _table_set(self) -> str:
         """The set of the table, without the white space at its ends."""
-        raise NotImplementedError
+        return self._table.set.strip()
 
     @cached_property
     def _sort_title_differs(self) -> bool:
@@ -66,24 +84,32 @@ class FilmNfo:
         file, which no fault cuts, does not fit the sort key. The sort
         title of a copy with a label fits when it starts with the sort key,
         and another sort title fits when it equals the sort key."""
-        raise NotImplementedError
+        if not self._table.sort_prefix or self._values.sort_title is None:
+            return False
+        if self._rule.label:
+            return not self._values.sort_title.startswith(self._sort_key)
+        return self._values.sort_title != self._sort_key
 
     @cached_property
     def _shown_sort_title(self) -> str:
         """The sort title of the file as a note shows it."""
-        raise NotImplementedError
+        return _show(self._values.sort_title)
 
     @cached_property
     def _sort_key(self) -> str:
         """The sort prefix of the table and the order tag of the rule
         without its dot, without the white space at the ends."""
-        raise NotImplementedError
+        return (
+            self._table.sort_prefix + self._rule.order.replace('.', '')
+        ).strip()
 
 
 def _show(value: str) -> str:
     """Return `value` in quotes as a note shows it: its first `_NOTE_LIMIT`
     characters, and `...` after the quotes when it holds more."""
-    raise NotImplementedError
+    if len(value) <= _NOTE_LIMIT:
+        return repr(value)
+    return f'{value[:_NOTE_LIMIT]!r}...'
 
 
 class NfoText:
@@ -104,6 +130,9 @@ class NfoText:
         """
         return NfoValues(
             movie=self._outline.root == 'movie',
+            set=self._set,
+            sort_title=self._outline.text(_SORT_TITLE),
+            fault=self._outline.fault,
         )
 
     @cached_property
@@ -118,8 +147,11 @@ class NfoText:
         """
         outline = _Outline()
         parser = ParserCreate()
+        parser.buffer_text = True
         parser.StartDoctypeDeclHandler = partial(_refuse_doctype, self._path)
         parser.StartElementHandler = outline.start
+        parser.EndElementHandler = outline.end
+        parser.CharacterDataHandler = outline.data
         with suppress(ExpatError):
             parser.Parse(self._raw_text, True)
         return outline
@@ -130,7 +162,11 @@ class NfoText:
         element below the root, also when that text is empty, or of the `set`
         element without a `name` element. The value is None when a fault cuts
         the `set` element."""
-        raise NotImplementedError
+        if self._outline.text(_SET) is None:
+            return None
+        if self._outline.holds(_SET_NAME):
+            return self._outline.text(_SET_NAME)
+        return self._outline.text(_SET)
 
 
 class NfoValues(NamedTuple):
@@ -139,6 +175,14 @@ class NfoValues(NamedTuple):
     # Whether Kodi reads the file as the `.nfo` file of a movie: XML whose
     # root element is `movie`. Text after the root element does not count.
     movie: bool
+    # The movie set, without the white space at its ends, or None when an
+    # XML fault cuts its element.
+    set: str | None
+    # The sort title, without the white space at its ends, or None when an
+    # XML fault cuts its element.
+    sort_title: str | None
+    # Whether an XML fault stops the read inside the root element.
+    fault: bool
 
 
 class _Outline:
@@ -162,30 +206,49 @@ class _Outline:
     def start(self, name: str, _: object) -> None:
         """Keep the start of the element `name`."""
         self.root = self.root or name
+        self._depth += 1
+        path = (*self._path, name)
+        self._text = None
+        if (
+            len(path) == self._depth
+            and path in _PATHS
+            and path not in self._texts
+        ):
+            self._path = path
+            self._text = self._texts[path] = []
 
     def end(self, _: str) -> None:
         """Keep the end of the innermost open element."""
-        raise NotImplementedError
+        if len(self._path) == self._depth:
+            self._closed.add(self._path)
+            self._path = self._path[:-1]
+        self._depth -= 1
+        self._text = None
 
     def data(self, text: str) -> None:
         """Keep `text` when it is the text of a kept element."""
-        raise NotImplementedError
+        if self._text is not None:
+            self._text.append(text)
 
     def text(self, path: tuple[str, ...]) -> str | None:
         """Return the text of the kept element at `path` before its first
         child element, without the white space at its ends: '' when the
         read meets no such element, and None when a fault cuts it."""
-        raise NotImplementedError
+        if path not in self._texts:
+            return ''
+        if path not in self._closed:
+            return None
+        return ''.join(self._texts[path]).strip()
 
     def holds(self, path: tuple[str, ...]) -> bool:
         """Whether the read meets the kept element at `path`."""
-        raise NotImplementedError
+        return path in self._texts
 
     @property
     def fault(self) -> bool:
         """Whether an XML fault stops the read inside the root element.
         Text after the root element does not count."""
-        raise NotImplementedError
+        return self._depth > 0
 
 
 def _refuse_doctype(path: str, *_: object) -> NoReturn:

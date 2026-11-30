@@ -7,7 +7,13 @@ from itertools import count
 from pathlib import PurePosixPath
 from typing import NamedTuple, Protocol
 
-from video_library.catalog import ORDER, Catalog, Rule, Ruling
+from video_library.catalog import (
+    ORDER,
+    Catalog,
+    CollectionTable,
+    Rule,
+    Ruling,
+)
 from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
@@ -227,12 +233,14 @@ class Library:
     def notes(self) -> list[str]:
         """One line for each film folder of a collection that the plan
         fills and that holds no Kodi `.nfo` file after the plan. Kodi then
-        reads the folder name, with the order tag."""
+        reads the folder name, with the order tag. Then one line for an XML
+        fault of a movie `.nfo` file, and one line for each value of the
+        file that differs from the catalog."""
         return [
             f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
             'with the order tag'
             for folder in sorted(self._film_folders - self._nfo_folders)
-        ]
+        ] + self._nfo_notes
 
     @property
     def _file_rows(self) -> list[Row]:
@@ -472,14 +480,27 @@ class Library:
         """One line for an XML fault of each movie `.nfo` file, and one line
         for each value of the file that differs from the collection table
         of its film, in old path order."""
-        raise NotImplementedError
+        return [
+            note
+            for path in sorted(self._nfo_targets)
+            for note in self._film_nfo(path).notes
+        ]  # fmt: skip
 
     def _film_nfo(self, path: str) -> FilmNfo:
         """Return the movie `.nfo` file at `path` with the rule of its video
         and the collection table of that rule, or with an empty table when
         the catalog holds none. The file of a kept video takes its own rule
         when the rule of the video holds no collection."""
-        raise NotImplementedError
+        video = self._nfo_videos[path]
+        rule = self._rules[video]
+        if not rule.collection and self._placements[video].kind == 'keep':
+            rule = self._rules[path]
+        table = self._catalog.collection_tables.get(
+            rule.collection, CollectionTable(rule.collection)
+        )
+        return FilmNfo(
+            self._nfo_targets[path], self._movie_nfos[path], rule, table
+        )
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
