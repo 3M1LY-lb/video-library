@@ -145,7 +145,11 @@ class Catalog:
     @cached_property
     def collections(self) -> dict[str, Rule]:
         """The first rule of each collection, by the collection."""
-        raise NotImplementedError
+        rules: dict[str, Rule] = {}
+        for rule in self._rules:
+            if rule.collection:
+                rules.setdefault(rule.collection, rule)
+        return rules
 
     @cached_property
     def _tables(self) -> dict[str, Any]:

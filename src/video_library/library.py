@@ -8,7 +8,7 @@ from itertools import count
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from video_library.catalog import Catalog, Rule, Ruling
+from video_library.catalog import ORDER, Catalog, Rule, Ruling
 from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
@@ -27,6 +27,9 @@ from video_library.streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
+# A path in a film folder of a collection: <collection>/<order>.<movie>/.
+# The form does not tell a film folder from another folder of that name.
+FILM_PATH = re.compile(rf'[^/]+/{ORDER.pattern}[.][^/]+/')
 SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
 _SUBTITLE_NUMBERS = range(1, 100)
 ACTIONS = {
@@ -290,7 +293,8 @@ class Library:
         Raises
         ------
         ValueError
-            The catalog leaves a file unplanned.
+            The catalog leaves a file unplanned, or a collection of the
+            catalog names a folder of other files.
         """
         placements = {
             listed.path: Placement(
@@ -306,13 +310,20 @@ class Library:
         ]  # fmt: skip
         if unplanned:
             raise ValueError(f'unplanned files: {", ".join(unplanned)}')
+        if self._collection_problems:
+            raise ValueError(self._collection_problems[0])
         return placements
 
     @cached_property
     def _collection_problems(self) -> list[str]:
         """The collections of the catalog that name a root folder of other
         files."""
-        raise NotImplementedError
+        return [
+            f'collection in the rule {rule.match.pattern!r} names a folder '
+            f'of other files: {name!r}'
+            for name, rule in self._catalog.collections.items()
+                if name in self._other_folders
+        ]  # fmt: skip
 
     @cached_property
     def _other_folders(self) -> set[str]:
@@ -321,7 +332,17 @@ class Library:
         files of the kind `other`, from the folder `other` of their rule.
         `_placements` reads this set through `_collection_problems`, so the
         set reads the rules and not the new paths."""
-        raise NotImplementedError
+        return {
+            listed.path.partition('/')[0].casefold()
+            for listed in self._listing.files
+                if not FILM_PATH.match(listed.path)
+        } | {
+            rule.other.partition('/')[0].casefold()
+            for listed in self._listing.files
+                if not in_removed(listed.path)
+                and (rule := self._catalog.rule(listed.path))
+                and Placement(listed.path, rule).kind == 'other'
+        }  # fmt: skip
 
     @cached_property
     def _rules(self) -> dict[str, Rule | None]:
