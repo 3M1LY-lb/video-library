@@ -235,9 +235,15 @@ changes no mode and no owner.
 - `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds an
   advert word of `ADVERT` in `video_library/placement.py`, such as
   `rekako`, to `_removed/`, before the artwork test and after a rule with
-  `action` or `readme`. So no rule places such an image beside its
-  video, also when the image name repeats the video name, such as
-  `film.one.2001.1080p.bluray-rekako-poster.jpg`.
+  `action` or `readme`. An image passes this test when its name without
+  the extension is the whole stem of a video in the same folder, then a
+  hyphen and an artwork word of `ARTWORK`, such as
+  `film.one.2001.1080p.bluray-rekako-poster.jpg` beside
+  `film.one.2001.1080p.bluray-rekako.mkv`, and when the artwork test
+  places it. `plan` compares the stems with case. Each other image with
+  an advert word goes to `_removed/`: an image whose name fits no video,
+  such as `rekako-poster.jpg`, an image in `.actors/`, and an image in
+  another folder than its video.
 - `plan` stops with one error, `unplanned files: <old paths>`, that
   names each listed file outside `_removed/` that the plan cannot place,
   such as a video without a rule, or `cover.jpg` under a rule with
@@ -555,6 +561,14 @@ keep rule for it, such as `match = '^movies/film\.2001/\.actors/'` with
 `action = 'keep'`, stands before the rule of the library folder. Without
 it, each file there gets a `move` row onto its own path, and `check`
 refuses the row with `old and new paths differ only in case`.
+
+When a folder rule with `action = 'remove'` moves one copy out, the
+poster and the fanart of that copy leave with it. A rule for those
+images alone, ahead of the folder rule, with the `movie`, `collection`
+and `order` of the film, places them beside the copy that stays. With
+`collection = 'x'` and `order = '010.0'`, the images take the new names
+`x/010.0.film.one.2001/film.one.2001-poster.jpg` and
+`x/010.0.film.one.2001/film.one.2001-fanart.jpg`.
 
 The labels have these limits:
 
