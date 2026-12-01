@@ -423,6 +423,14 @@ class Placement:
         return self._show_artwork['word'].lower()
 
     @property
+    def _late_thumb(self) -> bool:
+        """Whether the file is a late thumb under a rule with `show`: an
+        image outside `.actors/` that is no show image. Its stem ends in
+        `-thumb`, and no listed video of its folder has the stem without
+        `-thumb`."""
+        raise NotImplementedError
+
+    @property
     def _video_kind(self) -> str:
         """The kind of a video file that a rule matches."""
         rule = self._rule

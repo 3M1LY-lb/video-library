@@ -31,6 +31,8 @@ class PlacementTests(TestCase):
             ('Junk/a.mkv', {'action': 'delete'}, 'delete'),
             ('Junk/a.mkv', {'action': 'remove'}, 'remove'),
             ('Keep/k.mkv', {'action': 'keep'}, 'keep'),
+            ('late/show.s01e02-thumb.jpg', {'show': 'x'}, 'thumb'),
+            ('late/show.s01e02-rekako-thumb.jpg', {'show': 'x'}, 'remove'),
             ('Keep/k.en.srt', {'action': 'keep'}, 'keep'),
             ('Keep/k-poster.jpg', {'action': 'keep', 'movie': 'k'}, 'keep'),
             ('Keep/INFO.yaml', {'action': 'keep'}, 'keep'),
@@ -601,6 +603,27 @@ class PlacementTests(TestCase):
                 t.placement._rule = rule(**fields) if fields else None
 
                 ret = t.placement._episode_thumb
+
+                t.assertIs(ret, expected)
+
+    def test__late_thumb(t) -> None:
+        t.placement._listed_videos = frozenset({'x/show.s01e01-rekako'})
+        for path, fields, expected in (
+            ('late/show.s01e02-thumb.jpg', {'show': 'x'}, True),
+            ('x/show.s01e02-thumb.png', {'show': 'x'}, True),
+            ('x/show.s01e01-rekako-thumb.jpg', {'show': 'x'}, False),
+            ('late/show.s01e02-thumb.jpg', {'movie': 'f.2001'}, False),
+            ('late/show.s01e02-thumb.jpg', None, False),
+            ('late/show.s01e02-poster.jpg', {'show': 'x'}, False),
+            ('late/show.s01e02-thumb.txt', {'show': 'x'}, False),
+            ('late/.actors/show.s01e02-thumb.jpg', {'show': 'x'}, False),
+            ('late/season01-thumb.jpg', {'show': 'x'}, False),
+        ):
+            with t.subTest(path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement._late_thumb
 
                 t.assertIs(ret, expected)
 

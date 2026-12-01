@@ -1507,8 +1507,11 @@ class LibraryTests(TestCase):
             },
         )
 
-    def test__thumb_videos(t) -> None:
+    @patch.object(Library, '_kept_video', autospec=True)
+    def test__thumb_videos(t, kept_video: Mock) -> None:
         t.library._videos_by_stem = {'s/a': 's/a.mkv', 's/b': 's/b.mp4'}
+        t.library._listed_videos = frozenset({'s/a', 's/b', 's/c'})
+        kept_video.return_value = 'shows/x/x.s01e01.mkv'
         with t.subTest('finds the video of each episode thumb'):
             t.library._placements = {
                 's/a.mkv': placement('episode'),
@@ -1535,6 +1538,17 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception), 'thumb without a video: s/c-thumb.jpg'
             )
+
+        with t.subTest('takes the kept video of a late thumb'):
+            t.library.__dict__.pop('_thumb_videos', None)
+            t.library._placements = {
+                'late/d-thumb.jpg': placement('thumb', artwork_owner='late/d'),
+            }
+
+            ret = t.library._thumb_videos
+
+            t.assertEqual(ret, {'late/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
+            kept_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
 
     def test__videos_by_stem(t) -> None:
         t.library._placements = {

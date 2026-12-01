@@ -1605,6 +1605,31 @@ class WritePlanTests(TestCase):
                 failures, ['old path missing: movies/film.2001/film.2001.mkv']
             )
 
+    def test_late_thumb(t) -> None:
+        kept = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv']
+        late = 'late/Show.X.S01E01.WEB-GRP-thumb.jpg'
+        thumb = 'shows/x/x.s01e01-thumb.jpg'
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^late/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+
+        with t.subTest('joins the kept video of its episode'):
+            t.inputs['listing'].write_text(listing_of([*kept, late]))
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(f'move\t{late}\t{thumb}\t', rows)
+
+        with t.subTest('check refuses a kept thumb at its new path'):
+            t.inputs['listing'].write_text(listing_of([*kept, thumb, late]))
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(problems, [f'new path used 2 times: {thumb}'])
+
     def test_artwork_with_an_advert_word(t) -> None:
         video = 'x/film.one.2001.1080p.bluray-rekako'
         files = [
