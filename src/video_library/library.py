@@ -424,6 +424,8 @@ class Library:
         ValueError
             The rule of an episode or an extra gives no number of regular
             seasons.
+            An episode number needs more digits than the episode_digits of
+            its rule allows.
         """
         members: dict[str, list[Placement]] = {}
         for path, placement in self._placements.items():
@@ -433,6 +435,17 @@ class Library:
                     raise ValueError(
                         f'show rule without regular_seasons: {rule.show}'
                     )
+                digits = rule.episode_digits
+                if digits and placement.kind == 'episode':
+                    last = (
+                        (placement.episode or 0) + placement.episode_count - 1
+                    )
+                    if last >= 10**digits:
+                        raise ValueError(
+                            f'episode number {last} needs more than {digits} '
+                            f'digits for {rule.show} in the rule '
+                            f'{rule.match.pattern!r}: {path}'
+                        )
                 members.setdefault(rule.show, []).append(placement)
         return {
             folder: Show(folder, files) for folder, files in members.items()

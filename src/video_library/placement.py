@@ -459,7 +459,17 @@ class Show:
 
     @cached_property
     def _episode_digits(self) -> int | None:
-        """The digit count that the rules of the show give, or None."""
+        """The digit count that the rules of the show give, or None.
+
+        Raises
+        ------
+        ValueError
+            Two rules give different counts, or one rule gives none.
+        """
+        if len(self._digit_counts) > 1:
+            raise ValueError(
+                f'show rules with different episode_digits: {self._folder}'
+            )
         return next(iter(self._digit_counts), None)
 
     @property
