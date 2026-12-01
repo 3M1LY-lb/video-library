@@ -7,7 +7,7 @@ from video_library.names import slug
 Claims = tuple[tuple[str, re.Pattern[str]], ...]
 
 EXTENSION = re.compile(
-    r'\.(mkv|mp4|m4v|avi|wmv|flv|srt|sub|idx|ass|ssa|nfo|txt|jpg|png|md|'
+    r'\.(mkv|mp4|m4v|avi|wmv|flv|ts|srt|sub|idx|ass|ssa|nfo|txt|jpg|png|md|'
     r'sfv|xml|sqlite)$',
     re.IGNORECASE,
 )
