@@ -312,6 +312,13 @@ class PlanCheck:
         return problems
 
     @cached_property
+    def _entry_movies(self) -> dict[str, str]:
+        """The movie of the entry of each video that the plan places in a
+        folder of `_series_keys`, by new path, where its entry in the
+        planned `INFO.yaml` names one."""
+        raise NotImplementedError
+
+    @cached_property
     def _series_folders(self) -> set[str]:
         """The folders of `movies/` whose preview `INFO.yaml` holds the key
         `series`, and the folders whose name does not end in a dot and a
@@ -909,6 +916,13 @@ def _episode_code(season: int, episode: int, sub: int) -> str:
     """Return an episode as Kodi numbers it, such as `S01E02`."""
     code = f'S{season:02d}E{episode:02d}'
     return f'{code}.{sub}' if sub else code
+
+
+def _film_problems(path: str, movie: str) -> list[str]:
+    """Return the problems of a video path of a series folder against
+    `movie`, the movie of its entry: a stem that does not start with
+    `movie`, or a reading of the file name otherwise than `movie`."""
+    raise NotImplementedError
 
 
 def _series_problems(path: str) -> list[str]:

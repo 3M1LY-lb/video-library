@@ -1221,6 +1221,17 @@ movie = 'film.one'
 series = 'saga'
 label = '{label}'
 """
+TWO_FILM_SERIES_CATALOG = """
+[[rule]]
+match = '^staging/one/'
+movie = '{one}'
+series = 'saga'
+
+[[rule]]
+match = '^staging/two/'
+movie = '{two}'
+series = 'saga'
+"""
 PREFIXED_SERIES_CATALOG = """
 [[rule]]
 match = '^staging/two/'
@@ -3769,6 +3780,10 @@ class WritePlanTests(TestCase):
                 problems,
                 [
                     (
+                        "Kodi reads 'film one hsbs' from "
+                        'movies/arc/film.one.hsbs.3d.mkv'
+                    ),
+                    (
                         'stem film.one is a prefix of film.one.hsbs.3d in '
                         'movies/arc'
                     ),
@@ -5294,6 +5309,87 @@ class WritePlanTests(TestCase):
                 'cannot read line 4 of movies/saga/INFO.yaml: '
                 "'    movie: Film One'",
             )
+
+        for label, expected in (
+            ('', []),
+            (
+                'en',
+                ["Kodi reads 'film one en' from movies/saga/film.one.en.mkv"],
+            ),
+            (
+                'hsbs.3d',
+                [
+                    (
+                        "Kodi reads 'film one hsbs' from "
+                        'movies/saga/film.one.hsbs.3d.mkv'
+                    )
+                ],
+            ),
+            ('3d.hsbs', []),
+        ):
+            with t.subTest(
+                'tests a film against its entry movie', label=label
+            ):
+                folder = t.root.parent / f'entry-movie-{label or "plain"}'
+                folder.mkdir()
+                inputs = replacement_inputs(folder)
+                out = folder / 'plan'
+                inputs['listing'].write_text(
+                    listing_of(['staging/one/Film.One.mkv'])
+                )
+                inputs['catalog'].write_text(
+                    ENTRY_MOVIE_CATALOG.format(label=label)
+                )
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                problems = check_plan(
+                    inputs['listing'], out / 'plan.tsv'
+                ).problems
+
+                t.assertEqual(problems, expected)
+
+        for one, two in (
+            ('saga.2001', 'saga.two'),
+            ('part.1.2001', 'part.2.2002'),
+        ):
+            with t.subTest('passes two films of a series', one=one, two=two):
+                folder = t.root.parent / f'two-films-{one}'
+                folder.mkdir()
+                inputs = replacement_inputs(folder)
+                out = folder / 'plan'
+                inputs['listing'].write_text(
+                    listing_of(['staging/one/One.mkv', 'staging/two/Two.mkv'])
+                )
+                inputs['catalog'].write_text(
+                    TWO_FILM_SERIES_CATALOG.format(one=one, two=two)
+                )
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                problems = check_plan(
+                    inputs['listing'], out / 'plan.tsv'
+                ).problems
+
+                t.assertEqual(problems, [])
+
+        with t.subTest('tests a film of an entry without a movie as before'):
+            folder = t.root.parent / 'entry-without-movie'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(
+                listing_of(['staging/one/Film.One.mkv'])
+            )
+            inputs['catalog'].write_text(
+                ENTRY_MOVIE_CATALOG.format(label='en')
+            )
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = out / 'preview/movies/saga/INFO.yaml'
+            text = info.read_text().replace('    movie: film.one\n', '')
+            info.write_text(text)
+
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
+
+            t.assertEqual(problems, [])
 
     def test_kept_entries_of_a_moved_video(t) -> None:
         with t.subTest('carries the entry of a renamed film folder'):
