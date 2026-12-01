@@ -60,8 +60,10 @@ extension.
 `check` refuses a video stem that starts another video stem of its
 folder, such as `film.2001` beside `film.2001.ja`, with
 `stem film.2001 is a prefix of film.2001.ja in movies/film.2001`. It
-refuses two videos of one folder with one stem, such as `film.2001.mkv`
-and `film.2001.mp4`, with
+passes a plain copy beside its 3D copy, such as `film.2001` beside
+`film.2001.hsbs.3d` (see "A plain copy beside a 3D copy"). It refuses
+two videos of one folder with one stem, such as `film.2001.mkv` and
+`film.2001.mp4`, with
 `stem film.2001 names 2 videos in movies/film.2001`, because Kodi pairs
 each subtitle and each artwork file of the stem with each of the videos.
 In a movie folder, such as `movies/film.2001/`, it also refuses video
@@ -753,7 +755,8 @@ changes no mode and no owner.
 A movie folder can hold two copies of one film. Each copy needs a label
 (see Inputs), because `check` refuses a video stem that starts another
 video stem of its folder (see Commands): the plain `film.2001` beside
-`film.2001.ja` fails.
+`film.2001.ja` fails. A plain copy beside its 3D copies is the one
+exception (see "A plain copy beside a 3D copy").
 
 To add a second copy to a library folder, the listing holds the library
 folder and the staged copy. The catalog holds three rules, in this order:
@@ -923,6 +926,8 @@ and `film.one.2001.ja.mkv` in `x/010.0.film.one.2001/`. Each copy needs a
 label, because `check` refuses a video stem that starts another video
 stem of its folder (see Commands):
 `stem film.one.2001 is a prefix of film.one.2001.ja in x/010.0.film.one.2001`.
+A plain copy beside its 3D copies is the one exception (see "A plain
+copy beside a 3D copy").
 `check` also refuses two copies whose labels make Kodi stack their videos
 into one entry, such as `a` and `b` (see "Names and order tags"). The
 labels `hd` and `sd` pass.

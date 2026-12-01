@@ -7,6 +7,7 @@ from functools import cached_property
 from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
+    LABEL_3D,
     REMOVED,
     Row,
     emptied_folders,
@@ -376,7 +377,8 @@ class PlanCheck:
         """Video stems that start another video stem in their folder, where
         a new path holds at least one of the two. Two kept stems do not
         meet, because a library folder can hold them from before this
-        rule."""
+        rule. A plain stem does not meet the stem of a 3D copy beside it
+        (`_beside_3d`)."""
         return [
             f'stem {first} is a prefix of {second} in {folder}'
             for folder, names in self._new_stems.items()
@@ -384,6 +386,7 @@ class PlanCheck:
             for second in self._video_stems[folder]
                 if first != second and second.startswith(first)
                 and (first in names or second in names)
+                and not _beside_3d(folder, first, second)
         ]  # fmt: skip
 
     @property
@@ -689,7 +692,10 @@ def _beside_3d(folder: str, first: str, second: str) -> bool:
     `first`: `second` extends `first` with a label whose last word is
     `3d`. Outside `shows/`, Kodi must also read one film from both stems:
     the same title and the same year."""
-    raise NotImplementedError
+    return LABEL_3D.fullmatch(second, len(first)) is not None and (
+        folder.startswith('shows/')
+        or clean_title(first) == clean_title(second)
+    )
 
 
 def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:

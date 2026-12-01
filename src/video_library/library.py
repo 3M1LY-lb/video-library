@@ -36,6 +36,8 @@ from video_library.streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
+# A label whose last word is `3d`, with the dot that joins it to a stem.
+LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
 # A path in a film folder of a collection: <collection>/<order>.<movie>/.
 # The form does not tell a film folder from another folder of that name.
 FILM_PATH = re.compile(rf'[^/]+/{ORDER.pattern}[.][^/]+/')
