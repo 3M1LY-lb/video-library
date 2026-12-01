@@ -18,6 +18,7 @@ SCOPED = frozenset(('preflight', 'apply'))
 REAL = frozenset(('apply', 'undo', 'delete'))
 STOPS = (RunStopped, JournalError, OSError)
 PLAN_STOPS = (ValueError, OSError, PatternError)
+CHECK_STOPS = (ValueError, OSError)
 DRIVE_COMMANDS = {
     'preflight': 'check a drive before a real run',
     'apply': 'apply the plan to a drive: a dry run unless --real',
@@ -115,8 +116,13 @@ def _print(line: str) -> None:
 
 
 def _check(arguments: Namespace) -> int:
-    """Check the plan table and print each problem."""
-    problems = check_plan(arguments.listing, arguments.plan)
+    """Check the plan table and print each problem, or report a stop
+    without a traceback."""
+    try:
+        problems = check_plan(arguments.listing, arguments.plan)
+    except CHECK_STOPS as stop:
+        _print(f'check stopped: {stop}')
+        return 1
     for problem in problems:
         _print(problem)
     if problems:

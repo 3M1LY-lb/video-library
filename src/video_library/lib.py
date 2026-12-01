@@ -92,7 +92,20 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
     -------
     list
         One line of text per broken invariant.
+
+    Raises
+    ------
+    IsADirectoryError
+        `plan` is a folder.
+    OSError
+        A table cannot be read.
+    ValueError
+        The listing reader refuses the listing, or a table is not UTF-8.
     """
+    if plan.is_dir():
+        raise IsADirectoryError(
+            f'plan table is a folder: use {plan / "plan.tsv"}'
+        )
     drive = Listing(table_lines(listing))
     return PlanCheck(drive, table_lines(plan)).problems
 

@@ -32,7 +32,9 @@ with 1. Otherwise `plan` prints the number of rows, the number of rows of
 each action, such as `keep: 2`, and the number of rulings. Then it prints
 the notes on the films of a collection (see "A film in a collection").
 `check` exits with 1 and prints one line per broken invariant, or exits
-with 0. Each command prints a control character (C0, DEL, C1, a bidi
+with 0. When an input stops it, such as a plan folder in place of its
+`plan.tsv`, `check` prints the reason after `check stopped:` and exits
+with 1. Each command prints a control character (C0, DEL, C1, a bidi
 control, or a line or paragraph separator) of a path or a journal line in
 its escape form, such as `\x1b` for ESC.
 `check` splits each new path at its dots and slashes, and refuses the
