@@ -236,8 +236,9 @@ class Library:
         """One line for each film folder of a collection that the plan
         fills and that holds no Kodi `.nfo` file after the plan. Kodi then
         reads the folder name, with the order tag. Then one line for an XML
-        fault of a Kodi `.nfo` file of a video, and one line for each value
-        of the file that differs from the catalog."""
+        fault of a Kodi `.nfo` file of a video, one line for each value of
+        the file that differs from the catalog, and one line for the values
+        of the file that no collection checks."""
         return [
             f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
             'with the order tag'
@@ -564,8 +565,9 @@ class Library:
     @cached_property
     def _nfo_notes(self) -> list[str]:
         """One line for an XML fault of each Kodi `.nfo` file of a video,
-        and one line for each value of the file that differs from the
-        collection table of its film, in old path order."""
+        one line for each value of the file that differs from the
+        collection table of its film, and one line for the values that no
+        collection checks, in old path order."""
         return [
             note
             for path in sorted(self._nfo_targets)

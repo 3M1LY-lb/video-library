@@ -817,7 +817,9 @@ copy stops `plan`. Each other `.nfo` file moves to `_removed/`.
 - A rule with `movie` and without `collection` places a Kodi `.nfo` file
   as a collection does, under `movies/`:
   `staging/film/Film.One.2001.1080p.nfo` becomes
-  `movies/film.one.2001/film.one.2001.nfo`.
+  `movies/film.one.2001/film.one.2001.nfo`. The file moves unchanged:
+  when it holds a set or a sort title, `plan` prints a note with its old
+  path (see "Notes of the plan").
 - A Kodi `movie.nfo` file follows the one video of the film folder of its
   rule, placed or kept, such as `film.two.2002.nfo` in the example above.
 - A late Kodi `.nfo` file, in an old folder without a video, goes beside
@@ -885,6 +887,7 @@ no Kodi .nfo file in <folder>: Kodi reads the folder name, with the order tag
 XML fault in <new path>: the plan reads the values before the fault
 set '<set>' in <new path>: the catalog gives '<set of the table>'
 sort title '<sort title>' in <new path>: the sort key is '<sort key>'
+set '<set>' and sort title '<sort title>' in <old path>: the rule holds no collection
 ```
 
 - The first note names a film folder that the plan fills and that holds
@@ -909,6 +912,12 @@ sort title '<sort title>' in <new path>: the sort key is '<sort key>'
   label fits when it equals the sort key, such as `pre0100`. The sort
   title of a copy with a label fits when it starts with the sort key, such
   as `pre0100 en`.
+- The fifth note names the old path of a Kodi `.nfo` file that the plan
+  places under a rule with `movie` and without `collection`, when the file
+  holds a set or a sort title. A file that holds one of the two gives a
+  note with that value only. Kodi puts the film into that set, or sorts it
+  by that sort title. A rule with `collection` gives no fifth note, and a
+  file under a rule with `show` gets no such note.
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer

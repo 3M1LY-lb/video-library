@@ -22,8 +22,8 @@ _PATHS = (('movie',), _SET, _SET_NAME, _SORT_TITLE)
 
 
 class FilmNfo:
-    """The Kodi `.nfo` file of a film of a collection, against the
-    collection table."""
+    """The Kodi `.nfo` file of a film, against the collection table of its
+    rule."""
 
     def __init__(
         self,
@@ -43,7 +43,9 @@ class FilmNfo:
     def notes(self) -> list[str]:
         """One line for an XML fault of the file, then one line for each
         value of the file that differs from the table: the set, then the
-        sort title. Each line holds the new path of the file."""
+        sort title. Each of these lines holds the new path of the file.
+        Then one line with the old path of the file for the values that no
+        table checks."""
         notes: list[str] = []
         if self._values.fault:
             notes.append(
@@ -59,6 +61,11 @@ class FilmNfo:
             notes.append(
                 f'sort title {self._shown_sort_title} in {self._path}: the '
                 f'sort key is {self._sort_key!r}'
+            )
+        if self._unchecked_values:
+            notes.append(
+                f'{self._unchecked_values} in {self._old_path}: the rule '
+                'holds no collection'
             )
         return notes
 
@@ -110,7 +117,16 @@ class FilmNfo:
         """The set and the sort title that the file holds, as a note shows
         them, when the rule holds no collection and no table checks them,
         or ''."""
-        raise NotImplementedError
+        if self._rule.collection:
+            return ''
+        return ' and '.join(
+            f'{name} {_show(value)}'
+            for name, value in (
+                ('set', self._values.set),
+                ('sort title', self._values.sort_title),
+            )
+                if value
+        )  # fmt: skip
 
 
 def _show(value: str) -> str:
