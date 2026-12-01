@@ -236,7 +236,7 @@ changes no mode and no owner.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film in
-  a collection (see "A film in a collection"). `plan` reads a text copy
+  a collection or of a show (see "Kodi .nfo files"). `plan` reads a text copy
   as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
   mark, and it replaces each part that does not decode with U+FFFD.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
@@ -782,15 +782,28 @@ labels `hd` and `sd` pass.
 ### Kodi .nfo files
 
 Kodi reads the title, the sort title and the movie set of a film from its
-`.nfo` file. `plan` counts a `.nfo` file as a Kodi `.nfo` file when its
-text is XML with the root element `movie`. To tell, `plan` reads the text
-copy of each `.nfo` file outside `_removed/` whose rule holds `collection`
-and sets neither `action` nor `readme`. A missing or unreadable copy
-stops `plan`.
+`.nfo` file, and the values of an episode from the `.nfo` file of the
+episode. `plan` counts a `.nfo` file as a Kodi `.nfo` file when its text
+is XML with the root element that its rule gives: `movie` under a rule
+with `collection`, and `episodedetails` under a rule with `show`. To
+tell, `plan` reads the text copy of each `.nfo` file outside `_removed/`
+whose rule holds `collection` or `show` and sets neither `action` nor
+`readme`. A missing or unreadable copy stops `plan`. Each other `.nfo`
+file moves to `_removed/`.
 
-- A Kodi `.nfo` file follows its video: the video of its name in its old
-  folder, as for a subtitle (see Inputs). It takes the new stem of that
-  video and the extension `nfo`, such as `film.one.2001.en.nfo`.
+- A Kodi `.nfo` file of a film follows its video: the video of its name
+  in its old folder, as for a subtitle (see Inputs). It takes the new
+  stem of that video and the extension `nfo`, such as
+  `film.one.2001.en.nfo`.
+- A Kodi `.nfo` file of an episode follows the listed video of its stem
+  in its old folder, also when the stem holds an advert word. It takes
+  the new stem, the copy label and the case of that video:
+  `staging/Some.Show.S01E01.Pilot.nfo` becomes
+  `shows/some.show/some.show.s01e01.pilot.nfo`. When no listed video has
+  its stem, the file goes beside the kept video of its episode, as a late
+  thumb does: `late/Show.X.S01E01.WEB-GRP.nfo` becomes `x.s01e01.nfo`
+  beside the kept `shows/x/x.s01e01.mkv`. A file that finds no video
+  stops `plan`.
 - A Kodi `movie.nfo` file follows the one video of the film folder of its
   rule, placed or kept, such as `film.two.2002.nfo` in the example above.
 - A late Kodi `.nfo` file, in an old folder without a video, goes beside
@@ -824,10 +837,9 @@ stops `plan`.
   When `b.mkv` has a Kodi `.nfo` file of its own, the two files take one
   new path, and `check` refuses the plan. A rule with `action = 'remove'`
   for one of the two files ends the clash.
-- Each other `.nfo` file moves to `_removed/`: a file of plain text, such
-  as `info.nfo` in the example above, and each `.nfo` file of a rule
-  without `collection`. A rule that sets `action` or `readme` decides its
-  `.nfo` file as it decides each other file.
+- Each other `.nfo` file moves to `_removed/`, such as the file of plain
+  text `info.nfo` in the example above. A rule that sets `action` or
+  `readme` decides its `.nfo` file as it decides each other file.
 
 `plan` stops at these `.nfo` files:
 

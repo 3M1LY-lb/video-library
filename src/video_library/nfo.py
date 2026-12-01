@@ -1,4 +1,4 @@
-"""The `.nfo` files that Kodi reads beside a movie."""
+"""The `.nfo` files that Kodi reads."""
 
 from contextlib import suppress
 from functools import cached_property, partial
@@ -129,7 +129,7 @@ class NfoText:
             The text holds a DOCTYPE, which can declare an entity.
         """
         return NfoValues(
-            movie=self._outline.root == 'movie',
+            root=self._outline.root,
             set=self._set,
             sort_title=self._outline.text(_SORT_TITLE),
             fault=self._outline.fault,
@@ -172,9 +172,9 @@ class NfoText:
 class NfoValues(NamedTuple):
     """The values of one `.nfo` file that the plan keeps after the read."""
 
-    # Whether Kodi reads the file as the `.nfo` file of a movie: XML whose
-    # root element is `movie`. Text after the root element does not count.
-    movie: bool
+    # The name of the root element, or '' when the read meets no element.
+    # Text after the root element does not count.
+    root: str
     # The movie set, without the white space at its ends, or None when an
     # XML fault cuts its element.
     set: str | None

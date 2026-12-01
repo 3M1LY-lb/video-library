@@ -235,8 +235,8 @@ class Library:
         """One line for each film folder of a collection that the plan
         fills and that holds no Kodi `.nfo` file after the plan. Kodi then
         reads the folder name, with the order tag. Then one line for an XML
-        fault of a movie `.nfo` file, and one line for each value of the
-        file that differs from the catalog."""
+        fault of a Kodi `.nfo` file of a video, and one line for each value
+        of the file that differs from the catalog."""
         return [
             f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
             'with the order tag'
@@ -346,8 +346,8 @@ class Library:
     @cached_property
     def _movie_nfos(self) -> dict[str, NfoValues]:
         """The values of each listed `.nfo` file outside `_removed` whose
-        rule names a collection and sets neither `action` nor `readme`, and
-        that Kodi reads as the `.nfo` file of a movie.
+        rule sets neither `action` nor `readme`, and whose root element is
+        the root element of a Kodi `.nfo` file under that rule.
 
         Raises
         ------
@@ -362,9 +362,9 @@ class Library:
                 if listed.path.lower().endswith('.nfo')
                 and not in_removed(listed.path)
                 and (rule := self._catalog.rule(listed.path))
-                and rule.collection
                 and not (rule.action or rule.readme)
-                and (values := self._nfo_text(listed.path).values).movie
+                and (root := _kodi_root(rule))
+                and (values := self._nfo_text(listed.path).values).root == root
         }  # fmt: skip
 
     def _nfo_text(self, path: str) -> NfoText:
@@ -476,7 +476,7 @@ class Library:
 
     @cached_property
     def _nfo_targets(self) -> dict[str, str]:
-        """The new path of each movie `.nfo` file: the new stem of its
+        """The new path of each Kodi `.nfo` file: the new stem of its
         video and the extension `nfo`."""
         targets = {}
         for path, video in self._nfo_videos.items():
@@ -511,10 +511,7 @@ class Library:
             if placement.kind != 'thumb':
                 continue
             owner = placement.artwork_owner
-            if owner in self._listed_videos:
-                video = self._videos_by_stem.get(owner, '')
-            else:
-                video = self._kept_video(path)
+            video = self._episode_video(owner, path)
             if not video:
                 raise ValueError(f'thumb without a video: {path}')
             videos[path] = video
@@ -525,7 +522,9 @@ class Library:
         video whose path without extension is `owner`, or, when no listed
         video has that path, the kept video of the episode of the file at
         `path`, or ''."""
-        raise NotImplementedError
+        if owner in self._listed_videos:
+            return self._videos_by_stem.get(owner, '')
+        return self._kept_video(path)
 
     @cached_property
     def _videos_by_stem(self) -> dict[str, str]:
@@ -544,8 +543,8 @@ class Library:
 
     @cached_property
     def _nfo_folders(self) -> set[str]:
-        """The folders of the new paths of the movie `.nfo` files and of
-        the kept `.nfo` files."""
+        """The folders of the new paths of the Kodi `.nfo` files of the
+        videos and of the kept `.nfo` files."""
         return {
             path.rpartition('/')[0]
             for path in [*self._nfo_targets.values(), *self._kept_paths]
@@ -554,9 +553,9 @@ class Library:
 
     @cached_property
     def _nfo_notes(self) -> list[str]:
-        """One line for an XML fault of each movie `.nfo` file, and one line
-        for each value of the file that differs from the collection table
-        of its film, in old path order."""
+        """One line for an XML fault of each Kodi `.nfo` file of a video,
+        and one line for each value of the file that differs from the
+        collection table of its film, in old path order."""
         return [
             note
             for path in sorted(self._nfo_targets)
@@ -564,7 +563,7 @@ class Library:
         ]  # fmt: skip
 
     def _film_nfo(self, path: str) -> FilmNfo:
-        """Return the movie `.nfo` file at `path` with the rule of its video
+        """Return the Kodi `.nfo` file at `path` with the rule of its video
         and the collection table of that rule, or with an empty table when
         the catalog holds none. The file of a kept video takes its own rule
         when the rule of the video holds no collection."""
@@ -674,7 +673,7 @@ class Library:
 
     @cached_property
     def _nfo_videos(self) -> dict[str, str]:
-        """The video of each movie `.nfo` file."""
+        """The video of each Kodi `.nfo` file."""
         return {
             path: self._nfo_video(path)
             for path, placement in self._placements.items()
@@ -682,7 +681,10 @@ class Library:
         }  # fmt: skip
 
     def _nfo_video(self, path: str) -> str:
-        """Return the video of a movie `.nfo` file.
+        """Return the video of a Kodi `.nfo` file.
+
+        The file of an episode takes the video of its stem, as a thumb
+        does.
 
         A `movie.nfo` file takes the one placed or kept video in the film
         folder of its rule. A file with another name takes the video of its
@@ -699,6 +701,11 @@ class Library:
         """
         name = path.rpartition('/')[2]
         stem = path.rsplit('.', 1)[0]
+        if self._rules[path].show:
+            video = self._episode_video(stem, path)
+            if not video:
+                raise ValueError(f'.nfo file without a video: {path}')
+            return video
         if name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
             return self._video_of(path)
         folder = _movie_folder(self._rules[path])
@@ -1600,7 +1607,11 @@ def _kodi_root(rule: Rule) -> str:
     """Return the root element of a Kodi `.nfo` file under `rule`: `movie`
     under a rule with `collection`, `episodedetails` under a rule with
     `show`, or '' under another rule."""
-    raise NotImplementedError
+    if rule.collection:
+        return 'movie'
+    if rule.show:
+        return 'episodedetails'
+    return ''
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:
