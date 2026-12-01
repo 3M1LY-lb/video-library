@@ -246,7 +246,7 @@ class Placement:
     @property
     def episode_digits(self) -> int | None:
         """The digit count of each episode number of the show, or None."""
-        raise NotImplementedError
+        return self._rule.episode_digits if self._rule else None
 
     @property
     def _file_name(self) -> str:
@@ -453,12 +453,19 @@ class Show:
     @property
     def _width(self) -> int:
         """The digit count of every episode number of the show."""
+        if self._episode_digits:
+            return self._episode_digits
         return 3 if max(self._episodes_of, default=0) >= 100 else 2
 
     @cached_property
     def _episode_digits(self) -> int | None:
         """The digit count that the rules of the show give, or None."""
-        raise NotImplementedError
+        return next(iter(self._digit_counts), None)
+
+    @property
+    def _digit_counts(self) -> set[int | None]:
+        """The digit counts that the rules of the show give."""
+        return {placement.episode_digits for placement in self._placements}
 
     def path(self, placement: ShowFile, label: str) -> str:
         """Return the library path of an episode or an extra.

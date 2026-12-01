@@ -36,6 +36,8 @@ FILM_KEYS = {'collection': NAME, 'order': ORDER}
 FILM_NEEDS = ('collection', 'order', 'movie')
 LIBRARY_ROOTS = frozenset(('shows', 'movies'))
 ORDER_FORM = '3 digits, a dot and 1 digit, such as 090.0'
+# The digit counts that a show rule can give its episode numbers.
+EPISODE_DIGITS = range(2, 5)
 
 
 class Rule(NamedTuple):
@@ -115,6 +117,8 @@ class Catalog:
             dot and 1 digit.
             A rule holds a collection or an order without the other key or
             without a movie.
+            A rule holds an episode_digits that is not a whole number from
+            2 to 4, or an episode_digits without a show.
             A collection table holds a name that no rule holds as its
             collection, or a fault that `collection_tables` names.
         """
@@ -248,6 +252,17 @@ class Catalog:
         if film_keys and missing:
             raise ValueError(
                 f'{film_keys[0]} without {missing[0]} in the rule {match!r}'
+            )
+        digits = table.get('episode_digits')
+        fits = isinstance(digits, int) and digits in EPISODE_DIGITS
+        if digits is not None and not fits:
+            raise ValueError(
+                f'bad episode_digits in the rule {match!r}: {digits!r}; '
+                'a whole number from 2 to 4'
+            )
+        if digits is not None and not table.get('show'):
+            raise ValueError(
+                f'episode_digits without show in the rule {match!r}'
             )
         compiled = {
             key: re.compile(table[key])

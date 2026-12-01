@@ -291,6 +291,8 @@ class InfoFile:
     @property
     def _width(self) -> int:
         """The digit count of the episode numbers in range keys."""
+        if self._episode_digits:
+            return self._episode_digits
         numbers = [item.last_code[1] for item in self._items if item.code]
         return 3 if max(numbers, default=0) >= 100 else 2
 
