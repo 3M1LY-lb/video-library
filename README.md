@@ -235,8 +235,8 @@ changes no mode and no owner.
   `bad CRC32 result: 'ok\r'`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
-  `README.md`. `plan` also reads the copy of each `.nfo` file of a film in
-  a collection or of a show (see "Kodi .nfo files"). `plan` reads a text copy
+  `README.md`. `plan` also reads the copy of each `.nfo` file of a film or
+  of a show (see "Kodi .nfo files"). `plan` reads a text copy
   as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
   mark, and it replaces each part that does not decode with U+FFFD.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
@@ -782,14 +782,15 @@ labels `hd` and `sd` pass.
 ### Kodi .nfo files
 
 Kodi reads the title, the sort title and the movie set of a film from its
-`.nfo` file, and the values of an episode from the `.nfo` file of the
-episode. `plan` counts a `.nfo` file as a Kodi `.nfo` file when its text
-is XML with the root element that its rule gives: `movie` under a rule
-with `collection`, and `episodedetails` under a rule with `show`. To
-tell, `plan` reads the text copy of each `.nfo` file outside `_removed/`
-whose rule holds `collection` or `show` and sets neither `action` nor
-`readme`. A missing or unreadable copy stops `plan`. Each other `.nfo`
-file moves to `_removed/`.
+`.nfo` file, the values of an episode from the `.nfo` file of the
+episode, and the values of a show from `tvshow.nfo`. `plan` counts a
+`.nfo` file as a Kodi `.nfo` file when its text is XML with the root
+element that its rule gives: `movie` under a rule with `movie`; under a
+rule with `show`, `tvshow` for `tvshow.nfo` in any case and
+`episodedetails` for another name. To tell, `plan` reads the text copy
+of each `.nfo` file outside `_removed/` whose rule holds `movie` or
+`show` and sets neither `action` nor `readme`. A missing or unreadable
+copy stops `plan`. Each other `.nfo` file moves to `_removed/`.
 
 - A Kodi `.nfo` file of a film follows its video: the video of its name
   in its old folder, as for a subtitle (see Inputs). It takes the new
@@ -804,6 +805,15 @@ file moves to `_removed/`.
   thumb does: `late/Show.X.S01E01.WEB-GRP.nfo` becomes `x.s01e01.nfo`
   beside the kept `shows/x/x.s01e01.mkv`. A file that finds no video
   stops `plan`.
+- A Kodi `tvshow.nfo` file goes to the show folder of its rule, also from
+  a season folder: `staging/Season 1/TVShow.NFO` becomes
+  `shows/some.show/tvshow.nfo`. Two such files of one show, or one such
+  file and a kept `tvshow.nfo` file of the show, give one new path twice,
+  and `check` refuses the plan.
+- A rule with `movie` and without `collection` places a Kodi `.nfo` file
+  as a collection does, under `movies/`:
+  `staging/film/Film.One.2001.1080p.nfo` becomes
+  `movies/film.one.2001/film.one.2001.nfo`.
 - A Kodi `movie.nfo` file follows the one video of the film folder of its
   rule, placed or kept, such as `film.two.2002.nfo` in the example above.
 - A late Kodi `.nfo` file, in an old folder without a video, goes beside
@@ -874,8 +884,9 @@ sort title '<sort title>' in <new path>: the sort key is '<sort key>'
   no Kodi `.nfo` file after the plan. Kodi then reads the folder name,
   with its order tag, as the name of the film. A kept `.nfo` file of the
   folder counts, and `plan` does not read its text.
-- The second note names a Kodi `.nfo` file that the plan places, when its
-  XML form holds a fault. Text after the root element does not count. A
+- The second note names a Kodi `.nfo` file of a video that the plan
+  places, when its XML form holds a fault. Text after the root element
+  does not count. A
   value whose element is open at the fault gets no note, such as the set
   of `<movie><set>set one</sett></movie>`. The next notes of the file
   compare the other values that the plan reads before the fault.

@@ -100,15 +100,15 @@ class Placement:
     @property
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`,
-        `subtitle`, `nfo`, `thumb`, `artwork`, `readme`, `remove`, `delete`,
-        `keep`, or `unplanned`."""
+        `subtitle`, `nfo`, `tvshow`, `thumb`, `artwork`, `readme`, `remove`,
+        `delete`, `keep`, or `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
         if rule and rule.readme:
             return 'readme'
         if self._movie_nfo:
-            return 'nfo'
+            return 'tvshow' if self._show_nfo else 'nfo'
         if self._removed:
             return 'remove'
         if self.extension in SUBTITLES:
@@ -330,7 +330,10 @@ class Placement:
     def _show_nfo(self) -> bool:
         """Whether the file is `tvshow.nfo`, in any case, under a rule with
         `show`."""
-        raise NotImplementedError
+        return (
+            bool(self._rule and self._rule.show)
+            and self._file_name.lower() == SHOW_NFO
+        )
 
     @property
     def _removed(self) -> bool:

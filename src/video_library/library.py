@@ -24,6 +24,7 @@ from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from video_library.placement import (
     ARTWORK,
     LANGUAGE_NAME,
+    SHOW_NFO,
     TOOL_TAGS,
     VIDEOS,
     Placement,
@@ -466,8 +467,8 @@ class Library:
 
     @cached_property
     def _video_targets(self) -> dict[str, str]:
-        """The new path of each file that is not a subtitle, a movie `.nfo`
-        file or an episode thumb."""
+        """The new path of each file that is not a subtitle, a Kodi `.nfo`
+        file of a video or an episode thumb."""
         return {
             path: self._target(path, placement)
             for path, placement in self._placements.items()
@@ -1251,6 +1252,8 @@ class Library:
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
             return f'{_movie_folder(rule)}/{stem}.{placement.extension}'
+        if kind == 'tvshow':
+            return f'{_rule_folder(rule)}/{SHOW_NFO}'
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
             return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
@@ -1604,14 +1607,17 @@ def _movie_folder(rule: Rule) -> str:
 
 
 def _kodi_root(rule: Rule, path: str) -> str:
-    """Return the root element of a Kodi `.nfo` file under `rule`: `movie`
-    under a rule with `collection`, `episodedetails` under a rule with
-    `show`, or '' under another rule."""
-    if rule.collection:
+    """Return the root element of a Kodi `.nfo` file at `path` under
+    `rule`: `movie` under a rule with `movie`; under a rule with `show`,
+    `tvshow` for `tvshow.nfo` in any case and `episodedetails` for another
+    name; or '' under another rule."""
+    if rule.movie:
         return 'movie'
-    if rule.show:
-        return 'episodedetails'
-    return ''
+    if not rule.show:
+        return ''
+    if path.rpartition('/')[2].lower() == SHOW_NFO:
+        return 'tvshow'
+    return 'episodedetails'
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:
