@@ -1192,6 +1192,7 @@ class Library:
         A carried entry names the new file. In its old library folder it
         keeps its old key, so that a new file under the old name stops the
         plan. In another library folder its key is the new file name.
+        In a series folder it names the movie of the rule of its video.
 
         Raises
         ------
@@ -1207,13 +1208,14 @@ class Library:
             old, key = self._library_folder(path), path.rpartition('/')[2]
             new = self._library_folder(target)
             name = target.rpartition('/')[2]
+            movie = self._entry_movies.get(path, '')
             taken = self._kept_entries.get(new, {}) | entries.get(new, {})
             if new == old:
-                entries[old][key] = rekeyed(entries[old][key], name)
+                entries[old][key] = rekeyed(entries[old][key], name, movie)
             elif name in taken:
                 covered.append(name)
             else:
-                entry = rekeyed(entries[old].pop(key), name)
+                entry = rekeyed(entries[old].pop(key), name, movie)
                 entries.setdefault(new, {})[name] = entry
         if covered:
             names = ', '.join(covered)
@@ -1586,13 +1588,20 @@ class Library:
             copy=path in self._copy_cases,
             unkeyed=path in self._unkeyed,
             moved=path in self._moved,
+            movie=self._entry_movies.get(path, ''),
         )
 
     @cached_property
     def _entry_movies(self) -> dict[str, str]:
         """The movie of each video that the plan places in a series folder,
         by old path."""
-        raise NotImplementedError
+        return {
+            path: rule.movie
+            for path in self._videos
+                if (rule := self._rules[path])
+                and rule.series
+                and self._placements[path].kind == 'movie'
+        }  # fmt: skip
 
     @cached_property
     def _unkeyed(self) -> frozenset[str]:

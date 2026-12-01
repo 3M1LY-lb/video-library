@@ -721,6 +721,12 @@ changes no mode and no owner.
   `kept_entries`, as in each library folder, and writes the key again.
   A series folder whose films bring their entries from other folders
   also gets the key. A film folder and a show folder do not get the key.
+  Each entry of a video that `plan` places in a series folder names the
+  `movie` of the rule of that video, on the line under its key, as
+  `movie: film.one`. An entry that `plan` carries from the listed
+  `INFO.yaml` of a folder takes the `movie` of the rule of its video
+  when that rule has `series`,
+  and an entry whose video has no rule with `movie` stays as it is.
 - `check` reads the key from the preview, and the key does not lift the
   prefix test of `check` (see Commands).
 - The films of a series share one `.actors/` folder, and two films often

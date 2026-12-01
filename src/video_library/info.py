@@ -24,6 +24,8 @@ NUMBER = re.compile(r'\d+')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
+# The start of the movie line of an entry under `files`.
+_MOVIE_PREFIX = '    movie: '
 # The film key lines hold the values that the catalog accepts, plain or
 # quoted.
 COLLECTION_LINE = re.compile(
@@ -118,6 +120,8 @@ class InfoFile:
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
+            if key in self._movies:
+                lines.append(f'{_MOVIE_PREFIX}{scalar(self._movies[key])}')
             lines.extend(_attribute_lines(attributes))
         lines.extend(self._kept_entries.values())
         if self._crc32:
@@ -269,7 +273,11 @@ class InfoFile:
     @cached_property
     def _movies(self) -> dict[str, str]:
         """The movie of each new file that names one, by its name."""
-        raise NotImplementedError
+        return {
+            item.name: item.movie
+            for item in self._items
+                if item.movie
+        }  # fmt: skip
 
     @cached_property
     def _crc32(self) -> dict[str, str]:
@@ -425,7 +433,14 @@ def rekeyed(entry: str, key: str, movie: str = '') -> str:
     under the key line, in place of the movie line of the entry."""
     _, newline, attributes = entry.partition('\n')
     if movie:
-        raise NotImplementedError
+        kept = [
+            line
+            for line in attributes.splitlines()
+                if not line.startswith(_MOVIE_PREFIX)
+        ]  # fmt: skip
+        return '\n'.join(
+            [f'  {scalar(key)}:', f'{_MOVIE_PREFIX}{scalar(movie)}', *kept]
+        )
     return f'  {scalar(key)}:{newline}{attributes}'
 
 
