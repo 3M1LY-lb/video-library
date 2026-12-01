@@ -252,7 +252,12 @@ class Library:
     def actor_namesakes(self) -> frozenset[str]:
         """The old paths of the actor images that move to `_removed`: each
         image that shares its new path with a keeper of its listed size."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path, target in self._actor_targets.items()
+                if (keeper := self._actor_keepers[target]) != path
+                and self._sizes[path] == self._sizes[keeper]
+        )  # fmt: skip
 
     @property
     def _file_rows(self) -> list[Row]:
@@ -263,7 +268,7 @@ class Library:
         """
         return [
             Row(
-                ACTIONS.get(self._placements[path].kind, 'move'),
+                self._action(path),
                 path,
                 self._targets[path],
                 self._rulings_of.get(path, ''),
@@ -273,25 +278,35 @@ class Library:
 
     def _action(self, path: str) -> str:
         """Return the action of the row of one listed file."""
-        raise NotImplementedError
+        if path in self.actor_namesakes:
+            return 'remove'
+        return ACTIONS.get(self._placements[path].kind, 'move')
 
     @cached_property
     def _actor_targets(self) -> dict[str, str]:
         """The new path of each placed or kept file of an `.actors/`
         folder."""
-        raise NotImplementedError
+        return {
+            path: target
+            for path, target in self._video_targets.items()
+                if self._placements[path].kind in ('artwork', 'keep')
+                and '/.actors/' in f'/{target}'
+        }  # fmt: skip
 
     @cached_property
     def _actor_keepers(self) -> dict[str, str]:
         """The old path of the keeper of each new path of the actor
         images: the image with the first old path.
         """
-        raise NotImplementedError
+        keepers: dict[str, str] = {}
+        for path, target in sorted(self._actor_targets.items()):
+            keepers.setdefault(target, path)
+        return keepers
 
     @cached_property
     def _sizes(self) -> dict[str, int]:
         """The listed size of each file, by its path."""
-        raise NotImplementedError
+        return {listed.path: listed.size for listed in self._listing.files}
 
     def _row_order(self, path: str) -> tuple[bool, int, str]:
         """Return the sort key of a file row: replaced files first, each
@@ -495,6 +510,7 @@ class Library:
             | subtitles
             | self._nfo_targets
             | self._thumb_targets
+            | self._actor_namesake_targets
         )
 
     @cached_property
@@ -576,8 +592,14 @@ class Library:
     @cached_property
     def _actor_namesake_targets(self) -> dict[str, str]:
         """The new path of each actor namesake: its path under
-        `_removed`."""
-        raise NotImplementedError
+        `_removed`.
+
+        `_reserved` does not hold these paths, because that read makes a
+        cycle, so `check` refuses a numbered path that meets one.
+        """
+        return {
+            path: self._removed_path(path) for path in self.actor_namesakes
+        }
 
     @cached_property
     def _film_folders(self) -> set[str]:

@@ -315,6 +315,9 @@ changes no mode and no owner.
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
   file where it is. `plan` stops at another word, such as
   `unknown action: 'copy'`.
+  `plan` also gives a `remove` row to an actor image when a keeper of
+  equal listed size takes the new path of that image (see the key
+  `series`).
 - A rule with `other` places its files outside the Kodi libraries. The
   new path is the value of `other`, then the folders and the file name
   after the match, each in the form that `slug` in
@@ -400,6 +403,8 @@ changes no mode and no owner.
   in a season folder of the release. Kodi reads the actor images of a
   show only from `.actors/` of the show folder, and it compares the name
   with the name of the actor with case.
+  Two images of one new path merge as in a series folder (see the key
+  `series`).
 - The keys `collection` and `order` place a film in a collection: a folder
   at the root of the drive that holds films in an order. A rule that holds
   one of the two keys also holds the other one and `movie`. Such a movie
@@ -603,10 +608,23 @@ changes no mode and no owner.
   also gets the key. A film folder and a show folder do not get the key.
 - `check` reads the key from the preview, and the key does not lift the
   prefix test of `check` (see Commands).
-- The films of a series share one `.actors/` folder. When two films bring
-  an actor image of one name, `check` refuses the plan with
+- The films of a series share one `.actors/` folder, and two films often
+  bring an actor image of one name. `plan` groups the actor images of
+  each library folder by their new path: the images that the plan moves
+  to that path, and the image that the library holds there. Of a group of
+  two or more, the keeper is the image with the first old path in sorted
+  order.
+  Each other image of the group whose listed size equals the size of the
+  keeper gets a `remove` row to `_removed/`, the row that a rule with
+  `action = 'remove'` gives. The equal listed size is the evidence of
+  equal content, because the tool reads no content of a file. Each
+  removed image stays in `_removed/` until you empty that folder. An
+  image of another size has a `move` row, and `check` refuses the
+  plan with
   `new path used 2 times: movies/<series>/.actors/<Actor_Name>.jpg`. Give
-  the second image a rule with `action = 'remove'`.
+  one of the two images a rule with `action = 'remove'`. A film folder, a
+  show folder, and the season folders of a show release merge their
+  actor images in the same way.
 - By a read of the Kodi source, Kodi reads this layout when the source of
   `movies/` has "Movies are in separate folders that match the movie
   title" off and "Scan recursively" on.
