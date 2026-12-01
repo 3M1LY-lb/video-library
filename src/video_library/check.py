@@ -14,15 +14,13 @@ from video_library.library import (
     removed_files,
 )
 from video_library.listing import Listing, path_problem
-from video_library.names import NAME
+from video_library.names import MOVIE_FOLDER, NAME, YEAR_WORD
 from video_library.placement import SUBTITLES, TOOL_TAGS, VIDEOS
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
-YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
-MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 SERIES_TITLE = re.compile(rf'.+\.(?:{YEAR_WORD})(?![^.])')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 

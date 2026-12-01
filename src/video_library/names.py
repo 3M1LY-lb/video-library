@@ -8,6 +8,8 @@ DROPPED = re.compile(r'[^a-z0-9 -]')
 LOOSE_HYPHEN = re.compile(r'(?<![a-z0-9])-|-(?![a-z0-9])')
 NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
+YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
+MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 
 
 def slug(text: str) -> str:
