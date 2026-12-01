@@ -10,12 +10,11 @@ from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
 from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
-    LABEL_3D,
-    LABEL_3D_PART,
     REMOVED,
     Row,
     emptied_folders,
     in_removed,
+    is_3d_label,
     removed_files,
     resolves_inside,
     stands_beside_plain,
@@ -911,17 +910,13 @@ def _order_tag(folder: str, stems: list[str]) -> str:
 
 def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
     """Return whether the stem `second` is a labelled copy beside the
-    plain stem `first`: in `shows/`, a 3D label (`LABEL_3D` or
-    `LABEL_3D_PART`), because a title word of an episode name has the
-    form of a label.
+    plain stem `first`: in `shows/`, a 3D label (`is_3d_label`), because
+    a title word of an episode name has the form of a label.
     Elsewhere, `stands_beside_plain` passes the label, and Kodi reads one
     film from both stems: the same title and the same year."""
     label = second[len(first) :]
     if folder.startswith('shows/'):
-        return (
-            LABEL_3D.fullmatch(label) is not None
-            or LABEL_3D_PART.fullmatch(label) is not None
-        )
+        return is_3d_label(label)
     return stands_beside_plain(label) and (
         clean_title(first) == clean_title(second)
     )

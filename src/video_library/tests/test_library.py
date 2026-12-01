@@ -10,6 +10,7 @@ from video_library.library import (
     Library,
     Row,
     RulingEntry,
+    is_3d_label,
     stands_beside_plain,
 )
 
@@ -4936,4 +4937,32 @@ class StandsBesidePlainTests(TestCase):
         for label in ('.a', '.b', '.e', '.1', '.a.extended'):
             with t.subTest(label):
                 ret = stands_beside_plain(label)
+                t.assertIs(ret, False)
+
+
+class Is3dLabelTests(TestCase):
+    """Unit tests for video_library.library.is_3d_label."""
+
+    def test_passes_a_3d_label_in_the_old_order(t) -> None:
+        for label in ('.sbs.3d', '.hsbs.3d', '.ja.hsbs.3d'):
+            with t.subTest(label):
+                ret = is_3d_label(label)
+                t.assertIs(ret, True)
+
+    def test_passes_a_label_that_ends_in_the_3d_part(t) -> None:
+        for label in ('.3d.hsbs', '.ja.3d.hsbs'):
+            with t.subTest(label):
+                ret = is_3d_label(label)
+                t.assertIs(ret, True)
+
+    def test_refuses_a_label_that_does_not_end_in_a_3d_part(t) -> None:
+        for label in (
+            '',
+            '.extended',
+            '.ja',
+            '.3d.hsbs.extended',
+            '.3d.hsbs.tab',
+        ):
+            with t.subTest(repr(label)):
+                ret = is_3d_label(label)
                 t.assertIs(ret, False)
