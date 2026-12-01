@@ -6,6 +6,7 @@ from functools import cached_property
 from pathlib import Path
 
 from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
+from video_library.info import InfoText
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     LABEL_3D,
@@ -54,6 +55,7 @@ class PlanCheck:
             *self._name_problems,
             *self._sample_problems,
             *self._kodi_problems,
+            *self._series_key_problems,
             *self._width_problems,
             *self._order_problems,
             *self._prefix_problems,
@@ -257,11 +259,12 @@ class PlanCheck:
 
     @cached_property
     def _series_folders(self) -> set[str]:
-        """The folders of `movies/` whose name does not end in a dot and a
+        """The folders of `movies/` whose preview `INFO.yaml` holds the key
+        `series`, and the folders whose name does not end in a dot and a
         year word, and that hold a video stem other than `<folder>` and
         `<folder>.*`.
         Each other folder of `movies/` is a film folder."""
-        return {
+        return set(self._series_keys) | {
             folder
             for folder, stems in self._video_stems.items()
                 if MOVIE_FOLDER_PATH.fullmatch(folder)
@@ -275,14 +278,32 @@ class PlanCheck:
         """The value of the key `series` in each preview `INFO.yaml` that
         holds the key, by the folder of the file. A missing preview file
         holds no key."""
-        raise NotImplementedError
+        keys: dict[str, str] = {}
+        for path in self._movie_info_paths:
+            file = self._preview / path
+            if not file.is_file():
+                continue
+            try:
+                text = file.read_text(encoding='utf-8')
+            except UnicodeDecodeError as error:
+                raise ValueError(f'cannot read {path}: not UTF-8') from error
+            series = InfoText(text, path).series
+            if series:
+                keys[path.rpartition('/')[0]] = series
+        return keys
 
     @property
     def _movie_info_paths(self) -> list[str]:
         """The new paths of the create rows of an `INFO.yaml` in a folder
         of `movies/` that pass the path tests, so that each read stays in
         the preview folder."""
-        raise NotImplementedError
+        return [
+            row.new
+            for row in self._rows
+                if row.action == 'create'
+                and _MOVIE_INFO_PATH.fullmatch(row.new)
+                and not path_problem(row.new)
+        ]  # fmt: skip
 
     @property
     def _collection_movies(self) -> dict[str, str]:
@@ -297,7 +318,12 @@ class PlanCheck:
     def _series_key_problems(self) -> list[str]:
         """Series keys that do not name the folder of their `INFO.yaml`, or
         that end in a dot and a year word."""
-        raise NotImplementedError
+        return [
+            f'bad series {series!r} in {folder}/INFO.yaml'
+            for folder, series in self._series_keys.items()
+                if series != folder.rpartition('/')[2]
+                or MOVIE_FOLDER.fullmatch(series)
+        ]  # fmt: skip
 
     @property
     def _width_problems(self) -> list[str]:

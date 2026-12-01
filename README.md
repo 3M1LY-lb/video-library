@@ -99,6 +99,23 @@ word of four digits, such as `1234`, is a word of the title.
   year, and a title of the first words of the stem. `check` cannot find
   a label in such a stem, so it tests no more there.
 
+`check` reads the top key `series` of the `INFO.yaml` of a series folder
+(see Inputs) from the preview file of each `create` row of a
+`movies/<folder>/INFO.yaml` path, in the `preview` folder beside the plan
+table, as `apply` does. It reads such a file only when its path
+passes the path tests above. A folder whose preview file holds the key is
+a series folder, also when each video stem starts with the folder name,
+such as `movies/saga/saga.two.mkv` and
+`movies/saga/saga.three.2003.mkv`. A plan from before the key, or a plan
+table without its preview, holds no key: `check` then finds the series
+folders by their video stems alone, as above. `check` refuses a key that
+is not the name of its folder, or that ends in a dot and a year word,
+such as with `bad series 'other' in movies/saga/INFO.yaml`. The key does
+not change the prefix test: `saga` beside `saga.two` in `movies/saga/`
+gets `stem saga is a prefix of saga.two in movies/saga`. One way that
+passes gives the film that is named like its series its year in `movie`,
+such as `saga.2001`.
+
 The name of a series folder must not end in a year word, because `check`
 tests `movies/some.series.2001/` as a film folder. So
 `movies/some.series.2001/film.one.2001.mkv` gets
@@ -584,6 +601,8 @@ changes no mode and no owner.
   `kept_entries`, as in each library folder, and writes the key again.
   A series folder whose films bring their entries from other folders
   also gets the key. A film folder and a show folder do not get the key.
+- `check` reads the key from the preview, and the key does not lift the
+  prefix test of `check` (see Commands).
 - The films of a series share one `.actors/` folder. When two films bring
   an actor image of one name, `check` refuses the plan with
   `new path used 2 times: movies/<series>/.actors/<Actor_Name>.jpg`. Give

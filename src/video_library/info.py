@@ -474,7 +474,7 @@ class InfoText:
     @property
     def series(self) -> str:
         """The series of a series folder, or ''."""
-        raise NotImplementedError
+        return _unquoted(self._value('series'))
 
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""
