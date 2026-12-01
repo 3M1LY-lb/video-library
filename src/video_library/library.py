@@ -38,6 +38,10 @@ VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
 # A label whose last word is `3d`, with the dot that joins it to a stem.
 LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
+# A label that ends in its 3D part, the word `3d` and one layout word, with
+# the dot that joins it to a stem. Group 1 holds the lead of the label
+# before the 3D part, with its dot, and group 2 the 3D part.
+LABEL_3D_PART = re.compile(r'((?:\.[^.]+)*)\.(3d\.[^.]+)')
 # A label with the dot that joins it to a stem. Group 1 holds its first
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
@@ -1391,7 +1395,7 @@ class Library:
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
-            new = self._shows[rule.show].path(placement, label)
+            new = self._shows[rule.show].path(placement, label, '')
             if kind == 'extra':
                 return new
             _, read = episodes(new)
@@ -1928,12 +1932,24 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
     return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
 
 
+def _follows_code(stem: str, words: str) -> bool:
+    """Return whether `words` directly follow an episode code of `stem`.
+    Empty `words` follow each code."""
+    raise NotImplementedError
+
+
 def _holds_label(path: str, label: str) -> bool:
     """Return whether the file name of `path` holds `label` as the word
     directly after its episode code. The function reads the code only in
     the lower-case form that `Show.path` writes."""
     pattern = rf'(?<![^.])s\d+(?:e\d+)+\.{re.escape(label)}(?![^.])'
     return bool(re.search(pattern, PurePosixPath(path).stem))
+
+
+def _split_3d(label: str) -> tuple[str, str]:
+    """Return the lead of `label` and its 3D part (`LABEL_3D_PART`), or
+    `label` and an empty 3D part when no 3D part ends `label`."""
+    raise NotImplementedError
 
 
 def stands_beside_plain(label: str) -> bool:

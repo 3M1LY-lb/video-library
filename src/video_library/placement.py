@@ -588,13 +588,15 @@ class Show:
         """The digit counts that the rules of the show give."""
         return {placement.episode_digits for placement in self._placements}
 
-    def path(self, placement: ShowFile, label: str) -> str:
+    def path(self, placement: ShowFile, label: str, part_3d: str) -> str:
         """Return the library path of an episode or an extra.
 
         The label follows the episode code, and an extra does not take a label.
         An extra name that starts with the folder name and a dot does not
         take the folder name again.
         """
+        if part_3d:
+            raise NotImplementedError
         base = f'shows/{self._folder}'
         if placement.kind == 'extra':
             name = placement.extra_name.removeprefix(f'{self._folder}.')

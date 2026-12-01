@@ -1566,7 +1566,6 @@ class PlanCommandTests(TestCase):
         film = "movie = 'film.title.2001'\n\n"
         episode = 'shows/show.one/show.one.s01e01'
         stops = (
-            ("label = '3d.hsbs'", 'show.one.s01e01.3d.hsbs.first.words.mkv'),
             ("label = '9'", 'show.one.s01e01.9.first.words.mkv'),
             ("title = '3rd.time'", 'show.one.s01e01.3rd.time.mkv'),
         )
@@ -1604,6 +1603,23 @@ class PlanCommandTests(TestCase):
 
                 t.assertEqual(ret.returncode, 0, ret.stdout)
                 t.assertIn(f'\t{new}\t', (t.out / 'plan.tsv').read_text())
+
+    def test_plan_3d_episode_without_a_title(t) -> None:
+        seasons = 'regular_seasons = 1\n'
+        ruled = f"{seasons}label = '3d.hsbs'\n"
+        t.inputs['catalog'].write_text(CATALOG.replace(seasons, ruled))
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: 3D copy of an episode without a title: '
+            'Show.One.S01.1080p.WEB-DL.DDP5.1.x264-GRP[site]/'
+            'Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv\n',
+        )
+        t.assertFalse(t.out.exists())
 
     def test_plan_ruling_id(t) -> None:
         for ruling_id, expected in (

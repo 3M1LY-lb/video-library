@@ -809,7 +809,7 @@ class ShowTests(TestCase):
                     extra_name=name,
                     extension='mkv',
                 )
-                ret = t.show.path(placement, '')
+                ret = t.show.path(placement, '', '')
                 t.assertEqual(ret, expected)
 
         with t.subTest('writes each code of a file at the width of the show'):
@@ -826,7 +826,7 @@ class ShowTests(TestCase):
                 extension='mkv',
             )
 
-            ret = t.show.path(placement, '')
+            ret = t.show.path(placement, '', '')
 
             t.assertEqual(ret, 'shows/show.one/show.one.s01e005e006.mkv')
 
@@ -852,7 +852,31 @@ class ShowTests(TestCase):
                     extension='mkv',
                 )
 
-                ret = t.show.path(placement, 'ja')
+                ret = t.show.path(placement, 'ja', '')
+
+                t.assertEqual(ret, expected)
+
+        for case, label, expected in (
+            ('puts the 3D part after the title', '',
+             'shows/show.one/show.one.s01e05.pilot.3d.hsbs.mkv'),
+            ('puts the lead after the code and the 3D part last', 'ja',
+             'shows/show.one/show.one.s01e05.ja.pilot.3d.hsbs.mkv'),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.show._regular_seasons = 1
+                t.show._episodes_of = [5]
+                placement = Mock(
+                    spec=[*PLACEMENT_FACTS, 'extension'],
+                    kind='episode',
+                    season=1,
+                    episode=5,
+                    episode_count=1,
+                    title='pilot',
+                    extra_name='',
+                    extension='mkv',
+                )
+
+                ret = t.show.path(placement, label, '3d.hsbs')
 
                 t.assertEqual(ret, expected)
 

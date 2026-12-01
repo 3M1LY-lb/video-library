@@ -1092,7 +1092,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {case[0]: case[3] for case in cases})
             t.assertEqual(
                 show.path.call_args_list,
-                [call(episode, ''), call(labelled, 'ja')],
+                [call(episode, '', ''), call(labelled, 'ja', '')],
             )
 
         with t.subTest('raises ValueError for an episode without a number'):
@@ -1121,7 +1121,7 @@ class LibraryTests(TestCase):
             ret = t.library._targets
 
             t.assertEqual(ret, {'c/e.mkv': 'shows/x/x.s01e01.mkv'})
-            show.path.assert_called_once_with(copy, 'copy1')
+            show.path.assert_called_once_with(copy, 'copy1', '')
 
         with t.subTest('raises ValueError for the first copy without a label'):
             t.library.__dict__.pop('_targets', None)
@@ -1209,6 +1209,51 @@ class LibraryTests(TestCase):
                 "'^e': x.s01e01.3d.mkv",
             )
             episodes.assert_called_once_with('shows/x/x.s01e01.3d.mkv')
+
+        with t.subTest('passes the lead and the 3D part to the show'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.return_value = ('', [(1, 1, 0)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            titled = placement('episode', season=1, episode=1, title='pilot')
+            t.library._placements = {'e.mkv': titled}
+            t.library._rules = {'e.mkv': rule(show='x', label='ja.3d.hsbs')}
+            t.library._reused_labels = frozenset()
+
+            ret = t.library._targets
+
+            t.assertEqual(
+                ret, {'e.mkv': 'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv'}
+            )
+            show.path.assert_called_once_with(titled, 'ja', '3d.hsbs')
+
+        with t.subTest('raises ValueError for a 3D episode without a title'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.return_value = ('', [(1, 1, 0)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.ja.3d.hsbs.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            untitled = placement('episode', season=1, episode=1, title='')
+            t.library._placements = {'e.mkv': untitled}
+            t.library._rules = {'e.mkv': rule(show='x', label='ja.3d.hsbs')}
+            t.library._reused_labels = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                '3D copy of an episode without a title: e.mkv',
+            )
 
         with t.subTest('places an extra with a sub-episode name'):
             t.library.__dict__.pop('_targets', None)
@@ -4379,8 +4424,10 @@ class LibraryTests(TestCase):
                         ),
                         (
                             'b: keep all files. Give the rule of each file '
-                            'a label, which stands after the episode code, '
-                            'and rule this case in the catalog.'
+                            'a label, and rule this case in the catalog. '
+                            'The 3D part of a label ends the file name, '
+                            'and the other words of the label stand after '
+                            'the episode code.'
                         ),
                     ),
                     recommendation=(
@@ -4648,6 +4695,12 @@ class HoldsLabelTests(TestCase):
              'shows/x/x.s01e01.en.mkv', 'en', True),
             ('returns True for a label that is a stream tag',
              'shows/x/x.s01e01.web.pilot.mkv', 'web', True),
+            ('returns True for the 3D part at the end',
+             'shows/x/x.s01e01.pilot.3d.hsbs.mkv', '3d.hsbs', True),
+            ('returns True for the lead after the code and the 3D part last',
+             'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv', 'ja.3d.hsbs', True),
+            ('returns False for the 3D part without the lead',
+             'shows/x/x.s01e01.pilot.3d.hsbs.mkv', 'ja.3d.hsbs', False),
             ('returns False without the label',
              'shows/x/x.s01e01.pilot.mkv', 'en', False),
             ('returns False for the label after the title',
@@ -4660,6 +4713,54 @@ class HoldsLabelTests(TestCase):
             with t.subTest(name):
                 ret = library._holds_label(path, label)
                 t.assertIs(ret, expected)
+
+
+class Split3dTests(TestCase):
+    """Unit tests for video_library.library._split_3d."""
+
+    def test__split_3d(t) -> None:
+        for label, expected in (
+            ('3d.hsbs', ('', '3d.hsbs')),
+            ('ja.3d.hsbs', ('ja', '3d.hsbs')),
+            ('ja.en.3d.htab', ('ja.en', '3d.htab')),
+            ('hsbs.3d', ('hsbs.3d', '')),
+            ('3d', ('3d', '')),
+            ('3d.hsbs.extended', ('3d.hsbs.extended', '')),
+            ('', ('', '')),
+        ):
+            with t.subTest(repr(label)):
+                ret = library._split_3d(label)
+                t.assertEqual(ret, expected)
+
+
+class FollowsCodeTests(TestCase):
+    """Unit tests for video_library.library._follows_code."""
+
+    def test_empty_words_follow_each_code(t) -> None:
+        for stem in ('x.s01e01', 'x.s01e01.pilot', 'x.s01e01e02.two.parts'):
+            with t.subTest(stem):
+                ret = library._follows_code(stem, '')
+                t.assertIs(ret, True)
+
+    def test_a_lead_follows_the_code(t) -> None:
+        for stem, words in (
+            ('x.s01e01.ja', 'ja'),
+            ('x.s01e01.ja.pilot', 'ja'),
+            ('x.s01e01e02.ja.en.two.parts', 'ja.en'),
+        ):
+            with t.subTest(stem):
+                ret = library._follows_code(stem, words)
+                t.assertIs(ret, True)
+
+    def test_a_lead_elsewhere_does_not_follow_the_code(t) -> None:
+        for stem in (
+            'x.s01e01.pilot.ja',
+            'x.s01e01.japan.pilot',
+            'x.S01E01.ja.pilot',
+        ):
+            with t.subTest(stem):
+                ret = library._follows_code(stem, 'ja')
+                t.assertIs(ret, False)
 
 
 class MatchingVideoTests(TestCase):
