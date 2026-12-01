@@ -1470,7 +1470,10 @@ class Library:
         """Return the video of a subtitle or of a movie `.nfo` file.
 
         A file whose folder holds no video takes the kept video that fits
-        its rule.
+        its rule. A subtitle takes a video of the folder above when its
+        rule has `subtitle_folder` and a show or a film, and its path has
+        no `Subs` or `Subtitles` part. The rule of that video names the
+        same show and film.
 
         Raises
         ------
@@ -1483,6 +1486,16 @@ class Library:
             for index, part in enumerate(parts[:-1])
                 if part.lower() in SUBTITLE_FOLDERS
         ]  # fmt: skip
+        in_subs = bool(subtitle_indexes)
+        rule = self._rules[path]
+        by_episode = (
+            not in_subs
+            and bool(rule and rule.subtitle_folder)
+            and bool(rule.show or rule.movie)
+            and self._placements[path].kind == 'subtitle'
+        )
+        if by_episode:
+            subtitle_indexes.append(len(parts) - 2)
         stem = parts[-1].rsplit('.', 1)[0]
         key = ''
         if subtitle_indexes:
@@ -1496,8 +1509,16 @@ class Library:
             for video in self._videos
                 if video.rpartition('/')[0] == base
         ]  # fmt: skip
+        if by_episode:
+            videos = [
+                video
+                for video in videos
+                    if self._rules[video]
+                    and self._rules[video].show == rule.show
+                    and self._rules[video].movie == rule.movie
+            ]  # fmt: skip
         found = (
-            _matching_video(videos, stem, key, bool(subtitle_indexes), False)
+            _matching_video(videos, stem, key, in_subs, by_episode)
             if videos
             else self._kept_video(path)
         )
@@ -1676,7 +1697,11 @@ def _holds_label(path: str, label: str) -> bool:
 def _matching_video(
     videos: list[str], stem: str, key: str, in_subs: bool, by_episode: bool
 ) -> str:
-    """Return the video whose name matches a subtitle, or ''."""
+    """Return the video whose name matches a subtitle, or ''.
+
+    With `by_episode`, a subtitle stem that starts with no video stem takes
+    the video of the episode that it names.
+    """
     stems = {
         video.rsplit('/', 1)[-1].rsplit('.', 1)[0]: video for video in videos
     }
@@ -1691,7 +1716,9 @@ def _matching_video(
         for name in stems
             if _starts_with_stem(stem, name)
     ]  # fmt: skip
-    return stems[max(prefixes, key=len)] if prefixes else ''
+    if prefixes:
+        return stems[max(prefixes, key=len)]
+    return _same_episode(stems, ReleaseName(stem)) if by_episode else ''
 
 
 def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:

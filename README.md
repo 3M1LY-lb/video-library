@@ -504,6 +504,23 @@ changes no mode and no owner.
   `movies/film.2001/film.2001.mkv`. With `label = 'ja'` in the rule of
   `staging/`, the subtitle becomes `movies/film.2001/film.2001.ja.es.srt`
   beside the kept `movies/film.2001/film.2001.ja.mkv`.
+- A rule with `subtitle_folder = true` marks the folder of each subtitle
+  of the rule as a subtitle folder of the folder above. On a path with a
+  `Subs` or `Subtitles` folder, the key has no effect, and the subtitle
+  joins its video as in `Subs/`. Unlike `Subs/`, such a folder does not
+  give the only video to a subtitle of another name. Such a subtitle
+  joins a video of the folder above by its stem, as a name beside its
+  video does, or else by the season and the episode that its name
+  states. It joins only a video whose rule has the same `show` and the
+  same `movie`. A rule with `subtitle_folder` needs a `show` or a
+  `movie`: with neither, the key has no effect. With the rule
+  `match = '^Show\.X\.S01\.SUBPACK/'`, `show = 'x'` and
+  `subtitle_folder = true`, the subtitle
+  `Show.X.S01.SUBPACK/Show.X.S01E02.English.srt` joins the video
+  `Show.X.S01E02.1080p.WEB-DL.x264-GRP.mkv` of the folder above when the
+  rule of that video also has `show = 'x'`.
+  The key concerns subtitles only: another file of the rule, such as a
+  `.nfo` file, finds its video as it does without the key.
 - A subtitle takes the name
   `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
   `film.2001.es.latam.2.forced.srt`. The language code comes from the old
@@ -661,7 +678,10 @@ changes no mode and no owner.
   `Subtitles` folder, stops when its name joins none of them, such as
   `Other.srt` beside `Film.2001.mkv`. A name with other text after a
   hyphen or an underscore joins no video there, such as
-  `Film.2001_XYZ.srt` with the unknown word `XYZ`. When its folder holds
+  `Film.2001_XYZ.srt` with the unknown word `XYZ`. A subtitle of a rule
+  with `subtitle_folder` and a `show` or a `movie` stops when no video of
+  the folder above has a rule with the same `show` and `movie`, and no
+  kept video fits its rule. When its folder holds
   no video, no kept video fits its rule (see above). A rule with
   `action = 'remove'` for the subtitle ends each stop.
 
