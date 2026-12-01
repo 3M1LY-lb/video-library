@@ -575,9 +575,11 @@ changes no mode and no owner.
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
   rule of the subtitle sets `movie`, the video is the only kept video of
-  `movies/<movie>/`. When the rule also sets `label`, the video is the
-  only kept video of that folder with the stem `<movie>.<label>`. When the
-  rule sets `show`, the video is the only kept video of `shows/<show>/`
+  `movies/<movie>/`. When the old folder holds no listed video at all, a
+  video that the plan places in `movies/<movie>/` also counts. When the
+  rule also sets `label`, the video is the only kept or placed video of
+  that folder with the stem `<movie>.<label>`. When the rule sets `show`,
+  the video is the only kept video of `shows/<show>/`
   outside `extras/` with the season and the episode of the subtitle, also
   when the rule sets `label`. The season and the episode come from the name
   of the subtitle file or from its rule, and not from the name of a
@@ -892,7 +894,7 @@ changes no mode and no owner.
   with `subtitle_folder` and a `show` or a `movie` stops when no video of
   the folder above has a rule with the same `show` and `movie`, and no
   kept video fits its rule. When its folder holds
-  no video, no kept video fits its rule (see above). A rule with
+  no video, no video fits its rule (see above). A rule with
   `action = 'remove'` for the subtitle ends each stop.
 
 ## Rename a library folder
@@ -1158,9 +1160,10 @@ copy stops `plan`. Each other `.nfo` file moves to `_removed/`.
 - A Kodi `movie.nfo` file follows the one video of the film folder of its
   rule, placed or kept, such as `film.two.2002.nfo` in the example above.
 - A late Kodi `.nfo` file, in an old folder without a video, goes beside
-  the kept video of the film folder of its rule. A late subtitle of the
-  film does the same (see Inputs). With the keep rule `match = '^x/'` and
-  a rule with `movie = 'film.five.2005'`, `collection = 'x'` and
+  the one video that the plan places or keeps in the film folder of its
+  rule. A late subtitle of the film does the same (see Inputs). With the
+  keep rule `match = '^x/'` and a rule with `movie = 'film.five.2005'`,
+  `collection = 'x'` and
   `order = '050.0'`, `staging/late/film.five.2005.nfo` becomes
   `film.five.2005.nfo` beside the kept
   `x/050.0.film.five.2005/film.five.2005.mkv`.

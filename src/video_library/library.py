@@ -1628,10 +1628,12 @@ class Library:
         """Return the video of a subtitle or of a movie `.nfo` file.
 
         A file whose folder holds no video takes the kept video that fits
-        its rule. A subtitle takes a video of the folder above when its
-        rule has `subtitle_folder` and a show or a film, and its path has
-        no `Subs` or `Subtitles` part. The rule of that video names the
-        same show and film.
+        its rule. When no listed video lies in the folder, a video that the
+        plan places in the film folder of its rule also counts. A subtitle
+        takes a video of the folder above when its rule has
+        `subtitle_folder` and a show or a film, and its path has no `Subs`
+        or `Subtitles` part. The rule of that video names the same show and
+        film.
 
         Raises
         ------
@@ -1675,10 +1677,11 @@ class Library:
                     and self._rules[video].show == rule.show
                     and self._rules[video].movie == rule.movie
             ]  # fmt: skip
+        placed = base not in self._video_folders
         found = (
             _matching_video(videos, stem, key, in_subs, by_episode)
             if videos
-            else self._kept_video(path)
+            else self._kept_video(path, placed=placed)
         )
         if found:
             return found
@@ -1687,16 +1690,22 @@ class Library:
         raise ValueError(f'subtitle without a video: {path}')
 
     def _kept_video(self, path: str, placed: bool = False) -> str:
-        """Return the only kept video that fits the rule of a file, or ''."""
+        """Return the only kept video that fits the rule of a file, or ''.
+
+        With `placed`, a video that the plan places in the film folder of a
+        rule with `movie` also counts.
+        """
         rule = self._rules[path]
         candidates: list[str] = []
         if rule and rule.movie:
             stem = _labelled(rule.movie, rule.label)
+            videos = self._videos_by_folder.get(_movie_folder(rule), {})
             candidates = [
                 video
-                for video in self._kept_videos.get(_movie_folder(rule), [])
-                    if (not rule.label or PurePosixPath(video).stem == stem)
-                    and _film_copy(rule, video)
+                for video, target in videos.items()
+                    if (placed or self._placements[video].kind == 'keep')
+                    and (not rule.label or PurePosixPath(target).stem == stem)
+                    and _film_copy(rule, target)
             ]  # fmt: skip
         elif rule and rule.show:
             code = self._episode_code(path)
@@ -1714,12 +1723,19 @@ class Library:
     def _videos_by_folder(self) -> dict[str, dict[str, str]]:
         """The old and the new path of each placed or kept video, by the
         show or movie folder of the new path."""
-        raise NotImplementedError
+        videos: dict[str, dict[str, str]] = {}
+        for path, target in self._video_targets.items():
+            if self._placements[path].extension in VIDEOS:
+                folder = self._library_folder(target)
+                videos.setdefault(folder, {})[path] = target
+        return videos
 
     @cached_property
     def _video_folders(self) -> frozenset[str]:
         """The old folder of each listed video."""
-        raise NotImplementedError
+        return frozenset(
+            video.rpartition('/')[0] for video in self._listed_videos
+        )
 
     @cached_property
     def _kept_videos(self) -> dict[str, list[str]]:
