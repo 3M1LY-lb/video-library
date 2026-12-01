@@ -749,9 +749,9 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(ret.returncode, 1, ret.stderr)
                 t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
                 t.assertFalse(t.out.exists())
-                t.assertEqual(checked.returncode, 1)
-                t.assertIn(f'ValueError: {expected}\n', checked.stderr)
-                t.assertIsNone(RAW_CONTROL.search(checked.stderr))
+                t.assertEqual(checked.returncode, 1, checked.stderr)
+                t.assertEqual(checked.stdout, f'check stopped: {expected}\n')
+                t.assertEqual(checked.stderr, '')
 
     def test_plan_without_regular_seasons(t) -> None:
         t.inputs['catalog'].write_text(
@@ -861,6 +861,35 @@ class PlanCommandTests(TestCase):
                 'folder Empty Folder is removed before a row inside it\n'
                 'check failed: 4 problems\n',
             )
+
+    def test_check_stops(t) -> None:
+        run(*t.plan_arguments)
+        listing = str(t.inputs['listing'])
+
+        with t.subTest('stops at a plan folder'):
+            ret = run('check', '--listing', listing, '--plan', str(t.out))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'check stopped: plan table is a folder: '
+                f'use {t.out}/plan.tsv\n',
+            )
+            t.assertEqual(ret.stderr, '')
+
+        with t.subTest('stops at a plan table that is not UTF-8'):
+            plan = t.out / 'plan.tsv'
+            plan.write_bytes(b'keep\t\xff\n')
+
+            ret = run('check', '--listing', listing, '--plan', str(plan))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                "check stopped: 'utf-8' codec can't decode byte 0xff in "
+                'position 5: invalid start byte\n',
+            )
+            t.assertEqual(ret.stderr, '')
 
     def test_check_control_characters(t) -> None:
         run(*t.plan_arguments)
@@ -1143,6 +1172,22 @@ class ApplyCommandTests(TestCase):
         t.assertIn(f'bad row: mvoe {SHOW}/REKAKO.txt', ret.stdout)
         t.assertRegex(ret.stdout, r'check failed: \d+ problems\n$')
         t.assertFalse((t.root / 'shows').exists())
+
+    def test_apply_plan_folder(t) -> None:
+        ret = run(
+            'apply',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out),
+            '--root', str(t.root),
+            '--journal', t.common[-1],
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            f'run stopped: plan table is a folder: use {t.out}/plan.tsv\n',
+        )
+        t.assertEqual(ret.stderr, '')
 
     def test_preflight_control_characters(t) -> None:
         journal = Path(t.common[-1])

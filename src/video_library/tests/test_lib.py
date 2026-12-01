@@ -100,19 +100,36 @@ class CheckPlanTests(TestCase):
     def test_check_plan(
         t, plan_check: Mock, listing: Mock, table_lines: Mock
     ) -> None:
+        plan = Mock(spec=Path)
+        plan.is_dir.return_value = False
         plan_check.return_value.problems = sentinel.problems
         table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
-            sentinel.plan: sentinel.plan_lines,
+            plan: sentinel.plan_lines,
         }.get
 
-        ret = check_plan(sentinel.listing, sentinel.plan)
+        ret = check_plan(sentinel.listing, plan)
 
         t.assertIs(ret, sentinel.problems)
         listing.assert_called_once_with(sentinel.listing_lines)
         plan_check.assert_called_once_with(
             listing.return_value, sentinel.plan_lines
         )
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_plan_folder(t, table_lines: Mock) -> None:
+        plan = MagicMock(spec=Path)
+        plan.is_dir.return_value = True
+        plan.__truediv__.return_value = 'p/plan.tsv'
+
+        with t.assertRaises(IsADirectoryError) as caught:
+            check_plan(sentinel.listing, plan)
+
+        t.assertEqual(
+            str(caught.exception), 'plan table is a folder: use p/plan.tsv'
+        )
+        plan.__truediv__.assert_called_once_with('plan.tsv')
+        table_lines.assert_not_called()
 
 
 class DriveRunTests(TestCase):

@@ -154,6 +154,30 @@ class MainTests(TestCase):
             t.assertEqual(stdout.getvalue(), '<check passed: 2 rows>\n')
             table_lines.assert_called_once_with(Path('p.tsv'))
 
+        for stop, expected in (
+            (IsADirectoryError('plan table is a folder: use p/plan.tsv'),
+             '<check stopped: plan table is a folder: use p/plan.tsv>\n'),
+            (FileNotFoundError(2, 'none', 'l.tsv'),
+             "<check stopped: [Errno 2] none: 'l.tsv'>\n"),
+            (ValueError('listing path is absolute: /a.mkv'),
+             '<check stopped: listing path is absolute: /a.mkv>\n'),
+            (UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte'),
+             ("<check stopped: 'utf-8' codec can't decode byte 0xff in "
+              'position 0: invalid start byte>\n')),
+        ):  # fmt: skip
+            with t.subTest(
+                'check reports a stop without a traceback', stop=stop
+            ):
+                check_plan.reset_mock()
+                stdout.truncate(0)
+                stdout.seek(0)
+                check_plan.side_effect = stop
+
+                ret = main(arguments)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), expected)
+
         drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
                  '--journal', 'j.tsv']  # fmt: skip
         run = drive_run.return_value
@@ -221,6 +245,8 @@ class MainTests(TestCase):
                 stdout.truncate(0)
                 stdout.seek(0)
                 drive_run.reset_mock()
+                check_plan.side_effect = None
+                check_plan.return_value = []
                 for name, value in setup.items():
                     if name in ('apply', 'undo', 'delete'):
                         getattr(run, name).return_value = value
