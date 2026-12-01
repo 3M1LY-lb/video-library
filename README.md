@@ -578,9 +578,12 @@ changes no mode and no owner.
   these names. A file under a rule with `action = 'keep'` keeps its name.
   `plan` stops at another bare image name, such as `folder.jpg`, with
   `unplanned files: <old path>`.
-- A series folder holds one `INFO.yaml`, with one entry per video. A
-  later plan that adds a film keeps the entries of the listed
-  `INFO.yaml` through `kept_entries`, as in each library folder.
+- A series folder holds one `INFO.yaml`, with the top key
+  `series: <series>` and one entry per video. A later plan that adds a
+  film keeps the entries of the listed `INFO.yaml` through
+  `kept_entries`, as in each library folder, and writes the key again.
+  A series folder whose films bring their entries from other folders
+  also gets the key. A film folder and a show folder do not get the key.
 - The films of a series share one `.actors/` folder. When two films bring
   an actor image of one name, `check` refuses the plan with
   `new path used 2 times: movies/<series>/.actors/<Actor_Name>.jpg`. Give

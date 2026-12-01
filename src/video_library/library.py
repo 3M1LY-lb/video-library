@@ -939,6 +939,7 @@ class Library:
         shows: dict[str, str] = {}
         collections: dict[str, str] = {}
         orders: dict[str, str] = {}
+        series_names: dict[str, str] = {}
         digits: dict[str, int] = {}
         for path in self._videos:
             target = self._targets[path]
@@ -950,6 +951,7 @@ class Library:
                 shows[folder] = rule.show
                 collections[folder] = rule.collection
                 orders[folder] = rule.order
+                series_names[folder] = rule.series
             if rule and rule.episode_digits:
                 digits[folder] = rule.episode_digits
             # A folder keeps its INFO.yaml when all its videos carry entries.
@@ -989,6 +991,7 @@ class Library:
                 kept_files=self._kept_files.get(folder, []),
                 collection=collections.get(folder, ''),
                 order=orders.get(folder, ''),
+                series=series_names.get(folder, ''),
                 episode_digits=digits.get(folder),
             ).text
             for folder in sorted(items)

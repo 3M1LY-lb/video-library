@@ -34,6 +34,7 @@ LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
     'order': (ORDER_LINE, NEVER),
+    'series': (re.compile(rf"series: ('?){NAME.pattern}\1"), NEVER),
     'files': (
         re.compile('files:'),
         re.compile(rf'  {SCALAR}:|    \w+: {SCALAR}'),
@@ -69,7 +70,8 @@ class InfoItem(NamedTuple):
 
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder,
-    and the collection and the order tag of a film.
+    the collection and the order tag of a film, and the series of a
+    series folder.
 
     One entry covers each run of episodes with the same attributes, and no
     range key covers an episode of a kept file. The kept entries of an
@@ -110,6 +112,8 @@ class InfoFile:
         if self._collection:
             lines.append(f'collection: {scalar(self._collection)}')
             lines.append(f'order: {scalar(self._order)}')
+        if self._series:
+            lines.append(f'series: {scalar(self._series)}')
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
