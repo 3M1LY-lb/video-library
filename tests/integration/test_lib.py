@@ -508,6 +508,40 @@ label = 'hsbs.3d'
 match = '^staging/'
 movie = 'film.2001'
 """
+SERIES_PLAIN_AND_3D_FILM = (
+    'staging/Film.2003/Film.2003.3D.HSBS.en.srt',
+    'staging/Film.2003/Film.2003.3D.HSBS.mkv',
+    'staging/Film.2003/Film.2003.en.srt',
+    'staging/Film.2003/Film.2003.mkv',
+)
+SERIES_PLAIN_AND_3D_FILM_CATALOG = """
+[[rule]]
+match = '^staging/Film\\.2003/Film\\.2003\\.3D\\.HSBS\\.'
+movie = 'film.2003'
+series = 'arc'
+label = 'hsbs.3d'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2003'
+series = 'arc'
+"""
+SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR = (
+    'staging/Film.One/Film.One.3D.HSBS.mkv',
+    'staging/Film.One/Film.One.mkv',
+)
+SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR_CATALOG = """
+[[rule]]
+match = '^staging/Film\\.One/Film\\.One\\.3D\\.HSBS\\.'
+movie = 'film.one'
+series = 'arc'
+label = 'hsbs.3d'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.one'
+series = 'arc'
+"""
 LABELLED_EPISODE = (
     'copies/ja/Show.X.S01E01.Pilot.en.srt',
     'copies/ja/Show.X.S01E01.Pilot.mkv',
@@ -3017,6 +3051,32 @@ class WritePlanTests(TestCase):
                     'rmdir\tstaging\t\t',
                 ],
             ),
+            (
+                'a film of a series',
+                SERIES_PLAIN_AND_3D_FILM,
+                SERIES_PLAIN_AND_3D_FILM_CATALOG,
+                [
+                    (
+                        'move\tstaging/Film.2003/Film.2003.3D.HSBS.en.srt\t'
+                        'movies/arc/film.2003.hsbs.3d.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2003/Film.2003.3D.HSBS.mkv\t'
+                        'movies/arc/film.2003.hsbs.3d.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2003/Film.2003.en.srt\t'
+                        'movies/arc/film.2003.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2003/Film.2003.mkv\t'
+                        'movies/arc/film.2003.mkv\t'
+                    ),
+                    'create\t\tmovies/arc/INFO.yaml\t',
+                    'rmdir\tstaging/Film.2003\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
         ):
             with t.subTest(name):
                 out = t.out.with_name(f'plan of {name}')
@@ -3029,6 +3089,45 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(rows, expected)
                 t.assertEqual(problems, [])
+
+        with t.subTest('a film of a series without a year'):
+            out = t.out.with_name('plan of a film of a series without a year')
+            t.inputs['listing'].write_text(
+                listing_of(SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR)
+            )
+            t.inputs['catalog'].write_text(
+                SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR_CATALOG
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(t.inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tstaging/Film.One/Film.One.3D.HSBS.mkv\t'
+                        'movies/arc/film.one.hsbs.3d.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/Film.One/Film.One.mkv\t'
+                        'movies/arc/film.one.mkv\t'
+                    ),
+                    'create\t\tmovies/arc/INFO.yaml\t',
+                    'rmdir\tstaging/Film.One\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        'stem film.one is a prefix of film.one.hsbs.3d in '
+                        'movies/arc'
+                    ),
+                ],
+            )
 
     def test_label_of_several_words(t) -> None:
         with t.subTest('names a copy by each word of its label'):
