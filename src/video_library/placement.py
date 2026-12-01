@@ -311,6 +311,12 @@ class Placement:
         return LANGUAGE_NAME.fullmatch(self._stem)
 
     @property
+    def _name_role(self) -> str:
+        """The role word after a language name alone, in lower case, or an
+        empty text."""
+        raise NotImplementedError
+
+    @property
     def _track_prefix(self) -> re.Match[str] | None:
         """The match of the track number that leads the stem, or None."""
         return SUBTITLE_TRACK.match(self._stem)
@@ -623,3 +629,23 @@ def _episode_numbers(placement: ShowFile) -> range:
     """Return every episode number of an episode file."""
     first = placement.episode
     return range(first, first + placement.episode_count)
+
+
+def subtitle_tags(tail: str) -> dict[str, str]:
+    """Return the tags that follow a video stem in a subtitle name.
+
+    The first form of `SUBTITLE_TAG_FORMS` that matches all of the text
+    gives the tags.
+
+    Parameters
+    ----------
+    tail
+        The rest of the subtitle stem after the video stem.
+
+    Returns
+    -------
+    dict[str, str]
+        Each tag by name, in lower case, without the dot, hyphen or
+        underscore before it. The dict is empty when no form matches.
+    """
+    raise NotImplementedError

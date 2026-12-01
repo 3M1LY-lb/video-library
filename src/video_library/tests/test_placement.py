@@ -1,8 +1,14 @@
 import re
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from video_library.placement import Placement, Rule, Show, _episode_numbers
+from video_library.placement import (
+    Placement,
+    Rule,
+    Show,
+    _episode_numbers,
+    subtitle_tags,
+)
 
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
@@ -238,6 +244,7 @@ class PlacementTests(TestCase):
             ('Film/Subtitles/Eng SDH.srt', {}, 'en'),
             ('Film/FRENCH-sdh.srt', {}, 'fr'),
             ('Film/English_SDH.srt', {}, ''),
+            ('Film/English-FORCED.srt', {}, 'en'),
         ):
             with t.subTest(path):
                 t.placement._path = path
@@ -250,6 +257,7 @@ class PlacementTests(TestCase):
         for path, fields, expected in (
             ('Film/Film.2001.English.Forced.srt', {}, 'en'),
             ('Film/Film.2001.it.forced.srt', {'language': 'ja'}, 'it'),
+            ('Film/Film.2001_ENG.srt', {}, 'en'),
         ):
             with t.subTest(path, video_stem='Film.2001'):
                 t.placement._path = path
@@ -260,26 +268,29 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test_sdh(t) -> None:
+    def test__name_role(t) -> None:
         for path, expected in (
-            ('Film/English.srt', False),
-            ('Film/English-SDH.srt', True),
-            ('Film/Subtitles/Eng SDH.srt', True),
-            ('Film/FRENCH-sdh.srt', True),
-            ('Film/English_SDH.srt', False),
-            ('Film/Film.en.sdh.srt', False),
-            ('Film/English-\u017fdh.srt', False),
+            ('Film/English.srt', ''),
+            ('Film/English-SDH.srt', 'sdh'),
+            ('Film/Subtitles/Eng SDH.srt', 'sdh'),
+            ('Film/FRENCH-sdh.srt', 'sdh'),
+            ('Film/English-FORCED.srt', 'forced'),
+            ('Film/Subtitles/English Forced.srt', ''),
+            ('Film/English_SDH.srt', ''),
+            ('Film/Film.en.sdh.srt', ''),
+            ('Film/English-\u017fdh.srt', ''),
         ):
             with t.subTest(path):
                 t.placement._path = path
-                ret = t.placement.sdh
-                t.assertIs(ret, expected)
+                ret = t.placement._name_role
+                t.assertEqual(ret, expected)
 
     def test_role(t) -> None:
         for path, fields, expected in (
             ('Film/English.srt', {}, ''),
             ('Film/English-SDH.srt', {}, 'sdh'),
             ('Film/Subtitles/Eng SDH.srt', None, 'sdh'),
+            ('Film/English-FORCED.srt', {}, 'forced'),
             ('Film/Forced/English.srt', {'role': 'forced'}, 'forced'),
             ('Film/Plain/English-SDH.srt', {'role': ''}, ''),
         ):
@@ -505,43 +516,15 @@ class PlacementTests(TestCase):
             ret = t.placement._stem
             t.assertEqual(ret, 'Clip One')
 
-    def test__tags(t) -> None:
-        for path, expected in (
-            ('Film/Film.2001.en.srt', {'language': 'en'}),
-            ('Film/Film.2001.EN.SDH.srt', {'language': 'en', 'role': 'sdh'}),
-            ('Film/Film.2001.English.Forced.srt',
-             {'language': 'english', 'role': 'forced'}),
-            ('Film/Film.2001.eng.forced.srt',
-             {'language': 'eng', 'role': 'forced'}),
-            ('Film/Film.2001.es.latam.2.forced.srt',
-             {'language': 'es', 'region': 'latam', 'number': '2',
-              'role': 'forced'}),
-            ('Film/Film.2001.pt.brazil.srt',
-             {'code': 'pt', 'region': 'brazil'}),
-            ('Film/Film.2001.it.2.forced.srt',
-             {'code': 'it', 'number': '2', 'role': 'forced'}),
-            ('Film/Film.2001.Chi.Simplified.srt',
-             {'code': 'chi', 'region': 'simplified'}),
-            ('Film/Film.2001.port.brazil.srt', {}),
-            ('Film/Film.2001.2.srt', {'number': '2'}),
-            ('Film/Film.2001.srt', {}),
-            ('Film/Film.2001.it.srt', {}),
-            ('Film/Film.2001.it.2.srt', {}),
-            ('Film/Film.2001.forced.srt', {}),
-            ('Film/Film.2001.sdh.forced.srt', {}),
-            ('Film/Film.2001.en.sdh.2.srt', {}),
-            ('Film/Film.2001.Extended.en.forced.srt', {}),
-            ('Film/Film.2001.en.100.srt', {}),
-            ('Film/Film.2001.en.\u017fdh.srt', {}),
-            ('Film/Film.2001.1\u0662.srt', {}),
-        ):  # fmt: skip
-            with t.subTest(path, video_stem='Film.2001'):
-                t.placement._path = path
-                t.placement._video_stem = 'Film.2001'
+    @patch('video_library.placement.subtitle_tags', autospec=True)
+    def test__tags(t, subtitle_tags_mock: Mock) -> None:
+        t.placement._path = 'Film/Film.2001-SDH.srt'
+        t.placement._video_stem = 'Film.2001'
 
-                ret = t.placement._tags
+        ret = t.placement._tags
 
-                t.assertEqual(ret, expected)
+        t.assertIs(ret, subtitle_tags_mock.return_value)
+        subtitle_tags_mock.assert_called_once_with('-SDH')
 
     def test__stem_tail(t) -> None:
         with t.subTest('default parameters'):
@@ -909,3 +892,64 @@ class EpisodeNumbersTests(TestCase):
         ret = _episode_numbers(placement)
 
         t.assertEqual(ret, range(99, 101))
+
+
+class SubtitleTagsTests(TestCase):
+    """Unit tests for video_library.placement.subtitle_tags."""
+
+    def test_reads_the_tags_of_the_first_matching_form(t) -> None:
+        for tail, expected in (
+            ('.en', {'language': 'en'}),
+            ('.EN.SDH', {'language': 'en', 'role': 'sdh'}),
+            ('.English.Forced',
+             {'language': 'english', 'role': 'forced'}),
+            ('.eng.forced',
+             {'language': 'eng', 'role': 'forced'}),
+            ('.es.latam.2.forced',
+             {'language': 'es', 'region': 'latam', 'number': '2',
+              'role': 'forced'}),
+            ('.pt.brazil',
+             {'code': 'pt', 'region': 'brazil'}),
+            ('.it.2.forced',
+             {'code': 'it', 'number': '2', 'role': 'forced'}),
+            ('.Chi.Simplified',
+             {'code': 'chi', 'region': 'simplified'}),
+            ('.2', {'number': '2'}),
+            ('-SDH', {'role': 'sdh'}),
+            ('-Forced', {'role': 'forced'}),
+            ('.English-SDH',
+             {'language': 'english', 'role': 'sdh'}),
+            ('.en.latam-forced',
+             {'language': 'en', 'region': 'latam', 'role': 'forced'}),
+            ('.it-forced',
+             {'code': 'it', 'role': 'forced'}),
+            ('_ENG', {'language': 'eng'}),
+            ('_ENG-SDH',
+             {'language': 'eng', 'role': 'sdh'}),
+        ):  # fmt: skip
+            with t.subTest(tail):
+                ret = subtitle_tags(tail)
+                t.assertEqual(ret, expected)
+
+    def test_reads_no_tags_when_no_form_matches(t) -> None:
+        for tail in (
+            '.port.brazil',
+            '',
+            '.it',
+            '.it.2',
+            '.forced',
+            '.sdh.forced',
+            '.en.sdh.2',
+            '.Extended.en.forced',
+            '.en.100',
+            '.en.\u017fdh',
+            '.1\u0662',
+            '_SDH',
+            '-ENG',
+            '_XYZ',
+            '-Grp',
+            '.sdh-forced',
+        ):  # fmt: skip
+            with t.subTest(tail):
+                ret = subtitle_tags(tail)
+                t.assertEqual(ret, {})

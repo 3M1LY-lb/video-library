@@ -3825,6 +3825,10 @@ class MatchingVideoTests(TestCase):
             ('Show.S01E10.en', '', False, 'F/Show.S01E10.mkv'),
             ('Show.S01E10', '', False, 'F/Show.S01E10.mkv'),
             ('Show.S01E100.en', '', False, ''),
+            ('Show.S01E10-SDH', '', False, 'F/Show.S01E10.mkv'),
+            ('Show.S01E10_ENG', '', False, 'F/Show.S01E10.mkv'),
+            ('Show.S01E10-Grp', '', False, ''),
+            ('Show.S01E10_XYZ', '', False, ''),
             ('2_English', 'Other', True, 'F/Other.mkv'),
             ('2_English', 'Show.S01E10.x265-G', True, 'F/Show.S01E10.mkv'),
             ('2_English', 'Show.S02E05', True, ''),
@@ -3845,6 +3849,12 @@ class MatchingVideoTests(TestCase):
             )
             t.assertEqual(ret, 'F/Film.mkv')
 
+        with t.subTest('takes the only video for a language and a role'):
+            ret = library._matching_video(
+                ['F/Film.mkv'], 'English-FORCED', '', False
+            )
+            t.assertEqual(ret, 'F/Film.mkv')
+
         with t.subTest('finds none beside the only video for another stem'):
             ret = library._matching_video(['F/Film.mkv'], 'Other', '', False)
             t.assertEqual(ret, '')
@@ -3852,6 +3862,40 @@ class MatchingVideoTests(TestCase):
         with t.subTest('finds none of several videos for a language name'):
             ret = library._matching_video(videos, 'English', '', False)
             t.assertEqual(ret, '')
+
+
+class StartsWithStemTests(TestCase):
+    """Unit tests for video_library.library._starts_with_stem."""
+
+    def test_accepts_the_stem_alone(t) -> None:
+        ret = library._starts_with_stem('Film.2001', 'Film.2001')
+        t.assertIs(ret, True)
+
+    def test_accepts_a_dot_after_the_stem(t) -> None:
+        ret = library._starts_with_stem('Film.2001.en', 'Film.2001')
+        t.assertIs(ret, True)
+
+    @patch(f'{SRC}.subtitle_tags', autospec=True)
+    def test_accepts_tags_after_the_stem(t, subtitle_tags: Mock) -> None:
+        subtitle_tags.return_value = {'role': 'sdh'}
+
+        ret = library._starts_with_stem('Film.2001-SDH', 'Film.2001')
+
+        t.assertIs(ret, True)
+        subtitle_tags.assert_called_once_with('-SDH')
+
+    @patch(f'{SRC}.subtitle_tags', autospec=True)
+    def test_refuses_other_text_after_the_stem(t, subtitle_tags: Mock) -> None:
+        subtitle_tags.return_value = {}
+
+        ret = library._starts_with_stem('Film.2001_XYZ', 'Film.2001')
+
+        t.assertIs(ret, False)
+        subtitle_tags.assert_called_once_with('_XYZ')
+
+    def test_refuses_another_stem(t) -> None:
+        ret = library._starts_with_stem('Other', 'Film.2001')
+        t.assertIs(ret, False)
 
 
 class CleanTextTests(TestCase):

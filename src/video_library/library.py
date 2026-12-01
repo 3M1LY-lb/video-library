@@ -1705,6 +1705,11 @@ def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:
     return ''
 
 
+def _starts_with_stem(stem: str, name: str) -> bool:
+    """Whether `stem` is `name`, alone or then a dot or subtitle tags."""
+    raise NotImplementedError
+
+
 def _source_name(path: str) -> str:
     """Return the folder name of a release note, or its own name at root."""
     parts = path.split('/')

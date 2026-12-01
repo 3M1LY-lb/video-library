@@ -107,6 +107,34 @@ movie = 'one.2001'
 match = '^In\\.Subtitles\\.'
 movie = 'two.2002'
 """
+SPACED = 'Spaced.Role.2004'
+SPACED_FILES = (
+    f'{SPACED}/{SPACED}.mkv',
+    f'{SPACED}/Subs/English Forced.srt',
+)
+SPACED_CATALOG = """
+[[rule]]
+match = '^Spaced\\.Role\\.'
+movie = 'four.2004'
+"""
+JOINED = 'Joined.Tags.2003.1080p.WEB-DL.x264-GRP'
+JOINED_FILES = (
+    f'{JOINED}/{JOINED}.mkv',
+    f'{JOINED}/{JOINED}-SDH.srt',
+    f'{JOINED}/{JOINED}.Spanish-FORCED.srt',
+    f'{JOINED}/{JOINED}_FRE.srt',
+    f'{JOINED}/German-FORCED.srt',
+)
+JOINED_CATALOG = """
+[[rule]]
+match = '-SDH\\.srt$'
+movie = 'three.2003'
+language = 'en'
+
+[[rule]]
+match = '^Joined\\.Tags\\.'
+movie = 'three.2003'
+"""
 SOURCE_CATALOG = f"""{CATALOG}source = 'Rule Source'
 """
 TITLE_CATALOG = f"""{CATALOG}title = 'Rule Title'
@@ -1790,6 +1818,88 @@ class WritePlanTests(TestCase):
             t.assertIn(
                 f'move\t{episode}-thumb.jpg\tshows/x/x.s01e01-thumb.jpg\t',
                 rows,
+            )
+
+    def test_subtitle_name_forms(t) -> None:
+        plan = t.out / 'plan.tsv'
+
+        with t.subTest('a space leads only the sdh role'):
+            t.inputs['listing'].write_text(
+                ''.join(
+                    f'd\t0\t{name}\n'
+                    for name in ('', SPACED, f'{SPACED}/Subs')
+                )
+                + ''.join(f'f\t1\t{path}\n' for path in SPACED_FILES)
+            )
+            t.inputs['catalog'].write_text(SPACED_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_moves = [
+                row.rsplit('\t', 1)[0]
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+
+            t.assertEqual(
+                subtitle_moves,
+                [
+                    (
+                        f'move\t{SPACED}/Subs/English Forced.srt\t'
+                        'movies/four.2004/four.2004.und.srt'
+                    ),
+                ],
+            )
+
+        with t.subTest('a space before forced joins no video'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', SPACED))
+                + f'f\t1\t{SPACED}/{SPACED}.mkv\n'
+                + f'f\t1\t{SPACED}/English Forced.srt\n'
+            )
+            t.inputs['catalog'].write_text(SPACED_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'subtitle without a video: {SPACED}/English Forced.srt',
+            )
+
+        with t.subTest('a hyphen or an underscore joins tags to the stem'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))
+                + ''.join(f'f\t1\t{path}\n' for path in JOINED_FILES)
+            )
+            t.inputs['catalog'].write_text(JOINED_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_moves = [
+                row.rsplit('\t', 1)[0]
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+
+            t.assertEqual(
+                subtitle_moves,
+                [
+                    (
+                        f'move\t{JOINED}/German-FORCED.srt\t'
+                        'movies/three.2003/three.2003.de.forced.srt'
+                    ),
+                    (
+                        f'move\t{JOINED}/{JOINED}-SDH.srt\t'
+                        'movies/three.2003/three.2003.en.sdh.srt'
+                    ),
+                    (
+                        f'move\t{JOINED}/{JOINED}.Spanish-FORCED.srt\t'
+                        'movies/three.2003/three.2003.es.forced.srt'
+                    ),
+                    (
+                        f'move\t{JOINED}/{JOINED}_FRE.srt\t'
+                        'movies/three.2003/three.2003.fr.srt'
+                    ),
+                ],
             )
 
     def test_subtitle_for_a_kept_video(t) -> None:
