@@ -33,6 +33,19 @@ class PlacementTests(TestCase):
         )
 
     def test_kind(t) -> None:
+        for name in ('Poster.jpg', 'fanart.png'):
+            with t.subTest(
+                'takes a bare poster or fanart of a series film', name=name
+            ):
+                ret = Placement(
+                    f's/{name}',
+                    rule(movie='m', series='s'),
+                    movie_nfo=False,
+                    listed_videos=frozenset(),
+                ).kind
+
+                t.assertEqual(ret, 'artwork')
+
         for path, fields, expected in (
             ('Junk/a.mkv', {'action': 'delete'}, 'delete'),
             ('Junk/a.mkv', {'action': 'remove'}, 'remove'),

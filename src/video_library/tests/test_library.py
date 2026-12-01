@@ -1743,6 +1743,19 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 's/f.mkv')
 
+        with t.subTest('takes the film of its rule in a series folder'):
+            t.library._rules['s/movie.nfo'] = rule(movie='f', series='s')
+            t.library._placements['movies/s/f.ja.mkv'] = placement('keep')
+            t.library._video_targets = {
+                's/f.mkv': 'movies/s/f.mkv',
+                's/g.mkv': 'movies/s/g.mkv',
+                'movies/s/f.ja.mkv': 'movies/s/f.ja.mkv',
+            }
+
+            ret = t.library._nfo_video('s/movie.nfo')
+
+            t.assertEqual(ret, 's/f.mkv')
+
         with t.subTest('raises ValueError for two copies of the film'):
             t.library._video_targets = {
                 's/f.mkv': 'x/010.0.f/f.mkv',
@@ -3619,6 +3632,16 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, '')
 
+        with t.subTest('takes the kept film of its rule in a series folder'):
+            t.library._rules = {'a.srt': rule(movie='one', series='s')}
+            t.library._kept_videos = {
+                'movies/s': ['movies/s/one.mkv', 'movies/s/two.mkv']
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, 'movies/s/one.mkv')
+
         with t.subTest('takes the kept copy that the rule labels'):
             t.library._rules = {'a.srt': rule(movie='one', label='ja')}
             t.library._kept_videos = {
@@ -3955,6 +3978,10 @@ class MovieFolderTests(TestCase):
             ret = library._movie_folder(film)
             t.assertEqual(ret, 'saga/030.5.m.2001')
 
+        with t.subTest('returns the series folder for a film of a series'):
+            ret = library._movie_folder(rule(movie='m.2001', series='saga'))
+            t.assertEqual(ret, 'movies/saga')
+
 
 class OtherTargetTests(TestCase):
     """Unit tests for video_library.library._other_target."""
@@ -4016,6 +4043,16 @@ class OtherTargetTests(TestCase):
                     library._other_target(path, pack_rule, 'mp4')
 
                 t.assertEqual(str(caught.exception), expected)
+
+
+class ArtworkTargetTests(TestCase):
+    """Unit tests for video_library.library._artwork_target."""
+
+    def test__artwork_target(t) -> None:
+        with t.subTest('takes a bare name as the kind in a series folder'):
+            film = rule(movie='m', series='saga')
+            ret = library._artwork_target('s/poster.jpg', film, 'jpg')
+            t.assertEqual(ret, 'movies/saga/m-poster.jpg')
 
 
 class HoldsLabelTests(TestCase):
