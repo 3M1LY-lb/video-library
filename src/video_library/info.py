@@ -500,6 +500,12 @@ class InfoText:
         """The series of a series folder, or ''."""
         return _unquoted(self._value('series'))
 
+    @property
+    def movies(self) -> dict[str, str]:
+        """The movie of each entry under `files` that names one, by the
+        key as text."""
+        raise NotImplementedError
+
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""
         return self._sections.get(key, [])[1:]

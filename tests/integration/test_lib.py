@@ -1214,6 +1214,13 @@ LISTED_SERIES_INFO = (
     '    source: WEB-DL\n'
     '    group: GRP\n'
 )
+ENTRY_MOVIE_CATALOG = """
+[[rule]]
+match = '^staging/one/'
+movie = 'film.one'
+series = 'saga'
+label = '{label}'
+"""
 PREFIXED_SERIES_CATALOG = """
 [[rule]]
 match = '^staging/two/'
@@ -5262,6 +5269,30 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 problems, ['stem saga is a prefix of saga.two in movies/saga']
+            )
+
+    def test_movie_of_a_series_entry(t) -> None:
+        with t.subTest('refuses a movie key that is not a movie name'):
+            folder = t.root.parent / 'bad-entry-movie'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(
+                listing_of(['staging/one/Film.One.mkv'])
+            )
+            inputs['catalog'].write_text(ENTRY_MOVIE_CATALOG.format(label=''))
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = out / 'preview/movies/saga/INFO.yaml'
+            text = info.read_text().replace('e: film.one', 'e: Film One')
+            info.write_text(text)
+
+            with t.assertRaises(ValueError) as caught:
+                check_plan(inputs['listing'], out / 'plan.tsv').problems
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read line 4 of movies/saga/INFO.yaml: '
+                "'    movie: Film One'",
             )
 
     def test_kept_entries_of_a_moved_video(t) -> None:

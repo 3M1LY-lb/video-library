@@ -787,6 +787,25 @@ class InfoTextTests(TestCase):
 
             t.assertEqual(ret, '')
 
+    def test_movies(t) -> None:
+        with t.subTest('reads the movie of an entry'):
+            t.info_text._text = (
+                'series: saga\nfiles:\n'
+                "  film.one.mkv:\n    movie: 'film.one'\n    group: GRP\n"
+            )
+
+            ret = t.info_text.movies
+
+            t.assertEqual(ret, {'film.one.mkv': 'film.one'})
+
+        with t.subTest('leaves out an entry without a movie line'):
+            t.info_text.__dict__.pop('_sections', None)
+            t.info_text._text = 'series: saga\nfiles:\n  extras:\n'
+
+            ret = t.info_text.movies
+
+            t.assertEqual(ret, {})
+
     def test_series(t) -> None:
         with t.subTest('reads the series of a series folder'):
             t.info_text._text = "series: '123'\nfiles:\n"
@@ -878,6 +897,9 @@ class ReadableTests(TestCase):
             (['files:', '    group: G'], False),
             (['files:', '  a.mkv:', '    group: G'], True),
             (['files:', '  a.mkv:', "    group: 'G\x1b'"], False),
+            (['files:', '  a.mkv:', '    movie: film.one.2001'], True),
+            (['files:', '  a.mkv:', "    movie: '123'"], True),
+            (['files:', '  a.mkv:', '    movie: Film One'], False),
             (['files:', "  'a\x9b.mkv':"], False),
             (['crc32:', "  a.mkv: '0000000A'"], True),
             (['crc32:', '  a.mkv:'], False),
