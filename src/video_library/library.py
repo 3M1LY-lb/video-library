@@ -29,6 +29,7 @@ from video_library.placement import (
     VIDEOS,
     Placement,
     Show,
+    subtitle_tags,
 )
 from video_library.release_name import ReleaseName
 from video_library.streams import StreamTable
@@ -646,7 +647,7 @@ class Library:
         """The subtitles of each video, language, region, role and extension.
 
         A tagless subtitle takes no language, region or role, even when its
-        old name carries a tag or the SDH mark. A subtitle that follows its
+        old name carries a tag or a role word. A subtitle that follows its
         video is not in a group.
         """
         groups: dict[_SubtitleKey, list[str]] = {}
@@ -1688,7 +1689,7 @@ def _matching_video(
     prefixes = [
         name
         for name in stems
-            if stem == name or stem.startswith(f'{name}.')
+            if _starts_with_stem(stem, name)
     ]  # fmt: skip
     return stems[max(prefixes, key=len)] if prefixes else ''
 
@@ -1707,7 +1708,10 @@ def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:
 
 def _starts_with_stem(stem: str, name: str) -> bool:
     """Whether `stem` is `name`, alone or then a dot or subtitle tags."""
-    raise NotImplementedError
+    if not stem.startswith(name):
+        return False
+    tail = stem.removeprefix(name)
+    return tail == '' or tail.startswith('.') or bool(subtitle_tags(tail))
 
 
 def _source_name(path: str) -> str:

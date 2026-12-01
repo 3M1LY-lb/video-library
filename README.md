@@ -515,17 +515,25 @@ changes no mode and no owner.
   can set `region` to
   `spain`, `latam`, `portugal`, `brazil`, `simplified` or `traditional`,
   and `role` to `forced` or `sdh`. An old name that holds only a language
-  name and the SDH mark, such as `English SDH.srt`, gives the role `sdh`.
+  name, then a hyphen and a role word, gives that role, such as `forced`
+  for `English-FORCED.srt`. A space before `SDH` also gives the role
+  `sdh`, such as in `English SDH.srt`.
   A rule with `tagless = true` takes no language, no region and no role,
   even when the old name carries them, and it gives the name
   `<video stem>[.<n>].<ext>`.
 - An old subtitle name that starts with the old stem of its video, in the
   same case, can hold tags of the convention after that stem. The tags
-  take one of three forms. The first form is a language code or name that
+  take one of four forms. The first form is a language code or name that
   the tool knows, such as `en`, `eng` or `English`, then an optional
   region, number and role. The second form is a code of 2 or 3 letters
   that is not a role word, then the same tags with a region or a role
-  among them. The third form is a number alone. A number tag is 2 to 99.
+  among them. The third form is a number alone. The fourth form is a role
+  alone after a hyphen, such as `<video stem>-SDH.srt`. A dot leads each
+  tag. An underscore can also lead a language code or name, such as
+  `<video stem>_ENG.srt`, and a hyphen can also lead a role, such as
+  `<video stem>.English-SDH.srt`. A name with another text after a hyphen
+  or an underscore, such as `<video stem>_XYZ.srt`, does not join the
+  video. A number tag is 2 to 99.
   The new name keeps the language, the region and the role of the tags.
   The number tag sets the place of the subtitle among the new subtitles
   of its group, and a follower keeps its number tag. The tool reads the
@@ -534,7 +542,7 @@ changes no mode and no owner.
   look like tags.
 - A language tag replaces the last word of the old name and the rule
   language. A rule region replaces the region tag. A rule role, also
-  `''`, replaces the role tag and the SDH mark.
+  `''`, replaces the role tag and the role word of a language name.
 - A subtitle of a library folder follows its video when three conditions
   hold. Its video is a listed video of the same folder. Its old name is
   the old stem of that video, in the same case, then tags that the tool
@@ -645,6 +653,17 @@ changes no mode and no owner.
   `kept entries cover new files: film.2001.mp4`. When two renamed videos
   of one library folder have one old file name, in two subfolders, no
   entry and no value moves.
+
+`plan` stops at these subtitles:
+
+- `subtitle without a video: <old path>`: a subtitle for which `plan`
+  finds no video. A subtitle beside videos, outside a `Subs` or
+  `Subtitles` folder, stops when its name joins none of them, such as
+  `Other.srt` beside `Film.2001.mkv`. A name with other text after a
+  hyphen or an underscore joins no video there, such as
+  `Film.2001_XYZ.srt` with the unknown word `XYZ`. When its folder holds
+  no video, no kept video fits its rule (see above). A rule with
+  `action = 'remove'` for the subtitle ends each stop.
 
 ## Two copies of a film
 

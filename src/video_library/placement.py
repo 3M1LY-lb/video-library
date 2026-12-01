@@ -31,6 +31,8 @@ SHOW_ARTWORK = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
+# A role tag of an old subtitle name, after a dot or a hyphen.
+OLD_ROLE_TAG = rf'(?:[.-](?:{"|".join(ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
 SUBTITLE_LANGUAGE = re.compile(
@@ -43,30 +45,35 @@ LANGUAGES = {
     'fr': 'fr', 'fre': 'fr', 'french': 'fr',
     'de': 'de', 'ger': 'de', 'german': 'de',
 }  # fmt: skip
+# A language name alone, then a role after a hyphen, or sdh after a space.
 LANGUAGE_NAME = re.compile(
-    rf'({"|".join(LANGUAGES)})([- ]sdh)?', re.IGNORECASE | re.ASCII
+    rf'({"|".join(LANGUAGES)})(?:(?:-| (?=sdh))({"|".join(ROLES)}))?',
+    re.IGNORECASE | re.ASCII,
 )
-LANGUAGE_TAG = rf'(?:\.(?:{"|".join(LANGUAGES)}))'
+LANGUAGE_TAG = rf'(?:[._](?:{"|".join(LANGUAGES)}))'
 TRAILING_TAGS = (
     rf'(?P<region>{REGION_TAG})?(?P<number>{NUMBER_TAG})?'
-    rf'(?P<role>{ROLE_TAG})?'
+    rf'(?P<role>{OLD_ROLE_TAG})?'
 )
 # The forms of the tags that follow the video stem in a subtitle name, in
 # the order that they apply. The first form is a language word, then an
 # optional region, number and role. The second form is a short code that
 # is not a role, then the same tags with a region or a role among them.
-# The third form is a number alone.
+# The third form is a number alone, and the fourth form is a role alone
+# after a hyphen. An underscore can also lead a language word, and a
+# hyphen can also lead a role.
 SUBTITLE_TAG_FORMS = (
     re.compile(
         rf'(?P<language>{LANGUAGE_TAG}){TRAILING_TAGS}',
         re.IGNORECASE | re.ASCII,
     ),
     re.compile(
-        rf'(?!{ROLE_TAG}(?:\.|$))(?P<code>\.[a-z]{{2,3}})'
-        rf'(?={REGION_TAG}|{NUMBER_TAG}?{ROLE_TAG}){TRAILING_TAGS}',
+        rf'(?!{ROLE_TAG}(?:[.-]|$))(?P<code>\.[a-z]{{2,3}})'
+        rf'(?={REGION_TAG}|{NUMBER_TAG}?{OLD_ROLE_TAG}){TRAILING_TAGS}',
         re.IGNORECASE | re.ASCII,
     ),
     re.compile(rf'(?P<number>{NUMBER_TAG})'),
+    re.compile(rf'(?P<role>-(?:{"|".join(ROLES)}))', re.IGNORECASE | re.ASCII),
 )
 # The tags of a subtitle name that the tool writes: a language that is not
 # a role, then an optional region, number and role; or a number alone, or
@@ -190,22 +197,17 @@ class Placement:
         return self._rule.language if self._rule else ''
 
     @property
-    def sdh(self) -> bool:
-        """Whether the stem is a language name alone with the SDH mark."""
-        return bool(self._language_name and self._language_name.group(2))
-
-    @property
     def role(self) -> str:
         """The role of a subtitle: `forced`, `sdh`, or an empty text.
 
-        A rule role, also an empty one, replaces the role tag and the SDH
-        mark of the old name.
+        A rule role, also an empty one, replaces the role tag and the role
+        word of the old name.
         """
         if self._rule and self._rule.role is not None:
             return self._rule.role
         if 'role' in self._tags:
             return self._tags['role']
-        return 'sdh' if self.sdh else ''
+        return self._name_role
 
     @property
     def region(self) -> str:
@@ -284,19 +286,8 @@ class Placement:
 
     @property
     def _tags(self) -> dict[str, str]:
-        """The tags in the stem tail, by name, in lower case without dots.
-
-        The first form that matches all of the stem tail gives the tags.
-        """
-        for form in SUBTITLE_TAG_FORMS:
-            found = form.fullmatch(self._stem_tail)
-            if found:
-                return {
-                    name: value.removeprefix('.').lower()
-                    for name, value in found.groupdict().items()
-                        if value is not None
-                }  # fmt: skip
-        return {}
+        """The tags in the stem tail, by name."""
+        return subtitle_tags(self._stem_tail)
 
     @property
     def _stem_tail(self) -> str:
@@ -314,7 +305,9 @@ class Placement:
     def _name_role(self) -> str:
         """The role word after a language name alone, in lower case, or an
         empty text."""
-        raise NotImplementedError
+        if not self._language_name:
+            return ''
+        return (self._language_name.group(2) or '').lower()
 
     @property
     def _track_prefix(self) -> re.Match[str] | None:
@@ -648,4 +641,12 @@ def subtitle_tags(tail: str) -> dict[str, str]:
         Each tag by name, in lower case, without the dot, hyphen or
         underscore before it. The dict is empty when no form matches.
     """
-    raise NotImplementedError
+    for form in SUBTITLE_TAG_FORMS:
+        found = form.fullmatch(tail)
+        if found:
+            return {
+                name: value[1:].lower()
+                for name, value in found.groupdict().items()
+                    if value is not None
+            }  # fmt: skip
+    return {}
