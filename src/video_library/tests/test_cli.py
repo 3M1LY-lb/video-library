@@ -4,7 +4,7 @@ from io import StringIO
 from pathlib import Path
 from re import error as PatternError
 from unittest import TestCase
-from unittest.mock import Mock, patch, sentinel
+from unittest.mock import Mock, PropertyMock, patch, sentinel
 
 from video_library import cli
 from video_library.apply import RunStopped
@@ -342,6 +342,46 @@ class MainTests(TestCase):
             )
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             drive_run.assert_not_called()
+
+        for command in ('apply', 'delete'):
+            with t.subTest(
+                'a ValueError of the plan check stops the command',
+                command=command,
+            ):
+                stdout.truncate(0)
+                stdout.seek(0)
+                drive_run.reset_mock()
+                check_plan.side_effect = ValueError('a check stop')
+
+                ret = main([command, *drive])
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(
+                    stdout.getvalue(), '<check stopped: a check stop>\n'
+                )
+                drive_run.assert_not_called()
+
+        for command in ('apply', 'delete'):
+            with t.subTest(
+                'a ValueError of a check property stops the command',
+                command=command,
+            ):
+                stdout.truncate(0)
+                stdout.seek(0)
+                drive_run.reset_mock()
+                check_plan.side_effect = None
+                check_plan.return_value = plan_check([], [])
+                type(check_plan.return_value).problems = PropertyMock(
+                    side_effect=ValueError('a check stop')
+                )
+
+                ret = main([command, *drive])
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(
+                    stdout.getvalue(), '<check stopped: a check stop>\n'
+                )
+                drive_run.assert_not_called()
 
         with t.subTest('a file that cannot be read stops the command'):
             stdout.truncate(0)

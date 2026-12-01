@@ -2286,6 +2286,22 @@ class ApplyCommandTests(TestCase):
         )
         t.assertFalse((t.root / 'shows').exists())
 
+    def test_apply_and_delete_stop_at_a_check_stop(t) -> None:
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        preview.write_bytes(b'\xff\n')
+
+        for command in ('apply', 'delete'):
+            with t.subTest(command):
+                ret = run(command, *t.common)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    'check stopped: cannot read shows/show.one/INFO.yaml: '
+                    'not UTF-8\n',
+                )
+
     def test_apply_prints_a_note_before_the_run(t) -> None:
         (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
 
