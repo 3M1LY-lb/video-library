@@ -727,6 +727,10 @@ changes no mode and no owner.
   `INFO.yaml` of a folder takes the `movie` of the rule of its video
   when that rule has `series`,
   and an entry whose video has no rule with `movie` stays as it is.
+  The reader of `INFO.yaml` in `plan` and `check` takes the key `movie`
+  only in the form of the key `movie` of a rule, plain or quoted, and
+  stops at another value, such as with
+  `cannot read line 4 of movies/saga/INFO.yaml: '    movie: Film One'`.
 - `check` reads the key from the preview, and the key does not lift the
   prefix test of `check` (see Commands).
 - The films of a series share one `.actors/` folder, and two films often

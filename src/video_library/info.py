@@ -32,6 +32,9 @@ COLLECTION_LINE = re.compile(
     rf"collection: ('?)(?!(?:{'|'.join(LIBRARY_ROOTS)})\1$){NAME.pattern}\1"
 )
 ORDER_LINE = re.compile(rf"order: ('?){ORDER.pattern}\1")
+# An entry of a series folder names its movie in the form of the key
+# `movie` of a rule, plain or quoted.
+_MOVIE_LINE = rf"{_MOVIE_PREFIX}('?){NAME.pattern}\1"
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
@@ -39,7 +42,7 @@ LINE_FORMS = {
     'series': (re.compile(rf"series: ('?){NAME.pattern}\1"), NEVER),
     'files': (
         re.compile('files:'),
-        re.compile(rf'  {SCALAR}:|    \w+: {SCALAR}'),
+        re.compile(rf'  {SCALAR}:|    (?!movie:)\w+: {SCALAR}|{_MOVIE_LINE}'),
     ),
     'crc32': (
         re.compile('crc32:'),
@@ -504,7 +507,12 @@ class InfoText:
     def movies(self) -> dict[str, str]:
         """The movie of each entry under `files` that names one, by the
         key as text."""
-        raise NotImplementedError
+        return {
+            key: _unquoted(line.removeprefix(_MOVIE_PREFIX))
+            for key, entry in self.entries.items()
+            for line in entry.splitlines()
+                if line.startswith(_MOVIE_PREFIX)
+        }  # fmt: skip
 
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""
