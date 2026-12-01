@@ -649,13 +649,24 @@ class PlanCheck:
     def notes(self) -> list[str]:
         """Each test of the plan that the check skips, as one line of text.
         A note does not refuse the plan."""
-        raise NotImplementedError
+        if self._placed_videos and not self._preview.is_dir():
+            return ['note: no preview folder: INFO.yaml cover not tested']
+        if self._folders_without_info:
+            return [
+                'note: no planned INFO.yaml: '
+                + ', '.join(self._folders_without_info)
+            ]
+        return []
 
-    @property
+    @cached_property
     def _folders_without_info(self) -> list[str]:
         """The library folders of `_placed_videos` whose planned `INFO.yaml`
         is not in the preview folder, sorted."""
-        raise NotImplementedError
+        return sorted(
+            folder
+            for folder in self._placed_videos
+                if f'{folder}/INFO.yaml' not in self._planned_infos
+        )  # fmt: skip
 
 
 def _well_formed(row: Row) -> bool:

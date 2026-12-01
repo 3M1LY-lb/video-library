@@ -137,6 +137,19 @@ because the entry of a kept video is in the library. It also leaves out
 a path under `_removed/`, a file that is not a video, and a folder whose
 planned `INFO.yaml` is not in the `preview` folder.
 
+`check` prints a note for each part of this test that it cannot run.
+When the plan table has no `preview` folder beside it, and a `move` row
+places a video in a library folder, `check` prints
+`note: no preview folder: INFO.yaml cover not tested`. With a `preview`
+folder, `check` names each library folder that gets a video by a `move`
+row and whose planned `INFO.yaml` is not in the `preview` folder, in
+sorted order: `note: no planned INFO.yaml: <folder>, <folder>`. `check`
+reads no catalog, so this note also names a folder that a rule with
+`other` fills with a video. A note is not a refusal: it does not change
+the exit code, and the count of problems does not hold it. `check`,
+`apply` and `delete` print the notes first, before the problems of the
+check and the steps of a run.
+
 Kodi ends a title at a year word, and at a word that it knows as a tag,
 such as `extended` or `3d`. Without a year, Kodi reads a label as a part
 of the title when it does not know the first word of the label. So a
