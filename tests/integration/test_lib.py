@@ -5132,10 +5132,7 @@ class WritePlanTests(TestCase):
         write_plan(**inputs, verified_on='2001-02-03', out=out)
         problems = check_plan(inputs['listing'], out / 'plan.tsv')
 
-        t.assertEqual(
-            problems,
-            ['new path used 2 times: movies/saga/.actors/Same_Name.jpg'],
-        )
+        t.assertEqual(problems, [])
 
     def test_subtitle_folder_of_a_series_film(t) -> None:
         folder = t.root.parent / 'series-subtitle-folder'

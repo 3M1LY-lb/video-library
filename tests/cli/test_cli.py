@@ -132,6 +132,32 @@ WIDTHS_TABLE = (
     'shows/show.one/s01/show.one.s01e100.last.mkv\t\n'
 )
 
+_SERIES_CATALOG = """
+[[rule]]
+match = '^staging/one/'
+movie = 'film.one'
+series = 'saga'
+
+[[rule]]
+match = '^staging/two/'
+movie = 'film.two'
+series = 'saga'
+"""
+_SHOW_CATALOG = """
+[[rule]]
+match = '^staging/'
+show = 'some.show'
+regular_seasons = 1
+"""
+_EPISODE = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv'
+_UNMERGED_ACTORS = (
+    _EPISODE,
+    'staging/.actors/Some_Actor.jpg',
+    'staging/Season 1/.actors/some_actor.jpg',
+    'staging/.actors/Third_Actor.jpg',
+    'staging/Season 1/.actors/Third_Actor.png',
+)
+
 
 def write_drive(root: Path) -> dict[str, Path]:
     """Write the input files of an invented drive under `root`."""
@@ -175,6 +201,19 @@ def run(*arguments: str) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+def _actor_listing(sizes: dict[str, int]) -> str:
+    """Return the listing lines of the folders of the files `sizes`, then
+    of each file with its size."""
+    folders = {
+        path.rsplit('/', depth)[0]
+        for path in sizes
+        for depth in range(1, path.count('/') + 1)
+    }  # fmt: skip
+    folder_lines = [f'd\t0\t{folder}\n' for folder in sorted(folders)]
+    file_lines = [f'f\t{size}\t{path}\n' for path, size in sizes.items()]
+    return ''.join([*folder_lines, *file_lines])
 
 
 class PlanCommandTests(TestCase):
@@ -1019,6 +1058,112 @@ class PlanCommandTests(TestCase):
                 f'move\t{actor}\t{new}/Some_Actor.jpg\t',
                 f'move\t{season}\t{new}/Other_Actor.png\t',
             ],
+        )
+
+    def test_check_actor_namesakes(t) -> None:
+        first = 'staging/one/.actors/Some_Actor.jpg'
+        second = 'staging/two/.actors/Some_Actor.jpg'
+        new = 'movies/saga/.actors/Some_Actor.jpg'
+        sizes = {
+            'staging/one/Film.One.mkv': 10,
+            first: 5,
+            'staging/two/Film.Two.mkv': 10,
+            second: 5,
+        }
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(_SERIES_CATALOG)
+
+        with t.subTest('one size'):
+            out = t.root / 'one-size'
+            t.inputs['listing'].write_text(_actor_listing(sizes))
+            planned = run(*t.plan_arguments[:-1], str(out))
+
+            ret = run(
+                'check',
+                '--listing', str(t.inputs['listing']),
+                '--plan', str(out / 'plan.tsv'),
+            )  # fmt: skip
+
+            t.assertEqual(planned.returncode, 0, planned.stdout)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            t.assertIn(f'move\t{first}\t{new}\t', rows)
+            t.assertIn(f'remove\t{second}\t_removed/{second}\t', rows)
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+
+        with t.subTest('two sizes'):
+            out = t.root / 'two-sizes'
+            t.inputs['listing'].write_text(_actor_listing(sizes | {second: 9}))
+            planned = run(*t.plan_arguments[:-1], str(out))
+
+            ret = run(
+                'check',
+                '--listing', str(t.inputs['listing']),
+                '--plan', str(out / 'plan.tsv'),
+            )  # fmt: skip
+
+            t.assertEqual(planned.returncode, 0, planned.stdout)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            t.assertIn(f'move\t{second}\t{new}\t', rows)
+            t.assertEqual(ret.returncode, 1, ret.stdout)
+            t.assertIn(f'new path used 2 times: {new}\n', ret.stdout)
+
+    def test_plan_actor_namesakes_of_season_folders(t) -> None:
+        first = 'staging/Season 1/.actors/Some_Actor.jpg'
+        second = 'staging/Season 2/.actors/Some_Actor.jpg'
+        t.inputs['listing'].write_text(
+            _actor_listing({_EPISODE: 10, first: 5, second: 5})
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(_SHOW_CATALOG)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        t.assertIn(
+            f'move\t{first}\tshows/some.show/.actors/Some_Actor.jpg\t', rows
+        )
+        t.assertIn(f'remove\t{second}\t_removed/{second}\t', rows)
+
+    def test_plan_actor_images_without_namesakes(t) -> None:
+        t.inputs['listing'].write_text(
+            _actor_listing(dict.fromkeys(_UNMERGED_ACTORS, 5))
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(_SHOW_CATALOG)
+        planned = run(*t.plan_arguments)
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(
+            (t.out / 'plan.tsv').read_text(),
+            'move\tstaging/.actors/Some_Actor.jpg\t'
+            'shows/some.show/.actors/Some_Actor.jpg\t\n'
+            'move\tstaging/.actors/Third_Actor.jpg\t'
+            'shows/some.show/.actors/Third_Actor.jpg\t\n'
+            'move\tstaging/Season 1/.actors/Third_Actor.png\t'
+            'shows/some.show/.actors/Third_Actor.png\t\n'
+            'move\tstaging/Season 1/.actors/some_actor.jpg\t'
+            'shows/some.show/.actors/some_actor.jpg\t\n'
+            'move\tstaging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv\t'
+            'shows/some.show/some.show.s01e01.pilot.mkv\t\n'
+            'create\t\tshows/some.show/INFO.yaml\t\n'
+            'rmdir\tstaging/Season 1/.actors\t\t\n'
+            'rmdir\tstaging/.actors\t\t\n'
+            'rmdir\tstaging/Season 1\t\t\n'
+            'rmdir\tstaging\t\t\n',
+        )
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(
+            'new paths differ only in case: '
+            'shows/some.show/.actors/Some_Actor.jpg and '
+            'shows/some.show/.actors/some_actor.jpg\n',
+            ret.stdout,
         )
 
     def test_plan_video_types(t) -> None:

@@ -248,6 +248,12 @@ class Library:
             for folder in sorted(self._film_folders - self._nfo_folders)
         ] + self._nfo_notes
 
+    @cached_property
+    def actor_namesakes(self) -> frozenset[str]:
+        """The old paths of the actor images that move to `_removed`: each
+        image that shares its new path with a keeper of its listed size."""
+        raise NotImplementedError
+
     @property
     def _file_rows(self) -> list[Row]:
         """The row of each listed file: replaced files first, then old path
@@ -264,6 +270,28 @@ class Library:
             )
             for path in sorted(self._placements, key=self._row_order)
         ]
+
+    def _action(self, path: str) -> str:
+        """Return the action of the row of one listed file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _actor_targets(self) -> dict[str, str]:
+        """The new path of each placed or kept file of an `.actors/`
+        folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _actor_keepers(self) -> dict[str, str]:
+        """The old path of the keeper of each new path of the actor
+        images: the image with the first old path.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _sizes(self) -> dict[str, int]:
+        """The listed size of each file, by its path."""
+        raise NotImplementedError
 
     def _row_order(self, path: str) -> tuple[bool, int, str]:
         """Return the sort key of a file row: replaced files first, each
@@ -544,6 +572,12 @@ class Library:
             stem = video.rsplit('.', 1)[0]
             videos.setdefault(stem, []).append(video)
         return videos
+
+    @cached_property
+    def _actor_namesake_targets(self) -> dict[str, str]:
+        """The new path of each actor namesake: its path under
+        `_removed`."""
+        raise NotImplementedError
 
     @cached_property
     def _film_folders(self) -> set[str]:

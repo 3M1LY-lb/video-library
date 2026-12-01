@@ -60,6 +60,7 @@ class LibraryTests(TestCase):
         )
 
     def test_rows(t) -> None:
+        t.library.actor_namesakes = frozenset()
         t.library._placements = {
             'b/one.mkv': placement('episode'),
             'a/junk.nfo': placement('remove'),
@@ -94,8 +95,46 @@ class LibraryTests(TestCase):
             ],
         )
 
+    def test_actor_namesakes(t) -> None:
+        t.library._actor_targets = {
+            'c/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+            'b/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+            'a/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+            'a/.actors/C_D.jpg': 'movies/m/.actors/C_D.jpg',
+        }
+        t.library._actor_keepers = {
+            'movies/m/.actors/A_B.jpg': 'a/.actors/A_B.jpg',
+            'movies/m/.actors/C_D.jpg': 'a/.actors/C_D.jpg',
+        }
+
+        with t.subTest('moves out each image of the size of its keeper'):
+            t.library._sizes = {
+                'a/.actors/A_B.jpg': 5,
+                'b/.actors/A_B.jpg': 5,
+                'c/.actors/A_B.jpg': 9,
+                'a/.actors/C_D.jpg': 5,
+            }
+
+            ret = t.library.actor_namesakes
+
+            t.assertEqual(ret, frozenset({'b/.actors/A_B.jpg'}))
+
+        with t.subTest('keeps each image of another size than its keeper'):
+            t.library.__dict__.pop('actor_namesakes', None)
+            t.library._sizes = {
+                'a/.actors/A_B.jpg': 9,
+                'b/.actors/A_B.jpg': 5,
+                'c/.actors/A_B.jpg': 5,
+                'a/.actors/C_D.jpg': 5,
+            }
+
+            ret = t.library.actor_namesakes
+
+            t.assertEqual(ret, frozenset())
+
     def test__file_rows(t) -> None:
         t.library._rulings_of = {}
+        t.library.actor_namesakes = frozenset()
 
         with t.subTest('puts each replaced file first'):
             t.library._placements = {
@@ -157,6 +196,73 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 ret, [Row('keep', 'movies/m/m.mkv', 'movies/m/m.mkv', '')]
             )
+
+    def test__action(t) -> None:
+        t.library._placements = {
+            'a/.actors/A_B.jpg': placement('artwork', extension='jpg'),
+            'b/.actors/A_B.jpg': placement('artwork', extension='jpg'),
+        }
+        t.library.actor_namesakes = frozenset({'b/.actors/A_B.jpg'})
+
+        with t.subTest('removes an actor namesake'):
+            ret = t.library._action('b/.actors/A_B.jpg')
+            t.assertEqual(ret, 'remove')
+
+        with t.subTest('takes the action of the kind of the placement'):
+            ret = t.library._action('a/.actors/A_B.jpg')
+            t.assertEqual(ret, 'move')
+
+    def test__actor_targets(t) -> None:
+        t.library._placements = {
+            'f/.actors/A_B.jpg': placement('artwork', extension='jpg'),
+            'movies/m/.actors/C_D.jpg': placement('keep', extension='jpg'),
+            'g/.actors/A_B.jpg': placement('remove', extension='jpg'),
+            'f/m-poster.jpg': placement('artwork', extension='jpg'),
+        }
+        t.library._video_targets = {
+            'f/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+            'movies/m/.actors/C_D.jpg': 'movies/m/.actors/C_D.jpg',
+            'g/.actors/A_B.jpg': '_removed/g/.actors/A_B.jpg',
+            'f/m-poster.jpg': 'movies/m/m-poster.jpg',
+        }
+
+        ret = t.library._actor_targets
+
+        t.assertEqual(
+            ret,
+            {
+                'f/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+                'movies/m/.actors/C_D.jpg': 'movies/m/.actors/C_D.jpg',
+            },
+        )
+
+    def test__actor_keepers(t) -> None:
+        with t.subTest('keeps the first old path'):
+            t.library._actor_targets = {
+                'b/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+                'a/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+                'c/.actors/C_D.jpg': 'movies/m/.actors/C_D.jpg',
+            }
+
+            ret = t.library._actor_keepers
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m/.actors/A_B.jpg': 'a/.actors/A_B.jpg',
+                    'movies/m/.actors/C_D.jpg': 'c/.actors/C_D.jpg',
+                },
+            )
+
+    def test__sizes(t) -> None:
+        t.listing.files = [
+            library.ListedFile('a/.actors/A_B.jpg', 5),
+            library.ListedFile('b/m.mkv', 9),
+        ]
+
+        ret = t.library._sizes
+
+        t.assertEqual(ret, {'a/.actors/A_B.jpg': 5, 'b/m.mkv': 9})
 
     def test__row_order(t) -> None:
         t.library._replaced = frozenset({'b.mkv', 'c.mkv'})
@@ -893,6 +999,8 @@ class LibraryTests(TestCase):
 
     @patch(f'{SRC}.episodes', autospec=True)
     def test__targets(t, episodes: Mock) -> None:
+        t.library._actor_namesake_targets = {}
+
         with t.subTest('places each kind of file'):
             episodes.return_value = ('', [(1, 1, 0)])
             show = Mock(spec=['path'])
@@ -1100,6 +1208,34 @@ class LibraryTests(TestCase):
             ret = t.library._targets
 
             t.assertEqual(ret, {'x.mkv': 'shows/x/extras/x.s01e01.3d.mkv'})
+
+        with t.subTest('sends each actor namesake to _removed'):
+            t.library.__dict__.pop('_targets', None)
+            t.library._video_targets = {
+                'a/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg'
+            }
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            t.library._actor_namesake_targets = {
+                'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'
+            }
+
+            ret = t.library._targets
+
+            t.assertEqual(
+                ret, {'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'}
+            )
+
+    @patch.object(Library, '_removed_path', autospec=True)
+    def test__actor_namesake_targets(t, removed_path: Mock) -> None:
+        removed_path.return_value = '_removed/a/.actors/A_B.jpg'
+        t.library.actor_namesakes = frozenset({'a/.actors/A_B.jpg'})
+
+        ret = t.library._actor_namesake_targets
+
+        t.assertEqual(ret, {'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'})
+        removed_path.assert_called_once_with(t.library, 'a/.actors/A_B.jpg')
 
     def test__mislabelled_copies(t) -> None:
         files = {
