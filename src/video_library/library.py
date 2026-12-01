@@ -38,6 +38,9 @@ VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
 # A label whose last word is `3d`, with the dot that joins it to a stem.
 LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
+# A label with the dot that joins it to a stem. Group 1 holds its first
+# word, of 2 characters or more.
+_LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
 # A path in a film folder of a collection: <collection>/<order>.<movie>/.
 # The form does not tell a film folder from another folder of that name.
 FILM_PATH = re.compile(rf'[^/]+/{ORDER.pattern}[.][^/]+/')
@@ -1466,7 +1469,7 @@ class Library:
         kept copy counts as one without a label unless its rule declares
         the label, because a label and a title word have the same form. A
         copy does not count when each other copy of its episodes has a
-        label whose last word is `3d`.
+        label that `stands_beside_plain` passes.
         """
         return frozenset(
             path
@@ -1476,13 +1479,13 @@ class Library:
                 )
                 and path not in self._open_copies
                 and not self._rules[path].label
-                and not self._beside_3d_copies(path)
+                and not self._beside_labelled_copies(path)
         )  # fmt: skip
 
-    def _beside_3d_copies(self, path: str) -> bool:
+    def _beside_labelled_copies(self, path: str) -> bool:
         """Return whether each other copy of the episodes of an episode
-        file has a label whose last word is `3d`. The caller passes a copy
-        of a ruled case, so another copy exists."""
+        file has a label that `stands_beside_plain` passes. The caller
+        passes a copy of a ruled case, so another copy exists."""
         show = self._episode_shows[path]
         episodes = {(show, code) for code in self._episode_codes[path]}
         labels = [
@@ -1493,7 +1496,7 @@ class Library:
                     (other_show, code) for code in self._episode_codes[other]
                 )
         ]  # fmt: skip
-        return all(LABEL_3D.fullmatch(f'.{label}') for label in labels)
+        return all(stands_beside_plain(f'.{label}') for label in labels)
 
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
@@ -1936,8 +1939,9 @@ def _holds_label(path: str, label: str) -> bool:
 def stands_beside_plain(label: str) -> bool:
     """Return whether a labelled copy may stand beside the plain copy.
 
-    The player pairs a subtitle with each video whose stem starts its
-    name, so the first word of the label must not read as a subtitle tag.
+    A 3D label passes. Kodi pairs a subtitle with each video whose stem
+    starts its name, so the first word of another label must not be or
+    start a subtitle tag.
 
     Parameters
     ----------
@@ -1948,10 +1952,15 @@ def stands_beside_plain(label: str) -> bool:
     Returns
     -------
     bool
-        True when `label` is a dot and a label whose first word
-        `TOOL_TAGS` does not read as a tag.
+        True when `LABEL_3D` matches `label`, such as `.sbs.3d`, or when
+        `label` is a dot and a label, its first word has 2 characters or
+        more, such as `.extended`, and `TOOL_TAGS` does not read that
+        word as a tag.
     """
-    raise NotImplementedError
+    words = _LABEL_WORDS.fullmatch(label)
+    return LABEL_3D.fullmatch(label) is not None or (
+        words is not None and TOOL_TAGS.fullmatch(words[1]) is None
+    )
 
 
 def _matching_video(

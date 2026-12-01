@@ -60,8 +60,9 @@ extension.
 `check` refuses a video stem that starts another video stem of its
 folder, such as `film.2001` beside `film.2001.ja`, with
 `stem film.2001 is a prefix of film.2001.ja in movies/film.2001`. It
-passes a plain copy beside its 3D copy, such as `film.2001` beside
-`film.2001.hsbs.3d` (see "A plain copy beside a 3D copy"). It refuses
+passes a plain copy beside a labelled copy of one film, such as
+`film.2001` beside `film.2001.extended` (see "A plain copy beside a
+labelled copy"). It refuses
 two videos of one folder with one stem, such as `film.2001.mkv` and
 `film.2001.mp4`, with
 `stem film.2001 names 2 videos in movies/film.2001`, because Kodi pairs
@@ -542,8 +543,8 @@ changes no mode and no owner.
   settles the case with both copies kept, the library copy takes a rule
   with a label in place of the keep rule, or a keep rule that declares
   the label that its name already holds. A plain library episode beside
-  a 3D copy keeps its keep rule without a label (see "A plain copy beside
-  a 3D copy").
+  a labelled copy keeps its keep rule without a label when the label
+  passes the test of "A plain copy beside a labelled copy".
 - A listed `.nomedia` of a library folder is a kept file when no rule
   matches it. An unlisted `.nomedia` of an extras folder that gets a new
   extra gets a `create` row: `apply` reports an empty one as
@@ -956,8 +957,8 @@ A rule with `series`, such as `series = 'saga'`, moves the film into
 A movie folder can hold two copies of one film. Each copy needs a label
 (see Inputs), because `check` refuses a video stem that starts another
 video stem of its folder (see Commands): the plain `film.2001` beside
-`film.2001.ja` fails. A plain copy beside its 3D copies is the one
-exception (see "A plain copy beside a 3D copy").
+`film.2001.ja` fails. A plain copy beside labelled copies is the one
+exception (see "A plain copy beside a labelled copy").
 
 To add a second copy to a library folder, the listing holds the library
 folder and the staged copy. The catalog holds three rules, in this order:
@@ -1025,8 +1026,10 @@ The labels have these limits:
   kept file of the library folder, such as `extras/film.2001.mp4`, has the
   same file name. That kept file then has no entry.
 - The catalog accepts a label that `check` then refuses: a year, such as
-  `1999`, which Kodi reads as the year of the film, or `cd1` beside
-  `cd2`, which Kodi stacks.
+  `1999`, which Kodi reads as the year of the film, `cd1` beside `cd2`,
+  which Kodi stacks, or, beside a plain copy, a label whose first word
+  is a subtitle tag or has one character, such as `ja` or `b`, unless it is
+  a 3D label, such as `sbs.3d` (see "A plain copy beside a labelled copy").
 
 ## A film in a collection
 
@@ -1127,8 +1130,8 @@ and `film.one.2001.ja.mkv` in `x/010.0.film.one.2001/`. Each copy needs a
 label, because `check` refuses a video stem that starts another video
 stem of its folder (see Commands):
 `stem film.one.2001 is a prefix of film.one.2001.ja in x/010.0.film.one.2001`.
-A plain copy beside its 3D copies is the one exception (see "A plain
-copy beside a 3D copy").
+A plain copy beside labelled copies is the one exception (see "A plain
+copy beside a labelled copy").
 `check` also refuses two copies whose labels make Kodi stack their videos
 into one entry, such as `a` and `b` (see "Names and order tags"). The
 labels `hd` and `sd` pass.
@@ -1279,26 +1282,46 @@ In the example above, a `movie.nfo` file with the set `set two` and the
 sort title `other` gives two notes for
 `x/020.0.film.two.2002/film.two.2002.nfo`.
 
-## A plain copy beside a 3D copy
+## A plain copy beside a labelled copy
 
-A 2D copy and a 3D copy of one film or of one episode both stay in the
-library. In one folder, one copy of a film or of an episode may stand
-without a label when each other copy of it has a label whose last word
-is `3d`: `hsbs.3d` for a side-by-side file, and `htab.3d` for an
-over-under file. So `film.2001.mkv` beside `film.2001.hsbs.3d.mkv`
-passes `plan` and `check`, and so does `x.s01e01.mkv` beside
-`x.s01e01.htab.3d.mkv` under a ruling that keeps both copies (see "Two
-copies of an episode"). Each other pair stays refused: two copies
-without a label, and a copy without a label beside a copy with another
-label, such as an edition or a resolution. `check` reads stems, not
+Two copies of one film or of one episode can both stay in the library,
+such as a 2D copy and a 3D copy, or two editions. In one folder, one
+copy of a film or of an episode may stand without a label when the
+label of each other copy passes one test. A 3D label passes: a label
+whose last word is `3d`, such as `sbs.3d`. Another label passes when
+its first word has 2 characters or more and is not a tag of a subtitle
+name, such as `extended`. A tag is a number from 2 to 99, or a word of
+2 or 3 letters that does not name a subtitle role, such as `ja`, `dc`
+or `cut`. In another label, a first word of one character, such as `a`
+or `1`, fails the test too, because it starts a tag, such as `ar` or
+`10`.
+
+So `film.2001.mkv` beside `film.2001.extended.mkv` passes `plan` and
+`check`, and so does `film.2001.mkv` beside `film.2001.hsbs.3d.mkv`
+(`hsbs.3d` for a side-by-side file, and `htab.3d` for an over-under
+file). `film.2001.mkv` beside `film.2001.ja.mkv` stays refused, because
+`film.2001.ja.srt` names the Japanese subtitle of the plain copy and
+also a subtitle without a tag of the `ja` copy. Each other pair stays
+refused: two copies without a label, and a copy without a label
+beside a copy whose label fails the test. `check` reads stems, not
 labels, so it also passes a stem with a label, such as `film.2001.ja`,
-beside that stem with a label whose last word is `3d`, such as
+beside that stem with a label that passes the test, such as
 `film.2001.ja.hsbs.3d`.
+
+For an episode, `plan` passes `x.s01e01.pilot.mkv` beside
+`x.s01e01.extended.pilot.mkv` under a ruling that keeps both copies
+(see "Two copies of an episode"). In `shows/`, `check` passes a stem
+beside a longer stem only when the last word of the label is `3d`. So
+an episode without a title in its name takes an edition copy only with
+a 3D label: `check` passes `x.s01e01.mkv` beside `x.s01e01.htab.3d.mkv`,
+and it refuses `x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `plan`
+writes that pair without a stop, and `check` then refuses the plan.
 
 `plan` gives each subtitle the new stem of its own video: the video with
 the longest stem that the subtitle name starts with. Kodi pairs a
-subtitle of the 3D copy, such as `film.2001.hsbs.3d.en.srt`, also with
-the 2D copy, because its name starts with the 2D stem.
+subtitle of the labelled copy, such as `film.2001.extended.en.srt` or
+`film.2001.hsbs.3d.en.srt`, also with the plain copy, because its name
+starts with the plain stem.
 
 Outside `shows/`, `check` passes the pair only when Kodi reads one film
 from both names: the same title and the same year. A film with a 3D copy
@@ -1358,9 +1381,9 @@ a copy that breaks this rule:
 - `copy without a label: <old path>`: the rule of the copy does not hold
   a label. A kept copy counts as one without a label unless its keep rule
   declares the label, because a label and a word of a title have the same
-  form. A copy passes without a label when each other copy of its
-  episodes has a label whose last word is `3d` (see "A plain copy beside
-  a 3D copy").
+  form. A copy passes without a label when the label of each other copy
+  of its episodes passes the test of "A plain copy beside a labelled
+  copy".
 - `kept copy without its label: <old path>`: a keep rule declares a
   label, and the name of the kept episode file does not hold it. This
   stop applies also when the plan does not open a copies case, because

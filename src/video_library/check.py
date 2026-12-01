@@ -17,6 +17,7 @@ from video_library.library import (
     in_removed,
     removed_files,
     resolves_inside,
+    stands_beside_plain,
 )
 from video_library.listing import Listing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME, YEAR_WORD
@@ -548,8 +549,8 @@ class PlanCheck:
         """Video stems that start another video stem in their folder, where
         a new path holds at least one of the two. Two kept stems do not
         meet, because a library folder can hold them from before this
-        rule. A plain stem does not meet the stem of a 3D copy beside it
-        (`_beside_3d`)."""
+        rule. A plain stem does not meet the stem of a labelled copy beside
+        it (`_labelled_beside_plain`)."""
         return [
             f'stem {first} is a prefix of {second} in {folder}'
             for folder, names in self._new_stems.items()
@@ -557,7 +558,7 @@ class PlanCheck:
             for second in self._video_stems[folder]
                 if first != second and second.startswith(first)
                 and (first in names or second in names)
-                and not _beside_3d(folder, first, second)
+                and not _labelled_beside_plain(folder, first, second)
         ]  # fmt: skip
 
     @property
@@ -907,14 +908,17 @@ def _order_tag(folder: str, stems: list[str]) -> str:
     return ''
 
 
-def _beside_3d(folder: str, first: str, second: str) -> bool:
-    """Return whether the stem `second` is a 3D copy beside the plain stem
-    `first`: `second` extends `first` with a label whose last word is
-    `3d`. Outside `shows/`, Kodi must also read one film from both stems:
-    the same title and the same year."""
-    return LABEL_3D.fullmatch(second, len(first)) is not None and (
-        folder.startswith('shows/')
-        or clean_title(first) == clean_title(second)
+def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
+    """Return whether the stem `second` is a labelled copy beside the
+    plain stem `first`: in `shows/`, a label whose last word is `3d`,
+    because a title word of an episode name has the form of a label.
+    Elsewhere, `stands_beside_plain` passes the label, and Kodi reads one
+    film from both stems: the same title and the same year."""
+    label = second[len(first) :]
+    if folder.startswith('shows/'):
+        return LABEL_3D.fullmatch(label) is not None
+    return stands_beside_plain(label) and (
+        clean_title(first) == clean_title(second)
     )
 
 

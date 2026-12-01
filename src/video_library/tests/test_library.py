@@ -1363,9 +1363,11 @@ class LibraryTests(TestCase):
             }),
         )  # fmt: skip
 
-    @patch.object(Library, '_beside_3d_copies', autospec=True)
-    def test__unlabelled_copies(t, beside_3d_copies: Mock) -> None:
-        beside_3d_copies.side_effect = lambda _, path: path == 'plain.mkv'
+    @patch.object(Library, '_beside_labelled_copies', autospec=True)
+    def test__unlabelled_copies(t, beside_labelled_copies: Mock) -> None:
+        beside_labelled_copies.side_effect = lambda _, path: (
+            path == 'plain.mkv'
+        )
         files = {
             'unlabelled.mkv': ('x', ['s01e01'], rule(show='x')),
             'labelled.mkv': ('x', ['s01e01'], rule(show='x', label='label')),
@@ -1402,7 +1404,7 @@ class LibraryTests(TestCase):
             ret, frozenset({'unlabelled.mkv', 'kept.mkv', 'kept-pair.mkv'})
         )
 
-    def test__beside_3d_copies(t) -> None:
+    def test__beside_labelled_copies(t) -> None:
         files = {
             'plain.mkv': ('x', ['s01e01', 's01e02'], rule(show='x')),
             'hsbs.mkv': ('x', ['s01e01'], rule(show='x', label='hsbs.3d')),
@@ -1445,7 +1447,7 @@ class LibraryTests(TestCase):
             ),
         ):
             with t.subTest(name):
-                ret = t.library._beside_3d_copies(path)
+                ret = t.library._beside_labelled_copies(path)
 
                 t.assertIs(ret, expected)
 

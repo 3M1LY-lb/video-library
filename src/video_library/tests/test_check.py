@@ -6,8 +6,8 @@ from video_library.check import (
     InfoItem,
     PlanCheck,
     Row,
-    _beside_3d,
     _info_item,
+    _labelled_beside_plain,
     _movie_problems,
     _names_by_folder,
     _order_tag,
@@ -2138,66 +2138,79 @@ class PlanCheckTests(TestCase):
         t.assertEqual(ret, ['movies/b', 'shows/c'])
 
 
-class Beside3dTests(TestCase):
-    """Unit tests for video_library.check._beside_3d."""
+class LabelledBesidePlainTests(TestCase):
+    """Unit tests for video_library.check._labelled_beside_plain."""
 
     clean_title: MagicMock
+    stands_beside_plain: MagicMock
 
     def setUp(t) -> None:
-        patcher = patch(f'{SRC}.clean_title', autospec=True)
-        t.clean_title = patcher.start()
-        t.addCleanup(patcher.stop)
+        for target in ('clean_title', 'stands_beside_plain'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
 
     def test_passes_a_3d_copy_in_a_show_folder(t) -> None:
         t.clean_title.side_effect = [('plain', ''), ('plain hsbs', '')]
-        ret = _beside_3d('shows/show', 'plain', 'plain.hsbs.3d')
+        ret = _labelled_beside_plain('shows/show', 'plain', 'plain.hsbs.3d')
         t.assertIs(ret, True)
 
     def test_passes_a_3d_copy_that_kodi_reads_as_the_plain_film(t) -> None:
+        t.stands_beside_plain.return_value = True
         t.clean_title.return_value = ('plain', '2001')
 
-        ret = _beside_3d('movies/film', 'plain', 'plain.hsbs.3d')
+        ret = _labelled_beside_plain('movies/film', 'plain', 'plain.hsbs.3d')
 
         t.assertIs(ret, True)
+        t.stands_beside_plain.assert_called_once_with('.hsbs.3d')
         t.assertEqual(
             t.clean_title.mock_calls,
             [call('plain'), call('plain.hsbs.3d')],
         )
 
     def test_refuses_a_3d_copy_that_kodi_reads_as_another_film(t) -> None:
+        t.stands_beside_plain.return_value = True
         for name, readings in (
             ('another title', [('plain', ''), ('plain hsbs', '')]),
             ('another year', [('plain', '2001'), ('plain', '2003')]),
         ):
             with t.subTest(name):
                 t.clean_title.side_effect = readings
-                ret = _beside_3d('movies/film', 'plain', 'plain.hsbs.3d')
+
+                ret = _labelled_beside_plain(
+                    'movies/film', 'plain', 'plain.hsbs.3d'
+                )
+
                 t.assertIs(ret, False)
 
-    def test_refuses_a_label_whose_last_word_is_not_3d(t) -> None:
-        ret = _beside_3d('shows/show', 'plain', 'plain.3d.hsbs')
+    def test_refuses_a_label_whose_last_word_is_not_3d_in_shows(t) -> None:
+        ret = _labelled_beside_plain('shows/show', 'plain', 'plain.3d.hsbs')
         t.assertIs(ret, False)
 
     def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
+        t.stands_beside_plain.return_value = True
         t.clean_title.return_value = ('plain', '2001')
 
-        ret = _beside_3d('movies/film', 'plain', 'plain.extended')
+        ret = _labelled_beside_plain('movies/film', 'plain', 'plain.extended')
 
         t.assertIs(ret, True)
+        t.stands_beside_plain.assert_called_once_with('.extended')
         t.assertEqual(
             t.clean_title.mock_calls,
             [call('plain'), call('plain.extended')],
         )
 
     def test_refuses_a_label_whose_first_word_is_a_tag(t) -> None:
+        t.stands_beside_plain.return_value = False
         t.clean_title.return_value = ('plain', '2001')
-        for label in ('ja', 'cut'):
-            with t.subTest(label):
-                ret = _beside_3d('movies/film', 'plain', f'plain.{label}')
-                t.assertIs(ret, False)
+
+        ret = _labelled_beside_plain('movies/film', 'plain', 'plain.ja')
+
+        t.assertIs(ret, False)
+        t.stands_beside_plain.assert_called_once_with('.ja')
 
     def test_refuses_an_edition_copy_in_a_show_folder(t) -> None:
-        ret = _beside_3d('shows/show', 'plain', 'plain.extended')
+        ret = _labelled_beside_plain('shows/show', 'plain', 'plain.extended')
         t.assertIs(ret, False)
 
 
