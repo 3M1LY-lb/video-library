@@ -16,6 +16,7 @@ PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
 DRIVE_INPUTS = ('listing', 'plan', 'root', 'journal')
 SCOPED = frozenset(('preflight', 'apply'))
 REAL = frozenset(('apply', 'undo', 'delete'))
+CHECKED = frozenset(('preflight', 'apply', 'delete'))
 STOPS = (RunStopped, JournalError, OSError)
 PLAN_STOPS = (ValueError, OSError, PatternError)
 CHECK_STOPS = (ValueError, OSError)
@@ -149,7 +150,7 @@ def _drive(arguments: Namespace) -> int:
 def _drive_command(arguments: Namespace) -> int:
     """Run one drive command and print its lines and its summary."""
     command = arguments.command
-    if command in ('apply', 'delete'):
+    if command in CHECKED:
         try:
             check = check_plan(arguments.listing, arguments.plan)
             notes = check.notes

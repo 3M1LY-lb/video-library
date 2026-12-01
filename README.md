@@ -170,8 +170,8 @@ sorted order: `note: no planned INFO.yaml: <folder>, <folder>`. `check`
 reads no catalog, so this note also names a folder that a rule with
 `other` fills with a video. A note is not a refusal: it does not change
 the exit code, and the count of problems does not hold it. `check`,
-`apply` and `delete` print the notes first, before the problems of the
-check and the steps of a run.
+`preflight`, `apply` and `delete` print the notes first, before the
+problems of the check and the lines of a drive command.
 
 Kodi ends a title at a year word, and at a word that it knows as a tag,
 such as `extended` or `3d`. Without a year, Kodi reads a label as a part
@@ -234,13 +234,14 @@ python3 -I bin/video-library <command> \
   --journal <journal.tsv>
 ```
 
-- `preflight` checks the root, the journal and each step of the run: the
-  old paths and their sizes, the new paths and the new folders, the
-  preview files and the device. It also checks each kept file of the run
-  like the old path of a move: the path stays inside the root, and the
-  file exists with the listed size. It reports every failure and changes
-  nothing. A preview file whose path resolves outside `preview/`, such as
-  through a link, fails as
+- `preflight` runs the plan check first, as `apply` does, and stops at a
+  refusal of the check. Then it checks the root, the journal and each
+  step of the run: the old paths and their sizes, the new paths and the
+  new folders, the preview files and the device. It also checks each
+  kept file of the run like the old path of a move: the path stays inside
+  the root, and the file exists with the listed size. It reports every
+  failure of these tests and changes nothing. A preview file whose path
+  resolves outside `preview/`, such as through a link, fails as
   `preview path leaves the preview folder: <new path>`. To clear it,
   remove the link, or run `plan` again.
 - `apply` runs the plan check first. Without `--real` it lists the steps
@@ -250,8 +251,9 @@ python3 -I bin/video-library <command> \
   gets no step, no journal line and no count. Also without `--real`,
   `apply` stops at a `create` row whose preview file leaves `preview/`.
   `delete` also runs the plan check first. When the check refuses an
-  input, such as an `INFO.yaml` of `preview/` that is not UTF-8, `apply`
-  and `delete` print the reason after `check stopped:` and exit with 1.
+  input, such as an `INFO.yaml` of `preview/` that is not UTF-8,
+  `preflight`, `apply` and `delete` print the reason after `check stopped:`
+  and exit with 1.
 - `--scope <new folder>` limits `preflight` and `apply` to the rows of one
   new folder. A scoped run removes no folder.
 - `verify` confirms each done row of the journal on the drive, and counts
