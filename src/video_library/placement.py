@@ -265,7 +265,9 @@ class Placement:
         """The path of a show image or a season image in the show folder,
         in the lower-case name that Kodi reads, such as
         `season01-poster.jpg`, or an empty text."""
-        raise NotImplementedError
+        if not self._show_artwork:
+            return ''
+        return f'{self._season_artwork}{self._artwork_word}.{self.extension}'
 
     @property
     def _file_name(self) -> str:
@@ -371,13 +373,50 @@ class Placement:
 
     @property
     def _artwork(self) -> bool:
-        """Whether the file is movie artwork that Kodi reads."""
+        """Whether the file is artwork of a movie or of a show that Kodi
+        reads."""
         if self.extension not in IMAGES or not self._rule:
             return False
+        if self._rule.show:
+            return bool(self.show_artwork_path)
         in_actors = '/.actors/' in f'/{self._path}'
         return bool(self._rule.movie) and (
             in_actors or bool(ARTWORK.search(self._stem))
         )
+
+    @property
+    def _show_artwork(self) -> re.Match[str] | None:
+        """The match of the stem as a show image or a season image, or
+        None."""
+        return SHOW_ARTWORK.fullmatch(self._stem)
+
+    @property
+    def _season_artwork(self) -> str:
+        """The season part of a season image name that Kodi reads, such as
+        `season01-`, `season-all-` or `season-specials-`, or an empty
+        text."""
+        if self._show_artwork['group']:
+            return f'season-{self._show_artwork["group"].lower()}-'
+        if self._season_number is None:
+            return ''
+        if self._season_number == 0:
+            return 'season-specials-'
+        return f'season{self._season_number:02}-'
+
+    @property
+    def _season_number(self) -> int | None:
+        """The season number of a season image, or None."""
+        return (
+            int(self._show_artwork['number'])
+            if self._show_artwork['number']
+            else None
+        )
+
+    @property
+    def _artwork_word(self) -> str:
+        """The artwork word of a show image or a season image, in lower
+        case."""
+        return self._show_artwork['word'].lower()
 
     @property
     def _video_kind(self) -> str:

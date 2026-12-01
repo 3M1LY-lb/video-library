@@ -1232,6 +1232,8 @@ class Library:
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
             return f'{_movie_folder(rule)}/{stem}.{placement.extension}'
+        if kind == 'artwork' and rule.show:
+            return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
             return _artwork_target(path, rule, placement.extension)
         return _other_target(path, rule, placement.extension)

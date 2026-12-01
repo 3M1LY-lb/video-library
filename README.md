@@ -293,6 +293,19 @@ changes no mode and no owner.
   `shows/some.show/some.show.s01e01.pilot-thumb.jpg`. The thumb of a copy
   takes the label of its copy, and the thumb takes the case of its video,
   as a subtitle does.
+- Under a rule with `show`, a show image `<word>.<ext>`, such as
+  `poster.jpg`, and a season image go to the show folder `shows/<show>/`,
+  in the lower-case name that Kodi reads. The word is an artwork word of
+  `ARTWORK`, and a show image can also take the name `folder.<ext>`. A
+  season image takes the name `season<number>-<word>.<ext>` with two
+  digits or more, such as `shows/some.show/season01-poster.jpg` for
+  `Season1-Poster.JPG`, `season-all-<word>.<ext>` for all seasons, and
+  `season-specials-<word>.<ext>` for the specials and for season 0. An
+  image in a season folder of the release also goes to the show folder,
+  because Kodi reads no artwork from a season folder. `check` stops at
+  two images with one new path, such as `poster.jpg` and
+  `Season 1/poster.jpg`, and at an image that takes the path of a kept
+  file: `new path used 2 times: <new path>`.
 - The keys `collection` and `order` place a film in a collection: a folder
   at the root of the drive that holds films in an order. A rule that holds
   one of the two keys also holds the other one and `movie`. Such a movie
