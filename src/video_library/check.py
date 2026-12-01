@@ -232,7 +232,8 @@ class PlanCheck:
     @property
     def _kodi_problems(self) -> list[str]:
         """Show, movie, series, and collection film names that Kodi reads
-        otherwise than planned."""
+        otherwise than planned. A video below a folder of `movies/`, outside
+        its `extras/`, gets `video below a movie folder`."""
         problems = []
         for path in self._library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
@@ -610,7 +611,11 @@ def _series_problems(path: str) -> list[str]:
 
 
 def _movie_problems(path: str) -> list[str]:
-    """Return the problems of one movie path."""
+    """Return the problems of one movie path: a video below a folder of
+    `movies/` outside its `extras/`, or a reading of the file name
+    otherwise than the folder name."""
+    if path.count('/') > 2 and path.split('/')[2] != 'extras':
+        return [f'video below a movie folder: {path}']
     return _reading_problems(path, path.split('/')[1])
 
 

@@ -110,6 +110,14 @@ copy with such a label needs the year. For `film.one.hsbs.3d.mkv` in
 `Kodi reads 'film one hsbs' from movies/film.one/film.one.hsbs.3d.mkv`.
 `movies/film.one.2001/film.one.2001.hsbs.3d.mkv` passes.
 
+`check` refuses a video below a folder of `movies/`, such as
+`movies/film.one/clips/film.one.mkv`, with
+`video below a movie folder: movies/film.one/clips/film.one.mkv`.
+`check` does not refuse a video under `extras/` with this line. It
+tests that video against the folder name: Kodi must read the folder
+name from it. So `movies/film.2001/extras/making.of.mp4` gets
+`Kodi reads 'making of' from movies/film.2001/extras/making.of.mp4`.
+
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
 test a kept path against the name rules, the names that Kodi reads or the
