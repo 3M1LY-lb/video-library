@@ -763,6 +763,18 @@ match = '^staging/2d/'
 show = 'x'
 regular_seasons = 1
 {COPIES_RULING}"""
+PLAIN_AND_3D_HSBS_EPISODE_CATALOG = f"""
+[[rule]]
+match = '^staging/3d/'
+show = 'x'
+regular_seasons = 1
+label = '3d.hsbs'
+
+[[rule]]
+match = '^staging/2d/'
+show = 'x'
+regular_seasons = 1
+{COPIES_RULING}"""
 PLAIN_AND_SBS_3D_EPISODE_CATALOG = f"""
 [[rule]]
 match = '^staging/3d/'
@@ -3538,6 +3550,33 @@ class WritePlanTests(TestCase):
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
                         'shows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging/2d\t\t',
+                    'rmdir\tstaging/3d\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+            (
+                'an episode with the label 3d.hsbs',
+                PLAIN_AND_3D_EPISODE,
+                PLAIN_AND_3D_HSBS_EPISODE_CATALOG,
+                [
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.3d.hsbs.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.3d.hsbs.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging/2d\t\t',

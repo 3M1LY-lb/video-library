@@ -2183,9 +2183,17 @@ class LabelledBesidePlainTests(TestCase):
 
                 t.assertIs(ret, False)
 
-    def test_refuses_a_label_whose_last_word_is_not_3d_in_shows(t) -> None:
-        ret = _labelled_beside_plain('shows/show', 'plain', 'plain.3d.hsbs')
-        t.assertIs(ret, False)
+    def test_passes_a_label_that_ends_in_the_3d_part_in_shows(t) -> None:
+        for second in ('plain.3d.hsbs', 'plain.ja.3d.hsbs'):
+            with t.subTest(second):
+                ret = _labelled_beside_plain('shows/show', 'plain', second)
+                t.assertIs(ret, True)
+
+    def test_refuses_another_label_in_shows(t) -> None:
+        for second in ('plain.extended', 'plain.3d.hsbs.cut'):
+            with t.subTest(second):
+                ret = _labelled_beside_plain('shows/show', 'plain', second)
+                t.assertIs(ret, False)
 
     def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
         t.stands_beside_plain.return_value = True

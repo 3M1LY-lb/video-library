@@ -4914,6 +4914,12 @@ class StandsBesidePlainTests(TestCase):
                 ret = stands_beside_plain(label)
                 t.assertIs(ret, True)
 
+    def test_passes_a_label_that_ends_in_the_3d_part(t) -> None:
+        for label in ('.3d.hsbs', '.3d.htab', '.ja.3d.hsbs'):
+            with t.subTest(label):
+                ret = stands_beside_plain(label)
+                t.assertIs(ret, True)
+
     def test_refuses_a_label_whose_first_word_is_a_tag(t) -> None:
         for label in ('.ja', '.dc', '.cut', '.2', '.99'):
             with t.subTest(label):
