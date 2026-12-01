@@ -64,6 +64,7 @@ class Rule(NamedTuple):
     tagless: bool = False
     role: str | None = None
     region: str = ''
+    subtitle_folder: bool = False
     source: str | None = None
     group: str | None = None
     edition: str | None = None

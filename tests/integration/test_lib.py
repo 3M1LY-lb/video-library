@@ -135,6 +135,56 @@ language = 'en'
 match = '^Joined\\.Tags\\.'
 movie = 'three.2003'
 """
+PACK = 'Pack/Show.X.S01.SUBPACK'
+PACK_EPISODE = 'Show.X.S01E01.1080p.WEB-DL.x264-GRP'
+PACK_FILES = (
+    f'Pack/{PACK_EPISODE}.mkv',
+    'Pack/Show.X.S01E02.1080p.WEB-DL.x264-GRP.mkv',
+    f'{PACK}/{PACK_EPISODE}.srt',
+    f'{PACK}/Show.X.S01E02.English.srt',
+)
+PACK_RULE = """
+[[rule]]
+match = '^Pack/Show\\.X\\.S01\\.SUBPACK/'
+show = 'x'
+regular_seasons = 1
+language = 'en'
+subtitle_folder = true
+"""
+PACK_CATALOG = f"""{PACK_RULE}
+[[rule]]
+match = '^Pack/'
+show = 'x'
+regular_seasons = 1
+"""
+ALPHA_EPISODE = 'Pack/Alpha.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+ALPHA_CATALOG = f"""{PACK_RULE}
+[[rule]]
+match = '^Pack/'
+show = 'alpha'
+regular_seasons = 1
+"""
+UNTITLED_PACK_CATALOG = """
+[[rule]]
+match = '^Pack/Show\\.X\\.S01\\.SUBPACK/'
+language = 'en'
+subtitle_folder = true
+
+[[rule]]
+match = '^Pack/'
+other = 'other/kit'
+"""
+FILM_PACK = 'Film/Film.SUBS'
+FILM_PACK_CATALOG = """
+[[rule]]
+match = '^Film/Film\\.SUBS/'
+movie = 'film.2001'
+subtitle_folder = true
+
+[[rule]]
+match = '^Film/'
+movie = 'film.2001'
+"""
 SOURCE_CATALOG = f"""{CATALOG}source = 'Rule Source'
 """
 TITLE_CATALOG = f"""{CATALOG}title = 'Rule Title'
@@ -1900,6 +1950,86 @@ class WritePlanTests(TestCase):
                         'movies/three.2003/three.2003.fr.srt'
                     ),
                 ],
+            )
+
+        with t.subTest('a subtitle folder of a rule pairs by stem or episode'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', 'Pack', PACK))
+                + ''.join(f'f\t1\t{path}\n' for path in PACK_FILES)
+            )
+            t.inputs['catalog'].write_text(PACK_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_moves = [
+                row.rsplit('\t', 1)[0]
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+
+            t.assertEqual(
+                subtitle_moves,
+                [
+                    (
+                        f'move\t{PACK}/{PACK_EPISODE}.srt\t'
+                        'shows/x/x.s01e01.en.srt'
+                    ),
+                    (
+                        f'move\t{PACK}/Show.X.S01E02.English.srt\t'
+                        'shows/x/x.s01e02.en.srt'
+                    ),
+                ],
+            )
+
+        with t.subTest('a subtitle folder of a rule pairs no other show'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', 'Pack', PACK))
+                + f'f\t1\t{ALPHA_EPISODE}\n'
+                + f'f\t1\t{PACK}/Show.X.S01E02.English.srt\n'
+            )
+            t.inputs['catalog'].write_text(ALPHA_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt',
+            )
+
+        with t.subTest('a subtitle folder of an untitled rule pairs no video'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', 'Pack', PACK))
+                + f'f\t1\t{PACK_FILES[1]}\n'
+                + f'f\t1\t{PACK}/Show.X.S01E02.English.srt\n'
+            )
+            t.inputs['catalog'].write_text(UNTITLED_PACK_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt',
+            )
+
+        with t.subTest('a subtitle folder of a rule pairs no .nfo file'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', 'Film', FILM_PACK))
+                + 'f\t1\tFilm/Film.1080p.mkv\n'
+                + f'f\t1\t{FILM_PACK}/Film.1080p.nfo\n'
+            )
+            t.inputs['catalog'].write_text(FILM_PACK_CATALOG)
+            (t.inputs['texts'] / FILM_PACK).mkdir(parents=True)
+            (t.inputs['texts'] / f'{FILM_PACK}/Film.1080p.nfo').write_text(
+                '<movie><title>Film</title></movie>\n'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'.nfo file without a video: {FILM_PACK}/Film.1080p.nfo',
             )
 
     def test_subtitle_for_a_kept_video(t) -> None:

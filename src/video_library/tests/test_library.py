@@ -3370,6 +3370,7 @@ class LibraryTests(TestCase):
     def test__video_of(t) -> None:
         with t.subTest('raises ValueError when no video matches'):
             t.library._placements = {'S/Show.mkv': placement('episode')}
+            t.library._rules = {'S/Other.srt': None}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._video_of('S/Other.srt')
@@ -3380,6 +3381,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('names a .nfo file without a video'):
             t.library._placements = {'S/Show.mkv': placement('episode')}
+            t.library._rules = {'S/Other.nfo': None}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._video_of('S/Other.nfo')
@@ -3390,7 +3392,10 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes the only video above a Subtitles folder'):
             t.library._placements = {'F/Film.mp4': placement('movie')}
+            t.library._rules = {'F/Subtitles/2_English.srt': None}
+
             ret = t.library._video_of('F/Subtitles/2_English.srt')
+
             t.assertEqual(ret, 'F/Film.mp4')
 
         with t.subTest('takes the video that a folder in Subtitles names'):
@@ -3398,8 +3403,170 @@ class LibraryTests(TestCase):
                 'F/Show.S01E01.mkv': placement('episode'),
                 'F/Show.S01E02.mkv': placement('episode'),
             }
+            t.library._rules = {'F/Subtitles/Show.S01E02/2_English.srt': None}
 
             ret = t.library._video_of('F/Subtitles/Show.S01E02/2_English.srt')
+
+            t.assertEqual(ret, 'F/Show.S01E02.mkv')
+
+        with t.subTest('takes a video above the subtitle folder of its rule'):
+            t.library._placements = {
+                'F/Show.S01E01.mkv': placement('episode'),
+                'F/Show.S01E02.mkv': placement('episode'),
+                'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Show.S01E01.mkv': rule(show='show'),
+                'F/Show.S01E02.mkv': rule(show='show'),
+                'F/Pack/Pack.S01E02.English.srt': rule(
+                    show='show', subtitle_folder=True
+                ),
+            }
+
+            ret = t.library._video_of('F/Pack/Pack.S01E02.English.srt')
+
+            t.assertEqual(ret, 'F/Show.S01E02.mkv')
+
+        with t.subTest('pairs no episode in a Subs folder without the rule'):
+            t.library._placements = {
+                'F/Show.S01E01.mkv': placement('episode'),
+                'F/Show.S01E02.mkv': placement('episode'),
+            }
+            t.library._rules = {'F/Subs/Pack.S01E02.English.srt': None}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Subs/Pack.S01E02.English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: F/Subs/Pack.S01E02.English.srt',
+            )
+
+        with t.subTest('pairs no other episode above a rule folder'):
+            t.library._placements = {
+                'F/Show.S01E01.mkv': placement('episode'),
+                'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Show.S01E01.mkv': rule(show='show'),
+                'F/Pack/Pack.S01E02.English.srt': rule(
+                    show='show', subtitle_folder=True
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Pack/Pack.S01E02.English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+            )
+
+        with t.subTest('pairs no video of another show above a rule folder'):
+            t.library._placements = {
+                'F/Other.S01E02.mkv': placement('episode'),
+                'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Other.S01E02.mkv': rule(show='other'),
+                'F/Pack/Pack.S01E02.English.srt': rule(
+                    show='show', subtitle_folder=True
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Pack/Pack.S01E02.English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+            )
+
+        with t.subTest('pairs no video of another film above a rule folder'):
+            t.library._placements = {
+                'F/Film.mkv': placement('movie'),
+                'F/Same.mkv': placement('movie'),
+                'F/Pack/Film.English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Film.mkv': rule(movie='other'),
+                'F/Same.mkv': rule(movie='film'),
+                'F/Pack/Film.English.srt': rule(
+                    movie='film', subtitle_folder=True
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Pack/Film.English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: F/Pack/Film.English.srt',
+            )
+
+        with t.subTest('pairs no video above a rule folder without a title'):
+            t.library._placements = {
+                'F/Show.S01E02.mkv': placement('episode'),
+                'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Show.S01E02.mkv': rule(other='other'),
+                'F/Pack/Pack.S01E02.English.srt': rule(subtitle_folder=True),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Pack/Pack.S01E02.English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+            )
+
+        with t.subTest('pairs no video without a rule above a rule folder'):
+            t.library._placements = {
+                'F/Show.S01E02.mkv': placement('episode'),
+                'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Show.S01E02.mkv': None,
+                'F/Pack/Pack.S01E02.English.srt': rule(
+                    show='show', subtitle_folder=True
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Pack/Pack.S01E02.English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+            )
+
+        with t.subTest('takes no video above a rule folder for a .nfo file'):
+            t.library._placements = {
+                'F/Film.mkv': placement('movie'),
+                'F/Pack/Film.nfo': placement('nfo'),
+            }
+            t.library._rules = {'F/Pack/Film.nfo': rule(subtitle_folder=True)}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Pack/Film.nfo')
+
+            t.assertEqual(
+                str(caught.exception),
+                '.nfo file without a video: F/Pack/Film.nfo',
+            )
+
+        with t.subTest('takes the video of a Subs key folder with the rule'):
+            t.library._placements = {
+                'F/Show.S01E01.mkv': placement('episode'),
+                'F/Show.S01E02.mkv': placement('episode'),
+            }
+            t.library._rules = {
+                'F/Subs/Show.S01E02/2_English.srt': rule(subtitle_folder=True),
+            }
+
+            ret = t.library._video_of('F/Subs/Show.S01E02/2_English.srt')
 
             t.assertEqual(ret, 'F/Show.S01E02.mkv')
 
@@ -3836,31 +4003,55 @@ class MatchingVideoTests(TestCase):
             ('2_English', '', True, ''),
         ):
             with t.subTest(f'{stem} {key}'):
-                ret = library._matching_video(videos, stem, key, in_subs)
+                ret = library._matching_video(
+                    videos, stem, key, in_subs, False
+                )
                 t.assertEqual(ret, expected)
 
         with t.subTest('takes the only video of a Subs folder'):
-            ret = library._matching_video(['F/Film.mkv'], '2_Eng', '', True)
+            ret = library._matching_video(
+                ['F/Film.mkv'], '2_Eng', '', True, False
+            )
             t.assertEqual(ret, 'F/Film.mkv')
 
         with t.subTest('takes the only video for a language name alone'):
             ret = library._matching_video(
-                ['F/Film.mkv'], 'English-SDH', '', False
+                ['F/Film.mkv'], 'English-SDH', '', False, False
             )
             t.assertEqual(ret, 'F/Film.mkv')
 
         with t.subTest('takes the only video for a language and a role'):
             ret = library._matching_video(
-                ['F/Film.mkv'], 'English-FORCED', '', False
+                ['F/Film.mkv'], 'English-FORCED', '', False, False
             )
             t.assertEqual(ret, 'F/Film.mkv')
 
+        with t.subTest('takes the video of the episode that the stem names'):
+            ret = library._matching_video(
+                videos, 'Pack.S01E10.English', '', True, True
+            )
+            t.assertEqual(ret, 'F/Show.S01E10.mkv')
+
+        with t.subTest('finds no episode without by_episode'):
+            ret = library._matching_video(
+                videos, 'Pack.S01E10.English', '', True, False
+            )
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none by_episode for another episode'):
+            ret = library._matching_video(
+                videos, 'Pack.S02E05.English', '', True, True
+            )
+            t.assertEqual(ret, '')
+
         with t.subTest('finds none beside the only video for another stem'):
-            ret = library._matching_video(['F/Film.mkv'], 'Other', '', False)
+            ret = library._matching_video(
+                ['F/Film.mkv'], 'Other', '', False, False
+            )
             t.assertEqual(ret, '')
 
         with t.subTest('finds none of several videos for a language name'):
-            ret = library._matching_video(videos, 'English', '', False)
+            ret = library._matching_video(videos, 'English', '', False, False)
             t.assertEqual(ret, '')
 
 

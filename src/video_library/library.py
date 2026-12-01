@@ -1497,7 +1497,7 @@ class Library:
                 if video.rpartition('/')[0] == base
         ]  # fmt: skip
         found = (
-            _matching_video(videos, stem, key, bool(subtitle_indexes))
+            _matching_video(videos, stem, key, bool(subtitle_indexes), False)
             if videos
             else self._kept_video(path)
         )
@@ -1674,7 +1674,7 @@ def _holds_label(path: str, label: str) -> bool:
 
 
 def _matching_video(
-    videos: list[str], stem: str, key: str, in_subs: bool
+    videos: list[str], stem: str, key: str, in_subs: bool, by_episode: bool
 ) -> str:
     """Return the video whose name matches a subtitle, or ''."""
     stems = {
