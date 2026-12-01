@@ -2267,6 +2267,25 @@ class ApplyCommandTests(TestCase):
             f"run stopped: [Errno 13] Permission denied: '{preview}'\n",
         )
 
+    def test_apply_refuses_a_linked_preview(t) -> None:
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        outside = t.out.parent / 'outside.yaml'
+        outside.write_bytes(preview.read_bytes())
+        preview.unlink()
+        preview.symlink_to(outside)
+
+        ret = run('apply', *t.common, *t.scope)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertTrue(
+            ret.stdout.endswith(
+                'preview path leaves the preview folder: '
+                'shows/show.one/INFO.yaml\ncheck failed: 1 problems\n'
+            ),
+            ret.stdout,
+        )
+        t.assertFalse((t.root / 'shows').exists())
+
     def test_apply_prints_a_note_before_the_run(t) -> None:
         (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
 

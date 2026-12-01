@@ -123,6 +123,18 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _preview_path_problems(self) -> list[str]:
+        """Planned `INFO.yaml` paths that resolve outside the preview
+        folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _leaving_info_paths(self) -> list[str]:
+        """The paths of `_planned_info_paths` that resolve outside the
+        preview folder, such as through a link."""
+        raise NotImplementedError
+
+    @property
     def _file_problems(self) -> list[str]:
         """Listed files outside `_removed` that do not appear exactly once,
         and listed files under `_removed` that a row names. A new path

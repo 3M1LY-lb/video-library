@@ -642,6 +642,60 @@ class DriveRunTests(TestCase):
             ret = list(t.drive_run.apply(real=False))
             t.assertIn('create: shows/x/INFO.yaml', ret)
 
+    def test_failures_preview_link(t) -> None:
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        outside = t.base / 'outside.yaml'
+        outside.write_bytes(preview.read_bytes())
+        preview.unlink()
+        preview.symlink_to(outside)
+        line = 'preview path leaves the preview folder: shows/x/INFO.yaml'
+
+        with t.subTest('preflight refuses a linked preview file'):
+            ret = t.drive_run.failures
+            t.assertEqual(ret, [line])
+
+        with t.subTest('a dry run stops at it'):
+            with t.assertRaises(RunStopped) as caught:
+                list(t.drive_run.apply(real=False))
+            t.assertEqual(str(caught.exception), line)
+
+        with t.subTest('a real run stops at it before a write'):
+            before = snapshot(t.base)
+            run = t.make([Row('create', '', 'shows/x/INFO.yaml', '')])
+
+            with t.assertRaises(RunStopped) as caught:
+                list(run.apply(real=True))
+
+            t.assertEqual(str(caught.exception), line)
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('preflight refuses it when the drive holds its file'):
+            (t.root / 'shows/x').mkdir(parents=True, exist_ok=True)
+            (t.root / 'shows/x/INFO.yaml').write_bytes(outside.read_bytes())
+
+            ret = t.drive_run.failures
+
+            t.assertEqual(ret, [line])
+
+        with t.subTest('preflight refuses a linked folder part'):
+            t.reset()
+            folder = t.paths['preview'] / 'shows/x'
+            folder.rename(t.base / 'outside')
+            folder.symlink_to(t.base / 'outside')
+
+            ret = t.drive_run.failures
+
+            t.assertEqual(ret, [line])
+
+        with t.subTest('passes a link that stays inside the preview folder'):
+            t.reset()
+            preview.rename(t.paths['preview'] / 'inside.yaml')
+            preview.symlink_to(t.paths['preview'] / 'inside.yaml')
+
+            ret = t.drive_run.failures
+
+            t.assertEqual(ret, [])
+
     @patch('video_library.apply.DriveRun._device', autospec=True)
     def test_failures_device(t, device: object) -> None:
         device.side_effect = lambda run, path: 2 if 'Old' in str(path) else 1

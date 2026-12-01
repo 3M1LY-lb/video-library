@@ -1,7 +1,8 @@
 import re
 from collections import defaultdict
+from pathlib import Path
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from video_library import library
 from video_library.library import Disagreement, Library, Row, RulingEntry
@@ -4409,6 +4410,28 @@ class FoldersOfTests(TestCase):
             with t.subTest(path):
                 ret = library.folders_of(path)
                 t.assertEqual(ret, expected)
+
+
+class ResolvesInsideTests(TestCase):
+    """Unit tests for video_library.library.resolves_inside."""
+
+    def test_resolves_inside(t) -> None:
+        folder = MagicMock(spec=Path)
+        folder.resolve.return_value = Path('/plan/preview')
+        resolved = folder.__truediv__.return_value.resolve
+        for name, target, expected in (
+            ('takes a path that resolves inside', '/plan/preview/b/f', True),
+            ('refuses a path that resolves outside', '/plan/f', False),
+            ('refuses a sibling that starts with the folder name',
+             '/plan/preview2/f', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                resolved.return_value = Path(target)
+
+                ret = library.resolves_inside(folder, 'a/f')
+
+                t.assertIs(ret, expected)
+                folder.__truediv__.assert_called_with('a/f')
 
 
 class InRemovedTests(TestCase):

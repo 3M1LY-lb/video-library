@@ -69,12 +69,22 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check.problems
             t.assertEqual(ret, [])
 
+        with t.subTest('finds a preview path that leaves the preview folder'):
+            t.plan_check._leaving_info_paths = ['a/INFO.yaml']
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret, ['preview path leaves the preview folder: a/INFO.yaml']
+            )
+
         for path in (
             'shows/show.one/show.one.s01e01e02.title.mkv',
             'shows/show.two/show.two.s01e001e002.title.mkv',
             'shows/show.one/show.one.s01e01e02e03.title.mkv',
         ):
             with t.subTest('finds none in a multi-episode name', path=path):
+                t.plan_check.__dict__.pop('_leaving_info_paths', None)
                 rows = list(VALID)
                 rows[0] = Row('move', 'S/Show.S01E01.mkv', path, '')
                 subtitle = path.replace('.mkv', '.en.srt')
@@ -1447,10 +1457,14 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch.object(PlanCheck, '_leaving_info_paths', new_callable=PropertyMock)
     @patch(f'{SRC}.InfoText', autospec=True)
     @patch.object(PlanCheck, '_planned_info_paths', new_callable=PropertyMock)
     def test__planned_infos(
-        t, planned_info_paths: PropertyMock, info_text: Mock
+        t,
+        planned_info_paths: PropertyMock,
+        info_text: Mock,
+        leaving_info_paths: PropertyMock,
     ) -> None:
         planned = Mock(spec=['is_file', 'read_text'])
         missing = Mock(spec=['is_file', 'read_text'])
@@ -1464,6 +1478,7 @@ class PlanCheckTests(TestCase):
         }.__getitem__
         planned.is_file.return_value = True
         missing.is_file.return_value = False
+        leaving_info_paths.return_value = []
 
         with t.subTest('reads each planned file that the preview holds'):
             planned.read_text.side_effect = ['text']
@@ -1491,6 +1506,48 @@ class PlanCheckTests(TestCase):
                 str(caught.exception),
                 'cannot read shows/planned/INFO.yaml: not UTF-8',
             )
+
+        with t.subTest('leaves out a path that leaves the preview folder'):
+            t.plan_check.__dict__.pop('_planned_infos', None)
+            planned.reset_mock()
+            planned.read_text.side_effect = ['text']
+            leaving_info_paths.return_value = ['shows/planned/INFO.yaml']
+
+            ret = t.plan_check._planned_infos
+
+            t.assertEqual(ret, {})
+            t.assertEqual(planned.mock_calls, [])
+
+    @patch(f'{SRC}.resolves_inside', autospec=True)
+    @patch.object(PlanCheck, '_planned_info_paths', new_callable=PropertyMock)
+    def test__leaving_info_paths(
+        t, planned_info_paths: PropertyMock, resolves_inside: Mock
+    ) -> None:
+        planned_info_paths.return_value = ['in/INFO.yaml', 'out/INFO.yaml']
+        resolves_inside.side_effect = [True, False]
+
+        ret = t.plan_check._leaving_info_paths
+
+        t.assertEqual(ret, ['out/INFO.yaml'])
+        t.assertEqual(
+            resolves_inside.call_args_list,
+            [
+                call(t.preview, 'in/INFO.yaml'),
+                call(t.preview, 'out/INFO.yaml'),
+            ],
+        )
+
+    @patch.object(PlanCheck, '_leaving_info_paths', new_callable=PropertyMock)
+    def test__preview_path_problems(
+        t, leaving_info_paths: PropertyMock
+    ) -> None:
+        leaving_info_paths.return_value = ['a/INFO.yaml']
+
+        ret = t.plan_check._preview_path_problems
+
+        t.assertEqual(
+            ret, ['preview path leaves the preview folder: a/INFO.yaml']
+        )
 
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_movie_info_paths', new_callable=PropertyMock)

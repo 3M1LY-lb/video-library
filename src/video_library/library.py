@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from functools import cached_property
 from itertools import count
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
 
 from video_library.catalog import (
@@ -1790,6 +1790,25 @@ def folders_of(path: str) -> list[str]:
     """Return the folders of a relative path, from the top down."""
     parts = path.split('/')[:-1]
     return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
+
+
+def resolves_inside(folder: Path, path: str) -> bool:
+    """Return whether a relative path resolves under a folder, after each
+    link of both resolves.
+
+    Parameters
+    ----------
+    folder
+        The folder that must hold the path.
+    path
+        A path relative to `folder`.
+
+    Returns
+    -------
+    bool
+        Whether `path` resolves to a path under `folder`.
+    """
+    raise NotImplementedError
 
 
 def in_removed(path: str) -> bool:
