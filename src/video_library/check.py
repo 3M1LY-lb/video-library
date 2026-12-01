@@ -254,6 +254,33 @@ class PlanCheck:
         }
 
     @property
+    def _width_problems(self) -> list[str]:
+        """Show folders whose episode videos hold episode numbers of more
+        than one width, where a new path holds an episode video of the
+        show. A kept video counts."""
+        raise NotImplementedError
+
+    @property
+    def _episode_widths(self) -> dict[str, dict[int, str]]:
+        """The name with the highest episode number of each width of
+        episode number, by show folder, of the episode videos after the
+        plan: the settled new paths, the held old paths and the kept
+        paths."""
+        raise NotImplementedError
+
+    @cached_property
+    def _new_shows(self) -> set[str]:
+        """The show folders where a settled path holds an episode video."""
+        raise NotImplementedError
+
+    @property
+    def _held_paths(self) -> list[str]:
+        """The old paths of the rows that move or create a file outside
+        `_removed` and hold an open ruling. `apply` holds back such a row,
+        so its file stays at the old path."""
+        raise NotImplementedError
+
+    @property
     def _order_problems(self) -> list[str]:
         """Order tags of a wrong form, and order tags that two films of one
         collection take."""
@@ -555,6 +582,15 @@ def _reading_problems(path: str, movie: str) -> list[str]:
     if read == wanted:
         return []
     return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
+
+
+def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:
+    """Return the name with the highest episode number of each width of
+    episode number, by show folder, for the episode videos of `paths`.
+    The episode number follows the show name, and case does not matter.
+    The widths of a show ascend. A video under `extras/` is not an
+    episode video."""
+    raise NotImplementedError
 
 
 def _order_tag(folder: str, stems: list[str]) -> str:

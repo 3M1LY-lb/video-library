@@ -112,6 +112,25 @@ COPIES_TABLE = (
     'create\t\tx/020.0.film.two.2002/INFO.yaml\t\n'
     'rmdir\tstaging\t\t\n'
 )
+WIDTHS_LISTING = [
+    'shows/show.one/s01/show.one.s01e01.first.mkv',
+    'shows/show.two/s01/show.two.s01e01.first.mkv',
+    'shows/show.two/s01/show.two.s01e002.second.mkv',
+    'staging/b.mkv',
+    'staging/c.mkv',
+]
+WIDTHS_TABLE = (
+    'keep\tshows/show.one/s01/show.one.s01e01.first.mkv\t'
+    'shows/show.one/s01/show.one.s01e01.first.mkv\t\n'
+    'keep\tshows/show.two/s01/show.two.s01e01.first.mkv\t'
+    'shows/show.two/s01/show.two.s01e01.first.mkv\t\n'
+    'keep\tshows/show.two/s01/show.two.s01e002.second.mkv\t'
+    'shows/show.two/s01/show.two.s01e002.second.mkv\t\n'
+    'move\tstaging/b.mkv\t'
+    'shows/show.one/s01/show.one.s01e002.second.mkv\t\n'
+    'move\tstaging/c.mkv\t'
+    'shows/show.one/s01/show.one.s01e100.last.mkv\t\n'
+)
 
 
 def write_drive(root: Path) -> dict[str, Path]:
@@ -1121,6 +1140,27 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in '
             'x/010.0.film.one.2001\n'
+            'check failed: 1 problems\n',
+        )
+
+    def test_check_episode_widths(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(f'f\t10\t{path}\n' for path in WIDTHS_LISTING)
+        )
+        table = t.root / 'plan.tsv'
+        table.write_text(WIDTHS_TABLE)
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(table),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'episode numbers of 2 and 3 digits in shows/show.one: '
+            'show.one.s01e01.first.mkv, show.one.s01e100.last.mkv\n'
             'check failed: 1 problems\n',
         )
 

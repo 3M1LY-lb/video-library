@@ -7,6 +7,7 @@ from video_library.check import (
     _names_by_folder,
     _order_tag,
     _reading_problems,
+    _widths_by_show,
 )
 
 SRC = 'video_library.check'
@@ -61,7 +62,7 @@ class PlanCheckTests(TestCase):
 
         for path in (
             'shows/show.one/show.one.s01e01e02.title.mkv',
-            'shows/show.one/show.one.s01e001e002.title.mkv',
+            'shows/show.two/show.two.s01e001e002.title.mkv',
             'shows/show.one/show.one.s01e01e02e03.title.mkv',
         ):
             with t.subTest('finds none in a multi-episode name', path=path):
@@ -392,6 +393,13 @@ class PlanCheckTests(TestCase):
                   'movies/film.title.2001/film.title.2001.mkv'),
                  ('name breaks the rules: '
                   'movies/film.title.2001/film.title.2001.MKV')],
+            ),
+            (
+                {2: Row('move', 'S/Show.S01E10.mkv',
+                        'shows/show.one/show.one.s01e100.a.title.mkv',
+                        '')},
+                [('episode numbers of 2 and 3 digits in shows/show.one: '
+                  'show.one.s01e01.mkv, show.one.s01e100.a.title.mkv')],
             ),
         ):  # fmt: skip
             with t.subTest(expected[0]):
@@ -740,6 +748,19 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._settled_paths
 
         t.assertEqual(ret, ['folder/a.mkv', 'folder/INFO.yaml'])
+
+    def test__held_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'shows/x/a.mkv', 'shows/x/x.s01e001.mkv', 'case'),
+            Row('create', '', 'shows/x/INFO.yaml', 'case'),
+            Row('move', 'b.mkv', 'shows/x/x.s01e002.mkv', ''),
+            Row('move', 'c.mkv', '_removed/c.mkv', 'case'),
+            Row('keep', 'shows/x/d.mkv', 'shows/x/d.mkv', 'case'),
+        ]
+
+        ret = t.plan_check._held_paths
+
+        t.assertEqual(ret, ['shows/x/a.mkv', ''])
 
     def test__video_stems(t) -> None:
         t.plan_check._rows = [
@@ -1167,6 +1188,112 @@ class PlanCheckTests(TestCase):
             },
         )
 
+    @patch.object(PlanCheck, '_new_shows', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_episode_widths', new_callable=PropertyMock)
+    def test__width_problems(
+        t, episode_widths: PropertyMock, new_shows: PropertyMock
+    ) -> None:
+        with t.subTest('refuses two widths in a show with a new episode'):
+            episode_widths.return_value = {
+                'shows/show.one': {
+                    2: 'show.one.s01e01.kept.mkv',
+                    3: 'show.one.s01e002.new.mkv',
+                },
+            }
+            new_shows.return_value = {'shows/show.one'}
+
+            ret = t.plan_check._width_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'episode numbers of 2 and 3 digits in shows/show.one: '
+                        'show.one.s01e01.kept.mkv, show.one.s01e002.new.mkv'
+                    )
+                ],
+            )
+
+        with t.subTest('accepts one width in a show with a new episode'):
+            episode_widths.return_value = {
+                'shows/show.one': {2: 'show.one.s01e01.kept.mkv'},
+            }
+            new_shows.return_value = {'shows/show.one'}
+
+            ret = t.plan_check._width_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('accepts two widths in a show without a new episode'):
+            episode_widths.return_value = {
+                'shows/show.one': {
+                    2: 'show.one.s01e01.kept.mkv',
+                    3: 'show.one.s01e002.kept.mkv',
+                },
+                'shows/show.two': {2: 'show.two.s01e01.new.mkv'},
+            }
+            new_shows.return_value = {'shows/show.two'}
+
+            ret = t.plan_check._width_problems
+
+            t.assertEqual(ret, [])
+
+    @patch(f'{SRC}._widths_by_show', autospec=True)
+    def test__episode_widths(t, widths_by_show: Mock) -> None:
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'shows/show.one/show.one.s01e01.mkv', ''),
+            Row('remove', 'b.mkv', '_removed/b.mkv', ''),
+            Row(
+                'move',
+                'shows/show.one/s01/show.one.s01e03.mkv',
+                'shows/show.one/show.one.s01e003.mkv',
+                'case',
+            ),
+            Row('move', 'c.mkv', 'shows/show.one/show.one.s01e04.mkv', 'case'),
+            Row(
+                'keep',
+                'shows/show.one/show.one.s01e002.mkv',
+                'shows/show.one/show.one.s01e002.mkv',
+                '',
+            ),
+        ]
+
+        ret = t.plan_check._episode_widths
+
+        t.assertIs(ret, widths_by_show.return_value)
+        widths_by_show.assert_called_once_with(
+            [
+                'shows/show.one/show.one.s01e01.mkv',
+                'shows/show.one/s01/show.one.s01e03.mkv',
+                'c.mkv',
+                'shows/show.one/show.one.s01e002.mkv',
+            ]
+        )
+
+    @patch(f'{SRC}._widths_by_show', autospec=True)
+    def test__new_shows(t, widths_by_show: Mock) -> None:
+        widths_by_show.return_value = {
+            'shows/show.one': {2: 'show.one.s01e01.mkv'},
+        }
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'shows/show.one/show.one.s01e01.mkv', ''),
+            Row('remove', 'b.mkv', '_removed/b.mkv', ''),
+            Row('move', 'c.mkv', 'shows/show.one/show.one.s01e03.mkv', 'case'),
+            Row(
+                'keep',
+                'shows/show.one/show.one.s01e002.mkv',
+                'shows/show.one/show.one.s01e002.mkv',
+                '',
+            ),
+        ]
+
+        ret = t.plan_check._new_shows
+
+        t.assertEqual(ret, {'shows/show.one'})
+        widths_by_show.assert_called_once_with(
+            ['shows/show.one/show.one.s01e01.mkv']
+        )
+
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__order_problems(t, order_tags: PropertyMock) -> None:
         with t.subTest('refuses an order tag of a wrong form'):
@@ -1360,6 +1487,70 @@ class ReadingProblemsTests(TestCase):
             ],
         )
         t.assertEqual(t.clean_title.mock_calls, [call('film.two.2002.mkv')])
+
+
+class WidthsByShowTests(TestCase):
+    """Unit tests for video_library.check._widths_by_show."""
+
+    def test_groups_by_show(t) -> None:
+        # The paths are out of order, so that the order of the widths shows
+        # the sort. The name with the highest number of width 3 is neither
+        # the first nor the last name of that width.
+        paths = [
+            'shows/show.one/s02/show.one.s02e003.next.mkv',
+            'shows/show.one/s01/show.one.s01e100.last.mp4',
+            'shows/show.one/s01/show.one.s01e002.new.mkv',
+            'shows/show.one/s01/show.one.s01e01.kept.mkv',
+            'shows/show.two/show.two.s01e01e02.mkv',
+        ]
+
+        ret = _widths_by_show(paths)
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/show.one': {
+                    2: 'show.one.s01e01.kept.mkv',
+                    3: 'show.one.s01e100.last.mp4',
+                },
+                'shows/show.two': {2: 'show.two.s01e01e02.mkv'},
+            },
+        )
+        t.assertEqual(list(ret['shows/show.one']), [2, 3])
+
+    def test_leaves_out_other_files(t) -> None:
+        paths = [
+            'shows/show.one/extras/show.one.s01e001.clip.mkv',
+            'shows/show.one/s01/show.one.s01e001.en.srt',
+            'shows/show.one/s01/show.one.s01e001.jpg',
+            'shows/show.one/s01/show.one.s01e001.txt',
+            'shows/show.one/s01/show.one.pilot.mkv',
+            'movies/film.s01e001.2001/film.s01e001.2001.mkv',
+        ]
+
+        ret = _widths_by_show(paths)
+
+        t.assertEqual(ret, {})
+
+    def test_reads_the_code_after_the_show_name(t) -> None:
+        for case, path, show, widths in (
+            ('reads the code after a show name that holds a code',
+             'shows/c.s1e1/c.s1e1.s01e001.t.mkv', 'shows/c.s1e1',
+             {3: 'c.s1e1.s01e001.t.mkv'}),
+            ('ignores the case of the name',
+             'shows/b/B.S01E100.mkv', 'shows/b', {3: 'B.S01E100.mkv'}),
+            ('ignores the case of the extension',
+             'shows/a/a.s01e01.t.MKV', 'shows/a', {2: 'a.s01e01.t.MKV'}),
+        ):  # fmt: skip
+            with t.subTest(case):
+                ret = _widths_by_show([path])
+
+                t.assertEqual(ret, {show: widths})
+
+        with t.subTest('reads the code in ASCII only'):
+            ret = _widths_by_show(['shows/a/a.\u017f01e001.mkv'])
+
+            t.assertEqual(ret, {})
 
 
 class OrderTagTests(TestCase):
