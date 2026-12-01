@@ -629,6 +629,9 @@ changes no mode and no owner.
   one of the two images a rule with `action = 'remove'`. A film folder, a
   show folder, and the season folders of a show release merge their
   actor images in the same way.
+  `plan` prints the count of the images that it removes in this way as
+  `actor namesakes: <n>`, after the count of each action, and leaves the
+  line out for 0.
 - By a read of the Kodi source, Kodi reads this layout when the source of
   `movies/` has "Movies are in separate folders that match the movie
   title" off and "Scan recursively" on.
