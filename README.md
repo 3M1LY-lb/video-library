@@ -276,6 +276,10 @@ changes no mode and no owner.
   video for the thumb of an episode, such as a video under a rule with
   `action`. A rule with `action` for the thumb, such as one rule for the
   video and its thumb, ends the stop.
+- `plan` stops with `cannot choose a copy for the thumb: <old path>` when
+  two placed videos have the stem of the thumb, such as `a.mkv` and
+  `a.mp4`. A rule with `action` for the thumb or for one of the two videos
+  ends the stop. The thumb then follows the video that the plan places.
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
@@ -860,7 +864,10 @@ copy stops `plan`. Each other `.nfo` file moves to `_removed/`.
   than 1 MiB.
 - `cannot choose a copy for the .nfo file: <old path>`: a `movie.nfo` file,
   or a Kodi `.nfo` file whose video moves out, when the film folder of its
-  rule holds two or more videos, such as two copies.
+  rule holds two or more videos, such as two copies. A Kodi `.nfo` file of
+  an episode stops the same way when two placed videos have its stem, such
+  as `a.mkv` and `a.mp4`. A rule with `action` for the file or for one of
+  the videos ends the stop.
 - `.nfo file without a video: <old path>`: a Kodi `.nfo` file for which
   `plan` finds no video. A file whose video moves out also stops when the
   film folder of its rule holds no video. A rule for the file that names

@@ -505,17 +505,20 @@ class Library:
         Raises
         ------
         ValueError
-            A thumb finds neither a placed video nor a kept video.
+            A thumb finds neither a placed video nor a kept video, or it
+            finds two placed videos of its stem.
         """
         videos = {}
         for path, placement in self._placements.items():
             if placement.kind != 'thumb':
                 continue
             owner = placement.artwork_owner
-            video = self._episode_video(owner, path)
-            if not video:
+            found = self._episode_videos(owner, path)
+            if len(found) > 1:
+                raise ValueError(f'cannot choose a copy for the thumb: {path}')
+            if not found:
                 raise ValueError(f'thumb without a video: {path}')
-            videos[path] = video
+            videos[path] = found[0]
         return videos
 
     def _episode_videos(self, owner: str, path: str) -> list[str]:
@@ -523,21 +526,20 @@ class Library:
         video whose path without extension is `owner`, or, when no listed
         video has that path, the kept video of the episode of the file at
         `path`, if the episode has one."""
-        raise NotImplementedError
-
-    def _episode_video(self, owner: str, path: str) -> str:
-        """Return the video of a file that follows an episode: the placed
-        video whose path without extension is `owner`, or, when no listed
-        video has that path, the kept video of the episode of the file at
-        `path`, or ''."""
         if owner in self._listed_videos:
-            return self._videos_by_stem.get(owner, '')
-        return self._kept_video(path)
+            return self._videos_by_stem.get(owner, [])
+        kept = self._kept_video(path)
+        return [kept] if kept else []
 
     @cached_property
-    def _videos_by_stem(self) -> dict[str, str]:
-        """The old path of each video, by its path without extension."""
-        return {video.rsplit('.', 1)[0]: video for video in self._videos}
+    def _videos_by_stem(self) -> dict[str, list[str]]:
+        """The old paths of the videos, in order, by their path without
+        extension."""
+        videos: dict[str, list[str]] = {}
+        for video in self._videos:
+            stem = video.rsplit('.', 1)[0]
+            videos.setdefault(stem, []).append(video)
+        return videos
 
     @cached_property
     def _film_folders(self) -> set[str]:
@@ -704,30 +706,29 @@ class Library:
         Raises
         ------
         ValueError
-            No video matches the file, or the film folder that the file
+            No video matches the file, the file of an episode finds two
+            placed videos of its stem, or the film folder that the file
             follows holds two or more videos.
         """
         name = path.rpartition('/')[2]
         stem = path.rsplit('.', 1)[0]
         if self._rules[path].show:
-            video = self._episode_video(stem, path)
-            if not video:
-                raise ValueError(f'.nfo file without a video: {path}')
-            return video
-        if name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
+            videos = self._episode_videos(stem, path)
+        elif name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
             return self._video_of(path)
-        folder = _movie_folder(self._rules[path])
-        films = [
-            video
-            for video, target in self._video_targets.items()
-                if target.rpartition('/')[0] == folder
-                and self._placements[video].extension in VIDEOS
-        ]  # fmt: skip
-        if len(films) > 1:
+        else:
+            folder = _movie_folder(self._rules[path])
+            videos = [
+                video
+                for video, target in self._video_targets.items()
+                    if target.rpartition('/')[0] == folder
+                    and self._placements[video].extension in VIDEOS
+            ]  # fmt: skip
+        if len(videos) > 1:
             raise ValueError(f'cannot choose a copy for the .nfo file: {path}')
-        if not films:
+        if not videos:
             raise ValueError(f'.nfo file without a video: {path}')
-        return films[0]
+        return videos[0]
 
     @cached_property
     def _ruled_out_stems(self) -> frozenset[str]:
