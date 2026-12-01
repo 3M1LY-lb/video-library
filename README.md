@@ -614,6 +614,10 @@ changes no mode and no owner.
   to that path, and the image that the library holds there. Of a group of
   two or more, the keeper is the image with the first old path in sorted
   order.
+  An image that the library holds at that path and that stays there
+  outranks each other image. An image that a rule with
+  `action = 'remove'` moves out is in no group, so such a rule for the
+  image of the library lets a new image take its path.
   Each other image of the group whose listed size equals the size of the
   keeper gets a `remove` row to `_removed/`, the row that a rule with
   `action = 'remove'` gives. The equal listed size is the evidence of

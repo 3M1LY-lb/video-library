@@ -297,10 +297,14 @@ class Library:
     def _actor_keepers(self) -> dict[str, str]:
         """The old path of the keeper of each new path of the actor
         images: the image with the first old path.
+
+        An image that stays at its listed path outranks each other image
+        of that path.
         """
         keepers: dict[str, str] = {}
         for path, target in sorted(self._actor_targets.items()):
-            keepers.setdefault(target, path)
+            if path == target or target not in keepers:
+                keepers[target] = path
         return keepers
 
     @cached_property
