@@ -231,8 +231,8 @@ class PlanCheck:
 
     @property
     def _kodi_problems(self) -> list[str]:
-        """Show, movie, and collection film names that Kodi reads otherwise
-        than planned."""
+        """Show, movie, series, and collection film names that Kodi reads
+        otherwise than planned."""
         problems = []
         for path in self._library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
@@ -240,6 +240,8 @@ class PlanCheck:
             folder = path.rpartition('/')[0]
             if path.startswith('shows/') and '/extras/' not in path:
                 problems.extend(_episode_problems(path))
+            elif folder in self._series_folders:
+                problems.extend(_series_problems(path))
             elif path.startswith('movies/'):
                 problems.extend(_movie_problems(path))
             elif folder in self._collection_movies:
@@ -253,7 +255,14 @@ class PlanCheck:
         year word, and that hold a video stem other than `<folder>` and
         `<folder>.*`.
         Each other folder of `movies/` is a film folder."""
-        raise NotImplementedError
+        return {
+            folder
+            for folder, stems in self._video_stems.items()
+                if MOVIE_FOLDER_PATH.fullmatch(folder)
+                and not MOVIE_FOLDER.fullmatch(folder.rpartition('/')[2])
+            for stem in stems
+                if not f'{stem}.'.startswith(folder.rpartition('/')[2] + '.')
+        }  # fmt: skip
 
     @property
     def _collection_movies(self) -> dict[str, str]:
@@ -588,7 +597,16 @@ def _series_problems(path: str) -> list[str]:
     """Return the problems of a video path of a series folder, against the
     stem up to and with its last year word. Without a year word, Kodi must
     read no year and a title of the first words of the stem."""
-    raise NotImplementedError
+    name = path.rpartition('/')[2]
+    stem = name.rsplit('.', 1)[0]
+    dated = SERIES_TITLE.match(stem)
+    if dated:
+        return _reading_problems(path, dated[0])
+    title, year = clean_title(name)
+    words = title.split(' ')
+    if not year and stem.split('.')[: len(words)] == words:
+        return []
+    return [_reading_line(path, (title, year))]
 
 
 def _movie_problems(path: str) -> list[str]:
@@ -598,18 +616,24 @@ def _movie_problems(path: str) -> list[str]:
 
 def _reading_problems(path: str, movie: str) -> list[str]:
     """Return the problems of a film path against `movie`, the name of its
-    film: `movie` holds no year, or Kodi reads the file name otherwise
-    than `movie`."""
+    film: Kodi reads the file name otherwise than `movie`. A `movie` that
+    ends in a year word reads as the words before it and that year, and
+    another `movie` reads as all its words and no year."""
     name = path.rsplit('/', 1)[-1]
     planned = MOVIE_FOLDER.fullmatch(movie)
-    if not planned:
-        return [f'movie folder without a year: {path}']
-    title, year = planned.groups()
+    title, year = planned.groups() if planned else (movie, '')
     wanted = (title.replace('.', ' '), year)
     read = clean_title(name)
     if read == wanted:
         return []
-    return [f'Kodi reads {read[0]!r} {read[1]} from {path}']
+    return [_reading_line(path, read)]
+
+
+def _reading_line(path: str, read: tuple[str, str]) -> str:
+    """Return the line that names `read`, the title and the year that Kodi
+    reads from `path`. An empty year adds no word to the line."""
+    reading = f'{read[0]!r} {read[1]}'.rstrip()
+    return f'Kodi reads {reading} from {path}'
 
 
 def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:

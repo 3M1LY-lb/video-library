@@ -76,6 +76,40 @@ Each of the three tests refuses a set of videos only when a new path of a
 row without an open ruling holds at least one of them, because `apply`
 holds back a row with an open ruling, and its new path is provisional.
 
+`check` replays the name reading of Kodi on each video under `movies/`.
+A year word is a word from `1900` to `2099`, such as `2001`. Another
+word of four digits, such as `1234`, is a word of the title.
+
+- A folder of `movies/` whose name ends in a dot and a year word, such
+  as `movies/film.one.2001/`, is a film folder. The title is the folder
+  name. Kodi must read the words before the year word as the title, and
+  the year word as the year.
+- A folder of `movies/` whose name does not end in a year word is a film
+  folder when each video stem equals the folder name or starts with the
+  folder name and a dot, such as `movies/film.one/film.one.mkv`. The
+  title is the folder name. Kodi must read all the words of the folder
+  name as the title, and no year.
+- Each other folder of `movies/` is a series folder. It holds the films
+  of one series, such as `movies/some.series/film.one.2001.mkv` and
+  `movies/some.series/film.two.2003.mkv`. The title of each video is
+  its stem up to and with its last year word, and Kodi must read it as
+  in a film folder. From a stem without a year word, Kodi must read no
+  year, and a title of the first words of the stem. `check` cannot find
+  a label in such a stem, so it tests no more there.
+
+The name of a series folder must not end in a year word, because `check`
+tests `movies/some.series.2001/` as a film folder. So
+`movies/some.series.2001/film.one.2001.mkv` gets
+`Kodi reads 'film one' 2001 from movies/some.series.2001/film.one.2001.mkv`.
+
+Kodi ends a title at a year word, and at a word that it knows as a tag,
+such as `extended` or `3d`. Without a year, Kodi reads a label as a part
+of the title when it does not know the first word of the label. So a
+copy with such a label needs the year. For `film.one.hsbs.3d.mkv` in
+`movies/film.one/`, `check` gives
+`Kodi reads 'film one hsbs' from movies/film.one/film.one.hsbs.3d.mkv`.
+`movies/film.one.2001/film.one.2001.hsbs.3d.mkv` passes.
+
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
 test a kept path against the name rules, the names that Kodi reads or the
@@ -736,11 +770,11 @@ files:
 
 `check` tests the film folders of a collection:
 
-- The name of the film ends in its year, as under `movies/`. The catalog
-  accepts a movie without a year, but `check` refuses its videos, such as
-  with `movie folder without a year: x/010.0.film.one/film.one.mkv`. Kodi
-  ends the title of a film at its year. Without a year, Kodi reads the
-  label of a copy as a part of the title.
+- `check` tests a film folder of a collection as a film folder under
+  `movies/`, and never as a series folder. So a film without a year
+  passes, such as `x/010.0.film.one/film.one.mkv`, and a copy with a
+  label needs the year when Kodi does not know the first word of the
+  label.
 - `check` replays the name reading of Kodi against the folder name
   without its order tag, as under `movies/`. For the movie
   `film.six.1080p.2006`, it gives

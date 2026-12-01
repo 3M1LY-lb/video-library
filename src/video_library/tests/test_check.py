@@ -6,6 +6,7 @@ from video_library.check import (
     Row,
     _names_by_folder,
     _order_tag,
+    _reading_line,
     _reading_problems,
     _series_problems,
     _widths_by_show,
@@ -1696,6 +1697,22 @@ class ReadingProblemsTests(TestCase):
             ],
         )
         t.assertEqual(t.clean_title.mock_calls, [call('film.two.2002.mkv')])
+
+
+class ReadingLineTests(TestCase):
+    """Unit tests for video_library.check._reading_line."""
+
+    def test_names_the_title_and_the_year(t) -> None:
+        ret = _reading_line('movies/film.one/film.one.mkv', ('film', '2001'))
+        t.assertEqual(
+            ret, "Kodi reads 'film' 2001 from movies/film.one/film.one.mkv"
+        )
+
+    def test_leaves_out_an_empty_year(t) -> None:
+        ret = _reading_line('movies/film.one/film.one.mkv', ('film one', ''))
+        t.assertEqual(
+            ret, "Kodi reads 'film one' from movies/film.one/film.one.mkv"
+        )
 
 
 class WidthsByShowTests(TestCase):
