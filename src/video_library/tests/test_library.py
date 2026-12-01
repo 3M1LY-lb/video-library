@@ -1724,15 +1724,15 @@ class LibraryTests(TestCase):
             },
         )
 
-    @patch.object(Library, '_kept_video', autospec=True)
-    def test__thumb_videos(t, kept_video: Mock) -> None:
+    @patch.object(Library, '_rule_video', autospec=True)
+    def test__thumb_videos(t, rule_video: Mock) -> None:
         t.library._videos_by_stem = {
             's/a': ['s/a.mkv'],
             's/b': ['s/b.mp4'],
             's/e': ['s/e.mkv', 's/e.mp4'],
         }
         t.library._listed_videos = frozenset({'s/a', 's/b', 's/c', 's/e'})
-        kept_video.return_value = 'shows/x/x.s01e01.mkv'
+        rule_video.return_value = 'shows/x/x.s01e01.mkv'
         with t.subTest('finds the video of each episode thumb'):
             t.library._placements = {
                 's/a.mkv': placement('episode'),
@@ -1783,16 +1783,16 @@ class LibraryTests(TestCase):
             ret = t.library._thumb_videos
 
             t.assertEqual(ret, {'late/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
-            kept_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
+            rule_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
 
-    @patch.object(Library, '_kept_video', autospec=True)
-    def test__episode_videos(t, kept_video: Mock) -> None:
+    @patch.object(Library, '_rule_video', autospec=True)
+    def test__episode_videos(t, rule_video: Mock) -> None:
         t.library._videos_by_stem = {
             's/a': ['s/a.mkv'],
             's/e': ['s/e.mkv', 's/e.mp4'],
         }
         t.library._listed_videos = frozenset({'s/a', 's/b', 's/e'})
-        kept_video.return_value = 'shows/x/x.s01e01.mkv'
+        rule_video.return_value = 'shows/x/x.s01e01.mkv'
         for owner, expected in (
             ('s/a', ['s/a.mkv']),
             ('s/b', []),
@@ -1805,14 +1805,14 @@ class LibraryTests(TestCase):
                 t.assertEqual(ret, expected)
 
         with t.subTest('a late file of an episode without a kept video'):
-            kept_video.return_value = ''
+            rule_video.return_value = ''
 
             ret = t.library._episode_videos('late/d', 'late/d.nfo')
 
             t.assertEqual(ret, [])
 
         t.assertEqual(
-            kept_video.mock_calls,
+            rule_video.mock_calls,
             [call(t.library, 'late/c.nfo'), call(t.library, 'late/d.nfo')],
         )
 
@@ -4064,7 +4064,7 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'subtitle without a video: L/a.srt'
             )
 
-    def test__kept_video(t) -> None:
+    def test__rule_video(t) -> None:
         with t.subTest('default parameters'):
             t.library._rules = {'a.srt': rule(movie='one')}
             t.library._placements = {'staging/one.mkv': placement('movie')}
@@ -4072,7 +4072,7 @@ class LibraryTests(TestCase):
                 'movies/one': {'staging/one.mkv': 'movies/one/one.mkv'}
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, '')
 
@@ -4083,7 +4083,7 @@ class LibraryTests(TestCase):
                 'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, 'movies/one/one.mkv')
 
@@ -4096,7 +4096,7 @@ class LibraryTests(TestCase):
                 }
             }
 
-            ret = t.library._kept_video('a.srt', placed=True)
+            ret = t.library._rule_video('a.srt', placed=True)
 
             t.assertEqual(ret, '')
 
@@ -4109,7 +4109,7 @@ class LibraryTests(TestCase):
                 }
             }
 
-            ret = t.library._kept_video('a.srt', placed=True)
+            ret = t.library._rule_video('a.srt', placed=True)
 
             t.assertEqual(ret, 'staging/one.2001.mkv')
 
@@ -4122,7 +4122,7 @@ class LibraryTests(TestCase):
                 }
             }
 
-            ret = t.library._kept_video('a.srt', placed=True)
+            ret = t.library._rule_video('a.srt', placed=True)
 
             t.assertEqual(ret, 'staging/One.JA.mkv')
 
@@ -4134,7 +4134,7 @@ class LibraryTests(TestCase):
                 }
             }
 
-            ret = t.library._kept_video('a.srt', placed=True)
+            ret = t.library._rule_video('a.srt', placed=True)
 
             t.assertEqual(ret, '')
 
@@ -4144,7 +4144,7 @@ class LibraryTests(TestCase):
                 'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}
             }
 
-            ret = t.library._kept_video('a.srt', placed=True)
+            ret = t.library._rule_video('a.srt', placed=True)
 
             t.assertEqual(ret, '')
 
@@ -4152,7 +4152,7 @@ class LibraryTests(TestCase):
             t.library._rules = {'a.srt': None}
             t.library._kept_videos = {'movies/one': ['movies/one/one.mkv']}
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, '')
 
@@ -4168,7 +4168,7 @@ class LibraryTests(TestCase):
                 '1x1.mkv': placement('keep', season=1, episode=1),
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, 'movies/one/one.mkv')
 
@@ -4184,7 +4184,7 @@ class LibraryTests(TestCase):
                 '2x2.mkv': placement('keep', season=2, episode=2),
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, '2x1.mkv')
 
@@ -4198,7 +4198,7 @@ class LibraryTests(TestCase):
                 ),
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, '')
 
@@ -4215,7 +4215,7 @@ class LibraryTests(TestCase):
                 'shows/x/2x1.mkv': placement('keep', season=2, episode=1),
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, 'shows/x/2x1.mkv')
 
@@ -4227,7 +4227,7 @@ class LibraryTests(TestCase):
                 'clip.mkv': placement('keep'),
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, '')
 
@@ -4235,7 +4235,7 @@ class LibraryTests(TestCase):
             t.library._rules = {'a.srt': rule()}
             t.library._kept_videos = {'': ['other/a.mkv']}
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._rule_video('a.srt')
 
             t.assertEqual(ret, '')
 

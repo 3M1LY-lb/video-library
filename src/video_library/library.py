@@ -580,7 +580,7 @@ class Library:
         `path`, if the episode has one."""
         if owner in self._listed_videos:
             return self._videos_by_stem.get(owner, [])
-        kept = self._kept_video(path)
+        kept = self._rule_video(path)
         return [kept] if kept else []
 
     @cached_property
@@ -1681,7 +1681,7 @@ class Library:
         found = (
             _matching_video(videos, stem, key, in_subs, by_episode)
             if videos
-            else self._kept_video(path, placed=placed)
+            else self._rule_video(path, placed=placed)
         )
         if found:
             return found
@@ -1689,8 +1689,9 @@ class Library:
             raise ValueError(f'.nfo file without a video: {path}')
         raise ValueError(f'subtitle without a video: {path}')
 
-    def _kept_video(self, path: str, placed: bool = False) -> str:
-        """Return the only kept video that fits the rule of a file, or ''.
+    def _rule_video(self, path: str, placed: bool = False) -> str:
+        """Return the one video, placed or kept, of the film folder or the
+        show of the rule of a file, or ''.
 
         With `placed`, a video that the plan places in the film folder of a
         rule with `movie` also counts.
