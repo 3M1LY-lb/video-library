@@ -125,7 +125,9 @@ def _check(arguments: Namespace) -> int:
     """Check the plan table and print each note and each problem, or
     report a stop without a traceback."""
     try:
-        check = check_plan(arguments.listing, arguments.plan)
+        check = check_plan(
+            arguments.listing, arguments.plan, arguments.preview
+        )
         notes = check.notes
         problems = check.problems
     except CHECK_STOPS as stop:
@@ -155,7 +157,9 @@ def _drive_command(arguments: Namespace) -> int:
     command = arguments.command
     if command in CHECKED:
         try:
-            check = check_plan(arguments.listing, arguments.plan)
+            check = check_plan(
+                arguments.listing, arguments.plan, arguments.preview
+            )
             notes = check.notes
             problems = check.problems
         except ValueError as stop:

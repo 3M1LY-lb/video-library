@@ -23,7 +23,8 @@ python3 -I bin/video-library plan \
 
 python3 -I bin/video-library check \
   --listing <listing.tsv> \
-  --plan <plan folder>/plan.tsv
+  --plan <plan folder>/plan.tsv \
+  [--preview <preview folder of another plan part>]
 ```
 
 `plan` writes the same files on each run with the same inputs. When an
@@ -173,6 +174,40 @@ the exit code, and the count of problems does not hold it. `check`,
 `preflight`, `apply` and `delete` print the notes first, before the
 problems of the check and the lines of a drive command.
 
+The two notes name what `--preview <folder>` can cover: a plan part
+without a `preview` folder, and a folder whose `INFO.yaml` is not in the
+`preview` folder. When another plan part creates that `INFO.yaml`, give
+`check` the `preview` folder of that part with `--preview`. The
+cover test then reads the planned `INFO.yaml` of a folder from the own
+`preview` folder first. It reads the second folder only for a folder that
+gets a video by a `move` row and whose `INFO.yaml` is not in the own
+`preview` folder. `check` names each folder that the second folder covers,
+in sorted order: `note: INFO.yaml from --preview: <folder>, <folder>`.
+This note comes after `note: no planned INFO.yaml`. With `--preview`, a
+plan part without a `preview` folder of its own gets these two notes in
+place of `note: no preview folder`. A folder whose `INFO.yaml` is in
+both `preview` folders is a problem:
+`INFO.yaml in both preview folders: <folder>/INFO.yaml`. The cover test
+then reads the file of the own `preview` folder. No other test reads the
+second folder: the key `series` comes from the own `preview` folder.
+
+`check`, `preflight`, `apply` and `delete` test the folder of `--preview`
+before any other test. Each refusal prints its reason after
+`check stopped:` and exits with 1:
+
+- `preview folder not found: <path>`: the path is not there, or it is not
+  a folder. Give the `preview` folder of the other plan part.
+- `preview folder is a link: <path>`: give the folder that the link
+  names.
+- `preview folder overlaps the preview of the plan: <path>`: the path is
+  the own `preview` folder, lies in it, or holds it. Give the `preview`
+  folder of the other plan part.
+
+A planned `INFO.yaml` of the second folder that resolves outside it, such
+as through a link, fails as `--preview path leaves its folder: <path>`,
+and `check` does not read it. To clear it, remove the link, or run `plan`
+for the other part again.
+
 Kodi ends a title at a year word, and at a word that it knows as a tag,
 such as `extended` or `3d`. Without a year, Kodi reads a label as a part
 of the title when it does not know the first word of the label. So a
@@ -256,6 +291,10 @@ python3 -I bin/video-library <command> \
   and exit with 1.
 - `--scope <new folder>` limits `preflight` and `apply` to the rows of one
   new folder. A scoped run removes no folder.
+- `--preview <folder>` gives the plan check of `preflight`, `apply` and
+  `delete` the `preview` folder of another plan part, as for `check`. The
+  drive run does not read it: `apply --real` creates each file from the
+  own `preview` folder, and `verify` and `undo` do not take the option.
 - `verify` confirms each done row of the journal on the drive, and counts
   the rows that it checked. A `keep` row has no journal line, so `verify`
   does not check or count it.

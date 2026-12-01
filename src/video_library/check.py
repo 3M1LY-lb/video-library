@@ -35,8 +35,9 @@ _MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
 
 
 class PlanCheck:
-    """A plan table, checked against the listing that it plans and the
-    preview folder beside it."""
+    """A plan table, checked against the listing that it plans, the
+    preview folder beside it, and optionally a second preview folder for
+    the `INFO.yaml` cover test."""
 
     def __init__(
         self,
@@ -59,6 +60,7 @@ class PlanCheck:
             *self._ruling_problems,
             *self._path_problems,
             *self._preview_path_problems,
+            *self._second_path_problems,
             *self._file_problems,
             *self._shared_problems,
             *self._case_problems,
@@ -68,6 +70,7 @@ class PlanCheck:
             *self._kodi_problems,
             *self._series_key_problems,
             *self._cover_problems,
+            *self._both_preview_problems,
             *self._copy_problems,
             *self._width_problems,
             *self._order_problems,
@@ -153,13 +156,20 @@ class PlanCheck:
     def _second_path_problems(self) -> list[str]:
         """Planned `INFO.yaml` paths that resolve outside the second
         preview folder."""
-        raise NotImplementedError
+        return [
+            f'--preview path leaves its folder: {path}'
+            for path in self._second_leaving_paths
+        ]
 
     @cached_property
     def _second_leaving_paths(self) -> list[str]:
         """The paths of `_second_info_paths` that resolve outside the
         second preview folder, such as through a link."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._second_info_paths
+                if not resolves_inside(self._second_preview, path)
+        ]  # fmt: skip
 
     @property
     def _file_problems(self) -> list[str]:
@@ -360,11 +370,7 @@ class PlanCheck:
             file = self._preview / path
             if not file.is_file():
                 continue
-            try:
-                text = file.read_text(encoding='utf-8')
-            except UnicodeDecodeError as error:
-                raise ValueError(f'cannot read {path}: not UTF-8') from error
-            infos[path] = InfoText(text, path)
+            infos[path] = _read_info(file, path)
         return infos
 
     @property
@@ -410,13 +416,13 @@ class PlanCheck:
 
     @property
     def _cover_problems(self) -> list[str]:
-        """Videos that no key under `files` of the planned `INFO.yaml` of
-        their library folder covers. A folder without a planned `INFO.yaml`
-        is left out."""
+        """Videos that no key under `files` of the `INFO.yaml` of their
+        library folder in `_cover_infos` covers. A folder without such a
+        file is left out."""
         return [
             f'video without an INFO.yaml entry: {path}'
             for folder, paths in self._placed_videos.items()
-                if (info := self._planned_infos.get(f'{folder}/INFO.yaml'))
+                if (info := self._cover_infos.get(f'{folder}/INFO.yaml'))
             for path in paths
                 if not covers(info.entries, _info_item(path))
         ]  # fmt: skip
@@ -425,7 +431,7 @@ class PlanCheck:
     def _cover_infos(self) -> dict[str, InfoText]:
         """The planned `INFO.yaml` texts of the cover test, by path: each
         text of `_planned_infos`, then each text of `_second_infos`."""
-        raise NotImplementedError
+        return {**self._planned_infos, **self._second_infos}
 
     @cached_property
     def _second_infos(self) -> dict[str, InfoText]:
@@ -437,25 +443,40 @@ class PlanCheck:
         ValueError
             A file is not UTF-8.
         """
-        raise NotImplementedError
+        return {
+            path: _read_info(self._second_preview / path, path)
+            for path in self._second_files
+                if path not in self._planned_infos
+        }  # fmt: skip
 
     @cached_property
     def _second_files(self) -> list[str]:
         """The paths of `_second_info_paths` that the second preview
         folder holds as files. A path of `_second_leaving_paths` is left
         out."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._second_info_paths
+                if path not in self._second_leaving_paths
+                and (self._second_preview / path).is_file()
+        ]  # fmt: skip
 
     @property
     def _second_info_paths(self) -> list[str]:
         """The `INFO.yaml` path of each library folder of
         `_placed_videos`, or none without a second preview folder."""
-        raise NotImplementedError
+        if self._second_preview is None:
+            return []
+        return [f'{folder}/INFO.yaml' for folder in self._placed_videos]
 
     @property
     def _both_preview_problems(self) -> list[str]:
         """Planned `INFO.yaml` files that both preview folders hold."""
-        raise NotImplementedError
+        return [
+            f'INFO.yaml in both preview folders: {path}'
+            for path in self._second_files
+                if path in self._planned_infos
+        ]  # fmt: skip
 
     @property
     def _copy_problems(self) -> list[str]:
@@ -764,31 +785,38 @@ class PlanCheck:
 
     @property
     def notes(self) -> list[str]:
-        """Each test of the plan that the check skips, as one line of text.
-        A note does not refuse the plan."""
-        if self._placed_videos and not self._preview.is_dir():
+        """Each test that the check skips, and the folders that the second
+        preview folder covers, as one line of text each. A note does not
+        refuse the plan."""
+        if (
+            self._placed_videos
+            and not self._preview.is_dir()
+            and self._second_preview is None
+        ):
             return ['note: no preview folder: INFO.yaml cover not tested']
-        if self._folders_without_info:
-            return [
-                'note: no planned INFO.yaml: '
-                + ', '.join(self._folders_without_info)
-            ]
-        return []
+        return [
+            f'note: {text}: {", ".join(folders)}'
+            for text, folders in (
+                ('no planned INFO.yaml', self._folders_without_info),
+                ('INFO.yaml from --preview', self._second_info_folders),
+            )
+                if folders
+        ]  # fmt: skip
 
     @cached_property
     def _folders_without_info(self) -> list[str]:
-        """The library folders of `_placed_videos` whose planned `INFO.yaml`
-        is not in the preview folder, sorted."""
+        """The library folders of `_placed_videos` whose `INFO.yaml` is not
+        in `_cover_infos`, sorted."""
         return sorted(
             folder
             for folder in self._placed_videos
-                if f'{folder}/INFO.yaml' not in self._planned_infos
+                if f'{folder}/INFO.yaml' not in self._cover_infos
         )  # fmt: skip
 
     @property
     def _second_info_folders(self) -> list[str]:
         """The library folders of the files of `_second_infos`, sorted."""
-        raise NotImplementedError
+        return sorted(path.rpartition('/')[0] for path in self._second_infos)
 
 
 def resolve_preview(path: Path, own: Path) -> Path:
@@ -813,7 +841,17 @@ def resolve_preview(path: Path, own: Path) -> Path:
         `path` is a link, is not a folder, or equals, lies in or holds
         `own`.
     """
-    raise NotImplementedError
+    if path.is_symlink():
+        raise ValueError(f'preview folder is a link: {path}')
+    if not path.is_dir():
+        raise ValueError(f'preview folder not found: {path}')
+    folder = path.resolve()
+    own_folder = own.resolve()
+    if folder.is_relative_to(own_folder) or own_folder.is_relative_to(folder):
+        raise ValueError(
+            f'preview folder overlaps the preview of the plan: {path}'
+        )
+    return folder
 
 
 def _well_formed(row: Row) -> bool:
@@ -939,7 +977,11 @@ def _read_info(file: Path, path: str) -> InfoText:
     ValueError
         The file is not UTF-8.
     """
-    raise NotImplementedError
+    try:
+        text = file.read_text(encoding='utf-8')
+    except UnicodeDecodeError as error:
+        raise ValueError(f'cannot read {path}: not UTF-8') from error
+    return InfoText(text, path)
 
 
 def _info_item(path: str) -> InfoItem:

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from video_library.apply import DriveRun
 from video_library.catalog import Catalog
-from video_library.check import PlanCheck, resolve_preview  # noqa: F401
+from video_library.check import PlanCheck, resolve_preview
 from video_library.files import PlanFolder, TextCopies, table_lines
 from video_library.health import Crc32Table, DamageRecord
 from video_library.library import Library
@@ -113,8 +113,10 @@ def check_plan(
         raise IsADirectoryError(
             f'plan table is a folder: use {plan / "plan.tsv"}'
         )
+    own_preview = plan.parent / 'preview'
+    second = None if preview is None else resolve_preview(preview, own_preview)
     drive = Listing(table_lines(listing))
-    return PlanCheck(drive, table_lines(plan), plan.parent / 'preview')
+    return PlanCheck(drive, table_lines(plan), own_preview, second)
 
 
 def drive_run(
