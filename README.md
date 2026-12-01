@@ -88,6 +88,26 @@ does not test two kept videos against each other, or two kept paths
 against each other for case, because a library folder can already hold
 such files.
 
+`check` refuses a plan after which one show holds episode videos with
+two digit counts in their episode numbers, such as a kept
+`some.show.s01e01.pilot.mkv` beside a new
+`some.show.s01e002.second.mkv`, with `episode numbers of 2 and 3 digits
+in shows/some.show: some.show.s01e01.pilot.mkv,
+some.show.s01e002.second.mkv`. For each digit count, the line names the
+video with the highest episode number. The test reads the episode number
+directly after the show name, and it ignores case. It counts each kept
+episode video of the show, and the old path of each row with an open
+ruling, because `apply` holds such a row back. It tests only a show
+where the new path of a row without an open ruling holds an episode
+video, so that an old state of another show does not stop the plan. A
+video under `extras/`, a subtitle, an image and a text file do not
+count. To pass, give each rule of the show the same `episode_digits`
+(see Inputs). Then add a rule with the `show` and the `regular_seasons`
+of the show, whose `match` takes the videos of the other width, such as
+`'^shows/some[.]show/'`. This rule stands before the keep rule of the
+library folder, because the first matching rule decides a file. `plan`
+then moves the videos to names of the new width.
+
 ## Apply an approved plan
 
 Each drive command takes the same four options. The journal file must lie
