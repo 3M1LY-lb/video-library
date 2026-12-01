@@ -42,6 +42,7 @@ class Rule(NamedTuple):
     match: re.Pattern[str]
     show: str = ''
     regular_seasons: int | None = None
+    episode_digits: int | None = None
     movie: str = ''
     label: str = ''
     collection: str = ''

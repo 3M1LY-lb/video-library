@@ -244,6 +244,11 @@ class Placement:
         return self._rule.regular_seasons if self._rule else None
 
     @property
+    def episode_digits(self) -> int | None:
+        """The digit count of each episode number of the show, or None."""
+        raise NotImplementedError
+
+    @property
     def _file_name(self) -> str:
         """The last part of the path."""
         return self._path.rsplit('/', 1)[-1]
@@ -415,6 +420,7 @@ class ShowFile(Protocol):
     extra_name: str
     extension: str
     regular_seasons: int | None
+    episode_digits: int | None
 
 
 class Show:
@@ -448,6 +454,11 @@ class Show:
     def _width(self) -> int:
         """The digit count of every episode number of the show."""
         return 3 if max(self._episodes_of, default=0) >= 100 else 2
+
+    @cached_property
+    def _episode_digits(self) -> int | None:
+        """The digit count that the rules of the show give, or None."""
+        raise NotImplementedError
 
     def path(self, placement: ShowFile, label: str) -> str:
         """Return the library path of an episode or an extra.

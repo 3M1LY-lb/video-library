@@ -463,6 +463,17 @@ class PlacementTests(TestCase):
             ret = t.placement.regular_seasons
             t.assertIsNone(ret)
 
+    def test_episode_digits(t) -> None:
+        with t.subTest('returns the count that the rule gives'):
+            t.placement._rule = rule(show='x', episode_digits=3)
+            ret = t.placement.episode_digits
+            t.assertEqual(ret, 3)
+
+        with t.subTest('returns None without a rule'):
+            t.placement._rule = None
+            ret = t.placement.episode_digits
+            t.assertIsNone(ret)
+
     def test__stem(t) -> None:
         with t.subTest('returns the name without its extension'):
             t.placement._path = 'Show/Clip.One.mkv'
@@ -622,6 +633,29 @@ class ShowTests(TestCase):
             with t.subTest(str(episodes)):
                 t.show._episodes_of = episodes
                 ret = t.show._width
+                t.assertEqual(ret, expected)
+
+        with t.subTest('gives the count that the rules of the show give'):
+            t.show._episode_digits = 4
+            t.show._episodes_of = [1, 120]
+            ret = t.show._width
+            t.assertEqual(ret, 4)
+
+    def test__episode_digits(t) -> None:
+        for case, counts, expected in (
+            ('returns the count that every rule gives', [3, 3], 3),
+            ('returns None when no rule gives a count', [None, None], None),
+            ('returns None without a rule', [], None),
+        ):
+            with t.subTest(case):
+                t.show.__dict__.pop('_episode_digits', None)
+                t.show._placements = [
+                    Mock(spec=['episode_digits'], episode_digits=count)
+                    for count in counts
+                ]
+
+                ret = t.show._episode_digits
+
                 t.assertEqual(ret, expected)
 
     def test_path(t) -> None:

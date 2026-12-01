@@ -1348,6 +1348,33 @@ class WritePlanTests(TestCase):
             t.assertIn('  s01e01-s01e03:', lines)
             t.assertEqual(problems, [])
 
+        with t.subTest('episode_digits sets the width of codes and keys'):
+            folder = t.root.parent / 'episode-digits'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            seasons = 'regular_seasons = 1\n'
+            catalog = inputs['catalog'].read_text()
+            inputs['catalog'].write_text(
+                catalog.replace(seasons, f'{seasons}episode_digits = 3\n')
+            )
+            with inputs['listing'].open('a') as listing:
+                listing.write(f'f\t1\t{TWO_EPISODES}\n')
+            with inputs['streams'].open('a') as streams:
+                streams.write(
+                    f'{TWO_EPISODES}\t1\tMatroska\t60\t\tAVC\t\t1920\t1080\t'
+                    '8\t\t\ten:AAC:2:\t\t\n'
+                )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+            rows = plan.read_text().splitlines()
+            info = t.out / 'preview/shows/x/INFO.yaml'
+            lines = info.read_text().splitlines()
+
+            t.assertIn(
+                f'move\t{TWO_EPISODES}\tshows/x/x.s01e002e003.mkv\t', rows
+            )
+            t.assertIn('  s01e001-s01e003:', lines)
+
         with t.subTest('a rule episode count of 1 keeps one episode code'):
             folder = t.root.parent / 'count'
             folder.mkdir()

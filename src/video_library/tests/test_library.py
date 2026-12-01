@@ -2057,9 +2057,9 @@ class LibraryTests(TestCase):
             'x.mkv': placement('extra', crc32=''),
         }
         t.library._rules = {
-            'e.mkv': rule(show='x'),
+            'e.mkv': rule(show='x', episode_digits=3),
             'm.mkv': rule(movie='m.2001', show='x'),
-            'x.mkv': rule(show='x', extra=True),
+            'x.mkv': rule(show='x', extra=True, episode_digits=3),
         }
         t.library._targets = {
             'e.mkv': 'shows/x/x.s01e02e03.mkv',
@@ -2080,63 +2080,70 @@ class LibraryTests(TestCase):
         t.library._moved = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
 
-        ret = t.library._info_files
+        with t.subTest('writes the info file of each folder'):
+            ret = t.library._info_files
 
-        t.assertEqual(
-            ret,
-            {
-                'movies/m.2001/INFO.yaml': 'text',
-                'shows/x/INFO.yaml': 'text',
-            },
-        )
-        t.assertEqual(
-            info_file_class.mock_calls,
-            [
-                call(
-                    [
-                        library.InfoItem(
-                            'm.2001.mkv', None, sentinel.m, '0000ABCD', True
-                        )
-                    ],
-                    show='x',
-                    verified_on='2001-02-03',
-                    kept_entries={},
-                    kept_crc32={},
-                    kept_verified_on='',
-                    kept_files=[],
-                    collection='',
-                    order='',
-                ),
-                call(
-                    [
-                        library.InfoItem(
-                            'x.clip.mkv',
-                            None,
-                            sentinel.x,
-                            '',
-                            False,
-                            'extras',
-                        ),
-                        library.InfoItem(
-                            'x.s01e02e03.mkv',
-                            (1, 2),
-                            sentinel.e,
-                            '',
-                            False,
-                            count=2,
-                        ),
-                    ],
-                    show='',
-                    verified_on='2001-02-03',
-                    kept_entries=sentinel.kept,
-                    kept_crc32=sentinel.kept_crc32,
-                    kept_verified_on='1999-01-01',
-                    kept_files=sentinel.kept_files,
-                    collection='',
-                    order='',
-                ),
-            ],
-        )
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m.2001/INFO.yaml': 'text',
+                    'shows/x/INFO.yaml': 'text',
+                },
+            )
+            t.assertEqual(
+                info_file_class.mock_calls,
+                [
+                    call(
+                        [
+                            library.InfoItem(
+                                'm.2001.mkv',
+                                None,
+                                sentinel.m,
+                                '0000ABCD',
+                                True,
+                            )
+                        ],
+                        show='x',
+                        verified_on='2001-02-03',
+                        kept_entries={},
+                        kept_crc32={},
+                        kept_verified_on='',
+                        kept_files=[],
+                        collection='',
+                        order='',
+                        episode_digits=None,
+                    ),
+                    call(
+                        [
+                            library.InfoItem(
+                                'x.clip.mkv',
+                                None,
+                                sentinel.x,
+                                '',
+                                False,
+                                'extras',
+                            ),
+                            library.InfoItem(
+                                'x.s01e02e03.mkv',
+                                (1, 2),
+                                sentinel.e,
+                                '',
+                                False,
+                                count=2,
+                            ),
+                        ],
+                        show='',
+                        verified_on='2001-02-03',
+                        kept_entries=sentinel.kept,
+                        kept_crc32=sentinel.kept_crc32,
+                        kept_verified_on='1999-01-01',
+                        kept_files=sentinel.kept_files,
+                        collection='',
+                        order='',
+                        episode_digits=3,
+                    ),
+                ],
+            )
 
         with t.subTest('keeps both files of a shared target in order'):
             info_file_class.reset_mock()
@@ -2215,6 +2222,7 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='',
                 order='',
+                episode_digits=None,
             )
 
         with t.subTest('marks the item of a copy'):
@@ -2343,6 +2351,7 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='saga',
                 order='020.0',
+                episode_digits=None,
             )
 
         with t.subTest('raises ValueError for kept videos that lose entries'):

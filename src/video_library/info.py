@@ -88,6 +88,7 @@ class InfoFile:
         kept_files: Sequence[InfoItem],
         collection: str = '',
         order: str = '',
+        episode_digits: int | None = None,
     ) -> None:
         self._items = items
         self._show = show
@@ -98,6 +99,7 @@ class InfoFile:
         self._kept_crc32 = kept_crc32
         self._kept_verified_on = kept_verified_on
         self._kept_files = kept_files
+        self._episode_digits = episode_digits
 
     @property
     def text(self) -> str:

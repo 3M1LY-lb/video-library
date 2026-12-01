@@ -411,6 +411,46 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        for value, shown in (
+            (0, '0'),
+            (1, '1'),
+            (5, '5'),
+            (3.0, '3.0'),
+            ('3', "'3'"),
+            (True, 'True'),
+        ):
+            with t.subTest(
+                'raises ValueError on bad episode_digits', value=value
+            ):
+                t.catalog._tables = {
+                    'rule': [
+                        {'match': 'x', 'show': 'x', 'episode_digits': value}
+                    ]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"bad episode_digits in the rule 'x': {shown}; "
+                    'a whole number from 2 to 4',
+                )
+
+        for value in (2, 4):
+            with t.subTest('reads episode_digits', value=value):
+                t.catalog._tables = {
+                    'rule': [
+                        {'match': 'x', 'show': 'x', 'episode_digits': value}
+                    ]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(ret[0].episode_digits, value)
+
         for table, message in (
             (
                 {'movie': 'film.2001', 'collection': 'saga'},
@@ -423,6 +463,10 @@ class CatalogTests(TestCase):
             (
                 {'show': 'x', 'collection': 'saga', 'order': '020.0'},
                 "collection without movie in the rule 'x'",
+            ),
+            (
+                {'episode_digits': 3},
+                "episode_digits without show in the rule 'x'",
             ),
         ):
             with t.subTest(

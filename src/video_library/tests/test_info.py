@@ -99,6 +99,7 @@ class InfoFileTests(TestCase):
             kept_files=[],
             # Default: collection='',
             # Default: order='',
+            # Default: episode_digits=None,
         )
 
     def test_text(t) -> None:
@@ -177,6 +178,21 @@ class InfoFileTests(TestCase):
                 '  film.2001.mkv:\n'
                 '    audio: AAC 2.0\n',
             )
+
+    def test__width(t) -> None:
+        for digits, number, expected in (
+            (None, 99, 2),
+            (None, 100, 3),
+            (3, 5, 3),
+            (4, 5, 4),
+        ):
+            with t.subTest(digits=digits, number=number):
+                t.info_file._episode_digits = digits
+                t.info_file._items = [item('x.mkv', (1, number), PLAIN)]
+
+                ret = t.info_file._width
+
+                t.assertEqual(ret, expected)
 
     def test__entries(t) -> None:
         for items, expected in (
