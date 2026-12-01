@@ -684,6 +684,14 @@ def _order_tag(folder: str, stems: list[str]) -> str:
     return ''
 
 
+def _beside_3d(folder: str, first: str, second: str) -> bool:
+    """Return whether the stem `second` is a 3D copy beside the plain stem
+    `first`: `second` extends `first` with a label whose last word is
+    `3d`. Outside `shows/`, Kodi must also read one film from both stems:
+    the same title and the same year."""
+    raise NotImplementedError
+
+
 def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:
     """Return the stems of the video `paths`, by folder."""
     stems: dict[str, list[str]] = {}

@@ -485,6 +485,29 @@ match = '^copies/ja/'
 movie = 'film.2001'
 label = 'ja'
 """
+PLAIN_AND_3D_FILM_NFOS = (
+    'staging/Film.2001/Film.2001.3D.HSBS.nfo',
+    'staging/Film.2001/Film.2001.nfo',
+)
+PLAIN_AND_3D_FILM = (
+    'staging/Film.2001/Film.2001-poster.jpg',
+    'staging/Film.2001/Film.2001.3D.HSBS-poster.jpg',
+    'staging/Film.2001/Film.2001.3D.HSBS.en.srt',
+    'staging/Film.2001/Film.2001.3D.HSBS.mkv',
+    'staging/Film.2001/Film.2001.en.srt',
+    'staging/Film.2001/Film.2001.mkv',
+    *PLAIN_AND_3D_FILM_NFOS,
+)
+PLAIN_AND_3D_FILM_CATALOG = """
+[[rule]]
+match = '^staging/Film\\.2001/Film\\.2001\\.3D\\.HSBS'
+movie = 'film.2001'
+label = 'hsbs.3d'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+"""
 LABELLED_EPISODE = (
     'copies/ja/Show.X.S01E01.Pilot.en.srt',
     'copies/ja/Show.X.S01E01.Pilot.mkv',
@@ -2835,6 +2858,67 @@ class WritePlanTests(TestCase):
                 "  film.2001.ja.mkv: '11223344'\n"
                 "  film.2001.en.mp4: 'AABBCCDD'\n",
             )
+
+    def test_plain_copy_beside_a_3d_copy(t) -> None:
+        with t.subTest('a film with a .nfo file and a subtitle each'):
+            t.inputs['listing'].write_text(listing_of(PLAIN_AND_3D_FILM))
+            t.inputs['catalog'].write_text(PLAIN_AND_3D_FILM_CATALOG)
+            for path in PLAIN_AND_3D_FILM_NFOS:
+                nfo = t.inputs['texts'] / path
+                nfo.parent.mkdir(parents=True, exist_ok=True)
+                nfo.write_text('<movie><title>Film</title></movie>\n')
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            info = t.out / 'preview/movies/film.2001/INFO.yaml'
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tstaging/Film.2001/Film.2001-poster.jpg\t'
+                        'movies/film.2001/film.2001-poster.jpg\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/'
+                        'Film.2001.3D.HSBS-poster.jpg\t'
+                        'movies/film.2001/film.2001.hsbs.3d-poster.jpg\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/Film.2001.3D.HSBS.en.srt\t'
+                        'movies/film.2001/film.2001.hsbs.3d.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/Film.2001.3D.HSBS.mkv\t'
+                        'movies/film.2001/film.2001.hsbs.3d.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/Film.2001.3D.HSBS.nfo\t'
+                        'movies/film.2001/film.2001.hsbs.3d.nfo\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/Film.2001.en.srt\t'
+                        'movies/film.2001/film.2001.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/Film.2001.mkv\t'
+                        'movies/film.2001/film.2001.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/Film.2001/Film.2001.nfo\t'
+                        'movies/film.2001/film.2001.nfo\t'
+                    ),
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
+                    'rmdir\tstaging/Film.2001\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(
+                info.read_text(),
+                'files:\n  film.2001.hsbs.3d.mkv:\n  film.2001.mkv:\n',
+            )
+            t.assertEqual(problems, [])
 
     def test_label_of_several_words(t) -> None:
         with t.subTest('names a copy by each word of its label'):

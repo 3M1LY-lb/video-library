@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 from video_library.check import (
     PlanCheck,
     Row,
+    _beside_3d,
     _movie_problems,
     _names_by_folder,
     _order_tag,
@@ -75,6 +76,23 @@ class PlanCheckTests(TestCase):
                 rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+
+                ret = t.plan_check.problems
+
+                t.assertEqual(ret, [])
+
+        for path in (
+            'movies/film.title.2001/film.title.2001.hsbs.3d.mp4',
+            'shows/show.one/show.one.s01e01.htab.3d.mkv',
+        ):
+            with t.subTest(
+                'finds none in a plain copy beside a 3D copy', path=path
+            ):
+                rows = list(VALID)
+                rows[6] = Row('move', 'F/Release Notes.nfo', path, '')
+                t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_emptied_folders', None)
 
                 ret = t.plan_check.problems
 
@@ -371,6 +389,43 @@ class PlanCheckTests(TestCase):
                   'movies/film.title.2001')],
             ),
             (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001.3d.hsbs.mp4',
+                        '')},
+                [('stem film.title.2001 is a prefix of '
+                  'film.title.2001.3d.hsbs in movies/film.title.2001')],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/film.title.2001x.3d.mp4', '')},
+                [('stem film.title.2001 is a prefix of '
+                  'film.title.2001x.3d in movies/film.title.2001')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.one/film.one.mkv', ''),
+                 6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.one/film.one.hsbs.3d.mkv', '')},
+                [("Kodi reads 'film one hsbs' from "
+                  'movies/film.one/film.one.hsbs.3d.mkv'),
+                 ('stem film.one is a prefix of film.one.hsbs.3d in '
+                  'movies/film.one')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv', 'movies/arc/film.one.mkv', ''),
+                 6: Row('move', 'F/Release Notes.nfo',
+                        'movies/arc/film.one.hsbs.3d.mkv', '')},
+                [('stem film.one is a prefix of film.one.hsbs.3d in '
+                  'movies/arc')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv', 'movies/arc/a.2001.mkv', ''),
+                 6: Row('move', 'F/Release Notes.nfo',
+                        'movies/arc/a.2001.b.2003.hsbs.3d.mkv', '')},
+                [('stem a.2001 is a prefix of a.2001.b.2003.hsbs.3d in '
+                  'movies/arc')],
+            ),
+            (
                 {4: Row('move', 'F/Film.mkv',
                         'movies/film.title.2001/film.title.2001.cd1.mkv', ''),
                  6: Row('move', 'F/Release Notes.nfo',
@@ -412,6 +467,7 @@ class PlanCheckTests(TestCase):
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
+                t.plan_check.__dict__.pop('_series_folders', None)
 
                 ret = t.plan_check.problems
 
@@ -1547,6 +1603,47 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._collections
 
         t.assertEqual(ret, {'x', 'y'})
+
+
+class Beside3dTests(TestCase):
+    """Unit tests for video_library.check._beside_3d."""
+
+    clean_title: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.clean_title', autospec=True)
+        t.clean_title = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test_passes_a_3d_copy_in_a_show_folder(t) -> None:
+        t.clean_title.side_effect = [('plain', ''), ('plain hsbs', '')]
+        ret = _beside_3d('shows/show', 'plain', 'plain.hsbs.3d')
+        t.assertIs(ret, True)
+
+    def test_passes_a_3d_copy_that_kodi_reads_as_the_plain_film(t) -> None:
+        t.clean_title.return_value = ('plain', '2001')
+
+        ret = _beside_3d('movies/film', 'plain', 'plain.hsbs.3d')
+
+        t.assertIs(ret, True)
+        t.assertEqual(
+            t.clean_title.mock_calls,
+            [call('plain'), call('plain.hsbs.3d')],
+        )
+
+    def test_refuses_a_3d_copy_that_kodi_reads_as_another_film(t) -> None:
+        for name, readings in (
+            ('another title', [('plain', ''), ('plain hsbs', '')]),
+            ('another year', [('plain', '2001'), ('plain', '2003')]),
+        ):
+            with t.subTest(name):
+                t.clean_title.side_effect = readings
+                ret = _beside_3d('movies/film', 'plain', 'plain.hsbs.3d')
+                t.assertIs(ret, False)
+
+    def test_refuses_a_label_whose_last_word_is_not_3d(t) -> None:
+        ret = _beside_3d('shows/show', 'plain', 'plain.3d.hsbs')
+        t.assertIs(ret, False)
 
 
 class NamesByFolderTests(TestCase):
