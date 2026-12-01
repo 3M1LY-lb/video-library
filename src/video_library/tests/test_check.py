@@ -1416,6 +1416,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, ['movies/saga/INFO.yaml'])
 
         with t.subTest('leaves out a row of another action'):
+            t.plan_check.__dict__.pop('_movie_info_paths', None)
             t.plan_check._rows = [
                 Row('move', 'F/INFO.yaml', 'movies/film/INFO.yaml', ''),
             ]
@@ -1425,6 +1426,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('leaves out another file or a folder outside movies/'):
+            t.plan_check.__dict__.pop('_movie_info_paths', None)
             t.plan_check._rows = [
                 Row('create', '', 'movies/saga/README.md', ''),
                 Row('create', '', 'shows/show.one/INFO.yaml', ''),
@@ -1435,6 +1437,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('leaves out a path that fails the path tests'):
+            t.plan_check.__dict__.pop('_movie_info_paths', None)
             t.plan_check._rows = [
                 Row('create', '', 'movies/../INFO.yaml', ''),
                 Row('create', '', 'movies/a\x1b/INFO.yaml', ''),
@@ -1548,6 +1551,7 @@ class PlanCheckTests(TestCase):
             ),
         ):
             with t.subTest(label):
+                t.plan_check.__dict__.pop('_placed_videos', None)
                 t.plan_check._rows = [row]
 
                 ret = t.plan_check._placed_videos

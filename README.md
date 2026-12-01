@@ -137,6 +137,22 @@ because the entry of a kept video is in the library. It also leaves out
 a path under `_removed/`, a file that is not a video, and a folder whose
 planned `INFO.yaml` is not in the `preview` folder.
 
+In each library folder whose planned `INFO.yaml` it reads, `check` also
+tests the copy rule (see INFO.yaml of the copies): at most one video of
+one episode code has no key of its own, the key of its file name. A video
+of two episodes, such as `s01e01e02`, has another code than `s01e01`. When
+two or more videos of one episode code have no key of their own, a key of
+another form covers each of them, and a `move` row places at least one of
+them, `check` refuses each of them:
+`video without its own INFO.yaml key: <new path>`. The rule counts the
+videos that `move` rows place in the folder and the videos that `keep`
+rows leave there. When only `keep` rows hold such videos, `check` passes
+them, because the plan does not change them. To clear the refusal, let a
+rule of the catalog place the copy, so that `plan` writes the key of that
+copy. A video under `extras/` or without an episode code is outside this
+rule. A video that no key covers gets only the line
+`video without an INFO.yaml entry`.
+
 `check` prints a note for each part of this test that it cannot run.
 When the plan table has no `preview` folder beside it, and a `move` row
 places a video in a library folder, `check` prints
@@ -1484,7 +1500,7 @@ as they are.
 ### INFO.yaml of the copies
 
 The new `INFO.yaml` holds an entry for each copy, with one exception for
-a kept range key, because a range key covers each file of its episodes
+a kept range key, because a range key covers the one file of an episode
 that has no key of its own (see Plan files). A kept range key, such as
 `s01e01-s01e02`, covers a library copy that the plan renames when the old
 file holds no key for that copy. The new file then holds no entry for

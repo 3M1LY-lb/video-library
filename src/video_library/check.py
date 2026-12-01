@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
@@ -23,6 +24,8 @@ from video_library.placement import SUBTITLES, TOOL_TAGS, VIDEOS
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
+# A library folder, the first episode and the count of episodes.
+type _FolderCode = tuple[str, Code, int]
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 SERIES_TITLE = re.compile(rf'.+\.(?:{YEAR_WORD})(?![^.])')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
@@ -57,6 +60,7 @@ class PlanCheck:
             *self._kodi_problems,
             *self._series_key_problems,
             *self._cover_problems,
+            *self._copy_problems,
             *self._width_problems,
             *self._order_problems,
             *self._prefix_problems,
@@ -286,7 +290,7 @@ class PlanCheck:
                 and (series := self._planned_infos[path].series)
         }  # fmt: skip
 
-    @property
+    @cached_property
     def _movie_info_paths(self) -> list[str]:
         """The new paths of the create rows of an `INFO.yaml` in a folder
         of `movies/` that pass the path tests, so that each read stays in
@@ -332,21 +336,15 @@ class PlanCheck:
                 if f'{folder}/INFO.yaml' not in self._movie_info_paths
         ]  # fmt: skip
 
-    @property
+    @cached_property
     def _placed_videos(self) -> dict[str, list[str]]:
         """The new paths of the videos that move rows place in a library
         folder, by the folder. Each path passes the path tests."""
-        videos: dict[str, list[str]] = {}
-        for row in self._library_rows:
-            parts = row.new.split('/')
-            if (
-                row.action == 'move'
-                and len(parts) > 2
-                and row.new.endswith(VIDEO_EXTENSIONS)
-                and not path_problem(row.new)
-            ):
-                videos.setdefault('/'.join(parts[:2]), []).append(row.new)
-        return videos
+        return _videos_by_folder(
+            row.new
+            for row in self._library_rows
+                if row.action == 'move' and not path_problem(row.new)
+        )  # fmt: skip
 
     @property
     def _collection_movies(self) -> dict[str, str]:
@@ -385,22 +383,42 @@ class PlanCheck:
     def _copy_problems(self) -> list[str]:
         """Videos of `_unkeyed_episodes` that share their folder and their
         episode code with another video there."""
-        raise NotImplementedError
+        return [
+            f'video without its own INFO.yaml key: {path}'
+            for paths in self._unkeyed_episodes.values()
+                if len(paths) > 1
+            for path in paths
+        ]  # fmt: skip
 
     @property
-    def _unkeyed_episodes(self) -> dict[tuple[str, Code, int], list[str]]:
-        """The new paths of the videos with an episode code that a key under
-        `files` of the planned `INFO.yaml` of their library folder covers,
-        but no key of their file name, by the folder, the first episode and
-        the count of episodes. The videos are those of `_placed_videos`,
-        then those of `_kept_videos`."""
-        raise NotImplementedError
+    def _unkeyed_episodes(self) -> dict[_FolderCode, list[str]]:
+        """The paths of the videos of `_placed_videos`, then of
+        `_kept_videos`, that hold an episode code and that a key under
+        `files` of the planned `INFO.yaml` of their folder covers, but not
+        the key of their file name, by `_FolderCode`. A kept video joins
+        only a group that holds a video of `_placed_videos`."""
+        groups: dict[_FolderCode, list[str]] = {}
+        for folder, placed in self._placed_videos.items():
+            info = self._planned_infos.get(f'{folder}/INFO.yaml')
+            if not info:
+                continue
+            for path in placed + self._kept_videos.get(folder, []):
+                item = _info_item(path)
+                key = (folder, item.code, item.count)
+                if (
+                    item.code
+                    and item.name not in info.entries
+                    and covers(info.entries, item)
+                    and (path in placed or key in groups)
+                ):
+                    groups.setdefault(key, []).append(path)
+        return groups
 
-    @property
+    @cached_property
     def _kept_videos(self) -> dict[str, list[str]]:
         """The paths of the videos that keep rows leave in a library
         folder, by the folder."""
-        raise NotImplementedError
+        return _videos_by_folder(self._kept_paths)
 
     @property
     def _width_problems(self) -> list[str]:
@@ -792,6 +810,17 @@ def _reading_line(path: str, read: tuple[str, str]) -> str:
     reads from `path`. An empty year adds no word to the line."""
     reading = f'{read[0]!r} {read[1]}'.rstrip()
     return f'Kodi reads {reading} from {path}'
+
+
+def _videos_by_folder(paths: Iterable[str]) -> dict[str, list[str]]:
+    """Return the paths of `paths` that name a video in a library folder,
+    by the folder."""
+    videos: dict[str, list[str]] = {}
+    for path in paths:
+        parts = path.split('/')
+        if len(parts) > 2 and path.endswith(VIDEO_EXTENSIONS):
+            videos.setdefault('/'.join(parts[:2]), []).append(path)
+    return videos
 
 
 def _info_item(path: str) -> InfoItem:
