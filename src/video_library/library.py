@@ -480,6 +480,29 @@ class Library:
         return targets
 
     @cached_property
+    def _thumb_targets(self) -> dict[str, str]:
+        """The new path of each episode thumb: the new stem of its video,
+        `-thumb`, and the extension of the thumb."""
+        raise NotImplementedError
+
+    @cached_property
+    def _thumb_videos(self) -> dict[str, str]:
+        """The video of each episode thumb. The thumb has the path of its
+        placed video without the extension, then `-thumb`.
+
+        Raises
+        ------
+        ValueError
+            The plan places no video for a thumb.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _videos_by_stem(self) -> dict[str, str]:
+        """The old path of each video, by its path without extension."""
+        raise NotImplementedError
+
+    @cached_property
     def _film_folders(self) -> set[str]:
         """The film folder of each placed film of a collection."""
         return {
@@ -767,6 +790,11 @@ class Library:
                 if inherited:
                     rulings[path] = inherited
         return rulings
+
+    @cached_property
+    def _followed_videos(self) -> dict[str, str]:
+        """The video of each subtitle and of each episode thumb."""
+        raise NotImplementedError
 
     @cached_property
     def _ruled_ids(self) -> frozenset[str]:

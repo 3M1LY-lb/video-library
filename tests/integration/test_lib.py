@@ -1650,7 +1650,7 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
-        with t.subTest('a thumb that the artwork test does not place'):
+        with t.subTest('the thumb of an episode with an advert word'):
             episode = 's/Show.X.S01E01.WEB-REKAKO'
             t.inputs['listing'].write_text(
                 listing_of([f'{episode}.mkv', f'{episode}-thumb.jpg'])
@@ -1663,7 +1663,7 @@ class WritePlanTests(TestCase):
             rows = (t.out / 'plan.tsv').read_text().splitlines()
 
             t.assertIn(
-                f'remove\t{episode}-thumb.jpg\t_removed/{episode}-thumb.jpg\t',
+                f'move\t{episode}-thumb.jpg\tshows/x/x.s01e01-thumb.jpg\t',
                 rows,
             )
 

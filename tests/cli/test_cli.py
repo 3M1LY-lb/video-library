@@ -694,6 +694,44 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
                 t.assertFalse(t.out.exists())
 
+    def test_plan_episode_thumb(t) -> None:
+        old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
+        advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-REKAKO'
+        new = 'shows/some.show/some.show'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'f\t10\t{path}\n'
+                for path in (
+                    f'{old}.mkv',
+                    f'{old}-thumb.jpg',
+                    f'{advert}.mkv',
+                    f'{advert}-thumb.png',
+                )
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        thumbs = [
+            row
+            for row in rows
+                if '-thumb.' in row
+        ]  # fmt: skip
+        t.assertEqual(
+            thumbs,
+            [
+                f'move\t{old}-thumb.jpg\t{new}.s01e01.pilot-thumb.jpg\t',
+                f'move\t{advert}-thumb.png\t{new}.s01e02.two-thumb.png\t',
+            ],
+        )
+
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
         streams = t.inputs['streams'].read_text()

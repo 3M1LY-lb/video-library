@@ -320,6 +320,13 @@ class Placement:
         )
 
     @property
+    def _episode_thumb(self) -> bool:
+        """Whether the file is the thumb of a listed video of its folder
+        under a rule with `show`. Its stem is the stem of the video, then
+        `-thumb`."""
+        raise NotImplementedError
+
+    @property
     def _video_artwork(self) -> bool:
         """Whether the file is an image outside `.actors/` whose stem is
         the stem of a listed video of its folder, a hyphen, and an artwork

@@ -91,7 +91,7 @@ class PlacementTests(TestCase):
         for path, fields, expected in (
             ('x/film.one-rekako-poster.jpg', {'movie': 'f.2001'}, 'artwork'),
             ('x/film.one-rekako-poster.jpg', {'action': 'remove'}, 'remove'),
-            ('x/film.one-rekako-thumb.jpg', {'show': 'x'}, 'remove'),
+            ('x/film.one-rekako-thumb.jpg', {'show': 'x'}, 'thumb'),
             ('x/film.one-rekako-sample.jpg', {'movie': 'f.2001'}, 'remove'),
             ('x/.actors/www.site-poster.jpg', {'movie': 'f.2001'}, 'remove'),
         ):
@@ -581,6 +581,23 @@ class PlacementTests(TestCase):
                 ret = t.placement._artwork_owner
 
                 t.assertEqual(ret, expected)
+
+    def test__episode_thumb(t) -> None:
+        t.placement._listed_videos = frozenset({'x/show.s01e01-rekako'})
+        for path, fields, expected in (
+            ('x/show.s01e01-rekako-thumb.jpg', {'show': 'x'}, True),
+            ('x/show.s01e01-rekako-thumb.jpg', {'movie': 'f.2001'}, False),
+            ('x/show.s01e01-rekako-thumb.jpg', None, False),
+            ('x/show.s01e01-rekako-poster.jpg', {'show': 'x'}, False),
+            ('x/show.s01e02-thumb.jpg', {'show': 'x'}, False),
+        ):
+            with t.subTest(path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement._episode_thumb
+
+                t.assertIs(ret, expected)
 
     def test__library_nomedia(t) -> None:
         for path, expected in (
