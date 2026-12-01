@@ -1140,6 +1140,163 @@ match = '^staging/pack/Film[.]Two'
 movie = 'film.two'
 series = 'saga'
 """
+FILM_ONE = 'movies/film.one.2001'
+FILM_ONE_MOVES = {
+    '.actors/Actor_One.jpg': '.actors/Actor_One.jpg',
+    'film.one.2001-poster.jpg': 'film.one-poster.jpg',
+    'film.one.2001.en.srt': 'film.one.en.srt',
+    'film.one.2001.mkv': 'film.one.mkv',
+    'film.one.2001.nfo': 'film.one.nfo',
+}
+FILM_ONE_INFO = (
+    'files:\n'
+    '  film.one.2001.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: ONE\n'
+    'crc32:\n'
+    "  film.one.2001.mkv: 'AABBCCDD'\n"
+    'crc32_verified: 2000-01-01\n'
+)
+FILM_TWO_INFO = (
+    'files:\n'
+    '  film.two.2002.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: TWO\n'
+    'crc32:\n'
+    "  film.two.2002.mkv: '11223344'\n"
+    'crc32_verified: 2000-02-02\n'
+)
+FILM_ONE_INFO_RULE = """
+[[rule]]
+match = '^movies/film\\.one\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.one.2001.mkv']
+"""
+FILM_ONE_RULE = """
+[[rule]]
+match = '^movies/film\\.one\\.2001/'
+movie = 'film.one'
+"""
+RENAMED_FOLDER = FILM_ONE_INFO_RULE + FILM_ONE_RULE
+SAGA_CATALOG = f"""{FILM_ONE_INFO_RULE}
+[[rule]]
+match = '^movies/film\\.two\\.2002/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.two.2002.mkv']
+
+[[rule]]
+match = '^movies/film\\.one\\.2001/'
+movie = 'film.one'
+series = 'saga'
+
+[[rule]]
+match = '^movies/film\\.two\\.2002/'
+movie = 'film.two'
+series = 'saga'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.three'
+series = 'saga'
+"""
+SAGA_TEXTS = {
+    f'{FILM_ONE}/INFO.yaml': FILM_ONE_INFO,
+    'movies/film.two.2002/INFO.yaml': FILM_TWO_INFO,
+}
+SAGA_FILES = [
+    *SAGA_TEXTS,
+    f'{FILM_ONE}/film.one.2001.mkv',
+    'movies/film.two.2002/film.two.2002.mkv',
+    'staging/Film.Three.2003.1080p.WEB-DL.x264-GRP.mkv',
+]
+SAGA_INFO = (
+    'files:\n'
+    '  film.three.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: GRP\n'
+    '  film.one.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: ONE\n'
+    '  film.two.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: TWO\n'
+    'crc32:\n'
+    "  film.one.mkv: 'AABBCCDD'\n"
+    "  film.two.mkv: '11223344'\n"
+)
+STAY_INFO = (
+    'files:\n'
+    '  film.one.2001.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: ONE\n'
+    '  bonus.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: TWO\n'
+)
+STAY_CATALOG = """
+[[rule]]
+match = '^movies/film\\.one\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.one.2001.mkv', 'bonus.mkv']
+
+[[rule]]
+match = '^movies/film\\.one\\.2001/film\\.one\\.2001\\.mkv$'
+movie = 'film.one'
+
+[[rule]]
+match = '^movies/film\\.one\\.2001/'
+action = 'keep'
+"""
+GONE_INFO = 'files:\n  film.one.2001.mkv:\n  gone.mkv:\n'
+GONE_CATALOG = f"""
+[[rule]]
+match = '^movies/film\\.one\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.one.2001.mkv', 'gone.mkv']
+{FILM_ONE_RULE}"""
+KEPT_NAME_INFO = (
+    'files:\n'
+    '  film.one.mkv:\n'
+    '    source: WEB-DL\n'
+    '    group: HELD\n'
+    'crc32:\n'
+    "  film.one.mkv: 'AAAA00EE'\n"
+    'crc32_verified: 2000-03-03\n'
+)
+KEPT_NAME_CATALOG = f"""{RENAMED_FOLDER}
+[[rule]]
+match = '^movies/film\\.one/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.one.mkv']
+"""
+CODE_KEY_INFO = 'files:\n  s01e01:\n    source: WEB-DL\n    group: GRP\n'
+CODE_KEY_CATALOG = """
+[[rule]]
+match = '^shows/y[.]old/INFO[.]yaml$'
+action = 'remove'
+kept_entries = ['s01e01']
+
+[[rule]]
+match = '^shows/y[.]old/'
+show = 'y'
+regular_seasons = 1
+"""
+STAGED_SHOW = 'staging/shows/a.show'
+STAGED_SHOW_FILES = [
+    f'{STAGED_SHOW}/a.show.s01e01.first.mkv',
+    f'{STAGED_SHOW}/INFO.yaml',
+]
+STAGED_SHOW_INFO = 'files:\n  s01e01:\n    source: WEB-DL\n    group: GRP\n'
+STAGED_SHOW_CATALOG = """
+[[rule]]
+match = '^staging/shows/a[.]show/INFO[.]yaml$'
+action = 'remove'
+{kept}
+[[rule]]
+match = '^staging/shows/a[.]show/'
+show = 'a.show'
+regular_seasons = 1
+"""
 INFO_ENTRY = re.compile(r'^  ([^ :]+):$', re.MULTILINE)
 
 
@@ -1186,6 +1343,21 @@ def carried_inputs(base: Path, staged: str, catalog: str) -> dict[str, Path]:
     old_info = paths['texts'] / 'movies/film.2001/INFO.yaml'
     old_info.parent.mkdir(parents=True)
     old_info.write_text(CARRIED_INFO)
+    return paths
+
+
+def listed_inputs(
+    base: Path, texts: dict[str, str], files: list[str], catalog: str
+) -> dict[str, Path]:
+    """Write the plan inputs of the listed files, with the text copies of
+    `texts` by path, and return their paths."""
+    paths = replacement_inputs(base)
+    paths['listing'].write_text(listing_of(files))
+    paths['catalog'].write_text(catalog)
+    for path, text in texts.items():
+        copy = paths['texts'] / path
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text(text)
     return paths
 
 
@@ -4573,6 +4745,285 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 INFO_ENTRY.findall(info),
                 ['film.three.mkv', 'film.one.2001.4k.mkv', 'film.two.mkv'],
+            )
+
+    def test_kept_entries_of_a_moved_video(t) -> None:
+        with t.subTest('carries the entry of a renamed film folder'):
+            folder = t.root.parent / 'renamed-folder'
+            folder.mkdir()
+            old_info = f'{FILM_ONE}/INFO.yaml'
+            texts = {
+                old_info: FILM_ONE_INFO,
+                f'{FILM_ONE}/film.one.2001.nfo': SERIES_NFO_TEXT,
+            }
+            moves = {
+                f'{FILM_ONE}/{old}': f'movies/film.one/{new}'
+                for old, new in FILM_ONE_MOVES.items()
+            }
+            files = [old_info, *moves]
+            inputs = listed_inputs(folder, texts, files, RENAMED_FOLDER)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            info = (out / 'preview/movies/film.one/INFO.yaml').read_text()
+
+            t.assertEqual(
+                sorted(rows),
+                sorted(
+                    [
+                        *(
+                            f'move\t{old}\t{new}\t'
+                            for old, new in moves.items()
+                        ),
+                        f'remove\t{old_info}\t_removed/{old_info}\t',
+                        'create\t\tmovies/film.one/INFO.yaml\t',
+                        f'rmdir\t{FILM_ONE}/.actors\t\t',
+                        f'rmdir\t{FILM_ONE}\t\t',
+                    ]
+                ),
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                info,
+                'files:\n'
+                '  film.one.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: ONE\n'
+                'crc32:\n'
+                "  film.one.mkv: 'AABBCCDD'\n"
+                'crc32_verified: 2000-01-01\n',
+            )
+
+        with t.subTest('carries the entries of two folders into a series'):
+            folder = t.root.parent / 'series-folder'
+            folder.mkdir()
+            inputs = listed_inputs(
+                folder, SAGA_TEXTS, SAGA_FILES, SAGA_CATALOG
+            )
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            info = (out / 'preview/movies/saga/INFO.yaml').read_text()
+
+            t.assertEqual(problems, [])
+            t.assertEqual(info, SAGA_INFO)
+
+        with t.subTest('keeps the date of a value that moves in'):
+            folder = t.root.parent / 'one-date'
+            folder.mkdir()
+            texts = {
+                f'{FILM_ONE}/INFO.yaml': FILM_ONE_INFO,
+                'movies/film.one/INFO.yaml': (
+                    'files:\n'
+                    '  bonus.mkv:\n'
+                    '    source: WEB-DL\n'
+                    '    group: TWO\n'
+                ),
+            }
+            files = [*texts, f'{FILM_ONE}/film.one.2001.mkv']
+            catalog = KEPT_NAME_CATALOG.replace(
+                "['film.one.mkv']", "['bonus.mkv']"
+            )
+            inputs = listed_inputs(folder, texts, files, catalog)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            info = (out / 'preview/movies/film.one/INFO.yaml').read_text()
+
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                info,
+                'files:\n'
+                '  bonus.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: TWO\n'
+                '  film.one.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: ONE\n'
+                'crc32:\n'
+                "  film.one.mkv: 'AABBCCDD'\n"
+                'crc32_verified: 2000-01-01\n',
+            )
+
+        with t.subTest('keeps the entry of a video that stays'):
+            folder = t.root.parent / 'stays'
+            folder.mkdir()
+            texts = {f'{FILM_ONE}/INFO.yaml': STAY_INFO}
+            files = [
+                *texts,
+                f'{FILM_ONE}/bonus.mkv',
+                f'{FILM_ONE}/film.one.2001.mkv',
+            ]
+            inputs = listed_inputs(folder, texts, files, STAY_CATALOG)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            old = (out / f'preview/{FILM_ONE}/INFO.yaml').read_text()
+            new = (out / 'preview/movies/film.one/INFO.yaml').read_text()
+
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                old,
+                'files:\n  bonus.mkv:\n    source: WEB-DL\n    group: TWO\n',
+            )
+            t.assertEqual(
+                new,
+                'files:\n'
+                '  film.one.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: ONE\n',
+            )
+
+        with t.subTest('stops at a kept video whose entry is not kept'):
+            folder = t.root.parent / 'stays-unkept'
+            folder.mkdir()
+            texts = {f'{FILM_ONE}/INFO.yaml': STAY_INFO}
+            files = [
+                *texts,
+                f'{FILM_ONE}/bonus.mkv',
+                f'{FILM_ONE}/film.one.2001.mkv',
+            ]
+            catalog = STAY_CATALOG.replace(", 'bonus.mkv'", '')
+            inputs = listed_inputs(folder, texts, files, catalog)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos without kept entries: '
+                'movies/film.one.2001/bonus.mkv',
+            )
+
+        with t.subTest('stops at a kept entry without a video'):
+            folder = t.root.parent / 'gone'
+            folder.mkdir()
+            texts = {f'{FILM_ONE}/INFO.yaml': GONE_INFO}
+            files = [*texts, f'{FILM_ONE}/film.one.2001.mkv']
+            inputs = listed_inputs(folder, texts, files, GONE_CATALOG)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: '
+                'movies/film.one.2001/INFO.yaml',
+            )
+
+        with t.subTest('stops at a carried name that the new folder keeps'):
+            folder = t.root.parent / 'held-name'
+            folder.mkdir()
+            texts = {
+                f'{FILM_ONE}/INFO.yaml': (
+                    'files:\n'
+                    '  film.one.2001.mkv:\n'
+                    '    source: WEB-DL\n'
+                    '    group: ONE\n'
+                ),
+                'movies/film.one/INFO.yaml': KEPT_NAME_INFO,
+            }
+            files = [*texts, f'{FILM_ONE}/film.one.2001.mkv']
+            inputs = listed_inputs(folder, texts, files, KEPT_NAME_CATALOG)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: film.one.mkv',
+            )
+
+        with t.subTest('stops at the value of a file outside the listing'):
+            folder = t.root.parent / 'unlisted-value'
+            folder.mkdir()
+            old_text = FILM_ONE_INFO.replace(
+                "'AABBCCDD'\n", "'AABBCCDD'\n  unlisted.mkv: '0000AAAA'\n"
+            )
+            texts = {f'{FILM_ONE}/INFO.yaml': old_text}
+            files = [*texts, f'{FILM_ONE}/film.one.2001.mkv']
+            inputs = listed_inputs(folder, texts, files, RENAMED_FOLDER)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: '
+                'movies/film.one.2001/INFO.yaml',
+            )
+
+        with t.subTest('stops at an episode code key of a renamed show'):
+            folder = t.root.parent / 'code-key'
+            folder.mkdir()
+            texts = {'shows/y.old/INFO.yaml': CODE_KEY_INFO}
+            files = [*texts, 'shows/y.old/y.old.s01e01.mkv']
+            inputs = listed_inputs(folder, texts, files, CODE_KEY_CATALOG)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: shows/y.old/INFO.yaml',
+            )
+
+        with t.subTest('stops at an old INFO.yaml without its own rule'):
+            folder = t.root.parent / 'no-info-rule'
+            folder.mkdir()
+            texts = {f'{FILM_ONE}/INFO.yaml': FILM_ONE_INFO}
+            files = [*texts, f'{FILM_ONE}/film.one.2001.mkv']
+            inputs = listed_inputs(folder, texts, files, FILM_ONE_RULE)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'unplanned files: movies/film.one.2001/INFO.yaml',
+            )
+
+    def test_kept_entries_of_a_staged_tree(t) -> None:
+        texts = {f'{STAGED_SHOW}/INFO.yaml': STAGED_SHOW_INFO}
+
+        with t.subTest('writes a new entry without the staged values'):
+            folder = t.root.parent / 'staged-tree'
+            folder.mkdir()
+            catalog = STAGED_SHOW_CATALOG.format(kept='')
+            inputs = listed_inputs(folder, texts, STAGED_SHOW_FILES, catalog)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = (out / 'preview/shows/a.show/INFO.yaml').read_text()
+
+            t.assertEqual(info, 'files:\n  a.show.s01e01.first.mkv:\n')
+
+        with t.subTest('stops at the kept entries of the staged INFO.yaml'):
+            folder = t.root.parent / 'staged-kept'
+            folder.mkdir()
+            kept = "kept_entries = ['s01e01']\n"
+            catalog = STAGED_SHOW_CATALOG.format(kept=kept)
+            inputs = listed_inputs(folder, texts, STAGED_SHOW_FILES, catalog)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: '
+                'staging/shows/a.show/INFO.yaml',
             )
 
     def test_actor_images_of_one_name_in_a_series(t) -> None:
