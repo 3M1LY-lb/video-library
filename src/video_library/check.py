@@ -6,7 +6,7 @@ from functools import cached_property
 from pathlib import Path
 
 from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
-from video_library.info import InfoText
+from video_library.info import InfoItem, InfoText
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     LABEL_3D,
@@ -305,6 +305,31 @@ class PlanCheck:
                 and not path_problem(row.new)
         ]  # fmt: skip
 
+    @cached_property
+    def _planned_infos(self) -> dict[str, InfoText]:
+        """The text of each planned `INFO.yaml` of the preview folder that
+        a test reads, by its path. A missing preview file is left out.
+
+        Raises
+        ------
+        ValueError
+            A preview file is not UTF-8.
+        """
+        raise NotImplementedError
+
+    @property
+    def _planned_info_paths(self) -> list[str]:
+        """The paths of the planned `INFO.yaml` files that the tests read,
+        each once: the create rows of `_movie_info_paths`, then the file of
+        each library folder of `_placed_videos`."""
+        raise NotImplementedError
+
+    @property
+    def _placed_videos(self) -> dict[str, list[str]]:
+        """The new paths of the videos that move rows place in a library
+        folder, by the folder. Each path passes the path tests."""
+        raise NotImplementedError
+
     @property
     def _collection_movies(self) -> dict[str, str]:
         """The movie of each film folder of a collection, by folder: the
@@ -324,6 +349,13 @@ class PlanCheck:
                 if series != folder.rpartition('/')[2]
                 or MOVIE_FOLDER.fullmatch(series)
         ]  # fmt: skip
+
+    @property
+    def _cover_problems(self) -> list[str]:
+        """Videos that no key under `files` of the planned `INFO.yaml` of
+        their library folder covers. A folder without a planned `INFO.yaml`
+        is left out."""
+        raise NotImplementedError
 
     @property
     def _width_problems(self) -> list[str]:
@@ -692,6 +724,13 @@ def _reading_line(path: str, read: tuple[str, str]) -> str:
     reads from `path`. An empty year adds no word to the line."""
     reading = f'{read[0]!r} {read[1]}'.rstrip()
     return f'Kodi reads {reading} from {path}'
+
+
+def _info_item(path: str) -> InfoItem:
+    """Return the INFO.yaml item of a video by its new path in a library
+    folder, with the episode code of its name. A video under `extras/`
+    holds no episode code."""
+    raise NotImplementedError
 
 
 def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:

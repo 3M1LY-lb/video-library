@@ -167,6 +167,68 @@ _UNMERGED_ACTORS = (
     'staging/.actors/Third_Actor.jpg',
     'staging/Season 1/.actors/Third_Actor.png',
 )
+_COVER_SHOW = """
+[[rule]]
+match = '^staging/'
+show = 'cover.show'
+regular_seasons = {seasons}
+"""
+_COVER_EXTRAS = """
+[[rule]]
+match = '^extra/'
+show = 'cover.show'
+regular_seasons = 1
+extra = true
+"""
+_COVER_FILM = """
+[[rule]]
+match = '^staging/'
+movie = 'cover.film.2001'
+"""
+_COVER_SERIES = """
+[[rule]]
+match = '^staging/a'
+movie = 'saga.one.2001'
+series = 'saga'
+
+[[rule]]
+match = '^staging/b'
+movie = 'saga.two.2003'
+series = 'saga'
+"""
+_COVER_COPIES = """
+[[rule]]
+match = '^staging/a/'
+show = 'cover.show'
+regular_seasons = 1
+label = 'en'
+
+[[rule]]
+match = '^staging/b/'
+show = 'cover.show'
+regular_seasons = 1
+label = 'ja'
+
+[[rule]]
+match = '^staging/'
+show = 'cover.show'
+regular_seasons = 1
+
+[[ruling]]
+id = 'copies-cover.show.s01e01'
+outcome = 'b: keep all copies'
+"""
+_COVER_CARRIED = """
+[[rule]]
+match = '^shows/a/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['a.s01e01.ep1.mkv']
+
+[[rule]]
+match = '^shows/a/'
+show = 'b'
+regular_seasons = 1
+"""
 
 
 def write_drive(root: Path) -> dict[str, Path]:
@@ -224,6 +286,44 @@ def _actor_listing(sizes: dict[str, int]) -> str:
     folder_lines = [f'd\t0\t{folder}\n' for folder in sorted(folders)]
     file_lines = [f'f\t{size}\t{path}\n' for path, size in sizes.items()]
     return ''.join([*folder_lines, *file_lines])
+
+
+def _cover_episode(season: int, episode: int) -> str:
+    """Return the staged path of one episode of the cover fixtures."""
+    return (
+        f'staging/Cover.Show.S{season:02}E{episode:02}.Ep{episode}'
+        '.WEB-DL-GRP.mkv'
+    )
+
+
+def _cover_check(
+    inputs: dict[str, Path],
+    plan_arguments: tuple[str, ...],
+    out: Path,
+    catalog: str,
+    files: tuple[str, ...],
+    hand: tuple[tuple[str, str], ...] = (),
+) -> tuple[subprocess.CompletedProcess[str], subprocess.CompletedProcess[str]]:
+    """Plan `files` under `catalog` into `out`, add a move row of each old
+    and new path of `hand` to the listing and the plan table, and check the
+    plan table."""
+    inputs['damage'].write_text('')
+    inputs['catalog'].write_text(catalog)
+    inputs['listing'].write_text(''.join(f'f\t10\t{path}\n' for path in files))
+    planned = run(*plan_arguments[:-1], str(out))
+    with (
+        inputs['listing'].open('a') as listing,
+        (out / 'plan.tsv').open('a') as table,
+    ):
+        for old, new in hand:
+            listing.write(f'f\t10\t{old}\n')
+            table.write(f'move\t{old}\t{new}\t\n')
+    checked = run(
+        'check',
+        '--listing', str(inputs['listing']),
+        '--plan', str(out / 'plan.tsv'),
+    )  # fmt: skip
+    return planned, checked
 
 
 class PlanCommandTests(TestCase):
@@ -1853,6 +1953,85 @@ class PlanCommandTests(TestCase):
             'check failed: 1 problems\n',
         )
 
+    def test_check_video_without_an_info_entry(t) -> None:
+        planned, ret = _cover_check(
+            t.inputs,
+            t.plan_arguments,
+            t.root / 'past-the-range',
+            _COVER_SHOW.format(seasons=1),
+            (_cover_episode(1, 1), _cover_episode(1, 2)),
+            (
+                (
+                    'staging/Cover.Show.S01E05.Ep5.ts',
+                    'shows/cover.show/cover.show.s01e05.ep5.ts',
+                ),
+            ),
+        )
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'video without an INFO.yaml entry: '
+            'shows/cover.show/cover.show.s01e05.ep5.ts\n'
+            'check failed: 1 problems\n',
+        )
+
+    def test_check_videos_with_info_entries(t) -> None:
+        show = _COVER_SHOW.format(seasons=1)
+        episodes = tuple(_cover_episode(1, episode) for episode in (1, 2, 3))
+        span = tuple(
+            _cover_episode(season, episode)
+            for season in (1, 2)
+            for episode in (1, 2)
+        )  # fmt: skip
+        extras = tuple(
+            f'extra/Cover.Show.{name}.WEB-DL-GRP.mkv'
+            for name in ('Making.Of', 'Trailer', 'S01E02.Clip')
+        )
+        copies = tuple(
+            f'staging/{label}/Cover.Show.S01E01.Ep1.WEB-DL-GRP.mkv'
+            for label in ('a', 'b')
+        )
+        hand_copy = (
+            'staging/Cover.Show.S01E01.Ep1.3D.HSBS.ts',
+            'shows/cover.show/cover.show.s01e01.hsbs.3d.ep1.ts',
+        )
+        old_info = t.inputs['texts'] / 'shows/a/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text(
+            'files:\n  a.s01e01.ep1.mkv:\n    source: WEB-DL\n    group: OLD\n'
+        )
+
+        for label, catalog, files, hand in (
+            ('a range key of episodes', show, episodes, ()),
+            ('a season span', _COVER_SHOW.format(seasons=2), span, ()),
+            ('a film folder', _COVER_FILM,
+             ('staging/Cover.Film.2001.1080p.WEB-DL-GRP.mkv',), ()),
+            ('a series folder', _COVER_SERIES,
+             ('staging/a.mkv', 'staging/b.mkv'), ()),
+            ('an extras key', show + _COVER_EXTRAS, (*episodes, *extras), ()),
+            ('two placed copies', _COVER_COPIES,
+             (*copies, *episodes[1:]), ()),
+            ('a carried entry', _COVER_CARRIED,
+             ('shows/a/INFO.yaml', 'shows/a/a.s01e01.ep1.mkv'), ()),
+            ('a hand copy of an episode under a range key', show,
+             episodes[:2], (hand_copy,)),
+        ):  # fmt: skip
+            with t.subTest(label):
+                planned, ret = _cover_check(
+                    t.inputs,
+                    t.plan_arguments,
+                    t.root / label.replace(' ', '-'),
+                    catalog,
+                    files,
+                    hand,
+                )
+
+                t.assertEqual(planned.returncode, 0, planned.stdout)
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertRegex(ret.stdout, r'\Acheck passed: \d+ rows\n\Z')
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo
@@ -1931,34 +2110,40 @@ class ApplyCommandTests(TestCase):
                 ).exists()
             )
 
-    def test_apply_stop(t) -> None:
+    def test_apply_stops_at_unreadable_preview(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
         preview.chmod(0)
         t.addCleanup(preview.chmod, 0o644)
-        show = 'shows/show.one/show.one'
 
         ret = run('apply', *t.common, *t.scope, '--real')
 
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(ret.stderr, '')
         t.assertEqual(
-            ret.stdout.splitlines(),
-            [
-                (
-                    f'move: {SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
-                    f'.x264-GRP.en.srt -> {show}.s01e01.first.words.en.srt'
-                ),
-                (
-                    f'move: {SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
-                    f'.x264-GRP.mkv -> {show}.s01e01.first.words.mkv'
-                ),
-                (
-                    f'move: {SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
-                    f' -> {show}.s01e02.mkv'
-                ),
-                f"run stopped: [Errno 13] Permission denied: '{preview}'",
-                'verify passed: 3 rows',
-            ],
+            ret.stdout,
+            f"run stopped: [Errno 13] Permission denied: '{preview}'\n",
+        )
+
+    def test_apply_run_stop(t) -> None:
+        folder = t.root / 'shows/show.one'
+        folder.mkdir(parents=True)
+        folder.chmod(0o555)
+        t.addCleanup(folder.chmod, 0o755)
+        source = (
+            t.root
+            / SHOW
+            / 'Show.One.S01E01.First.Words.1080p.WEB-DL.x264-GRP.en.srt'
+        )
+        target = folder / 'show.one.s01e01.first.words.en.srt'
+
+        ret = run('apply', *t.common, *t.scope, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            f"run stopped: [Errno 13] Permission denied: '{source}' -> "
+            f"'{target}'\nverify passed: 0 rows\n",
         )
 
     def test_apply_preflight_failed(t) -> None:

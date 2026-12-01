@@ -3,9 +3,11 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from video_library.check import (
+    InfoItem,
     PlanCheck,
     Row,
     _beside_3d,
+    _info_item,
     _movie_problems,
     _names_by_folder,
     _order_tag,
@@ -1372,69 +1374,36 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, {'movies/saga'})
 
-    @patch(f'{SRC}.InfoText', autospec=True)
     @patch.object(PlanCheck, '_movie_info_paths', new_callable=PropertyMock)
-    def test__series_keys(
-        t, movie_info_paths: PropertyMock, info_text: Mock
-    ) -> None:
-        file = Mock(spec=['is_file', 'read_text'])
+    def test__series_keys(t, movie_info_paths: PropertyMock) -> None:
         movie_info_paths.return_value = ['movies/saga/INFO.yaml']
-        t.preview.__truediv__.side_effect = {
-            'movies/saga/INFO.yaml': file,
-        }.__getitem__
 
-        with t.subTest('keys the series of a preview file by its folder'):
-            file.is_file.return_value = True
-            file.read_text.side_effect = ['text']
-            info_text.side_effect = lambda text, path: Mock(
-                spec=['series'], series=f'{text} of {path}'
-            )
+        with t.subTest('keys the series of a planned file by its folder'):
+            t.plan_check._planned_infos = {
+                'movies/saga/INFO.yaml': Mock(spec=['series'], series='saga'),
+            }
 
             ret = t.plan_check._series_keys
 
-            t.assertEqual(
-                ret, {'movies/saga': 'text of movies/saga/INFO.yaml'}
-            )
+            t.assertEqual(ret, {'movies/saga': 'saga'})
 
-        with t.subTest('leaves out a preview file without the key'):
+        with t.subTest('leaves out a planned file without the key'):
             t.plan_check.__dict__.pop('_series_keys', None)
-            file.reset_mock()
-            info_text.reset_mock()
-            file.is_file.return_value = True
-            file.read_text.side_effect = ['text']
-            info_text.side_effect = lambda text, path: Mock(
-                spec=['series'], series=''
-            )
+            t.plan_check._planned_infos = {
+                'movies/saga/INFO.yaml': Mock(spec=['series'], series=''),
+            }
 
             ret = t.plan_check._series_keys
 
             t.assertEqual(ret, {})
 
-        with t.subTest('leaves out a missing preview file'):
+        with t.subTest('leaves out a folder without a planned file'):
             t.plan_check.__dict__.pop('_series_keys', None)
-            file.reset_mock()
-            file.is_file.return_value = False
-            file.read_text.side_effect = FileNotFoundError
+            t.plan_check._planned_infos = {}
 
             ret = t.plan_check._series_keys
 
             t.assertEqual(ret, {})
-
-        with t.subTest('raises ValueError for a preview file not in UTF-8'):
-            t.plan_check.__dict__.pop('_series_keys', None)
-            file.reset_mock()
-            file.is_file.return_value = True
-            file.read_text.side_effect = UnicodeDecodeError(
-                'utf-8', b'\xff', 0, 1, 'invalid start byte'
-            )
-
-            with t.assertRaises(ValueError) as caught:
-                t.plan_check._series_keys
-
-            t.assertEqual(
-                str(caught.exception),
-                'cannot read movies/saga/INFO.yaml: not UTF-8',
-            )
 
     def test__movie_info_paths(t) -> None:
         with t.subTest('keeps a create row of an INFO.yaml in movies/'):
@@ -1475,6 +1444,116 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch(f'{SRC}.InfoText', autospec=True)
+    @patch.object(PlanCheck, '_planned_info_paths', new_callable=PropertyMock)
+    def test__planned_infos(
+        t, planned_info_paths: PropertyMock, info_text: Mock
+    ) -> None:
+        planned = Mock(spec=['is_file', 'read_text'])
+        missing = Mock(spec=['is_file', 'read_text'])
+        planned_info_paths.return_value = [
+            'shows/planned/INFO.yaml',
+            'shows/missing/INFO.yaml',
+        ]
+        t.preview.__truediv__.side_effect = {
+            'shows/planned/INFO.yaml': planned,
+            'shows/missing/INFO.yaml': missing,
+        }.__getitem__
+        planned.is_file.return_value = True
+        missing.is_file.return_value = False
+
+        with t.subTest('reads each planned file that the preview holds'):
+            planned.read_text.side_effect = ['text']
+
+            ret = t.plan_check._planned_infos
+
+            t.assertEqual(
+                ret, {'shows/planned/INFO.yaml': info_text.return_value}
+            )
+            info_text.assert_called_once_with(
+                'text', 'shows/planned/INFO.yaml'
+            )
+            planned.read_text.assert_called_once_with(encoding='utf-8')
+
+        with t.subTest('raises ValueError for a preview file not in UTF-8'):
+            t.plan_check.__dict__.pop('_planned_infos', None)
+            planned.read_text.side_effect = UnicodeDecodeError(
+                'utf-8', b'\xff', 0, 1, 'invalid start byte'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.plan_check._planned_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read shows/planned/INFO.yaml: not UTF-8',
+            )
+
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_movie_info_paths', new_callable=PropertyMock)
+    def test__planned_info_paths(
+        t, movie_info_paths: PropertyMock, placed_videos: PropertyMock
+    ) -> None:
+        movie_info_paths.return_value = ['movies/saga/INFO.yaml']
+        placed_videos.return_value = {
+            'movies/saga': ['movies/saga/saga.two.mkv'],
+            'shows/a': ['shows/a/a.s01e01.mkv'],
+        }
+
+        ret = t.plan_check._planned_info_paths
+
+        t.assertEqual(ret, ['movies/saga/INFO.yaml', 'shows/a/INFO.yaml'])
+
+    def test__placed_videos(t) -> None:
+        with t.subTest('keeps a moved video by its library folder'):
+            t.plan_check._rows = [
+                Row('move', 'S/a.mkv', 'shows/a/a.s01e01.mkv', ''),
+                Row('move', 'S/b.mkv', 'shows/a/s01/a.s01e02.mkv', ''),
+                Row('move', 'F/f.mkv', 'movies/f.2001/f.2001.mkv', ''),
+            ]
+
+            ret = t.plan_check._placed_videos
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/a': [
+                        'shows/a/a.s01e01.mkv',
+                        'shows/a/s01/a.s01e02.mkv',
+                    ],
+                    'movies/f.2001': ['movies/f.2001/f.2001.mkv'],
+                },
+            )
+
+        for label, row in (
+            (
+                'leaves out a keep row',
+                Row('keep', 'shows/a/a.mkv', 'shows/a/a.mkv', ''),
+            ),
+            (
+                'leaves out a path under _removed',
+                Row('move', 'S/c.mkv', '_removed/S/c.mkv', ''),
+            ),
+            (
+                'leaves out a file that is not a video',
+                Row('move', 'S/a.srt', 'shows/a/a.s01e01.en.srt', ''),
+            ),
+            (
+                'leaves out a path outside a library folder',
+                Row('move', 'S/d.mkv', 'shows/d.mkv', ''),
+            ),
+            (
+                'leaves out a path that fails the path tests',
+                Row('move', 'S/e.mkv', 'shows/a/../e.mkv', ''),
+            ),
+        ):
+            with t.subTest(label):
+                t.plan_check._rows = [row]
+
+                ret = t.plan_check._placed_videos
+
+                t.assertEqual(ret, {})
+
     def test__series_key_problems(t) -> None:
         with t.subTest('passes a key that names its folder'):
             t.plan_check._series_keys = {'movies/saga': 'saga'}
@@ -1494,6 +1573,46 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret, ["bad series 'saga.2001' in movies/saga.2001/INFO.yaml"]
             )
+
+    @patch(f'{SRC}._info_item', autospec=True)
+    @patch(f'{SRC}.covers', autospec=True)
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    def test__cover_problems(
+        t, placed_videos: PropertyMock, covers: Mock, info_item: Mock
+    ) -> None:
+        entries = {'a.s01e01.mkv': 'entry'}
+        t.plan_check._planned_infos = {
+            'shows/a/INFO.yaml': Mock(spec=['entries'], entries=entries),
+        }
+        info_item.side_effect = lambda path: f'item of {path}'
+        covers.side_effect = lambda keys, item: item.endswith('e01.mkv')
+
+        with t.subTest('refuses a video that no key covers'):
+            placed_videos.return_value = {
+                'shows/a': ['shows/a/a.s01e01.mkv', 'shows/a/a.s01e02.mkv'],
+            }
+
+            ret = t.plan_check._cover_problems
+
+            t.assertEqual(
+                ret, ['video without an INFO.yaml entry: shows/a/a.s01e02.mkv']
+            )
+            t.assertEqual(
+                covers.mock_calls,
+                [
+                    call(entries, 'item of shows/a/a.s01e01.mkv'),
+                    call(entries, 'item of shows/a/a.s01e02.mkv'),
+                ],
+            )
+
+        with t.subTest('leaves out a folder without a planned INFO.yaml'):
+            covers.reset_mock()
+            placed_videos.return_value = {'shows/b': ['shows/b/b.s01e01.mkv']}
+
+            ret = t.plan_check._cover_problems
+
+            t.assertEqual(ret, [])
+            t.assertEqual(covers.mock_calls, [])
 
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__collection_movies(t, order_tags: PropertyMock) -> None:
@@ -1990,6 +2109,27 @@ class ReadingLineTests(TestCase):
         t.assertEqual(
             ret, "Kodi reads 'film one' from movies/film.one/film.one.mkv"
         )
+
+
+class InfoItemTests(TestCase):
+    """Unit tests for video_library.check._info_item."""
+
+    def test_reads_the_episode_code_of_the_name(t) -> None:
+        ret = _info_item('shows/a/s01/a.s01e02e03.title.mkv')
+        t.assertEqual(
+            ret,
+            InfoItem('a.s01e02e03.title.mkv', (1, 2), {}, '', False, 's01', 2),
+        )
+
+    def test_holds_no_code_under_extras(t) -> None:
+        ret = _info_item('shows/a/extras/a.s01e02.clip.mkv')
+        t.assertEqual(
+            ret, InfoItem('a.s01e02.clip.mkv', None, {}, '', False, 'extras')
+        )
+
+    def test_holds_no_code_without_an_episode_code(t) -> None:
+        ret = _info_item('movies/f.2001/f.2001.mkv')
+        t.assertEqual(ret, InfoItem('f.2001.mkv', None, {}, '', False, ''))
 
 
 class WidthsByShowTests(TestCase):
