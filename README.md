@@ -99,7 +99,8 @@ word of four digits, such as `1234`, is a word of the title.
   its stem up to and with its last year word, and Kodi must read it as
   in a film folder. From a stem without a year word, Kodi must read no
   year, and a title of the first words of the stem. `check` cannot find
-  a label in such a stem, so it tests no more there.
+  a label in such a stem, so it tests no more there, unless the entry of
+  the video names its movie (see the key `movie` below).
 
 `check` reads the top key `series` of the `INFO.yaml` of a series folder
 (see Inputs) from the preview file of each `create` row of a
@@ -117,6 +118,18 @@ not change the prefix test: `saga` beside `saga.two` in `movies/saga/`
 gets `stem saga is a prefix of saga.two in movies/saga`. One way that
 passes gives the film that is named like its series its year in `movie`,
 such as `saga.2001`.
+
+`check` also reads the key `movie` of each entry of such a preview file
+(see Inputs). A video that a `move` row places in a folder with the key
+`series`, and whose entry names its movie, gets the test of a film
+folder, with that movie in place of the folder name. Its stem must be
+the movie, or start with the movie and a dot, else it gets
+`video name does not start with its movie: <new path>`. Kodi must read
+the title and the year of the movie from its name, so
+`movies/saga/film.one.en.mkv` with `movie: film.one` gets
+`Kodi reads 'film one en' from movies/saga/film.one.en.mkv`. A video
+whose entry holds no `movie`, such as in a plan from before the key, gets
+the test of its stem above.
 
 The name of a series folder must not end in a year word, because `check`
 tests `movies/some.series.2001/` as a film folder. So
@@ -189,7 +202,8 @@ place of `note: no preview folder`. A folder whose `INFO.yaml` is in
 both `preview` folders is a problem:
 `INFO.yaml in both preview folders: <folder>/INFO.yaml`. The cover test
 then reads the file of the own `preview` folder. No other test reads the
-second folder: the key `series` comes from the own `preview` folder.
+second folder: the keys `series` and `movie` come from the own
+`preview` folder.
 
 `check`, `preflight`, `apply` and `delete` test the folder of `--preview`
 before any other test. Each refusal prints its reason after
@@ -1403,8 +1417,10 @@ title, and `check` refuses the 3D copy (see Commands). For
 `movies/film.one/`, `check` gives two lines:
 `Kodi reads 'film one hsbs' from movies/film.one/film.one.hsbs.3d.mkv`
 and `stem film.one is a prefix of film.one.hsbs.3d in movies/film.one`.
-In the series folder `movies/arc/`, it gives one line:
-`stem film.one is a prefix of film.one.hsbs.3d in movies/arc`.
+In the series folder `movies/arc/`, where the entry of each video names
+the movie `film.one`, it gives the same two lines:
+`Kodi reads 'film one hsbs' from movies/arc/film.one.hsbs.3d.mkv`
+and `stem film.one is a prefix of film.one.hsbs.3d in movies/arc`.
 
 ## Two copies of an episode
 

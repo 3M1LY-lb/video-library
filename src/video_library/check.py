@@ -302,6 +302,9 @@ class PlanCheck:
             folder = path.rpartition('/')[0]
             if path.startswith('shows/') and '/extras/' not in path:
                 problems.extend(_episode_problems(path))
+            elif path in self._entry_movies:
+                movie = self._entry_movies[path]
+                problems.extend(_film_problems(path, movie))
             elif folder in self._series_folders:
                 problems.extend(_series_problems(path))
             elif path.startswith('movies/'):
@@ -316,7 +319,14 @@ class PlanCheck:
         """The movie of the entry of each video that the plan places in a
         folder of `_series_keys`, by new path, where its entry in the
         planned `INFO.yaml` names one."""
-        raise NotImplementedError
+        movies = {}
+        for folder in self._series_keys:
+            entries = self._planned_infos[f'{folder}/INFO.yaml'].movies
+            for path in self._placed_videos.get(folder, []):
+                name = path.rpartition('/')[2]
+                if name in entries:
+                    movies[path] = entries[name]
+        return movies
 
     @cached_property
     def _series_folders(self) -> set[str]:
@@ -922,7 +932,10 @@ def _film_problems(path: str, movie: str) -> list[str]:
     """Return the problems of a video path of a series folder against
     `movie`, the movie of its entry: a stem that does not start with
     `movie`, or a reading of the file name otherwise than `movie`."""
-    raise NotImplementedError
+    stem = path.rpartition('/')[2].rsplit('.', 1)[0]
+    if not f'{stem}.'.startswith(f'{movie}.'):
+        return [f'video name does not start with its movie: {path}']
+    return _reading_problems(path, movie)
 
 
 def _series_problems(path: str) -> list[str]:
