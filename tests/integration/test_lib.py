@@ -136,6 +136,23 @@ language = 'en'
 match = '^Joined\\.Tags\\.'
 movie = 'three.2003'
 """
+LYRICS = 'Lyrics.Only.2005.1080p.WEB-DL.x264-GRP'
+LYRICS_FILES = (
+    f'{LYRICS}/{LYRICS}.mkv',
+    f'{LYRICS}/{LYRICS}.en.srt',
+    f'{LYRICS}/Subs/2_English.srt',
+    f'{LYRICS}/Subs/3_English.srt',
+)
+LYRICS_CATALOG = """
+[[rule]]
+match = '/Subs/'
+movie = 'five.2005'
+role = 'singalong'
+
+[[rule]]
+match = '^Lyrics\\.Only\\.'
+movie = 'five.2005'
+"""
 PACK = 'Pack/Show.X.S01.SUBPACK'
 PACK_EPISODE = 'Show.X.S01E01.1080p.WEB-DL.x264-GRP'
 PACK_FILES = (
@@ -2131,6 +2148,89 @@ class WritePlanTests(TestCase):
                     (
                         f'move\t{JOINED}/{JOINED}_FRE.srt\t'
                         'movies/three.2003/three.2003.fr.srt'
+                    ),
+                ],
+            )
+
+        with t.subTest('a rule sets the singalong role'):
+            t.inputs['listing'].write_text(
+                ''.join(
+                    f'd\t0\t{name}\n'
+                    for name in ('', LYRICS, f'{LYRICS}/Subs')
+                )
+                + ''.join(f'f\t1\t{path}\n' for path in LYRICS_FILES)
+            )
+            t.inputs['catalog'].write_text(LYRICS_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_moves = [
+                row.rsplit('\t', 1)[0]
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+            problems = check_plan(t.inputs['listing'], plan)
+
+            t.assertEqual(
+                subtitle_moves,
+                [
+                    (
+                        f'move\t{LYRICS}/{LYRICS}.en.srt\t'
+                        'movies/five.2005/five.2005.en.srt'
+                    ),
+                    (
+                        f'move\t{LYRICS}/Subs/2_English.srt\t'
+                        'movies/five.2005/five.2005.en.singalong.srt'
+                    ),
+                    (
+                        f'move\t{LYRICS}/Subs/3_English.srt\t'
+                        'movies/five.2005/five.2005.en.2.singalong.srt'
+                    ),
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a hyphen before singalong joins no video'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))
+                + f'f\t1\t{JOINED}/{JOINED}.mkv\n'
+                + f'f\t1\t{JOINED}/{JOINED}-singalong.srt\n'
+            )
+            t.inputs['catalog'].write_text(JOINED_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'subtitle without a video: {JOINED}/{JOINED}-singalong.srt',
+            )
+
+        with t.subTest('a follower keeps the singalong tag'):
+            t.inputs['listing'].write_text(
+                ''.join(
+                    f'd\t0\t{name}\n'
+                    for name in ('', 'movies', 'movies/five.2005')
+                )
+                + 'f\t1\tmovies/five.2005/five.2005.mkv\n'
+                + 'f\t1\tmovies/five.2005/five.2005.en.singalong.srt\n'
+            )
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^movies/'\nmovie = 'six.2006'\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_moves = [
+                row.rsplit('\t', 1)[0]
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+
+            t.assertEqual(
+                subtitle_moves,
+                [
+                    (
+                        'move\tmovies/five.2005/five.2005.en.singalong.srt\t'
+                        'movies/six.2006/six.2006.en.singalong.srt'
                     ),
                 ],
             )

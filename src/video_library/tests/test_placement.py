@@ -293,6 +293,7 @@ class PlacementTests(TestCase):
             ('Film/Subtitles/English Forced.srt', ''),
             ('Film/English_SDH.srt', ''),
             ('Film/Film.en.sdh.srt', ''),
+            ('Film/English-singalong.srt', ''),
             ('Film/English-\u017fdh.srt', ''),
         ):
             with t.subTest(path):
@@ -955,6 +956,10 @@ class SubtitleTagsTests(TestCase):
             '.forced',
             '.sdh.forced',
             '.en.sdh.2',
+            '.en.singalong',
+            '.en-singalong',
+            '.en.2.singalong',
+            '-singalong',
             '.Extended.en.forced',
             '.en.100',
             '.en.\u017fdh',
