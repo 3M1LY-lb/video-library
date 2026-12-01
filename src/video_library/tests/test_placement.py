@@ -49,6 +49,8 @@ class PlacementTests(TestCase):
             ('Show/poster.jpg', {'show': 'x'}, 'artwork'),
             ('Show/S1/Season01-Poster.JPG', {'show': 'x'}, 'artwork'),
             ('Show/cover.jpg', {'show': 'x'}, 'unplanned'),
+            ('Show/.actors/Some_Name.jpg', {'show': 'x'}, 'artwork'),
+            ('Show/S1/.actors/Some_Name.png', {'show': 'x'}, 'artwork'),
             ('Pack/a.mp4', {'other': 'other/pack'}, 'other'),
             ('Show/Clip.mkv', {'show': 'x', 'extra': True}, 'extra'),
             ('Film/Film.mkv', {'movie': 'film.2001'}, 'movie'),
@@ -623,6 +625,7 @@ class PlacementTests(TestCase):
             ('s/cover.jpg', ''),
             ('s/poster.extra.jpg', ''),
             ('s/x.s01e01-thumb.jpg', ''),
+            ('s/.actors/poster.jpg', ''),
         ):
             with t.subTest(path):
                 t.placement._path = path

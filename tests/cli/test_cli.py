@@ -807,6 +807,44 @@ class PlanCommandTests(TestCase):
                     ret.stdout,
                 )
 
+    def test_plan_actor_images(t) -> None:
+        actor = 'staging/.actors/Some_Actor.jpg'
+        season = 'staging/Season 1/.actors/Other_Actor.png'
+        new = 'shows/some.show/.actors'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'f\t10\t{path}\n'
+                for path in (
+                    'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv',
+                    actor,
+                    season,
+                )
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        images = [
+            row
+            for row in rows
+                if row.startswith('move\t')
+                and '.mkv\t' not in row
+        ]  # fmt: skip
+        t.assertEqual(
+            images,
+            [
+                f'move\t{actor}\t{new}/Some_Actor.jpg\t',
+                f'move\t{season}\t{new}/Other_Actor.png\t',
+            ],
+        )
+
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
         streams = t.inputs['streams'].read_text()
