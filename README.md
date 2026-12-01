@@ -306,6 +306,12 @@ changes no mode and no owner.
   two images with one new path, such as `poster.jpg` and
   `Season 1/poster.jpg`, and at an image that takes the path of a kept
   file: `new path used 2 times: <new path>`.
+- Under a rule with `show`, an image in a folder `.actors/` takes the path
+  `shows/<show>/.actors/<name>`, with its name unchanged, such as
+  `shows/some.show/.actors/Some_Actor.jpg`, also when its folder stands
+  in a season folder of the release. Kodi reads the actor images of a
+  show only from `.actors/` of the show folder, and it compares the name
+  with the name of the actor with case.
 - The keys `collection` and `order` place a film in a collection: a folder
   at the root of the drive that holds films in an order. A rule that holds
   one of the two keys also holds the other one and `movie`. Such a movie

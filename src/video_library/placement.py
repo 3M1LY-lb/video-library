@@ -265,7 +265,7 @@ class Placement:
         """The path of a show image or a season image in the show folder,
         in the lower-case name that Kodi reads, such as
         `season01-poster.jpg`, or an empty text."""
-        if not self._show_artwork:
+        if self._in_actors or not self._show_artwork:
             return ''
         return f'{self._season_artwork}{self._artwork_word}.{self.extension}'
 
@@ -361,10 +361,15 @@ class Placement:
         word."""
         return (
             self.extension in IMAGES
-            and '/.actors/' not in f'/{self._path}'
+            and not self._in_actors
             and bool(ARTWORK.search(self._stem))
             and self.artwork_owner in self._listed_videos
         )
+
+    @property
+    def _in_actors(self) -> bool:
+        """Whether the file is in a folder `.actors/`."""
+        return '/.actors/' in f'/{self._path}'
 
     @property
     def artwork_owner(self) -> str:
@@ -377,12 +382,11 @@ class Placement:
         reads."""
         if self.extension not in IMAGES or not self._rule:
             return False
+        if self._in_actors:
+            return bool(self._rule.movie or self._rule.show)
         if self._rule.show:
             return bool(self.show_artwork_path)
-        in_actors = '/.actors/' in f'/{self._path}'
-        return bool(self._rule.movie) and (
-            in_actors or bool(ARTWORK.search(self._stem))
-        )
+        return bool(self._rule.movie) and bool(ARTWORK.search(self._stem))
 
     @property
     def _show_artwork(self) -> re.Match[str] | None:

@@ -1232,7 +1232,7 @@ class Library:
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
             return f'{_movie_folder(rule)}/{stem}.{placement.extension}'
-        if kind == 'artwork' and rule.show:
+        if kind == 'artwork' and rule.show and placement.show_artwork_path:
             return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
             return _artwork_target(path, rule, placement.extension)
@@ -1600,10 +1600,11 @@ def _labelled(stem: str, label: str) -> str:
 
 
 def _artwork_target(path: str, rule: Rule, extension: str) -> str:
-    """Return the new path of one artwork file of a movie."""
+    """Return the new path of one artwork file of a movie, or of one actor
+    image of a show."""
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
-        return f'{_movie_folder(rule)}/.actors/{name}'
+        return f'{_rule_folder(rule)}/.actors/{name}'
     kind = ARTWORK.search(name.rsplit('.', 1)[0]).group(1)
     stem = _labelled(rule.movie, rule.label)
     return f'{_movie_folder(rule)}/{stem}-{kind}.{extension}'
