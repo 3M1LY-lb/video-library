@@ -598,10 +598,19 @@ changes no mode and no owner.
   letters that is not a role word, and only a number from 2 to 99. A rule
   can set `region` to
   `spain`, `latam`, `portugal`, `brazil`, `simplified` or `traditional`,
-  and `role` to `forced` or `sdh`. An old name that holds only a language
-  name, then a hyphen and a role word, gives that role, such as `forced`
-  for `English-FORCED.srt`. A space before `SDH` also gives the role
-  `sdh`, such as in `English SDH.srt`.
+  and `role` to `forced`, `sdh` or `singalong`. A `singalong` subtitle
+  holds only the lyrics of the songs, for a viewer who chooses to sing
+  along. By a read of the Kodi 21.3 source, Kodi does not read
+  `singalong` as a flag word, such as `forced`. Kodi reads the words
+  after the video stem from the right. It takes the first word that its
+  language lookup accepts as the language, and it adds each other word
+  to the name of the subtitle stream. This read does not cover the
+  language lookup.
+  An old name that holds only a language name, then a hyphen and the role
+  word `forced` or `sdh`, gives that role, such as `forced` for
+  `English-FORCED.srt`. A space before `SDH` also gives the role `sdh`,
+  such as in `English SDH.srt`. Only a rule or the tags of a follower
+  give the role `singalong`.
   A rule with `tagless = true` takes no language, no region and no role,
   even when the old name carries them, and it gives the name
   `<video stem>[.<n>].<ext>`.

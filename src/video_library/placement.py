@@ -34,8 +34,11 @@ SHOW_ARTWORK = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
+# The role words that an old subtitle name gives: each role but
+# `singalong`.
+_OLD_ROLES = frozenset(('forced', 'sdh'))
 # A role tag of an old subtitle name, after a dot or a hyphen.
-OLD_ROLE_TAG = rf'(?:[.-](?:{"|".join(ROLES)}))'
+OLD_ROLE_TAG = rf'(?:[.-](?:{"|".join(_OLD_ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
 SUBTITLE_LANGUAGE = re.compile(
@@ -50,7 +53,7 @@ LANGUAGES = {
 }  # fmt: skip
 # A language name alone, then a role after a hyphen, or sdh after a space.
 LANGUAGE_NAME = re.compile(
-    rf'({"|".join(LANGUAGES)})(?:(?:-| (?=sdh))({"|".join(ROLES)}))?',
+    rf'({"|".join(LANGUAGES)})(?:(?:-| (?=sdh))({"|".join(_OLD_ROLES)}))?',
     re.IGNORECASE | re.ASCII,
 )
 LANGUAGE_TAG = rf'(?:[._](?:{"|".join(LANGUAGES)}))'
@@ -76,7 +79,9 @@ SUBTITLE_TAG_FORMS = (
         re.IGNORECASE | re.ASCII,
     ),
     re.compile(rf'(?P<number>{NUMBER_TAG})'),
-    re.compile(rf'(?P<role>-(?:{"|".join(ROLES)}))', re.IGNORECASE | re.ASCII),
+    re.compile(
+        rf'(?P<role>-(?:{"|".join(_OLD_ROLES)}))', re.IGNORECASE | re.ASCII
+    ),
 )
 # The tags of a subtitle name that the tool writes: a language that is not
 # a role, then an optional region, number and role; or a number alone, or
@@ -201,7 +206,7 @@ class Placement:
 
     @property
     def role(self) -> str:
-        """The role of a subtitle: `forced`, `sdh`, or an empty text.
+        """The role of a subtitle: a word of `ROLES`, or an empty text.
 
         A rule role, also an empty one, replaces the role tag and the role
         word of the old name.
