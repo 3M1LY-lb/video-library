@@ -254,6 +254,19 @@ class LibraryTests(TestCase):
                 },
             )
 
+        with t.subTest('keeps the image that the library holds at the path'):
+            t.library.__dict__.pop('_actor_keepers', None)
+            t.library._actor_targets = {
+                'arrivals/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+                'movies/m/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg',
+            }
+
+            ret = t.library._actor_keepers
+
+            t.assertEqual(
+                ret, {'movies/m/.actors/A_B.jpg': 'movies/m/.actors/A_B.jpg'}
+            )
+
     def test__sizes(t) -> None:
         t.listing.files = [
             library.ListedFile('a/.actors/A_B.jpg', 5),

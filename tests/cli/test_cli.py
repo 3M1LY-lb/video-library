@@ -143,6 +143,16 @@ match = '^staging/two/'
 movie = 'film.two'
 series = 'saga'
 """
+_LIBRARY_CATALOG = """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^arrivals/three/'
+movie = 'film.three'
+series = 'saga'
+"""
 _SHOW_CATALOG = """
 [[rule]]
 match = '^staging/'
@@ -1165,6 +1175,52 @@ class PlanCommandTests(TestCase):
             'shows/some.show/.actors/some_actor.jpg\n',
             ret.stdout,
         )
+
+    def test_check_actor_image_of_the_library(t) -> None:
+        kept = 'movies/saga/.actors/Some_Actor.jpg'
+        new = 'arrivals/three/.actors/Some_Actor.jpg'
+        t.inputs['listing'].write_text(
+            _actor_listing(
+                {kept: 5, 'arrivals/three/Film.Three.mkv': 10, new: 5}
+            )
+        )
+        t.inputs['damage'].write_text('')
+
+        with t.subTest('keeps the image of the library'):
+            out = t.root / 'kept-wins'
+            t.inputs['catalog'].write_text(_LIBRARY_CATALOG)
+            planned = run(*t.plan_arguments[:-1], str(out))
+
+            ret = run(
+                'check',
+                '--listing', str(t.inputs['listing']),
+                '--plan', str(out / 'plan.tsv'),
+            )  # fmt: skip
+
+            t.assertEqual(planned.returncode, 0, planned.stdout)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            t.assertIn(f'remove\t{new}\t_removed/{new}\t', rows)
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+
+        with t.subTest('a remove rule lets the new image in'):
+            out = t.root / 'kept-loses'
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^movies/saga/[.]actors/'\n"
+                "action = 'remove'\n" + _LIBRARY_CATALOG
+            )
+            planned = run(*t.plan_arguments[:-1], str(out))
+
+            ret = run(
+                'check',
+                '--listing', str(t.inputs['listing']),
+                '--plan', str(out / 'plan.tsv'),
+            )  # fmt: skip
+
+            t.assertEqual(planned.returncode, 0, planned.stdout)
+            rows = (out / 'plan.tsv').read_text().splitlines()
+            t.assertIn(f'remove\t{kept}\t_removed/{kept}\t', rows)
+            t.assertIn(f'move\t{new}\t{kept}\t', rows)
+            t.assertEqual(ret.returncode, 0, ret.stdout)
 
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
