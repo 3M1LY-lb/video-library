@@ -21,7 +21,9 @@ FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
-MOVIE_FOLDER = re.compile(r'(.+)\.(\d{4})')
+YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
+MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
+SERIES_TITLE = re.compile(rf'.+\.(?:{YEAR_WORD})(?![^.])')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 
 
@@ -244,6 +246,14 @@ class PlanCheck:
                 movie = self._collection_movies[folder]
                 problems.extend(_reading_problems(path, movie))
         return problems
+
+    @cached_property
+    def _series_folders(self) -> set[str]:
+        """The folders of `movies/` whose name does not end in a dot and a
+        year word, and that hold a video stem other than `<folder>` and
+        `<folder>.*`.
+        Each other folder of `movies/` is a film folder."""
+        raise NotImplementedError
 
     @property
     def _collection_movies(self) -> dict[str, str]:
@@ -572,6 +582,13 @@ def _episode_code(season: int, episode: int, sub: int) -> str:
     """Return an episode as Kodi numbers it, such as `S01E02`."""
     code = f'S{season:02d}E{episode:02d}'
     return f'{code}.{sub}' if sub else code
+
+
+def _series_problems(path: str) -> list[str]:
+    """Return the problems of a video path of a series folder, against the
+    stem up to and with its last year word. Without a year word, Kodi must
+    read no year and a title of the first words of the stem."""
+    raise NotImplementedError
 
 
 def _movie_problems(path: str) -> list[str]:

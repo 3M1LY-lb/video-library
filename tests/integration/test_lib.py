@@ -3655,7 +3655,7 @@ class WritePlanTests(TestCase):
                 ],
             )
 
-        with t.subTest('check refuses a film name without a year'):
+        with t.subTest('check passes a film name without a year'):
             plan = t.out / 'plan.tsv'
             t.inputs['listing'].write_text(listing_of(['staging/a.mkv']))
             plan.write_text(
@@ -3666,10 +3666,7 @@ class WritePlanTests(TestCase):
 
             problems = check_plan(t.inputs['listing'], plan)
 
-            t.assertEqual(
-                problems,
-                ['movie folder without a year: x/010.0.film.one/film.one.mkv'],
-            )
+            t.assertEqual(problems, [])
 
         with t.subTest('places a late subtitle beside a kept film'):
             files = [KEPT_FILM, KEPT_FILM_INFO, LATE_SUBTITLE]

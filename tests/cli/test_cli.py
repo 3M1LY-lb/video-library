@@ -1470,6 +1470,70 @@ class PlanCommandTests(TestCase):
             'check failed: 1 problems\n',
         )
 
+    def test_check_film_folders_with_a_year(t) -> None:
+        t.inputs['listing'].write_text(
+            'd\t0\tstaging\nf\t10\tstaging/a.mkv\nf\t10\tstaging/b.mkv\n'
+        )
+        table = t.root / 'plan.tsv'
+        table.write_text(
+            'move\tstaging/a.mkv\t'
+            'movies/film.four.2004/film.four.hsbs.3d.mkv\t\n'
+            'move\tstaging/b.mkv\t'
+            'movies/film.five.2005/film.five.extended.2005.mkv\t\n'
+            'rmdir\tstaging\t\t\n'
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(table),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            "Kodi reads 'film four hsbs' from "
+            'movies/film.four.2004/film.four.hsbs.3d.mkv\n'
+            'check failed: 1 problems\n',
+        )
+
+    def test_check_movie_folders(t) -> None:
+        staged = 'staging/Some.Series.Pack'
+        moves = {
+            'Film.One.2001.mkv': 'movies/some.series/film.one.2001.mkv',
+            'Film.One.2001.nfo': 'movies/some.series/film.one.2001.nfo',
+            'Film.One.2001-poster.jpg': (
+                'movies/some.series/film.one.2001-poster.jpg'
+            ),
+            'Film.Two.2003.mkv': 'movies/some.series/film.two.2003.mkv',
+            '.actors/Some_Actor.jpg': (
+                'movies/some.series/.actors/Some_Actor.jpg'
+            ),
+            'Film.Three.mkv': 'movies/film.three/film.three.mkv',
+        }
+        folders = ['staging', staged, f'{staged}/.actors']
+        t.inputs['listing'].write_text(
+            ''.join(f'd\t0\t{folder}\n' for folder in folders)
+            + ''.join(f'f\t10\t{staged}/{old}\n' for old in moves)
+        )
+        table = t.root / 'plan.tsv'
+        table.write_text(
+            ''.join(
+                f'move\t{staged}/{old}\t{new}\t\n'
+                for old, new in moves.items()
+            )
+            + ''.join(f'rmdir\t{folder}\t\t\n' for folder in reversed(folders))
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(table),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(ret.stdout, 'check passed: 9 rows\n')
+
     def test_check_episode_widths(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(f'f\t10\t{path}\n' for path in WIDTHS_LISTING)

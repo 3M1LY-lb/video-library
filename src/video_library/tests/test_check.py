@@ -7,6 +7,7 @@ from video_library.check import (
     _names_by_folder,
     _order_tag,
     _reading_problems,
+    _series_problems,
     _widths_by_show,
 )
 
@@ -281,9 +282,9 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {4: Row('move', 'F/Film.mkv',
-                        'movies/film.title/film.title.mkv', '')},
-                [('movie folder without a year: '
-                  'movies/film.title/film.title.mkv')],
+                        'movies/film.title/film.title.hsbs.3d.mkv', '')},
+                [("Kodi reads 'film title hsbs' from "
+                  'movies/film.title/film.title.hsbs.3d.mkv')],
             ),
             (
                 {10: Row('rmdir', 'F', '', ''),
@@ -409,6 +410,58 @@ class PlanCheckTests(TestCase):
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
+
+                ret = t.plan_check.problems
+
+                t.assertEqual(ret, expected)
+
+        folder = 'movies/film.title.2001'
+        for change, expected in (
+            (
+                {4: 'film.title.2001.dc', 7: 'film.title.hsbs.3d'},
+                [
+                    (
+                        "Kodi reads 'film title hsbs' from "
+                        f'{folder}/film.title.hsbs.3d.mkv'
+                    )
+                ],
+            ),
+            (
+                {4: 'film.title.hsbs.3d'},
+                [
+                    (
+                        "Kodi reads 'film title hsbs' from "
+                        f'{folder}/film.title.hsbs.3d.mkv'
+                    )
+                ],
+            ),
+            (
+                {4: 'film.title'},
+                [f"Kodi reads 'film title' from {folder}/film.title.mkv"],
+            ),
+            (
+                {4: 'film.title.2002'},
+                [
+                    (
+                        "Kodi reads 'film title' 2002 from "
+                        f'{folder}/film.title.2002.mkv'
+                    )
+                ],
+            ),
+            ({4: 'film.title.extended.2001'}, []),
+            ({4: 'film.title.dc.2001'}, []),
+            ({4: 'film.title.2001-dc'}, []),
+            ({4: 'film.title-2001'}, []),
+        ):
+            with t.subTest('tests a folder with a year word', change=change):
+                rows = list(VALID)
+                for index, stem in change.items():
+                    new = f'{folder}/{stem}.mkv'
+                    rows[index] = Row('move', rows[index].old, new, '')
+                t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_emptied_folders', None)
+                t.plan_check.__dict__.pop('_series_folders', None)
 
                 ret = t.plan_check.problems
 
@@ -1088,23 +1141,29 @@ class PlanCheckTests(TestCase):
         t.assertEqual(ret, ['folder/b.mkv'])
 
     @patch(f'{SRC}._reading_problems', autospec=True)
+    @patch(f'{SRC}._series_problems', autospec=True)
     @patch(f'{SRC}._movie_problems', autospec=True)
     @patch(f'{SRC}._episode_problems', autospec=True)
+    @patch.object(PlanCheck, '_series_folders', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_collection_movies', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
     def test__kodi_problems(
         t,
         library_paths: PropertyMock,
         collection_movies: PropertyMock,
+        series_folders: PropertyMock,
         episode_problems: Mock,
         movie_problems: Mock,
+        series_problems: Mock,
         reading_problems: Mock,
     ) -> None:
         collection_movies.return_value = {
             'x/010.0.film.one.2001': 'film.one.2001',
         }
+        series_folders.return_value = {'movies/some.series'}
         episode_problems.return_value = ['episode']
         movie_problems.return_value = ['movie']
+        series_problems.return_value = ['series']
         reading_problems.return_value = ['film']
 
         with t.subTest('replays an episode'):
@@ -1130,6 +1189,19 @@ class PlanCheckTests(TestCase):
                 [call('movies/film.2001/film.2001.mkv')],
             )
 
+        with t.subTest('replays a film of a series folder'):
+            library_paths.return_value = [
+                'movies/some.series/film.one.2001.mkv'
+            ]
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, ['series'])
+            t.assertEqual(
+                series_problems.mock_calls,
+                [call('movies/some.series/film.one.2001.mkv')],
+            )
+
         with t.subTest('replays a film of a collection'):
             reading_problems.reset_mock()
             library_paths.return_value = [
@@ -1152,6 +1224,7 @@ class PlanCheckTests(TestCase):
         with t.subTest('skips a show extra, a text file and another folder'):
             episode_problems.reset_mock()
             movie_problems.reset_mock()
+            series_problems.reset_mock()
             reading_problems.reset_mock()
             library_paths.return_value = [
                 'shows/show.one/extras/clip.mkv',
@@ -1165,9 +1238,64 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 episode_problems.mock_calls
                 + movie_problems.mock_calls
+                + series_problems.mock_calls
                 + reading_problems.mock_calls,
                 [],
             )
+
+    def test__series_folders(t) -> None:
+        with t.subTest('finds a folder with a stem of another film'):
+            t.plan_check._video_stems = {
+                'movies/some.series': ['film.one.2001', 'some.series'],
+                'movies/film.two': ['film.twox'],
+            }
+
+            ret = t.plan_check._series_folders
+
+            t.assertEqual(ret, {'movies/some.series', 'movies/film.two'})
+
+        with t.subTest('leaves out a film folder'):
+            t.plan_check.__dict__.pop('_series_folders', None)
+            t.plan_check._video_stems = {
+                'movies/film.one': ['film.one', 'film.one.extended'],
+            }
+
+            ret = t.plan_check._series_folders
+
+            t.assertEqual(ret, set())
+
+        with t.subTest('leaves out a folder that is no movie folder'):
+            t.plan_check.__dict__.pop('_series_folders', None)
+            t.plan_check._video_stems = {
+                'movies/film.three/extras': ['clip'],
+                'x/010.0.film.four': ['film.five'],
+            }
+
+            ret = t.plan_check._series_folders
+
+            t.assertEqual(ret, set())
+
+        with t.subTest('leaves out a film folder with a video under extras/'):
+            t.plan_check.__dict__.pop('_series_folders', None)
+            t.plan_check._video_stems = {
+                'movies/film.one': ['film.one'],
+                'movies/film.one/extras': ['making.of'],
+            }
+
+            ret = t.plan_check._series_folders
+
+            t.assertEqual(ret, set())
+
+        with t.subTest('leaves out a folder whose name ends in a year word'):
+            t.plan_check.__dict__.pop('_series_folders', None)
+            t.plan_check._video_stems = {
+                'movies/film.four.2004': ['film.four.hsbs.3d'],
+                'movies/some.series.2001': ['film.one.2001'],
+            }
+
+            ret = t.plan_check._series_folders
+
+            t.assertEqual(ret, set())
 
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__collection_movies(t, order_tags: PropertyMock) -> None:
@@ -1443,6 +1571,76 @@ class NamesByFolderTests(TestCase):
         t.assertEqual(ret, {})
 
 
+class SeriesProblemsTests(TestCase):
+    """Unit tests for video_library.check._series_problems."""
+
+    clean_title: MagicMock
+    reading_problems: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.clean_title', autospec=True)
+        t.clean_title = patcher.start()
+        t.addCleanup(patcher.stop)
+        patcher = patch(f'{SRC}._reading_problems', autospec=True)
+        t.reading_problems = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test_reads_the_stem_up_to_the_last_year_word(t) -> None:
+        t.reading_problems.return_value = ['film']
+        for stem, title in (
+            ('film.one.2001', 'film.one.2001'),
+            ('film.one.2001.hsbs.3d', 'film.one.2001'),
+            ('film.1999.2001.hsbs', 'film.1999.2001'),
+        ):
+            with t.subTest(stem):
+                t.reading_problems.reset_mock()
+                path = f'movies/some.series/{stem}.mkv'
+
+                ret = _series_problems(path)
+
+                t.assertEqual(ret, ['film'])
+                t.assertEqual(
+                    t.reading_problems.mock_calls, [call(path, title)]
+                )
+
+    def test_reads_a_stem_without_a_year_word(t) -> None:
+        for name, reading in (
+            ('film.one.mkv', ('film one', '')),
+            ('film.one.extended.mkv', ('film one', '')),
+            ('film.one.1234.mkv', ('film one 1234', '')),
+            ('2001.film.mkv', ('2001 film', '')),
+        ):
+            with t.subTest(name):
+                t.clean_title.reset_mock()
+                t.clean_title.return_value = reading
+
+                ret = _series_problems(f'movies/some.series/{name}')
+
+                t.assertEqual(ret, [])
+                t.assertEqual(t.clean_title.mock_calls, [call(name)])
+
+    def test_finds_another_reading_of_a_stem_without_a_year_word(t) -> None:
+        for reading, problem in (
+            (
+                ('film one', '2001'),
+                (
+                    "Kodi reads 'film one' 2001 from "
+                    'movies/some.series/film.one.mkv'
+                ),
+            ),
+            (
+                ('film on', ''),
+                "Kodi reads 'film on' from movies/some.series/film.one.mkv",
+            ),
+        ):
+            with t.subTest(reading=reading):
+                t.clean_title.return_value = reading
+
+                ret = _series_problems('movies/some.series/film.one.mkv')
+
+                t.assertEqual(ret, [problem])
+
+
 class ReadingProblemsTests(TestCase):
     """Unit tests for video_library.check._reading_problems."""
 
@@ -1462,13 +1660,24 @@ class ReadingProblemsTests(TestCase):
 
         t.assertEqual(ret, [])
 
-    def test_finds_a_film_without_a_year(t) -> None:
-        ret = _reading_problems('x/010.0.film.one/film.one.mkv', 'film.one')
+    def test_finds_none_without_a_year_word(t) -> None:
+        with t.subTest('a film folder of a collection'):
+            t.clean_title.return_value = ('film one', '')
 
-        t.assertEqual(
-            ret, ['movie folder without a year: x/010.0.film.one/film.one.mkv']
-        )
-        t.assertEqual(t.clean_title.mock_calls, [])
+            ret = _reading_problems(
+                'x/010.0.film.one/film.one.mkv', 'film.one'
+            )
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('a word of four digits that is no year word'):
+            t.clean_title.return_value = ('film 1234', '')
+
+            ret = _reading_problems(
+                'movies/film.1234/film.1234.mkv', 'film.1234'
+            )
+
+            t.assertEqual(ret, [])
 
     def test_finds_another_reading(t) -> None:
         t.clean_title.return_value = ('film', '2002')
