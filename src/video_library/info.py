@@ -60,6 +60,7 @@ class InfoItem(NamedTuple):
     copy: bool = False
     unkeyed: bool = False
     moved: bool = False
+    movie: str = ''
 
     @property
     def last_code(self) -> Code:
@@ -266,6 +267,11 @@ class InfoFile:
         return [(folder, dict(shared)), *others]
 
     @cached_property
+    def _movies(self) -> dict[str, str]:
+        """The movie of each new file that names one, by its name."""
+        raise NotImplementedError
+
+    @cached_property
     def _crc32(self) -> dict[str, str]:
         """The CRC32 value of each file name that has one: the new files,
         then the kept files."""
@@ -413,10 +419,13 @@ def _range_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     return spans
 
 
-def rekeyed(entry: str, key: str) -> str:
+def rekeyed(entry: str, key: str, movie: str = '') -> str:
     """Return the lines of an entry under `files`, with the key line of
-    `key` in place of its own."""
+    `key` in place of its own. A `movie` puts the line `movie: <movie>`
+    under the key line, in place of the movie line of the entry."""
     _, newline, attributes = entry.partition('\n')
+    if movie:
+        raise NotImplementedError
     return f'  {scalar(key)}:{newline}{attributes}'
 
 

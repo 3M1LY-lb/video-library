@@ -1337,12 +1337,15 @@ SAGA_INFO = (
     'series: saga\n'
     'files:\n'
     '  film.three.mkv:\n'
+    '    movie: film.three\n'
     '    source: WEB-DL\n'
     '    group: GRP\n'
     '  film.one.mkv:\n'
+    '    movie: film.one\n'
     '    source: WEB-DL\n'
     '    group: ONE\n'
     '  film.two.mkv:\n'
+    '    movie: film.two\n'
     '    source: WEB-DL\n'
     '    group: TWO\n'
     'crc32:\n'
@@ -5186,6 +5189,10 @@ class WritePlanTests(TestCase):
                 ['film.one.2001.4k.mkv', 'film.two.mkv'],
             )
             t.assertEqual(info.splitlines()[0], 'series: saga')
+            t.assertIn(
+                '  film.one.2001.4k.mkv:\n    movie: film.one.2001\n', info
+            )
+            t.assertIn('  film.two.mkv:\n    movie: film.two\n', info)
 
         with t.subTest('keeps the entries of a listed series folder'):
             folder = t.root.parent / 'listed-series'
@@ -5208,6 +5215,8 @@ class WritePlanTests(TestCase):
                 ['film.three.mkv', 'film.one.2001.4k.mkv', 'film.two.mkv'],
             )
             t.assertEqual(info.splitlines()[0], 'series: saga')
+            t.assertIn('  film.three.mkv:\n    movie: film.three\n', info)
+            t.assertIn('  film.two.mkv:\n    source: WEB-DL\n', info)
 
         with t.subTest('passes films whose names start with the series'):
             folder = t.root.parent / 'prefixed-series'

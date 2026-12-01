@@ -193,6 +193,37 @@ class InfoFileTests(TestCase):
                 'series: saga\nfiles:\n  film.two.mkv:\n    audio: AAC 2.0\n',
             )
 
+        with t.subTest('names the movie of a file under its key'):
+            t.info_file._movies = {'film.two.mkv': 'film.two'}
+
+            ret = t.info_file.text
+
+            t.assertEqual(
+                ret,
+                'series: saga\nfiles:\n  film.two.mkv:\n    movie: film.two\n'
+                '    audio: AAC 2.0\n',
+            )
+
+    def test__movies(t) -> None:
+        with t.subTest('keeps the movie of a file by its name'):
+            t.info_file._items = [
+                InfoItem('film.one.mkv', None, {}, '', False, movie='film.one')
+            ]
+
+            ret = t.info_file._movies
+
+            t.assertEqual(ret, {'film.one.mkv': 'film.one'})
+
+        with t.subTest('leaves out a file without a movie'):
+            t.info_file.__dict__.pop('_movies', None)
+            t.info_file._items = [
+                InfoItem('x.s01e01.mkv', (1, 1), {}, '', False)
+            ]
+
+            ret = t.info_file._movies
+
+            t.assertEqual(ret, {})
+
     def test__width(t) -> None:
         for digits, number, expected in (
             (None, 99, 2),
@@ -940,6 +971,11 @@ class RekeyedTests(TestCase):
         side_effect=lambda value: f'<{value}>',
     )
     def test_rekeyed(t, scalar_mock: Mock) -> None:
+        with t.subTest('default parameters'):
+            entry = '  old.mkv:\n    movie: film.old'
+            ret = rekeyed(entry, 'new.mkv')
+            t.assertEqual(ret, '  <new.mkv>:\n    movie: film.old')
+
         with t.subTest('puts the attribute lines under the key'):
             entry = '  old.mkv:\n    group: OLD\n    source: WEB'
             ret = rekeyed(entry, 'new.mkv')
@@ -948,6 +984,19 @@ class RekeyedTests(TestCase):
         with t.subTest('puts a key line alone under the key'):
             ret = rekeyed('  old.mkv:', 'new.mkv')
             t.assertEqual(ret, '  <new.mkv>:')
+
+        with t.subTest('puts the movie line under the key'):
+            ret = rekeyed('  old.mkv:', 'new.mkv', 'film.one')
+            t.assertEqual(ret, '  <new.mkv>:\n    movie: <film.one>')
+
+        with t.subTest('puts the movie line in place of its own'):
+            entry = '  old.mkv:\n    movie: film.old\n    group: OLD'
+
+            ret = rekeyed(entry, 'new.mkv', 'film.one')
+
+            t.assertEqual(
+                ret, '  <new.mkv>:\n    movie: <film.one>\n    group: OLD'
+            )
 
 
 class CoversTests(TestCase):

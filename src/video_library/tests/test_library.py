@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from video_library import library
 from video_library.library import (
@@ -3474,9 +3474,45 @@ class LibraryTests(TestCase):
                 ret = t.library._kept_item(path)
                 t.assertEqual(ret, expected)
 
+    @patch.object(Library, '_videos', new_callable=PropertyMock)
+    def test__entry_movies(t, videos: PropertyMock) -> None:
+        series = Mock(spec=['series', 'movie'], series='saga', movie='one')
+        film = Mock(spec=['series', 'movie'], series='', movie='film')
+
+        with t.subTest('keeps the movie of a film of a series'):
+            videos.return_value = ['a.mkv']
+            t.library._rules = {'a.mkv': series}
+            t.library._placements = {
+                'a.mkv': Mock(spec=['kind'], kind='movie')
+            }
+
+            ret = t.library._entry_movies
+
+            t.assertEqual(ret, {'a.mkv': 'one'})
+
+        for label, rule, kind in (
+            ('leaves out a video without a rule', None, 'episode'),
+            ('leaves out a rule without series', film, 'movie'),
+            ('leaves out a placement of another kind', series, 'keep'),
+        ):
+            with t.subTest(label):
+                t.library.__dict__.pop('_entry_movies', None)
+                videos.return_value = ['a.mkv']
+                t.library._rules = {'a.mkv': rule}
+                t.library._placements = {
+                    'a.mkv': Mock(spec=['kind'], kind=kind)
+                }
+
+                ret = t.library._entry_movies
+
+                t.assertEqual(ret, {})
+
     @patch(f'{SRC}.rekeyed', autospec=True)
     def test__carried_entries(t, rekeyed: Mock) -> None:
-        rekeyed.side_effect = lambda entry, key: f'{entry} as {key}'
+        rekeyed.side_effect = lambda entry, key, movie='': (
+            f'{entry} as {key}' + (f' of {movie}' if movie else '')
+        )
+        t.library._entry_movies = {}
 
         with t.subTest('raises ValueError for a kept name of the new folder'):
             t.library._kept_entries = {
@@ -3520,6 +3556,37 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception), 'kept entries cover new files: o.mkv'
+            )
+
+        with t.subTest('names the movie of a carried film of a series'):
+            t.library.__dict__.pop('_carried_entries', None)
+            t.library._kept_entries = {'movies/one': {'one.mkv': 'carried'}}
+            t.library._carried = {'movies/one/one.mkv': 'movies/saga/one.mkv'}
+            t.library._entry_movies = {'movies/one/one.mkv': 'one'}
+
+            ret = t.library._carried_entries
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/one': {},
+                    'movies/saga': {'one.mkv': 'carried as one.mkv of one'},
+                },
+            )
+
+        with t.subTest('names the movie of a film renamed in its series'):
+            t.library.__dict__.pop('_carried_entries', None)
+            t.library._kept_entries = {'movies/saga': {'one.mkv': 'carried'}}
+            t.library._carried = {
+                'movies/saga/one.mkv': 'movies/saga/one.en.mkv'
+            }
+            t.library._entry_movies = {'movies/saga/one.mkv': 'one'}
+
+            ret = t.library._carried_entries
+
+            t.assertEqual(
+                ret,
+                {'movies/saga': {'one.mkv': 'carried as one.en.mkv of one'}},
             )
 
         t.library.__dict__.pop('_carried_entries', None)

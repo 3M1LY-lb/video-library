@@ -1589,6 +1589,12 @@ class Library:
         )
 
     @cached_property
+    def _entry_movies(self) -> dict[str, str]:
+        """The movie of each video that the plan places in a series folder,
+        by old path."""
+        raise NotImplementedError
+
+    @cached_property
     def _unkeyed(self) -> frozenset[str]:
         """The old paths of the videos that stay in their library folder
         under no key of their own in its old INFO.yaml with kept entries."""
