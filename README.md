@@ -758,7 +758,8 @@ changes no mode and no owner.
   `kept entries without a new file: <path>` when the old folder gets no
   new `INFO.yaml`. Otherwise the entry stays in the old folder. `plan`
   stops with `kept entries cover new files: <name>` when the new folder
-  keeps an entry or a CRC32 value under that new name. The stop on a
+  keeps an entry or a CRC32 value under that new name, or when two
+  carried entries take one new name in one new folder. The stop on a
   CRC32 value also holds for a rename inside one folder, when the old
   file holds a value under the new name. The entries of several old
   folders that move into one folder, such as the films of a series, land
