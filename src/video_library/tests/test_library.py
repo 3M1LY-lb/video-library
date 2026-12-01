@@ -818,8 +818,10 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'show rule without regular_seasons: x'
             )
 
-    def test__targets(t) -> None:
+    @patch(f'{SRC}.episodes', autospec=True)
+    def test__targets(t, episodes: Mock) -> None:
         with t.subTest('places each kind of file'):
+            episodes.return_value = ('', [(1, 1, 0)])
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.mkv'
             t.library._shows = {'x': show}
@@ -963,6 +965,52 @@ class LibraryTests(TestCase):
                 str(caught.exception),
                 'copy with the label of a kept copy: placed.mkv',
             )
+
+        with t.subTest('raises ValueError for a name with a sub-episode'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.reset_mock()
+            episodes.return_value = ('', [(1, 1, 3)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.3d.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._placements = {
+                'e.mkv': placement('episode', season=1, episode=1),
+            }
+            t.library._rules = {
+                'e.mkv': rule(match=re.compile('^e'), show='x'),
+            }
+            t.library._reused_labels = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                'episode name that Kodi reads as a sub-episode in the rule '
+                "'^e': x.s01e01.3d.mkv",
+            )
+            episodes.assert_called_once_with('shows/x/x.s01e01.3d.mkv')
+
+        with t.subTest('places an extra with a sub-episode name'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.reset_mock()
+            episodes.return_value = ('', [(1, 1, 3)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/extras/x.s01e01.3d.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._placements = {'x.mkv': placement('extra')}
+            t.library._rules = {'x.mkv': rule(show='x')}
+            t.library._reused_labels = frozenset()
+
+            ret = t.library._targets
+
+            t.assertEqual(ret, {'x.mkv': 'shows/x/extras/x.s01e01.3d.mkv'})
 
     def test__mislabelled_copies(t) -> None:
         files = {

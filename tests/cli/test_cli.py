@@ -768,6 +768,51 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_sub_episode_name(t) -> None:
+        rule = r"'^Show\\.One\\.'"
+        seasons = 'regular_seasons = 1\n'
+        film = "movie = 'film.title.2001'\n\n"
+        episode = 'shows/show.one/show.one.s01e01'
+        stops = (
+            ("label = '3d.hsbs'", 'show.one.s01e01.3d.hsbs.first.words.mkv'),
+            ("label = '9'", 'show.one.s01e01.9.first.words.mkv'),
+            ("title = '3rd.time'", 'show.one.s01e01.3rd.time.mkv'),
+        )
+        passes = (
+            (seasons, "label = 'hsbs.3d'",
+             f'{episode}.hsbs.3d.first.words.mkv'),
+            (seasons, "label = '1080p'", f'{episode}.1080p.first.words.mkv'),
+            (seasons, "label = '0a'", f'{episode}.0a.first.words.mkv'),
+            (seasons, "title = '24.hours'", f'{episode}.24.hours.mkv'),
+            (film, "label = '3d.hsbs'",
+             'movies/film.title.2001/film.title.2001.3d.hsbs.mkv'),
+        )  # fmt: skip
+
+        for key, name in stops:
+            with t.subTest(f'stops at {key}'):
+                ruled = f'{seasons}{key}\n'
+                t.inputs['catalog'].write_text(CATALOG.replace(seasons, ruled))
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    'plan stopped: episode name that Kodi reads as a '
+                    f'sub-episode in the rule {rule}: {name}\n',
+                )
+
+        for anchor, key, new in passes:
+            with t.subTest(f'passes {new}'):
+                ruled = anchor.replace('\n', f'\n{key}\n', 1)
+                t.inputs['catalog'].write_text(CATALOG.replace(anchor, ruled))
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertIn(f'\t{new}\t', (t.out / 'plan.tsv').read_text())
+
     def test_plan_ruling_id(t) -> None:
         for ruling_id, expected in (
             ('"\\r"', "bad ruling: '\\r'"),
