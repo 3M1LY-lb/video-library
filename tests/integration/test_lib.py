@@ -689,6 +689,39 @@ show = 'x'
 regular_seasons = 1
 label = 'new'
 {COPIES_RULING}"""
+PLAIN_AND_3D_EPISODE = (
+    'staging/2d/Show.X.S01E01.Pilot.en.srt',
+    'staging/2d/Show.X.S01E01.Pilot.mkv',
+    'staging/3d/Show.X.S01E01.Pilot.en.srt',
+    'staging/3d/Show.X.S01E01.Pilot.mkv',
+)
+UNTITLED_PLAIN_AND_3D_EPISODE = (
+    'staging/2d/Show.X.S01E01.mkv',
+    'staging/3d/Show.X.S01E01.mkv',
+)
+PLAIN_AND_3D_EPISODE_CATALOG = f"""
+[[rule]]
+match = '^staging/3d/'
+show = 'x'
+regular_seasons = 1
+label = 'hsbs.3d'
+
+[[rule]]
+match = '^staging/2d/'
+show = 'x'
+regular_seasons = 1
+{COPIES_RULING}"""
+KEPT_PLAIN_COPY_CATALOG = f"""
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'hsbs.3d'
+{COPIES_RULING}"""
 PAIR_COPIES = (
     'copies/a/Show.X.S01E01E02.Pilot.mkv',
     'copies/b/Show.X.S01E01.Pilot.mkv',
@@ -2919,6 +2952,83 @@ class WritePlanTests(TestCase):
                 'files:\n  film.2001.hsbs.3d.mkv:\n  film.2001.mkv:\n',
             )
             t.assertEqual(problems, [])
+
+        for name, files, catalog, expected in (
+            (
+                'an episode with a title',
+                PLAIN_AND_3D_EPISODE,
+                PLAIN_AND_3D_EPISODE_CATALOG,
+                [
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.hsbs.3d.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging/2d\t\t',
+                    'rmdir\tstaging/3d\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+            (
+                'an episode without a title',
+                UNTITLED_PLAIN_AND_3D_EPISODE,
+                PLAIN_AND_3D_EPISODE_CATALOG,
+                [
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.mkv\t'
+                        'shows/x/x.s01e01.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.mkv\t'
+                        'shows/x/x.s01e01.hsbs.3d.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging/2d\t\t',
+                    'rmdir\tstaging/3d\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+            (
+                'a kept episode beside a staged 3D copy',
+                KEPT_COPY,
+                KEPT_PLAIN_COPY_CATALOG,
+                [
+                    (
+                        'keep\tshows/x/x.s01e01.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+        ):
+            with t.subTest(name):
+                out = t.out.with_name(f'plan of {name}')
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(catalog)
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                problems = check_plan(t.inputs['listing'], out / 'plan.tsv')
+
+                t.assertEqual(rows, expected)
+                t.assertEqual(problems, [])
 
     def test_label_of_several_words(t) -> None:
         with t.subTest('names a copy by each word of its label'):

@@ -1207,7 +1207,9 @@ class LibraryTests(TestCase):
             }),
         )  # fmt: skip
 
-    def test__unlabelled_copies(t) -> None:
+    @patch.object(Library, '_beside_3d_copies', autospec=True)
+    def test__unlabelled_copies(t, beside_3d_copies: Mock) -> None:
+        beside_3d_copies.side_effect = lambda _, path: path == 'plain.mkv'
         files = {
             'unlabelled.mkv': ('x', ['s01e01'], rule(show='x')),
             'labelled.mkv': ('x', ['s01e01'], rule(show='x', label='label')),
@@ -1218,6 +1220,7 @@ class LibraryTests(TestCase):
             'unruled.mkv': ('x', ['s01e04'], rule(show='x')),
             'open.mkv': ('x', ['s01e03'], rule(show='x')),
             'other-show.mkv': ('y', ['s01e01'], rule(show='y')),
+            'plain.mkv': ('x', ['s01e05'], rule(show='x')),
         }
         t.library._episode_shows = {
             path: show for path, (show, _, _) in files.items()
@@ -1229,7 +1232,7 @@ class LibraryTests(TestCase):
             path: file_rule for path, (_, _, file_rule) in files.items()
         }
         t.library._ruled_episodes = frozenset({
-            ('x', 's01e01'), ('x', 's01e03'),
+            ('x', 's01e01'), ('x', 's01e03'), ('x', 's01e05'),
         })  # fmt: skip
         t.library._kept_paths = frozenset({
             'kept.mkv', 'kept-pair.mkv', 'kept-unruled.mkv',
@@ -1242,6 +1245,40 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret, frozenset({'unlabelled.mkv', 'kept.mkv', 'kept-pair.mkv'})
         )
+
+    def test__beside_3d_copies(t) -> None:
+        files = {
+            'plain.mkv': ('x', ['s01e01', 's01e02'], rule(show='x')),
+            'hsbs.mkv': ('x', ['s01e01'], rule(show='x', label='hsbs.3d')),
+            'kept.mkv': (
+                'x',
+                ['s01e02'],
+                rule(action='keep', label='htab.3d'),
+            ),
+            'other-show.mkv': ('y', ['s01e01'], rule(show='y')),
+            '3d-ja.mkv': ('x', ['s01e04'], rule(show='x', label='htab.3d')),
+            'ja.mkv': ('x', ['s01e04'], rule(show='x', label='ja')),
+            'by-ja.mkv': ('x', ['s01e04'], rule(show='x')),
+        }
+        t.library._episode_shows = {
+            path: show for path, (show, _, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes, _) in files.items()
+        }
+        t.library._rules = {
+            path: file_rule for path, (_, _, file_rule) in files.items()
+        }
+
+        for name, path, expected in (
+            ('true when each other copy has a 3D label', 'plain.mkv', True),
+            ('false beside a copy with another label', 'by-ja.mkv', False),
+            ('false beside a copy without a label', 'hsbs.mkv', False),
+        ):
+            with t.subTest(name):
+                ret = t.library._beside_3d_copies(path)
+
+                t.assertIs(ret, expected)
 
     def test__removed_path(t) -> None:
         t.library._taken = frozenset({

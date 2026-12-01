@@ -1342,6 +1342,12 @@ class Library:
                 and not self._rules[path].label
         )  # fmt: skip
 
+    def _beside_3d_copies(self, path: str) -> bool:
+        """Return whether each other copy of the episodes of an episode
+        file has a label whose last word is `3d`. The caller passes a copy
+        of a ruled case, so another copy exists."""
+        raise NotImplementedError
+
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
         path under that folder, or, when a listed file takes that path, the
