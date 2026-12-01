@@ -16,6 +16,7 @@ from video_library.library import (
     emptied_folders,
     in_removed,
     removed_files,
+    resolves_inside,
 )
 from video_library.listing import Listing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME, YEAR_WORD
@@ -51,6 +52,7 @@ class PlanCheck:
             *self._row_problems,
             *self._ruling_problems,
             *self._path_problems,
+            *self._preview_path_problems,
             *self._file_problems,
             *self._shared_problems,
             *self._case_problems,
@@ -126,13 +128,20 @@ class PlanCheck:
     def _preview_path_problems(self) -> list[str]:
         """Planned `INFO.yaml` paths that resolve outside the preview
         folder."""
-        raise NotImplementedError
+        return [
+            f'preview path leaves the preview folder: {path}'
+            for path in self._leaving_info_paths
+        ]
 
     @cached_property
     def _leaving_info_paths(self) -> list[str]:
         """The paths of `_planned_info_paths` that resolve outside the
         preview folder, such as through a link."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._planned_info_paths
+                if not resolves_inside(self._preview, path)
+        ]  # fmt: skip
 
     @property
     def _file_problems(self) -> list[str]:
@@ -318,7 +327,8 @@ class PlanCheck:
     @cached_property
     def _planned_infos(self) -> dict[str, InfoText]:
         """The text of each planned `INFO.yaml` of the preview folder that
-        a test reads, by its path. A missing preview file is left out.
+        a test reads, by its path. A missing preview file and a path of
+        `_leaving_info_paths` are left out.
 
         Raises
         ------
@@ -327,6 +337,8 @@ class PlanCheck:
         """
         infos: dict[str, InfoText] = {}
         for path in self._planned_info_paths:
+            if path in self._leaving_info_paths:
+                continue
             file = self._preview / path
             if not file.is_file():
                 continue

@@ -1808,7 +1808,8 @@ def resolves_inside(folder: Path, path: str) -> bool:
     bool
         Whether `path` resolves to a path under `folder`.
     """
-    raise NotImplementedError
+    base = folder.resolve()
+    return (folder / path).resolve().is_relative_to(base)
 
 
 def in_removed(path: str) -> bool:

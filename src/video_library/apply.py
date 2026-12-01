@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import mkstemp
 
 from video_library.journal import Entry, Journal
-from video_library.library import Row, folders_of
+from video_library.library import Row, folders_of, resolves_inside
 from video_library.noreplace import rename
 
 MOVES = frozenset(('move', 'remove'))
@@ -80,14 +80,17 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the probe fails, or a step
-            meets an open ruling, a path outside the root, an existing new
-            path, or an old file that has left its path.
+            meets an open ruling, a path outside the root or the preview
+            folder, an existing new path, or an old file that has left its
+            path.
         """
         if real:
             self._check_journal()
             self._probe()
             self._resume()
         for row in self._steps:
+            if refusal := self._preview_refusal(row):
+                raise RunStopped(refusal)
             if self._done(row):
                 yield f'done before: {row.old or row.new}'
             elif not real:
@@ -423,7 +426,7 @@ class DriveRun:
 
     def _row_failures(self, row: Row) -> list[str]:
         """Return the preflight failures of one step or keep row."""
-        refusal = self._refusal(row)
+        refusal = self._refusal(row) or self._preview_refusal(row)
         if refusal:
             return [refusal]
         if row.action == 'keep':
@@ -518,6 +521,13 @@ class DriveRun:
         refusal = self._refusal(row)
         if refusal:
             raise RunStopped(refusal)
+
+    def _preview_refusal(self, row: Row) -> str:
+        """Return why the tool refuses the preview file of a create row,
+        or ''."""
+        if row.action != 'create' or resolves_inside(self._preview, row.new):
+            return ''
+        return f'preview path leaves the preview folder: {row.new}'
 
     def _inside(self, path: str) -> bool:
         """Return whether a relative path resolves under the root."""

@@ -137,6 +137,12 @@ because the entry of a kept video is in the library. It also leaves out
 a path under `_removed/`, a file that is not a video, and a folder whose
 planned `INFO.yaml` is not in the `preview` folder.
 
+Before `check` reads a planned `INFO.yaml`, it tests that the path
+resolves inside the `preview` folder, after each link resolves. A path
+that leaves the folder, such as through a link, is a problem:
+`preview path leaves the preview folder: <path>`, and `check` does not
+read the file. To clear it, remove the link, or run `plan` again.
+
 In each library folder whose planned `INFO.yaml` it reads, `check` also
 tests the copy rule (see INFO.yaml of the copies): at most one video of
 one episode code has no key of its own, the key of its file name. A video
@@ -232,12 +238,16 @@ python3 -I bin/video-library <command> \
   preview files and the device. It also checks each kept file of the run
   like the old path of a move: the path stays inside the root, and the
   file exists with the listed size. It reports every failure and changes
-  nothing.
+  nothing. A preview file whose path resolves outside `preview/`, such as
+  through a link, fails as
+  `preview path leaves the preview folder: <new path>`. To clear it,
+  remove the link, or run `plan` again.
 - `apply` runs the plan check first. Without `--real` it lists the steps
   and changes nothing. With `--real` it runs the preflight and the probe,
   renames the files, creates the new files from `preview/`, and removes
   each emptied old folder. Then it verifies the done rows. A `keep` row
-  gets no step, no journal line and no count.
+  gets no step, no journal line and no count. Also without `--real`,
+  `apply` stops at a `create` row whose preview file leaves `preview/`.
 - `--scope <new folder>` limits `preflight` and `apply` to the rows of one
   new folder. A scoped run removes no folder.
 - `verify` confirms each done row of the journal on the drive, and counts
@@ -1583,7 +1593,11 @@ The copies have these limits:
   not scan the extras. In `INFO.yaml`, a folder key such as `extras`
   covers each file of that folder that has no key of its own, and a range
   key such as `s01e01-s01e02` covers each file of its episodes that has no
-  key of its own.
+  key of its own. Each file of `preview/` must resolve inside it:
+  `preflight` and `apply` refuse a link that leads out of it, and `check`
+  refuses such a planned `INFO.yaml`, with the line
+  `preview path leaves the preview folder: <path>`. Remove the link, or
+  run `plan` again.
 
 A control character (C0, DEL, C1, a bidi control, or a line or paragraph
 separator) of a release note or a stream value takes its escape form in
