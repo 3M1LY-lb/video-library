@@ -1330,7 +1330,9 @@ class Library:
         A copy of a ruled case is a placed copy of the case, or a kept
         episode file that holds an episode of a placed copy of the case. A
         kept copy counts as one without a label unless its rule declares
-        the label, because a label and a title word have the same form.
+        the label, because a label and a title word have the same form. A
+        copy does not count when each other copy of its episodes has a
+        label whose last word is `3d`.
         """
         return frozenset(
             path
@@ -1340,13 +1342,24 @@ class Library:
                 )
                 and path not in self._open_copies
                 and not self._rules[path].label
+                and not self._beside_3d_copies(path)
         )  # fmt: skip
 
     def _beside_3d_copies(self, path: str) -> bool:
         """Return whether each other copy of the episodes of an episode
         file has a label whose last word is `3d`. The caller passes a copy
         of a ruled case, so another copy exists."""
-        raise NotImplementedError
+        show = self._episode_shows[path]
+        episodes = {(show, code) for code in self._episode_codes[path]}
+        labels = [
+            self._rules[other].label
+            for other, other_show in self._episode_shows.items()
+                if other != path
+                and not episodes.isdisjoint(
+                    (other_show, code) for code in self._episode_codes[other]
+                )
+        ]  # fmt: skip
+        return all(LABEL_3D.fullmatch(f'.{label}') for label in labels)
 
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
