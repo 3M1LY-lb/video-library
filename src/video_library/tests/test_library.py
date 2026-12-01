@@ -818,6 +818,49 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'show rule without regular_seasons: x'
             )
 
+        with t.subTest('groups episodes whose numbers fit the digits'):
+            t.library.__dict__.pop('_shows', None)
+            show_class.reset_mock()
+            episode = placement('episode', episode=98, episode_count=2)
+            extra = placement('extra', episode=150, episode_count=1)
+            t.library._placements = {'a.mkv': episode, 'b.mkv': extra}
+            t.library._rules = {
+                'a.mkv': rule(show='x', regular_seasons=1, episode_digits=2),
+                'b.mkv': rule(show='x', regular_seasons=1, episode_digits=2),
+            }
+
+            ret = t.library._shows
+
+            t.assertEqual(ret, {'x': show_class.return_value})
+            show_class.assert_called_once_with('x', [episode, extra])
+
+        for episode_number, count in ((99, 2), (100, 1)):
+            with t.subTest(
+                'raises ValueError for an episode number with more digits',
+                episode=episode_number,
+                count=count,
+            ):
+                t.library.__dict__.pop('_shows', None)
+                t.library._placements = {
+                    'a.mkv': placement(
+                        'episode', episode=episode_number, episode_count=count
+                    )
+                }
+                t.library._rules = {
+                    'a.mkv': rule(
+                        show='x', regular_seasons=1, episode_digits=2
+                    )
+                }
+
+                with t.assertRaises(ValueError) as caught:
+                    t.library._shows
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'episode number 100 needs more than 2 digits for x in the '
+                    "rule '^': a.mkv",
+                )
+
     @patch(f'{SRC}.episodes', autospec=True)
     def test__targets(t, episodes: Mock) -> None:
         with t.subTest('places each kind of file'):

@@ -658,6 +658,24 @@ class ShowTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        for counts in ([3, None], [3, 4]):
+            with t.subTest(
+                'raises ValueError when rules give other counts', counts=counts
+            ):
+                t.show.__dict__.pop('_episode_digits', None)
+                t.show._placements = [
+                    Mock(spec=['episode_digits'], episode_digits=count)
+                    for count in counts
+                ]
+
+                with t.assertRaises(ValueError) as caught:
+                    t.show._episode_digits
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'show rules with different episode_digits: show.one',
+                )
+
     def test_path(t) -> None:
         for kind, season, episode, title, name, regular, expected in (
             ('episode', 1, 5, 'some.title', '', 2,

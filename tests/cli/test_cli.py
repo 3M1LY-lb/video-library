@@ -768,6 +768,44 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_episode_digits_stops(t) -> None:
+        seasons = 'regular_seasons = 1\n'
+        rule = r"'^Show\\.One\\.'"
+        episode = (
+            f'{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL.x264-GRP.mkv'
+        )
+        second = (
+            "[[rule]]\nmatch = 'S01E02'\nshow = 'show.one'\n"
+            f'{seasons}episode_digits = 3\n'
+        )
+        for case, catalog, expected in (
+            (
+                'an episode number with more digits than the rule gives',
+                CATALOG.replace(
+                    seasons,
+                    f'{seasons}episode_digits = 2\nepisode_offset = 99\n',
+                ),
+                (
+                    'episode number 100 needs more than 2 digits for show.one '
+                    f'in the rule {rule}: {episode}'
+                ),
+            ),
+            (
+                'show rules that give and do not give the key',
+                second + CATALOG,
+                'show rules with different episode_digits: show.one',
+            ),
+        ):
+            with t.subTest(case):
+                t.inputs['catalog'].write_text(catalog)
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
+                t.assertFalse(t.out.exists())
+
     def test_plan_sub_episode_name(t) -> None:
         rule = r"'^Show\\.One\\.'"
         seasons = 'regular_seasons = 1\n'
