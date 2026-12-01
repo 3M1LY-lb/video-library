@@ -420,7 +420,7 @@ changes no mode and no owner.
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
   lower-case ASCII letters and digits, joined by single dots, such as
-  `hsbs.3d`, and `plan` stops at another text, such as
+  `3d.hsbs`, and `plan` stops at another text, such as
   `bad label: 'EN'`. A movie whose rule holds a label takes the path
   `movies/<movie>/<movie>.<label>.<ext>`, and its artwork takes the name
   `<movie>.<label>-<kind>.<ext>`, such as `film.2001.ja-poster.jpg`. A
@@ -512,7 +512,19 @@ changes no mode and no owner.
   its collection stops it with `collection table 'x' without a rule`.
 - An episode whose rule holds a label takes the name
   `<show>.<code>.<label>.<title>.<ext>`, such as `x.s01e01.ja.pilot.mkv`:
-  the label follows the episode code. An extra takes no label. On a
+  the label follows the episode code. A 3D label has the form
+  `3d.<layout>`, such as `3d.hsbs`, and ends the name of a film and of
+  an episode, such as `film.2001.3d.hsbs.mkv` and
+  `x.s01e01.pilot.3d.hsbs.mkv`. In an episode name, the lead of a label
+  before its 3D part follows the episode code: the label `ja.3d.hsbs`
+  gives `x.s01e01.ja.pilot.3d.hsbs.mkv`. `plan` stops with
+  `3D copy of an episode without a title: <old path>` for each episode
+  without a title whose label has a 3D part. The tool still reads the old
+  order `<layout>.3d`, such as `x.s01e01.hsbs.3d.pilot.mkv`, in a name
+  that the library holds. For such a library episode, a rule with a label
+  that has a 3D part needs the key `title`: without the key, `plan` reads
+  the title from the old name, and the new name holds two 3D parts, such
+  as `x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv`. An extra takes no label. On a
   `keep` rule, `label` declares the label that the name of a kept episode
   file already holds, and `plan` stops with
   `kept copy without its label: <old path>` when the name does not hold
@@ -522,10 +534,11 @@ changes no mode and no owner.
   stops with
   `episode name that Kodi reads as a sub-episode in the rule '<match>':
   <new name>` when a new episode name takes that form, such as with the
-  label `3d.hsbs`, or with the title `3rd.time` and no label. To avoid
-  the stop, set the rule key `label` or `title` to a text that Kodi does
-  not read this way, such as the label `hsbs.3d`. A film name holds no
-  episode code, so a film label such as `3d.hsbs` passes.
+  label `9`, or with the title `3rd.time` and no label. To avoid the
+  stop, set the rule key `label` or `title` to a text that Kodi does not
+  read this way, such as the label `1080p`. A 3D label `3d.<layout>`
+  ends an episode name, so it does not cause this stop. A film name
+  holds no episode code.
 - A listing can hold a library folder. A keep rule, such as
   `match = '^movies/'` with `action = 'keep'`, leaves each file of that
   folder in place, so that a late subtitle joins the video that the

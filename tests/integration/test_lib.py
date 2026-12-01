@@ -785,6 +785,15 @@ match = '^movies/'
 movie = 'film.2001'
 label = '3d.hsbs'
 """
+OLD_ORDER_3D_EPISODE = ('shows/x/x.s01e01.hsbs.3d.pilot.mkv',)
+OLD_ORDER_3D_EPISODE_CATALOG = """
+[[rule]]
+match = '^shows/x/'
+show = 'x'
+regular_seasons = 1
+label = '3d.hsbs'
+title = 'pilot'
+"""
 KEPT_PLAIN_COPY_CATALOG = f"""
 [[rule]]
 match = '^shows/'
@@ -3784,6 +3793,24 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(problems, [])
+
+        with t.subTest('an episode with a title'):
+            t.inputs['listing'].write_text(listing_of(OLD_ORDER_3D_EPISODE))
+            t.inputs['catalog'].write_text(OLD_ORDER_3D_EPISODE_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tshows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.3d.hsbs.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                ],
+            )
 
     def test_label_of_several_words(t) -> None:
         with t.subTest('names a copy by each word of its label'):

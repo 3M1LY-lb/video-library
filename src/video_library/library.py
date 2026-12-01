@@ -36,7 +36,8 @@ from video_library.streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
-# A label whose last word is `3d`, with the dot that joins it to a stem.
+# A 3D label in the old order `<layout>.3d`: a label whose last word is
+# `3d`, with the dot that joins it to a stem.
 LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
 # A label that ends in its 3D part, the word `3d` and one layout word, with
 # the dot that joins it to a stem. Group 1 holds the lead of the label
@@ -128,8 +129,9 @@ AUTO_RULINGS = {
             ),
             (
                 'b: keep all files. Give the rule of each file a label, '
-                'which stands after the episode code, and rule this case '
-                'in the catalog.'
+                'and rule this case in the catalog. The 3D part of a label '
+                'ends the file name, and the other words of the label '
+                'stand after the episode code.'
             ),
         ),
         recommendation='a, because Kodi has no versions of an episode.',
@@ -1394,10 +1396,16 @@ class Library:
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
-            label = self._provisional_labels.get(path, rule.label)
-            new = self._shows[rule.show].path(placement, label, '')
+            label, part_3d = _split_3d(
+                self._provisional_labels.get(path, rule.label)
+            )
+            new = self._shows[rule.show].path(placement, label, part_3d)
             if kind == 'extra':
                 return new
+            if part_3d and not placement.title:
+                raise ValueError(
+                    f'3D copy of an episode without a title: {path}'
+                )
             _, read = episodes(new)
             if any(sub_episode for _, _, sub_episode in read):
                 name = new.rpartition('/')[2]
@@ -1420,7 +1428,7 @@ class Library:
     @cached_property
     def _mislabelled_copies(self) -> frozenset[str]:
         """The old paths of the kept episode files whose rule declares a
-        label that the name does not hold directly after its episode code.
+        label that the name does not hold (`_holds_label`).
 
         A kept episode file is a kept video with a number in a show folder,
         outside its extras. A name whose title starts with the label word
@@ -1932,24 +1940,34 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
     return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
 
 
-def _follows_code(stem: str, words: str) -> bool:
-    """Return whether `words` directly follow an episode code of `stem`.
-    Empty `words` follow each code."""
-    raise NotImplementedError
-
-
 def _holds_label(path: str, label: str) -> bool:
-    """Return whether the file name of `path` holds `label` as the word
-    directly after its episode code. The function reads the code only in
-    the lower-case form that `Show.path` writes."""
-    pattern = rf'(?<![^.])s\d+(?:e\d+)+\.{re.escape(label)}(?![^.])'
-    return bool(re.search(pattern, PurePosixPath(path).stem))
+    """Return whether the file name of `path` holds `label` as the words
+    directly after its episode code, or holds the lead of `label` there
+    and its 3D part at the end. The function reads the code only in the
+    lower-case form that `Show.path` writes."""
+    stem = PurePosixPath(path).stem
+    lead, part_3d = _split_3d(label)
+    head = stem.removesuffix(f'.{part_3d}')
+    return _follows_code(stem, label) or (
+        part_3d != '' and head != stem and _follows_code(head, lead)
+    )
 
 
 def _split_3d(label: str) -> tuple[str, str]:
     """Return the lead of `label` and its 3D part (`LABEL_3D_PART`), or
     `label` and an empty 3D part when no 3D part ends `label`."""
-    raise NotImplementedError
+    words = LABEL_3D_PART.fullmatch(f'.{label}')
+    if words is None:
+        return label, ''
+    return words[1].removeprefix('.'), words[2]
+
+
+def _follows_code(stem: str, words: str) -> bool:
+    """Return whether `words` directly follow an episode code of `stem`.
+    Empty `words` follow each code."""
+    joined = f'.{words}' if words else ''
+    pattern = rf'(?<![^.])s\d+(?:e\d+)+{re.escape(joined)}(?![^.])'
+    return re.search(pattern, stem) is not None
 
 
 def stands_beside_plain(label: str) -> bool:
