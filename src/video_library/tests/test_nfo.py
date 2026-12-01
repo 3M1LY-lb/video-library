@@ -17,6 +17,7 @@ FAULT_LINE = (
     'XML fault in x/020.0.f/f.nfo: the plan reads the values before the fault'
 )
 UNCHECKED_LINE = "set 'set two' in s/f.nfo: the rule holds no collection"
+EPISODE_LINE = "film .nfo with the root 'episodedetails': x/020.0.f/f.nfo"
 SET = ('movie', 'set')
 NAME = ('movie', 'set', 'name')
 SORT_TITLE = ('movie', 'sorttitle')
@@ -26,9 +27,12 @@ class FilmNfoTests(TestCase):
     """Unit tests for video_library.nfo.FilmNfo."""
 
     def setUp(t) -> None:
-        t.values = Mock(spec=['set', 'sort_title', 'fault'])
+        t.values = Mock(spec=['root', 'set', 'sort_title', 'fault'])
         t.rule = Mock(
-            spec=['order', 'label', 'collection'], order='020.0', label=''
+            spec=['order', 'label', 'collection', 'movie'],
+            order='020.0',
+            label='',
+            movie='f',
         )
         t.table = Mock(spec=['set', 'sort_prefix'])
         t.film_nfo = FilmNfo(
@@ -54,6 +58,7 @@ class FilmNfoTests(TestCase):
                 t.film_nfo._shown_sort_title = "'other'"
                 t.film_nfo._sort_key = 'pre0200'
                 t.film_nfo._unchecked_values = ''
+                t.film_nfo._episode_root = False
 
                 ret = t.film_nfo.notes
 
@@ -64,10 +69,22 @@ class FilmNfoTests(TestCase):
             t.film_nfo._set_differs = False
             t.film_nfo._sort_title_differs = False
             t.film_nfo._unchecked_values = "set 'set two'"
+            t.film_nfo._episode_root = False
 
             ret = t.film_nfo.notes
 
             t.assertEqual(ret, [UNCHECKED_LINE])
+
+        with t.subTest('an episode root'):
+            t.values.fault = True
+            t.film_nfo._set_differs = False
+            t.film_nfo._sort_title_differs = False
+            t.film_nfo._unchecked_values = "set 'set two'"
+            t.film_nfo._episode_root = True
+
+            ret = t.film_nfo.notes
+
+            t.assertEqual(ret, [FAULT_LINE, UNCHECKED_LINE, EPISODE_LINE])
 
     def test__set_differs(t) -> None:
         for name, table_set, held_set, expected in (
@@ -178,6 +195,32 @@ class FilmNfoTests(TestCase):
                 t.film_nfo.__dict__.pop('_unchecked_values', None)
 
                 ret = t.film_nfo._unchecked_values
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('a rule without movie'):
+            t.rule.collection = ''
+            t.rule.movie = ''
+            t.values.set = 'set one'
+            t.values.sort_title = 'title one'
+            t.film_nfo.__dict__.pop('_unchecked_values', None)
+
+            ret = t.film_nfo._unchecked_values
+
+            t.assertEqual(ret, '')
+
+    def test__episode_root(t) -> None:
+        for name, movie, root, expected in (
+            ('a film', 'f', 'episodedetails', True),
+            ('a movie root', 'f', 'movie', False),
+            ('a show', '', 'episodedetails', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.rule.movie = movie
+                t.values.root = root
+                t.film_nfo.__dict__.pop('_episode_root', None)
+
+                ret = t.film_nfo._episode_root
 
                 t.assertEqual(ret, expected)
 
@@ -371,6 +414,8 @@ class OutlineTests(TestCase):
             ('a second set', 'movie', 1, ('movie',), 'set',
              {SET: ['set one']}),
             ('a movie element below the root', 'set', 1, (), 'movie', {}),
+            ('an episode element below the root', 'movie', 1, ('movie',),
+             'episodedetails', {}),
             ('an element below a name element', 'movie', 3, NAME, 'name',
              {}),
         ):  # fmt: skip
@@ -388,6 +433,18 @@ class OutlineTests(TestCase):
                 t.assertEqual(t.outline._path, path)
                 t.assertEqual(t.outline._texts, texts)
                 t.assertIsNone(t.outline._text)
+
+        with t.subTest('keeps an episode root at the path of a movie root'):
+            t.outline.root = ''
+            t.outline._depth = 0
+            t.outline._path = ()
+            t.outline._texts = {}
+
+            t.outline.start('episodedetails', {})
+
+            t.assertEqual(t.outline.root, 'episodedetails')
+            t.assertEqual(t.outline._path, ('movie',))
+            t.assertEqual(t.outline._texts, {('movie',): []})
 
     def test_end(t) -> None:
         for name, depth, path, expected, closed in (

@@ -677,6 +677,110 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_kodi_nfo_episode_root_beside_a_film(t) -> None:
+        texts = {
+            'staging/film.one/film.one.nfo': '<episodedetails/>',
+            'staging/film.two/film.two.nfo': '<movie/>',
+            'staging/film.two/info.nfo': '<tvshow/>',
+        }
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    *COLLECTION_LISTING,
+                    ('f', 'staging/film.two/film.two.nfo'),
+                    ('f', 'staging/film.two/info.nfo'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            f"{COLLECTION_CATALOG}\n[[collection]]\nname = 'x'\n"
+        )
+        for path, text in texts.items():
+            nfo = t.inputs['texts'] / path
+            nfo.parent.mkdir(parents=True, exist_ok=True)
+            nfo.write_text(text)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        nfos = [
+            row
+            for row in rows
+                if '.nfo\t' in row
+        ]  # fmt: skip
+        t.assertCountEqual(
+            nfos,
+            [
+                (
+                    'move\tstaging/film.one/film.one.nfo\t'
+                    'x/010.0.film.one/film.one.nfo\t'
+                ),
+                (
+                    'move\tstaging/film.two/film.two.nfo\t'
+                    'x/020.0.film.two/film.two.nfo\t'
+                ),
+                (
+                    'remove\tstaging/film.two/info.nfo\t'
+                    '_removed/staging/film.two/info.nfo\t'
+                ),
+            ],
+        )
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    "film .nfo with the root 'episodedetails': "
+                    'x/010.0.film.one/film.one.nfo'
+                ),
+            ],
+        )
+
+    def test_plan_kodi_nfo_episode_root_set(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    *COLLECTION_LISTING,
+                    ('f', 'staging/film.two/film.two.nfo'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            f"{COLLECTION_CATALOG}\n[[collection]]\nname = 'x'\n"
+            "set = 'set one'\n"
+        )
+        texts = {
+            'film.one': '<episodedetails><set>set two</set></episodedetails>',
+            'film.two': '<movie><set>set one</set></movie>',
+        }
+        for film, text in texts.items():
+            nfo = t.inputs['texts'] / f'staging/{film}/{film}.nfo'
+            nfo.parent.mkdir(parents=True)
+            nfo.write_text(text)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-3:],
+            [
+                'rulings: 0',
+                (
+                    "set 'set two' in x/010.0.film.one/film.one.nfo: the "
+                    "catalog gives 'set one'"
+                ),
+                (
+                    "film .nfo with the root 'episodedetails': "
+                    'x/010.0.film.one/film.one.nfo'
+                ),
+            ],
+        )
+
     def test_plan_kodi_nfo_sort_title_of_a_copy(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(

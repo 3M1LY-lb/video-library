@@ -1878,6 +1878,14 @@ def _movie_folder(rule: Rule) -> str:
     return f'movies/{rule.movie}'
 
 
+def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
+    """Return the root elements of a Kodi `.nfo` file at `path` under
+    `rule`: `movie` and `episodedetails` under a rule with `movie`; under
+    a rule with `show`, `tvshow` for `tvshow.nfo` in any case and
+    `episodedetails` for another name; or none under another rule."""
+    raise NotImplementedError
+
+
 def _kodi_root(rule: Rule, path: str) -> str:
     """Return the root element of a Kodi `.nfo` file at `path` under
     `rule`: `movie` under a rule with `movie`; under a rule with `show`,

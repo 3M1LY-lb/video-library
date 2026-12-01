@@ -128,6 +128,12 @@ class FilmNfo:
                 if value
         )  # fmt: skip
 
+    @cached_property
+    def _episode_root(self) -> bool:
+        """Whether the rule holds `movie` and the root element of the file
+        is `episodedetails`."""
+        raise NotImplementedError
+
 
 def _show(value: str) -> str:
     """Return `value` in quotes as a note shows it: its first `_NOTE_LIMIT`
