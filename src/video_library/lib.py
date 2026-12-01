@@ -4,7 +4,7 @@ from pathlib import Path
 
 from video_library.apply import DriveRun
 from video_library.catalog import Catalog
-from video_library.check import PlanCheck
+from video_library.check import PlanCheck, resolve_preview  # noqa: F401
 from video_library.files import PlanFolder, TextCopies, table_lines
 from video_library.health import Crc32Table, DamageRecord
 from video_library.library import Library
@@ -78,7 +78,9 @@ def write_plan(
     return library
 
 
-def check_plan(listing: Path, plan: Path) -> PlanCheck:
+def check_plan(
+    listing: Path, plan: Path, preview: Path | None = None
+) -> PlanCheck:
     """Return the check of the plan table against its listing.
 
     Parameters
@@ -87,6 +89,10 @@ def check_plan(listing: Path, plan: Path) -> PlanCheck:
         The drive listing that the plan covers.
     plan
         The plan table, `plan.tsv`, beside its `preview` folder.
+    preview
+        The preview folder of another plan, which the `INFO.yaml` cover
+        test reads after the own `preview` folder. None reads the own
+        folder alone.
 
     Returns
     -------
@@ -100,7 +106,8 @@ def check_plan(listing: Path, plan: Path) -> PlanCheck:
     OSError
         A table cannot be read.
     ValueError
-        The listing reader refuses the listing, or a table is not UTF-8.
+        The listing reader refuses the listing, a table is not UTF-8, or
+        `resolve_preview` refuses `preview`.
     """
     if plan.is_dir():
         raise IsADirectoryError(

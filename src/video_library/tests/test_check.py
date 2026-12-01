@@ -1,4 +1,4 @@
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
@@ -11,10 +11,12 @@ from video_library.check import (
     _movie_problems,
     _names_by_folder,
     _order_tag,
+    _read_info,
     _reading_line,
     _reading_problems,
     _series_problems,
     _widths_by_show,
+    resolve_preview,
 )
 
 SRC = 'video_library.check'
@@ -78,6 +80,27 @@ class PlanCheckTests(TestCase):
                 ret, ['preview path leaves the preview folder: a/INFO.yaml']
             )
 
+        with t.subTest('finds an INFO.yaml in both preview folders'):
+            t.plan_check._leaving_info_paths = []
+            t.plan_check._second_files = ['a/INFO.yaml']
+            t.plan_check._planned_infos = {'a/INFO.yaml': sentinel.info}
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret, ['INFO.yaml in both preview folders: a/INFO.yaml']
+            )
+
+        with t.subTest('finds a --preview path that leaves its folder'):
+            t.plan_check._second_files = []
+            t.plan_check._second_leaving_paths = ['a/INFO.yaml']
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret, ['--preview path leaves its folder: a/INFO.yaml']
+            )
+
         for path in (
             'shows/show.one/show.one.s01e01e02.title.mkv',
             'shows/show.two/show.two.s01e001e002.title.mkv',
@@ -85,6 +108,8 @@ class PlanCheckTests(TestCase):
         ):
             with t.subTest('finds none in a multi-episode name', path=path):
                 t.plan_check.__dict__.pop('_leaving_info_paths', None)
+                t.plan_check.__dict__.pop('_second_files', None)
+                t.plan_check.__dict__.pop('_second_leaving_paths', None)
                 rows = list(VALID)
                 rows[0] = Row('move', 'S/Show.S01E01.mkv', path, '')
                 subtitle = path.replace('.mkv', '.en.srt')
@@ -1637,12 +1662,17 @@ class PlanCheckTests(TestCase):
 
     @patch(f'{SRC}._info_item', autospec=True)
     @patch(f'{SRC}.covers', autospec=True)
+    @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
     def test__cover_problems(
-        t, placed_videos: PropertyMock, covers: Mock, info_item: Mock
+        t,
+        placed_videos: PropertyMock,
+        cover_infos: PropertyMock,
+        covers: Mock,
+        info_item: Mock,
     ) -> None:
         entries = {'a.s01e01.mkv': 'entry'}
-        t.plan_check._planned_infos = {
+        cover_infos.return_value = {
             'shows/a/INFO.yaml': Mock(spec=['entries'], entries=entries),
         }
         info_item.side_effect = lambda path: f'item of {path}'
@@ -2081,15 +2111,20 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, {'x', 'y'})
 
+    @patch.object(PlanCheck, '_second_info_folders', new_callable=PropertyMock)
     @patch.object(
         PlanCheck, '_folders_without_info', new_callable=PropertyMock
     )
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
     def test_notes(
-        t, placed_videos: PropertyMock, folders_without_info: PropertyMock
+        t,
+        placed_videos: PropertyMock,
+        folders_without_info: PropertyMock,
+        second_info_folders: PropertyMock,
     ) -> None:
         placed_videos.return_value = {'shows/a': ['shows/a/a.s01e01.mkv']}
         folders_without_info.return_value = ['movies/b', 'shows/a']
+        second_info_folders.return_value = []
 
         with t.subTest('notes a plan without a preview folder'):
             t.preview.is_dir.return_value = False
@@ -2124,18 +2159,203 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        with t.subTest('names each folder of an INFO.yaml from --preview'):
+            placed_videos.return_value = {'shows/c': ['shows/c/c.s01e01.mkv']}
+            t.preview.is_dir.return_value = True
+            folders_without_info.return_value = []
+            second_info_folders.return_value = ['movies/b', 'shows/c']
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(
+                ret, ['note: INFO.yaml from --preview: movies/b, shows/c']
+            )
+
+        with t.subTest('notes the folders without a planned INFO.yaml first'):
+            folders_without_info.return_value = ['shows/a']
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(
+                ret,
+                [
+                    'note: no planned INFO.yaml: shows/a',
+                    'note: INFO.yaml from --preview: movies/b, shows/c',
+                ],
+            )
+
+        with t.subTest('notes each folder without a preview of its own'):
+            t.preview.is_dir.return_value = False
+            t.plan_check._second_preview = sentinel.second
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(
+                ret,
+                [
+                    'note: no planned INFO.yaml: shows/a',
+                    'note: INFO.yaml from --preview: movies/b, shows/c',
+                ],
+            )
+
+    @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
-    def test__folders_without_info(t, placed_videos: PropertyMock) -> None:
+    def test__folders_without_info(
+        t, placed_videos: PropertyMock, cover_infos: PropertyMock
+    ) -> None:
         placed_videos.return_value = {
             'shows/c': ['shows/c/c.s01e01.mkv'],
             'shows/a': ['shows/a/a.s01e01.mkv'],
             'movies/b': ['movies/b/b.mkv'],
         }
-        t.plan_check._planned_infos = {'shows/a/INFO.yaml': sentinel.info}
+        cover_infos.return_value = {'shows/a/INFO.yaml': sentinel.info}
 
         ret = t.plan_check._folders_without_info
 
         t.assertEqual(ret, ['movies/b', 'shows/c'])
+
+    def test__cover_infos(t) -> None:
+        t.plan_check._planned_infos = {'shows/a/INFO.yaml': sentinel.own}
+        t.plan_check._second_infos = {'shows/b/INFO.yaml': sentinel.second}
+
+        ret = t.plan_check._cover_infos
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/a/INFO.yaml': sentinel.own,
+                'shows/b/INFO.yaml': sentinel.second,
+            },
+        )
+
+    @patch(f'{SRC}._read_info', autospec=True)
+    @patch.object(PlanCheck, '_second_files', new_callable=PropertyMock)
+    def test__second_infos(
+        t, second_files: PropertyMock, read_info: Mock
+    ) -> None:
+        second = MagicMock(spec=Path)
+        second.__truediv__.side_effect = lambda path: f'second/{path}'
+        t.plan_check._second_preview = second
+        t.plan_check._planned_infos = {'shows/own/INFO.yaml': sentinel.own}
+        second_files.return_value = [
+            'shows/own/INFO.yaml',
+            'shows/other/INFO.yaml',
+        ]
+
+        ret = t.plan_check._second_infos
+
+        t.assertEqual(ret, {'shows/other/INFO.yaml': read_info.return_value})
+        read_info.assert_called_once_with(
+            'second/shows/other/INFO.yaml', 'shows/other/INFO.yaml'
+        )
+
+    @patch.object(
+        PlanCheck, '_second_leaving_paths', new_callable=PropertyMock
+    )
+    @patch.object(PlanCheck, '_second_info_paths', new_callable=PropertyMock)
+    def test__second_files(
+        t, second_info_paths: PropertyMock, second_leaving_paths: PropertyMock
+    ) -> None:
+        second = MagicMock(spec=Path)
+        held = Mock(spec=['is_file'])
+        missing = Mock(spec=['is_file'])
+        held.is_file.return_value = True
+        missing.is_file.return_value = False
+        second.__truediv__.side_effect = {
+            'shows/held/INFO.yaml': held,
+            'shows/missing/INFO.yaml': missing,
+        }.__getitem__
+        t.plan_check._second_preview = second
+        second_info_paths.return_value = [
+            'shows/held/INFO.yaml',
+            'shows/missing/INFO.yaml',
+        ]
+        second_leaving_paths.return_value = []
+
+        with t.subTest('names each path that the folder holds as a file'):
+            ret = t.plan_check._second_files
+            t.assertEqual(ret, ['shows/held/INFO.yaml'])
+
+        with t.subTest('leaves out a path that leaves the folder'):
+            t.plan_check.__dict__.pop('_second_files', None)
+            held.reset_mock()
+            second_leaving_paths.return_value = ['shows/held/INFO.yaml']
+
+            ret = t.plan_check._second_files
+
+            t.assertEqual(ret, [])
+            held.is_file.assert_not_called()
+
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    def test__second_info_paths(t, placed_videos: PropertyMock) -> None:
+        placed_videos.return_value = {
+            'shows/a': ['shows/a/a.s01e01.mkv'],
+            'movies/b': ['movies/b/b.mkv'],
+        }
+
+        with t.subTest('names none without a second preview folder'):
+            ret = t.plan_check._second_info_paths
+            t.assertEqual(ret, [])
+
+        with t.subTest('names the INFO.yaml of each folder of a video'):
+            t.plan_check._second_preview = sentinel.second
+
+            ret = t.plan_check._second_info_paths
+
+            t.assertEqual(ret, ['shows/a/INFO.yaml', 'movies/b/INFO.yaml'])
+
+    @patch.object(PlanCheck, '_second_files', new_callable=PropertyMock)
+    def test__both_preview_problems(t, second_files: PropertyMock) -> None:
+        second_files.return_value = ['shows/a/INFO.yaml', 'shows/b/INFO.yaml']
+        t.plan_check._planned_infos = {'shows/a/INFO.yaml': sentinel.info}
+
+        ret = t.plan_check._both_preview_problems
+
+        t.assertEqual(
+            ret, ['INFO.yaml in both preview folders: shows/a/INFO.yaml']
+        )
+
+    def test__second_info_folders(t) -> None:
+        t.plan_check._second_infos = {
+            'shows/c/INFO.yaml': sentinel.c,
+            'movies/b/INFO.yaml': sentinel.b,
+        }
+
+        ret = t.plan_check._second_info_folders
+
+        t.assertEqual(ret, ['movies/b', 'shows/c'])
+
+    @patch(f'{SRC}.resolves_inside', autospec=True)
+    @patch.object(PlanCheck, '_second_info_paths', new_callable=PropertyMock)
+    def test__second_leaving_paths(
+        t, second_info_paths: PropertyMock, resolves_inside: Mock
+    ) -> None:
+        t.plan_check._second_preview = sentinel.second
+        second_info_paths.return_value = ['in/INFO.yaml', 'out/INFO.yaml']
+        resolves_inside.side_effect = [True, False]
+
+        ret = t.plan_check._second_leaving_paths
+
+        t.assertEqual(ret, ['out/INFO.yaml'])
+        t.assertEqual(
+            resolves_inside.call_args_list,
+            [
+                call(sentinel.second, 'in/INFO.yaml'),
+                call(sentinel.second, 'out/INFO.yaml'),
+            ],
+        )
+
+    @patch.object(
+        PlanCheck, '_second_leaving_paths', new_callable=PropertyMock
+    )
+    def test__second_path_problems(
+        t, second_leaving_paths: PropertyMock
+    ) -> None:
+        second_leaving_paths.return_value = ['a/INFO.yaml']
+
+        ret = t.plan_check._second_path_problems
+
+        t.assertEqual(ret, ['--preview path leaves its folder: a/INFO.yaml'])
 
 
 class LabelledBesidePlainTests(TestCase):
@@ -2554,3 +2774,83 @@ class OrderTagTests(TestCase):
             ):
                 ret = _order_tag(folder, stems)
                 t.assertEqual(ret, '')
+
+
+class ReadInfoTests(TestCase):
+    """Unit tests for video_library.check._read_info."""
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test_reads_a_file(t, info_text: Mock) -> None:
+        file = Mock(spec=Path)
+        file.read_text.return_value = 'text'
+
+        ret = _read_info(file, 'a/INFO.yaml')
+
+        t.assertIs(ret, info_text.return_value)
+        info_text.assert_called_once_with('text', 'a/INFO.yaml')
+        file.read_text.assert_called_once_with(encoding='utf-8')
+
+    def test_refuses_a_file_not_in_utf_8(t) -> None:
+        file = Mock(spec=Path)
+        file.read_text.side_effect = UnicodeDecodeError(
+            'utf-8', b'\xff', 0, 1, 'invalid start byte'
+        )
+
+        with t.assertRaises(ValueError) as caught:
+            _read_info(file, 'a/INFO.yaml')
+
+        t.assertEqual(
+            str(caught.exception), 'cannot read a/INFO.yaml: not UTF-8'
+        )
+
+
+class ResolvePreviewTests(TestCase):
+    """Unit tests for video_library.check.resolve_preview."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+        t.path.__str__.return_value = 'other'
+        t.path.is_symlink.return_value = False
+        t.path.is_dir.return_value = True
+        t.path.resolve.return_value = PurePosixPath('/plans/other')
+        t.own = Mock(spec=Path)
+        t.own.resolve.return_value = PurePosixPath('/plans/own/preview')
+
+    def test_returns_the_resolved_folder(t) -> None:
+        ret = resolve_preview(t.path, t.own)
+        t.assertEqual(ret, PurePosixPath('/plans/other'))
+
+    def test_refuses_a_link(t) -> None:
+        t.path.is_symlink.return_value = True
+        t.path.is_dir.return_value = False
+
+        with t.assertRaises(ValueError) as caught:
+            resolve_preview(t.path, t.own)
+
+        t.assertEqual(str(caught.exception), 'preview folder is a link: other')
+        t.path.resolve.assert_not_called()
+
+    def test_refuses_a_missing_folder(t) -> None:
+        t.path.is_dir.return_value = False
+
+        with t.assertRaises(ValueError) as caught:
+            resolve_preview(t.path, t.own)
+
+        t.assertEqual(str(caught.exception), 'preview folder not found: other')
+
+    def test_refuses_an_overlap(t) -> None:
+        for name, resolved in (
+            ('equal', '/plans/own/preview'),
+            ('inside', '/plans/own/preview/shows'),
+            ('around', '/plans/own'),
+        ):
+            with t.subTest(name):
+                t.path.resolve.return_value = PurePosixPath(resolved)
+
+                with t.assertRaises(ValueError) as caught:
+                    resolve_preview(t.path, t.own)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'preview folder overlaps the preview of the plan: other',
+                )

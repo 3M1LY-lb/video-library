@@ -94,11 +94,16 @@ class WritePlanTests(TestCase):
 class CheckPlanTests(TestCase):
     """Unit tests for video_library.lib.check_plan."""
 
+    @patch(f'{SRC}.resolve_preview', autospec=True)
     @patch(f'{SRC}.table_lines', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.PlanCheck', autospec=True)
     def test_check_plan(
-        t, plan_check: Mock, listing: Mock, table_lines: Mock
+        t,
+        plan_check: Mock,
+        listing: Mock,
+        table_lines: Mock,
+        resolve_preview: Mock,
     ) -> None:
         plan = MagicMock(spec=Path)
         plan.is_dir.return_value = False
@@ -108,14 +113,43 @@ class CheckPlanTests(TestCase):
             plan: sentinel.plan_lines,
         }.get
 
-        ret = check_plan(sentinel.listing, plan)
+        with t.subTest('default parameters'):
+            ret = check_plan(sentinel.listing, plan)
 
-        t.assertIs(ret, plan_check.return_value)
-        listing.assert_called_once_with(sentinel.listing_lines)
-        plan_check.assert_called_once_with(
-            listing.return_value, sentinel.plan_lines, sentinel.preview
-        )
-        plan.parent.__truediv__.assert_called_once_with('preview')
+            t.assertIs(ret, plan_check.return_value)
+            listing.assert_called_once_with(sentinel.listing_lines)
+            plan_check.assert_called_once_with(
+                listing.return_value,
+                sentinel.plan_lines,
+                sentinel.preview,
+                None,
+            )
+            plan.parent.__truediv__.assert_called_once_with('preview')
+
+        with t.subTest('passes the resolved preview folder of another plan'):
+            plan_check.reset_mock()
+
+            ret = check_plan(sentinel.listing, plan, sentinel.second)
+
+            t.assertIs(ret, plan_check.return_value)
+            resolve_preview.assert_called_once_with(
+                sentinel.second, sentinel.preview
+            )
+            plan_check.assert_called_once_with(
+                listing.return_value,
+                sentinel.plan_lines,
+                sentinel.preview,
+                resolve_preview.return_value,
+            )
+
+        with t.subTest('stops at a refused preview folder before a read'):
+            table_lines.reset_mock()
+            resolve_preview.side_effect = ValueError('a stop')
+
+            with t.assertRaises(ValueError):
+                check_plan(sentinel.listing, plan, sentinel.second)
+
+            table_lines.assert_not_called()
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_plan_folder(t, table_lines: Mock) -> None:

@@ -39,11 +39,16 @@ class PlanCheck:
     preview folder beside it."""
 
     def __init__(
-        self, listing: Listing, lines: list[str], preview: Path
+        self,
+        listing: Listing,
+        lines: list[str],
+        preview: Path,
+        second_preview: Path | None = None,
     ) -> None:
         self._listing = listing
         self._lines = lines
         self._preview = preview
+        self._second_preview = second_preview
 
     @property
     def problems(self) -> list[str]:
@@ -143,6 +148,18 @@ class PlanCheck:
             for path in self._planned_info_paths
                 if not resolves_inside(self._preview, path)
         ]  # fmt: skip
+
+    @property
+    def _second_path_problems(self) -> list[str]:
+        """Planned `INFO.yaml` paths that resolve outside the second
+        preview folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _second_leaving_paths(self) -> list[str]:
+        """The paths of `_second_info_paths` that resolve outside the
+        second preview folder, such as through a link."""
+        raise NotImplementedError
 
     @property
     def _file_problems(self) -> list[str]:
@@ -403,6 +420,42 @@ class PlanCheck:
             for path in paths
                 if not covers(info.entries, _info_item(path))
         ]  # fmt: skip
+
+    @property
+    def _cover_infos(self) -> dict[str, InfoText]:
+        """The planned `INFO.yaml` texts of the cover test, by path: each
+        text of `_planned_infos`, then each text of `_second_infos`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _second_infos(self) -> dict[str, InfoText]:
+        """The text of each file of `_second_files` whose path
+        `_planned_infos` does not hold, by its path.
+
+        Raises
+        ------
+        ValueError
+            A file is not UTF-8.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _second_files(self) -> list[str]:
+        """The paths of `_second_info_paths` that the second preview
+        folder holds as files. A path of `_second_leaving_paths` is left
+        out."""
+        raise NotImplementedError
+
+    @property
+    def _second_info_paths(self) -> list[str]:
+        """The `INFO.yaml` path of each library folder of
+        `_placed_videos`, or none without a second preview folder."""
+        raise NotImplementedError
+
+    @property
+    def _both_preview_problems(self) -> list[str]:
+        """Planned `INFO.yaml` files that both preview folders hold."""
+        raise NotImplementedError
 
     @property
     def _copy_problems(self) -> list[str]:
@@ -732,6 +785,36 @@ class PlanCheck:
                 if f'{folder}/INFO.yaml' not in self._planned_infos
         )  # fmt: skip
 
+    @property
+    def _second_info_folders(self) -> list[str]:
+        """The library folders of the files of `_second_infos`, sorted."""
+        raise NotImplementedError
+
+
+def resolve_preview(path: Path, own: Path) -> Path:
+    """Return the preview folder of another plan part, resolved.
+
+    Parameters
+    ----------
+    path
+        The preview folder of another plan part, as the command line
+        gives it.
+    own
+        The `preview` folder of the plan.
+
+    Returns
+    -------
+    Path
+        `path` with each link resolved.
+
+    Raises
+    ------
+    ValueError
+        `path` is a link, is not a folder, or equals, lies in or holds
+        `own`.
+    """
+    raise NotImplementedError
+
 
 def _well_formed(row: Row) -> bool:
     """Return whether a row pairs its action with the right paths."""
@@ -846,6 +929,17 @@ def _videos_by_folder(paths: Iterable[str]) -> dict[str, list[str]]:
         if len(parts) > 2 and path.endswith(VIDEO_EXTENSIONS):
             videos.setdefault('/'.join(parts[:2]), []).append(path)
     return videos
+
+
+def _read_info(file: Path, path: str) -> InfoText:
+    """Return the text of the planned `INFO.yaml` file at `path`.
+
+    Raises
+    ------
+    ValueError
+        The file is not UTF-8.
+    """
+    raise NotImplementedError
 
 
 def _info_item(path: str) -> InfoItem:

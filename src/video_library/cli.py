@@ -63,6 +63,7 @@ def _parser() -> ArgumentParser:
     check = commands.add_parser('check', help='check a plan table')
     check.add_argument('--listing', type=Path, required=True)
     check.add_argument('--plan', type=Path, required=True)
+    check.add_argument('--preview', type=Path)
     for name, text in DRIVE_COMMANDS.items():
         command = commands.add_parser(name, help=text)
         for option in DRIVE_INPUTS:
@@ -71,6 +72,8 @@ def _parser() -> ArgumentParser:
             command.add_argument('--scope', type=_scope)
         if name in REAL:
             command.add_argument('--real', action='store_true')
+        if name in CHECKED:
+            command.add_argument('--preview', type=Path)
     return parser
 
 

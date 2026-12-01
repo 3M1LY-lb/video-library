@@ -2342,6 +2342,163 @@ class ApplyCommandTests(TestCase):
             'preflight passed: 4 steps\n',
         )
 
+    def test_check_reads_a_second_preview(t) -> None:
+        second = t.out.parent / 'second'
+        (t.out / 'preview').rename(second)
+        arguments = ('check', *t.common[:4], '--preview', str(second))
+        table = t.out / 'plan.tsv'
+
+        with t.subTest('passes a part without a preview of its own'):
+            ret = run(*arguments)
+
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(
+                ret.stdout,
+                'note: INFO.yaml from --preview: movies/film.title.2001, '
+                'shows/show.one\n'
+                'check passed: 17 rows\n',
+            )
+
+        with t.subTest('refuses a video that the second file does not cover'):
+            table.write_text(
+                table.read_text().replace(
+                    'show.one.s01e02.mkv', 'show.one.s01e03.mkv'
+                )
+            )
+
+            ret = run(*arguments)
+
+            t.assertEqual(ret.returncode, 1, ret.stdout)
+            t.assertEqual(
+                ret.stdout,
+                'note: INFO.yaml from --preview: movies/film.title.2001, '
+                'shows/show.one\n'
+                'video without an INFO.yaml entry: '
+                'shows/show.one/show.one.s01e03.mkv\n'
+                'check failed: 1 problems\n',
+            )
+
+    def test_drive_commands_read_a_second_preview(t) -> None:
+        second = t.out.parent / 'second'
+        (t.out / 'preview').rename(second)
+        table = t.out / 'plan.tsv'
+        table.write_text(
+            table.read_text().replace(
+                'show.one.s01e02.mkv', 'show.one.s01e03.mkv'
+            )
+        )
+
+        for command in ('preflight', 'apply', 'delete'):
+            with t.subTest(command):
+                ret = run(command, *t.common, '--preview', str(second))
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout,
+                    'note: INFO.yaml from --preview: movies/film.title.2001, '
+                    'shows/show.one\n'
+                    'video without an INFO.yaml entry: '
+                    'shows/show.one/show.one.s01e03.mkv\n'
+                    'check failed: 1 problems\n',
+                )
+
+    def test_check_refuses_an_info_file_in_both_previews(t) -> None:
+        second = t.out.parent / 'second'
+        info = 'shows/show.one/INFO.yaml'
+        (second / info).parent.mkdir(parents=True)
+        (second / info).write_bytes((t.out / 'preview' / info).read_bytes())
+
+        ret = run('check', *t.common[:4], '--preview', str(second))
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'INFO.yaml in both preview folders: shows/show.one/INFO.yaml\n'
+            'check failed: 1 problems\n',
+        )
+
+    def test_apply_writes_no_file_of_a_second_preview(t) -> None:
+        second = t.out.parent / 'second'
+        info = 'shows/show.one/INFO.yaml'
+        (second / info).parent.mkdir(parents=True)
+        (t.out / 'preview' / info).rename(second / info)
+        table = t.out / 'plan.tsv'
+        table.write_text(
+            table.read_text().replace(f'create\t\t{info}\t\n', '')
+        )
+
+        ret = run(
+            'apply', *t.common, *t.scope, '--preview', str(second), '--real'
+        )
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertTrue(
+            ret.stdout.startswith(
+                'note: INFO.yaml from --preview: shows/show.one\n'
+            ),
+            ret.stdout,
+        )
+        t.assertTrue(
+            ret.stdout.endswith('run done: 3 steps\nverify passed: 3 rows\n'),
+            ret.stdout,
+        )
+        t.assertFalse((t.root / info).exists())
+
+        # The verify command reads the journal of the run that came before.
+        ret = run('verify', *t.common)
+        t.assertEqual(ret.stdout, 'verify passed: 3 rows\n')
+
+    def test_verify_and_undo_refuse_the_preview_option(t) -> None:
+        for command in ('verify', 'undo'):
+            with t.subTest(command):
+                ret = run(command, *t.common, '--preview', str(t.out))
+
+                t.assertEqual(ret.returncode, 2, ret.stderr)
+                t.assertIn('unrecognized arguments: --preview', ret.stderr)
+
+    def test_commands_stop_at_a_bad_second_preview(t) -> None:
+        missing = t.out.parent / 'missing'
+        link = t.out.parent / 'link'
+        (t.out.parent / 'second').mkdir()
+        link.symlink_to(t.out.parent / 'second')
+
+        for stop, arguments, line in (
+            ('folder not found',
+             ('check', *t.common[:4], '--preview', str(missing)),
+             f'check stopped: preview folder not found: {missing}\n'),
+            ('folder is a link',
+             ('apply', *t.common, '--preview', str(link)),
+             f'check stopped: preview folder is a link: {link}\n'),
+            ('folder overlaps the own preview',
+             ('preflight', *t.common, '--preview', str(t.out)),
+             ('check stopped: preview folder overlaps the preview of the '
+              f'plan: {t.out}\n')),
+        ):  # fmt: skip
+            with t.subTest(stop):
+                ret = run(*arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, line)
+
+    def test_check_refuses_a_link_out_of_a_second_preview(t) -> None:
+        second = t.out.parent / 'second'
+        (t.out / 'preview').rename(second)
+        info = second / 'shows/show.one/INFO.yaml'
+        outside = t.out.parent / 'outside.yaml'
+        info.rename(outside)
+        info.symlink_to(outside)
+
+        ret = run('check', *t.common[:4], '--preview', str(second))
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'note: no planned INFO.yaml: shows/show.one\n'
+            'note: INFO.yaml from --preview: movies/film.title.2001\n'
+            '--preview path leaves its folder: shows/show.one/INFO.yaml\n'
+            'check failed: 1 problems\n',
+        )
+
     def test_apply_run_stop(t) -> None:
         folder = t.root / 'shows/show.one'
         folder.mkdir(parents=True)

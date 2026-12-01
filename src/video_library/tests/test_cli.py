@@ -69,7 +69,9 @@ class MainTests(TestCase):
             ret = main()
 
             t.assertEqual(ret, 0)
-            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            check_plan.assert_called_once_with(
+                Path('l.tsv'), Path('p.tsv'), None
+            )
 
         with t.subTest(
             'plan writes the plan, counts its rows, and prints its notes'
@@ -164,7 +166,9 @@ class MainTests(TestCase):
             ret = main(arguments)
 
             t.assertEqual(ret, 1)
-            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            check_plan.assert_called_once_with(
+                Path('l.tsv'), Path('p.tsv'), None
+            )
             t.assertEqual(
                 stdout.getvalue(),
                 '<a note>\n<one problem>\n<two problem>\n'
@@ -339,7 +343,9 @@ class MainTests(TestCase):
                 stdout.getvalue(),
                 '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
             )
-            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            check_plan.assert_called_once_with(
+                Path('l.tsv'), Path('p.tsv'), None
+            )
             drive_run.assert_not_called()
 
         with t.subTest('delete runs the plan check first'):
@@ -356,7 +362,9 @@ class MainTests(TestCase):
                 stdout.getvalue(),
                 '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
             )
-            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            check_plan.assert_called_once_with(
+                Path('l.tsv'), Path('p.tsv'), None
+            )
             drive_run.assert_not_called()
 
         with t.subTest('preflight runs the plan check first'):
@@ -373,7 +381,9 @@ class MainTests(TestCase):
                 stdout.getvalue(),
                 '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
             )
-            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            check_plan.assert_called_once_with(
+                Path('l.tsv'), Path('p.tsv'), None
+            )
             drive_run.assert_not_called()
 
         for command in ('preflight', 'apply', 'delete'):
@@ -427,6 +437,26 @@ class MainTests(TestCase):
             t.assertEqual(
                 stdout.getvalue(), "<run stopped: [Errno 2] none: 'l.tsv'>\n"
             )
+
+        for command, inputs in (
+            ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
+            ('preflight', drive),
+            ('apply', drive),
+            ('delete', drive),
+        ):
+            with t.subTest(
+                'passes --preview to the plan check', command=command
+            ):
+                check_plan.reset_mock()
+                check_plan.side_effect = None
+                check_plan.return_value = plan_check(['a problem'], [])
+
+                ret = main([command, *inputs, '--preview', 'o'])
+
+                t.assertEqual(ret, 1)
+                check_plan.assert_called_once_with(
+                    Path('l.tsv'), Path('p.tsv'), Path('o')
+                )
 
 
 class PrintTests(TestCase):
