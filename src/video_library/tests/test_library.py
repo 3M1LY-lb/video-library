@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict
 from unittest import TestCase
 from unittest.mock import Mock, call, patch, sentinel
 
@@ -468,22 +469,30 @@ class LibraryTests(TestCase):
             'f/readme.nfo': rule(
                 readme=True, movie='f', collection='x', order='010.0'
             ),
+            's/e.nfo': rule(show='x'),
+            's/m.nfo': rule(show='x'),
             'm/m.nfo': rule(movie='m'),
             'n/n.nfo': None,
             '_removed/f/f.nfo': film_rule,
         }
         t.listing.files = [Mock(spec=['path'], path=name) for name in rules]
         t.catalog.rule.side_effect = rules.get
+        roots = ('movie', 'movie', 'tvshow', 'episodedetails', 'movie')
         texts = [
-            Mock(spec=['values'], values=Mock(spec=['movie'], movie=movie))
-            for movie in (True, True, False)
+            Mock(spec=['values'], values=Mock(spec=['root'], root=root))
+            for root in roots
         ]
         nfo_text.side_effect = texts
 
         ret = t.library._movie_nfos
 
         t.assertEqual(
-            ret, {'f/f.nfo': texts[0].values, 'f/F.NFO': texts[1].values}
+            ret,
+            {
+                'f/f.nfo': texts[0].values,
+                'f/F.NFO': texts[1].values,
+                's/e.nfo': texts[3].values,
+            },
         )
         t.assertEqual(
             nfo_text.mock_calls,
@@ -491,6 +500,8 @@ class LibraryTests(TestCase):
                 call(t.library, 'f/f.nfo'),
                 call(t.library, 'f/F.NFO'),
                 call(t.library, 'f/r.nfo'),
+                call(t.library, 's/e.nfo'),
+                call(t.library, 's/m.nfo'),
             ],
         )
 
@@ -1550,6 +1561,23 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {'late/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
             kept_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
 
+    @patch.object(Library, '_kept_video', autospec=True)
+    def test__episode_video(t, kept_video: Mock) -> None:
+        t.library._videos_by_stem = {'s/a': 's/a.mkv'}
+        t.library._listed_videos = frozenset({'s/a', 's/b'})
+        kept_video.return_value = 'shows/x/x.s01e01.mkv'
+        for owner, expected in (
+            ('s/a', 's/a.mkv'),
+            ('s/b', ''),
+            ('late/c', 'shows/x/x.s01e01.mkv'),
+        ):
+            with t.subTest(owner=owner):
+                ret = t.library._episode_video(owner, f'{owner}.nfo')
+
+                t.assertEqual(ret, expected)
+
+        kept_video.assert_called_once_with(t.library, 'late/c.nfo')
+
     def test__videos_by_stem(t) -> None:
         t.library._placements = {
             's/a.mkv': placement('episode'),
@@ -1620,13 +1648,13 @@ class LibraryTests(TestCase):
         t.assertEqual(ret, {'f/f.nfo': 'f/f.mkv'})
         t.assertEqual(nfo_video.mock_calls, [call(t.library, 'f/f.nfo')])
 
+    @patch.object(Library, '_episode_video', autospec=True)
     @patch.object(Library, '_video_of', autospec=True)
-    def test__nfo_video(t, video_of: Mock) -> None:
-        t.library._rules = {
-            's/Movie.nfo': rule(movie='f', collection='x', order='010.0'),
-            's/r.nfo': rule(movie='f', collection='x', order='010.0'),
-            's/d.nfo': rule(movie='f', collection='x', order='010.0'),
-        }
+    def test__nfo_video(t, video_of: Mock, episode_video: Mock) -> None:
+        film = rule(movie='f', collection='x', order='010.0')
+        t.library._rules = defaultdict(
+            lambda: film, {'e/e.nfo': rule(show='x')}
+        )
         t.library._placements = {
             's/f.mkv': placement('movie'),
             's/g.mkv': placement('movie'),
@@ -1701,6 +1729,24 @@ class LibraryTests(TestCase):
                     t.library._nfo_video(path)
 
                 t.assertIs(caught.exception, error)
+
+        with t.subTest('takes the video of the stem of an episode .nfo'):
+            episode_video.return_value = 'e/e.mkv'
+
+            ret = t.library._nfo_video('e/e.nfo')
+
+            t.assertEqual(ret, 'e/e.mkv')
+            episode_video.assert_called_once_with(t.library, 'e/e', 'e/e.nfo')
+
+        with t.subTest('raises ValueError for an episode .nfo without video'):
+            episode_video.return_value = ''
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._nfo_video('e/e.nfo')
+
+            t.assertEqual(
+                str(caught.exception), '.nfo file without a video: e/e.nfo'
+            )
 
     def test__ruled_out_stems(t) -> None:
         t.library._rules = {
@@ -3745,3 +3791,18 @@ class CleanTextTests(TestCase):
     def test__clean_text(t, escaped: Mock) -> None:
         ret = library._clean_text('a\x1b\tb \t\r\nc\x00\u2028e\rd\n')
         t.assertEqual(ret, '<a\x1b\tb>\n<c\x00\u2028e>\n<d>\n')
+
+
+class KodiRootTests(TestCase):
+    """Unit tests for video_library.library._kodi_root."""
+
+    def test__kodi_root(t) -> None:
+        for fields, expected in (
+            ({'movie': 'f', 'collection': 'x', 'order': '010.0'}, 'movie'),
+            ({'show': 'x'}, 'episodedetails'),
+            ({'other': 'o'}, ''),
+        ):
+            with t.subTest(fields=fields):
+                ret = library._kodi_root(rule(**fields))
+
+                t.assertEqual(ret, expected)

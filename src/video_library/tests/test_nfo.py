@@ -167,10 +167,10 @@ class NfoTextTests(TestCase):
         t.nfo_text = NfoText('<movie/>', 'f/film.one.nfo')
 
     def test_values(t) -> None:
-        for name, root, movie in (
-            ('a movie root', 'movie', True),
-            ('another root', 'tvshow', False),
-            ('no root', '', False),
+        for name, root in (
+            ('a movie root', 'movie'),
+            ('an episode root', 'episodedetails'),
+            ('no root', ''),
         ):  # fmt: skip
             with t.subTest(name):
                 t.nfo_text._outline = Mock(spec=_Outline)
@@ -184,7 +184,7 @@ class NfoTextTests(TestCase):
                 t.assertEqual(
                     ret,
                     NfoValues(
-                        movie=movie,
+                        root=root,
                         set='set one',
                         sort_title='pre0100',
                         fault=True,

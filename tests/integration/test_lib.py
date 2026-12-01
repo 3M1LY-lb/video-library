@@ -1630,6 +1630,35 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, [f'new path used 2 times: {thumb}'])
 
+    def test_late_episode_nfo(t) -> None:
+        kept = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv']
+        late = 'late/Show.X.S01E01.WEB-GRP.nfo'
+        nfo = 'shows/x/x.s01e01.nfo'
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^late/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+        (t.inputs['texts'] / 'late').mkdir()
+        (t.inputs['texts'] / late).write_text(
+            '<episodedetails><title>One</title></episodedetails>'
+        )
+
+        with t.subTest('joins the kept video of its episode'):
+            t.inputs['listing'].write_text(listing_of([*kept, late]))
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(f'move\t{late}\t{nfo}\t', rows)
+
+        with t.subTest('check refuses a kept .nfo file at its new path'):
+            t.inputs['listing'].write_text(listing_of([*kept, nfo, late]))
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+            t.assertEqual(problems, [f'new path used 2 times: {nfo}'])
+
     def test_artwork_with_an_advert_word(t) -> None:
         video = 'x/film.one.2001.1080p.bluray-rekako'
         files = [

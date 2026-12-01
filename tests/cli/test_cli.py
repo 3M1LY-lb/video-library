@@ -158,6 +158,9 @@ def write_drive(root: Path) -> dict[str, Path]:
     )
     paths['crc32'].write_text('path\tsize\texpected\tactual\tresult\n')
     paths['catalog'].write_text(CATALOG)
+    release = paths['texts'] / SHOW / 'release.nfo'
+    release.parent.mkdir(parents=True)
+    release.write_text('Notes of the release group.\n')
     notes = paths['texts'] / FILM / 'notes.txt'
     notes.parent.mkdir(parents=True)
     notes.write_text('Release notes\r\n')
@@ -730,6 +733,75 @@ class PlanCommandTests(TestCase):
                 f'move\t{old}-thumb.jpg\t{new}.s01e01.pilot-thumb.jpg\t',
                 f'move\t{advert}-thumb.png\t{new}.s01e02.two-thumb.png\t',
             ],
+        )
+
+    def test_plan_episode_nfo(t) -> None:
+        old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
+        advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-REKAKO'
+        new = 'shows/some.show/some.show'
+        kodi = '<episodedetails><title>One</title></episodedetails>'
+        texts = {
+            f'{old}.nfo': kodi,
+            f'{advert}.nfo': kodi,
+            'staging/release.nfo': 'Notes of the release group.',
+            'staging/other.nfo': '<movie><title>Film One</title></movie>',
+        }
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'f\t10\t{path}\n'
+                for path in (f'{old}.mkv', f'{advert}.mkv', *texts)
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n'
+        )
+        for path, text in texts.items():
+            nfo = t.inputs['texts'] / path
+            nfo.parent.mkdir(parents=True, exist_ok=True)
+            nfo.write_text(text)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        nfos = [
+            row
+            for row in rows
+                if '.nfo\t' in row
+        ]  # fmt: skip
+        t.assertCountEqual(
+            nfos,
+            [
+                f'move\t{old}.nfo\t{new}.s01e01.pilot.nfo\t',
+                f'move\t{advert}.nfo\t{new}.s01e02.two.nfo\t',
+                'remove\tstaging/release.nfo\t_removed/staging/release.nfo\t',
+                'remove\tstaging/other.nfo\t_removed/staging/other.nfo\t',
+            ],
+        )
+
+    def test_plan_episode_nfo_without_a_video(t) -> None:
+        nfo = 'staging/Some.Show.S01E03.Three.720p.WEB-DL-GRP.nfo'
+        t.inputs['listing'].write_text(
+            'f\t10\tstaging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv\n'
+            f'f\t10\t{nfo}\n'
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n'
+        )
+        (t.inputs['texts'] / 'staging').mkdir(parents=True, exist_ok=True)
+        (t.inputs['texts'] / nfo).write_text(
+            '<episodedetails><title>Three</title></episodedetails>'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout, f'plan stopped: .nfo file without a video: {nfo}\n'
         )
 
     def test_plan_show_artwork(t) -> None:

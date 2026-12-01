@@ -520,6 +520,13 @@ class Library:
             videos[path] = video
         return videos
 
+    def _episode_video(self, owner: str, path: str) -> str:
+        """Return the video of a file that follows an episode: the placed
+        video whose path without extension is `owner`, or, when no listed
+        video has that path, the kept video of the episode of the file at
+        `path`, or ''."""
+        raise NotImplementedError
+
     @cached_property
     def _videos_by_stem(self) -> dict[str, str]:
         """The old path of each video, by its path without extension."""
@@ -1587,6 +1594,13 @@ def _movie_folder(rule: Rule) -> str:
     if rule.collection:
         return f'{rule.collection}/{rule.order}.{rule.movie}'
     return f'movies/{rule.movie}'
+
+
+def _kodi_root(rule: Rule) -> str:
+    """Return the root element of a Kodi `.nfo` file under `rule`: `movie`
+    under a rule with `collection`, `episodedetails` under a rule with
+    `show`, or '' under another rule."""
+    raise NotImplementedError
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:
