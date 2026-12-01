@@ -353,6 +353,26 @@ changes no mode and no owner.
   season folder such as `s01/`, and each special goes to `s00/`, also when
   the drive holds one season only. With one, the episodes and the specials
   stay in the show folder. `plan` stops when such a rule has no number.
+- A rule of a show can set `episode_digits`, the number of digits of each
+  episode number in the new names and in the range keys of `INFO.yaml`:
+  2, 3 or 4. Without the key, a run writes 3 digits when one episode
+  number of the run is 100 or more, and 2 digits otherwise. A run counts
+  only the files that it places, so a show whose numbers pass 99 in a
+  later run needs `episode_digits = 3` from its first run. `plan` stops
+  at another value, such as with `bad episode_digits in the rule
+  '^staging/one/': 5; a whole number from 2 to 4`: write 2, 3 or 4.
+  `plan` also stops at the key on a rule without `show`, such as with
+  `episode_digits without show in the rule '^staging/one/'`: add `show`
+  to the rule, or remove the key.
+- `plan` stops when an episode number needs more digits than
+  `episode_digits` gives, such as with `episode number 100 needs more than
+  2 digits for some.show in the rule '^staging/one/':
+  staging/one/Some.Show.S00E100.mkv`. Set `episode_digits` to the digit
+  count of the highest episode number of the show. `plan` also stops when
+  the rules of one show do not agree on the key, such as with
+  `show rules with different episode_digits: some.show`. Give each rule
+  of the show, extras included, the same `episode_digits`, or leave the
+  key out of each rule.
 - A file name states two episodes when its second episode number is one
   more than the first, such as `S01E01E02` or `s01e01-002`. The new name
   of such a file holds both codes: `<show>.s01e01e02.<title>.<ext>`. Its
