@@ -52,6 +52,7 @@ class PlacementTests(TestCase):
             ('Film/Kosola Laradu Linezo Site.txt', None, 'remove'),
             ('Film/Subs/2_English.srt', None, 'subtitle'),
             ('Film/Film.idx', None, 'subtitle'),
+            ('Film/Film.smi', None, 'subtitle'),
             ('Film/Film-poster.jpg', {'movie': 'film.2001'}, 'artwork'),
             ('Film/.actors/Some_Name.jpg', {'movie': 'film.2001'}, 'artwork'),
             ('Show/poster.jpg', {'show': 'x'}, 'artwork'),

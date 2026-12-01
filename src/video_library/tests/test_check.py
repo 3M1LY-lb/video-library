@@ -1047,6 +1047,7 @@ class PlanCheckTests(TestCase):
             'film.2001.es.latam.2.forced.srt',
             'film.2001.srt',
             'film.2001.2.idx',
+            'film.2001.en.smi',
         ):
             with t.subTest('accepts a name of the convention', name=name):
                 t.plan_check._video_stems = stems
@@ -1071,6 +1072,7 @@ class PlanCheckTests(TestCase):
             'film.2001.english.srt',
             'film.2001en.srt',
             'other.en.srt',
+            'other.en.smi',
         ):
             with t.subTest('refuses a name off the convention', name=name):
                 t.plan_check._video_stems = stems

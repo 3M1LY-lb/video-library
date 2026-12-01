@@ -1055,6 +1055,19 @@ class PlanCommandTests(TestCase):
                     (t.out / 'preview/shows/show.one/INFO.yaml').read_text(),
                 )
 
+    def test_plan_sami_subtitle(t) -> None:
+        listing = t.inputs['listing'].read_text()
+        old = (
+            f'{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL.x264-GRP.en.smi'
+        )
+        new = 'shows/show.one/show.one.s01e01.first.words.en.smi'
+        t.inputs['listing'].write_text(f'{listing}f\t10\t{old}\n')
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertIn(f'move\t{old}\t{new}\t\n', (t.out / 'plan.tsv').read_text())
+
     def test_refused_listing_path(t) -> None:
         listing = t.inputs['listing'].read_text()
         empty_plan = t.root / 'empty.tsv'
@@ -1596,6 +1609,25 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'episode numbers of 2 and 3 digits in shows/show.one: '
             'show.one.s01e01.first.mkv, show.one.s01e100.last.mkv\n'
+            'check failed: 1 problems\n',
+        )
+
+    def test_check_sami_subtitle_name(t) -> None:
+        old = 'staging/Some.Show.S01E01.Pilot'
+        listing = t.root / 'sami.tsv'
+        plan = t.root / 'sami-plan.tsv'
+        listing.write_text(f'f\t9\t{old}.mkv\nf\t9\t{old}.smi\n')
+        plan.write_text(
+            f'move\t{old}.mkv\tshows/some.show/some.show.s01e01.pilot.mkv\t\n'
+            f'move\t{old}.smi\tshows/some.show/other.name.ko.smi\t\n'
+        )
+
+        ret = run('check', '--listing', str(listing), '--plan', str(plan))
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'not a subtitle name: shows/some.show/other.name.ko.smi\n'
             'check failed: 1 problems\n',
         )
 

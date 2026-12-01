@@ -163,6 +163,7 @@ class ReleaseNameTests(TestCase):
         for name, expected in (
             ('X.S01E01.1080p.WEB.h264-GRP.mkv', 'GRP'),
             ('X.S01E01.1080p.WEB.h264-GRP.ts', 'GRP'),
+            ('X.S01E01.1080p.WEB.h264-GRP.smi', 'GRP'),
             ('[Lead] X - 01 - T [ABCDEF12].mkv', 'Lead'),
             ('X - 2x01 - T   [Name Here].mkv', 'Name Here'),
             ('X.S01E01.1080p.x265-QXZ[site.re].mp4', 'QXZ'),
