@@ -58,6 +58,7 @@ class PlacementTests(TestCase):
             ('Show/notes.txt', {'show': 'x', 'readme': True}, 'readme'),
             ('.0a1b.parts', None, 'remove'),
             ('Film/release.nfo', None, 'remove'),
+            ('s/folder.jpg', {'movie': 'm', 'series': 's'}, 'unplanned'),
             ('Film/release.sfv', None, 'remove'),
             ('Pack/pack_meta.xml', None, 'remove'),
             ('Film/REKAKO.txt', None, 'remove'),

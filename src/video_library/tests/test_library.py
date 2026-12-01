@@ -3983,6 +3983,30 @@ class MovieFolderTests(TestCase):
             t.assertEqual(ret, 'movies/saga')
 
 
+class FilmCopyTests(TestCase):
+    """Unit tests for video_library.library._film_copy."""
+
+    def test__film_copy(t) -> None:
+        with t.subTest('fits each video without series'):
+            ret = library._film_copy(rule(movie='m'), 'movies/m/other.mkv')
+            t.assertIs(ret, True)
+
+        for path, label, expected in (
+            ('movies/s/m.mkv', '', True),
+            ('movies/s/m.en.mkv', 'en', True),
+            ('movies/s/m.en.mkv', '', False),
+            ('movies/s/n.mkv', '', False),
+        ):
+            with t.subTest(
+                'fits only the stem of the film in a series folder',
+                path=path,
+                label=label,
+            ):
+                film = rule(movie='m', series='s', label=label)
+                ret = library._film_copy(film, path)
+                t.assertIs(ret, expected)
+
+
 class OtherTargetTests(TestCase):
     """Unit tests for video_library.library._other_target."""
 

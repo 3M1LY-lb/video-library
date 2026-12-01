@@ -536,6 +536,54 @@ changes no mode and no owner.
   rule of that video also has `show = 'x'`.
   The key concerns subtitles only: another file of the rule, such as a
   `.nfo` file, finds its video as it does without the key.
+- A rule of a film can set `series`, a library name in the form of
+  `movie`, such as `series = 'saga'`. The films of the series then share
+  one flat folder:
+
+  ```text
+  movies/<series>/
+    <movie>[.<label>].<ext>
+    <movie>[.<label>].nfo
+    <movie>[.<label>]-poster.jpg
+    <movie>[.<label>]-fanart.jpg
+    <movie>[.<label>].<language>.srt
+    .actors/<Actor_Name>.jpg
+    INFO.yaml
+  ```
+
+  Each file takes the stem of its own film, as in `movies/<movie>/`. Each
+  film needs its own rule, with the same `series` and its own `movie`.
+  `plan` does not add a year to `series` or `movie`, and does not
+  remove one.
+- `plan` stops at `series` on a rule without `movie`, such as with
+  `series without movie in the rule '^staging/one/'`, and at `series`
+  beside `collection`, `show` or `other`, such as with `series with show
+  in the rule '^staging/one/'`. `plan` also stops at a `series` that ends
+  in a dot and a year word, such as with `bad series in the rule
+  '^staging/one/': 'saga.2001'; check reads a name that ends in a dot and
+  a year as a film folder`. Give such a series a name without the year.
+  `plan` also stops at a `series` that is the `movie` of a rule without
+  `series`, such as with `series is the movie of the rule
+  '^staging/saga/': 'saga'`.
+- In a series folder, the movie of the rule decides the video of a
+  `movie.nfo` file, and the file becomes `<movie>[.<label>].nfo`. A bare
+  `poster.jpg` or `fanart.jpg` of the film becomes
+  `<movie>[.<label>]-poster.jpg` or `<movie>[.<label>]-fanart.jpg`. A
+  file named `movie.nfo`, `poster.jpg`, `fanart.jpg` or `folder.jpg`
+  does not show its film, so no rule with `series` places a file under
+  these names. A file under a rule with `action = 'keep'` keeps its name.
+  `plan` stops at another bare image name, such as `folder.jpg`, with
+  `unplanned files: <old path>`.
+- A series folder holds one `INFO.yaml`, with one entry per video. A
+  later plan that adds a film keeps the entries of the listed
+  `INFO.yaml` through `kept_entries`, as in each library folder.
+- The films of a series share one `.actors/` folder. When two films bring
+  an actor image of one name, `check` refuses the plan with
+  `new path used 2 times: movies/<series>/.actors/<Actor_Name>.jpg`. Give
+  the second image a rule with `action = 'remove'`.
+- By a read of the Kodi source, Kodi reads this layout when the source of
+  `movies/` has "Movies are in separate folders that match the movie
+  title" off and "Scan recursively" on.
 - A subtitle takes the name
   `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
   `film.2001.es.latam.2.forced.srt`. The language code comes from the old

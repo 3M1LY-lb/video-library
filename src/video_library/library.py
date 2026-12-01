@@ -700,11 +700,12 @@ class Library:
         does.
 
         A `movie.nfo` file takes the one placed or kept video in the film
-        folder of its rule. A file with another name takes the video of its
-        name, as a subtitle does. When a rule moves the video with the name
-        of the file in its folder to `_removed` or deletes it, the file
-        takes the video of the film folder of its rule, as a `movie.nfo`
-        file does.
+        folder of its rule. In a series folder, that video has the stem
+        `<movie>[.<label>]` of the rule. A file with another name takes the
+        video of its name, as a subtitle does. When a rule moves the video
+        with the name of the file in its folder to `_removed` or deletes
+        it, the file takes the video of the film folder of its rule, as a
+        `movie.nfo` file does.
 
         Raises
         ------
@@ -720,12 +721,14 @@ class Library:
         elif name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
             return self._video_of(path)
         else:
-            folder = _movie_folder(self._rules[path])
+            rule = self._rules[path]
+            folder = _movie_folder(rule)
             videos = [
                 video
                 for video, target in self._video_targets.items()
                     if target.rpartition('/')[0] == folder
                     and self._placements[video].extension in VIDEOS
+                    and _film_copy(rule, target)
             ]  # fmt: skip
         if len(videos) > 1:
             raise ValueError(f'cannot choose a copy for the .nfo file: {path}')
@@ -1537,7 +1540,8 @@ class Library:
             candidates = [
                 video
                 for video in self._kept_videos.get(_movie_folder(rule), [])
-                    if not rule.label or PurePosixPath(video).stem == stem
+                    if (not rule.label or PurePosixPath(video).stem == stem)
+                    and _film_copy(rule, video)
             ]  # fmt: skip
         elif rule and rule.show:
             code = self._episode_code(path)
@@ -1631,8 +1635,11 @@ def _rule_folder(rule: Rule) -> str:
 
 
 def _movie_folder(rule: Rule) -> str:
-    """Return the folder of the movie of a rule: `movies/<movie>`, or
+    """Return the folder of the movie of a rule: `movies/<movie>`,
+    `movies/<series>` for a film of a series, or
     `<collection>/<order>.<movie>` in a collection."""
+    if rule.series:
+        return f'movies/{rule.series}'
     if rule.collection:
         return f'{rule.collection}/{rule.order}.{rule.movie}'
     return f'movies/{rule.movie}'
@@ -1662,6 +1669,14 @@ def _sets_subtitle_key(rule: Rule | None) -> bool:
     )
 
 
+def _film_copy(rule: Rule, path: str) -> bool:
+    """Return whether the video at `path` can be a copy of the film of
+    `rule`. In a series folder, only the stem `<movie>[.<label>]` can."""
+    if not rule.series:
+        return True
+    return PurePosixPath(path).stem == _labelled(rule.movie, rule.label)
+
+
 def _labelled(stem: str, label: str) -> str:
     """Return `stem` with the label of its copy after it, if any."""
     return f'{stem}.{label}' if label else stem
@@ -1669,11 +1684,14 @@ def _labelled(stem: str, label: str) -> str:
 
 def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     """Return the new path of one artwork file of a movie, or of one actor
-    image of a show."""
+    image of a show. A bare `poster` or `fanart` takes its name as the
+    kind."""
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
         return f'{_rule_folder(rule)}/.actors/{name}'
-    kind = ARTWORK.search(name.rsplit('.', 1)[0]).group(1)
+    old_stem = name.rsplit('.', 1)[0]
+    found = ARTWORK.search(old_stem)
+    kind = found.group(1) if found else old_stem.lower()
     stem = _labelled(rule.movie, rule.label)
     return f'{_movie_folder(rule)}/{stem}-{kind}.{extension}'
 

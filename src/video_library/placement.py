@@ -21,6 +21,9 @@ ADVERT = re.compile(
 )
 ARTWORK_WORDS = 'poster|fanart|banner|clearlogo|landscape|thumb'
 ARTWORK = re.compile(rf'-({ARTWORK_WORDS})$')
+# The bare image names that a film of a series takes in the film form,
+# because a folder-level image of a series folder does not show its film.
+SERIES_ARTWORK = frozenset(('poster', 'fanart'))
 # A show image or a season image in a name that Kodi reads, in any case:
 # `<word>` or `folder`, `season<number>-<word>`, `season-all-<word>` or
 # `season-specials-<word>`. Kodi maps `folder.<ext>` without a prefix to a
@@ -388,13 +391,16 @@ class Placement:
     @property
     def _artwork(self) -> bool:
         """Whether the file is artwork of a movie or of a show that Kodi
-        reads."""
+        reads, or a bare `poster` or `fanart` image of a film of a
+        series."""
         if self.extension not in IMAGES or not self._rule:
             return False
         if self._in_actors:
             return bool(self._rule.movie or self._rule.show)
         if self._rule.show:
             return bool(self.show_artwork_path)
+        if self._rule.series and self._stem.lower() in SERIES_ARTWORK:
+            return True
         return bool(self._rule.movie) and bool(ARTWORK.search(self._stem))
 
     @property
