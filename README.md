@@ -248,6 +248,9 @@ python3 -I bin/video-library <command> \
   each emptied old folder. Then it verifies the done rows. A `keep` row
   gets no step, no journal line and no count. Also without `--real`,
   `apply` stops at a `create` row whose preview file leaves `preview/`.
+  `delete` also runs the plan check first. When the check refuses an
+  input, such as an `INFO.yaml` of `preview/` that is not UTF-8, `apply`
+  and `delete` print the reason after `check stopped:` and exit with 1.
 - `--scope <new folder>` limits `preflight` and `apply` to the rows of one
   new folder. A scoped run removes no folder.
 - `verify` confirms each done row of the journal on the drive, and counts
