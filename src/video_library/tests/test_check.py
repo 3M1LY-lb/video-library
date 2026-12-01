@@ -194,6 +194,11 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
+                        'shows/show.one/show.one.extra.ts', '')},
+                ['not an episode name: shows/show.one/show.one.extra.ts'],
+            ),
+            (
+                {3: Row('move', 'S/Clip 1.mkv',
                         'shows/show.one/show.one.s01e01.part.2.mkv', '')},
                 [('stem show.one.s01e01 is a prefix of '
                   'show.one.s01e01.part.2 in shows/show.one')],

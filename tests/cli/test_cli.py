@@ -678,7 +678,7 @@ class PlanCommandTests(TestCase):
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
         streams = t.inputs['streams'].read_text()
-        for extension in ('wmv', 'flv'):
+        for extension in ('wmv', 'flv', 'ts'):
             with t.subTest(extension):
                 old = f'{SHOW}/Show.One.S01E03.1080p.WEB-DL-GRP.{extension}'
                 new = f'shows/show.one/show.one.s01e03.{extension}'

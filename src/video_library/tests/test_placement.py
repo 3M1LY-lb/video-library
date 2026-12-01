@@ -52,6 +52,7 @@ class PlacementTests(TestCase):
             ('Show/Show.S01E01.mkv', {'show': 'x'}, 'episode'),
             ('Show/Show.S01E01.m4v', {'show': 'x'}, 'episode'),
             ('Show/Show.S01E01.wmv', {'show': 'x'}, 'episode'),
+            ('Show/Show.S01E01.ts', {'show': 'x'}, 'episode'),
             ('Film/Film.flv', {'movie': 'film.2001'}, 'movie'),
             ('shows/x/extras/.nomedia', None, 'keep'),
             ('Show/Show.S01E01.mkv', None, 'unplanned'),
