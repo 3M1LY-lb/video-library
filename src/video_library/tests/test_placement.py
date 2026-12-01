@@ -570,7 +570,7 @@ class PlacementTests(TestCase):
 
                 t.assertIs(ret, expected)
 
-    def test__artwork_owner(t) -> None:
+    def test_artwork_owner(t) -> None:
         for path, expected in (
             ('x/film.one-rekako-poster.jpg', 'x/film.one-rekako'),
             ('x/film.one-rekako.JPG', 'x/film.one-rekako'),
@@ -578,7 +578,7 @@ class PlacementTests(TestCase):
             with t.subTest(path):
                 t.placement._path = path
 
-                ret = t.placement._artwork_owner
+                ret = t.placement.artwork_owner
 
                 t.assertEqual(ret, expected)
 

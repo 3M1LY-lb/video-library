@@ -89,8 +89,8 @@ class Placement:
     @property
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`,
-        `subtitle`, `nfo`, `artwork`, `readme`, `remove`, `delete`, `keep`,
-        or `unplanned`."""
+        `subtitle`, `nfo`, `thumb`, `artwork`, `readme`, `remove`, `delete`,
+        `keep`, or `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
@@ -102,6 +102,8 @@ class Placement:
             return 'remove'
         if self.extension in SUBTITLES:
             return 'subtitle'
+        if self._episode_thumb:
+            return 'thumb'
         if self._artwork:
             return 'artwork'
         if self.extension in VIDEOS and rule:
@@ -315,7 +317,10 @@ class Placement:
             or (
                 self.extension in ADVERT_KINDS
                 and bool(ADVERT.search(name))
-                and not (self._video_artwork and self._artwork)
+                and not (
+                    self._episode_thumb
+                    or (self._video_artwork and self._artwork)
+                )
             )
         )
 
@@ -324,7 +329,11 @@ class Placement:
         """Whether the file is the thumb of a listed video of its folder
         under a rule with `show`. Its stem is the stem of the video, then
         `-thumb`."""
-        raise NotImplementedError
+        return (
+            bool(self._rule and self._rule.show)
+            and self._video_artwork
+            and self._stem.endswith('-thumb')
+        )
 
     @property
     def _video_artwork(self) -> bool:
@@ -335,11 +344,11 @@ class Placement:
             self.extension in IMAGES
             and '/.actors/' not in f'/{self._path}'
             and bool(ARTWORK.search(self._stem))
-            and self._artwork_owner in self._listed_videos
+            and self.artwork_owner in self._listed_videos
         )
 
     @property
-    def _artwork_owner(self) -> str:
+    def artwork_owner(self) -> str:
         """The path without its extension and its artwork word."""
         return ARTWORK.sub('', self._path.rpartition('.')[0])
 

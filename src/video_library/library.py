@@ -457,16 +457,21 @@ class Library:
         subtitles = {
             path: target for path, (target, _) in self._subtitles.items()
         }
-        return self._video_targets | subtitles | self._nfo_targets
+        return (
+            self._video_targets
+            | subtitles
+            | self._nfo_targets
+            | self._thumb_targets
+        )
 
     @cached_property
     def _video_targets(self) -> dict[str, str]:
-        """The new path of each file that is not a subtitle or a movie
-        `.nfo` file."""
+        """The new path of each file that is not a subtitle, a movie `.nfo`
+        file or an episode thumb."""
         return {
             path: self._target(path, placement)
             for path, placement in self._placements.items()
-                if placement.kind not in ('subtitle', 'nfo')
+                if placement.kind not in ('subtitle', 'nfo', 'thumb')
         }  # fmt: skip
 
     @cached_property
@@ -483,7 +488,12 @@ class Library:
     def _thumb_targets(self) -> dict[str, str]:
         """The new path of each episode thumb: the new stem of its video,
         `-thumb`, and the extension of the thumb."""
-        raise NotImplementedError
+        targets = {}
+        for path, video in self._thumb_videos.items():
+            stem = self._video_targets[video].rsplit('.', 1)[0]
+            extension = self._placements[path].extension
+            targets[path] = f'{stem}-thumb.{extension}'
+        return targets
 
     @cached_property
     def _thumb_videos(self) -> dict[str, str]:
@@ -495,12 +505,20 @@ class Library:
         ValueError
             The plan places no video for a thumb.
         """
-        raise NotImplementedError
+        videos = {}
+        for path, placement in self._placements.items():
+            if placement.kind != 'thumb':
+                continue
+            owner = placement.artwork_owner
+            if owner not in self._videos_by_stem:
+                raise ValueError(f'thumb without a video: {path}')
+            videos[path] = self._videos_by_stem[owner]
+        return videos
 
     @cached_property
     def _videos_by_stem(self) -> dict[str, str]:
         """The old path of each video, by its path without extension."""
-        raise NotImplementedError
+        return {video.rsplit('.', 1)[0]: video for video in self._videos}
 
     @cached_property
     def _film_folders(self) -> set[str]:
@@ -760,7 +778,7 @@ class Library:
         """The case of each file that a ruling decides, open or ruled.
 
         A kept file has no case. An open copies case outranks each other
-        case of a copy and of its subtitles.
+        case of a copy, of its subtitles and of its thumb.
         """
         rulings = {}
         for path in self._videos:
@@ -776,7 +794,7 @@ class Library:
             rule = self._rules[path]
             if placement.kind in VIDEO_KINDS or placement.kind == 'keep':
                 continue
-            video = self._subtitle_videos.get(path, '')
+            video = self._followed_videos.get(path, '')
             if video in self._open_copies:
                 rulings[path] = self._open_copies[video]
             elif rule and rule.ruling:
@@ -785,6 +803,8 @@ class Library:
                 inherited = rulings.get(video) or self._subtitles[path][1]
                 if inherited:
                     rulings[path] = inherited
+            elif placement.kind == 'thumb' and video in rulings:
+                rulings[path] = rulings[video]
             elif placement.kind == 'nfo':
                 inherited = rulings.get(self._nfo_videos[path])
                 if inherited:
@@ -794,7 +814,7 @@ class Library:
     @cached_property
     def _followed_videos(self) -> dict[str, str]:
         """The video of each subtitle and of each episode thumb."""
-        raise NotImplementedError
+        return self._subtitle_videos | self._thumb_videos
 
     @cached_property
     def _ruled_ids(self) -> frozenset[str]:

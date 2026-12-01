@@ -262,15 +262,20 @@ changes no mode and no owner.
   hyphen and an artwork word of `ARTWORK`, such as
   `film.one.2001.1080p.bluray-rekako-poster.jpg` beside
   `film.one.2001.1080p.bluray-rekako.mkv`, and when the artwork test
-  places it. `plan` compares the stems with case. Each other image with
-  an advert word goes to `_removed/`: an image whose name fits no video,
-  such as `rekako-poster.jpg`, an image in `.actors/`, and an image in
-  another folder than its video.
+  places it, or when it is the thumb of an episode. `plan` compares the
+  stems with case. Each other image with an advert word goes to
+  `_removed/`: an image whose name fits no video, such as
+  `rekako-poster.jpg`, an image in `.actors/`, and an image in another
+  folder than its video.
 - `plan` stops with one error, `unplanned files: <old paths>`, that
   names each listed file outside `_removed/` that the plan cannot place,
   such as a video without a rule, or `cover.jpg` under a rule with
   `movie`, because its name does not end in `-poster` or another artwork
   word. A rule with `action = 'remove'` for the file ends the stop.
+- `plan` stops with `thumb without a video: <old path>` when it places no
+  video for the thumb of an episode, such as a video under a rule with
+  `action`. A rule with `action` for the thumb, such as one rule for the
+  video and its thumb, ends the stop.
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
@@ -282,6 +287,12 @@ changes no mode and no owner.
   file under `.actors/` takes the path `movies/<movie>/.actors/<name>`,
   with no label. Without a label, a movie takes `movies/<movie>/<movie>.<ext>`,
   and its artwork takes `<movie>-<kind>.<ext>`. See "Two copies of a film".
+- Under a rule with `show`, the thumb of an episode,
+  `<video stem>-thumb.<ext>` beside its video, takes the new stem of its
+  video: `<new video stem>-thumb.<ext>`, such as
+  `shows/some.show/some.show.s01e01.pilot-thumb.jpg`. The thumb of a copy
+  takes the label of its copy, and the thumb takes the case of its video,
+  as a subtitle does.
 - The keys `collection` and `order` place a film in a collection: a folder
   at the root of the drive that holds films in an order. A rule that holds
   one of the two keys also holds the other one and `movie`. Such a movie
