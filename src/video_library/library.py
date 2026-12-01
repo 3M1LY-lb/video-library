@@ -1679,10 +1679,21 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
 
 
 def _other_target(path: str, rule: Rule, extension: str) -> str:
-    """Return the new path of a file outside the Kodi libraries."""
+    """Return the new path of a file outside the Kodi libraries.
+
+    Raises
+    ------
+    ValueError
+        The new name has no stem.
+    """
     remainder = path[rule.match.search(path).end() :]
     *folders, name = remainder.split('/')
     stem = slug(name.rsplit('.', 1)[0])
+    if not stem:
+        raise ValueError(
+            f'new name without a stem in the rule {rule.match.pattern!r}: '
+            f'{path}'
+        )
     return '/'.join([rule.other, *map(slug, folders), f'{stem}.{extension}'])
 
 

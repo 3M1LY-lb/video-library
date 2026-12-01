@@ -296,6 +296,14 @@ changes no mode and no owner.
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
   file where it is. `plan` stops at another word, such as
   `unknown action: 'copy'`.
+- A rule with `other` places its files outside the Kodi libraries. The
+  new path is the value of `other`, then the folders and the file name
+  after the match, each in the form that `slug` in
+  `video_library/names.py` gives. `plan` stops at a new name without a
+  stem, such as when the match takes the whole file name. The rule
+  `match = '^staging/kit/Talk\.avi$'` with `other = 'other/kit'` stops
+  with `new name without a stem in the rule '^staging/kit/Talk\\.avi$':
+  staging/kit/Talk.avi`. End such a match at a `/`.
 - `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds an
   advert word of `ADVERT` in `video_library/placement.py`, such as
   `rekako`, to `_removed/`, before the artwork test and after a rule with
