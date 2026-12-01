@@ -103,7 +103,6 @@ class CheckPlanTests(TestCase):
         plan = MagicMock(spec=Path)
         plan.is_dir.return_value = False
         plan.parent.__truediv__.return_value = sentinel.preview
-        plan_check.return_value.problems = sentinel.problems
         table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
             plan: sentinel.plan_lines,
@@ -111,7 +110,7 @@ class CheckPlanTests(TestCase):
 
         ret = check_plan(sentinel.listing, plan)
 
-        t.assertIs(ret, sentinel.problems)
+        t.assertIs(ret, plan_check.return_value)
         listing.assert_called_once_with(sentinel.listing_lines)
         plan_check.assert_called_once_with(
             listing.return_value, sentinel.plan_lines, sentinel.preview

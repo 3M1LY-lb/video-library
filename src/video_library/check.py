@@ -645,6 +645,18 @@ class PlanCheck:
         """The paths of the kept files."""
         return [row.new for row in self._rows if row.action == 'keep']
 
+    @property
+    def notes(self) -> list[str]:
+        """Each test of the plan that the check skips, as one line of text.
+        A note does not refuse the plan."""
+        raise NotImplementedError
+
+    @property
+    def _folders_without_info(self) -> list[str]:
+        """The library folders of `_placed_videos` whose planned `INFO.yaml`
+        is not in the preview folder, sorted."""
+        raise NotImplementedError
+
 
 def _well_formed(row: Row) -> bool:
     """Return whether a row pairs its action with the right paths."""

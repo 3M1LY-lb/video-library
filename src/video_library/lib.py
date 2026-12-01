@@ -78,8 +78,8 @@ def write_plan(
     return library
 
 
-def check_plan(listing: Path, plan: Path) -> list[str]:
-    """Return each invariant that the plan table breaks.
+def check_plan(listing: Path, plan: Path) -> PlanCheck:
+    """Return the check of the plan table against its listing.
 
     Parameters
     ----------
@@ -90,8 +90,8 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
 
     Returns
     -------
-    list
-        One line of text per broken invariant.
+    PlanCheck
+        The check. Its problems refuse the plan, and its notes do not.
 
     Raises
     ------
@@ -107,9 +107,7 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
             f'plan table is a folder: use {plan / "plan.tsv"}'
         )
     drive = Listing(table_lines(listing))
-    return PlanCheck(
-        drive, table_lines(plan), plan.parent / 'preview'
-    ).problems
+    return PlanCheck(drive, table_lines(plan), plan.parent / 'preview')
 
 
 def drive_run(

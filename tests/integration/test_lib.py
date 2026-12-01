@@ -1506,7 +1506,7 @@ class WritePlanTests(TestCase):
         with t.subTest('a replacement passes the check and the preflight'):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
             run = drive_run(t.inputs['listing'], plan, t.root, t.journal)
             failures = run.failures
 
@@ -1544,7 +1544,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
             run = drive_run(t.inputs['listing'], plan, t.root, t.journal)
             failures = run.failures
 
@@ -1579,7 +1579,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
             run = drive_run(t.inputs['listing'], plan, root, t.journal)
             failures = run.failures
 
@@ -1603,7 +1603,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 rows[:2],
@@ -1824,7 +1824,7 @@ class WritePlanTests(TestCase):
             rows = plan.read_text().splitlines()
             info = t.out / 'preview/shows/x/INFO.yaml'
             lines = info.read_text().splitlines()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertIn(
                 f'move\t{TWO_EPISODES}\tshows/x/x.s01e02e03.mkv\t', rows
@@ -1884,7 +1884,7 @@ class WritePlanTests(TestCase):
             plan.write_text(
                 table.replace('x.s01e01.en.srt', 'x.s01e01.sdh.srt')
             )
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 problems, ['not a subtitle name: shows/x/x.s01e01.sdh.srt']
@@ -1931,7 +1931,7 @@ class WritePlanTests(TestCase):
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
             text = (t.out / 'PLAN.txt').read_text()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 rows,
@@ -2110,7 +2110,9 @@ class WritePlanTests(TestCase):
             t.inputs['listing'].write_text(listing_of([*kept, thumb, late]))
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(problems, [f'new path used 2 times: {thumb}'])
 
@@ -2139,7 +2141,9 @@ class WritePlanTests(TestCase):
             t.inputs['listing'].write_text(listing_of([*kept, nfo, late]))
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(problems, [f'new path used 2 times: {nfo}'])
 
@@ -2208,7 +2212,9 @@ class WritePlanTests(TestCase):
                 t.inputs['listing'].write_text(listing_of([*files, other]))
 
                 write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-                problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+                problems = check_plan(
+                    t.inputs['listing'], t.out / 'plan.tsv'
+                ).problems
 
                 t.assertEqual(
                     problems, ['new path used 2 times: shows/x/tvshow.nfo']
@@ -2374,7 +2380,7 @@ class WritePlanTests(TestCase):
                 for row in plan.read_text().splitlines()
                     if '.srt\t' in row
             ]  # fmt: skip
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
 
             t.assertEqual(
                 subtitle_moves,
@@ -2544,7 +2550,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 rows,
@@ -2663,7 +2669,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 rows,
@@ -2698,7 +2704,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 rows,
@@ -2833,7 +2839,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = plan.read_text().splitlines()
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
 
             t.assertEqual(
                 rows,
@@ -2899,7 +2905,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(
                 rows,
@@ -2929,7 +2935,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(
                 rows,
@@ -2959,7 +2965,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3008,7 +3016,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3075,7 +3085,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3111,7 +3123,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertIn(
                 (
@@ -3131,7 +3145,7 @@ class WritePlanTests(TestCase):
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             info = out / 'preview/movies/film.2001/INFO.yaml'
             entries = info.read_text().partition('crc32:')[0]
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(
                 entries,
@@ -3154,7 +3168,7 @@ class WritePlanTests(TestCase):
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             info = out / 'preview/movies/film.2001/INFO.yaml'
             entries = info.read_text().partition('crc32:')[0]
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(
                 entries,
@@ -3244,7 +3258,9 @@ class WritePlanTests(TestCase):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
             info = t.out / 'preview/movies/film.2001/INFO.yaml'
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3391,7 +3407,9 @@ class WritePlanTests(TestCase):
 
                 write_plan(**t.inputs, verified_on='2001-02-03', out=out)
                 rows = (out / 'plan.tsv').read_text().splitlines()
-                problems = check_plan(t.inputs['listing'], out / 'plan.tsv')
+                problems = check_plan(
+                    t.inputs['listing'], out / 'plan.tsv'
+                ).problems
 
                 t.assertEqual(rows, expected)
                 t.assertEqual(problems, [])
@@ -3407,7 +3425,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=out)
             rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3442,7 +3462,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3464,7 +3486,9 @@ class WritePlanTests(TestCase):
             t.inputs['catalog'].write_text(PREFIX_LABEL_CATALOG)
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 problems,
@@ -3482,7 +3506,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3509,7 +3535,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -3628,7 +3656,7 @@ class WritePlanTests(TestCase):
                 inputs['listing'], plan, root, journal, 'movies/film.2002'
             )
 
-            problems = check_plan(inputs['listing'], plan)
+            problems = check_plan(inputs['listing'], plan).problems
             failures = scoped.failures
             applied = list(scoped.apply(real=True))
             verified = scoped.verify_problems
@@ -3656,7 +3684,7 @@ class WritePlanTests(TestCase):
             write_plan(**ruled_inputs, verified_on='2001-02-03', out=ruled_out)
             ruled_plan = ruled_out / 'plan.tsv'
             rows = ruled_plan.read_text().splitlines()
-            problems = check_plan(ruled_inputs['listing'], ruled_plan)
+            problems = check_plan(ruled_inputs['listing'], ruled_plan).problems
 
             t.assertEqual(
                 rows,
@@ -3768,7 +3796,7 @@ class WritePlanTests(TestCase):
 
         write_plan(**inputs, verified_on='2001-02-03', out=out)
         rows = (out / 'plan.tsv').read_text().splitlines()
-        problems = check_plan(inputs['listing'], out / 'plan.tsv')
+        problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
         info = (out / 'preview/shows/x/INFO.yaml').read_text()
 
         t.assertEqual(
@@ -3923,7 +3951,7 @@ class WritePlanTests(TestCase):
                 journal = folder / 'journal.tsv'
                 run = drive_run(inputs['listing'], plan, root, journal)
 
-                problems = check_plan(inputs['listing'], plan)
+                problems = check_plan(inputs['listing'], plan).problems
                 failures = run.failures
 
                 t.assertEqual(problems, [])
@@ -4275,7 +4303,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             text = (t.out / 'preview/shows/x/INFO.yaml').read_text()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 text,
@@ -4342,7 +4372,7 @@ class WritePlanTests(TestCase):
             with t.subTest(f'{name}: the plan keeps the .nomedia'):
                 write_plan(**inputs, verified_on='2001-02-03', out=out)
                 rows = plan.read_text().splitlines()
-                problems = check_plan(inputs['listing'], plan)
+                problems = check_plan(inputs['listing'], plan).problems
 
                 t.assertEqual(
                     rows,
@@ -4435,7 +4465,9 @@ class WritePlanTests(TestCase):
             rows = (t.out / 'plan.tsv').read_text().splitlines()
             previews = sorted((t.out / 'preview').rglob('INFO.yaml'))
             info = previews[0].read_text().splitlines() if previews else []
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -4488,7 +4520,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -4534,7 +4568,7 @@ class WritePlanTests(TestCase):
                 'rmdir\tstaging\t\t\n'
             )
 
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
 
             t.assertEqual(
                 problems,
@@ -4557,7 +4591,7 @@ class WritePlanTests(TestCase):
                 'rmdir\tstaging\t\t\n'
             )
 
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
 
             t.assertEqual(problems, ['order tag 010.0 names 2 films in x'])
 
@@ -4575,7 +4609,7 @@ class WritePlanTests(TestCase):
                 'rmdir\tstaging\t\t\n'
             )
 
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
 
             t.assertEqual(
                 problems,
@@ -4596,7 +4630,7 @@ class WritePlanTests(TestCase):
                 'rmdir\tstaging\t\t\n'
             )
 
-            problems = check_plan(t.inputs['listing'], plan)
+            problems = check_plan(t.inputs['listing'], plan).problems
 
             t.assertEqual(problems, [])
 
@@ -4607,7 +4641,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -4650,7 +4686,9 @@ class WritePlanTests(TestCase):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
             info = (t.out / 'preview' / FIRST_COPY_INFO).read_text()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -4738,7 +4776,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
             info = (out / 'preview/movies/saga/INFO.yaml').read_text()
 
             t.assertEqual(
@@ -4773,7 +4811,7 @@ class WritePlanTests(TestCase):
             info_copy.write_text(LISTED_SERIES_INFO)
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
             info = (out / 'preview/movies/saga/INFO.yaml').read_text()
 
             t.assertEqual(problems, [])
@@ -4792,7 +4830,7 @@ class WritePlanTests(TestCase):
             inputs['catalog'].write_text(PREFIXED_SERIES_CATALOG)
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(problems, [])
 
@@ -4808,7 +4846,7 @@ class WritePlanTests(TestCase):
             text = info.read_text().replace('series: saga', 'series: other')
             info.write_text(text)
 
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(
                 problems, ["bad series 'other' in movies/saga/INFO.yaml"]
@@ -4823,7 +4861,7 @@ class WritePlanTests(TestCase):
             inputs['catalog'].write_text(NAMED_SERIES_CATALOG)
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
             t.assertEqual(
                 problems, ['stem saga is a prefix of saga.two in movies/saga']
@@ -4848,7 +4886,7 @@ class WritePlanTests(TestCase):
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
             info = (out / 'preview/movies/film.one/INFO.yaml').read_text()
 
             t.assertEqual(
@@ -4887,7 +4925,7 @@ class WritePlanTests(TestCase):
             out = folder / 'plan'
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
             info = (out / 'preview/movies/saga/INFO.yaml').read_text()
 
             t.assertEqual(problems, [])
@@ -4926,7 +4964,7 @@ class WritePlanTests(TestCase):
             out = folder / 'plan'
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
             info = (out / 'preview/movies/film.one/INFO.yaml').read_text()
 
             t.assertEqual(problems, [])
@@ -4957,7 +4995,7 @@ class WritePlanTests(TestCase):
             out = folder / 'plan'
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
             old = (out / f'preview/{FILM_ONE}/INFO.yaml').read_text()
             new = (out / 'preview/movies/film.one/INFO.yaml').read_text()
 
@@ -5130,7 +5168,7 @@ class WritePlanTests(TestCase):
         inputs['catalog'].write_text(SERIES_CATALOG)
 
         write_plan(**inputs, verified_on='2001-02-03', out=out)
-        problems = check_plan(inputs['listing'], out / 'plan.tsv')
+        problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
         t.assertEqual(problems, [])
 
@@ -5149,7 +5187,7 @@ class WritePlanTests(TestCase):
 
         write_plan(**inputs, verified_on='2001-02-03', out=out)
         rows = (out / 'plan.tsv').read_text().splitlines()
-        problems = check_plan(inputs['listing'], out / 'plan.tsv')
+        problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
         t.assertEqual(
             sorted(rows),
@@ -5189,7 +5227,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -5218,7 +5258,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -5268,7 +5310,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -5359,7 +5403,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,
@@ -5393,7 +5439,9 @@ class WritePlanTests(TestCase):
 
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 rows,

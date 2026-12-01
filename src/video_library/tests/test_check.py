@@ -1861,6 +1861,62 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, {'x', 'y'})
 
+    @patch.object(
+        PlanCheck, '_folders_without_info', new_callable=PropertyMock
+    )
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    def test_notes(
+        t, placed_videos: PropertyMock, folders_without_info: PropertyMock
+    ) -> None:
+        placed_videos.return_value = {'shows/a': ['shows/a/a.s01e01.mkv']}
+        folders_without_info.return_value = ['movies/b', 'shows/a']
+
+        with t.subTest('notes a plan without a preview folder'):
+            t.preview.is_dir.return_value = False
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(
+                ret, ['note: no preview folder: INFO.yaml cover not tested']
+            )
+
+        with t.subTest('names each folder without a planned INFO.yaml'):
+            t.preview.is_dir.return_value = True
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(
+                ret, ['note: no planned INFO.yaml: movies/b, shows/a']
+            )
+
+        with t.subTest('no note when each folder has its INFO.yaml'):
+            folders_without_info.return_value = []
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('no note for a plan that places no video'):
+            placed_videos.return_value = {}
+            t.preview.is_dir.return_value = False
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(ret, [])
+
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    def test__folders_without_info(t, placed_videos: PropertyMock) -> None:
+        placed_videos.return_value = {
+            'shows/c': ['shows/c/c.s01e01.mkv'],
+            'shows/a': ['shows/a/a.s01e01.mkv'],
+            'movies/b': ['movies/b/b.mkv'],
+        }
+        t.plan_check._planned_infos = {'shows/a/INFO.yaml': sentinel.info}
+
+        ret = t.plan_check._folders_without_info
+
+        t.assertEqual(ret, ['movies/b', 'shows/c'])
+
 
 class Beside3dTests(TestCase):
     """Unit tests for video_library.check._beside_3d."""

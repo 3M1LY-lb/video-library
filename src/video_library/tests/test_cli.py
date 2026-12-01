@@ -30,6 +30,12 @@ def stopping(lines: list[str], stop: Exception) -> Iterator[str]:
     raise stop
 
 
+def plan_check(problems: list[str], notes: list[str]) -> Mock:
+    """Return a double of the check of a plan with `problems` and
+    `notes`."""
+    return Mock(spec=['notes', 'problems'], notes=notes, problems=problems)
+
+
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
@@ -57,7 +63,7 @@ class MainTests(TestCase):
         escaped: Mock,
     ) -> None:
         with t.subTest('default parameters'):
-            check_plan.return_value = []
+            check_plan.return_value = plan_check([], [])
             table_lines.return_value = ['a']
 
             ret = main()
@@ -151,7 +157,9 @@ class MainTests(TestCase):
             stdout.truncate(0)
             stdout.seek(0)
             check_plan.reset_mock()
-            check_plan.return_value = ['one problem', 'two problem']
+            check_plan.return_value = plan_check(
+                ['one problem', 'two problem'], ['a note']
+            )
 
             ret = main(arguments)
 
@@ -159,7 +167,8 @@ class MainTests(TestCase):
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             t.assertEqual(
                 stdout.getvalue(),
-                '<one problem>\n<two problem>\n<check failed: 2 problems>\n',
+                '<a note>\n<one problem>\n<two problem>\n'
+                '<check failed: 2 problems>\n',
             )
 
         with t.subTest('check passes a plan without problems'):
@@ -167,13 +176,15 @@ class MainTests(TestCase):
             stdout.seek(0)
             check_plan.reset_mock()
             table_lines.reset_mock()
-            check_plan.return_value = []
+            check_plan.return_value = plan_check([], ['a note'])
             table_lines.return_value = ['a', 'b']
 
             ret = main(arguments)
 
             t.assertEqual(ret, 0)
-            t.assertEqual(stdout.getvalue(), '<check passed: 2 rows>\n')
+            t.assertEqual(
+                stdout.getvalue(), '<a note>\n<check passed: 2 rows>\n'
+            )
             table_lines.assert_called_once_with(Path('p.tsv'))
 
         for stop, expected in (
@@ -268,7 +279,7 @@ class MainTests(TestCase):
                 stdout.seek(0)
                 drive_run.reset_mock()
                 check_plan.side_effect = None
-                check_plan.return_value = []
+                check_plan.return_value = plan_check([], [])
                 for name, value in setup.items():
                     if name in ('apply', 'undo', 'delete'):
                         getattr(run, name).return_value = value
@@ -283,19 +294,34 @@ class MainTests(TestCase):
                     Path('l.tsv'), Path('p.tsv'), Path('r'), Path('j.tsv'),
                 ))  # fmt: skip
 
+        with t.subTest('apply prints each note before the run'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            check_plan.return_value = plan_check([], ['a note'])
+            run.apply.return_value = ['move: a -> b']
+
+            ret = main(['apply', *drive])
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                stdout.getvalue(),
+                '<a note>\n<move: a -> b>\n'
+                '<dry run: 1 steps, nothing changed>\n',
+            )
+
         with t.subTest('apply runs the plan check before the preflight'):
             stdout.truncate(0)
             stdout.seek(0)
             drive_run.reset_mock()
             check_plan.reset_mock()
-            check_plan.return_value = ['bad row: x']
+            check_plan.return_value = plan_check(['bad row: x'], ['a note'])
 
             ret = main(['apply', *drive, '--real'])
 
             t.assertEqual(ret, 1)
             t.assertEqual(
                 stdout.getvalue(),
-                '<bad row: x>\n<check failed: 1 problems>\n',
+                '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
             )
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             drive_run.assert_not_called()
@@ -305,14 +331,14 @@ class MainTests(TestCase):
             stdout.seek(0)
             drive_run.reset_mock()
             check_plan.reset_mock()
-            check_plan.return_value = ['bad row: x']
+            check_plan.return_value = plan_check(['bad row: x'], ['a note'])
 
             ret = main(['delete', *drive, '--real'])
 
             t.assertEqual(ret, 1)
             t.assertEqual(
                 stdout.getvalue(),
-                '<bad row: x>\n<check failed: 1 problems>\n',
+                '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
             )
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             drive_run.assert_not_called()

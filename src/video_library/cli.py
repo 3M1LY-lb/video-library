@@ -121,7 +121,7 @@ def _check(arguments: Namespace) -> int:
     """Check the plan table and print each problem, or report a stop
     without a traceback."""
     try:
-        problems = check_plan(arguments.listing, arguments.plan)
+        problems = check_plan(arguments.listing, arguments.plan).problems
     except CHECK_STOPS as stop:
         _print(f'check stopped: {stop}')
         return 1
@@ -148,7 +148,7 @@ def _drive_command(arguments: Namespace) -> int:
     """Run one drive command and print its lines and its summary."""
     command = arguments.command
     if command in ('apply', 'delete'):
-        problems = check_plan(arguments.listing, arguments.plan)
+        problems = check_plan(arguments.listing, arguments.plan).problems
         if problems:
             return _report(problems, 'check', '')
     inputs = [getattr(arguments, name) for name in DRIVE_INPUTS]

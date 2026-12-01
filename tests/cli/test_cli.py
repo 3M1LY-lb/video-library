@@ -1638,6 +1638,7 @@ class PlanCommandTests(TestCase):
             t.assertEqual(ret.returncode, 1)
             t.assertEqual(
                 ret.stdout,
+                'note: no planned INFO.yaml: shows/x\n'
                 'row for an unlisted file: Empty Folder/x.mkv\n'
                 'name breaks the rules: shows/x/X.mkv\n'
                 'not an episode name: shows/x/X.mkv\n'
@@ -1819,6 +1820,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(
             ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
             'Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in '
             'x/010.0.film.one.2001\n'
             'check failed: 1 problems\n',
@@ -1846,6 +1848,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(
             ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
             "Kodi reads 'film four hsbs' from "
             'movies/film.four.2004/film.four.hsbs.3d.mkv\n'
             'check failed: 1 problems\n',
@@ -1886,7 +1889,11 @@ class PlanCommandTests(TestCase):
         )  # fmt: skip
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
-        t.assertEqual(ret.stdout, 'check passed: 9 rows\n')
+        t.assertEqual(
+            ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
+            'check passed: 9 rows\n',
+        )
 
     def test_check_video_below_a_movie_folder(t) -> None:
         t.inputs['listing'].write_text(
@@ -1908,6 +1915,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(
             ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
             'video below a movie folder: '
             'movies/film.2001/clips/film.2001.mkv\n'
             'check failed: 1 problems\n',
@@ -1929,6 +1937,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(
             ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
             'episode numbers of 2 and 3 digits in shows/show.one: '
             'show.one.s01e01.first.mkv, show.one.s01e100.last.mkv\n'
             'check failed: 1 problems\n',
@@ -1949,6 +1958,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stderr)
         t.assertEqual(
             ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
             'not a subtitle name: shows/some.show/other.name.ko.smi\n'
             'check failed: 1 problems\n',
         )
@@ -2031,6 +2041,33 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(planned.returncode, 0, planned.stdout)
                 t.assertEqual(ret.returncode, 0, ret.stdout)
                 t.assertRegex(ret.stdout, r'\Acheck passed: \d+ rows\n\Z')
+
+    def test_check_hand_rows_without_a_planned_info(t) -> None:
+        planned, ret = _cover_check(
+            t.inputs,
+            t.plan_arguments,
+            t.root / 'hand-rows',
+            _COVER_SHOW.format(seasons=1),
+            (_cover_episode(1, 1), _cover_episode(1, 2)),
+            (
+                (
+                    'staging/Hand.Show.S01E01.Ep1.ts',
+                    'shows/hand.show/hand.show.s01e01.ep1.ts',
+                ),
+                (
+                    'staging/Hand.Film.2001.mkv',
+                    'movies/hand.film.2001/hand.film.2001.mkv',
+                ),
+            ),
+        )
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertRegex(
+            ret.stdout,
+            r'\Anote: no planned INFO\.yaml: movies/hand\.film\.2001, '
+            r'shows/hand\.show\ncheck passed: \d+ rows\n\Z',
+        )
 
 
 class ApplyCommandTests(TestCase):
@@ -2122,6 +2159,18 @@ class ApplyCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             f"run stopped: [Errno 13] Permission denied: '{preview}'\n",
+        )
+
+    def test_apply_prints_a_note_before_the_run(t) -> None:
+        (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
+
+        ret = run('apply', *t.common, *t.scope)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertRegex(
+            ret.stdout,
+            r'\Anote: no planned INFO\.yaml: movies/film\.title\.2001\n'
+            r'(?:.+\n)+dry run: 4 steps, nothing changed\n\Z',
         )
 
     def test_apply_run_stop(t) -> None:
