@@ -86,7 +86,7 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
     listing
         The drive listing that the plan covers.
     plan
-        The plan table, `plan.tsv`.
+        The plan table, `plan.tsv`, beside its `preview` folder.
 
     Returns
     -------
@@ -107,7 +107,9 @@ def check_plan(listing: Path, plan: Path) -> list[str]:
             f'plan table is a folder: use {plan / "plan.tsv"}'
         )
     drive = Listing(table_lines(listing))
-    return PlanCheck(drive, table_lines(plan)).problems
+    return PlanCheck(
+        drive, table_lines(plan), plan.parent / 'preview'
+    ).problems
 
 
 def drive_run(

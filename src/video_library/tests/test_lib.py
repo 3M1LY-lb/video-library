@@ -100,8 +100,9 @@ class CheckPlanTests(TestCase):
     def test_check_plan(
         t, plan_check: Mock, listing: Mock, table_lines: Mock
     ) -> None:
-        plan = Mock(spec=Path)
+        plan = MagicMock(spec=Path)
         plan.is_dir.return_value = False
+        plan.parent.__truediv__.return_value = sentinel.preview
         plan_check.return_value.problems = sentinel.problems
         table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
@@ -113,8 +114,9 @@ class CheckPlanTests(TestCase):
         t.assertIs(ret, sentinel.problems)
         listing.assert_called_once_with(sentinel.listing_lines)
         plan_check.assert_called_once_with(
-            listing.return_value, sentinel.plan_lines
+            listing.return_value, sentinel.plan_lines, sentinel.preview
         )
+        plan.parent.__truediv__.assert_called_once_with('preview')
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_plan_folder(t, table_lines: Mock) -> None:

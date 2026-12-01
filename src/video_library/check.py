@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from functools import cached_property
+from pathlib import Path
 
 from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
 from video_library.kodi import clean_title, episodes, stacks
@@ -24,14 +25,19 @@ VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 SERIES_TITLE = re.compile(rf'.+\.(?:{YEAR_WORD})(?![^.])')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
+_MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
 
 
 class PlanCheck:
-    """A plan table, checked against the listing that it plans."""
+    """A plan table, checked against the listing that it plans and the
+    preview folder beside it."""
 
-    def __init__(self, listing: Listing, lines: list[str]) -> None:
+    def __init__(
+        self, listing: Listing, lines: list[str], preview: Path
+    ) -> None:
         self._listing = listing
         self._lines = lines
+        self._preview = preview
 
     @property
     def problems(self) -> list[str]:
@@ -264,6 +270,20 @@ class PlanCheck:
                 if not f'{stem}.'.startswith(folder.rpartition('/')[2] + '.')
         }  # fmt: skip
 
+    @cached_property
+    def _series_keys(self) -> dict[str, str]:
+        """The value of the key `series` in each preview `INFO.yaml` that
+        holds the key, by the folder of the file. A missing preview file
+        holds no key."""
+        raise NotImplementedError
+
+    @property
+    def _movie_info_paths(self) -> list[str]:
+        """The new paths of the create rows of an `INFO.yaml` in a folder
+        of `movies/` that pass the path tests, so that each read stays in
+        the preview folder."""
+        raise NotImplementedError
+
     @property
     def _collection_movies(self) -> dict[str, str]:
         """The movie of each film folder of a collection, by folder: the
@@ -272,6 +292,12 @@ class PlanCheck:
             folder: folder.rpartition('/')[2].removeprefix(f'{tag}.')
             for folder, tag in self._order_tags.items()
         }
+
+    @property
+    def _series_key_problems(self) -> list[str]:
+        """Series keys that do not name the folder of their `INFO.yaml`, or
+        that end in a dot and a year word."""
+        raise NotImplementedError
 
     @property
     def _width_problems(self) -> list[str]:

@@ -471,6 +471,11 @@ class InfoText:
         """The date under `crc32_verified`, or ''."""
         return self._value('crc32_verified')
 
+    @property
+    def series(self) -> str:
+        """The series of a series folder, or ''."""
+        raise NotImplementedError
+
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""
         return self._sections.get(key, [])[1:]

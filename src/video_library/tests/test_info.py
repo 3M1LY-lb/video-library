@@ -756,6 +756,20 @@ class InfoTextTests(TestCase):
 
             t.assertEqual(ret, '')
 
+    def test_series(t) -> None:
+        with t.subTest('reads the series of a series folder'):
+            t.info_text._text = "series: '123'\nfiles:\n"
+            ret = t.info_text.series
+            t.assertEqual(ret, '123')
+
+        with t.subTest('returns an empty series for a file without one'):
+            t.info_text._text = 'files:\n'
+            t.info_text.__dict__.pop('_sections', None)
+
+            ret = t.info_text.series
+
+            t.assertEqual(ret, '')
+
     def test__sections(t) -> None:
         with t.subTest('reads the lines of each top-level key'):
             t.info_text._text = 'show: x\nfiles:\n  a.mkv:\n    group: G\n'

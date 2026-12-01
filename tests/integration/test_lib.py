@@ -1123,6 +1123,36 @@ LISTED_SERIES_INFO = (
     '    source: WEB-DL\n'
     '    group: GRP\n'
 )
+PREFIXED_SERIES_CATALOG = """
+[[rule]]
+match = '^staging/two/'
+movie = 'saga.two'
+series = 'saga'
+
+[[rule]]
+match = '^staging/three/'
+movie = 'saga.three.2003'
+series = 'saga'
+"""
+PREFIXED_SERIES_FILES = [
+    'staging/two/Saga.Two.mkv',
+    'staging/three/Saga.Three.2003.mkv',
+]
+NAMED_SERIES_CATALOG = """
+[[rule]]
+match = '^staging/one/'
+movie = 'saga'
+series = 'saga'
+
+[[rule]]
+match = '^staging/two/'
+movie = 'saga.two'
+series = 'saga'
+"""
+NAMED_SERIES_FILES = [
+    'staging/one/Saga.mkv',
+    'staging/two/Saga.Two.mkv',
+]
 SAME_ACTOR_FILES = [
     'staging/one/Film.One.2001.mkv',
     'staging/one/.actors/Same_Name.jpg',
@@ -4752,6 +4782,52 @@ class WritePlanTests(TestCase):
                 ['film.three.mkv', 'film.one.2001.4k.mkv', 'film.two.mkv'],
             )
             t.assertEqual(info.splitlines()[0], 'series: saga')
+
+        with t.subTest('passes films whose names start with the series'):
+            folder = t.root.parent / 'prefixed-series'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(listing_of(PREFIXED_SERIES_FILES))
+            inputs['catalog'].write_text(PREFIXED_SERIES_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(problems, [])
+
+        with t.subTest('refuses a series key that is not the folder name'):
+            folder = t.root.parent / 'false-series-key'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(listing_of(PREFIXED_SERIES_FILES))
+            inputs['catalog'].write_text(PREFIXED_SERIES_CATALOG)
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = out / 'preview/movies/saga/INFO.yaml'
+            text = info.read_text().replace('series: saga', 'series: other')
+            info.write_text(text)
+
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                problems, ["bad series 'other' in movies/saga/INFO.yaml"]
+            )
+
+        with t.subTest('refuses the series name beside a longer stem'):
+            folder = t.root.parent / 'named-series'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(listing_of(NAMED_SERIES_FILES))
+            inputs['catalog'].write_text(NAMED_SERIES_CATALOG)
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+            t.assertEqual(
+                problems, ['stem saga is a prefix of saga.two in movies/saga']
+            )
 
     def test_kept_entries_of_a_moved_video(t) -> None:
         with t.subTest('carries the entry of a renamed film folder'):
