@@ -1534,6 +1534,31 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 0, ret.stdout)
         t.assertEqual(ret.stdout, 'check passed: 9 rows\n')
 
+    def test_check_video_below_a_movie_folder(t) -> None:
+        t.inputs['listing'].write_text(
+            'd\t0\tstaging\nf\t10\tstaging/a.mkv\nf\t10\tstaging/b.mp4\n'
+        )
+        table = t.root / 'plan.tsv'
+        table.write_text(
+            'move\tstaging/a.mkv\tmovies/film.2001/clips/film.2001.mkv\t\n'
+            'move\tstaging/b.mp4\tmovies/film.2001/extras/film.2001.mp4\t\n'
+            'rmdir\tstaging\t\t\n'
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(table),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'video below a movie folder: '
+            'movies/film.2001/clips/film.2001.mkv\n'
+            'check failed: 1 problems\n',
+        )
+
     def test_check_episode_widths(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(f'f\t10\t{path}\n' for path in WIDTHS_LISTING)

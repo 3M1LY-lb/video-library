@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 from video_library.check import (
     PlanCheck,
     Row,
+    _movie_problems,
     _names_by_folder,
     _order_tag,
     _reading_line,
@@ -1640,6 +1641,45 @@ class SeriesProblemsTests(TestCase):
                 ret = _series_problems('movies/some.series/film.one.mkv')
 
                 t.assertEqual(ret, [problem])
+
+
+class MovieProblemsTests(TestCase):
+    """Unit tests for video_library.check._movie_problems."""
+
+    reading_problems: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}._reading_problems', autospec=True)
+        t.reading_problems = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test_reads_a_film_folder(t) -> None:
+        t.reading_problems.return_value = ['film']
+        for path in (
+            'movies/film.one/film.one.mkv',
+            'movies/film.one/extras/making.of.mp4',
+        ):
+            with t.subTest(path):
+                t.reading_problems.reset_mock()
+
+                ret = _movie_problems(path)
+
+                t.assertEqual(ret, ['film'])
+                t.assertEqual(
+                    t.reading_problems.mock_calls, [call(path, 'film.one')]
+                )
+
+    def test_finds_a_video_below_a_movie_folder(t) -> None:
+        ret = _movie_problems('movies/film.one/clips/film.one.mkv')
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'video below a movie folder: '
+                    'movies/film.one/clips/film.one.mkv'
+                ),
+            ],
+        )
 
 
 class ReadingProblemsTests(TestCase):
