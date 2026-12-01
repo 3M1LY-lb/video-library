@@ -1659,6 +1659,48 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, [f'new path used 2 times: {nfo}'])
 
+    def test_episode_files_of_two_videos_of_one_stem(t) -> None:
+        stem = 'staging/Show.X.S01E01'
+        videos = [f'{stem}.mkv', f'{stem}.mp4']
+        thumb = f'{stem}-thumb.jpg'
+        nfo = f'{stem}.nfo'
+        show = (
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+        t.inputs['catalog'].write_text(show)
+        (t.inputs['texts'] / 'staging').mkdir()
+        (t.inputs['texts'] / nfo).write_text(
+            '<episodedetails><title>One</title></episodedetails>'
+        )
+
+        for name, path, word in (
+            ('stops on a thumb', thumb, 'thumb'),
+            ('stops on a .nfo file', nfo, '.nfo file'),
+        ):
+            with t.subTest(name):
+                t.inputs['listing'].write_text(listing_of([*videos, path]))
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'cannot choose a copy for the {word}: {path}',
+                )
+
+        with t.subTest('follows the video that stays'):
+            t.inputs['catalog'].write_text(
+                f"[[rule]]\nmatch = '^{stem}[.]mp4$'\naction = 'remove'\n\n"
+                + show
+            )
+            t.inputs['listing'].write_text(listing_of([*videos, thumb, nfo]))
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(f'move\t{thumb}\tshows/x/x.s01e01-thumb.jpg\t', rows)
+            t.assertIn(f'move\t{nfo}\tshows/x/x.s01e01.nfo\t', rows)
+
     def test_check_tvshow_nfo_of_two_files(t) -> None:
         texts = t.inputs['texts']
         files = [

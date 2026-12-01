@@ -518,6 +518,13 @@ class Library:
             videos[path] = video
         return videos
 
+    def _episode_videos(self, owner: str, path: str) -> list[str]:
+        """Return the videos of a file that follows an episode: each placed
+        video whose path without extension is `owner`, or, when no listed
+        video has that path, the kept video of the episode of the file at
+        `path`, if the episode has one."""
+        raise NotImplementedError
+
     def _episode_video(self, owner: str, path: str) -> str:
         """Return the video of a file that follows an episode: the placed
         video whose path without extension is `owner`, or, when no listed

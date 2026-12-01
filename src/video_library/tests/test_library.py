@@ -1535,8 +1535,12 @@ class LibraryTests(TestCase):
 
     @patch.object(Library, '_kept_video', autospec=True)
     def test__thumb_videos(t, kept_video: Mock) -> None:
-        t.library._videos_by_stem = {'s/a': 's/a.mkv', 's/b': 's/b.mp4'}
-        t.library._listed_videos = frozenset({'s/a', 's/b', 's/c'})
+        t.library._videos_by_stem = {
+            's/a': ['s/a.mkv'],
+            's/b': ['s/b.mp4'],
+            's/e': ['s/e.mkv', 's/e.mp4'],
+        }
+        t.library._listed_videos = frozenset({'s/a', 's/b', 's/c', 's/e'})
         kept_video.return_value = 'shows/x/x.s01e01.mkv'
         with t.subTest('finds the video of each episode thumb'):
             t.library._placements = {
@@ -1565,6 +1569,20 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'thumb without a video: s/c-thumb.jpg'
             )
 
+        with t.subTest('raises ValueError for two videos of its stem'):
+            t.library.__dict__.pop('_thumb_videos', None)
+            t.library._placements = {
+                's/e-thumb.jpg': placement('thumb', artwork_owner='s/e'),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._thumb_videos
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot choose a copy for the thumb: s/e-thumb.jpg',
+            )
+
         with t.subTest('takes the kept video of a late thumb'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
@@ -1577,33 +1595,56 @@ class LibraryTests(TestCase):
             kept_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
 
     @patch.object(Library, '_kept_video', autospec=True)
-    def test__episode_video(t, kept_video: Mock) -> None:
-        t.library._videos_by_stem = {'s/a': 's/a.mkv'}
-        t.library._listed_videos = frozenset({'s/a', 's/b'})
+    def test__episode_videos(t, kept_video: Mock) -> None:
+        t.library._videos_by_stem = {
+            's/a': ['s/a.mkv'],
+            's/e': ['s/e.mkv', 's/e.mp4'],
+        }
+        t.library._listed_videos = frozenset({'s/a', 's/b', 's/e'})
         kept_video.return_value = 'shows/x/x.s01e01.mkv'
         for owner, expected in (
-            ('s/a', 's/a.mkv'),
-            ('s/b', ''),
-            ('late/c', 'shows/x/x.s01e01.mkv'),
+            ('s/a', ['s/a.mkv']),
+            ('s/b', []),
+            ('s/e', ['s/e.mkv', 's/e.mp4']),
+            ('late/c', ['shows/x/x.s01e01.mkv']),
         ):
             with t.subTest(owner=owner):
-                ret = t.library._episode_video(owner, f'{owner}.nfo')
+                ret = t.library._episode_videos(owner, f'{owner}.nfo')
 
                 t.assertEqual(ret, expected)
 
-        kept_video.assert_called_once_with(t.library, 'late/c.nfo')
+        with t.subTest('a late file of an episode without a kept video'):
+            kept_video.return_value = ''
+
+            ret = t.library._episode_videos('late/d', 'late/d.nfo')
+
+            t.assertEqual(ret, [])
+
+        t.assertEqual(
+            kept_video.mock_calls,
+            [call(t.library, 'late/c.nfo'), call(t.library, 'late/d.nfo')],
+        )
 
     def test__videos_by_stem(t) -> None:
         t.library._placements = {
             's/a.mkv': placement('episode'),
+            's/a.mp4': placement('episode', extension='mp4'),
             's/b.x.mp4': placement('movie', extension='mp4'),
             's/a-thumb.jpg': placement('thumb', extension='jpg'),
             's/c.mkv': placement('remove'),
+            's/c.mp4': placement('episode', extension='mp4'),
         }
 
         ret = t.library._videos_by_stem
 
-        t.assertEqual(ret, {'s/a': 's/a.mkv', 's/b.x': 's/b.x.mp4'})
+        t.assertEqual(
+            ret,
+            {
+                's/a': ['s/a.mkv', 's/a.mp4'],
+                's/b.x': ['s/b.x.mp4'],
+                's/c': ['s/c.mp4'],
+            },
+        )
 
     def test__followed_videos(t) -> None:
         t.library._subtitle_videos = {'s/a.en.srt': 's/a.mkv'}
@@ -1663,9 +1704,9 @@ class LibraryTests(TestCase):
         t.assertEqual(ret, {'f/f.nfo': 'f/f.mkv'})
         t.assertEqual(nfo_video.mock_calls, [call(t.library, 'f/f.nfo')])
 
-    @patch.object(Library, '_episode_video', autospec=True)
+    @patch.object(Library, '_episode_videos', autospec=True)
     @patch.object(Library, '_video_of', autospec=True)
-    def test__nfo_video(t, video_of: Mock, episode_video: Mock) -> None:
+    def test__nfo_video(t, video_of: Mock, episode_videos: Mock) -> None:
         film = rule(movie='f', collection='x', order='010.0')
         t.library._rules = defaultdict(
             lambda: film, {'e/e.nfo': rule(show='x')}
@@ -1746,21 +1787,32 @@ class LibraryTests(TestCase):
                 t.assertIs(caught.exception, error)
 
         with t.subTest('takes the video of the stem of an episode .nfo'):
-            episode_video.return_value = 'e/e.mkv'
+            episode_videos.return_value = ['e/e.mkv']
 
             ret = t.library._nfo_video('e/e.nfo')
 
             t.assertEqual(ret, 'e/e.mkv')
-            episode_video.assert_called_once_with(t.library, 'e/e', 'e/e.nfo')
+            episode_videos.assert_called_once_with(t.library, 'e/e', 'e/e.nfo')
 
         with t.subTest('raises ValueError for an episode .nfo without video'):
-            episode_video.return_value = ''
+            episode_videos.return_value = []
 
             with t.assertRaises(ValueError) as caught:
                 t.library._nfo_video('e/e.nfo')
 
             t.assertEqual(
                 str(caught.exception), '.nfo file without a video: e/e.nfo'
+            )
+
+        with t.subTest('raises ValueError for two videos of an episode .nfo'):
+            episode_videos.return_value = ['e/e.mkv', 'e/e.mp4']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._nfo_video('e/e.nfo')
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot choose a copy for the .nfo file: e/e.nfo',
             )
 
     def test__ruled_out_stems(t) -> None:
