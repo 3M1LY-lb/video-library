@@ -1685,6 +1685,7 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
     ------
     ValueError
         The new name has no stem.
+        A new folder has no name.
     """
     remainder = path[rule.match.search(path).end() :]
     *folders, name = remainder.split('/')
@@ -1694,7 +1695,13 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
             f'new name without a stem in the rule {rule.match.pattern!r}: '
             f'{path}'
         )
-    return '/'.join([rule.other, *map(slug, folders), f'{stem}.{extension}'])
+    new_folders = [slug(folder) for folder in folders]
+    if not all(new_folders):
+        raise ValueError(
+            f'new folder without a name in the rule {rule.match.pattern!r}: '
+            f'{path}'
+        )
+    return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
 
 
 def _holds_label(path: str, label: str) -> bool:

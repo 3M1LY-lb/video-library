@@ -304,6 +304,11 @@ changes no mode and no owner.
   `match = '^staging/kit/Talk\.avi$'` with `other = 'other/kit'` stops
   with `new name without a stem in the rule '^staging/kit/Talk\\.avi$':
   staging/kit/Talk.avi`. End such a match at a `/`.
+  `plan` also stops at a folder after the match whose name keeps no ASCII
+  letter or digit: the rule `match = '^staging/'` with `other = 'other/kit'`
+  stops at `staging/___/Talk.avi` with `new folder without a name in the rule
+  '^staging/': staging/___/Talk.avi`. A match that ends before a `/`
+  stops in the same way.
 - `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds an
   advert word of `ADVERT` in `video_library/placement.py`, such as
   `rekako`, to `_removed/`, before the artwork test and after a rule with
