@@ -4005,9 +4005,12 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'F/Show.S01E02.mkv')
 
         with t.subTest('takes a kept video for a folder without a video'):
-            t.library._placements = {}
+            t.library._placements = {'movies/m/m.mkv': placement('keep')}
             t.library._rules = {'S/Subs/2_English.srt': rule(movie='m')}
-            t.library._kept_videos = {'movies/m': ['movies/m/m.mkv']}
+            t.library._video_folders = frozenset(('S',))
+            t.library._videos_by_folder = {
+                'movies/m': {'movies/m/m.mkv': 'movies/m/m.mkv'}
+            }
 
             ret = t.library._video_of('S/Subs/2_English.srt')
 
@@ -4034,61 +4037,114 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'subtitle without a video: S/Other.srt'
             )
 
+        with t.subTest('counts a placed video without a listed video'):
+            t.library._placements = {'S/p.mkv': placement('movie')}
+            t.library._rules = {'L/a.srt': rule(movie='p')}
+            t.library._video_folders = frozenset(('S',))
+            t.library._videos_by_folder = {
+                'movies/p': {'S/p.mkv': 'movies/p/p.mkv'}
+            }
+
+            ret = t.library._video_of('L/a.srt')
+
+            t.assertEqual(ret, 'S/p.mkv')
+
+        with t.subTest('counts only a kept video beside a listed video'):
+            t.library._placements = {'S/p.mkv': placement('movie')}
+            t.library._rules = {'L/a.srt': rule(movie='p')}
+            t.library._video_folders = frozenset(('L',))
+            t.library._videos_by_folder = {
+                'movies/p': {'S/p.mkv': 'movies/p/p.mkv'}
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('L/a.srt')
+
+            t.assertEqual(
+                str(caught.exception), 'subtitle without a video: L/a.srt'
+            )
+
     def test__kept_video(t) -> None:
+        with t.subTest('default parameters'):
+            t.library._rules = {'a.srt': rule(movie='one')}
+            t.library._placements = {'staging/one.mkv': placement('movie')}
+            t.library._videos_by_folder = {
+                'movies/one': {'staging/one.mkv': 'movies/one/one.mkv'}
+            }
+
+            ret = t.library._kept_video('a.srt')
+
+            t.assertEqual(ret, '')
+
         with t.subTest('takes the only kept video of the movie folder'):
             t.library._rules = {'a.srt': rule(movie='one')}
-            t.library._kept_videos = {'movies/one': ['movies/one/one.mkv']}
+            t.library._placements = {'movies/one/one.mkv': placement('keep')}
+            t.library._videos_by_folder = {
+                'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}
+            }
 
             ret = t.library._kept_video('a.srt')
 
             t.assertEqual(ret, 'movies/one/one.mkv')
 
-        with t.subTest('finds none of two kept videos of the movie folder'):
+        with t.subTest('finds none of two videos of the movie folder'):
             t.library._rules = {'a.srt': rule(movie='one')}
-            t.library._kept_videos = {
-                'movies/one': ['movies/one/one.mkv', 'movies/one/one.cut.mkv']
+            t.library._videos_by_folder = {
+                'movies/one': {
+                    'movies/one/one.mkv': 'movies/one/one.mkv',
+                    'staging/one.mkv': 'movies/one/one.cut.mkv',
+                }
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._kept_video('a.srt', placed=True)
 
             t.assertEqual(ret, '')
 
-        with t.subTest('takes the kept film of its rule in a series folder'):
+        with t.subTest('takes the film of its rule by its new path'):
             t.library._rules = {'a.srt': rule(movie='one', series='s')}
-            t.library._kept_videos = {
-                'movies/s': ['movies/s/one.mkv', 'movies/s/two.mkv']
+            t.library._videos_by_folder = {
+                'movies/s': {
+                    'staging/one.2001.mkv': 'movies/s/one.mkv',
+                    'movies/s/two.mkv': 'movies/s/two.mkv',
+                }
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._kept_video('a.srt', placed=True)
 
-            t.assertEqual(ret, 'movies/s/one.mkv')
+            t.assertEqual(ret, 'staging/one.2001.mkv')
 
-        with t.subTest('takes the kept copy that the rule labels'):
+        with t.subTest('takes the copy that the rule labels by its new path'):
             t.library._rules = {'a.srt': rule(movie='one', label='ja')}
-            t.library._kept_videos = {
-                'movies/one': [
-                    'movies/one/one.en.mp4',
-                    'movies/one/one.ja.mkv',
-                ]
+            t.library._videos_by_folder = {
+                'movies/one': {
+                    'movies/one/one.en.mp4': 'movies/one/one.en.mp4',
+                    'staging/One.JA.mkv': 'movies/one/one.ja.mkv',
+                }
             }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._kept_video('a.srt', placed=True)
 
-            t.assertEqual(ret, 'movies/one/one.ja.mkv')
+            t.assertEqual(ret, 'staging/One.JA.mkv')
 
-        with t.subTest('finds none for a label that no kept video carries'):
+        with t.subTest('finds none for a label that no video carries'):
             t.library._rules = {'a.srt': rule(movie='one', label='ja')}
-            t.library._kept_videos = {'movies/one': ['movies/one/one.en.mp4']}
+            t.library._videos_by_folder = {
+                'movies/one': {
+                    'movies/one/one.en.mp4': 'movies/one/one.en.mp4',
+                }
+            }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._kept_video('a.srt', placed=True)
 
             t.assertEqual(ret, '')
 
-        with t.subTest('finds none for a movie folder without a kept video'):
+        with t.subTest('finds none for a movie folder without a video'):
             t.library._rules = {'a.srt': rule(movie='two')}
-            t.library._kept_videos = {'movies/one': ['movies/one/one.mkv']}
+            t.library._videos_by_folder = {
+                'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}
+            }
 
-            ret = t.library._kept_video('a.srt')
+            ret = t.library._kept_video('a.srt', placed=True)
 
             t.assertEqual(ret, '')
 
@@ -4102,12 +4158,13 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes the movie folder of a movie rule with a show'):
             t.library._rules = {'a.srt': rule(movie='one', show='x')}
-            t.library._kept_videos = {
-                'movies/one': ['movies/one/one.mkv'],
-                'shows/x': ['1x1.mkv'],
+            t.library._kept_videos = {'shows/x': ['1x1.mkv']}
+            t.library._videos_by_folder = {
+                'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}
             }
             t.library._placements = {
                 'a.srt': subtitle('en', season=1, episode=1),
+                'movies/one/one.mkv': placement('keep'),
                 '1x1.mkv': placement('keep', season=1, episode=1),
             }
 
@@ -4186,6 +4243,40 @@ class LibraryTests(TestCase):
         t.library._placements = {'a.srt': subtitle('en', season=2, episode=1)}
         ret = t.library._episode_code('a.srt')
         t.assertEqual(ret, (2, 1))
+
+    def test__videos_by_folder(t) -> None:
+        t.library._placements = {
+            'New/n.mkv': placement('movie'),
+            'movies/m/m.mkv': placement('keep'),
+            'movies/m/INFO.yaml': placement('keep', extension='yaml'),
+            'New/s.mp4': placement('episode', extension='mp4'),
+        }
+        t.library._video_targets = {
+            'New/n.mkv': 'movies/m/m.cut.mkv',
+            'movies/m/m.mkv': 'movies/m/m.mkv',
+            'movies/m/INFO.yaml': 'movies/m/INFO.yaml',
+            'New/s.mp4': 'shows/x/s01/x.s01e01.mp4',
+        }
+
+        ret = t.library._videos_by_folder
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m': {
+                    'New/n.mkv': 'movies/m/m.cut.mkv',
+                    'movies/m/m.mkv': 'movies/m/m.mkv',
+                },
+                'shows/x': {'New/s.mp4': 'shows/x/s01/x.s01e01.mp4'},
+            },
+        )
+
+    def test__video_folders(t) -> None:
+        t.library._listed_videos = frozenset(('a/b/c', 'a/d', 'e'))
+
+        ret = t.library._video_folders
+
+        t.assertEqual(ret, frozenset(('a/b', 'a', '')))
 
     def test__kept_videos(t) -> None:
         t.library._placements = {

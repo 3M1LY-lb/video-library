@@ -1334,6 +1334,51 @@ regular_seasons = 1
 INFO_ENTRY = re.compile(r'^  ([^ :]+):$', re.MULTILINE)
 
 
+SAGA_TWO = 'movies/saga.two.2002'
+SAGA_TWO_INFO = 'files:\n  saga.two.2002.mkv:\n'
+SAGA_LATE_NFO = 'staging/late/saga.two.nfo'
+SAGA_MOVE_RULES = """
+[[rule]]
+match = '^movies/saga\\.two\\.2002/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['saga.two.2002.mkv']
+
+[[rule]]
+match = '^movies/saga\\.two\\.2002/'
+movie = 'saga.two'
+series = 'saga'
+
+[[rule]]
+match = '^staging/'
+movie = 'saga.two'
+series = 'saga'
+"""
+SAGA_KEPT_RULES = """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'saga.two'
+series = 'saga'
+"""
+SAGA_COPIES_RULES = """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/new/'
+movie = 'saga.two'
+label = 'cut'
+
+[[rule]]
+match = '^staging/'
+movie = 'saga.two'
+"""
+
+
 def replacement_inputs(base: Path) -> dict[str, Path]:
     """Write the plan inputs of a drive that replaces one library file
     with a new copy, and return their paths."""
@@ -2147,6 +2192,89 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, [f'new path used 2 times: {nfo}'])
 
+    def test_late_film_files(t) -> None:
+        film = f'{SAGA_TWO}/saga.two.2002.mkv'
+        library = [film, f'{SAGA_TWO}/INFO.yaml']
+        subtitle = 'staging/late/saga.two.en.srt'
+        staged = 'staging/new/saga.two.mkv'
+        texts = t.inputs['texts']
+        (texts / SAGA_TWO).mkdir(parents=True)
+        (texts / SAGA_TWO / 'INFO.yaml').write_text(SAGA_TWO_INFO)
+        (texts / 'staging/late').mkdir(parents=True)
+        (texts / SAGA_LATE_NFO).write_text(KODI_NFO_TEXT)
+        cases = [
+            (
+                'a .nfo file joins a film that moves into a series folder',
+                SAGA_MOVE_RULES,
+                [*library, SAGA_LATE_NFO],
+                [
+                    f'move\t{film}\tmovies/saga/saga.two.mkv\t',
+                    f'move\t{SAGA_LATE_NFO}\tmovies/saga/saga.two.nfo\t',
+                ],
+            ),
+            (
+                'a subtitle joins a film that moves into a series folder',
+                SAGA_MOVE_RULES,
+                [*library, subtitle],
+                [
+                    f'move\t{film}\tmovies/saga/saga.two.mkv\t',
+                    f'move\t{subtitle}\tmovies/saga/saga.two.en.srt\t',
+                ],
+            ),
+            (
+                'a .nfo file joins a film whose folder takes a new name',
+                SAGA_MOVE_RULES.replace("series = 'saga'\n", ''),
+                [*library, SAGA_LATE_NFO],
+                [
+                    f'move\t{film}\tmovies/saga.two/saga.two.mkv\t',
+                    f'move\t{SAGA_LATE_NFO}\tmovies/saga.two/saga.two.nfo\t',
+                ],
+            ),
+            (
+                'a .nfo file joins a film from another staging folder',
+                SAGA_KEPT_RULES,
+                [staged, SAGA_LATE_NFO],
+                [
+                    f'move\t{staged}\tmovies/saga/saga.two.mkv\t',
+                    f'move\t{SAGA_LATE_NFO}\tmovies/saga/saga.two.nfo\t',
+                ],
+            ),
+        ]
+
+        for name, rules, files, expected in cases:
+            with t.subTest(name):
+                t.inputs['catalog'].write_text(rules)
+                t.inputs['listing'].write_text(listing_of(files))
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+                problems = check_plan(
+                    t.inputs['listing'], t.out / 'plan.tsv'
+                ).problems
+                moves = [
+                    row
+                    for row in rows
+                        if row.startswith('move\t')
+                ]  # fmt: skip
+
+                t.assertCountEqual(moves, expected)
+                t.assertEqual(problems, [])
+
+        with t.subTest('stops when a placed and a kept video fit'):
+            kept = 'movies/saga.two/saga.two.mkv'
+            t.inputs['catalog'].write_text(SAGA_COPIES_RULES)
+            t.inputs['listing'].write_text(
+                listing_of([kept, staged, SAGA_LATE_NFO])
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'.nfo file without a video: {SAGA_LATE_NFO}',
+            )
+
     def test_episode_files_of_two_videos_of_one_stem(t) -> None:
         stem = 'staging/Show.X.S01E01'
         videos = [f'{stem}.mkv', f'{stem}.mp4']
@@ -2507,7 +2635,7 @@ class WritePlanTests(TestCase):
                 f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt',
             )
 
-        with t.subTest('a subtitle folder of a rule pairs no .nfo file'):
+        with t.subTest('a late .nfo file in a subtitle folder joins its film'):
             t.inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in ('', 'Film', FILM_PACK))
                 + 'f\t1\tFilm/Film.1080p.mkv\n'
@@ -2519,12 +2647,13 @@ class WritePlanTests(TestCase):
                 '<movie><title>Film</title></movie>\n'
             )
 
-            with t.assertRaises(ValueError) as caught:
-                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
 
-            t.assertEqual(
-                str(caught.exception),
-                f'.nfo file without a video: {FILM_PACK}/Film.1080p.nfo',
+            t.assertIn(
+                f'move\t{FILM_PACK}/Film.1080p.nfo\t'
+                'movies/film.2001/film.2001.nfo\t',
+                rows,
             )
 
     def test_subtitle_for_a_kept_video(t) -> None:

@@ -1686,7 +1686,7 @@ class Library:
             raise ValueError(f'.nfo file without a video: {path}')
         raise ValueError(f'subtitle without a video: {path}')
 
-    def _kept_video(self, path: str) -> str:
+    def _kept_video(self, path: str, placed: bool = False) -> str:
         """Return the only kept video that fits the rule of a file, or ''."""
         rule = self._rules[path]
         candidates: list[str] = []
@@ -1709,6 +1709,17 @@ class Library:
                     and not video.startswith(f'shows/{rule.show}/extras/')
             ]  # fmt: skip
         return candidates[0] if len(candidates) == 1 else ''
+
+    @cached_property
+    def _videos_by_folder(self) -> dict[str, dict[str, str]]:
+        """The old and the new path of each placed or kept video, by the
+        show or movie folder of the new path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _video_folders(self) -> frozenset[str]:
+        """The old folder of each listed video."""
+        raise NotImplementedError
 
     @cached_property
     def _kept_videos(self) -> dict[str, list[str]]:
