@@ -1986,14 +1986,16 @@ def stands_beside_plain(label: str) -> bool:
     Returns
     -------
     bool
-        True when `LABEL_3D` matches `label`, such as `.sbs.3d`, or when
-        `label` is a dot and a label, its first word has 2 characters or
-        more, such as `.extended`, and `TOOL_TAGS` does not read that
-        word as a tag.
+        True when `LABEL_3D` or `LABEL_3D_PART` matches `label`, such as
+        `.sbs.3d` or `.ja.3d.hsbs`, or when `label` is a dot and a label,
+        its first word has 2 characters or more, such as `.extended`, and
+        `TOOL_TAGS` does not read that word as a tag.
     """
     words = _LABEL_WORDS.fullmatch(label)
-    return LABEL_3D.fullmatch(label) is not None or (
-        words is not None and TOOL_TAGS.fullmatch(words[1]) is None
+    return (
+        LABEL_3D.fullmatch(label) is not None
+        or LABEL_3D_PART.fullmatch(label) is not None
+        or (words is not None and TOOL_TAGS.fullmatch(words[1]) is None)
     )
 
 

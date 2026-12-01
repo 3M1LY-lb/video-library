@@ -1042,7 +1042,8 @@ The labels have these limits:
   `1999`, which Kodi reads as the year of the film, `cd1` beside `cd2`,
   which Kodi stacks, or, beside a plain copy, a label whose first word
   is a subtitle tag or has one character, such as `ja` or `b`, unless it is
-  a 3D label, such as `sbs.3d` (see "A plain copy beside a labelled copy").
+  a 3D label, such as `ja.3d.hsbs` (see "A plain copy beside a labelled
+  copy").
 
 ## A film in a collection
 
@@ -1301,7 +1302,9 @@ Two copies of one film or of one episode can both stay in the library,
 such as a 2D copy and a 3D copy, or two editions. In one folder, one
 copy of a film or of an episode may stand without a label when the
 label of each other copy passes one test. A 3D label passes: a label
-whose last word is `3d`, such as `sbs.3d`. Another label passes when
+that ends in `3d` and one layout word, such as `3d.hsbs` or
+`ja.3d.hsbs`, or a label in the old order whose last word is `3d`,
+such as `sbs.3d`. Another label passes when
 its first word has 2 characters or more and is not a tag of a subtitle
 name, such as `extended`. A tag is a number from 2 to 99, or a word of
 2 or 3 letters that does not name a subtitle role, such as `ja`, `dc`
@@ -1310,8 +1313,8 @@ or `1`, fails the test too, because it starts a tag, such as `ar` or
 `10`.
 
 So `film.2001.mkv` beside `film.2001.extended.mkv` passes `plan` and
-`check`, and so does `film.2001.mkv` beside `film.2001.hsbs.3d.mkv`
-(`hsbs.3d` for a side-by-side file, and `htab.3d` for an over-under
+`check`, and so does `film.2001.mkv` beside `film.2001.3d.hsbs.mkv`
+(`3d.hsbs` for a side-by-side file, and `3d.htab` for an over-under
 file). `film.2001.mkv` beside `film.2001.ja.mkv` stays refused, because
 `film.2001.ja.srt` names the Japanese subtitle of the plain copy and
 also a subtitle without a tag of the `ja` copy. Each other pair stays
@@ -1319,21 +1322,25 @@ refused: two copies without a label, and a copy without a label
 beside a copy whose label fails the test. `check` reads stems, not
 labels, so it also passes a stem with a label, such as `film.2001.ja`,
 beside that stem with a label that passes the test, such as
-`film.2001.ja.hsbs.3d`.
+`film.2001.ja.3d.hsbs`.
 
 For an episode, `plan` passes `x.s01e01.pilot.mkv` beside
 `x.s01e01.extended.pilot.mkv` under a ruling that keeps both copies
 (see "Two copies of an episode"). In `shows/`, `check` passes a stem
-beside a longer stem only when the last word of the label is `3d`. So
-an episode without a title in its name takes an edition copy only with
-a 3D label: `check` passes `x.s01e01.mkv` beside `x.s01e01.htab.3d.mkv`,
-and it refuses `x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `plan`
-writes that pair without a stop, and `check` then refuses the plan.
+beside a longer stem only when the label is a 3D label. So `plan` and
+`check` pass `x.s01e01.pilot.mkv` beside `x.s01e01.pilot.3d.hsbs.mkv`.
+For an episode with a title, the name of the plain copy starts the
+name of the 3D copy, so Kodi offers the subtitles of the 3D copy on the
+plain copy too. An episode without a title in its name takes an
+edition copy only with a 3D label in the old order: `check` passes
+`x.s01e01.mkv` beside `x.s01e01.htab.3d.mkv`, and it refuses
+`x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `plan` writes that pair
+without a stop, and `check` then refuses the plan.
 
 `plan` gives each subtitle the new stem of its own video: the video with
 the longest stem that the subtitle name starts with. Kodi pairs a
 subtitle of the labelled copy, such as `film.2001.extended.en.srt` or
-`film.2001.hsbs.3d.en.srt`, also with the plain copy, because its name
+`film.2001.3d.hsbs.en.srt`, also with the plain copy, because its name
 starts with the plain stem.
 
 Outside `shows/`, `check` passes the pair only when Kodi reads one film
