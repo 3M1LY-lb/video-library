@@ -804,6 +804,62 @@ class PlanCommandTests(TestCase):
             ret.stdout, f'plan stopped: .nfo file without a video: {nfo}\n'
         )
 
+    def test_plan_tvshow_nfo_and_film_nfo(t) -> None:
+        film = 'staging/film/Film.One.2001.1080p'
+        show = 'staging/show/Season 1/TVShow.NFO'
+        kodi_show = '<tvshow><title>Some Show</title></tvshow>'
+        texts = {
+            show: kodi_show,
+            'staging/show/notes.nfo': kodi_show,
+            f'{film}.nfo': '<movie><title>Film One</title></movie>',
+            'staging/film/release.nfo': 'Notes of the release group.',
+        }
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'f\t10\t{path}\n'
+                for path in (
+                    'staging/show/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv',
+                    f'{film}.mkv',
+                    *texts,
+                )
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/show/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n\n'
+            "[[rule]]\nmatch = '^staging/film/'\nmovie = 'film.one.2001'\n"
+        )
+        for path, text in texts.items():
+            nfo = t.inputs['texts'] / path
+            nfo.parent.mkdir(parents=True, exist_ok=True)
+            nfo.write_text(text)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        nfos = [
+            row
+            for row in rows
+                if '.nfo\t' in row.lower()
+        ]  # fmt: skip
+        t.assertCountEqual(
+            nfos,
+            [
+                f'move\t{show}\tshows/some.show/tvshow.nfo\t',
+                (
+                    'remove\tstaging/show/notes.nfo\t'
+                    '_removed/staging/show/notes.nfo\t'
+                ),
+                f'move\t{film}.nfo\tmovies/film.one.2001/film.one.2001.nfo\t',
+                (
+                    'remove\tstaging/film/release.nfo\t'
+                    '_removed/staging/film/release.nfo\t'
+                ),
+            ],
+        )
+
     def test_plan_show_artwork(t) -> None:
         season = 'staging/Season 1/Season01-Poster.JPG'
         specials = 'staging/season-specials-banner.png'

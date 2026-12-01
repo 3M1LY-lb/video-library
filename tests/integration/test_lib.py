@@ -1659,6 +1659,35 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, [f'new path used 2 times: {nfo}'])
 
+    def test_check_tvshow_nfo_of_two_files(t) -> None:
+        texts = t.inputs['texts']
+        files = [
+            'shows/x/INFO.yaml',
+            'shows/x/x.s01e01.mkv',
+            'late/tvshow.nfo',
+        ]
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^late/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+        (texts / 'late/Season 1').mkdir(parents=True)
+        for path in ('late/tvshow.nfo', 'late/Season 1/TVSHOW.nfo'):
+            (texts / path).write_text('<tvshow><title>X</title></tvshow>')
+
+        for label, other in (
+            ('two-files', 'late/Season 1/TVSHOW.nfo'),
+            ('a-file-and-a-kept-file', 'shows/x/tvshow.nfo'),
+        ):
+            with t.subTest(label):
+                t.inputs['listing'].write_text(listing_of([*files, other]))
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv')
+
+                t.assertEqual(
+                    problems, ['new path used 2 times: shows/x/tvshow.nfo']
+                )
+
     def test_artwork_with_an_advert_word(t) -> None:
         video = 'x/film.one.2001.1080p.bluray-rekako'
         files = [

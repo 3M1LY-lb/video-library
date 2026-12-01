@@ -86,6 +86,19 @@ class PlacementTests(TestCase):
 
             t.assertEqual(ret, 'nfo')
 
+        for path, fields, expected in (
+            ('Show/Season 1/TVShow.NFO', {'show': 'x'}, 'tvshow'),
+            ('Film/tvshow.nfo', {'movie': 'f'}, 'nfo'),
+        ):
+            with t.subTest('returns the kind of a Kodi .nfo file', path=path):
+                t.placement._path = path
+                t.placement._rule = rule(**fields)
+                t.placement._movie_nfo = True
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, expected)
+
         with t.subTest('returns the action of a rule of a movie .nfo file'):
             t.placement._path = 'Film/film.one.nfo'
             t.placement._rule = rule(action='remove')
@@ -605,6 +618,20 @@ class PlacementTests(TestCase):
                 ret = t.placement._episode_thumb
 
                 t.assertIs(ret, expected)
+
+    def test__show_nfo(t) -> None:
+        for path, fields, expected in (
+            ('Show/Season 1/TVShow.NFO', {'show': 'x'}, True),
+            ('Show/show.nfo', {'show': 'x'}, False),
+            ('Film/tvshow.nfo', {'movie': 'f'}, False),
+        ):
+            with t.subTest(path=path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields)
+
+                ret = t.placement._show_nfo
+
+                t.assertEqual(ret, expected)
 
     def test__late_thumb(t) -> None:
         t.placement._listed_videos = frozenset({'x/show.s01e01-rekako'})

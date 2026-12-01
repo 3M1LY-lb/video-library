@@ -12,6 +12,7 @@ VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx'))
 IMAGES = frozenset(('jpg', 'png'))
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
+SHOW_NFO = 'tvshow.nfo'
 ADVERT_KINDS = frozenset(('txt', *IMAGES))
 ADVERT = re.compile(
     r'^www\.|rekako|fuzuri|laradu linezo|kevene|dinile|darani|'
@@ -324,6 +325,12 @@ class Placement:
         """The folder names of the path, nearest first."""
         folders = self._path.split('/')[:-1]
         return [ReleaseName(folder) for folder in reversed(folders)]
+
+    @property
+    def _show_nfo(self) -> bool:
+        """Whether the file is `tvshow.nfo`, in any case, under a rule with
+        `show`."""
+        raise NotImplementedError
 
     @property
     def _removed(self) -> bool:

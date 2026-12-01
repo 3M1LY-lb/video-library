@@ -363,7 +363,7 @@ class Library:
                 and not in_removed(listed.path)
                 and (rule := self._catalog.rule(listed.path))
                 and not (rule.action or rule.readme)
-                and (root := _kodi_root(rule))
+                and (root := _kodi_root(rule, listed.path))
                 and (values := self._nfo_text(listed.path).values).root == root
         }  # fmt: skip
 
@@ -1603,7 +1603,7 @@ def _movie_folder(rule: Rule) -> str:
     return f'movies/{rule.movie}'
 
 
-def _kodi_root(rule: Rule) -> str:
+def _kodi_root(rule: Rule, path: str) -> str:
     """Return the root element of a Kodi `.nfo` file under `rule`: `movie`
     under a rule with `collection`, `episodedetails` under a rule with
     `show`, or '' under another rule."""

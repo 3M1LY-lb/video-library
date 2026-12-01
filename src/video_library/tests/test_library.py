@@ -471,13 +471,22 @@ class LibraryTests(TestCase):
             ),
             's/e.nfo': rule(show='x'),
             's/m.nfo': rule(show='x'),
+            's/tvshow.nfo': rule(show='x'),
             'm/m.nfo': rule(movie='m'),
             'n/n.nfo': None,
             '_removed/f/f.nfo': film_rule,
         }
         t.listing.files = [Mock(spec=['path'], path=name) for name in rules]
         t.catalog.rule.side_effect = rules.get
-        roots = ('movie', 'movie', 'tvshow', 'episodedetails', 'movie')
+        roots = (
+            'movie',
+            'movie',
+            'tvshow',
+            'episodedetails',
+            'movie',
+            'tvshow',
+            'movie',
+        )
         texts = [
             Mock(spec=['values'], values=Mock(spec=['root'], root=root))
             for root in roots
@@ -492,6 +501,8 @@ class LibraryTests(TestCase):
                 'f/f.nfo': texts[0].values,
                 'f/F.NFO': texts[1].values,
                 's/e.nfo': texts[3].values,
+                's/tvshow.nfo': texts[5].values,
+                'm/m.nfo': texts[6].values,
             },
         )
         t.assertEqual(
@@ -502,6 +513,8 @@ class LibraryTests(TestCase):
                 call(t.library, 'f/r.nfo'),
                 call(t.library, 's/e.nfo'),
                 call(t.library, 's/m.nfo'),
+                call(t.library, 's/tvshow.nfo'),
+                call(t.library, 'm/m.nfo'),
             ],
         )
 
@@ -935,6 +948,8 @@ class LibraryTests(TestCase):
                 ('s/S1/.actors/A_B.jpg',
                  placement('artwork', show_artwork_path=''),
                  rule(show='x'), 'shows/x/.actors/A_B.jpg'),
+                ('s/S1/TVShow.NFO', placement('tvshow'),
+                 rule(show='x'), 'shows/x/tvshow.nfo'),
             )  # fmt: skip
             t.library._placements = {case[0]: case[1] for case in cases}
             t.library._rules = {case[0]: case[2] for case in cases}
@@ -3797,12 +3812,16 @@ class KodiRootTests(TestCase):
     """Unit tests for video_library.library._kodi_root."""
 
     def test__kodi_root(t) -> None:
-        for fields, expected in (
-            ({'movie': 'f', 'collection': 'x', 'order': '010.0'}, 'movie'),
-            ({'show': 'x'}, 'episodedetails'),
-            ({'other': 'o'}, ''),
+        film = {'movie': 'f', 'collection': 'x', 'order': '010.0'}
+        for fields, path, expected in (
+            (film, 'f/f.nfo', 'movie'),
+            ({'movie': 'm'}, 'm/m.nfo', 'movie'),
+            ({'movie': 'm'}, 'm/tvshow.nfo', 'movie'),
+            ({'show': 'x'}, 's/e.nfo', 'episodedetails'),
+            ({'show': 'x'}, 's/Season 1/TVShow.NFO', 'tvshow'),
+            ({'other': 'o'}, 'o/o.nfo', ''),
         ):
-            with t.subTest(fields=fields):
-                ret = library._kodi_root(rule(**fields))
+            with t.subTest(fields=fields, path=path):
+                ret = library._kodi_root(rule(**fields), path)
 
                 t.assertEqual(ret, expected)
