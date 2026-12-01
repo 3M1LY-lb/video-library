@@ -27,11 +27,13 @@ class FilmNfo:
 
     def __init__(
         self,
+        old_path: str,
         path: str,
         values: 'NfoValues',
         rule: Rule,
         table: CollectionTable,
     ) -> None:
+        self._old_path = old_path
         self._path = path
         self._values = values
         self._rule = rule
@@ -102,6 +104,13 @@ class FilmNfo:
         return (
             self._table.sort_prefix + self._rule.order.replace('.', '')
         ).strip()
+
+    @cached_property
+    def _unchecked_values(self) -> str:
+        """The set and the sort title that the file holds, as a note shows
+        them, when the rule holds no collection and no table checks them,
+        or ''."""
+        raise NotImplementedError
 
 
 def _show(value: str) -> str:

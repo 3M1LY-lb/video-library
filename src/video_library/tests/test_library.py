@@ -656,6 +656,7 @@ class LibraryTests(TestCase):
 
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
+                'f/a.nfo',
                 'x/010.0.a/a.nfo',
                 sentinel.values_a,
                 t.library._rules['f/a.mkv'],
@@ -669,6 +670,7 @@ class LibraryTests(TestCase):
 
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
+                'f/b.nfo',
                 'y/010.0.b/b.nfo',
                 sentinel.values_b,
                 t.library._rules['f/b.mkv'],
@@ -682,6 +684,7 @@ class LibraryTests(TestCase):
 
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
+                'f/c.nfo',
                 'x/020.0.c/c.nfo',
                 sentinel.values_c,
                 t.library._rules['f/c.nfo'],
@@ -695,6 +698,7 @@ class LibraryTests(TestCase):
 
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
+                'f/e.nfo',
                 'x/030.0.e/e.nfo',
                 sentinel.values_e,
                 t.library._rules['x/030.0.e/e.mkv'],
@@ -708,6 +712,7 @@ class LibraryTests(TestCase):
 
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
+                'f/d.nfo',
                 'movies/d/d.nfo',
                 sentinel.values_d,
                 t.library._rules['f/d.mkv'],

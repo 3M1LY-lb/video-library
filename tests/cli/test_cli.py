@@ -644,12 +644,60 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
         t.assertEqual(
-            ret.stdout.splitlines()[-2:],
+            ret.stdout.splitlines()[-3:],
             [
                 'rulings: 0',
                 (
                     'XML fault in movies/film.one.2001/film.one.2001.nfo: '
                     'the plan reads the values before the fault'
+                ),
+                (
+                    "set 'set two' and sort title 'other' in "
+                    'staging/film.one.2001.nfo: the rule holds no collection'
+                ),
+            ],
+        )
+
+    def test_plan_kodi_nfo_values_without_a_collection(t) -> None:
+        nfo = 'staging/film.one.2001.nfo'
+        episode = 'staging/show/Some.Show.S01E01'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'staging'),
+                    ('d', 'staging/show'),
+                    ('f', 'staging/film.one.2001.mkv'),
+                    ('f', nfo),
+                    ('f', f'{episode}.mkv'),
+                    ('f', f'{episode}.nfo'),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/show/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n\n'
+            "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
+        )
+        (t.inputs['texts'] / 'staging/show').mkdir(parents=True)
+        values = '<set>Set One</set><sorttitle>film one</sorttitle>'
+        (t.inputs['texts'] / nfo).write_text(f'<movie>{values}</movie>')
+        (t.inputs['texts'] / f'{episode}.nfo').write_text(
+            f'<episodedetails>{values}</episodedetails>'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    f"set 'Set One' and sort title 'film one' in {nfo}: "
+                    'the rule holds no collection'
                 ),
             ],
         )

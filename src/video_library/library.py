@@ -585,7 +585,7 @@ class Library:
             rule.collection, CollectionTable(rule.collection)
         )
         return FilmNfo(
-            self._nfo_targets[path], self._movie_nfos[path], rule, table
+            path, self._nfo_targets[path], self._movie_nfos[path], rule, table
         )
 
     @cached_property

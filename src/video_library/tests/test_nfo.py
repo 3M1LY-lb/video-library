@@ -16,6 +16,7 @@ SORT_LINE = "sort title 'other' in x/020.0.f/f.nfo: the sort key is 'pre0200'"
 FAULT_LINE = (
     'XML fault in x/020.0.f/f.nfo: the plan reads the values before the fault'
 )
+UNCHECKED_LINE = "set 'set two' in s/f.nfo: the rule holds no collection"
 SET = ('movie', 'set')
 NAME = ('movie', 'set', 'name')
 SORT_TITLE = ('movie', 'sorttitle')
@@ -26,9 +27,13 @@ class FilmNfoTests(TestCase):
 
     def setUp(t) -> None:
         t.values = Mock(spec=['set', 'sort_title', 'fault'])
-        t.rule = Mock(spec=['order', 'label'], order='020.0', label='')
+        t.rule = Mock(
+            spec=['order', 'label', 'collection'], order='020.0', label=''
+        )
         t.table = Mock(spec=['set', 'sort_prefix'])
-        t.film_nfo = FilmNfo('x/020.0.f/f.nfo', t.values, t.rule, t.table)
+        t.film_nfo = FilmNfo(
+            's/f.nfo', 'x/020.0.f/f.nfo', t.values, t.rule, t.table
+        )
 
     def test_notes(t) -> None:
         for name, fault, set_differs, title_differs, expected in (
@@ -48,10 +53,21 @@ class FilmNfoTests(TestCase):
                 t.film_nfo._sort_title_differs = title_differs
                 t.film_nfo._shown_sort_title = "'other'"
                 t.film_nfo._sort_key = 'pre0200'
+                t.film_nfo._unchecked_values = ''
 
                 ret = t.film_nfo.notes
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('values that no table checks'):
+            t.values.fault = False
+            t.film_nfo._set_differs = False
+            t.film_nfo._sort_title_differs = False
+            t.film_nfo._unchecked_values = "set 'set two'"
+
+            ret = t.film_nfo.notes
+
+            t.assertEqual(ret, [UNCHECKED_LINE])
 
     def test__set_differs(t) -> None:
         for name, table_set, held_set, expected in (
@@ -140,6 +156,28 @@ class FilmNfoTests(TestCase):
                 t.film_nfo.__dict__.pop('_sort_key', None)
 
                 ret = t.film_nfo._sort_key
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}._show', autospec=True)
+    def test__unchecked_values(t, show: Mock) -> None:
+        show.side_effect = lambda value: f'<{value}>'
+        for name, collection, held_set, sort_title, expected in (
+            ('a set and a sort title', '', 'set one', 'title one',
+             'set <set one> and sort title <title one>'),
+            ('a set', '', 'set one', '', 'set <set one>'),
+            ('a sort title beside a cut set', '', None, 'title one',
+             'sort title <title one>'),
+            ('neither value', '', '', None, ''),
+            ('a rule with a collection', 'x', 'set one', 'title one', ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.rule.collection = collection
+                t.values.set = held_set
+                t.values.sort_title = sort_title
+                t.film_nfo.__dict__.pop('_unchecked_values', None)
+
+                ret = t.film_nfo._unchecked_values
 
                 t.assertEqual(ret, expected)
 
