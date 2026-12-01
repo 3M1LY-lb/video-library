@@ -931,7 +931,8 @@ class Library:
         Raises
         ------
         ValueError
-            The kept entries of an old INFO.yaml have no new file.
+            The kept entries or CRC32 values of an old INFO.yaml have no
+            new file.
             A new INFO.yaml drops the old entry of a kept video.
         """
         items: dict[str, list[tuple[str, InfoItem]]] = {}
@@ -955,7 +956,17 @@ class Library:
             items.setdefault(folder, [])
             if path not in self._carried:
                 items[folder].append((target, self._info_item(path, target)))
-        orphans = sorted(set(self._kept_entries) - set(items))
+        orphans = []
+        for folder, kept in self._kept_entries.items():
+            held = self._carried_entries[folder]
+            facts = held or self._kept_crc32.get(folder)
+            if folder in items or not (facts or folder in self._kept_videos):
+                continue
+            if folder in self._kept_videos and len(held) < len(kept):
+                # A kept video keeps the entries that stay in its folder.
+                items[folder] = []
+            else:
+                orphans.append(folder)
         if orphans:
             names = ', '.join(f'{folder}/INFO.yaml' for folder in orphans)
             raise ValueError(f'kept entries without a new file: {names}')
@@ -985,27 +996,29 @@ class Library:
 
     @cached_property
     def _carried(self) -> dict[str, str]:
-        """The new file name of each renamed video whose kept entry moves to
-        that name, by old path. A key of the kept entries of its library
-        folder is its old file name."""
+        """The new path of each renamed or moved video whose kept entry
+        follows it, by old path. A key of the kept entries of its old
+        library folder is its old file name."""
         carried = {}
-        for path, name in self._renamed.items():
+        for path, target in self._renamed.items():
             if path in self._namesakes:
                 continue
             kept = self._kept_entries.get(self._library_folder(path), {})
             if path.rpartition('/')[2] in kept:
-                carried[path] = name
+                carried[path] = target
         return carried
 
     @cached_property
     def _renamed(self) -> dict[str, str]:
-        """The new file name of each listed video that the plan renames in
-        its library folder, by old path."""
+        """The new path of each listed video that the plan renames in its
+        library folder or moves to another library folder, by old path."""
         renamed = {}
         for path in self._videos:
-            name = self._targets[path].rpartition('/')[2]
-            if path in self._moved and name != path.rpartition('/')[2]:
-                renamed[path] = name
+            target = self._targets[path]
+            old, new = self._library_folder(path), self._library_folder(target)
+            named = target.rpartition('/')[2] != path.rpartition('/')[2]
+            if old and new and (new != old or named):
+                renamed[path] = target
         return renamed
 
     @cached_property
@@ -1103,24 +1116,70 @@ class Library:
 
     @cached_property
     def _carried_entries(self) -> dict[str, dict[str, str]]:
-        """The kept entries of each old INFO.yaml as the new file holds
-        them, by the folder of that file and the old key. The text of a
-        carried entry names the new file. The old key stays, so that a new
-        file under the old name stops the plan."""
+        """The kept entries of each new INFO.yaml, by its folder and key.
+        A carried entry names the new file. In its old library folder it
+        keeps its old key, so that a new file under the old name stops the
+        plan. In another library folder its key is the new file name.
+
+        Raises
+        ------
+        ValueError
+            A kept entry of another library folder, or a second carried
+            entry, has the new file name of a carried entry as its key.
+        """
         entries = {
             folder: dict(kept) for folder, kept in self._kept_entries.items()
         }
-        for path, name in self._carried.items():
-            folder, key = self._library_folder(path), path.rpartition('/')[2]
-            entries[folder][key] = rekeyed(entries[folder][key], name)
+        covered = []
+        for path, target in self._carried.items():
+            old, key = self._library_folder(path), path.rpartition('/')[2]
+            new = self._library_folder(target)
+            name = target.rpartition('/')[2]
+            taken = self._kept_entries.get(new, {}) | entries.get(new, {})
+            if new == old:
+                entries[old][key] = rekeyed(entries[old][key], name)
+            elif name in taken:
+                covered.append(name)
+            else:
+                entry = rekeyed(entries[old].pop(key), name)
+                entries.setdefault(new, {})[name] = entry
+        if covered:
+            names = ', '.join(covered)
+            raise ValueError(f'kept entries cover new files: {names}')
         return entries
 
     @cached_property
     def _kept_crc32(self) -> dict[str, dict[str, str]]:
-        """The CRC32 values that each old INFO.yaml keeps, by the folder of
-        that file: the values of the kept files, of the files that the
-        listing does not hold, and the values that follow renamed videos."""
-        kept = {}
+        """The CRC32 values that each new INFO.yaml keeps, by its folder:
+        the values that stay in the folder of an old file, and the old value
+        of each renamed or moved video under its new name.
+
+        Raises
+        ------
+        ValueError
+            An old file gives a value under the new file name of a renamed
+            or moved video.
+        """
+        covered = []
+        for target in self._renamed.values():
+            name = target.rpartition('/')[2]
+            if name in self._old_crc32.get(self._library_folder(target), {}):
+                covered.append(name)
+        if covered:
+            names = ', '.join(covered)
+            raise ValueError(f'kept entries cover new files: {names}')
+        kept = dict(self._old_crc32)
+        for folder, values in self._moved_crc32.items():
+            moved = {name: value for name, (value, _) in values.items()}
+            kept[folder] = kept.get(folder, {}) | moved
+        return kept
+
+    @cached_property
+    def _old_crc32(self) -> dict[str, dict[str, str]]:
+        """The CRC32 values that stay in the folder of each old INFO.yaml,
+        by that folder: the values of its kept files and of the files that
+        the listing does not hold."""
+        kept: dict[str, dict[str, str]] = {}
         for folder, info in self._kept_infos.items():
             dropped = {
                 path.rpartition('/')[2]
@@ -1133,31 +1192,43 @@ class Library:
                 for name, value in info.crc32.items()
                     if name not in dropped
             }  # fmt: skip
-            kept[folder] |= self._moved_crc32.get(folder, {})
         return kept
 
     @cached_property
-    def _moved_crc32(self) -> dict[str, dict[str, str]]:
-        """The old CRC32 value that follows each renamed video to its new
-        file name, by the folder of the old INFO.yaml that holds the value."""
-        moved: dict[str, dict[str, str]] = {}
-        for path, name in self._renamed.items():
+    def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
+        """The old CRC32 value and its test date that follow each renamed
+        or moved video to its new file name, by its new library folder."""
+        moved: dict[str, dict[str, tuple[str, str]]] = {}
+        for path, target in self._renamed.items():
             if path in self._namesakes:
                 continue
-            folder, old = self._library_folder(path), path.rpartition('/')[2]
-            info = self._kept_infos.get(folder)
-            values = info.crc32 if info else {}
-            if old in values:
-                moved.setdefault(folder, {})[name] = values[old]
+            old = path.rpartition('/')[2]
+            info = self._kept_infos.get(self._library_folder(path))
+            if info and old in info.crc32:
+                folder = self._library_folder(target)
+                name = target.rpartition('/')[2]
+                value = (info.crc32[old], info.verified_on)
+                moved.setdefault(folder, {})[name] = value
         return moved
 
     @cached_property
     def _kept_dates(self) -> dict[str, str]:
-        """The date of the CRC32 test of each old INFO.yaml that keeps
-        entries, by the folder of that file."""
-        return {
-            folder: info.verified_on
+        """The date of the CRC32 test of the kept values of each new
+        INFO.yaml, by its folder: '' when the old files of these values
+        hold two dates. An old file without a value in its folder gives no
+        date."""
+        dates = {
+            folder: {info.verified_on}
             for folder, info in self._kept_infos.items()
+                if self._old_crc32[folder]
+        }  # fmt: skip
+        for folder, values in self._moved_crc32.items():
+            dates.setdefault(folder, set()).update(
+                date for _, date in values.values()
+            )
+        return {
+            folder: days.pop() if len(days) == 1 else ''
+            for folder, days in dates.items()
         }
 
     @cached_property

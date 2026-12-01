@@ -3328,30 +3328,14 @@ class LibraryTests(TestCase):
         t.assertEqual(t.library._kept_entries['movies/m']['m.mkv'], 'carried')
 
     def test__kept_crc32(t) -> None:
-        crc32 = {
-            'x.s01e01.mkv': '0000000A',
-            'x.s02e01.mkv': '0000000B',
-            'x.clip.mkv': '0000000C',
-            'kept.mkv': '0000000D',
-        }
-        t.library._kept_infos = {'shows/x': Mock(spec=['crc32'], crc32=crc32)}
-        t.library._placements = {
-            'shows/x/x.s02e01.mkv': placement('remove'),
-            'shows/x/extras/x.clip.mkv': placement('remove'),
-            'shows/y/x.s01e01.mkv': placement('remove'),
-            'shows/xy/x.s01e01.mkv': placement('remove'),
-            'shows/x/kept.mkv': placement('keep'),
-        }
-        t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
+        values = {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}
+        t.library._old_crc32 = {'shows/x': dict(values)}
         t.library._moved_crc32 = {}
         t.library._renamed = {}
 
         ret = t.library._kept_crc32
 
-        t.assertEqual(
-            ret,
-            {'shows/x': {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}},
-        )
+        t.assertEqual(ret, {'shows/x': values})
 
         with t.subTest('adds the value of a moved video under its new name'):
             t.library.__dict__.pop('_kept_crc32', None)
@@ -3373,6 +3357,7 @@ class LibraryTests(TestCase):
                     'shows/y': {'y.s01e01.mkv': '0000000E'},
                 },
             )
+            t.assertEqual(t.library._old_crc32, {'shows/x': values})
 
         with t.subTest('raises ValueError for a kept name of the new folder'):
             t.library.__dict__.pop('_kept_crc32', None)
@@ -3385,6 +3370,30 @@ class LibraryTests(TestCase):
                 str(caught.exception),
                 'kept entries cover new files: x.s01e01.mkv',
             )
+
+    def test__old_crc32(t) -> None:
+        crc32 = {
+            'x.s01e01.mkv': '0000000A',
+            'x.s02e01.mkv': '0000000B',
+            'x.clip.mkv': '0000000C',
+            'kept.mkv': '0000000D',
+        }
+        t.library._kept_infos = {'shows/x': Mock(spec=['crc32'], crc32=crc32)}
+        t.library._placements = {
+            'shows/x/x.s02e01.mkv': placement('remove'),
+            'shows/x/extras/x.clip.mkv': placement('remove'),
+            'shows/y/x.s01e01.mkv': placement('remove'),
+            'shows/xy/x.s01e01.mkv': placement('remove'),
+            'shows/x/kept.mkv': placement('keep'),
+        }
+        t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
+
+        ret = t.library._old_crc32
+
+        t.assertEqual(
+            ret,
+            {'shows/x': {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}},
+        )
 
     def test__moved_crc32(t) -> None:
         t.library._kept_infos = {

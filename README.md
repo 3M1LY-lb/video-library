@@ -689,7 +689,8 @@ changes no mode and no owner.
   new file in that folder that has the attributes of the entry. Each other
   new file there gets its own key, and the tool writes no second folder key.
   `plan` stops when the old file has no entry of such a key, when its
-  folder gets no new `INFO.yaml`, when an entry in `kept_entries` covers a
+  folder keeps an entry but gets no new `INFO.yaml` (see below),
+  when an entry in `kept_entries` covers a
   file that the batch places, or when the old file holds a line that the
   tool does not write. For such a line, the message names the old file and
   the line number. A line that holds a control character is such a line,
@@ -746,6 +747,46 @@ changes no mode and no owner.
   `kept entries cover new files: film.2001.mp4`. When two renamed videos
   of one library folder have one old file name, in two subfolders, no
   entry and no value moves.
+- When the plan moves a listed video to another library folder, and the
+  old file holds an entry of `kept_entries` under the old file name of
+  that video, the new `INFO.yaml` of the new folder holds that entry under
+  the new file name, with its lines as they stand. The CRC32 value of the
+  old file follows the video to its new name. This holds in a film folder
+  and in a show folder, except for two videos of one old file name in one
+  library folder (see above). An entry under an episode code, such as
+  `s01e01`, does not follow its video. `plan` stops with
+  `kept entries without a new file: <path>` when the old folder gets no
+  new `INFO.yaml`. Otherwise the entry stays in the old folder. `plan`
+  stops with `kept entries cover new files: <name>` when the new folder
+  keeps an entry or a CRC32 value under that new name. The stop on a
+  CRC32 value also holds for a rename inside one folder, when the old
+  file holds a value under the new name. The entries of several old
+  folders that move into one folder, such as the films of a series, land
+  in one `INFO.yaml`, after its new entries and in the order of the old
+  paths. A new `INFO.yaml` holds no `crc32_verified` when its kept values
+  come with two dates, or when some values have a date and others have
+  none. Each old `INFO.yaml` moves to `_removed/` with its date, and it
+  stays there until the user empties that folder. The CRC32 value of a
+  video that a rule moves to `_removed/` leaves with that video, and the
+  old `INFO.yaml` in `_removed/` holds it.
+  The new `INFO.yaml` takes `show`, `collection` and `order` from the rule
+  of its folder, because each old value is part of the old path that the
+  plan row shows.
+- The entry of a video that stays in its folder stays there. When an entry
+  leaves a folder that keeps a video, that folder gets a new `INFO.yaml`
+  with the entries that stay. When each video leaves the old folder, the
+  `remove` rule of the old `INFO.yaml` moves it to `_removed/`, and the
+  plan empties the folder. Without that rule, `plan` stops with
+  `unplanned files: <old path>`. `plan` stops with
+  `kept entries without a new file: <path>` when an entry of
+  `kept_entries` stays in a folder that gets no new `INFO.yaml`, such as
+  the entry of a file that is neither in the plan nor in the listing.
+  `plan` also stops there when each listed video leaves the folder and
+  the old file, whose rule keeps entries, holds the CRC32 value of such
+  a file. An old `INFO.yaml` that holds only a `crc32:` section keeps no
+  value through a plan, because a rule keeps entries, not CRC32 values.
+  A video outside the library roots, such as in a staging folder,
+  carries no entry.
 
 `plan` stops at these subtitles:
 
@@ -760,6 +801,47 @@ changes no mode and no owner.
   kept video fits its rule. When its folder holds
   no video, no kept video fits its rule (see above). A rule with
   `action = 'remove'` for the subtitle ends each stop.
+
+## Rename a library folder
+
+A rule that matches the listed library path renames a library folder, such
+as `movies/film.2001/` to `movies/film/`. The listing holds the library
+folder, and the text copies hold its `INFO.yaml` and each of its `.nfo`
+files. A `remove` rule with `kept_entries` for the old `INFO.yaml` stands
+before the rule of the folder. It lists the old file name of each video:
+
+```toml
+[[rule]]
+match = '^movies/film\.2001/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['film.2001.mkv']
+
+[[rule]]
+match = '^movies/film\.2001/'
+movie = 'film'
+```
+
+`plan` moves the video, its subtitles, its poster, its `.nfo` file and the
+`.actors/` folder to `movies/film/`. It moves the old `INFO.yaml` to
+`_removed/movies/film.2001/INFO.yaml`, and it removes the emptied folders.
+The new `INFO.yaml` holds the old entry of `film.2001.mkv` under
+`film.mkv`, with its lines as they stand, and its CRC32 value. For a
+folder with a video, a subtitle, a poster, a `.nfo` file and one actor
+image, `plan --out plan` prints:
+
+```text
+plan written to plan
+rows: 9
+move: 5
+remove: 1
+create: 1
+rmdir: 2
+rulings: 0
+```
+
+A rule with `series`, such as `series = 'saga'`, moves the film into
+`movies/saga/` in the same way. The films of a series share one
+`INFO.yaml`.
 
 ## Two copies of a film
 
