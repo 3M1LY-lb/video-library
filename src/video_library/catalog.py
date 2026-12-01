@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
-from video_library.names import NAME
+from video_library.names import MOVIE_FOLDER, NAME
 
 ROLES = frozenset(('forced', 'sdh'))
 REGIONS = frozenset(
@@ -34,6 +34,8 @@ ORDER = re.compile('[0-9]{3}[.][0-9]')
 # The keys that place a film in a collection, with the form of each value.
 FILM_KEYS = {'collection': NAME, 'order': ORDER}
 FILM_NEEDS = ('collection', 'order', 'movie')
+# The keys that a rule with `series` cannot hold.
+SERIES_EXCLUDES = ('collection', 'show', 'other')
 LIBRARY_ROOTS = frozenset(('shows', 'movies'))
 ORDER_FORM = '3 digits, a dot and 1 digit, such as 090.0'
 # The digit counts that a show rule can give its episode numbers.
@@ -114,6 +116,12 @@ class Catalog:
             A rule holds a label that is not one word or more of lower-case
             ASCII letters and digits, joined by single dots.
             A rule holds a movie that is not a library name.
+            A rule holds a series that is not a library name or that ends
+            in a dot and a year word.
+            A rule holds a series without a movie, or beside a collection,
+            a show or an other.
+            A rule holds a series that is the movie of a rule without a
+            series.
             A rule holds a collection that is not a library name or that
             is `shows` or `movies`, or an order that is not 3 digits, a
             dot and 1 digit.
@@ -125,6 +133,17 @@ class Catalog:
             collection, or a fault that `collection_tables` names.
         """
         rules = [self._rule(table) for table in self._tables.get('rule', [])]
+        movies = {
+            rule.movie: rule.match.pattern
+            for rule in rules
+                if rule.movie and not rule.series
+        }  # fmt: skip
+        for rule in rules:
+            if rule.series in movies:
+                raise ValueError(
+                    'series is the movie of the rule '
+                    f'{movies[rule.series]!r}: {rule.series!r}'
+                )
         for name in self.collection_tables:
             if not any(rule.collection == name for rule in rules):
                 raise ValueError(f'collection table {name!r} without a rule')
@@ -254,6 +273,22 @@ class Catalog:
         if film_keys and missing:
             raise ValueError(
                 f'{film_keys[0]} without {missing[0]} in the rule {match!r}'
+            )
+        series = table.get('series', '')
+        fits = isinstance(series, str) and NAME.fullmatch(series)
+        if series != '' and not fits:
+            raise ValueError(f'bad series in the rule {match!r}: {series!r}')
+        if series and MOVIE_FOLDER.fullmatch(series):
+            raise ValueError(
+                f'bad series in the rule {match!r}: {series!r}; check reads '
+                'a name that ends in a dot and a year as a film folder'
+            )
+        if series and not movie:
+            raise ValueError(f'series without movie in the rule {match!r}')
+        excluded = [key for key in SERIES_EXCLUDES if table.get(key)]
+        if series and excluded:
+            raise ValueError(
+                f'series with {excluded[0]} in the rule {match!r}'
             )
         digits = table.get('episode_digits')
         fits = isinstance(digits, int) and digits in EPISODE_DIGITS
