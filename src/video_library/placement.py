@@ -18,7 +18,17 @@ ADVERT = re.compile(
     r'upcoming releases',
     re.IGNORECASE,
 )
-ARTWORK = re.compile(r'-(poster|fanart|banner|clearlogo|landscape|thumb)$')
+ARTWORK_WORDS = 'poster|fanart|banner|clearlogo|landscape|thumb'
+ARTWORK = re.compile(rf'-({ARTWORK_WORDS})$')
+# A show image or a season image in a name that Kodi reads, in any case:
+# `<word>` or `folder`, `season<number>-<word>`, `season-all-<word>` or
+# `season-specials-<word>`. Kodi maps `folder.<ext>` without a prefix to a
+# thumb, a poster or a banner, so a season image does not take `folder`.
+SHOW_ARTWORK = re.compile(
+    r'(?:season(?:(?P<number>[0-9]+)|-(?P<group>all|specials))-(?!folder))?'
+    rf'(?P<word>{ARTWORK_WORDS}|folder)',
+    re.IGNORECASE | re.ASCII,
+)
 ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
@@ -249,6 +259,13 @@ class Placement:
     def episode_digits(self) -> int | None:
         """The digit count of each episode number of the show, or None."""
         return self._rule.episode_digits if self._rule else None
+
+    @property
+    def show_artwork_path(self) -> str:
+        """The path of a show image or a season image in the show folder,
+        in the lower-case name that Kodi reads, such as
+        `season01-poster.jpg`, or an empty text."""
+        raise NotImplementedError
 
     @property
     def _file_name(self) -> str:

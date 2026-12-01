@@ -732,6 +732,81 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_show_artwork(t) -> None:
+        season = 'staging/Season 1/Season01-Poster.JPG'
+        specials = 'staging/season-specials-banner.png'
+        new = 'shows/some.show'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'f\t10\t{path}\n'
+                for path in (
+                    'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv',
+                    'staging/poster.jpg',
+                    season,
+                    specials,
+                )
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        images = [
+            row
+            for row in rows
+                if row.startswith('move\t')
+                and '.mkv\t' not in row
+        ]  # fmt: skip
+        t.assertEqual(
+            images,
+            [
+                f'move\t{season}\t{new}/season01-poster.jpg\t',
+                f'move\tstaging/poster.jpg\t{new}/poster.jpg\t',
+                f'move\t{specials}\t{new}/season-specials-banner.png\t',
+            ],
+        )
+
+    def test_check_show_image_of_two_files(t) -> None:
+        episode = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv'
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
+            'regular_seasons = 1\n'
+        )
+        for label, other in (
+            ('two-images', 'staging/Season 1/poster.jpg'),
+            ('an-image-and-a-kept-file', 'shows/some.show/poster.jpg'),
+        ):
+            with t.subTest(label):
+                out = t.root / label
+                t.inputs['listing'].write_text(
+                    ''.join(
+                        f'f\t10\t{path}\n'
+                        for path in (episode, 'staging/poster.jpg', other)
+                    )
+                )
+                planned = run(*t.plan_arguments[:-1], str(out))
+
+                ret = run(
+                    'check',
+                    '--listing', str(t.inputs['listing']),
+                    '--plan', str(out / 'plan.tsv'),
+                )  # fmt: skip
+
+                t.assertEqual(planned.returncode, 0, planned.stdout)
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(
+                    'new path used 2 times: shows/some.show/poster.jpg\n',
+                    ret.stdout,
+                )
+
     def test_plan_video_types(t) -> None:
         listing = t.inputs['listing'].read_text()
         streams = t.inputs['streams'].read_text()

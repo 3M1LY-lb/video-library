@@ -46,6 +46,9 @@ class PlacementTests(TestCase):
             ('Film/Film.idx', None, 'subtitle'),
             ('Film/Film-poster.jpg', {'movie': 'film.2001'}, 'artwork'),
             ('Film/.actors/Some_Name.jpg', {'movie': 'film.2001'}, 'artwork'),
+            ('Show/poster.jpg', {'show': 'x'}, 'artwork'),
+            ('Show/S1/Season01-Poster.JPG', {'show': 'x'}, 'artwork'),
+            ('Show/cover.jpg', {'show': 'x'}, 'unplanned'),
             ('Pack/a.mp4', {'other': 'other/pack'}, 'other'),
             ('Show/Clip.mkv', {'show': 'x', 'extra': True}, 'extra'),
             ('Film/Film.mkv', {'movie': 'film.2001'}, 'movie'),
@@ -598,6 +601,35 @@ class PlacementTests(TestCase):
                 ret = t.placement._episode_thumb
 
                 t.assertIs(ret, expected)
+
+    def test_show_artwork_path(t) -> None:
+        for path, expected in (
+            ('s/poster.jpg', 'poster.jpg'),
+            ('s/Season 1/FANART.PNG', 'fanart.png'),
+            ('s/folder.jpg', 'folder.jpg'),
+            ('s/Season1-Poster.JPG', 'season01-poster.jpg'),
+            ('s/season12-banner.png', 'season12-banner.png'),
+            ('s/season100-thumb.jpg', 'season100-thumb.jpg'),
+            ('s/season00-landscape.jpg', 'season-specials-landscape.jpg'),
+            ('s/Season-All-Poster.jpg', 'season-all-poster.jpg'),
+            (
+                's/season-specials-clearlogo.png',
+                'season-specials-clearlogo.png',
+            ),
+            ('s/season01-folder.jpg', ''),
+            ('s/season-all-folder.jpg', ''),
+            ('s/season-specials-folder.jpg', ''),
+            ('s/season-01-poster.jpg', ''),
+            ('s/cover.jpg', ''),
+            ('s/poster.extra.jpg', ''),
+            ('s/x.s01e01-thumb.jpg', ''),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement.show_artwork_path
+
+                t.assertEqual(ret, expected)
 
     def test__library_nomedia(t) -> None:
         for path, expected in (

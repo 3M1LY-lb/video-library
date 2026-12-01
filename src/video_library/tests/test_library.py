@@ -9,7 +9,7 @@ SRC = 'video_library.library'
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
     'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
-    'number',
+    'number', 'show_artwork_path',
     'artwork_owner',
 ]  # fmt: skip
 
@@ -918,6 +918,9 @@ class LibraryTests(TestCase):
                  'x/010.0.f/f.nfo'),
                 ('e-thumb.jpg', placement('thumb', extension='jpg'),
                  rule(show='x'), 'shows/x/x.s01e01-thumb.jpg'),
+                ('s/S1/Season01-Poster.JPG',
+                 placement('artwork', show_artwork_path='season01-poster.jpg'),
+                 rule(show='x'), 'shows/x/season01-poster.jpg'),
             )  # fmt: skip
             t.library._placements = {case[0]: case[1] for case in cases}
             t.library._rules = {case[0]: case[2] for case in cases}
