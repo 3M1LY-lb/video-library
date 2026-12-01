@@ -3990,6 +3990,24 @@ class OtherTargetTests(TestCase):
                 '^Pack/',
                 "new name without a stem in the rule '^Pack/': Pack/---.mp4",
             ),
+            (
+                'a folder has no letter or digit',
+                'Pack/___/Clip.mp4',
+                '^Pack/',
+                (
+                    "new folder without a name in the rule '^Pack/': "
+                    'Pack/___/Clip.mp4'
+                ),
+            ),
+            (
+                'the match ends before a slash',
+                'Pack/Clip.mp4',
+                '^Pack',
+                (
+                    "new folder without a name in the rule '^Pack': "
+                    'Pack/Clip.mp4'
+                ),
+            ),
         ):
             with t.subTest(f'raises ValueError when {case}'):
                 pack_rule = rule(match=re.compile(match), other='other/pack')

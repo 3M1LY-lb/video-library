@@ -1184,6 +1184,26 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_other_folder_without_a_name(t) -> None:
+        listing = t.inputs['listing'].read_text()
+        t.inputs['listing'].write_text(
+            f'{listing}d\t0\tJunk\nd\t0\tJunk/___\nf\t10\tJunk/___/Clip.mp4\n'
+        )
+        t.inputs['catalog'].write_text(
+            f"{CATALOG}\n[[rule]]\nmatch = '^Junk/'\nother = 'misc'\n"
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: new folder without a name in the rule '
+            "'^Junk/': Junk/___/Clip.mp4\n",
+        )
+        t.assertFalse(t.out.exists())
+
     def test_plan_sub_episode_name(t) -> None:
         rule = r"'^Show\\.One\\.'"
         seasons = 'regular_seasons = 1\n'
