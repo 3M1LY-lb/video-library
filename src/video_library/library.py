@@ -17,6 +17,7 @@ from video_library.catalog import (
 from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
 from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
+from video_library.kodi import episodes
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
 from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
@@ -1152,7 +1153,17 @@ class Library:
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
-            return self._shows[rule.show].path(placement, label)
+            new = self._shows[rule.show].path(placement, label)
+            if kind == 'extra':
+                return new
+            _, read = episodes(new)
+            if any(sub_episode for _, _, sub_episode in read):
+                name = new.rpartition('/')[2]
+                raise ValueError(
+                    'episode name that Kodi reads as a sub-episode in the '
+                    f'rule {rule.match.pattern!r}: {name}'
+                )
+            return new
         if kind == 'movie':
             stem = _labelled(rule.movie, rule.label)
             return f'{_movie_folder(rule)}/{stem}.{placement.extension}'

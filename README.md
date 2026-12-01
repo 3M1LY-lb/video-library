@@ -255,7 +255,7 @@ changes no mode and no owner.
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
   lower-case ASCII letters and digits, joined by single dots, such as
-  `3d.hsbs`, and `plan` stops at another text, such as
+  `hsbs.3d`, and `plan` stops at another text, such as
   `bad label: 'EN'`. A movie whose rule holds a label takes the path
   `movies/<movie>/<movie>.<label>.<ext>`, and its artwork takes the name
   `<movie>.<label>-<kind>.<ext>`, such as `film.2001.ja-poster.jpg`. A
@@ -315,6 +315,15 @@ changes no mode and no owner.
   file already holds, and `plan` stops with
   `kept copy without its label: <old path>` when the name does not hold
   it. See "Two copies of an episode".
+- Kodi reads a dot and one digit from 1 to 9 directly after an episode
+  code as a sub-episode, when no other digit follows that digit. `plan`
+  stops with
+  `episode name that Kodi reads as a sub-episode in the rule '<match>':
+  <new name>` when a new episode name takes that form, such as with the
+  label `3d.hsbs`, or with the title `3rd.time` and no label. To avoid
+  the stop, set the rule key `label` or `title` to a text that Kodi does
+  not read this way, such as the label `hsbs.3d`. A film name holds no
+  episode code, so a film label such as `3d.hsbs` passes.
 - A listing can hold a library folder. A keep rule, such as
   `match = '^movies/'` with `action = 'keep'`, leaves each file of that
   folder in place, so that a late subtitle joins the video that the
