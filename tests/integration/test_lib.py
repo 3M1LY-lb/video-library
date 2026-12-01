@@ -774,6 +774,16 @@ match = '^staging/2d/'
 show = 'x'
 regular_seasons = 1
 {COPIES_RULING}"""
+OLD_ORDER_3D_FILM = (
+    'movies/film.2001/film.2001.hsbs.3d.en.srt',
+    'movies/film.2001/film.2001.hsbs.3d.mkv',
+)
+OLD_ORDER_3D_FILM_CATALOG = """
+[[rule]]
+match = '^movies/'
+movie = 'film.2001'
+label = '3d.hsbs'
+"""
 KEPT_PLAIN_COPY_CATALOG = f"""
 [[rule]]
 match = '^shows/'
@@ -3746,6 +3756,33 @@ class WritePlanTests(TestCase):
             '    group: GRP\n',
         )
         t.assertEqual(problems, [])
+
+    def test_library_names_in_the_old_3d_order(t) -> None:
+        with t.subTest('a film with a subtitle'):
+            t.inputs['listing'].write_text(listing_of(OLD_ORDER_3D_FILM))
+            t.inputs['catalog'].write_text(OLD_ORDER_3D_FILM_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'move\tmovies/film.2001/film.2001.hsbs.3d.en.srt\t'
+                        'movies/film.2001/film.2001.3d.hsbs.en.srt\t'
+                    ),
+                    (
+                        'move\tmovies/film.2001/film.2001.hsbs.3d.mkv\t'
+                        'movies/film.2001/film.2001.3d.hsbs.mkv\t'
+                    ),
+                    'create\t\tmovies/film.2001/INFO.yaml\t',
+                ],
+            )
+            t.assertEqual(problems, [])
 
     def test_label_of_several_words(t) -> None:
         with t.subTest('names a copy by each word of its label'):
