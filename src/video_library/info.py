@@ -88,12 +88,14 @@ class InfoFile:
         kept_files: Sequence[InfoItem],
         collection: str = '',
         order: str = '',
+        series: str = '',
         episode_digits: int | None = None,
     ) -> None:
         self._items = items
         self._show = show
         self._collection = collection
         self._order = order
+        self._series = series
         self._verified_on = verified_on
         self._kept_entries = kept_entries
         self._kept_crc32 = kept_crc32

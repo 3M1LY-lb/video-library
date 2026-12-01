@@ -1114,6 +1114,7 @@ LISTED_SERIES_FILES = [
     'staging/three/Film.Three.mkv',
 ]
 LISTED_SERIES_INFO = (
+    'series: saga\n'
     'files:\n'
     '  film.one.2001.4k.mkv:\n'
     '    source: WEB-DL\n'
@@ -1199,6 +1200,8 @@ match = '^staging/'
 movie = 'film.three'
 series = 'saga'
 """
+SAGA_STAGING_RULE = "[[rule]]\nmatch = '^staging/'"
+CARRIED_SAGA_CATALOG = SAGA_CATALOG.partition(SAGA_STAGING_RULE)[0]
 SAGA_TEXTS = {
     f'{FILM_ONE}/INFO.yaml': FILM_ONE_INFO,
     'movies/film.two.2002/INFO.yaml': FILM_TWO_INFO,
@@ -1210,6 +1213,7 @@ SAGA_FILES = [
     'staging/Film.Three.2003.1080p.WEB-DL.x264-GRP.mkv',
 ]
 SAGA_INFO = (
+    'series: saga\n'
     'files:\n'
     '  film.three.mkv:\n'
     '    source: WEB-DL\n'
@@ -4725,6 +4729,7 @@ class WritePlanTests(TestCase):
                 INFO_ENTRY.findall(info),
                 ['film.one.2001.4k.mkv', 'film.two.mkv'],
             )
+            t.assertEqual(info.splitlines()[0], 'series: saga')
 
         with t.subTest('keeps the entries of a listed series folder'):
             folder = t.root.parent / 'listed-series'
@@ -4746,6 +4751,7 @@ class WritePlanTests(TestCase):
                 INFO_ENTRY.findall(info),
                 ['film.three.mkv', 'film.one.2001.4k.mkv', 'film.two.mkv'],
             )
+            t.assertEqual(info.splitlines()[0], 'series: saga')
 
     def test_kept_entries_of_a_moved_video(t) -> None:
         with t.subTest('carries the entry of a renamed film folder'):
@@ -4810,6 +4816,19 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, [])
             t.assertEqual(info, SAGA_INFO)
+
+        with t.subTest('names the series of a folder of carried entries'):
+            folder = t.root.parent / 'carried-series'
+            folder.mkdir()
+            inputs = listed_inputs(
+                folder, SAGA_TEXTS, SAGA_FILES[:-1], CARRIED_SAGA_CATALOG
+            )
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = (out / 'preview/movies/saga/INFO.yaml').read_text()
+
+            t.assertEqual(info.splitlines()[0], 'series: saga')
 
         with t.subTest('keeps the date of a value that moves in'):
             folder = t.root.parent / 'one-date'

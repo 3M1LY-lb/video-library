@@ -99,6 +99,7 @@ class InfoFileTests(TestCase):
             kept_files=[],
             # Default: collection='',
             # Default: order='',
+            # Default: series='',
             # Default: episode_digits=None,
         )
 
@@ -177,6 +178,19 @@ class InfoFileTests(TestCase):
                 'files:\n'
                 '  film.2001.mkv:\n'
                 '    audio: AAC 2.0\n',
+            )
+
+        with t.subTest('names the series of a series folder'):
+            t.info_file._show = ''
+            t.info_file._collection = ''
+            t.info_file._series = 'saga'
+            t.info_file._entries = [('film.two.mkv', {'audio': 'AAC 2.0'})]
+
+            ret = t.info_file.text
+
+            t.assertEqual(
+                ret,
+                'series: saga\nfiles:\n  film.two.mkv:\n    audio: AAC 2.0\n',
             )
 
     def test__width(t) -> None:
@@ -825,6 +839,9 @@ class ReadableTests(TestCase):
             (['show: x', '  a.mkv:'], False),
             (['collection: x'], True),
             (["collection: '123'"], True),
+            (['series: saga.two'], True),
+            (["series: '123'"], True),
+            (['series: Saga'], False),
             (["order: '010.0'"], True),
             (['collection: X'], False),
             (['collection: movies'], False),

@@ -2460,6 +2460,7 @@ class LibraryTests(TestCase):
                         kept_files=[],
                         collection='',
                         order='',
+                        series='',
                         episode_digits=None,
                     ),
                     call(
@@ -2489,6 +2490,7 @@ class LibraryTests(TestCase):
                         kept_files=sentinel.kept_files,
                         collection='',
                         order='',
+                        series='',
                         episode_digits=3,
                     ),
                 ],
@@ -2605,6 +2607,7 @@ class LibraryTests(TestCase):
                 kept_files=sentinel.files,
                 collection='',
                 order='',
+                series='',
                 episode_digits=None,
             )
 
@@ -2655,6 +2658,7 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='',
                 order='',
+                series='',
                 episode_digits=None,
             )
 
@@ -2784,6 +2788,7 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='saga',
                 order='020.0',
+                series='',
                 episode_digits=None,
             )
 
