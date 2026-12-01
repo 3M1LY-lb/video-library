@@ -1614,6 +1614,165 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
             t.assertEqual(covers.mock_calls, [])
 
+    @patch.object(PlanCheck, '_unkeyed_episodes', new_callable=PropertyMock)
+    def test__copy_problems(t, unkeyed_episodes: PropertyMock) -> None:
+        line = 'video without its own INFO.yaml key: '
+
+        with t.subTest('refuses each video of a shared episode code'):
+            unkeyed_episodes.return_value = {
+                ('shows/a', (1, 1), 1): [
+                    'shows/a/a.s01e01.mkv',
+                    'shows/a/a.s01e01.hand.mkv',
+                ],
+            }
+
+            ret = t.plan_check._copy_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    f'{line}shows/a/a.s01e01.mkv',
+                    f'{line}shows/a/a.s01e01.hand.mkv',
+                ],
+            )
+
+        with t.subTest('passes one video of an episode code'):
+            unkeyed_episodes.return_value = {
+                ('shows/a', (1, 1), 1): ['shows/a/a.s01e01.mkv'],
+                ('shows/a', (1, 1), 2): ['shows/a/a.s01e01e02.mkv'],
+            }
+
+            ret = t.plan_check._copy_problems
+
+            t.assertEqual(ret, [])
+
+    @patch(f'{SRC}._info_item', autospec=True)
+    @patch(f'{SRC}.covers', autospec=True)
+    @patch.object(PlanCheck, '_kept_videos', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    def test__unkeyed_episodes(
+        t,
+        placed_videos: PropertyMock,
+        kept_videos: PropertyMock,
+        covers: Mock,
+        info_item: Mock,
+    ) -> None:
+        entries = {'a.s01e02.mkv': 'entry', 's01e01-s01e03': 'entry'}
+        info = Mock(spec=['entries'], entries=entries)
+        t.plan_check._planned_infos = {
+            'shows/a/INFO.yaml': info,
+            'shows/b/INFO.yaml': info,
+        }
+        info_item.side_effect = {
+            'shows/a/a.s01e01.mkv': InfoItem(
+                'a.s01e01.mkv', (1, 1), {}, '', False
+            ),
+            'shows/a/a.s01e02.mkv': InfoItem(
+                'a.s01e02.mkv', (1, 2), {}, '', False
+            ),
+            'shows/a/a.s01e01e02.mkv': InfoItem(
+                'a.s01e01e02.mkv', (1, 1), {}, '', False, count=2
+            ),
+            'shows/a/a.s01e03.mkv': InfoItem(
+                'a.s01e03.mkv', (1, 3), {}, '', False
+            ),
+            'shows/a/extras/a.s01e01.mkv': InfoItem(
+                'a.s01e01.mkv', None, {}, '', False, 'extras'
+            ),
+            'shows/a/a.s01e01.en.mkv': InfoItem(
+                'a.s01e01.en.mkv', (1, 1), {}, '', False
+            ),
+            'shows/a/a.s01e02.en.mkv': InfoItem(
+                'a.s01e02.en.mkv', (1, 2), {}, '', False
+            ),
+            'shows/a/a.s01e02.ja.mkv': InfoItem(
+                'a.s01e02.ja.mkv', (1, 2), {}, '', False
+            ),
+            'shows/b/b.s01e01.mkv': InfoItem(
+                'b.s01e01.mkv', (1, 1), {}, '', False
+            ),
+        }.get
+        covers.side_effect = lambda keys, item: (
+            keys is entries and item.name != 'a.s01e03.mkv'
+        )
+
+        with t.subTest('groups the covered videos without a file name key'):
+            placed_videos.return_value = {
+                'shows/a': [
+                    'shows/a/a.s01e01.mkv',
+                    'shows/a/a.s01e02.mkv',
+                    'shows/a/a.s01e01e02.mkv',
+                    'shows/a/a.s01e03.mkv',
+                    'shows/a/extras/a.s01e01.mkv',
+                ],
+                'shows/b': ['shows/b/b.s01e01.mkv'],
+            }
+            kept_videos.return_value = {
+                'shows/a': ['shows/a/a.s01e01.en.mkv'],
+                'shows/c': ['shows/c/c.s01e01.mkv'],
+            }
+
+            ret = t.plan_check._unkeyed_episodes
+
+            t.assertEqual(
+                ret,
+                {
+                    ('shows/a', (1, 1), 1): [
+                        'shows/a/a.s01e01.mkv',
+                        'shows/a/a.s01e01.en.mkv',
+                    ],
+                    ('shows/a', (1, 1), 2): ['shows/a/a.s01e01e02.mkv'],
+                    ('shows/b', (1, 1), 1): ['shows/b/b.s01e01.mkv'],
+                },
+            )
+
+        with t.subTest('leaves out a folder without a planned INFO.yaml'):
+            info_item.reset_mock()
+            placed_videos.return_value = {'shows/c': ['shows/c/c.s01e01.mkv']}
+            kept_videos.return_value = {}
+
+            ret = t.plan_check._unkeyed_episodes
+
+            t.assertEqual(ret, {})
+            t.assertEqual(info_item.mock_calls, [])
+
+        with t.subTest('leaves out a group without a placed video'):
+            placed_videos.return_value = {
+                'shows/a': ['shows/a/a.s01e01.mkv', 'shows/a/a.s01e02.mkv'],
+            }
+            kept_videos.return_value = {
+                'shows/a': [
+                    'shows/a/a.s01e02.en.mkv',
+                    'shows/a/a.s01e02.ja.mkv',
+                ],
+            }
+
+            ret = t.plan_check._unkeyed_episodes
+
+            t.assertEqual(
+                ret, {('shows/a', (1, 1), 1): ['shows/a/a.s01e01.mkv']}
+            )
+
+    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    def test__kept_videos(t, kept_paths: PropertyMock) -> None:
+        kept_paths.return_value = [
+            'shows/a/a.s01e01.mkv',
+            'shows/a/a.s01e01.en.srt',
+            'shows/a/extras/a.mkv',
+            'shows/a.mkv',
+            'shows/b/b.s01e01.mkv',
+        ]
+
+        ret = t.plan_check._kept_videos
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/a': ['shows/a/a.s01e01.mkv', 'shows/a/extras/a.mkv'],
+                'shows/b': ['shows/b/b.s01e01.mkv'],
+            },
+        )
+
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__collection_movies(t, order_tags: PropertyMock) -> None:
         order_tags.return_value = {

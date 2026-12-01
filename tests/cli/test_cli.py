@@ -229,6 +229,60 @@ match = '^shows/a/'
 show = 'b'
 regular_seasons = 1
 """
+_COVER_KEPT_RANGE = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['s01e01-s01e02']
+
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.'
+show = 'x'
+regular_seasons = 1
+label = 'en'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'ja'
+
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'
+"""
+_COVER_KEPT_FILES = (
+    'shows/x/INFO.yaml',
+    'shows/x/x.s01e01.pilot.mkv',
+    'shows/x/x.s01e02.second.mkv',
+    'staging/Show.X.S01E01.Pilot.mkv',
+)
+_COVER_KEPT_INFO = 'files:\n  s01e01-s01e02:\n    group: OLD\n'
+_COVER_KEPT_COPIES = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['s01e01-s01e02']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+"""
+_COVER_KEPT_COPY_FILES = (
+    'shows/x/INFO.yaml',
+    'shows/x/x.s01e01.a.mkv',
+    'shows/x/x.s01e01.b.mkv',
+    'staging/Show.X.S01E02.Second.mkv',
+)
 
 
 def write_drive(root: Path) -> dict[str, Path]:
@@ -2003,30 +2057,30 @@ class PlanCommandTests(TestCase):
             f'staging/{label}/Cover.Show.S01E01.Ep1.WEB-DL-GRP.mkv'
             for label in ('a', 'b')
         )
-        hand_copy = (
-            'staging/Cover.Show.S01E01.Ep1.3D.HSBS.ts',
-            'shows/cover.show/cover.show.s01e01.hsbs.3d.ep1.ts',
-        )
         old_info = t.inputs['texts'] / 'shows/a/INFO.yaml'
         old_info.parent.mkdir(parents=True)
         old_info.write_text(
             'files:\n  a.s01e01.ep1.mkv:\n    source: WEB-DL\n    group: OLD\n'
         )
+        kept_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        kept_info.parent.mkdir(parents=True)
+        kept_info.write_text(_COVER_KEPT_INFO)
 
-        for label, catalog, files, hand in (
-            ('a range key of episodes', show, episodes, ()),
-            ('a season span', _COVER_SHOW.format(seasons=2), span, ()),
+        for label, catalog, files in (
+            ('a range key of episodes', show, episodes),
+            ('a season span', _COVER_SHOW.format(seasons=2), span),
             ('a film folder', _COVER_FILM,
-             ('staging/Cover.Film.2001.1080p.WEB-DL-GRP.mkv',), ()),
+             ('staging/Cover.Film.2001.1080p.WEB-DL-GRP.mkv',)),
             ('a series folder', _COVER_SERIES,
-             ('staging/a.mkv', 'staging/b.mkv'), ()),
-            ('an extras key', show + _COVER_EXTRAS, (*episodes, *extras), ()),
-            ('two placed copies', _COVER_COPIES,
-             (*copies, *episodes[1:]), ()),
+             ('staging/a.mkv', 'staging/b.mkv')),
+            ('an extras key', show + _COVER_EXTRAS, (*episodes, *extras)),
+            ('two placed copies', _COVER_COPIES, (*copies, *episodes[1:])),
             ('a carried entry', _COVER_CARRIED,
-             ('shows/a/INFO.yaml', 'shows/a/a.s01e01.ep1.mkv'), ()),
-            ('a hand copy of an episode under a range key', show,
-             episodes[:2], (hand_copy,)),
+             ('shows/a/INFO.yaml', 'shows/a/a.s01e01.ep1.mkv')),
+            ('a renamed copy beside a kept range key', _COVER_KEPT_RANGE,
+             _COVER_KEPT_FILES),
+            ('two kept copies beside a kept range key', _COVER_KEPT_COPIES,
+             _COVER_KEPT_COPY_FILES),
         ):  # fmt: skip
             with t.subTest(label):
                 planned, ret = _cover_check(
@@ -2035,12 +2089,64 @@ class PlanCommandTests(TestCase):
                     t.root / label.replace(' ', '-'),
                     catalog,
                     files,
-                    hand,
                 )
 
                 t.assertEqual(planned.returncode, 0, planned.stdout)
                 t.assertEqual(ret.returncode, 0, ret.stdout)
                 t.assertRegex(ret.stdout, r'\Acheck passed: \d+ rows\n\Z')
+
+    def test_check_videos_without_their_own_info_key(t) -> None:
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text(_COVER_KEPT_INFO)
+
+        for label, catalog, files, hand, expected in (
+            (
+                'a hand copy of an episode under a range key',
+                _COVER_SHOW.format(seasons=1),
+                (_cover_episode(1, 1), _cover_episode(1, 2)),
+                (
+                    'staging/Cover.Show.S01E01.Ep1.3D.HSBS.ts',
+                    'shows/cover.show/cover.show.s01e01.hsbs.3d.ep1.ts',
+                ),
+                (
+                    'video without its own INFO.yaml key: '
+                    'shows/cover.show/cover.show.s01e01.ep1.mkv\n'
+                    'video without its own INFO.yaml key: '
+                    'shows/cover.show/cover.show.s01e01.hsbs.3d.ep1.ts\n'
+                    'check failed: 2 problems\n'
+                ),
+            ),
+            (
+                'a kept video and a hand row of one episode',
+                _COVER_KEPT_RANGE,
+                _COVER_KEPT_FILES,
+                (
+                    'staging/Show.X.S01E02.Hand.mkv',
+                    'shows/x/x.s01e02.hand.mkv',
+                ),
+                (
+                    'video without its own INFO.yaml key: '
+                    'shows/x/x.s01e02.hand.mkv\n'
+                    'video without its own INFO.yaml key: '
+                    'shows/x/x.s01e02.second.mkv\n'
+                    'check failed: 2 problems\n'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                planned, ret = _cover_check(
+                    t.inputs,
+                    t.plan_arguments,
+                    t.root / label.replace(' ', '-'),
+                    catalog,
+                    files,
+                    (hand,),
+                )
+
+                t.assertEqual(planned.returncode, 0, planned.stdout)
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, expected)
 
     def test_check_hand_rows_without_a_planned_info(t) -> None:
         planned, ret = _cover_check(

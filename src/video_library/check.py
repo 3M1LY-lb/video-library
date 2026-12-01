@@ -6,7 +6,7 @@ from functools import cached_property
 from pathlib import Path
 
 from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
-from video_library.info import EPISODE_NAME, InfoItem, InfoText, covers
+from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     LABEL_3D,
@@ -380,6 +380,27 @@ class PlanCheck:
             for path in paths
                 if not covers(info.entries, _info_item(path))
         ]  # fmt: skip
+
+    @property
+    def _copy_problems(self) -> list[str]:
+        """Videos of `_unkeyed_episodes` that share their folder and their
+        episode code with another video there."""
+        raise NotImplementedError
+
+    @property
+    def _unkeyed_episodes(self) -> dict[tuple[str, Code, int], list[str]]:
+        """The new paths of the videos with an episode code that a key under
+        `files` of the planned `INFO.yaml` of their library folder covers,
+        but no key of their file name, by the folder, the first episode and
+        the count of episodes. The videos are those of `_placed_videos`,
+        then those of `_kept_videos`."""
+        raise NotImplementedError
+
+    @property
+    def _kept_videos(self) -> dict[str, list[str]]:
+        """The paths of the videos that keep rows leave in a library
+        folder, by the folder."""
+        raise NotImplementedError
 
     @property
     def _width_problems(self) -> list[str]:
