@@ -6,7 +6,7 @@ from functools import cached_property
 from pathlib import Path
 
 from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
-from video_library.info import InfoItem, InfoText
+from video_library.info import EPISODE_NAME, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     LABEL_3D,
@@ -56,6 +56,7 @@ class PlanCheck:
             *self._sample_problems,
             *self._kodi_problems,
             *self._series_key_problems,
+            *self._cover_problems,
             *self._width_problems,
             *self._order_problems,
             *self._prefix_problems,
@@ -278,19 +279,12 @@ class PlanCheck:
         """The value of the key `series` in each preview `INFO.yaml` that
         holds the key, by the folder of the file. A missing preview file
         holds no key."""
-        keys: dict[str, str] = {}
-        for path in self._movie_info_paths:
-            file = self._preview / path
-            if not file.is_file():
-                continue
-            try:
-                text = file.read_text(encoding='utf-8')
-            except UnicodeDecodeError as error:
-                raise ValueError(f'cannot read {path}: not UTF-8') from error
-            series = InfoText(text, path).series
-            if series:
-                keys[path.rpartition('/')[0]] = series
-        return keys
+        return {
+            path.rpartition('/')[0]: series
+            for path in self._movie_info_paths
+                if path in self._planned_infos
+                and (series := self._planned_infos[path].series)
+        }  # fmt: skip
 
     @property
     def _movie_info_paths(self) -> list[str]:
@@ -315,20 +309,44 @@ class PlanCheck:
         ValueError
             A preview file is not UTF-8.
         """
-        raise NotImplementedError
+        infos: dict[str, InfoText] = {}
+        for path in self._planned_info_paths:
+            file = self._preview / path
+            if not file.is_file():
+                continue
+            try:
+                text = file.read_text(encoding='utf-8')
+            except UnicodeDecodeError as error:
+                raise ValueError(f'cannot read {path}: not UTF-8') from error
+            infos[path] = InfoText(text, path)
+        return infos
 
     @property
     def _planned_info_paths(self) -> list[str]:
         """The paths of the planned `INFO.yaml` files that the tests read,
-        each once: the create rows of `_movie_info_paths`, then the file of
-        each library folder of `_placed_videos`."""
-        raise NotImplementedError
+        each once: the paths of `_movie_info_paths`, then the file of each
+        library folder of `_placed_videos`."""
+        return self._movie_info_paths + [
+            f'{folder}/INFO.yaml'
+            for folder in self._placed_videos
+                if f'{folder}/INFO.yaml' not in self._movie_info_paths
+        ]  # fmt: skip
 
     @property
     def _placed_videos(self) -> dict[str, list[str]]:
         """The new paths of the videos that move rows place in a library
         folder, by the folder. Each path passes the path tests."""
-        raise NotImplementedError
+        videos: dict[str, list[str]] = {}
+        for row in self._library_rows:
+            parts = row.new.split('/')
+            if (
+                row.action == 'move'
+                and len(parts) > 2
+                and row.new.endswith(VIDEO_EXTENSIONS)
+                and not path_problem(row.new)
+            ):
+                videos.setdefault('/'.join(parts[:2]), []).append(row.new)
+        return videos
 
     @property
     def _collection_movies(self) -> dict[str, str]:
@@ -355,7 +373,13 @@ class PlanCheck:
         """Videos that no key under `files` of the planned `INFO.yaml` of
         their library folder covers. A folder without a planned `INFO.yaml`
         is left out."""
-        raise NotImplementedError
+        return [
+            f'video without an INFO.yaml entry: {path}'
+            for folder, paths in self._placed_videos.items()
+                if (info := self._planned_infos.get(f'{folder}/INFO.yaml'))
+            for path in paths
+                if not covers(info.entries, _info_item(path))
+        ]  # fmt: skip
 
     @property
     def _width_problems(self) -> list[str]:
@@ -729,8 +753,16 @@ def _reading_line(path: str, read: tuple[str, str]) -> str:
 def _info_item(path: str) -> InfoItem:
     """Return the INFO.yaml item of a video by its new path in a library
     folder, with the episode code of its name. A video under `extras/`
-    holds no episode code."""
-    raise NotImplementedError
+    holds no episode code, as in `Library._kept_item`."""
+    inner = path.split('/', 2)[2]
+    folder, _, name = inner.rpartition('/')
+    found = EPISODE_NAME.search(name)
+    if not found or inner.startswith('extras/'):
+        return InfoItem(name, None, {}, '', False, folder)
+    season, codes = found.groups()
+    numbers = codes.split('e')[1:]
+    code = (int(season), int(numbers[0]))
+    return InfoItem(name, code, {}, '', False, folder, len(numbers))
 
 
 def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:

@@ -121,6 +121,22 @@ tests `movies/some.series.2001/` as a film folder. So
 `movies/some.series.2001/film.one.2001.mkv` gets
 `Kodi reads 'film one' 2001 from movies/some.series.2001/film.one.2001.mkv`.
 
+`check` refuses a video that a `move` row places in a library folder,
+when no key under `files` of the planned `INFO.yaml` of that folder
+covers it: `video without an INFO.yaml entry: <new path>`. A library
+folder is the folder one level below a top folder other than `_removed`,
+such as `shows/<show>`. A key covers a video in one of three forms. The
+key of a file name covers that video. A range key, such as
+`s01e01-s01e03` or `s01-s02`, covers each video with an episode in its
+range. The name of a subfolder, such as `extras`, covers each video in
+that subfolder. `check` reads the episode code from the new name, and
+reads no code under `extras/`. It reads the planned `INFO.yaml` from the
+`preview` folder beside the plan table, and only when the new path of
+the video passes the path tests above. The test leaves out a `keep` row,
+because the entry of a kept video is in the library. It also leaves out
+a path under `_removed/`, a file that is not a video, and a folder whose
+planned `INFO.yaml` is not in the `preview` folder.
+
 Kodi ends a title at a year word, and at a word that it knows as a tag,
 such as `extended` or `3d`. Without a year, Kodi reads a label as a part
 of the title when it does not know the first word of the label. So a
