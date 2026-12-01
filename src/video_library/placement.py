@@ -112,7 +112,7 @@ class Placement:
             return 'remove'
         if self.extension in SUBTITLES:
             return 'subtitle'
-        if self._episode_thumb:
+        if self._episode_thumb or self._late_thumb:
             return 'thumb'
         if self._artwork:
             return 'artwork'
@@ -428,7 +428,14 @@ class Placement:
         image outside `.actors/` that is no show image. Its stem ends in
         `-thumb`, and no listed video of its folder has the stem without
         `-thumb`."""
-        raise NotImplementedError
+        return (
+            bool(self._rule and self._rule.show)
+            and self.extension in IMAGES
+            and not self._in_actors
+            and self._stem.endswith('-thumb')
+            and not self.show_artwork_path
+            and self.artwork_owner not in self._listed_videos
+        )
 
     @property
     def _video_kind(self) -> str:

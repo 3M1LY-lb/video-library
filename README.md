@@ -293,6 +293,16 @@ changes no mode and no owner.
   `shows/some.show/some.show.s01e01.pilot-thumb.jpg`. The thumb of a copy
   takes the label of its copy, and the thumb takes the case of its video,
   as a subtitle does.
+- Under a rule with `show`, a late thumb joins the kept video of its
+  episode, as a late subtitle does. A late thumb is an image
+  `<release stem>-thumb.<ext>` beside no listed video of that stem. It
+  takes the name `<kept video stem>-thumb.<ext>` beside the kept video:
+  with the kept video `shows/x/x.s01e01.mkv`,
+  `late/Show.X.S01E01.WEB-GRP-thumb.jpg` becomes
+  `shows/x/x.s01e01-thumb.jpg`. `plan` stops with
+  `thumb without a video: <old path>` when the show keeps no video or two
+  videos of that episode. When the kept video already has a thumb at that
+  path, `check` refuses the plan with `new path used 2 times: <new path>`.
 - Under a rule with `show`, a show image `<word>.<ext>`, such as
   `poster.jpg`, and a season image go to the show folder `shows/<show>/`,
   in the lower-case name that Kodi reads. The word is an artwork word of

@@ -498,21 +498,26 @@ class Library:
     @cached_property
     def _thumb_videos(self) -> dict[str, str]:
         """The video of each episode thumb. The thumb has the path of its
-        placed video without the extension, then `-thumb`.
+        placed video without the extension, then `-thumb`, or it is a late
+        thumb and takes the kept video of its episode.
 
         Raises
         ------
         ValueError
-            The plan places no video for a thumb.
+            A thumb finds neither a placed video nor a kept video.
         """
         videos = {}
         for path, placement in self._placements.items():
             if placement.kind != 'thumb':
                 continue
             owner = placement.artwork_owner
-            if owner not in self._videos_by_stem:
+            if owner in self._listed_videos:
+                video = self._videos_by_stem.get(owner, '')
+            else:
+                video = self._kept_video(path)
+            if not video:
                 raise ValueError(f'thumb without a video: {path}')
-            videos[path] = self._videos_by_stem[owner]
+            videos[path] = video
         return videos
 
     @cached_property
