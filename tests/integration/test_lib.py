@@ -762,6 +762,18 @@ match = '^staging/2d/'
 show = 'x'
 regular_seasons = 1
 {COPIES_RULING}"""
+PLAIN_AND_SBS_3D_EPISODE_CATALOG = f"""
+[[rule]]
+match = '^staging/3d/'
+show = 'x'
+regular_seasons = 1
+label = 'sbs.3d'
+
+[[rule]]
+match = '^staging/2d/'
+show = 'x'
+regular_seasons = 1
+{COPIES_RULING}"""
 KEPT_PLAIN_COPY_CATALOG = f"""
 [[rule]]
 match = '^shows/'
@@ -773,6 +785,53 @@ show = 'x'
 regular_seasons = 1
 label = 'hsbs.3d'
 {COPIES_RULING}"""
+PLAIN_AND_EDITION_EPISODE = (
+    'staging/edition/Show.X.S01E01.Pilot.mkv',
+    'staging/plain/Show.X.S01E01.Pilot.mkv',
+)
+PLAIN_AND_EDITION_EPISODE_CATALOG = f"""
+[[rule]]
+match = '^staging/edition/'
+show = 'x'
+regular_seasons = 1
+label = 'extended'
+
+[[rule]]
+match = '^staging/plain/'
+show = 'x'
+regular_seasons = 1
+{COPIES_RULING}"""
+KEPT_PLAIN_EDITION_CATALOG = f"""
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+label = 'extended'
+{COPIES_RULING}"""
+KEPT_PLAIN_FILM = (
+    'movies/film.2001/INFO.yaml',
+    'movies/film.2001/film.2001.mp4',
+    'staging/Film.2001.Extended.mkv',
+)
+KEPT_PLAIN_FILM_CATALOG = """
+[[rule]]
+match = '^movies/film\\.2001/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.2001.mp4']
+
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+label = 'extended'
+"""
 PAIR_COPIES = (
     'copies/a/Show.X.S01E01E02.Pilot.mkv',
     'copies/b/Show.X.S01E01.Pilot.mkv',
@@ -3467,6 +3526,33 @@ class WritePlanTests(TestCase):
                 ],
             ),
             (
+                'an episode with the label sbs.3d',
+                PLAIN_AND_3D_EPISODE,
+                PLAIN_AND_SBS_3D_EPISODE_CATALOG,
+                [
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/2d/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
+                        'shows/x/x.s01e01.sbs.3d.pilot.en.srt\t'
+                    ),
+                    (
+                        'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.sbs.3d.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging/2d\t\t',
+                    'rmdir\tstaging/3d\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+            (
                 'an episode without a title',
                 UNTITLED_PLAIN_AND_3D_EPISODE,
                 PLAIN_AND_3D_EPISODE_CATALOG,
@@ -3497,6 +3583,42 @@ class WritePlanTests(TestCase):
                     (
                         'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
                         'shows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+            (
+                'an episode with a title and an edition copy',
+                PLAIN_AND_EDITION_EPISODE,
+                PLAIN_AND_EDITION_EPISODE_CATALOG,
+                [
+                    (
+                        'move\tstaging/edition/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.extended.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/plain/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.mkv\t'
+                    ),
+                    'create\t\tshows/x/INFO.yaml\t',
+                    'rmdir\tstaging/edition\t\t',
+                    'rmdir\tstaging/plain\t\t',
+                    'rmdir\tstaging\t\t',
+                ],
+            ),
+            (
+                'a kept episode beside a staged edition copy',
+                KEPT_COPY,
+                KEPT_PLAIN_EDITION_CATALOG,
+                [
+                    (
+                        'keep\tshows/x/x.s01e01.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.mkv\t'
+                    ),
+                    (
+                        'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
+                        'shows/x/x.s01e01.extended.pilot.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging\t\t',
@@ -3584,6 +3706,47 @@ class WritePlanTests(TestCase):
                 ],
             )
 
+    def test_plain_copy_beside_an_edition_copy(t) -> None:
+        t.inputs['listing'].write_text(listing_of(KEPT_PLAIN_FILM))
+        t.inputs['catalog'].write_text(KEPT_PLAIN_FILM_CATALOG)
+        old_info = t.inputs['texts'] / 'movies/film.2001/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text('files:\n  film.2001.mp4:\n    group: GRP\n')
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        info = t.out / 'preview/movies/film.2001/INFO.yaml'
+        problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv').problems
+
+        t.assertEqual(
+            rows,
+            [
+                (
+                    'remove\tmovies/film.2001/INFO.yaml\t'
+                    '_removed/movies/film.2001/INFO.yaml\t'
+                ),
+                (
+                    'keep\tmovies/film.2001/film.2001.mp4\t'
+                    'movies/film.2001/film.2001.mp4\t'
+                ),
+                (
+                    'move\tstaging/Film.2001.Extended.mkv\t'
+                    'movies/film.2001/film.2001.extended.mkv\t'
+                ),
+                'create\t\tmovies/film.2001/INFO.yaml\t',
+                'rmdir\tstaging\t\t',
+            ],
+        )
+        t.assertEqual(
+            info.read_text(),
+            'files:\n'
+            '  film.2001.extended.mkv:\n'
+            '    edition: Extended\n'
+            '  film.2001.mp4:\n'
+            '    group: GRP\n',
+        )
+        t.assertEqual(problems, [])
+
     def test_label_of_several_words(t) -> None:
         with t.subTest('names a copy by each word of its label'):
             t.inputs['listing'].write_text(listing_of([LABELLED_3D_COPY]))
@@ -3609,7 +3772,7 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
-        with t.subTest('refuses a label that starts another label'):
+        with t.subTest('passes a label that starts another label'):
             files = [LABELLED_3D_COPY, 'copies/b/film.mkv']
             t.inputs['listing'].write_text(listing_of(files))
             t.inputs['catalog'].write_text(PREFIX_LABEL_CATALOG)
@@ -3619,15 +3782,7 @@ class WritePlanTests(TestCase):
                 t.inputs['listing'], t.out / 'plan.tsv'
             ).problems
 
-            t.assertEqual(
-                problems,
-                [
-                    (
-                        'stem film.one.2001.3d is a prefix of '
-                        'film.one.2001.3d.hsbs in movies/film.one.2001'
-                    ),
-                ],
-            )
+            t.assertEqual(problems, [])
 
         with t.subTest('checks a film in a collection with one such copy'):
             t.inputs['listing'].write_text(listing_of([LABELLED_3D_COPY]))

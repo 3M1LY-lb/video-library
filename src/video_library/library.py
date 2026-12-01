@@ -1933,6 +1933,27 @@ def _holds_label(path: str, label: str) -> bool:
     return bool(re.search(pattern, PurePosixPath(path).stem))
 
 
+def stands_beside_plain(label: str) -> bool:
+    """Return whether a labelled copy may stand beside the plain copy.
+
+    The player pairs a subtitle with each video whose stem starts its
+    name, so the first word of the label must not read as a subtitle tag.
+
+    Parameters
+    ----------
+    label
+        The end of the stem of the labelled copy after the plain stem: a
+        dot and the label.
+
+    Returns
+    -------
+    bool
+        True when `label` is a dot and a label whose first word
+        `TOOL_TAGS` does not read as a tag.
+    """
+    raise NotImplementedError
+
+
 def _matching_video(
     videos: list[str], stem: str, key: str, in_subs: bool, by_episode: bool
 ) -> str:

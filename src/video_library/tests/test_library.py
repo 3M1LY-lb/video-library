@@ -5,7 +5,13 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from video_library import library
-from video_library.library import Disagreement, Library, Row, RulingEntry
+from video_library.library import (
+    Disagreement,
+    Library,
+    Row,
+    RulingEntry,
+    stands_beside_plain,
+)
 
 SRC = 'video_library.library'
 PLACEMENT_FACTS = [
@@ -1409,6 +1415,12 @@ class LibraryTests(TestCase):
             '3d-ja.mkv': ('x', ['s01e04'], rule(show='x', label='htab.3d')),
             'ja.mkv': ('x', ['s01e04'], rule(show='x', label='ja')),
             'by-ja.mkv': ('x', ['s01e04'], rule(show='x')),
+            'titled.mkv': ('x', ['s01e05'], rule(show='x')),
+            'edition.mkv': ('x', ['s01e05'], rule(show='x', label='extended')),
+            'kept-plain.mkv': ('x', ['s01e06'], rule(action='keep')),
+            'placed.mkv': ('x', ['s01e06'], rule(show='x', label='extended')),
+            'kept-cut.mkv': ('x', ['s01e07'], rule(action='keep')),
+            'cut.mkv': ('x', ['s01e07'], rule(show='x', label='cut')),
         }
         t.library._episode_shows = {
             path: show for path, (show, _, _) in files.items()
@@ -1424,6 +1436,13 @@ class LibraryTests(TestCase):
             ('true when each other copy has a 3D label', 'plain.mkv', True),
             ('false beside a copy with another label', 'by-ja.mkv', False),
             ('false beside a copy without a label', 'hsbs.mkv', False),
+            ('true beside an edition copy', 'titled.mkv', True),
+            ('true for a kept copy beside an edition', 'kept-plain.mkv', True),
+            (
+                'false beside a label that reads as a tag',
+                'kept-cut.mkv',
+                False,
+            ),
         ):
             with t.subTest(name):
                 ret = t.library._beside_3d_copies(path)
@@ -4775,3 +4794,37 @@ class KodiRootTests(TestCase):
                 ret = library._kodi_root(rule(**fields), path)
 
                 t.assertEqual(ret, expected)
+
+
+class StandsBesidePlainTests(TestCase):
+    """Unit tests for video_library.library.stands_beside_plain."""
+
+    def test_passes_a_label_whose_first_word_is_not_a_tag(t) -> None:
+        for label in ('.extended', '.hsbs.3d', '.3d.hsbs', '.1080p', '.100'):
+            with t.subTest(label):
+                ret = stands_beside_plain(label)
+                t.assertIs(ret, True)
+
+    def test_passes_a_3d_label(t) -> None:
+        for label in ('.sbs.3d', '.tab.3d', '.ou.3d', '.hsbs.3d'):
+            with t.subTest(label):
+                ret = stands_beside_plain(label)
+                t.assertIs(ret, True)
+
+    def test_refuses_a_label_whose_first_word_is_a_tag(t) -> None:
+        for label in ('.ja', '.dc', '.cut', '.2', '.99'):
+            with t.subTest(label):
+                ret = stands_beside_plain(label)
+                t.assertIs(ret, False)
+
+    def test_refuses_a_stem_end_without_a_label(t) -> None:
+        for end in ('', '.', '.extended.', 'x.3d', '..extended'):
+            with t.subTest(repr(end)):
+                ret = stands_beside_plain(end)
+                t.assertIs(ret, False)
+
+    def test_refuses_a_first_word_of_one_character(t) -> None:
+        for label in ('.a', '.b', '.e', '.1', '.a.extended'):
+            with t.subTest(label):
+                ret = stands_beside_plain(label)
+                t.assertIs(ret, False)

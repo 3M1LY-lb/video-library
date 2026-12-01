@@ -97,11 +97,14 @@ class PlanCheckTests(TestCase):
                 t.assertEqual(ret, [])
 
         for path in (
+            'movies/film.title.2001/film.title.2001.sbs.3d.mp4',
             'movies/film.title.2001/film.title.2001.hsbs.3d.mp4',
+            'movies/film.title.2001/film.title.2001.3d.hsbs.mp4',
+            'movies/film.title.2001/film.title.2001.extended.mp4',
             'shows/show.one/show.one.s01e01.htab.3d.mkv',
         ):
             with t.subTest(
-                'finds none in a plain copy beside a 3D copy', path=path
+                'finds none in a plain copy beside a labelled copy', path=path
             ):
                 rows = list(VALID)
                 rows[6] = Row('move', 'F/Release Notes.nfo', path, '')
@@ -387,9 +390,7 @@ class PlanCheckTests(TestCase):
             (
                 {4: Row('move', 'F/Film.mkv', 'movies/kept.2000/kept.2000.mkv',
                         '')},
-                [('stem kept.2000 is a prefix of kept.2000.extended in '
-                  'movies/kept.2000'),
-                 'stem kept is a prefix of kept.2000 in movies/kept.2000'],
+                ['stem kept is a prefix of kept.2000 in movies/kept.2000'],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
@@ -405,10 +406,9 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
-                        'movies/film.title.2001/film.title.2001.3d.hsbs.mp4',
-                        '')},
-                [('stem film.title.2001 is a prefix of '
-                  'film.title.2001.3d.hsbs in movies/film.title.2001')],
+                        'movies/film.title.2001/film.title.2001.cut.mp4', '')},
+                [('stem film.title.2001 is a prefix of film.title.2001.cut in '
+                  'movies/film.title.2001')],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
@@ -2176,6 +2176,28 @@ class Beside3dTests(TestCase):
 
     def test_refuses_a_label_whose_last_word_is_not_3d(t) -> None:
         ret = _beside_3d('shows/show', 'plain', 'plain.3d.hsbs')
+        t.assertIs(ret, False)
+
+    def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
+        t.clean_title.return_value = ('plain', '2001')
+
+        ret = _beside_3d('movies/film', 'plain', 'plain.extended')
+
+        t.assertIs(ret, True)
+        t.assertEqual(
+            t.clean_title.mock_calls,
+            [call('plain'), call('plain.extended')],
+        )
+
+    def test_refuses_a_label_whose_first_word_is_a_tag(t) -> None:
+        t.clean_title.return_value = ('plain', '2001')
+        for label in ('ja', 'cut'):
+            with t.subTest(label):
+                ret = _beside_3d('movies/film', 'plain', f'plain.{label}')
+                t.assertIs(ret, False)
+
+    def test_refuses_an_edition_copy_in_a_show_folder(t) -> None:
+        ret = _beside_3d('shows/show', 'plain', 'plain.extended')
         t.assertIs(ret, False)
 
 
