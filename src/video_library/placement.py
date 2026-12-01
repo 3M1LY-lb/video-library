@@ -9,7 +9,7 @@ from video_library.names import padded, slug
 from video_library.release_name import ReleaseName
 
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))
-SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx'))
+SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
 IMAGES = frozenset(('jpg', 'png'))
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
 SHOW_NFO = 'tvshow.nfo'

@@ -493,6 +493,8 @@ changes no mode and no owner.
   `INFO.yaml` entry covers both episodes. A rule can set `episode_count`,
   the number of episodes of the file, in place of the number that the
   name states.
+- `plan` and `check` treat a file with the extension `srt`, `ass`, `ssa`,
+  `sub`, `idx` or `smi` as a subtitle.
 - When the old folder of a subtitle holds no video that the plan places,
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
