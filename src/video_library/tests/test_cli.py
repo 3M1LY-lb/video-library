@@ -309,6 +309,22 @@ class MainTests(TestCase):
                 '<dry run: 1 steps, nothing changed>\n',
             )
 
+        with t.subTest('preflight prints each note before its report'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            drive_run.reset_mock()
+            check_plan.reset_mock()
+            check_plan.return_value = plan_check([], ['a note'])
+            run.failures = []
+            run.step_count = 4
+
+            ret = main(['preflight', *drive])
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                stdout.getvalue(), '<a note>\n<preflight passed: 4 steps>\n'
+            )
+
         with t.subTest('apply runs the plan check before the preflight'):
             stdout.truncate(0)
             stdout.seek(0)
@@ -343,7 +359,24 @@ class MainTests(TestCase):
             check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
             drive_run.assert_not_called()
 
-        for command in ('apply', 'delete'):
+        with t.subTest('preflight runs the plan check first'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            drive_run.reset_mock()
+            check_plan.reset_mock()
+            check_plan.return_value = plan_check(['bad row: x'], ['a note'])
+
+            ret = main(['preflight', *drive])
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                stdout.getvalue(),
+                '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
+            )
+            check_plan.assert_called_once_with(Path('l.tsv'), Path('p.tsv'))
+            drive_run.assert_not_called()
+
+        for command in ('preflight', 'apply', 'delete'):
             with t.subTest(
                 'a ValueError of the plan check stops the command',
                 command=command,
@@ -361,7 +394,7 @@ class MainTests(TestCase):
                 )
                 drive_run.assert_not_called()
 
-        for command in ('apply', 'delete'):
+        for command in ('preflight', 'apply', 'delete'):
             with t.subTest(
                 'a ValueError of a check property stops the command',
                 command=command,

@@ -2302,11 +2302,11 @@ class ApplyCommandTests(TestCase):
         )
         t.assertFalse((t.root / 'shows').exists())
 
-    def test_apply_and_delete_stop_at_a_check_stop(t) -> None:
+    def test_drive_commands_stop_at_a_check_stop(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
         preview.write_bytes(b'\xff\n')
 
-        for command in ('apply', 'delete'):
+        for command in ('preflight', 'apply', 'delete'):
             with t.subTest(command):
                 ret = run(command, *t.common)
 
@@ -2328,6 +2328,18 @@ class ApplyCommandTests(TestCase):
             ret.stdout,
             r'\Anote: no planned INFO\.yaml: movies/film\.title\.2001\n'
             r'(?:.+\n)+dry run: 4 steps, nothing changed\n\Z',
+        )
+
+    def test_preflight_prints_a_note_first(t) -> None:
+        (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
+
+        ret = run('preflight', *t.common, *t.scope)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'note: no planned INFO.yaml: movies/film.title.2001\n'
+            'preflight passed: 4 steps\n',
         )
 
     def test_apply_run_stop(t) -> None:
@@ -2375,6 +2387,27 @@ class ApplyCommandTests(TestCase):
         t.assertIn(f'bad row: mvoe {SHOW}/REKAKO.txt', ret.stdout)
         t.assertRegex(ret.stdout, r'check failed: \d+ problems\n$')
         t.assertFalse((t.root / 'shows').exists())
+
+    def test_drive_commands_refuse_a_hand_row_without_an_info_entry(t) -> None:
+        old = 'Show.One.S01E03.1080p.WEB-DL.x264-GRP.mkv'
+        new = 'shows/show.one/show.one.s01e03.mkv'
+        (t.root / old).write_bytes(b'0123456789')
+        with t.inputs['listing'].open('a') as listing:
+            listing.write(f'f\t10\t{old}\n')
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write(f'move\t{old}\t{new}\t\n')
+
+        for command in ('preflight', 'apply'):
+            with t.subTest(command):
+                ret = run(command, *t.common, *t.scope)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout,
+                    'video without an INFO.yaml entry: '
+                    'shows/show.one/show.one.s01e03.mkv\n'
+                    'check failed: 1 problems\n',
+                )
 
     def test_apply_plan_folder(t) -> None:
         ret = run(
