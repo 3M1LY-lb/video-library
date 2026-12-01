@@ -1099,6 +1099,7 @@ class PlanCommandTests(TestCase):
             t.assertIn(f'move\t{first}\t{new}\t', rows)
             t.assertIn(f'remove\t{second}\t_removed/{second}\t', rows)
             t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertIn('actor namesakes: 1\n', planned.stdout)
 
         with t.subTest('two sizes'):
             out = t.root / 'two-sizes'

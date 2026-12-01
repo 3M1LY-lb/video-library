@@ -76,6 +76,7 @@ class MainTests(TestCase):
             ]
             write_plan.return_value.rulings = [sentinel.ruling]
             write_plan.return_value.notes = ['note one', 'note two']
+            write_plan.return_value.actor_namesakes = frozenset()
 
             ret = main(PLAN_ARGUMENTS)
 
@@ -99,6 +100,27 @@ class MainTests(TestCase):
                 '<rulings: 1>\n'
                 '<note one>\n'
                 '<note two>\n',
+            )
+
+        with t.subTest('plan counts the actor namesakes'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            write_plan.return_value.rows = []
+            write_plan.return_value.rulings = []
+            write_plan.return_value.notes = []
+            write_plan.return_value.actor_namesakes = frozenset(
+                {'a/.actors/A_B.jpg', 'b/.actors/A_B.jpg'}
+            )
+
+            ret = main(PLAN_ARGUMENTS)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                stdout.getvalue(),
+                '<plan written to out>\n'
+                '<rows: 0>\n'
+                '<actor namesakes: 2>\n'
+                '<rulings: 0>\n',
             )
 
         for stop, expected in (
