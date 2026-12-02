@@ -2788,6 +2788,7 @@ class LibraryTests(TestCase):
     ) -> None:
         info_file_class.return_value.text = 'text'
         t.library._leaving_entry_files = []
+        t.library._new_namesakes = []
         t.library._placements = {
             'e.mkv': placement(
                 'episode', season=1, episode=2, episode_count=2, crc32=''
@@ -3233,6 +3234,21 @@ class LibraryTests(TestCase):
                 'shows/y/a.mkv, shows/y/b.mkv',
             )
 
+        with t.subTest('raises ValueError for new videos of one name'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._leaving_entry_files = []
+            t.library._new_namesakes = [
+                ('shows/y/INFO.yaml', ['a.mkv', 'b.mkv'])
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._info_files
+
+            t.assertEqual(
+                str(caught.exception),
+                'files of one name in shows/y/INFO.yaml: a.mkv, b.mkv',
+            )
+
     def test__unkeyed(t) -> None:
         t.library._placements = {
             path: placement('episode')
@@ -3346,6 +3362,35 @@ class LibraryTests(TestCase):
             ret = t.library._leaving_entry_files
 
             t.assertEqual(ret, [])
+
+    def test__new_namesakes(t) -> None:
+        t.library._placements = {
+            'a.mkv': placement('episode'),
+            'b.mkv': placement('extra'),
+            'c.mkv': placement('extra'),
+            'd.mkv': placement('extra'),
+            'e.mkv': placement('episode'),
+        }
+        with t.subTest('returns the videos of one new name in one folder'):
+            t.library._targets = {
+                'a.mkv': 'shows/x/x.s01e01.mkv',
+                'b.mkv': 'shows/x/extras/x.s01e01.mkv',
+                'c.mkv': 'shows/x/extras/X.S01E01.mkv',
+                'd.mkv': 'shows/y/extras/x.s01e01.mkv',
+                'e.mkv': 'other/x.s01e01.mkv',
+            }
+
+            ret = t.library._new_namesakes
+
+            t.assertEqual(ret, [('shows/x/INFO.yaml', ['a.mkv', 'b.mkv'])])
+
+        with t.subTest('returns a carried video'):
+            t.library.__dict__.pop('_new_namesakes', None)
+            t.library._carried = {'a.mkv': 'shows/x/x.s01e01.mkv'}
+
+            ret = t.library._new_namesakes
+
+            t.assertEqual(ret, [('shows/x/INFO.yaml', ['a.mkv', 'b.mkv'])])
 
     def test__moved(t) -> None:
         with t.subTest('returns a video that the plan moves in its folder'):

@@ -1140,6 +1140,12 @@ class Library:
         )  # fmt: skip
 
     @cached_property
+    def _new_namesakes(self) -> list[tuple[str, list[str]]]:
+        """The old paths of the new videos that take one file name in one
+        new INFO.yaml, with the path of that file."""
+        raise NotImplementedError
+
+    @cached_property
     def _carried(self) -> dict[str, str]:
         """The new path of each renamed or moved video whose kept entry
         follows it, by old path. A key of the kept entries of its old

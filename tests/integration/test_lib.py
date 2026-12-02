@@ -4896,6 +4896,61 @@ class WritePlanTests(TestCase):
 
             t.assertTrue((t.out / 'plan.tsv').exists())
 
+    def test_new_videos_of_one_name(t) -> None:
+        show = "show = 'x'\nregular_seasons = 1\n"
+        in_place = (
+            f"[[rule]]\nmatch = '^shows/x/extras/'\n{show}extra = true\n\n"
+            f"[[rule]]\nmatch = '^shows/x/x\\.s01e01\\.mkv$'\n{show}"
+        )
+        placed = (
+            f"[[rule]]\nmatch = '^staging/extra/'\n{show}extra = true\n\n"
+            f"[[rule]]\nmatch = '^New/'\n{show}"
+        )
+        extras = [
+            'staging/extra/b/x.s01e01.mkv',
+            'staging/extra/x.s01e01.mkv',
+        ]
+        t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
+        for name, files, catalog, expected in (
+            (
+                'an episode and an extra in place',
+                ['shows/x/x.s01e01.mkv', 'shows/x/extras/x.s01e01.mkv'],
+                in_place,
+                (
+                    'files of one name in shows/x/INFO.yaml: '
+                    'shows/x/extras/x.s01e01.mkv, shows/x/x.s01e01.mkv'
+                ),
+            ),
+            (
+                'an episode and an extra',
+                [NEW, extras[1]],
+                placed,
+                (
+                    'files of one name in shows/x/INFO.yaml: '
+                    'New/Show.X.S01E01.1080p.WEB-DL.x264-GRP.mkv, '
+                    'staging/extra/x.s01e01.mkv'
+                ),
+            ),
+            (
+                'an episode and two extras',
+                [NEW, *extras],
+                placed,
+                (
+                    'files of one name in shows/x/INFO.yaml: '
+                    'New/Show.X.S01E01.1080p.WEB-DL.x264-GRP.mkv, '
+                    'staging/extra/b/x.s01e01.mkv, staging/extra/x.s01e01.mkv'
+                ),
+            ),
+        ):
+            with t.subTest(f'stops at {name} of one name'):
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(catalog)
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(str(caught.exception), expected)
+
     def test_kept_video_with_the_name_of_another_file(t) -> None:
         pilot = 'Show.X.S01E01.Pilot.1080p.WEB-DL.x264-GRP'
         third = 'Show.X.S01E03.Third.1080p.WEB-DL.x264-GRP'
