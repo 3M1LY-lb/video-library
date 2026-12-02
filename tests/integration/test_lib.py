@@ -5107,16 +5107,32 @@ class WritePlanTests(TestCase):
                 problems, ['order tag of a wrong form: movies/x/film.one']
             )
 
-        with t.subTest('stops on a collection without an order'):
+        with t.subTest('places a film without an order in its collection'):
             t.inputs['listing'].write_text(listing_of([STAGED_VIDEO]))
             t.inputs['catalog'].write_text(UNORDERED_COLLECTION_CATALOG)
 
-            with t.assertRaises(ValueError) as caught:
-                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            # check_plan must pass the folder form that write_plan writes.
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            info = t.out / 'preview/movies/saga/film.2001/INFO.yaml'
 
             t.assertEqual(
-                str(caught.exception),
-                "collection without order in the rule '^staging/'",
+                [
+                    row
+                    for row in rows
+                        if 'movies/' in row
+                ],
+                [
+                    (
+                        f'move\t{STAGED_VIDEO}\t'
+                        'movies/saga/film.2001/film.2001.mkv\t'
+                    ),
+                    'create\t\tmovies/saga/film.2001/INFO.yaml\t',
+                ],
+            )  # fmt: skip
+            t.assertEqual(
+                info.read_text().splitlines()[:3],
+                ['collection: saga', 'files:', '  film.2001.mkv:'],
             )
 
         for title, files, catalog, message in (

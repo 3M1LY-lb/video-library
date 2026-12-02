@@ -490,11 +490,22 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(ret[0].episode_digits, value)
 
+        with t.subTest('reads a collection without an order'):
+            t.catalog._tables = {
+                'rule': [
+                    {'match': 'x', 'movie': 'film.2001', 'collection': 'saga'}
+                ]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [(rule.collection, rule.order) for rule in ret],
+                [('saga', '')],
+            )
+
         for table, message in (
-            (
-                {'movie': 'film.2001', 'collection': 'saga'},
-                "collection without order in the rule 'x'",
-            ),
             (
                 {'movie': 'film.2001', 'order': '020.0'},
                 "order without collection in the rule 'x'",
@@ -652,16 +663,15 @@ class CatalogTests(TestCase):
                 ),
             ),
         ):
-            with t.subTest(title):
-                t.catalog._tables = {
-                    'rule': [table, collection | {'order': '010.0'}]
-                }
-                t.catalog.__dict__.pop('_rules', None)
+            for order in ({'order': '010.0'}, {}):
+                with t.subTest(title, **order):
+                    t.catalog._tables = {'rule': [table, collection | order]}
+                    t.catalog.__dict__.pop('_rules', None)
 
-                with t.assertRaises(ValueError) as caught:
-                    t.catalog._rules
+                    with t.assertRaises(ValueError) as caught:
+                        t.catalog._rules
 
-                t.assertEqual(str(caught.exception), message)
+                    t.assertEqual(str(caught.exception), message)
 
         for title, tables in (
             (

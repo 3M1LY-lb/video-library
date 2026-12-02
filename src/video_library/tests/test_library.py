@@ -4731,6 +4731,11 @@ class MovieFolderTests(TestCase):
             ret = library._movie_folder(film)
             t.assertEqual(ret, 'movies/saga/030.5.m.2001')
 
+        with t.subTest('puts a film without an order below its collection'):
+            film = rule(movie='m.2001', collection='saga')
+            ret = library._movie_folder(film)
+            t.assertEqual(ret, 'movies/saga/m.2001')
+
         with t.subTest('returns the series folder for a film of a series'):
             ret = library._movie_folder(rule(movie='m.2001', series='saga'))
             t.assertEqual(ret, 'movies/saga')

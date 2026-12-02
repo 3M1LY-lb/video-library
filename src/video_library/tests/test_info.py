@@ -161,6 +161,20 @@ class InfoFileTests(TestCase):
                 '    group: OLD\n',
             )
 
+        with t.subTest('names the collection of a film without an order'):
+            t.info_file._show = ''
+            t.info_file._collection = 'saga'
+            t.info_file._order = ''
+            t.info_file._entries = [('film.2001.mkv', {'audio': 'AAC 2.0'})]
+            t.info_file._kept_entries = {}
+
+            ret = t.info_file.text
+
+            t.assertEqual(
+                ret.splitlines()[:3],
+                ['collection: saga', 'files:', '  film.2001.mkv:'],
+            )
+
         with t.subTest('names the collection and the order tag of a film'):
             t.info_file._show = 'show.one'
             t.info_file._collection = 'saga'
