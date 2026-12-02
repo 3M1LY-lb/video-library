@@ -251,6 +251,11 @@ class PlanCheck:
                     f'new path {row.new} meets the old path of a later row: '
                     f'{met[1]}'
                 )
+            elif met and met[0] == index and row.old == row.new:
+                problems.append(
+                    f'move row onto its own path: {row.new}: '
+                    'give the file a keep rule'
+                )
             elif met and met[0] == index:
                 problems.append(
                     'old and new paths differ only in case: '

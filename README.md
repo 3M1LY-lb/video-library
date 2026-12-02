@@ -1084,7 +1084,8 @@ new `INFO.yaml` holds the old entry of `film.2001.mp4` under
 keep rule for it, such as `match = '^movies/film\.2001/\.actors/'` with
 `action = 'keep'`, stands before the rule of the library folder. Without
 it, each file there gets a `move` row onto its own path, and `check`
-refuses the row with `old and new paths differ only in case`.
+refuses the row with
+`move row onto its own path: <path>: give the file a keep rule`.
 
 When a folder rule with `action = 'remove'` moves one copy out, the
 poster and the fanart of that copy leave with it. A rule for those
