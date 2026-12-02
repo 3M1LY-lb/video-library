@@ -5324,6 +5324,15 @@ class WritePlanTests(TestCase):
                     'the collection another name'
                 ),
             ),
+            (
+                'stops on a film folder named extras',
+                [STAGED_VIDEO],
+                UNORDERED_COLLECTION_CATALOG.replace('film.2001', 'extras'),
+                (
+                    "bad movie in the rule '^staging/': 'extras'; give the "
+                    'movie another name'
+                ),
+            ),
         ):
             with t.subTest(title):
                 t.inputs['listing'].write_text(listing_of(files))

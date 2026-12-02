@@ -505,6 +505,23 @@ class CatalogTests(TestCase):
                 [('saga', '')],
             )
 
+        with t.subTest('raises ValueError on a film folder named extras'):
+            t.catalog._tables = {
+                'rule': [
+                    {'match': 'x', 'movie': 'extras', 'collection': 'saga'}
+                ]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "bad movie in the rule 'x': 'extras'; give the movie another "
+                'name',
+            )
+
         with t.subTest('raises ValueError on films with and without an order'):
             t.catalog._tables = {
                 'rule': [
