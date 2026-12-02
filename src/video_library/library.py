@@ -246,7 +246,7 @@ class Library:
 
     @property
     def notes(self) -> list[str]:
-        """One line for each film folder of a collection that the plan
+        """One line for each film folder with an order tag that the plan
         fills and that holds no Kodi `.nfo` file after the plan. Kodi then
         reads the folder name, with the order tag. Then one line for an XML
         fault of a Kodi `.nfo` file of a video, one line for each value of
@@ -611,12 +611,12 @@ class Library:
 
     @cached_property
     def _film_folders(self) -> set[str]:
-        """The film folder of each placed film of a collection."""
+        """The film folder of each placed film with an order."""
         return {
             _movie_folder(self._rules[path])
             for path, placement in self._placements.items()
                 if placement.kind == 'movie'
-                and self._rules[path].collection
+                and self._rules[path].order
         }  # fmt: skip
 
     @cached_property

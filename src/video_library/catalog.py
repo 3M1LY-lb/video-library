@@ -141,6 +141,8 @@ class Catalog:
             2 to 4, or an episode_digits without a show.
             A collection table holds a name that no rule holds as its
             collection, or a fault that `collection_tables` names.
+            A collection table holds a sort_prefix, and a rule of its
+            collection holds no order.
         """
         rules = [self._rule(table) for table in self._tables.get('rule', [])]
         movies = {
@@ -193,6 +195,13 @@ class Catalog:
         for name in self.collection_tables:
             if not any(rule.collection == name for rule in rules):
                 raise ValueError(f'collection table {name!r} without a rule')
+            if self.collection_tables[name].sort_prefix and name in plain:
+                raise ValueError(
+                    f'collection table {name!r} with sort_prefix and a film '
+                    'without an order, such as in the rule '
+                    f'{plain[name]!r}; remove sort_prefix, or give each film '
+                    'an order'
+                )
         return rules
 
     @cached_property

@@ -586,6 +586,11 @@ changes no mode and no owner.
 - The sort key of a film in a collection is the `sort_prefix` of its table
   and then its order tag without the dot, such as `pre0100` for the prefix
   `pre` and the order `010.0`.
+- `plan` stops with `collection table 'x' with sort_prefix and a film
+  without an order, such as in the rule '^staging/one/'; remove
+  sort_prefix, or give each film an order` when a rule of a collection
+  with a `sort_prefix` table holds no `order`. The key `set` holds for a
+  collection with or without orders.
 - `plan` stops at a fault of a `[[collection]]` table. A table without a
   name stops it with `collection table 2 without a name`, where the number
   counts the tables from 1. A key other than `name`, `set` and
@@ -1412,10 +1417,12 @@ set '<set>' and sort title '<sort title>' in <old path>: the rule holds no colle
 film .nfo with the root 'episodedetails': <new path>
 ```
 
-- The first note names a film folder that the plan fills and that holds
-  no Kodi `.nfo` file after the plan. Kodi then reads the folder name,
-  with its order tag, as the name of the film. A kept `.nfo` file of the
-  folder counts, and `plan` does not read its text.
+- The first note names a film folder with an order tag that the plan
+  fills and that holds no Kodi `.nfo` file after the plan. Kodi then
+  reads the folder name, with its order tag, as the name of the film. A
+  kept `.nfo` file of the folder counts, and `plan` does not read its
+  text. A film folder without an order tag gets no such note, because
+  Kodi reads its folder name as the name of the film.
 - The second note names a Kodi `.nfo` file of a video that the plan
   places, when its XML form holds a fault. Text after the root element
   does not count. A
