@@ -190,7 +190,7 @@ class Catalog:
             fault, such as a rule table without match or a ruling with a
             bad id.
         """
-        raise NotImplementedError
+        self._rules, self.collection_tables, self.rulings  # noqa: B018
 
     @cached_property
     def rulings(self) -> dict[str, Ruling]:

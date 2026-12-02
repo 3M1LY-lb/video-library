@@ -115,8 +115,8 @@ def check_plan(
         A table or the catalog cannot be read.
     ValueError
         The listing reader refuses the listing, a table or the catalog is
-        not UTF-8, `Catalog` refuses the TOML text or a rule table of
-        the catalog, or `resolve_preview` refuses `preview`.
+        not UTF-8, `Catalog` refuses the TOML text or a table of the
+        catalog, or `resolve_preview` refuses `preview`.
     """
     if plan.is_dir():
         raise IsADirectoryError(
@@ -127,9 +127,9 @@ def check_plan(
     rules: Catalog | None = None
     if catalog is not None:
         rules = Catalog(catalog.read_text(encoding='utf-8'))
-        # `Catalog.rule` parses each rule table, and the path '' only
-        # starts that parse, so that a fault stops the check of each plan.
-        rules.rule('')
+        # `Catalog.parse` reads each table, so that a fault stops the check
+        # of each plan, also of a plan without a keep row.
+        rules.parse()
     drive = Listing(table_lines(listing))
     return PlanCheck(drive, table_lines(plan), own_preview, second, rules)
 

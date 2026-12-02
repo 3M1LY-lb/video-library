@@ -120,9 +120,12 @@ With `--catalog <file>`, the test also covers a video that a `keep` row
 leaves in its place when its rule in the catalog places it in a Kodi
 library, because `plan` writes a new entry for that video. It leaves out
 the other `keep` rows, because `plan` does not write an entry for such a
-file. The catalog must be the one that `plan` read. With another
-catalog, `check` can refuse a right plan, such as when the other catalog
-places a video that a keep rule kept. It can also pass a missing entry,
+file. The catalog must be the one that `plan` read. A catalog with a
+fault stops `check` with exit code 1 and a `check stopped:` line, such
+as `check stopped: bad ruling id: 'Bad Id'`, also for a plan without a
+`keep` row. With another catalog, `check` can refuse a right plan, such
+as when the other catalog places a video that a keep rule kept. It can
+also pass a missing entry,
 such as when no rule of the other catalog fits the path, or when a
 `remove` rule fits it first. Without `--catalog`, the test leaves out
 each `keep` row, and when the plan holds a `keep` row of a video in a
