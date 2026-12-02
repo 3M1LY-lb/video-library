@@ -19,7 +19,7 @@ SRC = 'video_library.library'
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
     'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
-    'number', 'show_artwork_path',
+    'number', 'show_artwork_path', 'replaced_language',
     'artwork_owner',
 ]  # fmt: skip
 
@@ -690,6 +690,7 @@ class LibraryTests(TestCase):
         }
         t.library._nfo_folders = {'movies/x/030.0.c', 'movies/x/040.0.d'}
         t.library._nfo_notes = ['nfo note one', 'nfo note two']
+        t.library._language_notes = ['language note']
 
         ret = t.library.notes
 
@@ -706,6 +707,24 @@ class LibraryTests(TestCase):
                 ),
                 'nfo note one',
                 'nfo note two',
+                'language note',
+            ],
+        )
+
+    def test__language_notes(t) -> None:
+        t.library._subtitle_placements = {
+            'b.srt': subtitle('de', replaced_language='en'),
+            'a.srt': subtitle('de', replaced_language='it'),
+            'c.srt': subtitle('de', replaced_language=''),
+        }
+
+        ret = t.library._language_notes
+
+        t.assertEqual(
+            ret,
+            [
+                'rule language de replaces it of the old name: a.srt',
+                'rule language de replaces en of the old name: b.srt',
             ],
         )
 

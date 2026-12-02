@@ -229,6 +229,13 @@ class Placement:
         return ''
 
     @property
+    def replaced_language(self) -> str:
+        """The language of the old name that the rule language replaces,
+        or an empty text. A tagless rule gives a name without a language,
+        so it replaces none."""
+        raise NotImplementedError
+
+    @property
     def role(self) -> str:
         """The role of a subtitle: a word of `ROLES`, or an empty text.
 

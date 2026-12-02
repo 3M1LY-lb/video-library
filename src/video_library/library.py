@@ -682,6 +682,12 @@ class Library:
         )
 
     @cached_property
+    def _language_notes(self) -> list[str]:
+        """One line for each subtitle whose rule language replaces another
+        language of its old name, in old path order."""
+        raise NotImplementedError
+
+    @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
         subtitles = {

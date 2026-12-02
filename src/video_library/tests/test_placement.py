@@ -306,6 +306,28 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_replaced_language(t) -> None:
+        for path, fields, expected in (
+            ('Film/Film.2001.en.forced.srt', {'language': 'de'}, 'en'),
+            ('Film/Film.2001.English.srt', {'language': 'de'}, 'en'),
+            ('Film/Film.2001.de.srt', {'language': 'de'}, ''),
+            (
+                'Film/Film.2001.en.srt',
+                {'language': 'de', 'tagless': True},
+                '',
+            ),
+            ('Film/Film.2001.srt', {'language': 'de'}, ''),
+            ('Film/Film.2001.en.srt', {}, ''),
+        ):
+            with t.subTest(path, **fields):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.replaced_language
+
+                t.assertEqual(ret, expected)
+
     def test__name_role(t) -> None:
         for path, expected in (
             ('Film/English.srt', ''),

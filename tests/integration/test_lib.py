@@ -3218,6 +3218,31 @@ class WritePlanTests(TestCase):
 
                 t.assertIn(expected, rows)
 
+    def test_note_of_a_rule_language(t) -> None:
+        t.inputs['listing'].write_text(
+            listing_of(
+                [
+                    'staging/Film/Film.mkv',
+                    'staging/Film/Film.de.srt',
+                    'staging/Film/Film.en.forced.srt',
+                ]
+            )
+        )
+        t.inputs['catalog'].write_text(STAGED_LANGUAGE_CATALOG)
+
+        library = write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        notes = library.notes
+
+        t.assertEqual(
+            notes,
+            [
+                (
+                    'rule language de replaces en of the old name: '
+                    'staging/Film/Film.en.forced.srt'
+                ),
+            ],
+        )
+
     def test_kept_movie_folder(t) -> None:
         # The second sub-test extends the listing of the first one.
         with t.subTest('a suspect kept video stays out of DISAGREEMENTS.txt'):
