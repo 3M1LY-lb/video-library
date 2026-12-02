@@ -1311,18 +1311,35 @@ SAME_ACTOR_FILES = [
     'staging/two/Film.Two.mkv',
     'staging/two/.actors/Same_Name.jpg',
 ]
-SUBTITLE_FOLDER_SERIES_CATALOG = """
+SAME_ACTOR_CATALOG = """
+[[rule]]
+match = '^staging/one/'
+movie = 'film.one.2001'
+label = '4k'
+
+[[rule]]
+match = '^staging/two/'
+movie = 'film.one.2001'
+label = 'cut'
+"""
+SUBTITLE_FOLDER_COLLECTION_CATALOG = """
 [[rule]]
 match = '^staging/pack/(Film[.]One|one/)'
 movie = 'film.one.2001'
-series = 'saga'
+collection = 'saga'
 subtitle_folder = true
 
 [[rule]]
 match = '^staging/pack/Film[.]Two'
 movie = 'film.two'
-series = 'saga'
+collection = 'saga'
 """
+FILM_NFO_TEXT = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>\n'
+    '<movie>\n'
+    '  <title>Film</title>\n'
+    '</movie>\n'
+)
 FILM_ONE = 'movies/film.one.2001'
 FILM_ONE_MOVES = {
     '.actors/Actor_One.jpg': '.actors/Actor_One.jpg',
@@ -1394,25 +1411,27 @@ SAGA_FILES = [
     'movies/film.two.2002/film.two.2002.mkv',
     'staging/Film.Three.2003.1080p.WEB-DL.x264-GRP.mkv',
 ]
-SAGA_INFO = (
-    'series: saga\n'
-    'files:\n'
-    '  film.three.mkv:\n'
-    '    movie: film.three\n'
-    '    source: WEB-DL\n'
-    '    group: GRP\n'
-    '  film.one.mkv:\n'
-    '    movie: film.one\n'
-    '    source: WEB-DL\n'
-    '    group: ONE\n'
-    '  film.two.mkv:\n'
-    '    movie: film.two\n'
-    '    source: WEB-DL\n'
-    '    group: TWO\n'
-    'crc32:\n'
-    "  film.one.mkv: 'AABBCCDD'\n"
-    "  film.two.mkv: '11223344'\n"
-)
+COPIES_CATALOG = f"""{FILM_ONE_INFO_RULE}
+[[rule]]
+match = '^movies/film\\.two\\.2002/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['film.two.2002.mkv']
+
+[[rule]]
+match = '^movies/film\\.one\\.2001/'
+movie = 'film.three.2003'
+label = '4k'
+
+[[rule]]
+match = '^movies/film\\.two\\.2002/'
+movie = 'film.three.2003'
+label = 'cut'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.three.2003'
+label = 'extended'
+"""
 STAY_INFO = (
     'files:\n'
     '  film.one.2001.mkv:\n'
@@ -1508,6 +1527,20 @@ match = '^staging/'
 movie = 'saga.two'
 series = 'saga'
 """
+SAGA_RENAME_RULES = """
+[[rule]]
+match = '^movies/saga\\.two\\.2002/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['saga.two.2002.mkv']
+
+[[rule]]
+match = '^movies/saga\\.two\\.2002/'
+movie = 'saga.two'
+
+[[rule]]
+match = '^staging/'
+movie = 'saga.two'
+"""
 SAGA_KEPT_RULES = """
 [[rule]]
 match = '^movies/'
@@ -1516,7 +1549,6 @@ action = 'keep'
 [[rule]]
 match = '^staging/'
 movie = 'saga.two'
-series = 'saga'
 """
 SAGA_COPIES_RULES = """
 [[rule]]
@@ -2378,7 +2410,7 @@ class WritePlanTests(TestCase):
             ),
             (
                 'a .nfo file joins a film whose folder takes a new name',
-                SAGA_MOVE_RULES.replace("series = 'saga'\n", ''),
+                SAGA_RENAME_RULES,
                 [*library, SAGA_LATE_NFO],
                 [
                     f'move\t{film}\tmovies/saga.two/saga.two.mkv\t',
@@ -2386,12 +2418,24 @@ class WritePlanTests(TestCase):
                 ],
             ),
             (
+                'a subtitle joins a film whose folder takes a new name',
+                SAGA_RENAME_RULES,
+                [*library, 'staging/late/saga.two.en.srt'],
+                [
+                    f'move\t{film}\tmovies/saga.two/saga.two.mkv\t',
+                    (
+                        'move\tstaging/late/saga.two.en.srt\t'
+                        'movies/saga.two/saga.two.en.srt\t'
+                    ),
+                ],
+            ),
+            (
                 'a .nfo file joins a film from another staging folder',
                 SAGA_KEPT_RULES,
                 [staged, SAGA_LATE_NFO],
                 [
-                    f'move\t{staged}\tmovies/saga/saga.two.mkv\t',
-                    f'move\t{SAGA_LATE_NFO}\tmovies/saga/saga.two.nfo\t',
+                    f'move\t{staged}\tmovies/saga.two/saga.two.mkv\t',
+                    f'move\t{SAGA_LATE_NFO}\tmovies/saga.two/saga.two.nfo\t',
                 ],
             ),
         ]
@@ -5994,7 +6038,7 @@ class WritePlanTests(TestCase):
             old_info = f'{FILM_ONE}/INFO.yaml'
             texts = {
                 old_info: FILM_ONE_INFO,
-                f'{FILM_ONE}/film.one.2001.nfo': SERIES_NFO_TEXT,
+                f'{FILM_ONE}/film.one.2001.nfo': FILM_NFO_TEXT,
             }
             moves = {
                 f'{FILM_ONE}/{old}': f'movies/film.one/{new}'
@@ -6036,20 +6080,37 @@ class WritePlanTests(TestCase):
                 'crc32_verified: 2000-01-01\n',
             )
 
-        with t.subTest('carries the entries of two folders into a series'):
-            folder = t.root.parent / 'series-folder'
+        with t.subTest('carries the entries of two folders into one'):
+            folder = t.root.parent / 'copies-folder'
             folder.mkdir()
             inputs = listed_inputs(
-                folder, SAGA_TEXTS, SAGA_FILES, SAGA_CATALOG
+                folder, SAGA_TEXTS, SAGA_FILES, COPIES_CATALOG
             )
             out = folder / 'plan'
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
             problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-            info = (out / 'preview/movies/saga/INFO.yaml').read_text()
+            info = (
+                out / 'preview/movies/film.three.2003/INFO.yaml'
+            ).read_text()
 
             t.assertEqual(problems, [])
-            t.assertEqual(info, SAGA_INFO)
+            t.assertEqual(
+                info,
+                'files:\n'
+                '  film.three.2003.extended.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: GRP\n'
+                '  film.three.2003.4k.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: ONE\n'
+                '  film.three.2003.cut.mkv:\n'
+                '    source: WEB-DL\n'
+                '    group: TWO\n'
+                'crc32:\n'
+                "  film.three.2003.4k.mkv: 'AABBCCDD'\n"
+                "  film.three.2003.cut.mkv: '11223344'\n",
+            )
 
         with t.subTest('names the series of a folder of carried entries'):
             folder = t.root.parent / 'carried-series'
@@ -6279,21 +6340,21 @@ class WritePlanTests(TestCase):
                 'staging/shows/a.show/INFO.yaml',
             )
 
-    def test_actor_images_of_one_name_in_a_series(t) -> None:
-        folder = t.root.parent / 'series-actors'
+    def test_actor_images_of_one_name_of_two_copies(t) -> None:
+        folder = t.root.parent / 'copies-actors'
         folder.mkdir()
         inputs = replacement_inputs(folder)
         out = folder / 'plan'
         inputs['listing'].write_text(listing_of(SAME_ACTOR_FILES))
-        inputs['catalog'].write_text(SERIES_CATALOG)
+        inputs['catalog'].write_text(SAME_ACTOR_CATALOG)
 
         write_plan(**inputs, verified_on='2001-02-03', out=out)
         problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
 
         t.assertEqual(problems, [])
 
-    def test_subtitle_folder_of_a_series_film(t) -> None:
-        folder = t.root.parent / 'series-subtitle-folder'
+    def test_subtitle_folder_of_a_collection_film(t) -> None:
+        folder = t.root.parent / 'collection-subtitle-folder'
         folder.mkdir()
         inputs = replacement_inputs(folder)
         out = folder / 'plan'
@@ -6303,7 +6364,7 @@ class WritePlanTests(TestCase):
             'staging/pack/one/English.srt',
         ]
         inputs['listing'].write_text(listing_of(files))
-        inputs['catalog'].write_text(SUBTITLE_FOLDER_SERIES_CATALOG)
+        inputs['catalog'].write_text(SUBTITLE_FOLDER_COLLECTION_CATALOG)
 
         write_plan(**inputs, verified_on='2001-02-03', out=out)
         rows = (out / 'plan.tsv').read_text().splitlines()
@@ -6312,15 +6373,19 @@ class WritePlanTests(TestCase):
         t.assertEqual(
             sorted(rows),
             [
-                'create\t\tmovies/saga/INFO.yaml\t',
+                'create\t\tmovies/saga/film.one.2001/INFO.yaml\t',
+                'create\t\tmovies/saga/film.two/INFO.yaml\t',
                 (
                     'move\tstaging/pack/Film.One.2001.mkv\t'
-                    'movies/saga/film.one.2001.mkv\t'
+                    'movies/saga/film.one.2001/film.one.2001.mkv\t'
                 ),
-                'move\tstaging/pack/Film.Two.mkv\tmovies/saga/film.two.mkv\t',
+                (
+                    'move\tstaging/pack/Film.Two.mkv\t'
+                    'movies/saga/film.two/film.two.mkv\t'
+                ),
                 (
                     'move\tstaging/pack/one/English.srt\t'
-                    'movies/saga/film.one.2001.en.srt\t'
+                    'movies/saga/film.one.2001/film.one.2001.en.srt\t'
                 ),
                 'rmdir\tstaging\t\t',
                 'rmdir\tstaging/pack\t\t',

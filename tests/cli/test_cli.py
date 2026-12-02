@@ -143,16 +143,16 @@ WIDTHS_TABLE = (
     'shows/show.one/s01/show.one.s01e100.last.mkv\t\n'
 )
 
-_SERIES_CATALOG = """
+_COPIES_CATALOG = """
 [[rule]]
 match = '^staging/one/'
-movie = 'film.one'
-series = 'saga'
+movie = 'film.one.2001'
+label = '4k'
 
 [[rule]]
 match = '^staging/two/'
-movie = 'film.two'
-series = 'saga'
+movie = 'film.one.2001'
+label = 'cut'
 """
 _LIBRARY_CATALOG = """
 [[rule]]
@@ -162,7 +162,6 @@ action = 'keep'
 [[rule]]
 match = '^arrivals/three/'
 movie = 'film.three'
-series = 'saga'
 """
 _SHOW_CATALOG = """
 [[rule]]
@@ -1359,7 +1358,7 @@ class PlanCommandTests(TestCase):
     def test_check_actor_namesakes(t) -> None:
         first = 'staging/one/.actors/Some_Actor.jpg'
         second = 'staging/two/.actors/Some_Actor.jpg'
-        new = 'movies/saga/.actors/Some_Actor.jpg'
+        new = 'movies/film.one.2001/.actors/Some_Actor.jpg'
         sizes = {
             'staging/one/Film.One.mkv': 10,
             first: 5,
@@ -1367,7 +1366,7 @@ class PlanCommandTests(TestCase):
             second: 5,
         }
         t.inputs['damage'].write_text('')
-        t.inputs['catalog'].write_text(_SERIES_CATALOG)
+        t.inputs['catalog'].write_text(_COPIES_CATALOG)
 
         with t.subTest('one size'):
             out = t.root / 'one-size'
@@ -1464,7 +1463,7 @@ class PlanCommandTests(TestCase):
         )
 
     def test_check_actor_image_of_the_library(t) -> None:
-        kept = 'movies/saga/.actors/Some_Actor.jpg'
+        kept = 'movies/film.three/.actors/Some_Actor.jpg'
         new = 'arrivals/three/.actors/Some_Actor.jpg'
         t.inputs['listing'].write_text(
             _actor_listing(
@@ -1492,7 +1491,7 @@ class PlanCommandTests(TestCase):
         with t.subTest('a remove rule lets the new image in'):
             out = t.root / 'kept-loses'
             t.inputs['catalog'].write_text(
-                "[[rule]]\nmatch = '^movies/saga/[.]actors/'\n"
+                "[[rule]]\nmatch = '^movies/film[.]three/[.]actors/'\n"
                 "action = 'remove'\n" + _LIBRARY_CATALOG
             )
             planned = run(*t.plan_arguments[:-1], str(out))
