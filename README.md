@@ -134,6 +134,22 @@ library folder, `check` prints
 It also leaves out a path under `_removed/`, a file that is not a video,
 and a folder whose planned `INFO.yaml` is not in the `preview` folder.
 
+With `--catalog`, `check` also tests the kept entries of each
+`INFO.yaml` in a Kodi library that the plan removes or deletes and
+creates again, when its rule in the catalog holds `kept_entries`. Each
+kept key must be a key under `files` of the planned file. The test
+compares keys only, not the lines of an entry, and a range key or a
+folder key of the planned file does not replace a kept key. `check`
+refuses each kept key that the planned file does not hold:
+`planned INFO.yaml without a kept entry: <key> in <path>`. It leaves
+out a kept key that is the old file name of a `move` row from that
+folder or from below it, because the cover test tests that video at
+its new path. `check` reads the planned file as the cover test reads
+one: from the `preview` folder or from the folder of `--preview`, under
+the same path tests. A missing planned file gets the note below, and no
+refusal. Without `--catalog`, the test does not run, and it adds no
+problem and no note.
+
 Before `check` reads a planned `INFO.yaml`, it tests that the path
 resolves inside the `preview` folder, after each link resolves. A path
 that leaves the folder, such as through a link, is a problem:
@@ -165,7 +181,9 @@ folder, `check` names each library folder that gets a video by a `move`
 row and whose planned `INFO.yaml` is not in the `preview` folder, in
 sorted order: `note: no planned INFO.yaml: <folder>, <folder>`. With
 `--catalog`, both notes also count a video that a `keep` row leaves in
-its place when its rule places it in a Kodi library. `check` reads no
+its place when its rule places it in a Kodi library, and each file of
+the kept entry test. `note: no planned INFO.yaml` names each folder one
+time. `check` reads no
 rule of a `move` row, so this note also names a folder that a rule with
 `other` fills with a video. A note is not a refusal: it does not change
 the exit code, and the count of problems does not hold it. `check`,
@@ -178,8 +196,9 @@ without a `preview` folder, and a folder whose `INFO.yaml` is not in the
 `check` the `preview` folder of that part with `--preview`. The
 cover test then reads the planned `INFO.yaml` of a folder from the own
 `preview` folder first. It reads the second folder only for a folder that
-gets a video by a `move` row and whose `INFO.yaml` is not in the own
-`preview` folder. `check` names each folder that the second folder covers,
+gets a video by a `move` row or holds a file of the kept entry test, and
+whose `INFO.yaml` is not in the own `preview` folder. `check` names each
+folder that the second folder covers,
 in sorted order: `note: INFO.yaml from --preview: <folder>, <folder>`.
 This note comes after `note: no planned INFO.yaml`. With `--preview`, a
 plan part without a `preview` folder of its own gets these two notes in
@@ -912,7 +931,9 @@ changes no mode and no owner.
   `kept_entries`: the keys of the entries that the new file keeps as they
   stand, for the files that the batch does not replace. `plan` stops at
   a value that is not a list of texts, such as with `bad kept_entries in
-  the rule '^staging/one/': True; a list of entry keys`. The kept entry of
+  the rule '^staging/one/': True; a list of entry keys`. With
+  `--catalog`, `check` refuses a planned file that does not hold a kept
+  key (see the kept entry test of `check`). The kept entry of
   a video that the plan renames in its library folder moves to the new
   name (see below). The new file also keeps the CRC32 values of the old file
   for the kept files, for the files that the listing does not hold, and

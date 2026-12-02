@@ -99,8 +99,9 @@ def check_plan(
     catalog
         The catalog that the plan read. The `INFO.yaml` cover test then
         also tests a video that a keep row leaves in its place when its
-        rule places it in a Kodi library. None leaves out each kept
-        video.
+        rule places it in a Kodi library, and the check tests the kept
+        entries of each `INFO.yaml` that the plan writes again. None
+        leaves out each kept video and each kept entry.
 
     Returns
     -------
