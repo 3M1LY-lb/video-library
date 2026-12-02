@@ -2239,6 +2239,10 @@ class LibraryTests(TestCase):
              'movies/m/m.commentary.srt', 'movies/m/m.mp4', None),
             ('leaves out a language name',
              'movies/m/m.English.srt', 'movies/m/m.mp4', None),
+            ('leaves out a number beside a role',
+             'movies/m/m.en.2.sdh.srt', 'movies/m/m.mp4', None),
+            ('leaves out a number beside a region',
+             'movies/m/m.es.latam.2.srt', 'movies/m/m.mp4', None),
             ('leaves out a subtitle whose rule sets a subtitle key',
              'movies/m/m.en.srt', 'movies/m/m.mp4', rule(role='')),
         ):  # fmt: skip

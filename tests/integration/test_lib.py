@@ -2795,6 +2795,43 @@ class WritePlanTests(TestCase):
                 ],
             )
 
+        with t.subTest('a follower takes its label in place of its number'):
+            t.inputs['listing'].write_text(
+                ''.join(
+                    f'd\t0\t{name}\n'
+                    for name in ('', 'movies', 'movies/five.2005')
+                )
+                + 'f\t1\tmovies/five.2005/five.2005.mkv\n'
+                + 'f\t1\tmovies/five.2005/five.2005.en.2.sdh.srt\n'
+                + 'f\t1\tmovies/five.2005/five.2005.en.2.singalong.srt\n'
+            )
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^movies/'\nmovie = 'six.2006'\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_rows = [
+                row
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(
+                subtitle_rows,
+                [
+                    (
+                        'move\tmovies/five.2005/five.2005.en.2.sdh.srt\t'
+                        'movies/six.2006/six.2006.en.sdh.srt\t'
+                    ),
+                    (
+                        'move\tmovies/five.2005/five.2005.en.2.singalong.srt\t'
+                        'movies/six.2006/six.2006.en.singalong.srt\t'
+                    ),
+                ],
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('a subtitle folder of a rule pairs by stem or episode'):
             t.inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in ('', 'Pack', PACK))
