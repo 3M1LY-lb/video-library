@@ -505,6 +505,31 @@ class CatalogTests(TestCase):
                 [('saga', '')],
             )
 
+        with t.subTest('raises ValueError on films with and without an order'):
+            t.catalog._tables = {
+                'rule': [
+                    {'match': 'x', 'movie': 'film.2001', 'collection': 'saga'},
+                    {
+                        'match': 'y',
+                        'movie': 'film.2002',
+                        'collection': 'saga',
+                        'order': '010.0',
+                    },
+                    {'match': 'z', 'movie': 'film.2003', 'collection': 'x'},
+                ]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "films with and without an order in the collection 'saga', "
+                "such as in the rules 'y' and 'x'; give each film an order, "
+                'or none',
+            )
+
         for table, message in (
             (
                 {'movie': 'film.2001', 'order': '020.0'},

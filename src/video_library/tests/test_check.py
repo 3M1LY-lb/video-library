@@ -1956,6 +1956,7 @@ class PlanCheckTests(TestCase):
             'movies/x/010.0.film.one.2001': '010.0',
             'movies/x/2a.film.two': '2a',
             'x/film.three': '',
+            'movies/x/film.four': None,
         }
 
         ret = t.plan_check._collection_movies
@@ -1966,6 +1967,7 @@ class PlanCheckTests(TestCase):
                 'movies/x/010.0.film.one.2001': 'film.one.2001',
                 'movies/x/2a.film.two': 'film.two',
                 'x/film.three': 'film.three',
+                'movies/x/film.four': 'film.four',
             },
         )
 
@@ -2075,8 +2077,16 @@ class PlanCheckTests(TestCase):
             ['shows/show.one/show.one.s01e01.mkv']
         )
 
+    @patch.object(PlanCheck, '_video_stems', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
-    def test__order_problems(t, order_tags: PropertyMock) -> None:
+    @patch.object(PlanCheck, '_mixed_collections', new_callable=PropertyMock)
+    def test__order_problems(
+        t,
+        mixed_collections: PropertyMock,
+        order_tags: PropertyMock,
+        video_stems: PropertyMock,
+    ) -> None:
+        mixed_collections.return_value = []
         with t.subTest('refuses an order tag of a wrong form'):
             order_tags.return_value = {
                 'movies/saga/2a.film.2001': '2a',
@@ -2089,10 +2099,112 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'order tag of a wrong form: movies/saga/2a.film.2001',
-                    'order tag of a wrong form: movies/saga/film.2001',
+                    (
+                        'order tag of a wrong form: '
+                        'movies/saga/2a.film.2001; give the film an order '
+                        'tag of 3 digits, a dot and 1 digit, such as 090.0'
+                    ),
                 ],
             )
+
+        with t.subTest('refuses a film folder that no video fits'):
+            order_tags.return_value = {
+                'movies/saga/020.0.film.2002': None,
+                'movies/saga/030.5.film.2003': '030.5',
+                'movies/plain/film.2001': None,
+            }
+            video_stems.return_value = {
+                'movies/saga/020.0.film.2002': ['clip'],
+                'movies/plain/film.2001': ['clip'],
+            }
+
+            ret = t.plan_check._order_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'no video fits the folder name: '
+                        'movies/saga/020.0.film.2002; give the video or the '
+                        'folder another name, so that the folder name is an '
+                        'order tag and the name of the video'
+                    ),
+                    (
+                        'no video fits the folder name: '
+                        'movies/plain/film.2001; give the video of the film '
+                        'the folder name, or give the folder the name of the '
+                        'video'
+                    ),
+                ],
+            )
+
+        with t.subTest('refuses a film folder without a video'):
+            order_tags.return_value = {
+                'movies/saga/020.0.film.2002': None,
+                'movies/saga/030.5.film.2003': '030.5',
+            }
+            video_stems.return_value = {
+                'movies/saga/030.5.film.2003': ['film.2003'],
+            }
+
+            ret = t.plan_check._order_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'no video in the film folder: '
+                        'movies/saga/020.0.film.2002; move a video of the '
+                        'film that fits the folder name into the folder, or '
+                        'remove the folder'
+                    ),
+                ],
+            )
+
+        for folder, tag, expected in (
+            (
+                'movies/x/the.film.2001',
+                'the',
+                (
+                    'no video fits the folder name: '
+                    'movies/x/the.film.2001; give the video of the '
+                    'film the folder name, or give the folder the name of '
+                    'the video'
+                ),
+            ),
+            (
+                'movies/x/2a.film.2001',
+                '2a',
+                (
+                    'no video fits the folder name: '
+                    'movies/x/2a.film.2001; give the video of the '
+                    'film the folder name, or give the folder the name of '
+                    'the video'
+                ),
+            ),
+            (
+                'movies/x/10.film.one.2001',
+                '10',
+                (
+                    'no video fits the folder name: '
+                    'movies/x/10.film.one.2001; give the video of the '
+                    'film the folder name, or give the folder the name of '
+                    'the video'
+                ),
+            ),
+        ):
+            with t.subTest(
+                'refuses a video name of a collection without orders',
+                folder=folder,
+            ):
+                order_tags.return_value = {
+                    folder: tag,
+                    'movies/x/film.2002': '',
+                }
+
+                ret = t.plan_check._order_problems
+
+                t.assertEqual(ret, [expected])
 
         with t.subTest('refuses an order tag of two films of a collection'):
             order_tags.return_value = {
@@ -2108,18 +2220,51 @@ class PlanCheckTests(TestCase):
                 ret, ['order tag 020.0 names 2 films in movies/saga']
             )
 
-        with t.subTest('counts no tag of a wrong form as a shared tag'):
+        with t.subTest('passes films without an order tag'):
             order_tags.return_value = {'saga/a.2001': '', 'saga/b.2002': ''}
+
+            ret = t.plan_check._order_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('refuses a collection with and without order tags'):
+            order_tags.return_value = {}
+            mixed_collections.return_value = ['movies/saga']
 
             ret = t.plan_check._order_problems
 
             t.assertEqual(
                 ret,
                 [
-                    'order tag of a wrong form: saga/a.2001',
-                    'order tag of a wrong form: saga/b.2002',
+                    (
+                        'films with and without an order tag in movies/saga; '
+                        'give each film an order, or none'
+                    )
                 ],
             )
+
+    @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
+    def test__mixed_collections(t, order_tags: PropertyMock) -> None:
+        order_tags.return_value = {
+            'movies/a/010.0.film.one': '010.0',
+            'movies/a/film.two': '',
+            'movies/b/010.0.film.one': '010.0',
+            'movies/b/2a.film.two': '2a',
+            'movies/c/film.one': '',
+            'movies/c/film.two': None,
+            'movies/d/010.0.film.one': '010.0',
+            'movies/d/film.two': None,
+            'movies/e/2a.film.one': '2a',
+            'movies/e/film.two': '',
+            'movies/f/the.film.one': 'the',
+            'movies/f/film.two': '',
+            'movies/g/10.film.one': '10',
+            'movies/g/film.two': '',
+        }
+
+        ret = t.plan_check._mixed_collections
+
+        t.assertEqual(ret, ['movies/a'])
 
     @patch.object(PlanCheck, '_video_stems', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_kept_film_folders', new_callable=PropertyMock)
@@ -2149,7 +2294,7 @@ class PlanCheckTests(TestCase):
             ret,
             {
                 'movies/saga/020.0.film.2001': '020.0',
-                'movies/saga/x': '',
+                'movies/saga/x': None,
                 'movies/saga/010.0.film.one': '010.0',
             },
         )
@@ -2963,20 +3108,30 @@ class OrderTagTests(TestCase):
             )
             t.assertEqual(ret, '030.5')
 
-        with t.subTest('returns no tag for a stem that starts with a dot'):
-            ret = _order_tag('movies/saga/030.5.', ['.2001'])
-            t.assertEqual(ret, '')
-
         for folder, stems in (
             ('saga/film.2001', ['film.2001']),
+            ('movies/saga/film.2001', ['film.2001.ja']),
+            ('movies/saga/a.a', ['a.a']),
+            ('movies/saga/foo.bar', ['bar', 'foo.bar']),
+        ):
+            with t.subTest(
+                'returns no tag for a folder name that is the movie',
+                folder=folder,
+                stems=stems,
+            ):
+                ret = _order_tag(folder, stems)
+                t.assertEqual(ret, '')
+
+        for folder, stems in (
+            ('movies/saga/030.5.', ['.2001']),
             ('movies/saga/020.0.film.2001', ['clip']),
             ('movies/saga/020.0.film.2001', []),
         ):
             with t.subTest(
-                'returns no tag when no stem fits', folder=folder, stems=stems
+                'returns None when no stem fits', folder=folder, stems=stems
             ):
                 ret = _order_tag(folder, stems)
-                t.assertEqual(ret, '')
+                t.assertIsNone(ret)
 
 
 class ReadInfoTests(TestCase):

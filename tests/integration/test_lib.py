@@ -5029,7 +5029,11 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 problems,
                 [
-                    'order tag of a wrong form: movies/saga/2a.film.2001',
+                    (
+                        'order tag of a wrong form: '
+                        'movies/saga/2a.film.2001; give the film an order '
+                        'tag of 3 digits, a dot and 1 digit, such as 090.0'
+                    ),
                     'order tag 020.0 names 2 films in movies/saga',
                 ],
             )
@@ -5051,6 +5055,74 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 problems, ['order tag 010.0 names 2 films in movies/x']
+            )
+
+        for title, kept, expected in (
+            (
+                'check refuses a kept folder that no video fits',
+                'movies/saga/020.0.film.two.2002/clip.mkv',
+                (
+                    'no video fits the folder name: '
+                    'movies/saga/020.0.film.two.2002; give the video or '
+                    'the folder another name, so that the folder name is '
+                    'an order tag and the name of the video'
+                ),
+            ),
+            (
+                'check refuses a kept folder without a video',
+                'movies/saga/020.0.film.two.2002/film.two.2002.en.srt',
+                (
+                    'no video in the film folder: '
+                    'movies/saga/020.0.film.two.2002; move a video of the '
+                    'film that fits the folder name into the folder, or '
+                    'remove the folder'
+                ),
+            ),
+        ):
+            with t.subTest(title):
+                plan = t.out / 'plan.tsv'
+                t.inputs['listing'].write_text(
+                    listing_of([kept, 'staging/a.mkv'])
+                )
+                plan.write_text(
+                    'move\tstaging/a.mkv\t'
+                    'movies/saga/010.0.film.one.2001/film.one.2001.mkv\t\n'
+                    f'keep\t{kept}\t{kept}\t\n'
+                    'create\t\tmovies/saga/010.0.film.one.2001/INFO.yaml\t\n'
+                    'rmdir\tstaging\t\t\n'
+                )
+
+                problems = check_plan(t.inputs['listing'], plan).problems
+
+                t.assertEqual(problems, [expected])
+
+        with t.subTest('check refuses words before the movie name'):
+            plan = t.out / 'plan.tsv'
+            t.inputs['listing'].write_text(
+                listing_of(['staging/a.mkv', 'staging/b.mkv'])
+            )
+            plan.write_text(
+                'move\tstaging/a.mkv\t'
+                'movies/x/the.film.one.2001/film.one.2001.mkv\t\n'
+                'create\t\tmovies/x/the.film.one.2001/INFO.yaml\t\n'
+                'move\tstaging/b.mkv\t'
+                'movies/x/film.two.2002/film.two.2002.mkv\t\n'
+                'create\t\tmovies/x/film.two.2002/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        'no video fits the folder name: '
+                        'movies/x/the.film.one.2001; give the video of the '
+                        'film the folder name, or give the folder the name '
+                        'of the video'
+                    ),
+                ],
             )
 
         with t.subTest('check replays the Kodi reading of a film'):
@@ -5092,7 +5164,7 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(problems, [])
 
-        with t.subTest('check refuses a film folder without an order tag'):
+        with t.subTest('check passes a film folder without an order tag'):
             plan = t.out / 'plan.tsv'
             t.inputs['listing'].write_text(listing_of(['staging/a.mkv']))
             plan.write_text(
@@ -5103,8 +5175,65 @@ class WritePlanTests(TestCase):
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
+            t.assertEqual(problems, [])
+
+        for title, movie, expected in (
+            ('check passes a labelled copy with the year', 'film.2001', []),
+            (
+                'check replays the Kodi reading of a labelled copy',
+                'film.one',
+                [
+                    (
+                        "Kodi reads 'film one imax' from "
+                        'movies/x/film.one/film.one.imax.mkv'
+                    ),
+                    (
+                        'stem film.one is a prefix of film.one.imax in '
+                        'movies/x/film.one'
+                    ),
+                ],
+            ),
+        ):
+            with t.subTest(title):
+                plan = t.out / 'plan.tsv'
+                folder = f'movies/x/{movie}'
+                t.inputs['listing'].write_text(
+                    listing_of(['staging/a.mkv', 'staging/b.mkv'])
+                )
+                plan.write_text(
+                    f'move\tstaging/a.mkv\t{folder}/{movie}.mkv\t\n'
+                    f'move\tstaging/b.mkv\t{folder}/{movie}.imax.mkv\t\n'
+                    f'create\t\t{folder}/INFO.yaml\t\n'
+                    'rmdir\tstaging\t\t\n'
+                )
+
+                problems = check_plan(t.inputs['listing'], plan).problems
+
+                t.assertEqual(problems, expected)
+
+        with t.subTest('check refuses films with and without an order tag'):
+            plan = t.out / 'plan.tsv'
+            t.inputs['listing'].write_text(
+                listing_of(['staging/a.mkv', 'staging/b.mkv'])
+            )
+            plan.write_text(
+                'move\tstaging/a.mkv\tmovies/x/010.0.film.one/film.one.mkv\t\n'
+                'create\t\tmovies/x/010.0.film.one/INFO.yaml\t\n'
+                'move\tstaging/b.mkv\tmovies/x/film.two/film.two.mkv\t\n'
+                'create\t\tmovies/x/film.two/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan).problems
+
             t.assertEqual(
-                problems, ['order tag of a wrong form: movies/x/film.one']
+                problems,
+                [
+                    (
+                        'films with and without an order tag in movies/x; '
+                        'give each film an order, or none'
+                    )
+                ],
             )
 
         with t.subTest('places a film without an order in its collection'):
@@ -5115,6 +5244,9 @@ class WritePlanTests(TestCase):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = (t.out / 'plan.tsv').read_text().splitlines()
             info = t.out / 'preview/movies/saga/film.2001/INFO.yaml'
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
 
             t.assertEqual(
                 [
@@ -5133,6 +5265,25 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 info.read_text().splitlines()[:3],
                 ['collection: saga', 'files:', '  film.2001.mkv:'],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('stops on films with and without an order'):
+            t.inputs['listing'].write_text(listing_of([STAGED_VIDEO]))
+            t.inputs['catalog'].write_text(
+                UNORDERED_COLLECTION_CATALOG
+                + "\n[[rule]]\nmatch = '^other/'\nmovie = 'film.2002'\n"
+                "collection = 'saga'\norder = '010.0'\n"
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "films with and without an order in the collection 'saga', "
+                "such as in the rules '^other/' and '^staging/'; give each "
+                'film an order, or none',
             )
 
         for title, files, catalog, message in (

@@ -651,6 +651,12 @@ class PlanCheck:
         }
 
     @property
+    def _mixed_collections(self) -> list[str]:
+        """The collection folders that hold a film folder with an order tag
+        and a film folder without one."""
+        raise NotImplementedError
+
+    @property
     def _prefix_problems(self) -> list[str]:
         """Video stems that start another video stem in their folder, where
         a new path holds at least one of the two. Two kept stems do not
