@@ -5300,21 +5300,29 @@ class WritePlanTests(TestCase):
                 t.assertEqual(check.problems, problems)
                 t.assertEqual(check.notes, [])
 
-        for label, removed, note in (
+        for label, fixture, removed, note in (
             (
                 'notes a video in its place without a planned INFO.yaml',
+                in_place,
                 'shows/x/INFO.yaml',
                 'note: no planned INFO.yaml: shows/x',
             ),
             (
                 'notes a video in its place without a preview folder',
+                in_place,
                 '',
                 'note: no preview folder: INFO.yaml cover not tested',
+            ),
+            (
+                'notes a kept entry without a planned INFO.yaml',
+                leaving,
+                'shows/x/INFO.yaml',
+                'note: no planned INFO.yaml: shows/x',
             ),
         ):
             with t.subTest(label):
                 folder = t.root.parent / label.replace(' ', '-')
-                inputs, out = _kept_plan(folder, *in_place)
+                inputs, out = _kept_plan(folder, *fixture)
                 _remove(out / 'preview' / removed)
 
                 check = check_plan(

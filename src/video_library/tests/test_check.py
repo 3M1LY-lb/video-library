@@ -2654,8 +2654,9 @@ class PlanCheckTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('no note without a placed video'):
+        with t.subTest('no note without a placed video or a kept key'):
             placed_videos.return_value = {}
+            t.plan_check._kept_keys = {}
             t.preview.is_dir.return_value = False
             folders_without_info.return_value = []
             second_info_folders.return_value = []
@@ -2663,6 +2664,19 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._cover_notes
 
             t.assertEqual(ret, [])
+
+        with t.subTest('notes a kept key without a preview folder'):
+            placed_videos.return_value = {}
+            t.plan_check._kept_keys = {'shows/a/INFO.yaml': ['a.kept.mkv']}
+            t.preview.is_dir.return_value = False
+            folders_without_info.return_value = ['shows/a']
+            second_info_folders.return_value = []
+
+            ret = t.plan_check._cover_notes
+
+            t.assertEqual(
+                ret, ['note: no preview folder: INFO.yaml cover not tested']
+            )
 
         with t.subTest('no preview note with a second preview folder'):
             placed_videos.return_value = {'shows/a': ['shows/a/a.s01e01.mkv']}
@@ -2697,21 +2711,36 @@ class PlanCheckTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(PlanCheck, '_kept_key_folders', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
     def test__folders_without_info(
-        t, placed_videos: PropertyMock, cover_infos: PropertyMock
+        t,
+        placed_videos: PropertyMock,
+        cover_infos: PropertyMock,
+        kept_key_folders: PropertyMock,
     ) -> None:
         placed_videos.return_value = {
             'shows/c': ['shows/c/c.s01e01.mkv'],
             'shows/a': ['shows/a/a.s01e01.mkv'],
             'movies/b': ['movies/b/b.mkv'],
         }
+        kept_key_folders.return_value = {'shows/a', 'shows/c', 'shows/k'}
         cover_infos.return_value = {'shows/a/INFO.yaml': sentinel.info}
 
         ret = t.plan_check._folders_without_info
 
-        t.assertEqual(ret, ['movies/b', 'shows/c'])
+        t.assertEqual(ret, ['movies/b', 'shows/c', 'shows/k'])
+
+    def test__kept_key_folders(t) -> None:
+        t.plan_check._kept_keys = {
+            'shows/a/INFO.yaml': ['a.kept.mkv'],
+            'movies/b/INFO.yaml': [],
+        }
+
+        ret = t.plan_check._kept_key_folders
+
+        t.assertEqual(ret, {'shows/a', 'movies/b'})
 
     def test__cover_infos(t) -> None:
         t.plan_check._planned_infos = {'shows/a/INFO.yaml': sentinel.own}

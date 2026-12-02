@@ -994,6 +994,11 @@ class PlanCheck:
         )  # fmt: skip
 
     @property
+    def _kept_key_folders(self) -> set[str]:
+        """The folder of each path of `_kept_keys`."""
+        raise NotImplementedError
+
+    @property
     def _second_info_folders(self) -> list[str]:
         """The library folders of the files of `_second_infos`, sorted."""
         return sorted(path.rpartition('/')[0] for path in self._second_infos)
