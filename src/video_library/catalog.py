@@ -49,7 +49,6 @@ class Rule(NamedTuple):
     regular_seasons: int | None = None
     episode_digits: int | None = None
     movie: str = ''
-    series: str = ''
     label: str = ''
     collection: str = ''
     order: str = ''
