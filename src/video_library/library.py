@@ -408,7 +408,7 @@ class Library:
     def _movie_nfos(self) -> dict[str, NfoValues]:
         """The values of each listed `.nfo` file outside `_removed` whose
         rule sets neither `action` nor `readme`, and whose root element is
-        the root element of a Kodi `.nfo` file under that rule.
+        one of the root elements of a Kodi `.nfo` file under that rule.
 
         Raises
         ------
@@ -424,8 +424,9 @@ class Library:
                 and not in_removed(listed.path)
                 and (rule := self._catalog.rule(listed.path))
                 and not (rule.action or rule.readme)
-                and (root := _kodi_root(rule, listed.path))
-                and (values := self._nfo_text(listed.path).values).root == root
+                and (roots := _kodi_roots(rule, listed.path))
+                and (values := self._nfo_text(listed.path).values)
+                and values.root in roots
         }  # fmt: skip
 
     def _nfo_text(self, path: str) -> NfoText:
@@ -638,8 +639,9 @@ class Library:
     def _nfo_notes(self) -> list[str]:
         """One line for an XML fault of each Kodi `.nfo` file of a video,
         one line for each value of the file that differs from the
-        collection table of its film, and one line for the values that no
-        collection checks, in old path order."""
+        collection table of its film, one line for the values that no
+        collection checks, and one line for the file of a film with the
+        root `episodedetails`, in old path order."""
         return [
             note
             for path in sorted(self._nfo_targets)
@@ -1883,21 +1885,13 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
     `rule`: `movie` and `episodedetails` under a rule with `movie`; under
     a rule with `show`, `tvshow` for `tvshow.nfo` in any case and
     `episodedetails` for another name; or none under another rule."""
-    raise NotImplementedError
-
-
-def _kodi_root(rule: Rule, path: str) -> str:
-    """Return the root element of a Kodi `.nfo` file at `path` under
-    `rule`: `movie` under a rule with `movie`; under a rule with `show`,
-    `tvshow` for `tvshow.nfo` in any case and `episodedetails` for another
-    name; or '' under another rule."""
     if rule.movie:
-        return 'movie'
+        return ('movie', 'episodedetails')
     if not rule.show:
-        return ''
+        return ()
     if path.rpartition('/')[2].lower() == SHOW_NFO:
-        return 'tvshow'
-    return 'episodedetails'
+        return ('tvshow',)
+    return ('episodedetails',)
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:

@@ -1220,18 +1220,29 @@ labels `hd` and `sd` pass.
 Kodi reads the title, the sort title and the movie set of a film from its
 `.nfo` file, the values of an episode from the `.nfo` file of the
 episode, and the values of a show from `tvshow.nfo`. `plan` counts a
-`.nfo` file as a Kodi `.nfo` file when its text is XML with the root
-element that its rule gives: `movie` under a rule with `movie`; under a
-rule with `show`, `tvshow` for `tvshow.nfo` in any case and
-`episodedetails` for another name. To tell, `plan` reads the text copy
-of each `.nfo` file outside `_removed/` whose rule holds `movie` or
-`show` and sets neither `action` nor `readme`. A missing or unreadable
-copy stops `plan`. Each other `.nfo` file moves to `_removed/`.
+`.nfo` file as a Kodi `.nfo` file when its text is XML with a root
+element that its rule gives: `movie` or `episodedetails` under a rule
+with `movie`; under a rule with `show`, `tvshow` for `tvshow.nfo` in any
+case and `episodedetails` for another name. To tell, `plan` reads the
+text copy of each `.nfo` file outside `_removed/` whose rule holds
+`movie` or `show` and sets neither `action` nor `readme`. A missing or
+unreadable copy stops `plan`. Each other `.nfo` file moves to
+`_removed/`.
 
 - A Kodi `.nfo` file of a film follows its video: the video of its name
   in its old folder, as for a subtitle (see Inputs). It takes the new
   stem of that video and the extension `nfo`, such as
   `film.one.2001.en.nfo`.
+- A Kodi `.nfo` file of a film can hold the root `episodedetails`. Kodi
+  reads such a file beside a film, because its read of a film does not
+  test the root element. Kodi takes the title and the set of the film
+  from the file. `plan` moves the file unchanged with its film, as a file
+  with the root `movie`, and prints a note with its new path (see "Notes
+  of the plan"). A `remove` row would lose the values that Kodi shows and
+  each hand edit of the file.
+  `plan` reads the set and the sort title of such a file as it reads
+  them from a file with the root `movie`, and its notes compare them with
+  the table.
 - A Kodi `.nfo` file of an episode follows the listed video of its stem
   in its old folder, also when the stem holds an advert word. It takes
   the new stem, the copy label and the case of that video:
@@ -1321,6 +1332,7 @@ XML fault in <new path>: the plan reads the values before the fault
 set '<set>' in <new path>: the catalog gives '<set of the table>'
 sort title '<sort title>' in <new path>: the sort key is '<sort key>'
 set '<set>' and sort title '<sort title>' in <old path>: the rule holds no collection
+film .nfo with the root 'episodedetails': <new path>
 ```
 
 - The first note names a film folder that the plan fills and that holds
@@ -1351,6 +1363,9 @@ set '<set>' and sort title '<sort title>' in <old path>: the rule holds no colle
   note with that value only. Kodi puts the film into that set, or sorts it
   by that sort title. A rule with `collection` gives no fifth note, and a
   file under a rule with `show` gets no such note.
+- The sixth note names a Kodi `.nfo` file of a film that the plan places
+  under a rule with `movie`, when its root element is `episodedetails`
+  (see "Kodi .nfo files").
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer

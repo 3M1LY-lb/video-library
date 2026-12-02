@@ -19,6 +19,11 @@ _SORT_TITLE = ('movie', 'sorttitle')
 # The paths of the elements that an outline keeps. The outline keeps the
 # first element at each path only.
 _PATHS = (('movie',), _SET, _SET_NAME, _SORT_TITLE)
+# The name that a kept path takes for an element name: Kodi reads the
+# values of a film below the root `episodedetails` as below the root
+# `movie`. The map applies at each depth, but only the root counts: no
+# kept path holds the name `episodedetails` below the root.
+_PATH_NAMES = {'episodedetails': 'movie'}
 
 
 class FilmNfo:
@@ -45,7 +50,8 @@ class FilmNfo:
         value of the file that differs from the table: the set, then the
         sort title. Each of these lines holds the new path of the file.
         Then one line with the old path of the file for the values that no
-        table checks."""
+        table checks. Then one line with the new path of the file of a
+        film when its root element is `episodedetails`."""
         notes: list[str] = []
         if self._values.fault:
             notes.append(
@@ -66,6 +72,10 @@ class FilmNfo:
             notes.append(
                 f'{self._unchecked_values} in {self._old_path}: the rule '
                 'holds no collection'
+            )
+        if self._episode_root:
+            notes.append(
+                f"film .nfo with the root 'episodedetails': {self._path}"
             )
         return notes
 
@@ -115,9 +125,9 @@ class FilmNfo:
     @cached_property
     def _unchecked_values(self) -> str:
         """The set and the sort title that the file holds, as a note shows
-        them, when the rule holds no collection and no table checks them,
-        or ''."""
-        if self._rule.collection:
+        them, when the rule holds `movie` and no collection, so that no
+        table checks them, or ''."""
+        if self._rule.collection or not self._rule.movie:
             return ''
         return ' and '.join(
             f'{name} {_show(value)}'
@@ -132,7 +142,7 @@ class FilmNfo:
     def _episode_root(self) -> bool:
         """Whether the rule holds `movie` and the root element of the file
         is `episodedetails`."""
-        raise NotImplementedError
+        return bool(self._rule.movie) and self._values.root == 'episodedetails'
 
 
 def _show(value: str) -> str:
@@ -238,7 +248,7 @@ class _Outline:
         """Keep the start of the element `name`."""
         self.root = self.root or name
         self._depth += 1
-        path = (*self._path, name)
+        path = (*self._path, _PATH_NAMES.get(name, name))
         self._text = None
         if (
             len(path) == self._depth
