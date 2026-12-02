@@ -547,6 +547,21 @@ changes no mode and no owner.
 - `plan` stops at a rule with only one of the two keys, or without `movie`,
   such as with `collection without order in the rule '^staging/one/'` or
   `collection without movie in the rule '^staging/one/'`.
+- `plan` stops at a collection name that another folder of `movies/`
+  already has, and at the name `extras`, with one of these lines:
+  - the `movie` of a rule without `series` or `collection`:
+    `collection is the movie of the rule '^staging/saga/': 'saga'; give
+    the collection another name`
+  - the `series` of a rule: `collection is the series of the rule
+    '^staging/saga/': 'saga'; give the collection another name`
+  - a folder of `movies/` that the listing shows with a video directly
+    inside it, in any letter case of its name, such as a film folder:
+    `collection in the rule '^staging/one/' names a folder of movies/
+    with a video: 'saga'; give the collection another name`. Without
+    the stop, `plan` places the new film folder inside that folder.
+  - the name `extras`, which names the folder of the extras of a film or
+    a show: `bad collection in the rule '^staging/one/': 'extras'; give
+    the collection another name`
 - A `[[collection]]` table holds two Kodi values of one collection. The
   key `name` names the collection. The key `set` holds the name of the
   Kodi movie set of its films. The key `sort_prefix` holds the start of

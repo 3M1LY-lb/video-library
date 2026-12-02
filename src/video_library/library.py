@@ -382,6 +382,8 @@ class Library:
         ------
         ValueError
             The catalog leaves a file unplanned.
+            A collection of the catalog names a folder of `movies/` with a
+            listed video directly inside it.
         """
         placements = {
             listed.path: Placement(
@@ -400,6 +402,8 @@ class Library:
         ]  # fmt: skip
         if unplanned:
             raise ValueError(f'unplanned files: {", ".join(unplanned)}')
+        if self._collection_problems:
+            raise ValueError(self._collection_problems[0])
         return placements
 
     @cached_property
@@ -444,13 +448,23 @@ class Library:
     def _collection_problems(self) -> list[str]:
         """The collections of the catalog that name a folder of `movies/`
         with a listed video directly inside it."""
-        raise NotImplementedError
+        return [
+            f'collection in the rule {rule.match.pattern!r} names a folder '
+            f'of movies/ with a video: {name!r}; give the collection another '
+            'name'
+            for name, rule in self._catalog.collections.items()
+                if name in self._listed_movie_folders
+        ]  # fmt: skip
 
     @cached_property
     def _listed_movie_folders(self) -> set[str]:
         """The name of each folder of `movies/` with a listed video
         directly inside it, case-folded for a drive that ignores case."""
-        raise NotImplementedError
+        return {
+            stem.split('/')[1].casefold()
+            for stem in self._listed_videos
+                if stem.startswith('movies/') and stem.count('/') == 2
+        }  # fmt: skip
 
     @cached_property
     def _rules(self) -> dict[str, Rule | None]:

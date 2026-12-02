@@ -130,6 +130,9 @@ class Catalog:
             dot and 1 digit.
             A rule holds a collection or an order without the other key or
             without a movie.
+            A rule holds the collection `extras`, or a collection that is
+            the movie of a rule without a series or a collection, or the
+            series of a rule.
             A rule holds an episode_digits that is not a whole number from
             2 to 4, or an episode_digits without a show.
             A collection table holds a name that no rule holds as its
@@ -146,6 +149,29 @@ class Catalog:
                 raise ValueError(
                     'series is the movie of the rule '
                     f'{movies[rule.series]!r}: {rule.series!r}'
+                )
+        film_folders = {
+            rule.movie: rule.match.pattern
+            for rule in rules
+                if rule.movie and not (rule.series or rule.collection)
+        }  # fmt: skip
+        series_folders = {
+            rule.series: rule.match.pattern
+            for rule in rules
+                if rule.series
+        }  # fmt: skip
+        for rule in rules:
+            if rule.collection in film_folders:
+                raise ValueError(
+                    'collection is the movie of the rule '
+                    f'{film_folders[rule.collection]!r}: '
+                    f'{rule.collection!r}; give the collection another name'
+                )
+            if rule.collection in series_folders:
+                raise ValueError(
+                    'collection is the series of the rule '
+                    f'{series_folders[rule.collection]!r}: '
+                    f'{rule.collection!r}; give the collection another name'
                 )
         for name in self.collection_tables:
             if not any(rule.collection == name for rule in rules):
@@ -265,6 +291,11 @@ class Catalog:
                 raise ValueError(
                     f'bad {key} in the rule {match!r}: {value!r}{form}'
                 )
+        if table.get('collection') == 'extras':
+            raise ValueError(
+                f"bad collection in the rule {match!r}: 'extras'; give the "
+                'collection another name'
+            )
         missing = [key for key in FILM_NEEDS if not table.get(key)]
         if film_keys and missing:
             raise ValueError(
