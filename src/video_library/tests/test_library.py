@@ -4283,7 +4283,8 @@ class LibraryTests(TestCase):
                 str(caught.exception), 'subtitle without a video: L/a.srt'
             )
 
-    def test__rule_video(t) -> None:
+    @patch.object(Library, '_plain_copy', autospec=True)
+    def test__rule_video(t, plain_copy: Mock) -> None:
         with t.subTest('default parameters'):
             t.library._rules = {'a.srt': rule(movie='one')}
             t.library._placements = {'staging/one.mkv': placement('movie')}
@@ -4306,18 +4307,40 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 'movies/one/one.mkv')
 
-        with t.subTest('finds none of two videos of the movie folder'):
-            t.library._rules = {'a.srt': rule(movie='one')}
+        with t.subTest('takes the plain copy of two videos'):
+            film_rule = rule(movie='one')
+            t.library._rules = {'a.srt': film_rule}
             t.library._videos_by_folder = {
                 'movies/one': {
                     'movies/one/one.mkv': 'movies/one/one.mkv',
-                    'staging/one.mkv': 'movies/one/one.cut.mkv',
+                    'staging/one.mkv': 'movies/one/one.extended.mkv',
+                }
+            }
+            plain_copy.return_value = 'plain.mkv'
+
+            ret = t.library._rule_video('a.srt', placed=True)
+
+            t.assertEqual(ret, 'plain.mkv')
+            plain_copy.assert_called_once_with(
+                t.library,
+                film_rule,
+                ['movies/one/one.mkv', 'staging/one.mkv'],
+            )
+
+        with t.subTest('takes the labelled copy beside a plain copy'):
+            plain_copy.reset_mock()
+            plain_copy.return_value = 'plain.mkv'
+            t.library._rules = {'a.srt': rule(movie='one', label='extended')}
+            t.library._videos_by_folder = {
+                'movies/one': {
+                    'movies/one/one.mkv': 'movies/one/one.mkv',
+                    'staging/one.mkv': 'movies/one/one.extended.mkv',
                 }
             }
 
             ret = t.library._rule_video('a.srt', placed=True)
 
-            t.assertEqual(ret, '')
+            t.assertEqual(ret, 'staging/one.mkv')
 
         with t.subTest('takes the film of its rule by its new path'):
             t.library._rules = {'a.srt': rule(movie='one', series='s')}
@@ -4450,11 +4473,232 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, '')
 
+        with t.subTest('takes the plain copy of two kept episode copies'):
+            plain_copy.reset_mock()
+            show_rule = rule(show='x')
+            t.library._rules = {'a.srt': show_rule}
+            t.library._kept_videos = {'shows/x': ['1x1.mkv', '1x1.e.mkv']}
+            t.library._placements = {
+                'a.srt': subtitle('en', season=1, episode=1),
+                '1x1.mkv': placement('keep', season=1, episode=1),
+                '1x1.e.mkv': placement('keep', season=1, episode=1),
+            }
+            plain_copy.return_value = 'plain.mkv'
+
+            ret = t.library._rule_video('a.srt')
+
+            t.assertEqual(ret, 'plain.mkv')
+            plain_copy.assert_called_once_with(
+                t.library, show_rule, ['1x1.mkv', '1x1.e.mkv']
+            )
+
+        with t.subTest('finds none of two kept episode copies for a label'):
+            plain_copy.reset_mock()
+            plain_copy.return_value = 'plain.mkv'
+            t.library._rules = {'a.srt': rule(show='x', label='extended')}
+            t.library._kept_videos = {'shows/x': ['1x1.mkv', '1x1.e.mkv']}
+            t.library._placements = {
+                'a.srt': subtitle('en', season=1, episode=1),
+                '1x1.mkv': placement('keep', season=1, episode=1),
+                '1x1.e.mkv': placement('keep', season=1, episode=1),
+            }
+
+            ret = t.library._rule_video('a.srt')
+
+            t.assertEqual(ret, '')
+
         with t.subTest('finds none for a rule without a movie or a show'):
             t.library._rules = {'a.srt': rule()}
             t.library._kept_videos = {'': ['other/a.mkv']}
 
             ret = t.library._rule_video('a.srt')
+
+            t.assertEqual(ret, '')
+
+    def test__plain_copy(t) -> None:
+        with t.subTest('takes the plain copy of a film'):
+            t.library._video_targets = {
+                'movies/one/one.mkv': 'movies/one/one.mkv',
+                'staging/one.mkv': 'movies/one/one.extended.mkv',
+            }
+
+            ret = t.library._plain_copy(
+                rule(movie='one'), ['staging/one.mkv', 'movies/one/one.mkv']
+            )
+
+            t.assertEqual(ret, 'movies/one/one.mkv')
+
+        with t.subTest('finds none of two labelled copies of a film'):
+            t.library._video_targets = {
+                'staging/a.mkv': 'movies/one/one.extended.mkv',
+                'staging/b.mkv': 'movies/one/one.3d.hsbs.mkv',
+            }
+
+            ret = t.library._plain_copy(
+                rule(movie='one'), ['staging/a.mkv', 'staging/b.mkv']
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none beside a label of a subtitle tag'):
+            t.library._video_targets = {
+                'movies/one/one.mkv': 'movies/one/one.mkv',
+                'staging/one.mkv': 'movies/one/one.cut.mkv',
+            }
+
+            ret = t.library._plain_copy(
+                rule(movie='one'), ['movies/one/one.mkv', 'staging/one.mkv']
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('takes the plain kept copy of an episode'):
+            t.library._rules = {
+                'shows/x/x.s01e01.mkv': rule(),
+                'shows/x/x.s01e01.extended.mkv': rule(label='extended'),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                ['shows/x/x.s01e01.extended.mkv', 'shows/x/x.s01e01.mkv'],
+            )
+
+            t.assertEqual(ret, 'shows/x/x.s01e01.mkv')
+
+        with t.subTest('finds none for a name label that the rule leaves out'):
+            t.library._rules = {
+                'shows/x/x.s01e01.3d.hsbs.mkv': rule(),
+                'shows/x/x.s01e01.extended.mkv': rule(label='extended'),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                [
+                    'shows/x/x.s01e01.extended.mkv',
+                    'shows/x/x.s01e01.3d.hsbs.mkv',
+                ],
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('takes the plain copy beside a 3D copy with a title'):
+            t.library._rules = {
+                'shows/x/x.s01e01.title.mkv': rule(),
+                'shows/x/x.s01e01.title.3d.hsbs.mkv': rule(label='3d.hsbs'),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                [
+                    'shows/x/x.s01e01.title.3d.hsbs.mkv',
+                    'shows/x/x.s01e01.title.mkv',
+                ],
+            )
+
+            t.assertEqual(ret, 'shows/x/x.s01e01.title.mkv')
+
+        with t.subTest('finds none beside a label after the episode code'):
+            t.library._rules = {
+                'shows/x/x.s01e01.title.mkv': rule(),
+                'shows/x/x.s01e01.extended.title.mkv': rule(label='extended'),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                [
+                    'shows/x/x.s01e01.extended.title.mkv',
+                    'shows/x/x.s01e01.title.mkv',
+                ],
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none beside a stem of another film'):
+            t.library._video_targets = {
+                'movies/one/one.mkv': 'movies/one/one.mkv',
+                'staging/two.mkv': 'movies/one/two.mkv',
+            }
+
+            ret = t.library._plain_copy(
+                rule(movie='one'), ['movies/one/one.mkv', 'staging/two.mkv']
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none beside a film stem without the dot'):
+            t.library._video_targets = {
+                'movies/one/one.mkv': 'movies/one/one.mkv',
+                'staging/one.mkv': 'movies/one/oneextended.mkv',
+            }
+
+            ret = t.library._plain_copy(
+                rule(movie='one'), ['movies/one/one.mkv', 'staging/one.mkv']
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none beside a 3D label with a lead word'):
+            t.library._rules = {
+                'shows/x/x.s01e01.title.mkv': rule(),
+                'shows/x/x.s01e01.ja.title.3d.hsbs.mkv': rule(
+                    label='ja.3d.hsbs'
+                ),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                [
+                    'shows/x/x.s01e01.ja.title.3d.hsbs.mkv',
+                    'shows/x/x.s01e01.title.mkv',
+                ],
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none beside an episode label of a subtitle tag'):
+            t.library._rules = {
+                'shows/x/x.s01e01.mkv': rule(),
+                'shows/x/x.s01e01.cut.mkv': rule(label='cut'),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                ['shows/x/x.s01e01.cut.mkv', 'shows/x/x.s01e01.mkv'],
+            )
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('finds none of two plain kept copies of an episode'):
+            t.library._rules = {
+                'shows/x/x.s01e01.mkv': rule(),
+                'shows/x/x.s01e01.b.mkv': rule(),
+            }
+            t.library._video_targets = {
+                path: path for path in t.library._rules
+            }
+
+            ret = t.library._plain_copy(
+                rule(show='x'),
+                ['shows/x/x.s01e01.b.mkv', 'shows/x/x.s01e01.mkv'],
+            )
 
             t.assertEqual(ret, '')
 

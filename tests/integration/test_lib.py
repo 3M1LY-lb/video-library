@@ -5461,6 +5461,51 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('places a late subtitle beside a kept plain copy'):
+            edition = 'movies/x/010.0.film.one/film.one.extended.mkv'
+            files = [KEPT_FILM, KEPT_FILM_INFO, edition, LATE_SUBTITLE]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
+
+            t.assertEqual(
+                rows,
+                [
+                    f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t',
+                    f'keep\t{edition}\t{edition}\t',
+                    f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t',
+                    (
+                        f'move\t{LATE_SUBTITLE}\t'
+                        'movies/x/010.0.film.one/film.one.en.srt\t'
+                    ),
+                    'rmdir\tstaging\t\t',
+                ],
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('stops on a late subtitle beside two labelled copies'):
+            files = [
+                'movies/x/010.0.film.one/film.one.extended.mkv',
+                'movies/x/010.0.film.one/film.one.3d.hsbs.mkv',
+                LATE_SUBTITLE,
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(LATE_SUBTITLE_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: '
+                'staging/Film.One.2001.1080p.WEB-DL.x264-GRP.en.srt',
+            )
+
         with t.subTest('stops on a kept film that loses its INFO.yaml entry'):
             files = [KEPT_FILM, KEPT_FILM_INFO, STAGED_VIDEO]
             t.inputs['listing'].write_text(listing_of(files))

@@ -1757,6 +1757,17 @@ class Library:
             ]  # fmt: skip
         return candidates[0] if len(candidates) == 1 else ''
 
+    def _plain_copy(self, rule: Rule, copies: list[str]) -> str:
+        """Return the one copy of `copies` without a label, when the label of
+        each other copy passes `stands_beside_plain`, or ''.
+
+        A copy of a film takes the end of its new stem after the movie as
+        its label. A kept copy of an episode takes the label of its rule.
+        Each other copy counts only when its new stem is the new stem of the
+        plain copy with its label after it (`_labelled`).
+        """
+        raise NotImplementedError
+
     @cached_property
     def _videos_by_folder(self) -> dict[str, dict[str, str]]:
         """The old and the new path of each placed or kept video, by the
