@@ -233,7 +233,11 @@ class Placement:
         """The language of the old name that the rule language replaces,
         or an empty text. A tagless rule gives a name without a language,
         so it replaces none."""
-        raise NotImplementedError
+        if self._rule and self._rule.tagless:
+            return ''
+        if self._name_language == self.language:
+            return ''
+        return self._name_language
 
     @property
     def role(self) -> str:

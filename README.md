@@ -1373,6 +1373,7 @@ set '<set>' in <new path>: the catalog gives '<set of the table>'
 sort title '<sort title>' in <new path>: the sort key is '<sort key>'
 set '<set>' and sort title '<sort title>' in <old path>: the rule holds no collection
 film .nfo with the root 'episodedetails': <new path>
+rule language <new> replaces <old> of the old name: <old path>
 ```
 
 - The first note names a film folder with an order tag that the plan
@@ -1408,6 +1409,9 @@ film .nfo with the root 'episodedetails': <new path>
 - The sixth note names a Kodi `.nfo` file of a film that the plan places
   under a rule with `movie`, when its root element is `episodedetails`
   (see "Kodi .nfo files").
+- The seventh note names the old path of a subtitle whose rule sets
+  `language` and not `tagless`, when its old name holds another
+  language. The new name takes the rule language (see Inputs).
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer

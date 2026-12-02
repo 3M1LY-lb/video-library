@@ -271,12 +271,18 @@ class Library:
         reads the folder name, with the order tag. Then one line for an XML
         fault of a Kodi `.nfo` file of a video, one line for each value of
         the file that differs from the catalog, and one line for the values
-        of the file that no collection checks."""
-        return [
-            f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
-            'with the order tag'
-            for folder in sorted(self._film_folders - self._nfo_folders)
-        ] + self._nfo_notes
+        of the file that no collection checks. Then one line for each
+        subtitle whose rule language replaces another language of its old
+        name."""
+        return (
+            [
+                f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
+                'with the order tag'
+                for folder in sorted(self._film_folders - self._nfo_folders)
+            ]
+            + self._nfo_notes
+            + self._language_notes
+        )
 
     @cached_property
     def actor_namesakes(self) -> frozenset[str]:
@@ -685,7 +691,12 @@ class Library:
     def _language_notes(self) -> list[str]:
         """One line for each subtitle whose rule language replaces another
         language of its old name, in old path order."""
-        raise NotImplementedError
+        return [
+            f'rule language {placement.language} replaces '
+            f'{placement.replaced_language} of the old name: {path}'
+            for path, placement in sorted(self._subtitle_placements.items())
+                if placement.replaced_language
+        ]  # fmt: skip
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
