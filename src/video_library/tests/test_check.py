@@ -1431,15 +1431,15 @@ class PlanCheckTests(TestCase):
             reading_problems.assert_not_called()
 
     def test__series_folders(t) -> None:
-        with t.subTest('finds a folder with a stem of another film'):
+        with t.subTest('leaves out a folder without the series key'):
+            t.plan_check._series_keys = {}
             t.plan_check._video_stems = {
-                'movies/some.series': ['film.one.2001', 'some.series'],
-                'movies/film.two': ['film.twox'],
+                'movies/two.films': ['film.one.2001', 'film.two.2003'],
             }
 
             ret = t.plan_check._series_folders
 
-            t.assertEqual(ret, {'movies/some.series', 'movies/film.two'})
+            t.assertEqual(ret, set())
 
         with t.subTest('leaves out a film folder'):
             t.plan_check.__dict__.pop('_series_folders', None)

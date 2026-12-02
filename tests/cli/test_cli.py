@@ -2208,16 +2208,16 @@ class PlanCommandTests(TestCase):
         )
 
     def test_check_movie_folders(t) -> None:
-        staged = 'staging/Some.Series.Pack'
+        staged = 'staging/Two.Films.Pack'
         moves = {
-            'Film.One.2001.mkv': 'movies/some.series/film.one.2001.mkv',
-            'Film.One.2001.nfo': 'movies/some.series/film.one.2001.nfo',
+            'Film.One.2001.mkv': 'movies/two.films/film.one.2001.mkv',
+            'Film.One.2001.nfo': 'movies/two.films/film.one.2001.nfo',
             'Film.One.2001-poster.jpg': (
-                'movies/some.series/film.one.2001-poster.jpg'
+                'movies/two.films/film.one.2001-poster.jpg'
             ),
-            'Film.Two.2003.mkv': 'movies/some.series/film.two.2003.mkv',
+            'Film.Two.2003.mkv': 'movies/two.films/film.two.2003.mkv',
             '.actors/Some_Actor.jpg': (
-                'movies/some.series/.actors/Some_Actor.jpg'
+                'movies/two.films/.actors/Some_Actor.jpg'
             ),
             'Film.Three.mkv': 'movies/film.three/film.three.mkv',
         }
@@ -2241,11 +2241,15 @@ class PlanCommandTests(TestCase):
             '--plan', str(table),
         )  # fmt: skip
 
-        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
-            'check passed: 9 rows\n',
+            "Kodi reads 'film one' 2001 from "
+            'movies/two.films/film.one.2001.mkv\n'
+            "Kodi reads 'film two' 2003 from "
+            'movies/two.films/film.two.2003.mkv\n'
+            'check failed: 2 problems\n',
         )
 
     def test_check_video_below_a_movie_folder(t) -> None:
