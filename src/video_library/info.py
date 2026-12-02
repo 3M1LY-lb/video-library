@@ -24,8 +24,6 @@ NUMBER = re.compile(r'\d+')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
-# The start of the movie line of an entry under `files`.
-_MOVIE_PREFIX = '    movie: '
 # The film key lines hold the values that the catalog accepts, plain or
 # quoted.
 COLLECTION_LINE = re.compile(
@@ -61,7 +59,6 @@ class InfoItem(NamedTuple):
     copy: bool = False
     unkeyed: bool = False
     moved: bool = False
-    movie: str = ''
 
     @property
     def last_code(self) -> Code:
@@ -72,8 +69,7 @@ class InfoItem(NamedTuple):
 
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder,
-    the collection and the order tag of a film, and the series of a
-    series folder.
+    and the collection and the order tag of a film.
 
     One entry covers each run of episodes with the same attributes, and no
     range key covers an episode of a kept file. The kept entries of an
@@ -92,14 +88,12 @@ class InfoFile:
         kept_files: Sequence[InfoItem],
         collection: str = '',
         order: str = '',
-        series: str = '',
         episode_digits: int | None = None,
     ) -> None:
         self._items = items
         self._show = show
         self._collection = collection
         self._order = order
-        self._series = series
         self._verified_on = verified_on
         self._kept_entries = kept_entries
         self._kept_crc32 = kept_crc32
@@ -115,13 +109,9 @@ class InfoFile:
             lines.append(f'collection: {scalar(self._collection)}')
             if self._order:
                 lines.append(f'order: {scalar(self._order)}')
-        if self._series:
-            lines.append(f'series: {scalar(self._series)}')
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
-            if key in self._movies:
-                lines.append(f'{_MOVIE_PREFIX}{scalar(self._movies[key])}')
             lines.extend(_attribute_lines(attributes))
         lines.extend(self._kept_entries.values())
         if self._crc32:
@@ -271,15 +261,6 @@ class InfoFile:
         return [(folder, dict(shared)), *others]
 
     @cached_property
-    def _movies(self) -> dict[str, str]:
-        """The movie of each new file that names one, by its name."""
-        return {
-            item.name: item.movie
-            for item in self._items
-                if item.movie
-        }  # fmt: skip
-
-    @cached_property
     def _crc32(self) -> dict[str, str]:
         """The CRC32 value of each file name that has one: the new files,
         then the kept files."""
@@ -427,20 +408,10 @@ def _range_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     return spans
 
 
-def rekeyed(entry: str, key: str, movie: str = '') -> str:
+def rekeyed(entry: str, key: str) -> str:
     """Return the lines of an entry under `files`, with the key line of
-    `key` in place of its own. A `movie` puts the line `movie: <movie>`
-    under the key line, in place of the movie line of the entry."""
+    `key` in place of its own."""
     _, newline, attributes = entry.partition('\n')
-    if movie:
-        kept = [
-            line
-            for line in attributes.splitlines()
-                if not line.startswith(_MOVIE_PREFIX)
-        ]  # fmt: skip
-        return '\n'.join(
-            [f'  {scalar(key)}:', f'{_MOVIE_PREFIX}{scalar(movie)}', *kept]
-        )
     return f'  {scalar(key)}:{newline}{attributes}'
 
 
