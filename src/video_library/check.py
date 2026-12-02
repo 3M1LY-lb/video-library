@@ -84,6 +84,7 @@ class PlanCheck:
             *self._sample_problems,
             *self._kodi_problems,
             *self._cover_problems,
+            *self._kept_key_problems,
             *self._both_preview_problems,
             *self._copy_problems,
             *self._width_problems,
@@ -381,12 +382,15 @@ class PlanCheck:
     def _planned_info_paths(self) -> list[str]:
         """The paths of the planned `INFO.yaml` files that the tests read,
         each once: the paths of `_movie_info_paths`, then the file of each
-        library folder of `_placed_videos`."""
-        return self._movie_info_paths + [
-            f'{folder}/INFO.yaml'
-            for folder in self._placed_videos
-                if f'{folder}/INFO.yaml' not in self._movie_info_paths
-        ]  # fmt: skip
+        library folder of `_placed_videos`, then each path of
+        `_kept_keys`."""
+        return list(
+            dict.fromkeys(
+                self._movie_info_paths
+                + [f'{folder}/INFO.yaml' for folder in self._placed_videos]
+                + [*self._kept_keys]
+            )
+        )
 
     @cached_property
     def _placed_videos(self) -> dict[str, list[str]]:
@@ -534,17 +538,29 @@ class PlanCheck:
     @property
     def _second_info_paths(self) -> list[str]:
         """The `INFO.yaml` path of each library folder of
-        `_placed_videos`, or none without a second preview folder."""
+        `_placed_videos`, then each path of `_kept_keys`, each once, or
+        none without a second preview folder."""
         if self._second_preview is None:
             return []
-        return [f'{folder}/INFO.yaml' for folder in self._placed_videos]
+        return list(
+            dict.fromkeys(
+                [f'{folder}/INFO.yaml' for folder in self._placed_videos]
+                + [*self._kept_keys]
+            )
+        )
 
     @property
     def _kept_key_problems(self) -> list[str]:
         """Kept keys of `_kept_keys` that are not a key under `files` of
         the planned `INFO.yaml` of their path in `_cover_infos`. A path
         without such a file is left out."""
-        raise NotImplementedError
+        return [
+            f'planned INFO.yaml without a kept entry: {key} in {path}'
+            for path, keys in self._kept_keys.items()
+                if (info := self._cover_infos.get(path))
+            for key in keys
+                if key not in info.entries
+        ]  # fmt: skip
 
     @property
     def _both_preview_problems(self) -> list[str]:
