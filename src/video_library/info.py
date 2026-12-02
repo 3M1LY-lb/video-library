@@ -457,7 +457,12 @@ class InfoText:
     def repeated_keys(self) -> dict[str, int]:
         """The count of each key under `files` that the text holds more
         than one time."""
-        raise NotImplementedError
+        counts: dict[str, int] = {}
+        for line in self._section('files'):
+            if not line.startswith('    '):
+                key = _unquoted(line.strip().removesuffix(':'))
+                counts[key] = counts.get(key, 0) + 1
+        return {key: count for key, count in counts.items() if count > 1}
 
     @property
     def crc32(self) -> dict[str, str]:

@@ -103,6 +103,14 @@ word of four digits, such as `1234`, is a word of the title.
   line, such as
   `Kodi reads 'film two' 2003 from movies/two.films/film.two.2003.mkv`.
 
+`check` refuses a planned `INFO.yaml` that holds one key under `files`
+two times or more, with one line per key, such as
+`INFO.yaml key used 2 times: x.s01e01.mkv in shows/x/INFO.yaml`. It
+reads each planned `INFO.yaml` that the test below reads, and the
+planned file of each `create` row of an `INFO.yaml` from the `preview`
+folder, under the same path tests, also without `--catalog`. A missing
+planned file does not add a problem or a note.
+
 `check` refuses a video that a `move` row places in a library folder,
 when no key under `files` of the planned `INFO.yaml` of that folder
 covers it: `video without an INFO.yaml entry: <new path>`. A library
@@ -205,8 +213,9 @@ plan part without a `preview` folder of its own gets these two notes in
 place of `note: no preview folder`. A folder whose `INFO.yaml` is in
 both `preview` folders is a problem:
 `INFO.yaml in both preview folders: <folder>/INFO.yaml`. The cover test
-then reads the file of the own `preview` folder. No other test reads the
-second folder.
+then reads the file of the own `preview` folder. The test of a key used
+two times also reads each file of the second folder that these two tests
+read. No other test reads the second folder.
 
 `check`, `preflight`, `apply` and `delete` test the folder of `--preview`
 before any other test. Each refusal prints its reason after

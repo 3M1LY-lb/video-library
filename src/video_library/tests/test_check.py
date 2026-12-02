@@ -83,7 +83,9 @@ class PlanCheckTests(TestCase):
         with t.subTest('finds an INFO.yaml in both preview folders'):
             t.plan_check._leaving_info_paths = []
             t.plan_check._second_files = ['a/INFO.yaml']
-            t.plan_check._planned_infos = {'a/INFO.yaml': sentinel.info}
+            t.plan_check._planned_infos = {
+                'a/INFO.yaml': Mock(spec=['repeated_keys'], repeated_keys={})
+            }
 
             ret = t.plan_check.problems
 
@@ -552,7 +554,11 @@ class PlanCheckTests(TestCase):
         with t.subTest('finds a planned INFO.yaml without a kept entry'):
             t.plan_check._kept_keys = {'shows/a/INFO.yaml': ['a.kept.mkv']}
             t.plan_check._planned_infos = {
-                'shows/a/INFO.yaml': Mock(spec=['entries'], entries={}),
+                'shows/a/INFO.yaml': Mock(
+                    spec=['entries', 'repeated_keys'],
+                    entries={},
+                    repeated_keys={},
+                ),
             }
 
             ret = t.plan_check.problems

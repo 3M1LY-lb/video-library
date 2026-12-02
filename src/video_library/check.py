@@ -84,6 +84,7 @@ class PlanCheck:
             *self._sample_problems,
             *self._kodi_problems,
             *self._cover_problems,
+            *self._repeated_key_problems,
             *self._kept_key_problems,
             *self._both_preview_problems,
             *self._copy_problems,
@@ -382,13 +383,14 @@ class PlanCheck:
     def _planned_info_paths(self) -> list[str]:
         """The paths of the planned `INFO.yaml` files that the tests read,
         each once: the paths of `_movie_info_paths`, then the file of each
-        library folder of `_placed_videos`, then each path of
-        `_kept_keys`."""
+        library folder of `_placed_videos`, then each path of `_kept_keys`,
+        then each path of `_created_info_paths`."""
         return list(
             dict.fromkeys(
                 self._movie_info_paths
                 + [f'{folder}/INFO.yaml' for folder in self._placed_videos]
                 + [*self._kept_keys]
+                + self._created_info_paths
             )
         )
 
@@ -481,7 +483,13 @@ class PlanCheck:
     def _created_info_paths(self) -> list[str]:
         """The new paths of the create rows of an `INFO.yaml` that pass the
         path tests."""
-        raise NotImplementedError
+        return [
+            row.new
+            for row in self._rows
+                if row.action == 'create'
+                and row.new.endswith('/INFO.yaml')
+                and not path_problem(row.new)
+        ]  # fmt: skip
 
     @cached_property
     def _collection_movies(self) -> dict[str, str]:
@@ -559,7 +567,11 @@ class PlanCheck:
     def _repeated_key_problems(self) -> list[str]:
         """Keys that `files` of a planned `INFO.yaml` in `_cover_infos`
         holds more than one time."""
-        raise NotImplementedError
+        return [
+            f'INFO.yaml key used {count} times: {key} in {path}'
+            for path, info in self._cover_infos.items()
+            for key, count in info.repeated_keys.items()
+        ]  # fmt: skip
 
     @property
     def _kept_key_problems(self) -> list[str]:
