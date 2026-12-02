@@ -41,6 +41,21 @@ LIBRARY_ROOTS = frozenset(('shows', 'movies'))
 ORDER_FORM = '3 digits, a dot and 1 digit, such as 090.0'
 # The digit counts that a show rule can give its episode numbers.
 EPISODE_DIGITS = range(2, 5)
+# The rule keys that the placement step reads as a text or as a whole
+# number, with the type of each value.
+VALUE_TYPES = {
+    'show': str,
+    'other': str,
+    'title': str,
+    'name': str,
+    'language': str,
+    'regular_seasons': int,
+    'season': int,
+    'episode': int,
+    'episode_count': int,
+    'episode_offset': int,
+    'pad': int,
+}
 
 
 class Rule(NamedTuple):
@@ -134,6 +149,9 @@ class Catalog:
             in another.
             A rule holds an episode_digits that is not a whole number from
             2 to 4, or an episode_digits without a show.
+            A rule holds a key of `VALUE_TYPES` with a value of another
+            type, also a false value, or a boolean in place of a whole
+            number.
             A collection table holds a name that no rule holds as its
             collection, or a fault that `collection_tables` names.
             A collection table holds a sort_prefix, and a rule of its
@@ -386,6 +404,10 @@ class Catalog:
             for key in EXPRESSION_KEYS
                 if key in table
         }  # fmt: skip
+        for key, kind in VALUE_TYPES.items():
+            value = table.get(key)
+            if key in table and type(value) is not kind:
+                raise ValueError(f'bad {key} in the rule {match!r}: {value!r}')
         return Rule(**(table | compiled))
 
 
