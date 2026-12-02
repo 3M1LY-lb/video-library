@@ -667,6 +667,28 @@ IN_PLACE_STREAMS = f'{STREAM_HEADER}\n' + ''.join(
     f'{path}\t1\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
     for path in ('shows/x/extras/x.clip.mkv', 'shows/x/x.s01e01.pilot.mkv')
 )
+STAGED_LANGUAGE_CATALOG = """
+[[rule]]
+match = '^staging/.*[.]srt$'
+movie = 'film.2001'
+language = 'de'
+
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+"""
+FOLLOWER_LANGUAGE_CATALOG = """
+[[rule]]
+match = '^movies/film[.]2001/.*[.]srt$'
+movie = 'film.2001'
+label = 'x'
+language = 'de'
+
+[[rule]]
+match = '^movies/film[.]2001/'
+movie = 'film.2001'
+label = 'x'
+"""
 EPISODE_COPIES = (
     'copies/one/Show.X.S01E01.Pilot.en.srt',
     'copies/one/Show.X.S01E01.Pilot.mkv',
@@ -3160,6 +3182,41 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(problems, [])
+
+    def test_rule_language_replaces_the_language_of_the_old_name(t) -> None:
+        for name, files, catalog, expected in (
+            (
+                'staged subtitle',
+                ['staging/Film/Film.mkv', 'staging/Film/Film.en.forced.srt'],
+                STAGED_LANGUAGE_CATALOG,
+                (
+                    'move\tstaging/Film/Film.en.forced.srt\t'
+                    'movies/film.2001/film.2001.de.forced.srt\t'
+                ),
+            ),
+            (
+                'library subtitle',
+                [
+                    'movies/film.2001/film.2001.mkv',
+                    'movies/film.2001/film.2001.en.forced.srt',
+                ],
+                FOLLOWER_LANGUAGE_CATALOG,
+                (
+                    'move\tmovies/film.2001/film.2001.en.forced.srt\t'
+                    'movies/film.2001/film.2001.x.de.forced.srt\t'
+                ),
+            ),
+        ):
+            with t.subTest(name):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                inputs = listed_inputs(folder, {}, files, catalog)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+                rows = (out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(expected, rows)
 
     def test_kept_movie_folder(t) -> None:
         # The second sub-test extends the listing of the first one.

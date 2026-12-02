@@ -271,7 +271,7 @@ class PlacementTests(TestCase):
 
         for path, fields, expected in (
             ('Film/Film.2001.English.Forced.srt', {}, 'en'),
-            ('Film/Film.2001.it.forced.srt', {'language': 'ja'}, 'it'),
+            ('Film/Film.2001.it.forced.srt', {'language': 'ja'}, 'ja'),
             ('Film/Film.2001_ENG.srt', {}, 'en'),
         ):
             with t.subTest(path, video_stem='Film.2001'):
