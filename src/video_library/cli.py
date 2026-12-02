@@ -145,10 +145,12 @@ def _check(arguments: Namespace) -> int:
     for line in [*notes, *problems]:
         _print(line)
     if problems:
-        _print(f'check failed: {len(problems)} problems')
+        found = counted(len(problems), 'problem')
+        _print(f'check failed: {found}')
         return 1
     rows = table_lines(arguments.plan)
-    _print(f'check passed: {len(rows)} rows')
+    checked = counted(len(rows), 'row')
+    _print(f'check passed: {checked}')
     return 0
 
 
@@ -186,7 +188,9 @@ def _drive_command(arguments: Namespace) -> int:
         _print(f'scope selects no row: {scope}')
         return 1
     if command == 'preflight':
-        return _report(run.failures, 'preflight', f'{run.step_count}')
+        return _report(
+            run.failures, 'preflight', counted(run.step_count, 'step')
+        )
     if command == 'verify':
         return _verify(run)
     if command == 'delete':
@@ -195,9 +199,9 @@ def _drive_command(arguments: Namespace) -> int:
         return _apply(run)
     count = _print_steps(getattr(run, command)(real=real))
     if not real:
-        _print(f'dry run: {count} steps, nothing changed')
+        _print(f'dry run: {counted(count, "step")}, nothing changed')
         return 0
-    _print(f'{command} done: {count} steps')
+    _print(f'{command} done: {counted(count, "step")}')
     return 0
 
 
@@ -207,7 +211,8 @@ def _apply(run: DriveRun) -> int:
     if failures:
         for failure in failures:
             _print(failure)
-        _print(f'run not started: {len(failures)} problems')
+        found = counted(len(failures), 'problem')
+        _print(f'run not started: {found}')
         return 1
     try:
         count = _print_steps(run.apply(real=True))
@@ -215,7 +220,7 @@ def _apply(run: DriveRun) -> int:
         _print(f'run stopped: {stop}')
         _verify(run)
         return 1
-    _print(f'run done: {count} steps')
+    _print(f'run done: {counted(count, "step")}')
     return _verify(run)
 
 
@@ -226,14 +231,16 @@ def _delete(run: DriveRun, real: bool) -> int:
         _print(line)
     failures = run.delete_failures
     if failures:
-        _print(f'delete not started: {len(failures)} problems')
+        found = counted(len(failures), 'problem')
+        _print(f'delete not started: {found}')
         return 1
     _print('delete has no undo.')
     if not real:
-        _print(f'dry run: {len(deletions)} files, nothing changed')
+        listed = counted(len(deletions), 'file')
+        _print(f'dry run: {listed}, nothing changed')
         return 0
     count = _print_steps(run.delete())
-    _print(f'delete done: {count} files')
+    _print(f'delete done: {counted(count, "file")}')
     return 0
 
 
@@ -251,18 +258,20 @@ def _verify(run: DriveRun) -> int:
     for problem in problems:
         _print(problem)
     if problems:
-        _print(f'verify failed: {len(problems)} problems')
+        found = counted(len(problems), 'problem')
+        _print(f'verify failed: {found}')
         return 1
-    _print(f'verify passed: {run.done_count} rows')
+    _print(f'verify passed: {counted(run.done_count, "row")}')
     return 0
 
 
-def _report(problems: list[str], name: str, count: str) -> int:
+def _report(problems: list[str], name: str, summary: str) -> int:
     """Print each problem and the summary of one check."""
     for problem in problems:
         _print(problem)
     if problems:
-        _print(f'{name} failed: {len(problems)} problems')
+        found = counted(len(problems), 'problem')
+        _print(f'{name} failed: {found}')
         return 1
-    _print(f'{name} passed' + (f': {count} steps' if count else ''))
+    _print(f'{name} passed' + (f': {summary}' if summary else ''))
     return 0

@@ -193,9 +193,8 @@ class DriveRun:
                 self._journal.record('undone', row)
                 yield _undo_text(row)
         if problems:
-            raise RunStopped(
-                f'dry run found {problems} problems, nothing changed'
-            )
+            found = counted(problems, 'problem')
+            raise RunStopped(f'dry run found {found}, nothing changed')
 
     def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
         """Return each problem that the reversal of one step meets in the
@@ -813,7 +812,7 @@ def counted(count: int, noun: str) -> str:
     noun
         The singular noun of one thing. The plural adds an `s`.
     """
-    raise NotImplementedError
+    return f'{count} {noun}' if count == 1 else f'{count} {noun}s'
 
 
 def _probe_failure(first: Path, second: Path) -> str:

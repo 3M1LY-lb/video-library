@@ -323,7 +323,8 @@ python3 -I bin/video-library <command> \
   file at the old path of a removed folder. The dry run prints one line
   per problem, then
   `run stopped: dry run found <n> problems, nothing changed`, and exits
-  with 1. As in the real run, a created file that differs from its
+  with 1. For a count of 1, the line has `1 problem` in place of
+  `<n> problems`. As in the real run, a created file that differs from its
   preview file and a new folder that holds another file each print a
   `kept` line, and neither is a problem. A dry run does not test a change
   of the drive after the dry run, or what only a write can show, such as
