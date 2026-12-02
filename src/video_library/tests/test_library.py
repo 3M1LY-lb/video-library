@@ -21,6 +21,7 @@ PLACEMENT_FACTS = [
     'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
     'number', 'show_artwork_path', 'replaced_language',
     'artwork_owner',
+    'title_holds_label',
 ]  # fmt: skip
 
 
@@ -29,6 +30,7 @@ def placement(kind: str, **facts: object) -> Mock:
     values = {
         'season': None, 'episode': None, 'extension': 'mkv',
         'role': '', 'region': '', 'track': 0, 'number': 0,
+        'title_holds_label': False,
     } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
 
@@ -1246,6 +1248,33 @@ class LibraryTests(TestCase):
                 ret, {'e.mkv': 'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv'}
             )
             show.path.assert_called_once_with(titled, 'ja', '3d.hsbs')
+
+        with t.subTest('raises ValueError for a name with the rule label'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.en.pilot.en.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            named = placement(
+                'episode', season=1, episode=1, title_holds_label=True
+            )
+            t.library._placements = {'S/X.S01E01.En.Pilot.mkv': named}
+            t.library._rules = {
+                'S/X.S01E01.En.Pilot.mkv': rule(show='x', label='en'),
+            }
+            t.library._reused_labels = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                'episode name that holds the label of its rule: '
+                'S/X.S01E01.En.Pilot.mkv: set the key title in the rule',
+            )
 
         with t.subTest('raises ValueError for a 3D episode without a title'):
             t.library.__dict__.pop('_targets', None)

@@ -4061,6 +4061,69 @@ class WritePlanTests(TestCase):
 
                 t.assertIn(f'move\tstaging/{staged}\tshows/x/{new}\t', rows)
 
+    def test_rule_label_on_the_title_of_an_old_name(t) -> None:
+        for staged, label, key, new in (
+            ('Show.X.S01E01.En.Pilot.mkv', 'en', '', None),
+            ('Show X S01E01 En Pilot.mkv', 'en', '', None),
+            ('Show_X_S01E01_En_Pilot.mkv', 'en', '', None),
+            ('x.s01e01.en.pilot.mkv', 'en', '', None),
+            ('x.s01e01.pilot.en.mkv', 'en', '', None),
+            ('Show.X.S01E01.En.mkv', 'en', '', None),
+            ('Show.X.S01E01.One.Last.Time.mkv', 'one', '', None),
+            ('x.s01e01.extended.pilot.mkv', 'extended', '', None),
+            ('Show X S01E01 Extended Pilot.mkv', 'extended', '', None),
+            ('Show_X_S01E01_EXTENDED_Pilot.mkv', 'extended', '', None),
+            ('Show.X.S01E01.Pilot.1080p.mkv', '1080p', '',
+             'x.s01e01.pilot.1080p.mkv'),
+            ('Show_X_S01E01_Pilot_1080p.mkv', '1080p', '',
+             'x.s01e01.pilot.1080p.mkv'),
+            ('Show.X.S01E01.Pilot.Extended.mkv', 'extended', '',
+             'x.s01e01.pilot.extended.mkv'),
+            ('Show X S01E01 Pilot Extended.mkv', 'extended', '',
+             'x.s01e01.pilot.extended.mkv'),
+            ('Show.X.S01E01.Pilot.Remastered.Extended.mkv', 'extended', '',
+             'x.s01e01.pilot.extended.mkv'),
+            ('extended/Show.X.S01E01.Pilot.mkv', 'extended', '',
+             'x.s01e01.pilot.extended.mkv'),
+            ('Show.X.S01E01.English.Pilot.mkv', 'en', '',
+             'x.s01e01.english.pilot.en.mkv'),
+            ('Show.X.S01E01.Pilot.mkv', 'ja', '', 'x.s01e01.pilot.ja.mkv'),
+            ('Show.X.S01E01.1080p.mkv', '1080p', '', 'x.s01e01.1080p.mkv'),
+            ('Show.X.S01E01.1080p.WEB-DL.mkv', '1080p', '',
+             'x.s01e01.1080p.mkv'),
+            ('Show.X.S01E01.1080p.mkv', '1080p', "title = ''",
+             'x.s01e01.1080p.mkv'),
+            ('x.s01e01.en.pilot.mkv', 'en', "title = ''", 'x.s01e01.en.mkv'),
+            ('Show.X.S01E01.En.Pilot.mkv', 'en', "title = 'Pilot'",
+             'x.s01e01.pilot.en.mkv'),
+        ):  # fmt: skip
+            with t.subTest(staged, label=label, key=key):
+                t.inputs['listing'].write_text(
+                    listing_of([f'staging/{staged}'])
+                )
+                t.inputs['catalog'].write_text(
+                    "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+                    f"regular_seasons = 1\nlabel = '{label}'\n{key}\n"
+                )
+
+                if new is None:
+                    with t.assertRaises(ValueError) as caught:
+                        write_plan(
+                            **t.inputs, verified_on='2001-02-03', out=t.out
+                        )
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        'episode name that holds the label of its rule: '
+                        f'staging/{staged}: set the key title in the rule',
+                    )
+                    continue
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(f'move\tstaging/{staged}\tshows/x/{new}\t', rows)
+
     def test_two_copies_of_an_episode(t) -> None:
         # Each sub-test reads the plan and the drive of the first one, and
         # the last one writes its own.

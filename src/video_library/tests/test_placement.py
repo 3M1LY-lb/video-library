@@ -221,6 +221,43 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_title_from_name(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E02.Two.Words.mkv', {}, True),
+            ('Show/Show.S01E03.Old.mkv', {'title': 'Rule Title'}, False),
+            ('Show/Show.S01E04.Cleared.mkv', {'title': ''}, False),
+            ('Show/Show Short 5 of 7 - Some Name.mp4',
+             {'pattern': re.compile(r'of \d+ - (?P<title>.+)')}, False),
+        ):  # fmt: skip
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement._title_from_name
+
+                t.assertEqual(ret, expected)
+
+    def test_title_holds_label(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E01.En.Pilot.mkv', {'label': 'en'}, True),
+            ('Show/Show.S01E01.Pilot.En.mkv', {'label': 'en'}, True),
+            ('Show/Show.S01E01.En.mkv', {'label': 'en'}, True),
+            ('Show/Show.S01E01.Extended.Pilot.mkv', {'label': 'extended'},
+             True),
+            ('Show/Show.S01E01.English.Pilot.mkv', {'label': 'en'}, False),
+            ('Show/Show.S01E01.1080p.WEB-DL.mkv', {'label': '1080p'}, False),
+            ('Show/Show.S01E01.En.Pilot.mkv',
+             {'label': 'en', 'title': 'Pilot'}, False),
+            ('Show/Show.S01E01.En.Pilot.mkv', {}, False),
+        ):  # fmt: skip
+            with t.subTest(path, **fields):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.title_holds_label
+
+                t.assertEqual(ret, expected)
+
     def test_extra_name(t) -> None:
         for path, fields, expected in (
             ('Show/Show - Clean Opening 1 (Ver.2) [ABCDEF12].mkv',

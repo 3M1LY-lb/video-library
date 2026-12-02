@@ -102,6 +102,25 @@ class ReleaseNameTests(TestCase):
                 ret = t.release_name.title
                 t.assertEqual(ret, expected)
 
+    def test_title_after(t) -> None:
+        for name, words, expected in (
+            ('X.S01E01.Extended.Pilot.mkv', 'extended', 'pilot'),
+            ('X S01E01 EXTENDED Two Words.mkv', 'extended', 'two.words'),
+            ('X_S01E01_Extended_Pilot.mkv', 'extended', 'pilot'),
+            ('X.S01E01.Extended.Cut.Pilot.mkv', 'extended.cut', 'pilot'),
+            ('X.S01E01.1080p.WEB-DL.mkv', '1080p', ''),
+            ('X.S01E01.Extended.mkv', 'extended', ''),
+            ('X.S01E01.Extendedx.Pilot.mkv', 'extended', ''),
+            ('X.S01E01.Pilot.Extended.mkv', 'extended', ''),
+            ('Film.2001.Extended.Pilot.mkv', 'extended', ''),
+        ):
+            with t.subTest(name, words=words):
+                t.release_name._name = name
+
+                ret = t.release_name.title_after(words)
+
+                t.assertEqual(ret, expected)
+
     def test_crc32(t) -> None:
         for name, expected in (
             ('[Grp] Show - 01 - Title [abcdef12].mkv', 'ABCDEF12'),

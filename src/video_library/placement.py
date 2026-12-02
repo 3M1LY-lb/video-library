@@ -189,6 +189,12 @@ class Placement:
         return self._name.title
 
     @property
+    def _title_from_name(self) -> bool:
+        """Whether the episode title comes from the old name: the rule holds
+        no title, and the pattern finds no group `title`."""
+        raise NotImplementedError
+
+    @property
     def extra_name(self) -> str:
         """The name of an extra, as a dotted name.
 
@@ -199,6 +205,13 @@ class Placement:
         )
         width = self._rule.pad if self._rule else 0
         return padded(name, width) if width else name
+
+    @property
+    def title_holds_label(self) -> bool:
+        """Whether the new name doubles the label or loses the old title:
+        the title starts or ends with the label words, or a title follows
+        the label words directly after the episode code."""
+        raise NotImplementedError
 
     @property
     def language(self) -> str:

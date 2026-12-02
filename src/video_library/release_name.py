@@ -148,6 +148,23 @@ class ReleaseName:
         """The episode title as a dotted name, or an empty name."""
         return slug(self._title_text)
 
+    def title_after(self, words: str) -> str:
+        """Return the episode title that follows `words`.
+
+        Parameters
+        ----------
+        words
+            Dotted words, such as a rule label.
+
+        Returns
+        -------
+        str
+            The title after `words` as a dotted name, when `words` follow
+            the episode marker directly, in any letter case and with any
+            separator. Otherwise an empty name.
+        """
+        raise NotImplementedError
+
     @property
     def crc32(self) -> str:
         """The CRC32 value in the name, in upper case, or an empty text."""
