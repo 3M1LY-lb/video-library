@@ -5333,6 +5333,17 @@ class WritePlanTests(TestCase):
                     'movie another name'
                 ),
             ),
+            (
+                'stops on a sort_prefix of a film without an order',
+                [STAGED_VIDEO],
+                UNORDERED_COLLECTION_CATALOG
+                + "\n[[collection]]\nname = 'saga'\nsort_prefix = 'pre'\n",
+                (
+                    "collection table 'saga' with sort_prefix and a film "
+                    "without an order, such as in the rule '^staging/'; "
+                    'remove sort_prefix, or give each film an order'
+                ),
+            ),
         ):
             with t.subTest(title):
                 t.inputs['listing'].write_text(listing_of(files))

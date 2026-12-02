@@ -696,6 +696,7 @@ class LibraryTests(TestCase):
             'b.nfo': placement('nfo', extension='nfo'),
             'e.mkv': placement('episode'),
             'm.mkv': placement('movie'),
+            'p.mkv': placement('movie'),
         }
         t.library._rules = {
             'a.mkv': rule(movie='a', collection='x', order='010.0'),
@@ -705,6 +706,7 @@ class LibraryTests(TestCase):
             'b.nfo': rule(movie='b', collection='x', order='030.0'),
             'e.mkv': rule(show='s'),
             'm.mkv': rule(movie='m'),
+            'p.mkv': rule(movie='p', collection='x'),
         }
 
         ret = t.library._film_folders

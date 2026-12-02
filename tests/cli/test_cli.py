@@ -92,6 +92,17 @@ movie = 'film.two'
 collection = 'x'
 order = '020.0'
 """
+UNORDERED_COLLECTION_CATALOG = """
+[[rule]]
+match = '^staging/film[.]one/'
+movie = 'film.one'
+collection = 'x'
+
+[[rule]]
+match = '^staging/film[.]two/'
+movie = 'film.two'
+collection = 'x'
+"""
 KODI_NFO = '<?xml version="1.0"?>\n<movie><title>Film One</title></movie>\n'
 COPIES_LISTING = [
     ('d', ''),
@@ -584,6 +595,23 @@ class PlanCommandTests(TestCase):
                 ),
             ],
         )
+
+    def test_plan_film_without_an_order_or_a_kodi_nfo(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n' for kind, path in COLLECTION_LISTING
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(UNORDERED_COLLECTION_CATALOG)
+        nfo = t.inputs['texts'] / 'staging/film.one/film.one.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text(KODI_NFO)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(ret.stdout.splitlines()[-1:], ['rulings: 0'])
 
     def test_plan_collection_table(t) -> None:
         t.inputs['listing'].write_text(

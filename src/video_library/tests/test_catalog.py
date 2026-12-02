@@ -743,6 +743,25 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(ret[-1].collection, 'saga')
 
+        with t.subTest('raises ValueError on a sort_prefix without orders'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'movie': 'm', 'collection': 'saga'}]
+            }
+            t.catalog.collection_tables = {
+                'saga': CollectionTable(name='saga', sort_prefix='pre')
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "collection table 'saga' with sort_prefix and a film without "
+                "an order, such as in the rule 'x'; remove sort_prefix, or "
+                'give each film an order',
+            )
+
         with t.subTest('raises ValueError on a collection without a rule'):
             t.catalog._tables = {
                 'rule': [
