@@ -362,6 +362,15 @@ class Catalog:
             raise ValueError(
                 f'episode_digits without show in the rule {match!r}'
             )
+        kept = table.get('kept_entries', [])
+        fits = isinstance(kept, list) and all(
+            isinstance(key, str) for key in kept
+        )
+        if not fits:
+            raise ValueError(
+                f'bad kept_entries in the rule {match!r}: {kept!r}; '
+                'a list of entry keys'
+            )
         compiled = {
             key: re.compile(table[key])
             for key in EXPRESSION_KEYS

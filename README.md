@@ -928,7 +928,9 @@ changes no mode and no owner.
   100, and `check` refuses that name.
 - A rule of an old `INFO.yaml` that a new file replaces can set
   `kept_entries`: the keys of the entries that the new file keeps as they
-  stand, for the files that the batch does not replace. The kept entry of
+  stand, for the files that the batch does not replace. `plan` stops at
+  a value that is not a list of texts, such as with `bad kept_entries in
+  the rule '^staging/one/': True; a list of entry keys`. The kept entry of
   a video that the plan renames in its library folder moves to the new
   name (see below). The new file also keeps the CRC32 values of the old file
   for the kept files, for the files that the listing does not hold, and
