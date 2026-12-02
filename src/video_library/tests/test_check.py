@@ -2412,6 +2412,67 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+    @patch.object(PlanCheck, '_second_info_folders', new_callable=PropertyMock)
+    @patch.object(
+        PlanCheck, '_folders_without_info', new_callable=PropertyMock
+    )
+    @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    def test__cover_notes(
+        t,
+        placed_videos: PropertyMock,
+        folders_without_info: PropertyMock,
+        second_info_folders: PropertyMock,
+    ) -> None:
+        placed_videos.return_value = {'shows/a': ['shows/a/a.s01e01.mkv']}
+
+        for label, is_dir, without_info, second_info, expected in (
+            (
+                'notes a plan without a preview folder',
+                False, [], [],
+                ['note: no preview folder: INFO.yaml cover not tested'],
+            ),
+            (
+                'names each folder without a planned INFO.yaml',
+                True, ['movies/b', 'shows/a'], [],
+                ['note: no planned INFO.yaml: movies/b, shows/a'],
+            ),
+            (
+                'names each folder of an INFO.yaml from --preview',
+                True, [], ['shows/a'],
+                ['note: INFO.yaml from --preview: shows/a'],
+            ),
+            ('no note when each folder has its INFO.yaml', True, [], [], []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.preview.is_dir.return_value = is_dir
+                folders_without_info.return_value = without_info
+                second_info_folders.return_value = second_info
+
+                ret = t.plan_check._cover_notes
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('no note without a placed video'):
+            placed_videos.return_value = {}
+            t.preview.is_dir.return_value = False
+            folders_without_info.return_value = []
+            second_info_folders.return_value = []
+
+            ret = t.plan_check._cover_notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('no preview note with a second preview folder'):
+            placed_videos.return_value = {'shows/a': ['shows/a/a.s01e01.mkv']}
+            t.preview.is_dir.return_value = False
+            folders_without_info.return_value = []
+            second_info_folders.return_value = []
+            t.plan_check._second_preview = sentinel.second
+
+            ret = t.plan_check._cover_notes
+
+            t.assertEqual(ret, [])
+
     def test__catalog_notes(t) -> None:
         kept = {'shows/a': ['shows/a/a.mkv']}
         for label, catalog, kept_videos, expected in (
