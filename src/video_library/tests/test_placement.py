@@ -246,20 +246,44 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test__name_language(t) -> None:
+        for path, expected in (
+            ('Show/Show.S01E01.es.srt', 'es'),
+            ('Film/Subs/3_English.srt', 'en'),
+            ('Film/Subs/2_Eng.srt', 'en'),
+            ('Film/Subs/\u0662_English.srt', ''),
+            ('Show/Show.S01E01-Grp.srt', ''),
+            ('Film/Subtitles/English.srt', 'en'),
+            ('Film/English-SDH.srt', 'en'),
+            ('Film/Subtitles/Eng SDH.srt', 'en'),
+            ('Film/FRENCH-sdh.srt', 'fr'),
+            ('Film/English_SDH.srt', ''),
+            ('Film/English-FORCED.srt', 'en'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x')
+
+                ret = t.placement._name_language
+
+                t.assertEqual(ret, expected)
+
+        for path, expected in (
+            ('Film/Film.2001.it.sdh.srt', 'it'),
+            ('Film/Film.2001_ENG.srt', 'en'),
+        ):
+            with t.subTest(path, video_stem='Film.2001'):
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
+                t.placement._rule = rule(show='x')
+
+                ret = t.placement._name_language
+
+                t.assertEqual(ret, expected)
+
     def test_language(t) -> None:
         for path, fields, expected in (
-            ('Show/Show.S01E01.es.srt', {}, 'es'),
-            ('Film/Subs/3_English.srt', {}, 'en'),
-            ('Film/Subs/2_Eng.srt', {}, 'en'),
-            ('Film/Subs/\u0662_English.srt', {}, ''),
             ('Show/Show.S01E01.srt', {'language': 'en'}, 'en'),
-            ('Show/Show.S01E01-Grp.srt', {}, ''),
-            ('Film/Subtitles/English.srt', {}, 'en'),
-            ('Film/English-SDH.srt', {}, 'en'),
-            ('Film/Subtitles/Eng SDH.srt', {}, 'en'),
-            ('Film/FRENCH-sdh.srt', {}, 'fr'),
-            ('Film/English_SDH.srt', {}, ''),
-            ('Film/English-FORCED.srt', {}, 'en'),
         ):
             with t.subTest(path):
                 t.placement._path = path
@@ -272,7 +296,6 @@ class PlacementTests(TestCase):
         for path, fields, expected in (
             ('Film/Film.2001.English.Forced.srt', {}, 'en'),
             ('Film/Film.2001.it.forced.srt', {'language': 'ja'}, 'ja'),
-            ('Film/Film.2001_ENG.srt', {}, 'en'),
         ):
             with t.subTest(path, video_stem='Film.2001'):
                 t.placement._path = path

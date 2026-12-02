@@ -204,8 +204,19 @@ class Placement:
     def language(self) -> str:
         """The language code of a subtitle, or an empty text.
 
+        The rule language replaces the language of the old name.
+        """
+        if self._rule and self._rule.language:
+            return self._rule.language
+        return self._name_language
+
+    @property
+    def _name_language(self) -> str:
+        """The language code of the old name of a subtitle, or an empty
+        text.
+
         A language tag after the video stem replaces the last word of the
-        stem and the rule language.
+        stem.
         """
         if 'language' in self._tags:
             return LANGUAGES[self._tags['language']]
@@ -215,7 +226,7 @@ class Placement:
         word = found.group(1).lower() if found else ''
         if word in LANGUAGES:
             return LANGUAGES[word]
-        return self._rule.language if self._rule else ''
+        return ''
 
     @property
     def role(self) -> str:

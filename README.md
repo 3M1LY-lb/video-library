@@ -761,8 +761,8 @@ changes no mode and no owner.
   `film.2001.es.latam.forced.srt`. A label, a region or a role, takes
   the place of a number. A name without a label can take a number:
   `<video stem>.<language>[.<n>].<ext>`, such as `film.2001.en.2.srt`.
-  The language code comes from the old
-  name, or else from the rule key `language`. A subtitle without either
+  The language code comes from the rule
+  key `language`, or else from the old name. A subtitle without either
   takes `und` and opens the case `subtitle-language`. A subtitle that
   follows its video (see below) keeps the tags of its old name and takes
   no `und`. `check` accepts only a language code of 2 or 3 lowercase
@@ -807,9 +807,10 @@ changes no mode and no owner.
   region, number and role tags only after the video stem, and not from
   the end of a whole name, because a film title can end in words that
   look like tags.
-- A language tag replaces the last word of the old name and the rule
-  language. A rule region replaces the region tag. A rule role, also
-  `''`, replaces the role tag and the role word of a language name.
+- A rule language replaces the language tag and the language words of
+  the old name. A language tag replaces the last word of the old name.
+  A rule region replaces the region tag. A rule role, also `''`,
+  replaces the role tag and the role word of a language name.
 - A subtitle of a library folder follows its video when three conditions
   hold. Its video is a listed video of the same folder. Its old name is
   the old stem of that video, in the same case, then tags that the tool
@@ -819,7 +820,9 @@ changes no mode and no owner.
   optional region and an optional role; or a number alone; or no tag.
   A follower takes the new
   stem of its video and keeps its own tags. It is in no group, opens no
-  case, and takes no new number.
+  case, and takes no new number. A subtitle whose rule sets `language`
+  does not follow its video, and it takes the rule language in place of
+  the language of its old name.
   A subtitle with a number beside a label in its old name, such as
   `film.2001.en.2.sdh.srt`, does not follow its video, and it joins its
   group (see below). Alone in its group, it takes the name without the
