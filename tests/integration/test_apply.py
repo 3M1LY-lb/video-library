@@ -155,6 +155,15 @@ class DriveRunTests(TestCase):
         t.base.mkdir()
         t.paths = drive(t.base)
 
+    def dry_undo(t, rows: list[Row]) -> tuple[list[str], str]:
+        """Return the lines of a dry run of undo, and its stop or ''."""
+        lines: list[str] = []
+        try:
+            lines.extend(t.make(rows).undo(real=False))
+        except RunStopped as stop:
+            return lines, str(stop)
+        return lines, ''
+
     def stop(t, command: str, state: str, row: Row) -> None:
         """Run a real command that stops before one journal entry."""
         stand_in = stop_before(state, row)
@@ -813,6 +822,28 @@ class DriveRunTests(TestCase):
         moved = t.root / 'shows/x/x.s01e01.mkv'
         t.assertEqual(moved.read_bytes(), b'aaaa')
 
+    def test_undo_file_at_removed_folder(t) -> None:
+        rows = [Row('rmdir', 'Removed', '', '')]
+        (t.root / 'Removed').mkdir()
+        list(t.make(rows).apply(real=True))
+        (t.root / 'Removed').write_bytes(b'file')
+        before = snapshot(t.root)
+
+        # A dry run and a real run share one test of the old path.
+        dry = t.dry_undo(rows)
+
+        t.assertEqual(
+            dry,
+            (
+                ['old path exists: Removed'],
+                'dry run found 1 problems, nothing changed',
+            ),
+        )
+        with t.assertRaises(RunStopped) as caught:
+            list(t.make(rows).undo(real=True))
+        t.assertEqual(str(caught.exception), 'old path exists: Removed')
+        t.assertEqual(snapshot(t.root), before)
+
     def test_probe(t) -> None:
         einval = OSError(errno.EINVAL, os.strerror(errno.EINVAL))
         for side_effect, failure in (
@@ -1069,9 +1100,73 @@ class DriveRunTests(TestCase):
 
                 kept = 'changed since the run, kept: shows/x/INFO.yaml'
                 t.assertIn(kept, dry)
+                t.assertIn('not empty, kept: shows/x', dry)
                 t.assertIn(kept, ret)
                 t.assertIn('not empty, kept: shows/x', ret)
                 t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), text)
+
+    def test_undo_dry_run(t) -> None:
+        moved = t.root / 'shows/x/x.s01e01.mkv'
+        folders = ['remove new folder: shows/x', 'remove new folder: shows']
+        for name, change, expected in (
+            ('a clean dry run lists each reversal', lambda: None,
+             (['move back: shows/x/x.s01e01.mkv -> Old/a.mkv', *folders],
+              '')),
+            ('a moved file is missing at its new path', moved.unlink,
+             ([('new path missing, put the moved file back there: '
+                'shows/x/x.s01e01.mkv'), *folders],
+              'dry run found 1 problems, nothing changed')),
+            ('a file is at an old path',
+             lambda: (t.root / 'Old/a.mkv').write_bytes(b'planted'),
+             (['old path exists: Old/a.mkv', *folders],
+              'dry run found 1 problems, nothing changed')),
+            ('a moved file has another size',
+             lambda: moved.write_bytes(b'aaaaa'),
+             ([('new path has another size, put the listed file back '
+                'there: shows/x/x.s01e01.mkv'), *folders],
+              'dry run found 1 problems, nothing changed')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                list(t.make(ROWS[:1]).apply(real=True))
+                change()
+                before = snapshot(t.base)
+
+                ret = t.dry_undo(ROWS[:1])
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('a replacement gives no problem at the path it fills'):
+            t.reset()
+            rows = replacement_drive(t.root)
+            t.sizes = REPLACEMENT_SIZES
+            list(t.make(rows).apply(real=True))
+
+            ret = t.dry_undo(rows)
+
+            t.assertEqual(
+                ret,
+                (
+                    [
+                        'make folder: New',
+                        'remove new file: shows/x/INFO.yaml',
+                        'move back: shows/x/x.s01e01.mkv -> New/x.s01e01.mkv',
+                        (
+                            'move back: _removed/shows/x/x.s01e01.mkv -> '
+                            'shows/x/x.s01e01.mkv'
+                        ),
+                        (
+                            'move back: _removed/shows/x/INFO.yaml -> '
+                            'shows/x/INFO.yaml'
+                        ),
+                        'remove new folder: _removed/shows/x',
+                        'remove new folder: _removed/shows',
+                        'remove new folder: _removed',
+                    ],
+                    '',
+                ),
+            )
 
     def test_undo(t) -> None:
         list(t.drive_run.apply(real=True))

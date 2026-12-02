@@ -2537,6 +2537,24 @@ class ApplyCommandTests(TestCase):
                 ).exists()
             )
 
+    def test_undo_dry_run_stops_at_a_problem(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        new = 'shows/show.one/show.one.s01e02.mkv'
+        (t.root / new).unlink()
+
+        ret = run('undo', *t.common)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(
+            f'new path missing, put the moved file back there: {new}\n',
+            ret.stdout,
+        )
+        t.assertTrue(
+            ret.stdout.endswith(
+                'run stopped: dry run found 1 problems, nothing changed\n'
+            )
+        )
+
     def test_apply_stops_at_unreadable_preview(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
         preview.chmod(0)
