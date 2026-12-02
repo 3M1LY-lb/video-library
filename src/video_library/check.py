@@ -1147,13 +1147,17 @@ def _order_tag(folder: str, stems: list[str]) -> str | None:
 
 def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
     """Return whether the stem `second` is a labelled copy beside the
-    plain stem `first`: in `shows/`, a 3D label (`is_3d_label`), because
-    a title word of an episode name has the form of a label.
-    Elsewhere, `stands_beside_plain` passes the label, and Kodi reads one
-    film from both stems: the same title and the same year."""
+    plain stem `first`. In the `extras/` folder of a show and in each
+    folder below it, the label must be a 3D label (`is_3d_label`), because
+    a word of an extra name has the form of a label. Elsewhere,
+    `stands_beside_plain` must pass the label, and outside `shows/`, Kodi
+    must read one film from both stems: the same title and the same
+    year."""
     label = second[len(first) :]
     if folder.startswith('shows/'):
-        return is_3d_label(label)
+        if folder.split('/')[2:3] == ['extras']:
+            return is_3d_label(label)
+        return stands_beside_plain(label)
     return stands_beside_plain(label) and (
         clean_title(first) == clean_title(second)
     )

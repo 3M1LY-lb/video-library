@@ -61,9 +61,9 @@ extension.
 `check` refuses a video stem that starts another video stem of its
 folder, such as `film.2001` beside `film.2001.ja`, with
 `stem film.2001 is a prefix of film.2001.ja in movies/film.2001`. It
-passes a plain copy beside a labelled copy of one film, such as
-`film.2001` beside `film.2001.extended` (see "A plain copy beside a
-labelled copy"). It refuses
+passes a plain copy beside a labelled copy of one film or of one
+episode, such as `film.2001` beside `film.2001.extended` (see "A plain
+copy beside a labelled copy"). It refuses
 two videos of one folder with one stem, such as `film.2001.mkv` and
 `film.2001.mp4`, with
 `stem film.2001 names 2 videos in movies/film.2001`, because Kodi pairs
@@ -1513,15 +1513,20 @@ beside that stem with a label that passes the test, such as
 For an episode, `plan` passes `x.s01e01.pilot.mkv` beside
 `x.s01e01.extended.pilot.mkv` under a ruling that keeps both copies
 (see "Two copies of an episode"). In `shows/`, `check` passes a stem
-beside a longer stem only when the label is a 3D label. So `plan` and
-`check` pass `x.s01e01.pilot.mkv` beside `x.s01e01.pilot.3d.hsbs.mkv`.
-For an episode with a title, the name of the plain copy starts the
-name of the 3D copy, so Kodi offers the subtitles of the 3D copy on the
-plain copy too. An episode without a title in its name takes an
-edition copy only with a 3D label in the old order: `check` passes
+beside a longer stem when the rest of the longer stem is a dot and a
+label that passes the test, as for a film. So `plan` and `check` pass
+`x.s01e01.pilot.mkv` beside `x.s01e01.pilot.3d.hsbs.mkv`, and `check`
+passes `x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `check` refuses
+`x.s01e01.pilot.mkv` beside `x.s01e01.pilot.ja.mkv`, and `x.s01e01.mkv`
+beside `x.s01e01e02.pilot.mkv`. In the `extras/` folder of a show,
+`check` passes a longer stem only with a 3D label, because a word of an
+extra name has the form of a label. The name of the plain copy starts
+the name of the labelled copy, so Kodi offers the subtitles of the
+labelled copy on the plain copy too. An episode without a title in its
+name takes a 3D label only in the old order: `check` passes
 `x.s01e01.mkv` beside `x.s01e01.htab.3d.mkv`, and it refuses
-`x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `plan` writes that pair
-without a stop, and `check` then refuses the plan.
+`x.s01e01.3d.hsbs.mkv`, because Kodi reads that name as a part of the
+episode.
 
 `plan` gives each subtitle the new stem of its own video: the video with
 the longest stem that the subtitle name starts with. Kodi pairs a
