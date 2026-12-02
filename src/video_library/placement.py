@@ -88,11 +88,12 @@ SUBTITLE_TAG_FORMS = (
     ),
 )
 # The tags of a subtitle name that the tool writes: a language that is not
-# a role, then an optional region, number and role; or a number alone, or
-# no tag.
+# a role, then a number, or an optional region and an optional role; or a
+# number alone; or no tag. A label, a region or a role, takes the place of
+# a number.
 TOOL_TAGS = re.compile(
     rf'{_CODE_TAG}'
-    rf'{REGION_TAG}?{NUMBER_TAG}?{ROLE_TAG}?'
+    rf'(?:{REGION_TAG}?{ROLE_TAG}?|{NUMBER_TAG})'
     rf'|{NUMBER_TAG}?'
 )
 # The tags of a subtitle name with a number beside a label, a region or a

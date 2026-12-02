@@ -857,8 +857,11 @@ changes no mode and no owner.
   title" off and "Scan recursively" on. That source covers the
   collections too, because each collection folder sits below `movies/`.
 - A subtitle takes the name
-  `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
-  `film.2001.es.latam.2.forced.srt`. The language code comes from the old
+  `<video stem>.<language>[.<region>][.<role>].<ext>`, such as
+  `film.2001.es.latam.forced.srt`. A label, a region or a role, takes
+  the place of a number. A name without a label can take a number:
+  `<video stem>.<language>[.<n>].<ext>`, such as `film.2001.en.2.srt`.
+  The language code comes from the old
   name, or else from the rule key `language`. A subtitle without either
   takes `und` and opens the case `subtitle-language`. A subtitle that
   follows its video (see below) keeps the tags of its old name and takes
@@ -912,10 +915,15 @@ changes no mode and no owner.
   the old stem of that video, in the same case, then tags that the tool
   writes, then the extension. Its rule sets none of `language`, `region`,
   `role` and `tagless`. The tags that the tool writes are a code of 2 or 3
-  lowercase letters that is not a role word, then an optional region,
-  number and role; or a number alone; or no tag. A follower takes the new
+  lowercase letters that is not a role word, then a number, or an
+  optional region and an optional role; or a number alone; or no tag.
+  A follower takes the new
   stem of its video and keeps its own tags. It is in no group, opens no
   case, and takes no new number.
+  A subtitle with a number beside a label in its old name, such as
+  `film.2001.en.2.sdh.srt`, does not follow its video, and it joins its
+  group (see below). Alone in its group, it takes the name without the
+  number, such as `film.2001.en.sdh.srt`.
   With the rule `match = '^movies/film\.2001/'`, `movie = 'film.2001'`
   and `label = 'en'`, the video `film.2001.mp4` becomes
   `film.2001.en.mp4`, and its follower `film.2001.de.forced.srt` becomes
