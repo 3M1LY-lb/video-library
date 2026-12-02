@@ -1049,7 +1049,13 @@ class Library:
             The kept entries or CRC32 values of an old INFO.yaml have no
             new file.
             A new INFO.yaml drops the old entry of a kept video.
+            A kept entry names a file that leaves the library.
         """
+        if self._leaving_entry_files:
+            names = ', '.join(self._leaving_entry_files)
+            raise ValueError(
+                f'kept entries of files that leave their folder: {names}'
+            )
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         shows: dict[str, str] = {}
         collections: dict[str, str] = {}
@@ -1115,7 +1121,23 @@ class Library:
         library roots. The name of each file is a key of the kept entries
         of its library folder, and no staying file of that folder has that
         name."""
-        raise NotImplementedError
+        leaving: list[tuple[str, str, str]] = []
+        staying: set[tuple[str, str]] = set()
+        for path, target in self._targets.items():
+            folder = self._library_folder(path)
+            name = path.rpartition('/')[2]
+            if name not in self._kept_entries.get(folder, {}):
+                continue
+            new_folder = self._library_folder(target)
+            if new_folder == folder:
+                staying.add((folder, name))
+            elif not new_folder:
+                leaving.append((folder, name, path))
+        return sorted(
+            path
+            for folder, name, path in leaving
+                if (folder, name) not in staying
+        )  # fmt: skip
 
     @cached_property
     def _carried(self) -> dict[str, str]:

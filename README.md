@@ -968,6 +968,13 @@ changes no mode and no owner.
   stop the plan (see the limits of the move below). A kept key of another
   file of the same episode does not cover a copy of an episode (see "Two
   copies of an episode").
+  `plan` stops with `kept entries of files that leave their folder: <old
+  paths>` when a key in `kept_entries` is the file name of a listed file
+  of that folder that the plan takes out of the library: a file under a
+  `remove` or `delete` row, or a file that moves out of the library, such
+  as under a rule with `other`. A file of that name that stays in the
+  folder, or a video whose entry moves with it (see below), ends the stop.
+  To drop the entry, leave the key out of `kept_entries`.
 - `plan` stops with `kept videos without kept entries: <paths>` when a new
   `INFO.yaml` replaces the old file of a folder, the old file holds an
   entry of a kept video, and no key in `kept_entries` is an entry of that
