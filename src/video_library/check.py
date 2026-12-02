@@ -420,6 +420,32 @@ class PlanCheck:
         ]  # fmt: skip
 
     @cached_property
+    def _kept_keys(self) -> dict[str, list[str]]:
+        """The kept keys of each `INFO.yaml` in a Kodi library that a
+        remove or delete row takes and a create row writes again, by its
+        path: the `kept_entries` of its first fitting rule of the catalog,
+        without each key that `_carried` finds. Each path passes the path
+        tests. Empty without a catalog."""
+        raise NotImplementedError
+
+    def _carried(self, path: str, key: str) -> bool:
+        """Return whether a move row carries `key`, a kept key of the
+        `INFO.yaml` at `path`, to a new path: an old path of `_moved_paths`
+        below the folder of that file has `key` as its file name. The cover
+        test holds that video at its new path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _moved_paths(self) -> list[str]:
+        """The old paths of the move rows."""
+        raise NotImplementedError
+
+    @cached_property
+    def _created_paths(self) -> set[str]:
+        """The new paths of the create rows."""
+        raise NotImplementedError
+
+    @cached_property
     def _collection_movies(self) -> dict[str, str]:
         """The movie of each film folder of a collection, by folder: the
         folder name without its order tag."""

@@ -1682,6 +1682,147 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch.object(PlanCheck, '_carried', autospec=True)
+    def test__kept_keys(t, carried: Mock) -> None:
+        rules = {
+            path: Mock(spec=['kept_entries'], kept_entries=kept)
+            for path, kept in (
+                ('shows/a/INFO.yaml', ['a.kept.mkv', 'a.carried.mkv']),
+                ('shows/b/INFO.yaml', []),
+                ('shows/c/INFO.yaml', ['c.kept.mkv']),
+                ('other/d/INFO.yaml', ['d.kept.mkv']),
+                ('shows/e/../INFO.yaml', ['e.kept.mkv']),
+                ('shows/f/README.md', ['f.kept.mkv']),
+            )
+        }
+        t.plan_check._catalog = Mock(spec=['rule'])
+        t.plan_check._catalog.rule.side_effect = rules.get
+        t.plan_check._created_paths = {
+            'shows/a/INFO.yaml',
+            'shows/b/INFO.yaml',
+            'other/d/INFO.yaml',
+            'shows/e/../INFO.yaml',
+            'shows/f/README.md',
+            'shows/g/INFO.yaml',
+        }
+        carried.side_effect = lambda plan_check, path, key: 'carried' in key
+
+        with t.subTest('keeps the kept keys without a carried key'):
+            t.plan_check._rows = [
+                Row('remove', 'shows/a/INFO.yaml', '_removed/a', ''),
+            ]
+
+            ret = t.plan_check._kept_keys
+
+            t.assertEqual(ret, {'shows/a/INFO.yaml': ['a.kept.mkv']})
+            t.assertEqual(
+                carried.mock_calls,
+                [
+                    call(t.plan_check, 'shows/a/INFO.yaml', 'a.kept.mkv'),
+                    call(t.plan_check, 'shows/a/INFO.yaml', 'a.carried.mkv'),
+                ],
+            )
+
+        for label, row, expected in (
+            (
+                'keeps the kept keys of a deleted file',
+                Row('delete', 'shows/a/INFO.yaml', '', ''),
+                {'shows/a/INFO.yaml': ['a.kept.mkv']},
+            ),
+            (
+                'leaves out a file of another action',
+                Row('keep', 'shows/a/INFO.yaml', 'shows/a/INFO.yaml', ''),
+                {},
+            ),
+            (
+                'leaves out a file whose rule keeps no entry',
+                Row('delete', 'shows/b/INFO.yaml', '', ''),
+                {},
+            ),
+            (
+                'leaves out a file that no create row writes again',
+                Row('delete', 'shows/c/INFO.yaml', '', ''),
+                {},
+            ),
+            (
+                'leaves out a file outside a Kodi library',
+                Row('delete', 'other/d/INFO.yaml', '', ''),
+                {},
+            ),
+            (
+                'leaves out a path that fails the path tests',
+                Row('delete', 'shows/e/../INFO.yaml', '', ''),
+                {},
+            ),
+            (
+                'leaves out a file other than INFO.yaml',
+                Row('delete', 'shows/f/README.md', '', ''),
+                {},
+            ),
+            (
+                'leaves out a file without a rule',
+                Row('delete', 'shows/g/INFO.yaml', '', ''),
+                {},
+            ),
+        ):
+            with t.subTest(label):
+                carried.reset_mock()
+                t.plan_check.__dict__.pop('_kept_keys', None)
+                t.plan_check._rows = [row]
+
+                ret = t.plan_check._kept_keys
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('holds none without a catalog'):
+            t.plan_check.__dict__.pop('_kept_keys', None)
+            t.plan_check._catalog = None
+
+            ret = t.plan_check._kept_keys
+
+            t.assertEqual(ret, {})
+
+    def test__carried(t) -> None:
+        t.plan_check._moved_paths = [
+            'shows/a/a.moved.mkv',
+            'shows/a/extras/a.clip.mkv',
+            'shows/ab/ab.moved.mkv',
+        ]
+        for label, key, expected in (
+            ('finds a key that a move row takes', 'a.moved.mkv', True),
+            ('finds a key of a move row below the folder', 'a.clip.mkv', True),
+            ('leaves a key without a move row', 'a.kept.mkv', False),
+            (
+                'leaves a key of a move row of another folder',
+                'ab.moved.mkv',
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                ret = t.plan_check._carried('shows/a/INFO.yaml', key)
+                t.assertIs(ret, expected)
+
+    def test__moved_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'S/a.mkv', 'shows/a/a.s01e01.mkv', ''),
+            Row('keep', 'shows/b/b.mkv', 'shows/b/b.mkv', ''),
+            Row('remove', 'S/c.mkv', '_removed/S/c.mkv', ''),
+        ]
+
+        ret = t.plan_check._moved_paths
+
+        t.assertEqual(ret, ['S/a.mkv'])
+
+    def test__created_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('create', '', 'shows/a/INFO.yaml', ''),
+            Row('remove', 'shows/b/INFO.yaml', '_removed/b', ''),
+        ]
+
+        ret = t.plan_check._created_paths
+
+        t.assertEqual(ret, {'shows/a/INFO.yaml'})
+
     @patch(f'{SRC}._info_item', autospec=True)
     @patch(f'{SRC}.covers', autospec=True)
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
