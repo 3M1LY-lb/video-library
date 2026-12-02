@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
 
 from video_library.catalog import (
+    LAYOUT_WORDS,
     ORDER,
     Catalog,
     CollectionTable,
@@ -39,10 +40,13 @@ REMOVED = '_removed/'
 # A 3D label in the old order `<layout>.3d`: a label whose last word is
 # `3d`, with the dot that joins it to a stem.
 LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
-# A label that ends in its 3D part, the word `3d` and one layout word, with
-# the dot that joins it to a stem. Group 1 holds the lead of the label
-# before the 3D part, with its dot, and group 2 the 3D part.
-LABEL_3D_PART = re.compile(r'((?:\.[^.]+)*)\.(3d\.[^.]+)')
+# A label that ends in its 3D part, the word `3d` and one layout word of
+# `LAYOUT_WORDS`, with the dot that joins it to a stem. Group 1 holds the
+# lead of the label before the 3D part, with its dot, and group 2 the 3D
+# part.
+LABEL_3D_PART = re.compile(
+    rf'((?:\.[^.]+)*)\.(3d\.(?:{"|".join(LAYOUT_WORDS)}))'
+)
 # A label with the dot that joins it to a stem. Group 1 holds its first
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')

@@ -572,7 +572,16 @@ changes no mode and no owner.
   an episode, such as `film.2001.3d.hsbs.mkv` and
   `x.s01e01.pilot.3d.hsbs.mkv`. In an episode name, the lead of a label
   before its 3D part follows the episode code: the label `ja.3d.hsbs`
-  gives `x.s01e01.ja.pilot.3d.hsbs.mkv`. `plan` stops with
+  gives `x.s01e01.ja.pilot.3d.hsbs.mkv`. The layout word is one of
+  `hsbs`, `htab`, `sbs`, and `tab`, and the other words of a label stand
+  before `3d`. For a film and for an episode, `plan` stops with
+  `3D label without a layout word in the rule '<match>': write 3d.hsbs,
+  3d.htab, 3d.sbs, or 3d.tab` for a label with the word `3d` and no
+  layout word directly after it, such as `3d`, `3d.en`, or `en.3d`, and
+  with `3D label with a word after the layout word in the rule '<match>':
+  <label>` for a label such as `3d.hsbs.tab`. A label in the old order
+  ends in a layout word and `3d`, such as `hsbs.3d` or `ja.hsbs.3d`, and
+  passes. `plan` stops with
   `3D copy of an episode without a title: <old path>` for each episode
   without a title whose label has a 3D part. The tool still reads the old
   order `<layout>.3d`, such as `x.s01e01.hsbs.3d.pilot.mkv`, in a name
@@ -1496,9 +1505,11 @@ a copy that breaks this rule:
 A keep rule, such as `match = '^shows/x/x\.s01e01\.en\.'` with
 `action = 'keep'` and `label = 'en'`, can declare the label of a library copy
 that already holds one, so that the copy stays as it is (see the last recipe).
-The tool reads the label only as the words directly after the episode code, in
-the lower-case form that the tool writes: `x.s01e01.en.pilot.mkv` holds `en`,
-and `X.S01E01.en.Pilot.mkv` stops the plan with `kept copy without its label`.
+The tool reads the label as the words directly after the episode code, and the
+3D part of a label as the last words before the extension:
+`x.s01e01.ja.pilot.3d.hsbs.mkv` holds `ja.3d.hsbs`. It reads both in the
+lower-case form that the tool writes: `x.s01e01.en.pilot.mkv` holds `en`, and
+`X.S01E01.en.Pilot.mkv` stops the plan with `kept copy without its label`.
 The tool accepts a title that starts with the label word, because the rule
 declares the label: `label = 'pilot'` on `x.s01e01.pilot.mkv` passes. Each
 such keep rule stands before the keep rule of the show folder (see Inputs).

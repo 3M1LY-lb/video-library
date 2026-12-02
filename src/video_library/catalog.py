@@ -26,6 +26,9 @@ TAG_CHOICES = {
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
+# The layout words of a 3D label, in the order of the stop line that lists
+# them. The 3D part of a label is the word `3d` and one layout word.
+LAYOUT_WORDS = ('hsbs', 'htab', 'sbs', 'tab')
 # A ruling id ends a row of plan.tsv, so its form keeps out each space and
 # control character.
 RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
@@ -256,6 +259,8 @@ class Catalog:
         if label and not LABEL.fullmatch(label):
             raise ValueError(f'bad label: {label!r}')
         match = table.get('match', '')
+        if problem := _label_3d_problem(label, match):
+            raise ValueError(problem)
         movie = table.get('movie', '')
         fits = isinstance(movie, str) and NAME.fullmatch(movie)
         if movie != '' and not fits:
@@ -314,7 +319,24 @@ def _label_3d_problem(label: str, match: str) -> str:
     `label`, or ''. A 3D part is the word `3d` and one layout word of
     `LAYOUT_WORDS`. A label whose last word `3d` follows a layout word is
     in the old order and passes."""
-    raise NotImplementedError
+    words = label.split('.')
+    if '3d' not in words or (
+        len(words) > 1 and words[-2] in LAYOUT_WORDS and words[-1] == '3d'
+    ):
+        return ''
+    after = words[words.index('3d') + 1 :]
+    if not after or after[0] not in LAYOUT_WORDS:
+        *lead, last = (f'3d.{word}' for word in LAYOUT_WORDS)
+        return (
+            f'3D label without a layout word in the rule {match!r}: '
+            f'write {", ".join(lead)}, or {last}'
+        )
+    if len(after) > 1:
+        return (
+            '3D label with a word after the layout word in the rule '
+            f'{match!r}: {label}'
+        )
+    return ''
 
 
 def _is_ruling_id(value: object) -> bool:
