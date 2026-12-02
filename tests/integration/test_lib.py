@@ -5732,6 +5732,12 @@ class WritePlanTests(TestCase):
                 "bad pattern in the rule '^staging/': 5; a regular expression",
             ),
             (
+                'stops on a show that is not a text',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + 'show = 5\n',
+                "bad show in the rule '^staging/': 5",
+            ),
+            (
                 'stops on a pattern that is not a regular expression',
                 [STAGED_VIDEO],
                 COLLECTION_CATALOG + "pattern = '(x'\n",

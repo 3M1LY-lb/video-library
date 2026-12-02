@@ -617,6 +617,17 @@ class CatalogTests(TestCase):
                     "use collection = 'saga'",
                 )
 
+        with t.subTest('passes a false value of the type of its key'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'title': '', 'season': 0}]
+            }
+            t.catalog.__dict__.pop('collection_tables', None)
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual((ret[0].title, ret[0].season), ('', 0))
+
         for tables, message in (
             ([{'movie': 'film'}], 'rule table 1 without match'),
             ([{'match': 'x'}, 5], 'rule table 2 without match'),
@@ -627,6 +638,34 @@ class CatalogTests(TestCase):
              'bad match in the rule table 1: 5; a regular expression'),
             ([{'match': 'x', 'label': 5}], 'bad label: 5'),
             ([{'match': 'x', 'label': False}], 'bad label: False'),
+            ([{'match': 'x', 'show': 5}], "bad show in the rule 'x': 5"),
+            ([{'match': 'x', 'other': ['x']}],
+             "bad other in the rule 'x': ['x']"),
+            ([{'match': 'x', 'title': 5}], "bad title in the rule 'x': 5"),
+            ([{'match': 'x', 'regular_seasons': 'one'}],
+             "bad regular_seasons in the rule 'x': 'one'"),
+            ([{'match': 'x', 'season': 'one'}],
+             "bad season in the rule 'x': 'one'"),
+            ([{'match': 'x', 'episode': {'a': 1}}],
+             "bad episode in the rule 'x': {'a': 1}"),
+            ([{'match': 'x', 'episode_count': 1.5}],
+             "bad episode_count in the rule 'x': 1.5"),
+            ([{'match': 'x', 'episode_offset': 'one'}],
+             "bad episode_offset in the rule 'x': 'one'"),
+            ([{'match': 'x', 'name': 5}], "bad name in the rule 'x': 5"),
+            ([{'match': 'x', 'pad': 1.5}], "bad pad in the rule 'x': 1.5"),
+            ([{'match': 'x', 'language': 5}],
+             "bad language in the rule 'x': 5"),
+            ([{'match': 'x', 'title': 0}], "bad title in the rule 'x': 0"),
+            ([{'match': 'x', 'season': ''}],
+             "bad season in the rule 'x': ''"),
+            ([{'match': 'x', 'season': True}],
+             "bad season in the rule 'x': True"),
+            ([{'match': 'x', 'show': 5, 'pattern': 5}],
+             "bad pattern in the rule 'x': 5; a regular expression"),
+            ([{'match': '(', 'show': 5}],
+             ("bad match in the rule '(': missing ), unterminated subpattern "
+              'at position 0')),
         ):  # fmt: skip
             with t.subTest(
                 'raises ValueError on a bad rule table', tables=tables

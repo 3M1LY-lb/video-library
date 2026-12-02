@@ -1422,6 +1422,19 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(ret.stdout, 'plan stopped: rule table 1 without match\n')
 
+    def test_plan_rule_value_of_another_type(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 5\n"
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout, "plan stopped: bad show in the rule '^staging/': 5\n"
+        )
+
     def test_plan_actor_namesakes_of_season_folders(t) -> None:
         first = 'staging/Season 1/.actors/Some_Actor.jpg'
         second = 'staging/Season 2/.actors/Some_Actor.jpg'
