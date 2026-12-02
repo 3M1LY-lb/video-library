@@ -540,6 +540,13 @@ class PlanCheck:
         return [f'{folder}/INFO.yaml' for folder in self._placed_videos]
 
     @property
+    def _kept_key_problems(self) -> list[str]:
+        """Kept keys of `_kept_keys` that are not a key under `files` of
+        the planned `INFO.yaml` of their path in `_cover_infos`. A path
+        without such a file is left out."""
+        raise NotImplementedError
+
+    @property
     def _both_preview_problems(self) -> list[str]:
         """Planned `INFO.yaml` files that both preview folders hold."""
         return [

@@ -5123,6 +5123,7 @@ class WritePlanTests(TestCase):
         kept = ['shows/x/INFO.yaml', *KEPT_SHOW_FILES, NEW]
         keep_rules = KEEP_SHOWS_CATALOG + '\n' + NEW_SHOW_RULE
         carried = OLD_INFO_RULE + "kept_entries = ['x.s01e02.mkv']\n\n"
+        kept_line = 'planned INFO.yaml without a kept entry: '
         shows_kit, other_kit = (
             (
                 [f'{root}/kit/talk.mkv'],
@@ -5140,6 +5141,24 @@ class WritePlanTests(TestCase):
             {},
             FILM_IN_PLACE_CATALOG,
             FILM_IN_PLACE_STREAMS,
+        )
+        leaving = (
+            [
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e02.mkv',
+                'shows/x/x.s01e05.mkv',
+            ],
+            {
+                'shows/x/INFO.yaml': (
+                    'files:\n  x.s01e02.mkv:\n  x.s01e05.mkv:\n'
+                ),
+            },
+            OLD_INFO_RULE
+            + "kept_entries = ['x.s01e02.mkv', 'x.s01e05.mkv']\n\n"
+            + "[[rule]]\nmatch = '^shows/x/x\\.s01e05\\.mkv$'\nshow = 'y'\n"
+            + 'regular_seasons = 1\n\n'
+            + KEEP_SHOWS_CATALOG,
+            None,
         )
         for number, (label, fixture, cuts, problems) in enumerate(
             (
@@ -5168,6 +5187,49 @@ class WritePlanTests(TestCase):
                     (kept, old_info, carried + keep_rules, None),
                     {},
                     [],
+                ),
+                (
+                    'refuses a missing kept entry of a kept video',
+                    (kept, old_info, carried + keep_rules, None),
+                    {'shows/x/INFO.yaml': 'x.s01e02.mkv'},
+                    [f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml'],
+                ),
+                (
+                    'refuses a missing kept entry of an unlisted file',
+                    (
+                        ['shows/x/INFO.yaml', NEW],
+                        {'shows/x/INFO.yaml': 'files:\n  x.s01e09.mkv:\n'},
+                        OLD_INFO_RULE
+                        + "kept_entries = ['x.s01e09.mkv']\n\n"
+                        + NEW_SHOW_RULE,
+                        None,
+                    ),
+                    {'shows/x/INFO.yaml': 'x.s01e09.mkv'},
+                    [f'{kept_line}x.s01e09.mkv in shows/x/INFO.yaml'],
+                ),
+                (
+                    'refuses a missing kept range key',
+                    (
+                        [
+                            'shows/x/INFO.yaml',
+                            'shows/x/x.s01e02.mkv',
+                            'shows/x/x.s01e03.mkv',
+                            NEW,
+                        ],
+                        {'shows/x/INFO.yaml': 'files:\n  s01e02-s01e03:\n'},
+                        OLD_INFO_RULE
+                        + "kept_entries = ['s01e02-s01e03']\n\n"
+                        + keep_rules,
+                        None,
+                    ),
+                    {'shows/x/INFO.yaml': 's01e02-s01e03'},
+                    [f'{kept_line}s01e02-s01e03 in shows/x/INFO.yaml'],
+                ),
+                (
+                    'refuses a missing kept entry beside an entry that leaves',
+                    leaving,
+                    {'shows/x/INFO.yaml': 'x.s01e02.mkv'},
+                    [f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml'],
                 ),
                 (
                     'passes a video of a keep rule without an old entry',
@@ -5263,6 +5325,29 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(check.problems, [])
                 t.assertEqual(check.notes, [note])
+
+        with t.subTest('refuses a missing kept entry of a file of --preview'):
+            folder = t.root.parent / 'kept-second-preview'
+            inputs, out = _kept_plan(folder, *leaving)
+            info = folder / 'second/shows/x/INFO.yaml'
+            info.parent.mkdir(parents=True)
+            (out / 'preview/shows/x/INFO.yaml').rename(info)
+            _cut_entry(info, 'x.s01e02.mkv')
+
+            check = check_plan(
+                inputs['listing'],
+                out / 'plan.tsv',
+                preview=folder / 'second',
+                catalog=inputs['catalog'],
+            )
+
+            t.assertEqual(
+                check.problems,
+                [f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml'],
+            )
+            t.assertEqual(
+                check.notes, ['note: INFO.yaml from --preview: shows/x']
+            )
 
         for label, fixture, text, message in (
             (

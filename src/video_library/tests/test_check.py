@@ -549,6 +549,24 @@ class PlanCheckTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('finds a planned INFO.yaml without a kept entry'):
+            t.plan_check._kept_keys = {'shows/a/INFO.yaml': ['a.kept.mkv']}
+            t.plan_check._planned_infos = {
+                'shows/a/INFO.yaml': Mock(spec=['entries'], entries={}),
+            }
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'planned INFO.yaml without a kept entry: '
+                        'a.kept.mkv in shows/a/INFO.yaml'
+                    )
+                ],
+            )
+
     def test__rows(t) -> None:
         with t.subTest('reads each line with four fields'):
             t.plan_check._lines = ['move\ta b\tc\t', 'rmdir\td\t\t']
@@ -1551,10 +1569,21 @@ class PlanCheckTests(TestCase):
             'movies/saga': ['movies/saga/saga.two.mkv'],
             'shows/a': ['shows/a/a.s01e01.mkv'],
         }
+        t.plan_check._kept_keys = {
+            'shows/a/INFO.yaml': ['a.kept.mkv'],
+            'shows/k/INFO.yaml': ['k.kept.mkv'],
+        }
 
         ret = t.plan_check._planned_info_paths
 
-        t.assertEqual(ret, ['movies/saga/INFO.yaml', 'shows/a/INFO.yaml'])
+        t.assertEqual(
+            ret,
+            [
+                'movies/saga/INFO.yaml',
+                'shows/a/INFO.yaml',
+                'shows/k/INFO.yaml',
+            ],
+        )
 
     def test__placed_videos(t) -> None:
         with t.subTest('keeps a moved video by its library folder'):
@@ -1867,6 +1896,38 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
             t.assertEqual(covers.mock_calls, [])
+
+    @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
+    def test__kept_key_problems(t, cover_infos: PropertyMock) -> None:
+        cover_infos.return_value = {
+            'shows/a/INFO.yaml': Mock(
+                spec=['entries'], entries={'a.held.mkv': 'entry'}
+            ),
+        }
+
+        with t.subTest('refuses a kept key that the planned file lacks'):
+            t.plan_check._kept_keys = {
+                'shows/a/INFO.yaml': ['a.held.mkv', 'a.lost.mkv'],
+            }
+
+            ret = t.plan_check._kept_key_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'planned INFO.yaml without a kept entry: '
+                        'a.lost.mkv in shows/a/INFO.yaml'
+                    )
+                ],
+            )
+
+        with t.subTest('leaves out a path without a planned INFO.yaml'):
+            t.plan_check._kept_keys = {'shows/b/INFO.yaml': ['b.lost.mkv']}
+
+            ret = t.plan_check._kept_key_problems
+
+            t.assertEqual(ret, [])
 
     @patch.object(PlanCheck, '_unkeyed_episodes', new_callable=PropertyMock)
     def test__copy_problems(t, unkeyed_episodes: PropertyMock) -> None:
@@ -2737,10 +2798,29 @@ class PlanCheckTests(TestCase):
 
         with t.subTest('names the INFO.yaml of each folder of a video'):
             t.plan_check._second_preview = sentinel.second
+            t.plan_check._kept_keys = {}
 
             ret = t.plan_check._second_info_paths
 
             t.assertEqual(ret, ['shows/a/INFO.yaml', 'movies/b/INFO.yaml'])
+
+        with t.subTest('adds each path of a kept key, each once'):
+            t.plan_check._second_preview = sentinel.second
+            t.plan_check._kept_keys = {
+                'shows/a/INFO.yaml': ['a.kept.mkv'],
+                'shows/c/INFO.yaml': ['c.kept.mkv'],
+            }
+
+            ret = t.plan_check._second_info_paths
+
+            t.assertEqual(
+                ret,
+                [
+                    'shows/a/INFO.yaml',
+                    'movies/b/INFO.yaml',
+                    'shows/c/INFO.yaml',
+                ],
+            )
 
     @patch.object(PlanCheck, '_second_files', new_callable=PropertyMock)
     def test__both_preview_problems(t, second_files: PropertyMock) -> None:

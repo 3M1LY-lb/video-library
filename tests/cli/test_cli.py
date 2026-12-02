@@ -352,6 +352,11 @@ def _cover_episode(season: int, episode: int) -> str:
 _KEPT_SHOW_CATALOG = (
     "[[rule]]\nmatch = '^shows/x/'\nshow = 'x'\nregular_seasons = 1\n"
 )
+_KEPT_ENTRY_RULES = (
+    "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\naction = 'remove'\n"
+    "kept_entries = ['x.s01e02.mkv']\n\n"
+    "[[rule]]\nmatch = '^shows/x/x\\.s01e02\\.mkv$'\naction = 'keep'\n\n"
+)
 
 
 def _cover_check(
@@ -2401,6 +2406,42 @@ class PlanCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'video without an INFO.yaml entry: shows/x/x.s01e01.pilot.mkv\n'
+            'check failed: 1 problem\n',
+        )
+
+    def test_check_kept_entry_without_its_key(t) -> None:
+        out = t.root / 'kept-entry'
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text('files:\n  x.s01e02.mkv:\n')
+        planned, _ = _cover_check(
+            t.inputs,
+            t.plan_arguments,
+            out,
+            _KEPT_ENTRY_RULES + _KEPT_SHOW_CATALOG,
+            (
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.pilot.mkv',
+                'shows/x/x.s01e02.mkv',
+            ),
+        )
+        (out / 'preview/shows/x/INFO.yaml').write_text(
+            'files:\n  x.s01e01.pilot.mkv:\n'
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'planned INFO.yaml without a kept entry: '
+            'x.s01e02.mkv in shows/x/INFO.yaml\n'
             'check failed: 1 problem\n',
         )
 
