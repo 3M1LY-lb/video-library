@@ -1,5 +1,4 @@
 import os
-import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -524,40 +523,6 @@ label = 'hsbs.3d'
 [[rule]]
 match = '^staging/'
 movie = 'film.2001'
-"""
-SERIES_PLAIN_AND_3D_FILM = (
-    'staging/Film.2003/Film.2003.3D.HSBS.en.srt',
-    'staging/Film.2003/Film.2003.3D.HSBS.mkv',
-    'staging/Film.2003/Film.2003.en.srt',
-    'staging/Film.2003/Film.2003.mkv',
-)
-SERIES_PLAIN_AND_3D_FILM_CATALOG = """
-[[rule]]
-match = '^staging/Film\\.2003/Film\\.2003\\.3D\\.HSBS\\.'
-movie = 'film.2003'
-series = 'arc'
-label = 'hsbs.3d'
-
-[[rule]]
-match = '^staging/'
-movie = 'film.2003'
-series = 'arc'
-"""
-SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR = (
-    'staging/Film.One/Film.One.3D.HSBS.mkv',
-    'staging/Film.One/Film.One.mkv',
-)
-SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR_CATALOG = """
-[[rule]]
-match = '^staging/Film\\.One/Film\\.One\\.3D\\.HSBS\\.'
-movie = 'film.one'
-series = 'arc'
-label = 'hsbs.3d'
-
-[[rule]]
-match = '^staging/'
-movie = 'film.one'
-series = 'arc'
 """
 LABELLED_EPISODE = (
     'copies/ja/Show.X.S01E01.Pilot.en.srt',
@@ -1185,126 +1150,6 @@ order = '010.0'
 """
 
 
-SERIES_CATALOG = """
-[[rule]]
-match = '^staging/one/'
-movie = 'film.one.2001'
-series = 'saga'
-label = '4k'
-
-[[rule]]
-match = '^staging/two/'
-movie = 'film.two'
-series = 'saga'
-"""
-ONE = 'staging/one/Film.One.2001.2160p.WEB-DL.x264-GRP'
-TWO = 'staging/two/Film.Two.1080p.WEB-DL.x264-GRP'
-SERIES_MOVES = {
-    'staging/one/.actors/Actor_One.jpg': 'movies/saga/.actors/Actor_One.jpg',
-    f'{ONE}.English.srt': 'movies/saga/film.one.2001.4k.en.srt',
-    f'{ONE}.mkv': 'movies/saga/film.one.2001.4k.mkv',
-    'staging/one/movie.nfo': 'movies/saga/film.one.2001.4k.nfo',
-    'staging/one/poster.jpg': 'movies/saga/film.one.2001.4k-poster.jpg',
-    'staging/two/.actors/Actor_Two.jpg': 'movies/saga/.actors/Actor_Two.jpg',
-    f'{TWO}-fanart.jpg': 'movies/saga/film.two-fanart.jpg',
-    f'{TWO}.Spanish.srt': 'movies/saga/film.two.es.srt',
-    f'{TWO}.mkv': 'movies/saga/film.two.mkv',
-    f'{TWO}.nfo': 'movies/saga/film.two.nfo',
-    'staging/two/poster.jpg': 'movies/saga/film.two-poster.jpg',
-}
-SERIES_NFOS = ('staging/one/movie.nfo', f'{TWO}.nfo')
-SERIES_NFO_TEXT = (
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>\n'
-    '<movie>\n'
-    '  <title>Film</title>\n'
-    '</movie>\n'
-)
-SERIES_EMPTIED = (
-    'staging/one/.actors',
-    'staging/one',
-    'staging/two/.actors',
-    'staging/two',
-    'staging',
-)
-LISTED_SERIES_CATALOG = """
-[[rule]]
-match = '^movies/saga/INFO[.]yaml$'
-action = 'remove'
-kept_entries = ['film.one.2001.4k.mkv', 'film.two.mkv']
-
-[[rule]]
-match = '^movies/'
-action = 'keep'
-
-[[rule]]
-match = '^staging/three/'
-movie = 'film.three'
-series = 'saga'
-"""
-LISTED_SERIES_FILES = [
-    'movies/saga/INFO.yaml',
-    'movies/saga/film.one.2001.4k.mkv',
-    'movies/saga/film.two.mkv',
-    'staging/three/Film.Three.mkv',
-]
-LISTED_SERIES_INFO = (
-    'series: saga\n'
-    'files:\n'
-    '  film.one.2001.4k.mkv:\n'
-    '    source: WEB-DL\n'
-    '    group: GRP\n'
-    '  film.two.mkv:\n'
-    '    source: WEB-DL\n'
-    '    group: GRP\n'
-)
-ENTRY_MOVIE_CATALOG = """
-[[rule]]
-match = '^staging/one/'
-movie = 'film.one'
-series = 'saga'
-label = '{label}'
-"""
-TWO_FILM_SERIES_CATALOG = """
-[[rule]]
-match = '^staging/one/'
-movie = '{one}'
-series = 'saga'
-
-[[rule]]
-match = '^staging/two/'
-movie = '{two}'
-series = 'saga'
-"""
-PREFIXED_SERIES_CATALOG = """
-[[rule]]
-match = '^staging/two/'
-movie = 'saga.two'
-series = 'saga'
-
-[[rule]]
-match = '^staging/three/'
-movie = 'saga.three.2003'
-series = 'saga'
-"""
-PREFIXED_SERIES_FILES = [
-    'staging/two/Saga.Two.mkv',
-    'staging/three/Saga.Three.2003.mkv',
-]
-NAMED_SERIES_CATALOG = """
-[[rule]]
-match = '^staging/one/'
-movie = 'saga'
-series = 'saga'
-
-[[rule]]
-match = '^staging/two/'
-movie = 'saga.two'
-series = 'saga'
-"""
-NAMED_SERIES_FILES = [
-    'staging/one/Saga.mkv',
-    'staging/two/Saga.Two.mkv',
-]
 SAME_ACTOR_FILES = [
     'staging/one/Film.One.2001.mkv',
     'staging/one/.actors/Same_Name.jpg',
@@ -1378,29 +1223,6 @@ match = '^movies/film\\.one\\.2001/'
 movie = 'film.one'
 """
 RENAMED_FOLDER = FILM_ONE_INFO_RULE + FILM_ONE_RULE
-SAGA_CATALOG = f"""{FILM_ONE_INFO_RULE}
-[[rule]]
-match = '^movies/film\\.two\\.2002/INFO\\.yaml$'
-action = 'remove'
-kept_entries = ['film.two.2002.mkv']
-
-[[rule]]
-match = '^movies/film\\.one\\.2001/'
-movie = 'film.one'
-series = 'saga'
-
-[[rule]]
-match = '^movies/film\\.two\\.2002/'
-movie = 'film.two'
-series = 'saga'
-
-[[rule]]
-match = '^staging/'
-movie = 'film.three'
-series = 'saga'
-"""
-SAGA_STAGING_RULE = "[[rule]]\nmatch = '^staging/'"
-CARRIED_SAGA_CATALOG = SAGA_CATALOG.partition(SAGA_STAGING_RULE)[0]
 SAGA_TEXTS = {
     f'{FILM_ONE}/INFO.yaml': FILM_ONE_INFO,
     'movies/film.two.2002/INFO.yaml': FILM_TWO_INFO,
@@ -1505,28 +1327,11 @@ match = '^staging/shows/a[.]show/'
 show = 'a.show'
 regular_seasons = 1
 """
-INFO_ENTRY = re.compile(r'^  ([^ :]+):$', re.MULTILINE)
 
 
 SAGA_TWO = 'movies/saga.two.2002'
 SAGA_TWO_INFO = 'files:\n  saga.two.2002.mkv:\n'
 SAGA_LATE_NFO = 'staging/late/saga.two.nfo'
-SAGA_MOVE_RULES = """
-[[rule]]
-match = '^movies/saga\\.two\\.2002/INFO\\.yaml$'
-action = 'remove'
-kept_entries = ['saga.two.2002.mkv']
-
-[[rule]]
-match = '^movies/saga\\.two\\.2002/'
-movie = 'saga.two'
-series = 'saga'
-
-[[rule]]
-match = '^staging/'
-movie = 'saga.two'
-series = 'saga'
-"""
 SAGA_RENAME_RULES = """
 [[rule]]
 match = '^movies/saga\\.two\\.2002/INFO\\.yaml$'
@@ -2382,7 +2187,6 @@ class WritePlanTests(TestCase):
     def test_late_film_files(t) -> None:
         film = f'{SAGA_TWO}/saga.two.2002.mkv'
         library = [film, f'{SAGA_TWO}/INFO.yaml']
-        subtitle = 'staging/late/saga.two.en.srt'
         staged = 'staging/new/saga.two.mkv'
         texts = t.inputs['texts']
         (texts / SAGA_TWO).mkdir(parents=True)
@@ -2390,24 +2194,6 @@ class WritePlanTests(TestCase):
         (texts / 'staging/late').mkdir(parents=True)
         (texts / SAGA_LATE_NFO).write_text(KODI_NFO_TEXT)
         cases = [
-            (
-                'a .nfo file joins a film that moves into a series folder',
-                SAGA_MOVE_RULES,
-                [*library, SAGA_LATE_NFO],
-                [
-                    f'move\t{film}\tmovies/saga/saga.two.mkv\t',
-                    f'move\t{SAGA_LATE_NFO}\tmovies/saga/saga.two.nfo\t',
-                ],
-            ),
-            (
-                'a subtitle joins a film that moves into a series folder',
-                SAGA_MOVE_RULES,
-                [*library, subtitle],
-                [
-                    f'move\t{film}\tmovies/saga/saga.two.mkv\t',
-                    f'move\t{subtitle}\tmovies/saga/saga.two.en.srt\t',
-                ],
-            ),
             (
                 'a .nfo file joins a film whose folder takes a new name',
                 SAGA_RENAME_RULES,
@@ -3941,32 +3727,6 @@ class WritePlanTests(TestCase):
                     'rmdir\tstaging\t\t',
                 ],
             ),
-            (
-                'a film of a series',
-                SERIES_PLAIN_AND_3D_FILM,
-                SERIES_PLAIN_AND_3D_FILM_CATALOG,
-                [
-                    (
-                        'move\tstaging/Film.2003/Film.2003.3D.HSBS.en.srt\t'
-                        'movies/arc/film.2003.hsbs.3d.en.srt\t'
-                    ),
-                    (
-                        'move\tstaging/Film.2003/Film.2003.3D.HSBS.mkv\t'
-                        'movies/arc/film.2003.hsbs.3d.mkv\t'
-                    ),
-                    (
-                        'move\tstaging/Film.2003/Film.2003.en.srt\t'
-                        'movies/arc/film.2003.en.srt\t'
-                    ),
-                    (
-                        'move\tstaging/Film.2003/Film.2003.mkv\t'
-                        'movies/arc/film.2003.mkv\t'
-                    ),
-                    'create\t\tmovies/arc/INFO.yaml\t',
-                    'rmdir\tstaging/Film.2003\t\t',
-                    'rmdir\tstaging\t\t',
-                ],
-            ),
         ):
             with t.subTest(name):
                 out = t.out.with_name(f'plan of {name}')
@@ -3981,51 +3741,6 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(rows, expected)
                 t.assertEqual(problems, [])
-
-        with t.subTest('a film of a series without a year'):
-            out = t.out.with_name('plan of a film of a series without a year')
-            t.inputs['listing'].write_text(
-                listing_of(SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR)
-            )
-            t.inputs['catalog'].write_text(
-                SERIES_PLAIN_AND_3D_FILM_WITHOUT_YEAR_CATALOG
-            )
-
-            write_plan(**t.inputs, verified_on='2001-02-03', out=out)
-            rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(
-                t.inputs['listing'], out / 'plan.tsv'
-            ).problems
-
-            t.assertEqual(
-                rows,
-                [
-                    (
-                        'move\tstaging/Film.One/Film.One.3D.HSBS.mkv\t'
-                        'movies/arc/film.one.hsbs.3d.mkv\t'
-                    ),
-                    (
-                        'move\tstaging/Film.One/Film.One.mkv\t'
-                        'movies/arc/film.one.mkv\t'
-                    ),
-                    'create\t\tmovies/arc/INFO.yaml\t',
-                    'rmdir\tstaging/Film.One\t\t',
-                    'rmdir\tstaging\t\t',
-                ],
-            )
-            t.assertEqual(
-                problems,
-                [
-                    (
-                        "Kodi reads 'film one hsbs' from "
-                        'movies/arc/film.one.hsbs.3d.mkv'
-                    ),
-                    (
-                        'stem film.one is a prefix of film.one.hsbs.3d in '
-                        'movies/arc'
-                    ),
-                ],
-            )
 
     def test_plain_copy_beside_an_edition_copy(t) -> None:
         t.inputs['listing'].write_text(listing_of(KEPT_PLAIN_FILM))
@@ -5814,223 +5529,6 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
-    def test_films_of_a_series(t) -> None:
-        with t.subTest('places two films of one series in one folder'):
-            folder = t.root.parent / 'series'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(listing_of(list(SERIES_MOVES)))
-            inputs['catalog'].write_text(SERIES_CATALOG)
-            for path in SERIES_NFOS:
-                text = inputs['texts'] / path
-                text.parent.mkdir(parents=True, exist_ok=True)
-                text.write_text(SERIES_NFO_TEXT)
-
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            rows = (out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-            info = (out / 'preview/movies/saga/INFO.yaml').read_text()
-
-            t.assertEqual(
-                sorted(rows),
-                sorted(
-                    [
-                        *(
-                            f'move\t{old}\t{new}\t'
-                            for old, new in SERIES_MOVES.items()
-                        ),
-                        'create\t\tmovies/saga/INFO.yaml\t',
-                        *(f'rmdir\t{path}\t\t' for path in SERIES_EMPTIED),
-                    ]
-                ),
-            )
-            t.assertEqual(problems, [])
-            t.assertEqual(
-                INFO_ENTRY.findall(info),
-                ['film.one.2001.4k.mkv', 'film.two.mkv'],
-            )
-            t.assertEqual(info.splitlines()[0], 'series: saga')
-            t.assertIn(
-                '  film.one.2001.4k.mkv:\n    movie: film.one.2001\n', info
-            )
-            t.assertIn('  film.two.mkv:\n    movie: film.two\n', info)
-
-        with t.subTest('keeps the entries of a listed series folder'):
-            folder = t.root.parent / 'listed-series'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(listing_of(LISTED_SERIES_FILES))
-            inputs['catalog'].write_text(LISTED_SERIES_CATALOG)
-            (inputs['texts'] / 'movies/saga').mkdir(parents=True)
-            info_copy = inputs['texts'] / 'movies/saga/INFO.yaml'
-            info_copy.write_text(LISTED_SERIES_INFO)
-
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-            info = (out / 'preview/movies/saga/INFO.yaml').read_text()
-
-            t.assertEqual(problems, [])
-            t.assertEqual(
-                INFO_ENTRY.findall(info),
-                ['film.three.mkv', 'film.one.2001.4k.mkv', 'film.two.mkv'],
-            )
-            t.assertEqual(info.splitlines()[0], 'series: saga')
-            t.assertIn('  film.three.mkv:\n    movie: film.three\n', info)
-            t.assertIn('  film.two.mkv:\n    source: WEB-DL\n', info)
-
-        with t.subTest('passes films whose names start with the series'):
-            folder = t.root.parent / 'prefixed-series'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(listing_of(PREFIXED_SERIES_FILES))
-            inputs['catalog'].write_text(PREFIXED_SERIES_CATALOG)
-
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-
-            t.assertEqual(problems, [])
-
-        with t.subTest('refuses a series key that is not the folder name'):
-            folder = t.root.parent / 'false-series-key'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(listing_of(PREFIXED_SERIES_FILES))
-            inputs['catalog'].write_text(PREFIXED_SERIES_CATALOG)
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            info = out / 'preview/movies/saga/INFO.yaml'
-            text = info.read_text().replace('series: saga', 'series: other')
-            info.write_text(text)
-
-            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-
-            t.assertEqual(
-                problems, ["bad series 'other' in movies/saga/INFO.yaml"]
-            )
-
-        with t.subTest('refuses the series name beside a longer stem'):
-            folder = t.root.parent / 'named-series'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(listing_of(NAMED_SERIES_FILES))
-            inputs['catalog'].write_text(NAMED_SERIES_CATALOG)
-
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-
-            t.assertEqual(
-                problems, ['stem saga is a prefix of saga.two in movies/saga']
-            )
-
-    def test_movie_of_a_series_entry(t) -> None:
-        with t.subTest('refuses a movie key that is not a movie name'):
-            folder = t.root.parent / 'bad-entry-movie'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(
-                listing_of(['staging/one/Film.One.mkv'])
-            )
-            inputs['catalog'].write_text(ENTRY_MOVIE_CATALOG.format(label=''))
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            info = out / 'preview/movies/saga/INFO.yaml'
-            text = info.read_text().replace('e: film.one', 'e: Film One')
-            info.write_text(text)
-
-            with t.assertRaises(ValueError) as caught:
-                check_plan(inputs['listing'], out / 'plan.tsv').problems
-
-            t.assertEqual(
-                str(caught.exception),
-                'cannot read line 4 of movies/saga/INFO.yaml: '
-                "'    movie: Film One'",
-            )
-
-        for label, expected in (
-            ('', []),
-            (
-                'en',
-                ["Kodi reads 'film one en' from movies/saga/film.one.en.mkv"],
-            ),
-            (
-                'hsbs.3d',
-                [
-                    (
-                        "Kodi reads 'film one hsbs' from "
-                        'movies/saga/film.one.hsbs.3d.mkv'
-                    )
-                ],
-            ),
-            ('3d.hsbs', []),
-        ):
-            with t.subTest(
-                'tests a film against its entry movie', label=label
-            ):
-                folder = t.root.parent / f'entry-movie-{label or "plain"}'
-                folder.mkdir()
-                inputs = replacement_inputs(folder)
-                out = folder / 'plan'
-                inputs['listing'].write_text(
-                    listing_of(['staging/one/Film.One.mkv'])
-                )
-                inputs['catalog'].write_text(
-                    ENTRY_MOVIE_CATALOG.format(label=label)
-                )
-                write_plan(**inputs, verified_on='2001-02-03', out=out)
-
-                problems = check_plan(
-                    inputs['listing'], out / 'plan.tsv'
-                ).problems
-
-                t.assertEqual(problems, expected)
-
-        for one, two in (
-            ('saga.2001', 'saga.two'),
-            ('part.1.2001', 'part.2.2002'),
-        ):
-            with t.subTest('passes two films of a series', one=one, two=two):
-                folder = t.root.parent / f'two-films-{one}'
-                folder.mkdir()
-                inputs = replacement_inputs(folder)
-                out = folder / 'plan'
-                inputs['listing'].write_text(
-                    listing_of(['staging/one/One.mkv', 'staging/two/Two.mkv'])
-                )
-                inputs['catalog'].write_text(
-                    TWO_FILM_SERIES_CATALOG.format(one=one, two=two)
-                )
-                write_plan(**inputs, verified_on='2001-02-03', out=out)
-
-                problems = check_plan(
-                    inputs['listing'], out / 'plan.tsv'
-                ).problems
-
-                t.assertEqual(problems, [])
-
-        with t.subTest('tests a film of an entry without a movie as before'):
-            folder = t.root.parent / 'entry-without-movie'
-            folder.mkdir()
-            inputs = replacement_inputs(folder)
-            out = folder / 'plan'
-            inputs['listing'].write_text(
-                listing_of(['staging/one/Film.One.mkv'])
-            )
-            inputs['catalog'].write_text(
-                ENTRY_MOVIE_CATALOG.format(label='en')
-            )
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            info = out / 'preview/movies/saga/INFO.yaml'
-            text = info.read_text().replace('    movie: film.one\n', '')
-            info.write_text(text)
-
-            problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
-
-            t.assertEqual(problems, [])
-
     def test_kept_entries_of_a_moved_video(t) -> None:
         with t.subTest('carries the entry of a renamed film folder'):
             folder = t.root.parent / 'renamed-folder'
@@ -6111,19 +5609,6 @@ class WritePlanTests(TestCase):
                 "  film.three.2003.4k.mkv: 'AABBCCDD'\n"
                 "  film.three.2003.cut.mkv: '11223344'\n",
             )
-
-        with t.subTest('names the series of a folder of carried entries'):
-            folder = t.root.parent / 'carried-series'
-            folder.mkdir()
-            inputs = listed_inputs(
-                folder, SAGA_TEXTS, SAGA_FILES[:-1], CARRIED_SAGA_CATALOG
-            )
-            out = folder / 'plan'
-
-            write_plan(**inputs, verified_on='2001-02-03', out=out)
-            info = (out / 'preview/movies/saga/INFO.yaml').read_text()
-
-            t.assertEqual(info.splitlines()[0], 'series: saga')
 
         with t.subTest('keeps the date of a value that moves in'):
             folder = t.root.parent / 'one-date'

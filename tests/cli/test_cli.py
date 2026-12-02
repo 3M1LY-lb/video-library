@@ -195,17 +195,6 @@ _COVER_FILM = """
 match = '^staging/'
 movie = 'cover.film.2001'
 """
-_COVER_SERIES = """
-[[rule]]
-match = '^staging/a'
-movie = 'saga.one.2001'
-series = 'saga'
-
-[[rule]]
-match = '^staging/b'
-movie = 'saga.two.2003'
-series = 'saga'
-"""
 _COVER_COPIES = """
 [[rule]]
 match = '^staging/a/'
@@ -2390,8 +2379,6 @@ class PlanCommandTests(TestCase):
             ('a season span', _COVER_SHOW.format(seasons=2), span),
             ('a film folder', _COVER_FILM,
              ('staging/Cover.Film.2001.1080p.WEB-DL-GRP.mkv',)),
-            ('a series folder', _COVER_SERIES,
-             ('staging/a.mkv', 'staging/b.mkv')),
             ('an extras key', show + _COVER_EXTRAS, (*episodes, *extras)),
             ('two placed copies', _COVER_COPIES, (*copies, *episodes[1:])),
             ('a carried entry', _COVER_CARRIED,

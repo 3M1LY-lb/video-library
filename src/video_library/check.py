@@ -21,7 +21,7 @@ from video_library.library import (
     stands_beside_plain,
 )
 from video_library.listing import Listing, path_problem
-from video_library.names import MOVIE_FOLDER, NAME, YEAR_WORD
+from video_library.names import MOVIE_FOLDER, NAME
 from video_library.placement import (
     LABEL_NUMBER_TAGS,
     SUBTITLES,
@@ -35,7 +35,6 @@ VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
 type _FolderCode = tuple[str, Code, int]
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
-SERIES_TITLE = re.compile(rf'.+\.(?:{YEAR_WORD})(?![^.])')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 _MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
 _FILM_INFO_PATH = re.compile(r'movies/[^/]+/[^/]+/INFO\.yaml')
@@ -76,7 +75,6 @@ class PlanCheck:
             *self._two_3d_problems,
             *self._sample_problems,
             *self._kodi_problems,
-            *self._series_key_problems,
             *self._cover_problems,
             *self._both_preview_problems,
             *self._copy_problems,
@@ -310,7 +308,7 @@ class PlanCheck:
 
     @property
     def _kodi_problems(self) -> list[str]:
-        """Show, movie, series, and collection film names that Kodi reads
+        """Show, movie, and collection film names that Kodi reads
         otherwise than planned. A video below a folder of `movies/`, outside
         its `extras/`, gets `video below a movie folder`, and a video below
         the film folder of a collection gets none."""
@@ -321,11 +319,6 @@ class PlanCheck:
             folder = path.rpartition('/')[0]
             if path.startswith('shows/') and '/extras/' not in path:
                 problems.extend(_episode_problems(path))
-            elif path in self._entry_movies:
-                movie = self._entry_movies[path]
-                problems.extend(_film_problems(path, movie))
-            elif folder in self._series_folders:
-                problems.extend(_series_problems(path))
             elif folder in self._collection_movies:
                 movie = self._collection_movies[folder]
                 problems.extend(_reading_problems(path, movie))
@@ -336,38 +329,6 @@ class PlanCheck:
             ):
                 problems.extend(_movie_problems(path))
         return problems
-
-    @cached_property
-    def _entry_movies(self) -> dict[str, str]:
-        """The movie of the entry of each video that the plan places in a
-        folder of `_series_keys`, by new path, where its entry in the
-        planned `INFO.yaml` names one."""
-        movies = {}
-        for folder in self._series_keys:
-            entries = self._planned_infos[f'{folder}/INFO.yaml'].movies
-            for path in self._placed_videos.get(folder, []):
-                name = path.rpartition('/')[2]
-                if name in entries:
-                    movies[path] = entries[name]
-        return movies
-
-    @cached_property
-    def _series_folders(self) -> set[str]:
-        """The folders of `movies/` whose preview `INFO.yaml` holds the key
-        `series`. Each other folder of `movies/` is a film folder."""
-        return set(self._series_keys)
-
-    @cached_property
-    def _series_keys(self) -> dict[str, str]:
-        """The value of the key `series` in each preview `INFO.yaml` that
-        holds the key, by the folder of the file. A missing preview file
-        holds no key."""
-        return {
-            path.rpartition('/')[0]: series
-            for path in self._movie_info_paths
-                if path in self._planned_infos
-                and (series := self._planned_infos[path].series)
-        }  # fmt: skip
 
     @cached_property
     def _movie_info_paths(self) -> list[str]:
@@ -434,17 +395,6 @@ class PlanCheck:
             )
             for folder, tag in self._order_tags.items()
         }
-
-    @property
-    def _series_key_problems(self) -> list[str]:
-        """Series keys that do not name the folder of their `INFO.yaml`, or
-        that end in a dot and a year word."""
-        return [
-            f'bad series {series!r} in {folder}/INFO.yaml'
-            for folder, series in self._series_keys.items()
-                if series != folder.rpartition('/')[2]
-                or MOVIE_FOLDER.fullmatch(series)
-        ]  # fmt: skip
 
     @property
     def _cover_problems(self) -> list[str]:
@@ -1009,32 +959,6 @@ def _episode_code(season: int, episode: int, sub: int) -> str:
     """Return an episode as Kodi numbers it, such as `S01E02`."""
     code = f'S{season:02d}E{episode:02d}'
     return f'{code}.{sub}' if sub else code
-
-
-def _film_problems(path: str, movie: str) -> list[str]:
-    """Return the problems of a video path of a series folder against
-    `movie`, the movie of its entry: a stem that does not start with
-    `movie`, or a reading of the file name otherwise than `movie`."""
-    stem = path.rpartition('/')[2].rsplit('.', 1)[0]
-    if not f'{stem}.'.startswith(f'{movie}.'):
-        return [f'video name does not start with its movie: {path}']
-    return _reading_problems(path, movie)
-
-
-def _series_problems(path: str) -> list[str]:
-    """Return the problems of a video path of a series folder, against the
-    stem up to and with its last year word. Without a year word, Kodi must
-    read no year and a title of the first words of the stem."""
-    name = path.rpartition('/')[2]
-    stem = name.rsplit('.', 1)[0]
-    dated = SERIES_TITLE.match(stem)
-    if dated:
-        return _reading_problems(path, dated[0])
-    title, year = clean_title(name)
-    words = title.split(' ')
-    if not year and stem.split('.')[: len(words)] == words:
-        return []
-    return [_reading_line(path, (title, year))]
 
 
 def _movie_problems(path: str) -> list[str]:

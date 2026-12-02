@@ -101,48 +101,6 @@ word of four digits, such as `1234`, is a word of the title.
   no year. Each video of a film other than the folder name gets one
   line, such as
   `Kodi reads 'film two' 2003 from movies/two.films/film.two.2003.mkv`.
-- A folder with the key `series` is a series folder. It holds the films
-  of one series, such as `movies/some.series/film.one.2001.mkv` and
-  `movies/some.series/film.two.2003.mkv`. The title of each video is
-  its stem up to and with its last year word, and Kodi must read it as
-  in a film folder. From a stem without a year word, Kodi must read no
-  year, and a title of the first words of the stem. `check` cannot find
-  a label in such a stem, so it tests no more there, unless the entry of
-  the video names its movie (see the key `movie` below).
-
-`check` reads the top key `series` of the `INFO.yaml` of a series folder
-(see Inputs) from the preview file of each `create` row of a
-`movies/<folder>/INFO.yaml` path, in the `preview` folder beside the plan
-table, as `apply` does. It reads such a file only when its path
-passes the path tests above. A folder whose preview file holds the key is
-a series folder, also when each video stem starts with the folder name,
-such as `movies/saga/saga.two.mkv` and
-`movies/saga/saga.three.2003.mkv`. A plan from before the key, or a plan
-table without its preview, holds no key: `check` then tests each such
-folder as a film folder. `check` refuses a key that
-is not the name of its folder, or that ends in a dot and a year word,
-such as with `bad series 'other' in movies/saga/INFO.yaml`. The key does
-not change the prefix test: `saga` beside `saga.two` in `movies/saga/`
-gets `stem saga is a prefix of saga.two in movies/saga`. One way that
-passes gives the film that is named like its series its year in `movie`,
-such as `saga.2001`.
-
-`check` also reads the key `movie` of each entry of such a preview file
-(see Inputs). A video that a `move` row places in a folder with the key
-`series`, and whose entry names its movie, gets the test of a film
-folder, with that movie in place of the folder name. Its stem must be
-the movie, or start with the movie and a dot, else it gets
-`video name does not start with its movie: <new path>`. Kodi must read
-the title and the year of the movie from its name, so
-`movies/saga/film.one.en.mkv` with `movie: film.one` gets
-`Kodi reads 'film one en' from movies/saga/film.one.en.mkv`. A video
-whose entry holds no `movie`, such as in a plan from before the key, gets
-the test of its stem above.
-
-The name of a series folder must not end in a year word, because `check`
-tests `movies/some.series.2001/` as a film folder. So
-`movies/some.series.2001/film.one.2001.mkv` gets
-`Kodi reads 'film one' 2001 from movies/some.series.2001/film.one.2001.mkv`.
 
 `check` refuses a video that a `move` row places in a library folder,
 when no key under `files` of the planned `INFO.yaml` of that folder
@@ -211,8 +169,7 @@ place of `note: no preview folder`. A folder whose `INFO.yaml` is in
 both `preview` folders is a problem:
 `INFO.yaml in both preview folders: <folder>/INFO.yaml`. The cover test
 then reads the file of the own `preview` folder. No other test reads the
-second folder: the keys `series` and `movie` come from the own
-`preview` folder.
+second folder.
 
 `check`, `preflight`, `apply` and `delete` test the folder of `--preview`
 before any other test. Each refusal prints its reason after
@@ -453,8 +410,8 @@ changes no mode and no owner.
   file where it is. `plan` stops at another word, such as
   `unknown action: 'copy'`.
   `plan` also gives a `remove` row to an actor image when a keeper of
-  equal listed size takes the new path of that image (see the key
-  `series`).
+  equal listed size takes the new path of that image (see the actor
+  images of two copies below).
 - A rule with `other` places its files outside the Kodi libraries. The
   new path is the value of `other`, then the folders and the file name
   after the match, each in the form that `slug` in
@@ -540,8 +497,8 @@ changes no mode and no owner.
   in a season folder of the release. Kodi reads the actor images of a
   show only from `.actors/` of the show folder, and it compares the name
   with the name of the actor with case.
-  Two images of one new path merge as in a series folder (see the key
-  `series`).
+  Two images of one new path merge as in a film folder (see the actor
+  images of two copies below).
 - The keys `collection` and `order` place a film in a collection: a folder
   `movies/<collection>/` that holds films. A rule that holds `collection`
   also holds `movie`, and a rule that holds `order` also holds
@@ -580,11 +537,9 @@ changes no mode and no owner.
   '^staging/two/'; give each film an order, or none`.
 - `plan` stops at a collection name that another folder of `movies/`
   already has, and at the name `extras`, with one of these lines:
-  - the `movie` of a rule without `series` or `collection`:
+  - the `movie` of a rule without `collection`:
     `collection is the movie of the rule '^staging/saga/': 'saga'; give
     the collection another name`
-  - the `series` of a rule: `collection is the series of the rule
-    '^staging/saga/': 'saga'; give the collection another name`
   - a folder of `movies/` that the listing shows with a video directly
     inside it, in any letter case of its name, such as a film folder:
     `collection in the rule '^staging/one/' names a folder of movies/
@@ -773,63 +728,7 @@ changes no mode and no owner.
   rule of that video also has `show = 'x'`.
   The key concerns subtitles only: another file of the rule, such as a
   `.nfo` file, finds its video as it does without the key.
-- A rule of a film can set `series`, a library name in the form of
-  `movie`, such as `series = 'saga'`. The films of the series then share
-  one flat folder:
-
-  ```text
-  movies/<series>/
-    <movie>[.<label>].<ext>
-    <movie>[.<label>].nfo
-    <movie>[.<label>]-poster.jpg
-    <movie>[.<label>]-fanart.jpg
-    <movie>[.<label>].<language>.srt
-    .actors/<Actor_Name>.jpg
-    INFO.yaml
-  ```
-
-  Each file takes the stem of its own film, as in `movies/<movie>/`. Each
-  film needs its own rule, with the same `series` and its own `movie`.
-  `plan` does not add a year to `series` or `movie`, and does not
-  remove one.
-- `plan` stops at `series` on a rule without `movie`, such as with
-  `series without movie in the rule '^staging/one/'`, and at `series`
-  beside `collection`, `show` or `other`, such as with `series with show
-  in the rule '^staging/one/'`. `plan` also stops at a `series` that ends
-  in a dot and a year word, such as with `bad series in the rule
-  '^staging/one/': 'saga.2001'; check reads a name that ends in a dot and
-  a year as a film folder`. Give such a series a name without the year.
-  `plan` also stops at a `series` that is the `movie` of a rule without
-  `series`, such as with `series is the movie of the rule
-  '^staging/saga/': 'saga'`.
-- In a series folder, the movie of the rule decides the video of a
-  `movie.nfo` file, and the file becomes `<movie>[.<label>].nfo`. A bare
-  `poster.jpg` or `fanart.jpg` of the film becomes
-  `<movie>[.<label>]-poster.jpg` or `<movie>[.<label>]-fanart.jpg`. A
-  file named `movie.nfo`, `poster.jpg`, `fanart.jpg` or `folder.jpg`
-  does not show its film, so no rule with `series` places a file under
-  these names. A file under a rule with `action = 'keep'` keeps its name.
-  `plan` stops at another bare image name, such as `folder.jpg`, with
-  `unplanned files: <old path>`.
-- A series folder holds one `INFO.yaml`, with the top key
-  `series: <series>` and one entry per video. A later plan that adds a
-  film keeps the entries of the listed `INFO.yaml` through
-  `kept_entries`, as in each library folder, and writes the key again.
-  A series folder whose films bring their entries from other folders
-  also gets the key. A film folder and a show folder do not get the key.
-  Each entry of a video that `plan` places in a series folder names the
-  `movie` of the rule of that video, on the line under its key, as
-  `movie: film.one`. An entry that `plan` carries from the listed
-  `INFO.yaml` of a folder takes the `movie` of the rule of its video
-  when that rule has `series`,
-  and an entry whose video has no rule with `movie` stays as it is.
-  The reader of `INFO.yaml` in `plan` and `check` takes the key `movie`
-  only in the form of the key `movie` of a rule, plain or quoted, and
-  stops at another value, such as with
-  `cannot read line 4 of movies/saga/INFO.yaml: '    movie: Film One'`.
-- `check` reads the key from the preview, and the key does not lift the
-  prefix test of `check` (see Commands).
-- The films of a series share one `.actors/` folder, and two films often
+- Two copies of one film share one `.actors/` folder, and they often
   bring an actor image of one name. `plan` groups the actor images of
   each library folder by their new path: the images that the plan moves
   to that path, and the image that the library holds there. Of a group of
@@ -846,10 +745,10 @@ changes no mode and no owner.
   removed image stays in `_removed/` until you empty that folder. An
   image of another size has a `move` row, and `check` refuses the
   plan with
-  `new path used 2 times: movies/<series>/.actors/<Actor_Name>.jpg`. Give
-  one of the two images a rule with `action = 'remove'`. A film folder, a
-  show folder, and the season folders of a show release merge their
-  actor images in the same way.
+  `new path used 2 times: movies/<movie>/.actors/<Actor_Name>.jpg`. Give
+  one of the two images a rule with `action = 'remove'`. A show folder
+  and the season folders of a show release merge their actor images in
+  the same way.
   `plan` prints the count of the images that it removes in this way as
   `actor namesakes: <n>`, after the count of each action, and leaves the
   line out for 0.
@@ -1055,7 +954,7 @@ changes no mode and no owner.
   carried entries take one new name in one new folder. The stop on a
   CRC32 value also holds for a rename inside one folder, when the old
   file holds a value under the new name. The entries of several old
-  folders that move into one folder, such as the films of a series, land
+  folders that move into one folder, such as two copies of one film, land
   in one `INFO.yaml`, after its new entries and in the order of the old
   paths. A new `INFO.yaml` holds no `crc32_verified` when its kept values
   come with two dates, or when some values have a date and others have
@@ -1132,10 +1031,6 @@ create: 1
 rmdir: 2
 rulings: 0
 ```
-
-A rule with `series`, such as `series = 'saga'`, moves the film into
-`movies/saga/` in the same way. The films of a series share one
-`INFO.yaml`.
 
 ## Two copies of a film
 
@@ -1277,7 +1172,7 @@ files:
 `check` tests the film folders of a collection:
 
 - `check` tests a film folder of a collection as a film folder under
-  `movies/`, and never as a series folder. So a film without a year
+  `movies/`. So a film without a year
   passes, such as `movies/x/010.0.film.one/film.one.mkv`, and a copy with a
   label needs the year when Kodi does not know the first word of the
   label.
@@ -1602,10 +1497,6 @@ title, and `check` refuses the 3D copy (see Commands). For
 `movies/film.one/`, `check` gives two lines:
 `Kodi reads 'film one hsbs' from movies/film.one/film.one.hsbs.3d.mkv`
 and `stem film.one is a prefix of film.one.hsbs.3d in movies/film.one`.
-In the series folder `movies/arc/`, where the entry of each video names
-the movie `film.one`, it gives the same two lines:
-`Kodi reads 'film one hsbs' from movies/arc/film.one.hsbs.3d.mkv`
-and `stem film.one is a prefix of film.one.hsbs.3d in movies/arc`.
 
 ## Two copies of an episode
 

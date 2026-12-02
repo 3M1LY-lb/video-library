@@ -584,10 +584,6 @@ class CatalogTests(TestCase):
                 {'episode_digits': 3},
                 "episode_digits without show in the rule 'x'",
             ),
-            (
-                {'series': 'saga'},
-                "series without movie in the rule 'x'",
-            ),
         ):
             with t.subTest(
                 'raises ValueError on a key without its partners', **table
@@ -619,116 +615,6 @@ class CatalogTests(TestCase):
                     "use collection = 'saga'",
                 )
 
-        for table, message in (
-            (
-                {'collection': 'set', 'order': '010.0'},
-                "series with collection in the rule 'x'",
-            ),
-            ({'show': 'x'}, "series with show in the rule 'x'"),
-            ({'other': 'notes'}, "series with other in the rule 'x'"),
-        ):
-            with t.subTest(
-                'raises ValueError on series beside a key', **table
-            ):
-                t.catalog._tables = {
-                    'rule': [
-                        {
-                            'match': 'x',
-                            'movie': 'film',
-                            'series': 'saga',
-                            **table,
-                        }
-                    ]
-                }
-                t.catalog.__dict__.pop('_rules', None)
-
-                with t.assertRaises(ValueError) as caught:
-                    t.catalog._rules
-
-                t.assertEqual(str(caught.exception), message)
-
-        for value, message in (
-            ('a/b', "bad series in the rule 'x': 'a/b'"),
-            ('Saga', "bad series in the rule 'x': 'Saga'"),
-            (2001, "bad series in the rule 'x': 2001"),
-            (
-                'saga.2001',
-                (
-                    "bad series in the rule 'x': 'saga.2001'; check reads a "
-                    'name that ends in a dot and a year as a film folder'
-                ),
-            ),
-        ):
-            with t.subTest('raises ValueError on a bad series', value=value):
-                t.catalog._tables = {
-                    'rule': [{'match': 'x', 'movie': 'film', 'series': value}]
-                }
-                t.catalog.__dict__.pop('_rules', None)
-
-                with t.assertRaises(ValueError) as caught:
-                    t.catalog._rules
-
-                t.assertEqual(str(caught.exception), message)
-
-        for value in ('saga', 'saga.2001.part.two'):
-            with t.subTest('reads series', value=value):
-                t.catalog._tables = {
-                    'rule': [{'match': 'x', 'movie': 'film', 'series': value}]
-                }
-                t.catalog.__dict__.pop('_rules', None)
-
-                ret = t.catalog._rules
-
-                t.assertEqual(ret[0].series, value)
-
-        for tables in (
-            [
-                {'match': 'x', 'movie': 'saga'},
-                {'match': 'y', 'movie': 'film', 'series': 'saga'},
-            ],
-            [
-                {'match': 'y', 'movie': 'film', 'series': 'saga'},
-                {'match': 'x', 'movie': 'saga'},
-            ],
-        ):
-            with t.subTest(
-                'raises ValueError on a series that is the movie of a rule',
-                first=tables[0]['match'],
-            ):
-                t.catalog._tables = {'rule': tables}
-                t.catalog.__dict__.pop('_rules', None)
-
-                with t.assertRaises(ValueError) as caught:
-                    t.catalog._rules
-
-                t.assertEqual(
-                    str(caught.exception),
-                    "series is the movie of the rule 'x': 'saga'",
-                )
-
-        for title, tables in (
-            (
-                'reads a series that is the movie of its own rule',
-                [{'match': 'x', 'movie': 'saga', 'series': 'saga'}],
-            ),
-            (
-                'reads one series in two rules',
-                [
-                    {'match': 'x', 'movie': 'one', 'series': 'saga'},
-                    {'match': 'y', 'movie': 'two', 'series': 'saga'},
-                ],
-            ),
-        ):
-            with t.subTest(title):
-                t.catalog._tables = {'rule': tables}
-                t.catalog.__dict__.pop('_rules', None)
-
-                ret = t.catalog._rules
-
-                t.assertEqual(
-                    [rule.series for rule in ret], ['saga'] * len(tables)
-                )
-
         collection = {'match': 'y', 'movie': 'film', 'collection': 'saga'}
         for title, table, message in (
             (
@@ -736,14 +622,6 @@ class CatalogTests(TestCase):
                 {'match': 'x', 'movie': 'saga'},
                 (
                     "collection is the movie of the rule 'x': 'saga'; give "
-                    'the collection another name'
-                ),
-            ),
-            (
-                'raises ValueError on a collection that is a series',
-                {'match': 'x', 'movie': 'film', 'series': 'saga'},
-                (
-                    "collection is the series of the rule 'x': 'saga'; give "
                     'the collection another name'
                 ),
             ),
@@ -768,13 +646,6 @@ class CatalogTests(TestCase):
                         'collection': 'saga',
                         'order': '010.0',
                     }
-                ],
-            ),
-            (
-                'reads a collection that is the movie of a film of a series',
-                [
-                    {'match': 'x', 'movie': 'saga', 'series': 'other'},
-                    collection | {'order': '010.0'},
                 ],
             ),
         ):
