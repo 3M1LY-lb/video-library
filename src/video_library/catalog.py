@@ -8,7 +8,7 @@ Each `[[collection]]` table holds the Kodi values of one collection.
 
 import re
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
@@ -248,6 +248,18 @@ class Catalog:
         """The parsed TOML text."""
         return tomllib.loads(self._text)
 
+    def _array_of_tables(self, key: str) -> list[Any]:
+        """Return the tables of the top-level key `key`, or [] without the
+        key or with an empty text or table.
+
+        Raises
+        ------
+        ValueError
+            The value is not an array of tables, such as a number or a
+            single table.
+        """
+        raise NotImplementedError
+
     def _rule(self, table: dict[str, Any]) -> Rule:
         """Return the rule of one `[[rule]]` table."""
         match = table.get('match', '')
@@ -367,3 +379,19 @@ def _label_3d_problem(label: str, match: str) -> str:
 def _is_ruling_id(value: object) -> bool:
     """Return whether `value` is a text that `RULING_ID` matches in full."""
     return isinstance(value, str) and bool(RULING_ID.fullmatch(value))
+
+
+def _is_choice(value: object, choices: Collection[str]) -> bool:
+    """Return whether `value` is a text of `choices`."""
+    raise NotImplementedError
+
+
+def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
+    """Return `value`, the `key` of the rule `match`, compiled.
+
+    Raises
+    ------
+    ValueError
+        `value` is not a text or not a regular expression.
+    """
+    raise NotImplementedError

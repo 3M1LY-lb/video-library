@@ -7,6 +7,8 @@ from video_library.catalog import (
     CollectionTable,
     Rule,
     Ruling,
+    _expression,
+    _is_choice,
     _is_ruling_id,
     _label_3d_problem,
 )
@@ -615,6 +617,38 @@ class CatalogTests(TestCase):
                     "use collection = 'saga'",
                 )
 
+        for tables, message in (
+            ([{'movie': 'film'}], 'rule table 1 without match'),
+            ([{'match': 'x'}, 5], 'rule table 2 without match'),
+            ([{'series': 'saga'}],
+             "retired key series in the rule '': use collection = 'saga'"),
+            ([{'mach': 'x'}], "unknown rule key: 'mach'"),
+            ([{'match': 5}],
+             'bad match in the rule table 1: 5; a regular expression'),
+            ([{'match': 'x', 'label': 5}], 'bad label: 5'),
+            ([{'match': 'x', 'label': False}], 'bad label: False'),
+        ):  # fmt: skip
+            with t.subTest(
+                'raises ValueError on a bad rule table', tables=tables
+            ):
+                t.catalog._tables = {'rule': tables}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
+        with t.subTest('reads a false action and an empty tag'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'action': False, 'role': []}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(len(ret), 1)
+
         collection = {'match': 'y', 'movie': 'film', 'collection': 'saga'}
         for title, table, message in (
             (
@@ -792,6 +826,7 @@ class CatalogTests(TestCase):
             ([{'name': 'x', 'sort_prefix': {'a': 1}}],
              "bad sort_prefix in the collection table 'x': {'a': 1}"),
             ([{'name': 'x'}, {'name': 'x'}], "collection table 'x' twice"),
+            (5, 'bad collection: 5; use [[collection]] tables'),
         ):  # fmt: skip
             with t.subTest('raises ValueError on a bad table', tables=tables):
                 t.catalog._tables = {'collection': tables}
@@ -814,6 +849,35 @@ class CatalogTests(TestCase):
         ret = t.catalog.collections
 
         t.assertEqual(ret, {'x': rules[0], 'y': rules[2]})
+
+    def test__array_of_tables(t) -> None:
+        for value, expected in (
+            ([sentinel.table], [sentinel.table]),
+            ('', []),
+            ({}, []),
+        ):
+            with t.subTest('returns the tables', value=value):
+                t.catalog._tables = {'key': value}
+                ret = t.catalog._array_of_tables('key')
+                t.assertEqual(ret, expected)
+
+        with t.subTest('returns no tables without the key'):
+            t.catalog._tables = {}
+            ret = t.catalog._array_of_tables('key')
+            t.assertEqual(ret, [])
+
+        for value, message in (
+            ('x', "bad key: 'x'; use [[key]] tables"),
+            ({'match': 'x'}, "bad key: {'match': 'x'}; use [[key]] tables"),
+            (5, 'bad key: 5; use [[key]] tables'),
+        ):
+            with t.subTest('raises ValueError on another value', value=value):
+                t.catalog._tables = {'key': value}
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._array_of_tables('key')
+
+                t.assertEqual(str(caught.exception), message)
 
 
 class IsRulingIdTests(TestCase):
@@ -880,3 +944,43 @@ class Label3dProblemTests(TestCase):
             with t.subTest(name):
                 ret = _label_3d_problem(label, 'x')
                 t.assertEqual(ret, expected)
+
+
+class IsChoiceTests(TestCase):
+    """Unit tests for video_library.catalog._is_choice."""
+
+    def test_accepts_a_text_of_the_choices(t) -> None:
+        ret = _is_choice('choice', frozenset(('choice',)))
+        t.assertIs(ret, True)
+
+    def test_refuses_another_text(t) -> None:
+        ret = _is_choice('other', frozenset(('choice',)))
+        t.assertIs(ret, False)
+
+    def test_refuses_a_value_that_is_not_text(t) -> None:
+        for value in (['choice'], {'choice': 1}, 5, True):
+            with t.subTest(value=value):
+                ret = _is_choice(value, frozenset(('choice',)))
+                t.assertIs(ret, False)
+
+
+class ExpressionTests(TestCase):
+    """Unit tests for video_library.catalog._expression."""
+
+    def test_compiles_a_text(t) -> None:
+        ret = _expression('^x', 'pattern', 'rule')
+        t.assertEqual(ret, re.compile('^x'))
+
+    def test_raises_on_a_bad_value(t) -> None:
+        for value, message in (
+            ('(x',
+             ("bad pattern in the rule 'rule': missing ), unterminated "
+              'subpattern at position 0')),
+            (False,
+             "bad pattern in the rule 'rule': False; a regular expression"),
+            (5, "bad pattern in the rule 'rule': 5; a regular expression"),
+        ):  # fmt: skip
+            with t.subTest(value=value):
+                with t.assertRaises(ValueError) as caught:
+                    _expression(value, 'pattern', 'rule')
+                t.assertEqual(str(caught.exception), message)

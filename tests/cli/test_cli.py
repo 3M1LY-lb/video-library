@@ -1408,6 +1408,15 @@ class PlanCommandTests(TestCase):
             "use collection = 'saga'\n",
         )
 
+    def test_plan_rule_table_without_match(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text("[[rule]]\nmovie = 'film.one'\n")
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stdout, 'plan stopped: rule table 1 without match\n')
+
     def test_plan_actor_namesakes_of_season_folders(t) -> None:
         first = 'staging/Season 1/.actors/Some_Actor.jpg'
         second = 'staging/Season 2/.actors/Some_Actor.jpg'

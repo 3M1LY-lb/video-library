@@ -5496,6 +5496,72 @@ class WritePlanTests(TestCase):
                 ),
             ),
             (
+                'stops on a rule table without match',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "[[rule]]\nmovie = 'film.one'\n",
+                'rule table 2 without match',
+            ),
+            (
+                'stops on a rule table that is not in an array',
+                [STAGED_VIDEO],
+                "[rule]\nmatch = '^staging/'\n",
+                "bad rule: {'match': '^staging/'}; use [[rule]] tables",
+            ),
+            (
+                'stops on a match that is not a text',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + '[[rule]]\nmatch = 5\n',
+                'bad match in the rule table 2: 5; a regular expression',
+            ),
+            (
+                'stops on a match that is not a regular expression',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG.replace("'^staging/'", "'(staging/'"),
+                (
+                    "bad match in the rule '(staging/': missing ), "
+                    'unterminated subpattern at position 0'
+                ),
+            ),
+            (
+                'stops on a pattern that is not a text',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + 'pattern = 5\n',
+                "bad pattern in the rule '^staging/': 5; a regular expression",
+            ),
+            (
+                'stops on a pattern that is not a regular expression',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "pattern = '(x'\n",
+                (
+                    "bad pattern in the rule '^staging/': missing ), "
+                    'unterminated subpattern at position 0'
+                ),
+            ),
+            (
+                'stops on a rule key that holds no table',
+                [STAGED_VIDEO],
+                'rule = 5\n',
+                'bad rule: 5; use [[rule]] tables',
+            ),
+            (
+                'stops on a collection key that holds no table',
+                [STAGED_VIDEO],
+                'collection = 5\n' + COLLECTION_CATALOG,
+                'bad collection: 5; use [[collection]] tables',
+            ),
+            (
+                'stops on a label that is not a text',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + 'label = 5\n',
+                'bad label: 5',
+            ),
+            (
+                'stops on an action that is not a text',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "action = ['keep']\n",
+                "unknown action: ['keep']",
+            ),
+            (
                 'stops on a collection that names a folder with a video',
                 [STAGED_VIDEO, 'movies/saga/saga.mkv'],
                 KEPT_MOVIES_COLLECTION_CATALOG,
