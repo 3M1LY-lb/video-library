@@ -1110,6 +1110,14 @@ class Library:
         }
 
     @cached_property
+    def _leaving_entry_files(self) -> list[str]:
+        """The old paths of the listed files that the plan takes out of the
+        library roots. The name of each file is a key of the kept entries
+        of its library folder, and no staying file of that folder has that
+        name."""
+        raise NotImplementedError
+
+    @cached_property
     def _carried(self) -> dict[str, str]:
         """The new path of each renamed or moved video whose kept entry
         follows it, by old path. A key of the kept entries of its old

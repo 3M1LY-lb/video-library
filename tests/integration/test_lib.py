@@ -4850,6 +4850,52 @@ class WritePlanTests(TestCase):
             )
             t.assertFalse(t.out.exists())
 
+    def test_kept_entry_of_a_file_that_leaves(t) -> None:
+        old = 'shows/x/x.s01e02.mkv'
+        files = ['shows/x/INFO.yaml', old, NEW]
+        kept = (
+            "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\naction = 'remove'\n"
+            "kept_entries = ['x.s01e02.mkv']\n\n"
+        )
+        rest = "[[rule]]\nmatch = '^New/'\nshow = 'x'\nregular_seasons = 1\n"
+        info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        info.parent.mkdir(parents=True)
+        info.write_text('files:\n  x.s01e02.mkv:\n    source: WEB-DL\n')
+        t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
+        t.inputs['listing'].write_text(listing_of(files))
+        for name, match, body in (
+            ('a remove row', 'x\\.s01e02\\.mkv$', "action = 'remove'"),
+            ('a delete row', 'x\\.s01e02\\.mkv$', "action = 'delete'"),
+            ('a move out', '(?=x\\.s01e02\\.mkv$)', "other = 'other/kit'"),
+        ):
+            with t.subTest(f'stops at {name}'):
+                t.inputs['catalog'].write_text(
+                    f"{kept}[[rule]]\nmatch = '^shows/x/{match}'\n{body}\n\n"
+                    + rest
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'kept entries of files that leave their folder: {old}',
+                )
+
+        with t.subTest('plans when a file of that name stays'):
+            t.inputs['listing'].write_text(
+                listing_of([*files, 'shows/x/extras/x.s01e02.mkv'])
+            )
+            t.inputs['catalog'].write_text(
+                f"{kept}[[rule]]\nmatch = '^shows/x/x\\.s01e02\\.mkv$'\n"
+                "action = 'remove'\n\n[[rule]]\nmatch = '^shows/'\n"
+                f"action = 'keep'\n\n{rest}"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertTrue((t.out / 'plan.tsv').exists())
+
     def test_kept_video_with_the_name_of_another_file(t) -> None:
         pilot = 'Show.X.S01E01.Pilot.1080p.WEB-DL.x264-GRP'
         third = 'Show.X.S01E03.Third.1080p.WEB-DL.x264-GRP'

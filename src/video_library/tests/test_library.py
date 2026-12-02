@@ -2787,6 +2787,7 @@ class LibraryTests(TestCase):
         t, info_file_class: Mock, dropped_videos: Mock
     ) -> None:
         info_file_class.return_value.text = 'text'
+        t.library._leaving_entry_files = []
         t.library._placements = {
             'e.mkv': placement(
                 'episode', season=1, episode=2, episode_count=2, crc32=''
@@ -3219,6 +3220,19 @@ class LibraryTests(TestCase):
                 [call(t.library, 'movies/m.2001'), call(t.library, 'shows/x')],
             )
 
+        with t.subTest('raises ValueError for kept entries of leaving files'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._leaving_entry_files = ['shows/y/a.mkv', 'shows/y/b.mkv']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._info_files
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries of files that leave their folder: '
+                'shows/y/a.mkv, shows/y/b.mkv',
+            )
+
     def test__unkeyed(t) -> None:
         t.library._placements = {
             path: placement('episode')
@@ -3294,6 +3308,44 @@ class LibraryTests(TestCase):
             ret = t.library._carried
 
             t.assertEqual(ret, {'movies/m/m.mkv': 'm.en.mkv'})
+
+    def test__leaving_entry_files(t) -> None:
+        t.library._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
+
+        with t.subTest('returns a file with a kept key that leaves'):
+            t.library._targets = {
+                'shows/x/s01/x.s01e02.mkv': '',
+                'shows/x/x.s01e02.mkv': '_removed/shows/x/x.s01e02.mkv',
+                'shows/x/x.s01e03.mkv': '',
+                'shows/y/x.s01e02.mkv': '',
+            }
+
+            ret = t.library._leaving_entry_files
+
+            t.assertEqual(
+                ret, ['shows/x/s01/x.s01e02.mkv', 'shows/x/x.s01e02.mkv']
+            )
+
+        with t.subTest('leaves out a key that a staying file holds'):
+            t.library.__dict__.pop('_leaving_entry_files', None)
+            t.library._targets = {
+                'shows/x/extras/x.s01e02.mkv': 'shows/x/extras/x.s01e02.mkv',
+                'shows/x/x.s01e02.mkv': '',
+            }
+
+            ret = t.library._leaving_entry_files
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves out a file that moves to another folder'):
+            t.library.__dict__.pop('_leaving_entry_files', None)
+            t.library._targets = {
+                'shows/x/x.s01e02.mkv': 'shows/z/z.s01e02.mkv'
+            }
+
+            ret = t.library._leaving_entry_files
+
+            t.assertEqual(ret, [])
 
     def test__moved(t) -> None:
         with t.subTest('returns a video that the plan moves in its folder'):
