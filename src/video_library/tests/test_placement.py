@@ -966,6 +966,14 @@ class SubtitleTagsTests(TestCase):
             ('_ENG', {'language': 'eng'}),
             ('_ENG-SDH',
              {'language': 'eng', 'role': 'sdh'}),
+            ('.en.singalong',
+             {'language': 'en', 'role': 'singalong'}),
+            ('.en.commentary',
+             {'language': 'en', 'role': 'commentary'}),
+            ('.en.2.singalong',
+             {'language': 'en', 'number': '2', 'role': 'singalong'}),
+            ('.it.singalong',
+             {'code': 'it', 'role': 'singalong'}),
         ):  # fmt: skip
             with t.subTest(tail):
                 ret = subtitle_tags(tail)
@@ -980,9 +988,8 @@ class SubtitleTagsTests(TestCase):
             '.forced',
             '.sdh.forced',
             '.en.sdh.2',
-            '.en.singalong',
             '.en-singalong',
-            '.en.2.singalong',
+            '.en-commentary',
             '-singalong',
             '.Extended.en.forced',
             '.en.100',

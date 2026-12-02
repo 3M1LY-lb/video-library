@@ -2740,6 +2740,31 @@ class WritePlanTests(TestCase):
                 f'subtitle without a video: {JOINED}/{JOINED}-singalong.srt',
             )
 
+        with t.subTest('a dot before singalong sets the role'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))
+                + f'f\t1\t{JOINED}/{JOINED}.mkv\n'
+                + f'f\t1\t{JOINED}/{JOINED}.en.singalong.srt\n'
+            )
+            t.inputs['catalog'].write_text(JOINED_CATALOG)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_rows = [
+                row
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+
+            t.assertEqual(
+                subtitle_rows,
+                [
+                    (
+                        f'move\t{JOINED}/{JOINED}.en.singalong.srt\t'
+                        'movies/three.2003/three.2003.en.singalong.srt\t'
+                    ),
+                ],
+            )
+
         with t.subTest('a follower keeps the singalong tag'):
             t.inputs['listing'].write_text(
                 ''.join(
