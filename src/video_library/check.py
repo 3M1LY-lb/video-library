@@ -959,7 +959,7 @@ class PlanCheck:
     def _cover_notes(self) -> list[str]:
         """The notes of the `INFO.yaml` cover test."""
         if (
-            self._placed_videos
+            (self._placed_videos or self._kept_keys)
             and not self._preview.is_dir()
             and self._second_preview is None
         ):
@@ -985,18 +985,19 @@ class PlanCheck:
 
     @cached_property
     def _folders_without_info(self) -> list[str]:
-        """The library folders of `_placed_videos` whose `INFO.yaml` is not
-        in `_cover_infos`, sorted."""
+        """The library folders of `_placed_videos` and of
+        `_kept_key_folders` whose `INFO.yaml` is not in `_cover_infos`,
+        sorted, each once."""
         return sorted(
             folder
-            for folder in self._placed_videos
+            for folder in self._placed_videos.keys() | self._kept_key_folders
                 if f'{folder}/INFO.yaml' not in self._cover_infos
         )  # fmt: skip
 
     @property
     def _kept_key_folders(self) -> set[str]:
         """The folder of each path of `_kept_keys`."""
-        raise NotImplementedError
+        return {path.rpartition('/')[0] for path in self._kept_keys}
 
     @property
     def _second_info_folders(self) -> list[str]:
