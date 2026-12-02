@@ -518,15 +518,16 @@ class Placement:
 
     @property
     def _video_kind(self) -> str:
-        """The kind of a video file that a rule matches."""
+        """The kind of a video file that a rule matches. An episode or an
+        extra of a rule without `show` is `unplanned`."""
         rule = self._rule
         if rule.other:
             return 'other'
-        if rule.extra:
-            return 'extra'
-        if rule.movie:
+        if rule.movie and not rule.extra:
             return 'movie'
-        return 'episode'
+        if not rule.show:
+            return 'unplanned'
+        return 'extra' if rule.extra else 'episode'
 
     @property
     def _library_nomedia(self) -> bool:

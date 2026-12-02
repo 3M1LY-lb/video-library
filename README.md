@@ -499,6 +499,8 @@ changes no mode and no owner.
   such as a video without a rule, or `cover.jpg` under a rule with
   `movie`, because its name does not end in `-poster` or another artwork
   word. A rule with `action = 'remove'` for the file ends the stop.
+  `plan` also cannot place a video whose rule names no `show`, `movie`, or
+  `other`, or a video under a rule with `extra` and without `show`.
 - `plan` stops with `thumb without a video: <old path>` when it places no
   video for the thumb of an episode, such as a video under a rule with
   `action`. A rule with `action` for the thumb, such as one rule for the
