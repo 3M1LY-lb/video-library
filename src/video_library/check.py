@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
-from video_library.catalog import LIBRARY_ROOTS, ORDER, RULING_ID
+from video_library.catalog import ORDER, RULING_ID
 from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
@@ -33,6 +33,7 @@ SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 SERIES_TITLE = re.compile(rf'.+\.(?:{YEAR_WORD})(?![^.])')
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 _MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
+_FILM_INFO_PATH = re.compile(r'movies/[^/]+/[^/]+/INFO\.yaml')
 
 
 class PlanCheck:
@@ -306,7 +307,8 @@ class PlanCheck:
     def _kodi_problems(self) -> list[str]:
         """Show, movie, series, and collection film names that Kodi reads
         otherwise than planned. A video below a folder of `movies/`, outside
-        its `extras/`, gets `video below a movie folder`."""
+        its `extras/`, gets `video below a movie folder`, and a video below
+        the film folder of a collection gets none."""
         problems = []
         for path in self._library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
@@ -319,11 +321,15 @@ class PlanCheck:
                 problems.extend(_film_problems(path, movie))
             elif folder in self._series_folders:
                 problems.extend(_series_problems(path))
-            elif path.startswith('movies/'):
-                problems.extend(_movie_problems(path))
             elif folder in self._collection_movies:
                 movie = self._collection_movies[folder]
                 problems.extend(_reading_problems(path, movie))
+            elif (
+                path.startswith('movies/')
+                and '/'.join(path.split('/')[:3])
+                not in self._collection_movies
+            ):
+                problems.extend(_movie_problems(path))
         return problems
 
     @cached_property
@@ -423,7 +429,7 @@ class PlanCheck:
                 if row.action == 'move' and not path_problem(row.new)
         )  # fmt: skip
 
-    @property
+    @cached_property
     def _collection_movies(self) -> dict[str, str]:
         """The movie of each film folder of a collection, by folder: the
         folder name without its order tag."""
@@ -595,7 +601,7 @@ class PlanCheck:
                 if not ORDER.fullmatch(tag)
         ]  # fmt: skip
         counts = Counter(
-            (folder.partition('/')[0], tag)
+            (folder.rpartition('/')[0], tag)
             for folder, tag in self._order_tags.items()
                 if ORDER.fullmatch(tag)
         )  # fmt: skip
@@ -617,16 +623,13 @@ class PlanCheck:
     @property
     def _collection_folders(self) -> list[str]:
         """The film folders of the collections: the folders of the new
-        INFO.yaml paths one level below a root folder other than `shows`
-        and `movies`. The plan writes an INFO.yaml only in a library
-        folder."""
+        INFO.yaml paths two levels below `movies`. The plan writes an
+        INFO.yaml only in a library folder."""
         return [
             row.new.removesuffix('/INFO.yaml')
             for row in self._library_rows
                 if row.action == 'create'
-                and row.new.endswith('/INFO.yaml')
-                and row.new.count('/') == 2
-                and row.new.partition('/')[0] not in LIBRARY_ROOTS
+                and _FILM_INFO_PATH.fullmatch(row.new)
         ]  # fmt: skip
 
     @property
@@ -635,16 +638,16 @@ class PlanCheck:
         return sorted({
             path.rpartition('/')[0]
             for path in self._kept_paths
-                if path.count('/') == 2
-                and path.partition('/')[0] in self._collections
+                if path.count('/') == 3
+                and path.rsplit('/', 2)[0] in self._collections
         })  # fmt: skip
 
     @cached_property
     def _collections(self) -> set[str]:
-        """The root folders of the new film folders. The plan table does
-        not show a collection without a new film folder."""
+        """The collection folders of the new film folders. The plan table
+        does not show a collection without a new film folder."""
         return {
-            folder.partition('/')[0] for folder in self._collection_folders
+            folder.rpartition('/')[0] for folder in self._collection_folders
         }
 
     @property
@@ -999,12 +1002,15 @@ def _reading_line(path: str, read: tuple[str, str]) -> str:
 
 def _videos_by_folder(paths: Iterable[str]) -> dict[str, list[str]]:
     """Return the paths of `paths` that name a video in a library folder,
-    by the folder."""
+    by the folder. A folder two levels below `movies/` other than `extras`
+    is the film folder of a collection."""
     videos: dict[str, list[str]] = {}
     for path in paths:
         parts = path.split('/')
         if len(parts) > 2 and path.endswith(VIDEO_EXTENSIONS):
-            videos.setdefault('/'.join(parts[:2]), []).append(path)
+            film = parts[0] == 'movies' and len(parts) > 3
+            depth = 3 if film and parts[2] != 'extras' else 2
+            videos.setdefault('/'.join(parts[:depth]), []).append(path)
     return videos
 
 

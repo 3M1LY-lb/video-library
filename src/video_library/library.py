@@ -9,7 +9,7 @@ from typing import NamedTuple, Protocol
 
 from video_library.catalog import (
     LAYOUT_WORDS,
-    ORDER,
+    LIBRARY_ROOTS,
     Catalog,
     CollectionTable,
     Rule,
@@ -50,9 +50,6 @@ LABEL_3D_PART = re.compile(
 # A label with the dot that joins it to a stem. Group 1 holds its first
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
-# A path in a film folder of a collection: <collection>/<order>.<movie>/.
-# The form does not tell a film folder from another folder of that name.
-FILM_PATH = re.compile(rf'[^/]+/{ORDER.pattern}[.][^/]+/')
 SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
 _SUBTITLE_NUMBERS = range(1, 100)
 ACTIONS = {
@@ -384,8 +381,7 @@ class Library:
         Raises
         ------
         ValueError
-            The catalog leaves a file unplanned, or a collection of the
-            catalog names a folder of other files.
+            The catalog leaves a file unplanned.
         """
         placements = {
             listed.path: Placement(
@@ -404,8 +400,6 @@ class Library:
         ]  # fmt: skip
         if unplanned:
             raise ValueError(f'unplanned files: {", ".join(unplanned)}')
-        if self._collection_problems:
-            raise ValueError(self._collection_problems[0])
         return placements
 
     @cached_property
@@ -445,36 +439,6 @@ class Library:
             for listed in self._listing.files
                 if listed.path.rpartition('.')[2].lower() in VIDEOS
         )  # fmt: skip
-
-    @cached_property
-    def _collection_problems(self) -> list[str]:
-        """The collections of the catalog that name a root folder of other
-        files."""
-        return [
-            f'collection in the rule {rule.match.pattern!r} names a folder '
-            f'of other files: {name!r}'
-            for name, rule in self._catalog.collections.items()
-                if name in self._other_folders
-        ]  # fmt: skip
-
-    @cached_property
-    def _other_folders(self) -> set[str]:
-        """The root folders of other files, case-folded for a drive that
-        ignores case: of the listed files outside a film folder, and of the
-        files of the kind `other`, from the folder `other` of their rule.
-        `_placements` reads this set through `_collection_problems`, so the
-        set reads the rules and not the new paths."""
-        return {
-            listed.path.partition('/')[0].casefold()
-            for listed in self._listing.files
-                if not FILM_PATH.match(listed.path)
-        } | {
-            rule.other.partition('/')[0].casefold()
-            for listed in self._listing.files
-                if not in_removed(listed.path)
-                and (rule := self._catalog.rule(listed.path))
-                and Placement(listed.path, rule).kind == 'other'
-        }  # fmt: skip
 
     @cached_property
     def _rules(self) -> dict[str, Rule | None]:
@@ -713,11 +677,18 @@ class Library:
 
     def _library_folder(self, target: str) -> str:
         """Return the folder of a library path one level below a library
-        root, or ''."""
+        root, the film folder of a path below a collection folder, or
+        ''."""
         parts = target.split('/')
-        if parts[0] in self._catalog.roots:
-            return '/'.join(parts[:2])
-        return ''
+        if parts[0] not in LIBRARY_ROOTS:
+            return ''
+        if (
+            len(parts) > 3
+            and parts[0] == 'movies'
+            and parts[1] in self._catalog.collections
+        ):
+            return '/'.join(parts[:3])
+        return '/'.join(parts[:2])
 
     @property
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
@@ -1880,11 +1851,11 @@ def _rule_folder(rule: Rule) -> str:
 def _movie_folder(rule: Rule) -> str:
     """Return the folder of the movie of a rule: `movies/<movie>`,
     `movies/<series>` for a film of a series, or
-    `<collection>/<order>.<movie>` in a collection."""
+    `movies/<collection>/<order>.<movie>` in a collection."""
     if rule.series:
         return f'movies/{rule.series}'
     if rule.collection:
-        return f'{rule.collection}/{rule.order}.{rule.movie}'
+        return f'movies/{rule.collection}/{rule.order}.{rule.movie}'
     return f'movies/{rule.movie}'
 
 

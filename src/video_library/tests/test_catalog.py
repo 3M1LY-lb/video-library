@@ -751,27 +751,6 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
-    def test_roots(t) -> None:
-        with t.subTest('holds shows and movies'):
-            t.catalog._rules = [Rule(re.compile('^a/'), movie='m')]
-
-            ret = t.catalog.roots
-
-            t.assertEqual(ret, frozenset(('shows', 'movies')))
-
-        with t.subTest('adds the collection of each rule'):
-            t.catalog.__dict__.pop('roots', None)
-            t.catalog._rules = [
-                Rule(re.compile('^a/'), movie='m', collection='x'),
-                Rule(re.compile('^b/'), movie='n', collection='x'),
-                Rule(re.compile('^c/'), movie='o', collection='y'),
-                Rule(re.compile('^d/'), show='s'),
-            ]
-
-            ret = t.catalog.roots
-
-            t.assertEqual(ret, frozenset(('shows', 'movies', 'x', 'y')))
-
     def test_collections(t) -> None:
         rules = [
             Rule(re.compile('^a/'), movie='m', collection='x'),

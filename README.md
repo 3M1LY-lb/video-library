@@ -140,7 +140,8 @@ tests `movies/some.series.2001/` as a film folder. So
 when no key under `files` of the planned `INFO.yaml` of that folder
 covers it: `video without an INFO.yaml entry: <new path>`. A library
 folder is the folder one level below a top folder other than `_removed`,
-such as `shows/<show>`. A key covers a video in one of three forms. The
+such as `shows/<show>`, or the film folder of a collection two levels
+below `movies/`. A key covers a video in one of three forms. The
 key of a file name covers that video. A range key, such as
 `s01e01-s01e03` or `s01-s02`, covers each video with an episode in its
 range. The name of a subfolder, such as `extras`, covers each video in
@@ -520,14 +521,14 @@ changes no mode and no owner.
   Two images of one new path merge as in a series folder (see the key
   `series`).
 - The keys `collection` and `order` place a film in a collection: a folder
-  at the root of the drive that holds films in an order. A rule that holds
+  `movies/<collection>/` that holds films in an order. A rule that holds
   one of the two keys also holds the other one and `movie`. Such a movie
-  takes the path `<collection>/<order>.<movie>/<movie>.<ext>`, such as
-  `x/010.0.film.one.2001/film.one.2001.mkv`, in place of
+  takes the path `movies/<collection>/<order>.<movie>/<movie>.<ext>`,
+  such as `movies/x/010.0.film.one.2001/film.one.2001.mkv`, in place of
   `movies/<movie>/<movie>.<ext>`. With a label, it takes
-  `<collection>/<order>.<movie>/<movie>.<label>.<ext>`. Its subtitles, its
-  artwork and its `README.md` take the names that they take in
-  `movies/<movie>/`. See "A film in a collection".
+  `movies/<collection>/<order>.<movie>/<movie>.<label>.<ext>`. Its
+  subtitles, its artwork and its `README.md` take the names that they take
+  in `movies/<movie>/`. See "A film in a collection".
 - A collection takes the form of a library name: words of lower-case ASCII
   letters and digits, joined by dots, with a hyphen allowed inside a word.
   It is not `shows` or `movies`. `plan` stops at another text, such as
@@ -789,7 +790,8 @@ changes no mode and no owner.
   line out for 0.
 - By a read of the Kodi source, Kodi reads this layout when the source of
   `movies/` has "Movies are in separate folders that match the movie
-  title" off and "Scan recursively" on.
+  title" off and "Scan recursively" on. That source covers the
+  collections too, because each collection folder sits below `movies/`.
 - A subtitle takes the name
   `<video stem>.<language>[.<region>][.<n>][.<role>].<ext>`, such as
   `film.2001.es.latam.2.forced.srt`. The language code comes from the old
@@ -1105,8 +1107,8 @@ poster and the fanart of that copy leave with it. A rule for those
 images alone, ahead of the folder rule, with the `movie`, `collection`
 and `order` of the film, places them beside the copy that stays. With
 `collection = 'x'` and `order = '010.0'`, the images take the new names
-`x/010.0.film.one.2001/film.one.2001-poster.jpg` and
-`x/010.0.film.one.2001/film.one.2001-fanart.jpg`.
+`movies/x/010.0.film.one.2001/film.one.2001-poster.jpg` and
+`movies/x/010.0.film.one.2001/film.one.2001-fanart.jpg`.
 
 The labels have these limits:
 
@@ -1128,10 +1130,11 @@ The labels have these limits:
 
 ## A film in a collection
 
-A collection holds each film in a film folder `<order>.<movie>/`, and the
-order tag leads the folder name (see Inputs). A film folder is a library
-folder, so the rules of Inputs for a library folder apply to it, such as
-the keep rule and `kept_entries`.
+A collection is a folder `movies/<collection>/`. It holds each film in a
+film folder `<order>.<movie>/`, and the order tag leads the folder name
+(see Inputs). A film folder is a library folder, so the rules of Inputs
+for a library folder apply to it, such as the keep rule and
+`kept_entries`.
 
 With two staged films in `staging/one/` and `staging/two/`, this catalog
 places them in the collection `x`:
@@ -1160,11 +1163,11 @@ The catalog gives these new paths, where `<release>` stands for
 
 ```text
 old path                         new path
-staging/one/film.one.2001.mkv    x/010.0.film.one.2001/film.one.2001.mkv
-staging/one/film.one.2001.nfo    x/010.0.film.one.2001/film.one.2001.nfo
+staging/one/film.one.2001.mkv    movies/x/010.0.film.one.2001/film.one.2001.mkv
+staging/one/film.one.2001.nfo    movies/x/010.0.film.one.2001/film.one.2001.nfo
 staging/one/info.nfo             _removed/staging/one/info.nfo
-staging/two/<release>.mkv        x/020.0.film.two.2002/film.two.2002.mkv
-staging/two/movie.nfo            x/020.0.film.two.2002/film.two.2002.nfo
+staging/two/<release>.mkv        movies/x/020.0.film.two.2002/film.two.2002.mkv
+staging/two/movie.nfo            movies/x/020.0.film.two.2002/film.two.2002.nfo
 ```
 
 The two `.nfo` files of the films are Kodi `.nfo` files, and `info.nfo`
@@ -1184,7 +1187,7 @@ files:
 
 - `check` tests a film folder of a collection as a film folder under
   `movies/`, and never as a series folder. So a film without a year
-  passes, such as `x/010.0.film.one/film.one.mkv`, and a copy with a
+  passes, such as `movies/x/010.0.film.one/film.one.mkv`, and a copy with a
   label needs the year when Kodi does not know the first word of the
   label.
 - `check` replays the name reading of Kodi against the folder name
@@ -1193,38 +1196,39 @@ files:
   `Kodi reads 'film six' 2006 from <new path>`.
 - `check` refuses video names that Kodi stacks into one entry, as under
   `movies/`. For two copies with the labels `a` and `b`, it gives
-  `Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in x/010.0.film.one.2001`.
+  `Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in movies/x/010.0.film.one.2001`.
 - `check` refuses a film folder whose order tag has another form than 3
-  digits, a dot and 1 digit, such as the kept folder `x/10.film.one.2001/`,
-  with `order tag of a wrong form: x/10.film.one.2001`. The order tag is
+  digits, a dot and 1 digit, such as the kept folder `movies/x/10.film.one.2001/`,
+  with `order tag of a wrong form: movies/x/10.film.one.2001`. The order tag is
   the part of the folder name before the movie name of one of its videos.
 - `check` refuses one order tag on two films of one collection, such as
-  with `order tag 020.0 names 2 films in x`. It counts the kept film
+  with `order tag 020.0 names 2 films in movies/x`. It counts the kept film
   folders of the collection too.
-- `check` knows a collection only by a new film folder in it, because the
-  plan table does not name the collections. So it tests the kept film
-  folders of a collection only when the plan adds a film folder there.
+- `check` refuses a film folder of a collection without an order tag,
+  such as `movies/x/film.one/`, with
+  `order tag of a wrong form: movies/x/film.one`.
+- `check` knows a collection only by a new film folder in it: the folder
+  of a new `INFO.yaml` two levels below `movies/`, because the plan table
+  does not name the collections. So it tests the kept film folders of a
+  collection only when the plan adds a film folder there.
 
-`plan` stops when a collection names a root folder of other files: the
-root folder of a listed file outside a film folder `<order>.<movie>/`,
-such as the folder of the staged files, or the root folder of the new
-path of a file outside the Kodi libraries, such as from a rule with
-`other = 'x'`. With `collection = 'staging'` in the rule of
-`staging/one/`, it stops with `collection in the rule '^staging/one/'
-names a folder of other files: 'staging'`. The test ignores case,
-because a drive can ignore case, so a folder `Staging/` stops the
-collection `staging` too. A collection is a root of the library, so the
-stop keeps a folder of other files out of the library.
+A collection at the top of the drive moves into `movies/` with one plan.
+A rule that matches its film folders moves each file into
+`movies/<collection>/<order>.<movie>/`, and `plan` writes a new
+`INFO.yaml` in each film folder. The old `INFO.yaml` files need a rule of
+their own, such as `action = 'remove'`. Without one, `plan` stops with
+`unplanned files: x/010.0.film.one.2001/INFO.yaml`. The emptied old
+folders get `rmdir` rows.
 
 ### Two copies
 
 Two copies of one film share one film folder. The rule of each copy holds
 the same `movie`, `collection` and `order`, and a label of its own, such
 as `en` and `ja`. The copies then take the names `film.one.2001.en.mkv`
-and `film.one.2001.ja.mkv` in `x/010.0.film.one.2001/`. Each copy needs a
+and `film.one.2001.ja.mkv` in `movies/x/010.0.film.one.2001/`. Each copy needs a
 label, because `check` refuses a video stem that starts another video
 stem of its folder (see Commands):
-`stem film.one.2001 is a prefix of film.one.2001.ja in x/010.0.film.one.2001`.
+`stem film.one.2001 is a prefix of film.one.2001.ja in movies/x/010.0.film.one.2001`.
 A plain copy beside labelled copies is the one exception (see "A plain
 copy beside a labelled copy").
 `check` also refuses two copies whose labels make Kodi stack their videos
@@ -1288,15 +1292,15 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   `collection = 'x'` and
   `order = '050.0'`, `staging/late/film.five.2005.nfo` becomes
   `film.five.2005.nfo` beside the kept
-  `x/050.0.film.five.2005/film.five.2005.mkv`.
+  `movies/x/050.0.film.five.2005/film.five.2005.mkv`.
 - A rule with `action = 'remove'` or `action = 'delete'` can move out the
   video with the name of a Kodi `.nfo` file in its old folder. The `.nfo`
   file then follows the one video of the film folder of its rule, as a
   `movie.nfo` file does. The file needs a rule of its own, ahead of the
   rule that moves its video out. When a rule places the copy
-  `staging/copies/b.mkv` in `x/030.0.film.three.2003/`, these two rules
+  `staging/copies/b.mkv` in `movies/x/030.0.film.three.2003/`, these two rules
   move the copy `staging/copies/a.mkv` out and give `a.nfo` the new path
-  `x/030.0.film.three.2003/film.three.2003.nfo`:
+  `movies/x/030.0.film.three.2003/film.three.2003.nfo`:
 
   ```toml
   [[rule]]
@@ -1390,7 +1394,7 @@ film .nfo with the root 'episodedetails': <new path>
 
 In the example above, a `movie.nfo` file with the set `set two` and the
 sort title `other` gives two notes for
-`x/020.0.film.two.2002/film.two.2002.nfo`.
+`movies/x/020.0.film.two.2002/film.two.2002.nfo`.
 
 ## A plain copy beside a labelled copy
 
