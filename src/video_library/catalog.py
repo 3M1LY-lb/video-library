@@ -133,6 +133,8 @@ class Catalog:
             A rule holds the collection `extras`, or a collection that is
             the movie of a rule without a series or a collection, or the
             series of a rule.
+            The rules of one collection hold an order in one rule and none
+            in another.
             A rule holds an episode_digits that is not a whole number from
             2 to 4, or an episode_digits without a show.
             A collection table holds a name that no rule holds as its
@@ -172,6 +174,19 @@ class Catalog:
                     'collection is the series of the rule '
                     f'{series_folders[rule.collection]!r}: '
                     f'{rule.collection!r}; give the collection another name'
+                )
+        plain = {
+            rule.collection: rule.match.pattern
+            for rule in rules
+                if rule.collection and not rule.order
+        }  # fmt: skip
+        for rule in rules:
+            if rule.order and rule.collection in plain:
+                raise ValueError(
+                    'films with and without an order in the collection '
+                    f'{rule.collection!r}, such as in the rules '
+                    f'{rule.match.pattern!r} and {plain[rule.collection]!r}; '
+                    'give each film an order, or none'
                 )
         for name in self.collection_tables:
             if not any(rule.collection == name for rule in rules):

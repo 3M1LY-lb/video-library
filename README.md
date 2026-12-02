@@ -552,6 +552,10 @@ changes no mode and no owner.
   rule with `order` and without `collection` or `movie`, such as with
   `collection without movie in the rule '^staging/one/'` or
   `order without collection in the rule '^staging/one/'`.
+- `plan` stops when one collection holds rules with `order` and rules
+  without it, such as with `films with and without an order in the
+  collection 'x', such as in the rules '^staging/one/' and
+  '^staging/two/'; give each film an order, or none`.
 - `plan` stops at a collection name that another folder of `movies/`
   already has, and at the name `extras`, with one of these lines:
   - the `movie` of a rule without `series` or `collection`:
@@ -1220,15 +1224,39 @@ files:
   `movies/`. For two copies with the labels `a` and `b`, it gives
   `Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in movies/x/010.0.film.one.2001`.
 - `check` refuses a film folder whose order tag has another form than 3
-  digits, a dot and 1 digit, such as the kept folder `movies/x/10.film.one.2001/`,
-  with `order tag of a wrong form: movies/x/10.film.one.2001`. The order tag is
-  the part of the folder name before the movie name of one of its videos.
+  digits, a dot and 1 digit, such as the kept folder `movies/x/10.film.one.2001/`
+  beside `movies/x/020.0.film.two.2002/`, with `order tag of a wrong form:
+  movies/x/10.film.one.2001; give the film
+  an order tag of 3 digits, a dot and 1 digit, such as 090.0`. The order
+  tag is the part of the folder name before the movie name of one of its
+  videos. A folder name that is the movie name holds no order tag.
+- `check` refuses a film folder of a collection that holds no video, such
+  as a kept folder that holds only a subtitle, with `no video in the film
+  folder: movies/x/020.0.film.two.2002; move a video of the film that fits
+  the folder name into the folder, or remove the folder`.
+- `check` refuses a film folder of a collection whose name fits no video
+  stem. In a collection with an order tag of the right form, such as the
+  folder `movies/x/020.0.film.two.2002/` with the video `clip.mkv` beside
+  `movies/x/010.0.film.one.2001/`, the line is `no video fits the folder
+  name: movies/x/020.0.film.two.2002; give the video or the folder another
+  name, so that the folder name is an order tag and the name of the
+  video`. In a collection without an order tag of the right form, the
+  words before the movie name are no order tag. So the folder
+  `movies/x/the.film.one.2001/` with the video `film.one.2001.mkv` gets
+  `no video fits the folder name: movies/x/the.film.one.2001; give the
+  video of the film the folder name, or give the folder the name of the
+  video` in place of the line of a wrong order tag, and its collection
+  gets no `films with and without an order tag` line.
 - `check` refuses one order tag on two films of one collection, such as
   with `order tag 020.0 names 2 films in movies/x`. It counts the kept film
   folders of the collection too.
-- `check` refuses a film folder of a collection without an order tag,
-  such as `movies/x/film.one/`, with
-  `order tag of a wrong form: movies/x/film.one`.
+- `check` tests a film folder without an order tag, such as
+  `movies/x/film.one/`, as a film folder of `movies/`, with the folder
+  name as the movie name.
+- `check` refuses a collection that holds film folders with an order tag
+  and film folders without one, with `films with and without an order tag
+  in movies/x; give each film an order, or none`. It counts the kept film
+  folders of the collection too.
 - `check` knows a collection only by a new film folder in it: the folder
   of a new `INFO.yaml` two levels below `movies/`, because the plan table
   does not name the collections. So it tests the kept film folders of a

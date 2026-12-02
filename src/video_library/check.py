@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
-from video_library.catalog import ORDER, RULING_ID
+from video_library.catalog import ORDER, ORDER_FORM, RULING_ID
 from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
@@ -434,7 +434,9 @@ class PlanCheck:
         """The movie of each film folder of a collection, by folder: the
         folder name without its order tag."""
         return {
-            folder: folder.rpartition('/')[2].removeprefix(f'{tag}.')
+            folder: folder.rpartition('/')[2].removeprefix(
+                f'{tag}.' if tag else ''
+            )
             for folder, tag in self._order_tags.items()
         }
 
@@ -593,27 +595,60 @@ class PlanCheck:
 
     @property
     def _order_problems(self) -> list[str]:
-        """Order tags of a wrong form, and order tags that two films of one
-        collection take."""
-        problems = [
-            f'order tag of a wrong form: {folder}'
-            for folder, tag in self._order_tags.items()
-                if not ORDER.fullmatch(tag)
-        ]  # fmt: skip
+        """Film folders without a video, film folders whose name fits no
+        video stem, order tags of a wrong form, order tags that two films of
+        one collection take, and collections that hold film folders with
+        and without an order tag.
+        In a collection without an order tag of the right form, a folder
+        name with words before the movie of a stem fits no stem."""
         counts = Counter(
             (folder.rpartition('/')[0], tag)
             for folder, tag in self._order_tags.items()
-                if ORDER.fullmatch(tag)
+                if tag and ORDER.fullmatch(tag)
         )  # fmt: skip
+        numbered = {collection for collection, _ in counts}
+        problems: list[str] = []
+        for folder, tag in self._order_tags.items():
+            plain = folder.rpartition('/')[0] not in numbered
+            if tag is None and folder not in self._video_stems:
+                problems.append(
+                    f'no video in the film folder: {folder}; move a video of '
+                    'the film that fits the folder name into the folder, or '
+                    'remove the folder'
+                )
+            elif tag != '' and plain:
+                problems.append(
+                    f'no video fits the folder name: {folder}; give the '
+                    'video of the film the folder name, or give the folder '
+                    'the name of the video'
+                )
+            elif tag is None:
+                problems.append(
+                    f'no video fits the folder name: {folder}; give the '
+                    'video or the folder another name, so that the folder '
+                    'name is an order tag and the name of the video'
+                )
+            elif tag and not ORDER.fullmatch(tag):
+                problems.append(
+                    f'order tag of a wrong form: {folder}; give the film an '
+                    f'order tag of {ORDER_FORM}'
+                )
         problems.extend(
             f'order tag {tag} names {count} films in {collection}'
             for (collection, tag), count in counts.items()
                 if count > 1
         )  # fmt: skip
+        problems.extend(
+            (
+                f'films with and without an order tag in {collection}; '
+                'give each film an order, or none'
+            )
+            for collection in self._mixed_collections
+        )
         return problems
 
     @property
-    def _order_tags(self) -> dict[str, str]:
+    def _order_tags(self) -> dict[str, str | None]:
         """The order tag of each film folder of a collection, by folder."""
         return {
             folder: _order_tag(folder, self._video_stems.get(folder, []))
@@ -653,8 +688,18 @@ class PlanCheck:
     @property
     def _mixed_collections(self) -> list[str]:
         """The collection folders that hold a film folder with an order tag
-        and a film folder without one."""
-        raise NotImplementedError
+        of the right form and a film folder without an order tag."""
+        tagged = {
+            folder.rpartition('/')[0]
+            for folder, tag in self._order_tags.items()
+                if tag and ORDER.fullmatch(tag)
+        }  # fmt: skip
+        tagless = {
+            folder.rpartition('/')[0]
+            for folder, tag in self._order_tags.items()
+                if tag == ''
+        }  # fmt: skip
+        return sorted(tagged & tagless)
 
     @property
     def _prefix_problems(self) -> list[str]:
@@ -1081,18 +1126,23 @@ def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:
     return widths
 
 
-def _order_tag(folder: str, stems: list[str]) -> str:
+def _order_tag(folder: str, stems: list[str]) -> str | None:
     """Return the order tag of the film folder of a collection: the part of
-    the folder name before the movie of one of its video `stems`, or ''.
-    The movie is a whole stem, or a stem without the words of its label."""
+    the folder name before the movie of one of its video `stems`, '' when
+    the folder name is that movie, or None when no stem fits. The movie is
+    a whole stem, or a stem without the words of its label."""
     name = folder.rpartition('/')[2]
-    for stem in stems:
-        words = stem.split('.')
-        for count in range(len(words), 0, -1):
-            movie = '.'.join(words[:count])
-            if movie and name.endswith(f'.{movie}'):
-                return name.removesuffix(f'.{movie}')
-    return ''
+    movies = [
+        '.'.join(words[:count])
+        for words in [stem.split('.') for stem in stems]
+        for count in range(len(words), 0, -1)
+    ]  # fmt: skip
+    if name in movies:
+        return ''
+    for movie in movies:
+        if movie and name.endswith(f'.{movie}'):
+            return name.removesuffix(f'.{movie}')
+    return None
 
 
 def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
