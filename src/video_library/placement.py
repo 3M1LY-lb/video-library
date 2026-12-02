@@ -34,11 +34,12 @@ SHOW_ARTWORK = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
-# The role words that an old subtitle name gives: each role but
-# `singalong`.
+# The role words that an old subtitle name gives after a hyphen or a
+# space.
 _OLD_ROLES = frozenset(('forced', 'sdh'))
-# A role tag of an old subtitle name, after a dot or a hyphen.
-OLD_ROLE_TAG = rf'(?:[.-](?:{"|".join(_OLD_ROLES)}))'
+# A role tag of an old subtitle name: a role after a dot, or a role of
+# `_OLD_ROLES` after a hyphen.
+OLD_ROLE_TAG = rf'(?:{ROLE_TAG}|-(?:{"|".join(_OLD_ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
 SUBTITLE_LANGUAGE = re.compile(
@@ -67,7 +68,7 @@ TRAILING_TAGS = (
 # is not a role, then the same tags with a region or a role among them.
 # The third form is a number alone, and the fourth form is a role alone
 # after a hyphen. An underscore can also lead a language word, and a
-# hyphen can also lead a role.
+# hyphen can also lead `forced` or `sdh`.
 SUBTITLE_TAG_FORMS = (
     re.compile(
         rf'(?P<language>{LANGUAGE_TAG}){TRAILING_TAGS}',

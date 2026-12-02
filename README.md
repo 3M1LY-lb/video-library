@@ -871,8 +871,10 @@ changes no mode and no owner.
   An old name that holds only a language name, then a hyphen and the role
   word `forced` or `sdh`, gives that role, such as `forced` for
   `English-FORCED.srt`. A space before `SDH` also gives the role `sdh`,
-  such as in `English SDH.srt`. Only a rule or the tags of a follower
-  give the role `singalong`.
+  such as in `English SDH.srt`. A hyphen also gives only `forced` or
+  `sdh` in the tags after a video stem (see below). A dot before a role
+  word in those tags gives each role, such as `singalong` for
+  `<video stem>.en.singalong.srt`.
   A rule with `tagless = true` takes no language, no region and no role,
   even when the old name carries them, and it gives the name
   `<video stem>[.<n>].<ext>`.
@@ -885,7 +887,7 @@ changes no mode and no owner.
   among them. The third form is a number alone. The fourth form is a role
   alone after a hyphen, such as `<video stem>-SDH.srt`. A dot leads each
   tag. An underscore can also lead a language code or name, such as
-  `<video stem>_ENG.srt`, and a hyphen can also lead a role, such as
+  `<video stem>_ENG.srt`, and a hyphen can also lead `forced` or `sdh`, such as
   `<video stem>.English-SDH.srt`. A name with another text after a hyphen
   or an underscore, such as `<video stem>_XYZ.srt`, does not join the
   video. A number tag is 2 to 99.
