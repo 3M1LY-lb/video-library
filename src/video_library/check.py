@@ -12,6 +12,7 @@ from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     REMOVED,
     Row,
+    count_3d_parts,
     emptied_folders,
     in_removed,
     is_3d_label,
@@ -66,6 +67,7 @@ class PlanCheck:
             *self._case_problems,
             *self._delete_problems,
             *self._name_problems,
+            *self._two_3d_problems,
             *self._sample_problems,
             *self._kodi_problems,
             *self._series_key_problems,
@@ -281,7 +283,12 @@ class PlanCheck:
     @property
     def _two_3d_problems(self) -> list[str]:
         """New names of videos that hold two or more 3D parts."""
-        raise NotImplementedError
+        return [
+            f'two 3D parts in the name: {path}'
+            for path in self._library_paths
+                if path.endswith(VIDEO_EXTENSIONS)
+                and count_3d_parts(path.rpartition('/')[2]) > 1
+        ]  # fmt: skip
 
     @property
     def _sample_problems(self) -> list[str]:

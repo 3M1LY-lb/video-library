@@ -587,8 +587,15 @@ changes no mode and no owner.
   order `<layout>.3d`, such as `x.s01e01.hsbs.3d.pilot.mkv`, in a name
   that the library holds. For such a library episode, a rule with a label
   that has a 3D part needs the key `title`: without the key, `plan` reads
-  the title from the old name, and the new name holds two 3D parts, such
-  as `x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv`. An extra takes no label. On a
+  the title from the old name, and the new name would hold two 3D parts,
+  such as `x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv`. `plan` then stops with
+  `3D copy of an episode with a 3D part in its title: <old path>: set the
+  key title in the rule`, and `check` refuses such a name with
+  `two 3D parts in the name: <new path>`. A 3D part is the word `3d` with
+  a layout word directly after it, or, in the old order, directly before
+  it. A title word `3d` alone is not a 3D part: the title `the.3d.pilot`
+  and the label `3d.hsbs` give `x.s01e01.the.3d.pilot.3d.hsbs.mkv`, and
+  `check` passes that name. An extra takes no label. On a
   `keep` rule, `label` declares the label that the name of a kept episode
   file already holds, and `plan` stops with
   `kept copy without its label: <old path>` when the name does not hold

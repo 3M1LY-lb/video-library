@@ -1404,15 +1404,19 @@ class Library:
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(f'episode without a number: {path}')
         if kind in ('episode', 'extra'):
-            label, part_3d = _split_3d(
-                self._provisional_labels.get(path, rule.label)
-            )
-            new = self._shows[rule.show].path(placement, label, part_3d)
+            label = self._provisional_labels.get(path, rule.label)
+            lead, part_3d = _split_3d(label)
+            new = self._shows[rule.show].path(placement, lead, part_3d)
             if kind == 'extra':
                 return new
             if part_3d and not placement.title:
                 raise ValueError(
                     f'3D copy of an episode without a title: {path}'
+                )
+            if is_3d_label(f'.{label}') and count_3d_parts(placement.title):
+                raise ValueError(
+                    '3D copy of an episode with a 3D part in its title: '
+                    f'{path}: set the key title in the rule'
                 )
             _, read = episodes(new)
             if any(sub_episode for _, _, sub_episode in read):
@@ -1997,7 +2001,11 @@ def count_3d_parts(name: str) -> int:
         The number of words `3d` with a layout word of `LAYOUT_WORDS`
         directly after them, or, in the old order, directly before them.
     """
-    raise NotImplementedError
+    words = ['', *name.split('.'), '']
+    return sum(
+        word == '3d' and (before in LAYOUT_WORDS or after in LAYOUT_WORDS)
+        for before, word, after in zip(words, words[1:], words[2:])
+    )
 
 
 def _follows_code(stem: str, words: str) -> bool:
