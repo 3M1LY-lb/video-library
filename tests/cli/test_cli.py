@@ -349,6 +349,11 @@ def _cover_episode(season: int, episode: int) -> str:
     )
 
 
+_KEPT_SHOW_CATALOG = (
+    "[[rule]]\nmatch = '^shows/x/'\nshow = 'x'\nregular_seasons = 1\n"
+)
+
+
 def _cover_check(
     inputs: dict[str, Path],
     plan_arguments: tuple[str, ...],
@@ -2309,6 +2314,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
+            'note: no catalog: INFO.yaml entry of kept videos not tested\n'
             'episode numbers of 2 and 3 digits in shows/show.one: '
             'show.one.s01e01.first.mkv, show.one.s01e100.last.mkv\n'
             'check failed: 1 problem\n',
@@ -2358,6 +2364,50 @@ class PlanCommandTests(TestCase):
             'check failed: 1 problem\n',
         )
 
+    def test_check_kept_video_without_an_info_entry(t) -> None:
+        out = t.root / 'in-place'
+        _cover_check(
+            t.inputs,
+            t.plan_arguments,
+            out,
+            _KEPT_SHOW_CATALOG,
+            ('shows/x/x.s01e01.pilot.mkv',),
+        )
+        (out / 'preview/shows/x/INFO.yaml').write_text(
+            'files:\n  x.s01e02.mkv:\n'
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'video without an INFO.yaml entry: shows/x/x.s01e01.pilot.mkv\n'
+            'check failed: 1 problem\n',
+        )
+
+    def test_check_kept_video_without_a_catalog(t) -> None:
+        planned, ret = _cover_check(
+            t.inputs,
+            t.plan_arguments,
+            t.root / 'in-place',
+            _KEPT_SHOW_CATALOG,
+            ('shows/x/x.s01e01.pilot.mkv',),
+        )
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'note: no catalog: INFO.yaml entry of kept videos not tested\n'
+            'check passed: 2 rows\n',
+        )
+
     def test_check_videos_with_info_entries(t) -> None:
         show = _COVER_SHOW.format(seasons=1)
         episodes = tuple(_cover_episode(1, episode) for episode in (1, 2, 3))
@@ -2383,19 +2433,24 @@ class PlanCommandTests(TestCase):
         kept_info.parent.mkdir(parents=True)
         kept_info.write_text(_COVER_KEPT_INFO)
 
-        for label, catalog, files in (
-            ('a range key of episodes', show, episodes),
-            ('a season span', _COVER_SHOW.format(seasons=2), span),
+        kept_note = (
+            'note: no catalog: INFO.yaml entry of kept videos not tested\n'
+        )
+        for label, catalog, files, note in (
+            ('a range key of episodes', show, episodes, ''),
+            ('a season span', _COVER_SHOW.format(seasons=2), span, ''),
             ('a film folder', _COVER_FILM,
-             ('staging/Cover.Film.2001.1080p.WEB-DL-GRP.mkv',)),
-            ('an extras key', show + _COVER_EXTRAS, (*episodes, *extras)),
-            ('two placed copies', _COVER_COPIES, (*copies, *episodes[1:])),
+             ('staging/Cover.Film.2001.1080p.WEB-DL-GRP.mkv',), ''),
+            ('an extras key', show + _COVER_EXTRAS,
+             (*episodes, *extras), ''),
+            ('two placed copies', _COVER_COPIES,
+             (*copies, *episodes[1:]), ''),
             ('a carried entry', _COVER_CARRIED,
-             ('shows/a/INFO.yaml', 'shows/a/a.s01e01.ep1.mkv')),
+             ('shows/a/INFO.yaml', 'shows/a/a.s01e01.ep1.mkv'), ''),
             ('a renamed copy beside a kept range key', _COVER_KEPT_RANGE,
-             _COVER_KEPT_FILES),
+             _COVER_KEPT_FILES, kept_note),
             ('two kept copies beside a kept range key', _COVER_KEPT_COPIES,
-             _COVER_KEPT_COPY_FILES),
+             _COVER_KEPT_COPY_FILES, kept_note),
         ):  # fmt: skip
             with t.subTest(label):
                 planned, ret = _cover_check(
@@ -2408,7 +2463,10 @@ class PlanCommandTests(TestCase):
 
                 t.assertEqual(planned.returncode, 0, planned.stdout)
                 t.assertEqual(ret.returncode, 0, ret.stdout)
-                t.assertRegex(ret.stdout, r'\Acheck passed: \d+ rows\n\Z')
+                t.assertRegex(
+                    ret.stdout,
+                    rf'\A{re.escape(note)}check passed: \d+ rows\n\Z',
+                )
 
     def test_check_videos_without_their_own_info_key(t) -> None:
         old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
@@ -2441,6 +2499,7 @@ class PlanCommandTests(TestCase):
                     'shows/x/x.s01e02.hand.mkv',
                 ),
                 (
+                    'note: no catalog: INFO.yaml entry of kept videos not tested\n'
                     'video without its own INFO.yaml key: '
                     'shows/x/x.s01e02.hand.mkv\n'
                     'video without its own INFO.yaml key: '

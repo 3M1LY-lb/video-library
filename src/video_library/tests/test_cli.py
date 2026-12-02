@@ -78,7 +78,7 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 0)
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None
+                Path('l.tsv'), Path('p.tsv'), None, None
             )
 
         with t.subTest(
@@ -175,7 +175,7 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 1)
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None
+                Path('l.tsv'), Path('p.tsv'), None, None
             )
             t.assertEqual(
                 stdout.getvalue(),
@@ -352,9 +352,23 @@ class MainTests(TestCase):
                 '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None
+                Path('l.tsv'), Path('p.tsv'), None, None
             )
             drive_run.assert_not_called()
+
+        for command in ('preflight', 'delete'):
+            with t.subTest(f'{command} passes the catalog to the plan check'):
+                stdout.truncate(0)
+                stdout.seek(0)
+                check_plan.reset_mock()
+                check_plan.return_value = plan_check(['bad row: x'], [])
+
+                ret = main([command, *drive, '--catalog', 'c.toml'])
+
+                t.assertEqual(ret, 1)
+                check_plan.assert_called_once_with(
+                    Path('l.tsv'), Path('p.tsv'), None, Path('c.toml')
+                )
 
         with t.subTest('delete runs the plan check first'):
             stdout.truncate(0)
@@ -371,7 +385,7 @@ class MainTests(TestCase):
                 '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None
+                Path('l.tsv'), Path('p.tsv'), None, None
             )
             drive_run.assert_not_called()
 
@@ -390,7 +404,7 @@ class MainTests(TestCase):
                 '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None
+                Path('l.tsv'), Path('p.tsv'), None, None
             )
             drive_run.assert_not_called()
 
@@ -463,7 +477,7 @@ class MainTests(TestCase):
 
                 t.assertEqual(ret, 1)
                 check_plan.assert_called_once_with(
-                    Path('l.tsv'), Path('p.tsv'), Path('o')
+                    Path('l.tsv'), Path('p.tsv'), Path('o'), None
                 )
 
 

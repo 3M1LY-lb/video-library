@@ -30,6 +30,11 @@ DRIVE_COMMANDS = {
     ),
     'delete': 'delete the delete rows: a dry run unless --real',
 }
+CATALOG_HELP = (
+    'The catalog that the plan read. The cover test then also tests the '
+    'INFO.yaml entry of a video that a keep row leaves in its place when '
+    'its rule places it in a Kodi library.'
+)
 PREVIEW_HELP = (
     'The preview folder of another plan part. The cover test reads it only '
     'for a folder that gets a video by a move row and has no INFO.yaml in '
@@ -73,6 +78,7 @@ def _parser() -> ArgumentParser:
     check.add_argument('--listing', type=Path, required=True)
     check.add_argument('--plan', type=Path, required=True)
     check.add_argument('--preview', type=Path, help=PREVIEW_HELP)
+    check.add_argument('--catalog', type=Path, help=CATALOG_HELP)
     for name, text in DRIVE_COMMANDS.items():
         command = commands.add_parser(name, help=text)
         for option in DRIVE_INPUTS:
@@ -83,6 +89,7 @@ def _parser() -> ArgumentParser:
             command.add_argument('--real', action='store_true')
         if name in CHECKED:
             command.add_argument('--preview', type=Path, help=PREVIEW_HELP)
+            command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
     return parser
 
 

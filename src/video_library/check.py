@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
-from video_library.catalog import ORDER, ORDER_FORM, RULING_ID
+from video_library.catalog import ORDER, ORDER_FORM, RULING_ID, Catalog
 from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
@@ -43,7 +43,7 @@ _FILM_INFO_PATH = re.compile(r'movies/[^/]+/[^/]+/INFO\.yaml')
 class PlanCheck:
     """A plan table, checked against the listing that it plans, the
     preview folder beside it, and optionally a second preview folder for
-    the `INFO.yaml` cover test."""
+    the `INFO.yaml` cover test and the catalog that the plan read."""
 
     def __init__(
         self,
@@ -51,11 +51,13 @@ class PlanCheck:
         lines: list[str],
         preview: Path,
         second_preview: Path | None = None,
+        catalog: Catalog | None = None,
     ) -> None:
         self._listing = listing
         self._lines = lines
         self._preview = preview
         self._second_preview = second_preview
+        self._catalog = catalog
 
     @property
     def problems(self) -> list[str]:
@@ -389,6 +391,14 @@ class PlanCheck:
             for row in self._library_rows
                 if row.action == 'move' and not path_problem(row.new)
         )  # fmt: skip
+
+    @cached_property
+    def _paths_in_place(self) -> list[str]:
+        """The paths of the keep rows in a Kodi library whose first fitting
+        rule of the catalog holds no action, and that pass the path tests:
+        the files that their rules place at the paths that they have. Empty
+        without a catalog."""
+        raise NotImplementedError
 
     @cached_property
     def _collection_movies(self) -> dict[str, str]:
@@ -857,6 +867,12 @@ class PlanCheck:
             )
                 if folders
         ]  # fmt: skip
+
+    @property
+    def _catalog_notes(self) -> list[str]:
+        """The note of the kept videos whose entry the check does not test
+        without a catalog, or none."""
+        raise NotImplementedError
 
     @cached_property
     def _folders_without_info(self) -> list[str]:

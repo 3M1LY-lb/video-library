@@ -94,6 +94,7 @@ class WritePlanTests(TestCase):
 class CheckPlanTests(TestCase):
     """Unit tests for video_library.lib.check_plan."""
 
+    @patch(f'{SRC}.Catalog', autospec=True)
     @patch(f'{SRC}.resolve_preview', autospec=True)
     @patch(f'{SRC}.table_lines', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
@@ -104,6 +105,7 @@ class CheckPlanTests(TestCase):
         listing: Mock,
         table_lines: Mock,
         resolve_preview: Mock,
+        catalog: Mock,
     ) -> None:
         plan = MagicMock(spec=Path)
         plan.is_dir.return_value = False
@@ -123,6 +125,7 @@ class CheckPlanTests(TestCase):
                 sentinel.plan_lines,
                 sentinel.preview,
                 None,
+                None,
             )
             plan.parent.__truediv__.assert_called_once_with('preview')
 
@@ -140,6 +143,27 @@ class CheckPlanTests(TestCase):
                 sentinel.plan_lines,
                 sentinel.preview,
                 resolve_preview.return_value,
+                None,
+            )
+
+        with t.subTest('passes the catalog that the plan read'):
+            plan_check.reset_mock()
+            catalog_file = MagicMock(spec=Path)
+
+            ret = check_plan(sentinel.listing, plan, None, catalog_file)
+
+            t.assertIs(ret, plan_check.return_value)
+            catalog_file.read_text.assert_called_once_with(encoding='utf-8')
+            catalog.assert_called_once_with(
+                catalog_file.read_text.return_value
+            )
+            catalog.return_value.rule.assert_called_once_with('')
+            plan_check.assert_called_once_with(
+                listing.return_value,
+                sentinel.plan_lines,
+                sentinel.preview,
+                None,
+                catalog.return_value,
             )
 
         with t.subTest('stops at a refused preview folder before a read'):

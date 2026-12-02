@@ -79,7 +79,10 @@ def write_plan(
 
 
 def check_plan(
-    listing: Path, plan: Path, preview: Path | None = None
+    listing: Path,
+    plan: Path,
+    preview: Path | None = None,
+    catalog: Path | None = None,
 ) -> PlanCheck:
     """Return the check of the plan table against its listing.
 
@@ -93,6 +96,11 @@ def check_plan(
         The preview folder of another plan, which the `INFO.yaml` cover
         test reads after the own `preview` folder. None reads the own
         folder alone.
+    catalog
+        The catalog that the plan read. The `INFO.yaml` cover test then
+        also tests a video that a keep row leaves in its place when its
+        rule places it in a Kodi library. None leaves out each kept
+        video.
 
     Returns
     -------
@@ -104,10 +112,11 @@ def check_plan(
     IsADirectoryError
         `plan` is a folder.
     OSError
-        A table cannot be read.
+        A table or the catalog cannot be read.
     ValueError
-        The listing reader refuses the listing, a table is not UTF-8, or
-        `resolve_preview` refuses `preview`.
+        The listing reader refuses the listing, a table or the catalog is
+        not UTF-8, `Catalog` refuses the TOML text or a rule table of
+        the catalog, or `resolve_preview` refuses `preview`.
     """
     if plan.is_dir():
         raise IsADirectoryError(
@@ -115,6 +124,8 @@ def check_plan(
         )
     own_preview = plan.parent / 'preview'
     second = None if preview is None else resolve_preview(preview, own_preview)
+    if catalog is not None:
+        raise NotImplementedError
     drive = Listing(table_lines(listing))
     return PlanCheck(drive, table_lines(plan), own_preview, second)
 

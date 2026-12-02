@@ -1,4 +1,6 @@
 import os
+import re
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -666,6 +668,21 @@ action = 'keep'
 IN_PLACE_STREAMS = f'{STREAM_HEADER}\n' + ''.join(
     f'{path}\t1\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
     for path in ('shows/x/extras/x.clip.mkv', 'shows/x/x.s01e01.pilot.mkv')
+)
+KEEP_SHOWS_CATALOG = "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n"
+NEW_SHOW_RULE = "[[rule]]\nmatch = '^New/'\nshow = 'x'\nregular_seasons = 1\n"
+OLD_INFO_RULE = (
+    "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\naction = 'remove'\n"
+)
+KEPT_SHOW_FILES = ['shows/x/x.s01e02.mkv', 'shows/x/x.s01e02.en.srt']
+FILM_IN_PLACE = 'movies/film.2001/film.2001.mkv'
+FILM_IN_PLACE_CATALOG = (
+    "[[rule]]\nmatch = '^movies/film\\.2001/film\\.2001\\.mkv$'\n"
+    "movie = 'film.2001'\n"
+)
+FILM_IN_PLACE_STREAMS = (
+    f'{STREAM_HEADER}\n{FILM_IN_PLACE}'
+    '\t1\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
 )
 STAGED_LANGUAGE_CATALOG = """
 [[rule]]
@@ -5095,6 +5112,181 @@ class WritePlanTests(TestCase):
         )
         t.assertEqual(problems, [])
 
+    def test_entry_of_a_kept_video_with_the_catalog(t) -> None:
+        old_info = {'shows/x/INFO.yaml': 'files:\n  x.s01e02.mkv:\n'}
+        in_place = (
+            IN_PLACE_FILES,
+            old_info,
+            IN_PLACE_CATALOG,
+            IN_PLACE_STREAMS,
+        )
+        kept = ['shows/x/INFO.yaml', *KEPT_SHOW_FILES, NEW]
+        keep_rules = KEEP_SHOWS_CATALOG + '\n' + NEW_SHOW_RULE
+        carried = OLD_INFO_RULE + "kept_entries = ['x.s01e02.mkv']\n\n"
+        shows_kit, other_kit = (
+            (
+                [f'{root}/kit/talk.mkv'],
+                {},
+                f"[[rule]]\nmatch = '^{root}/kit/'\nother = '{root}/kit'\n",
+                (
+                    f'{STREAM_HEADER}\n{root}/kit/talk.mkv\t1\tMatroska\t60'
+                    '\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
+                ),
+            )
+            for root in ('shows', 'other')
+        )
+        film = (
+            [FILM_IN_PLACE],
+            {},
+            FILM_IN_PLACE_CATALOG,
+            FILM_IN_PLACE_STREAMS,
+        )
+        for number, (label, fixture, cuts, problems) in enumerate(
+            (
+                ('passes a video in its place', in_place, {}, []),
+                (
+                    'refuses an episode in its place without its entry',
+                    in_place,
+                    {'shows/x/INFO.yaml': 'x.s01e01.pilot.mkv'},
+                    [
+                        (
+                            'video without an INFO.yaml entry: '
+                            'shows/x/x.s01e01.pilot.mkv'
+                        )
+                    ],
+                ),
+                (
+                    'refuses an extras video in its place without its entry',
+                    in_place,
+                    {'shows/x/INFO.yaml': 'x.clip.mkv'},
+                    [
+                        'video without an INFO.yaml entry: shows/x/extras/x.clip.mkv'
+                    ],
+                ),
+                (
+                    'passes a video of a keep rule with its carried entry',
+                    (kept, old_info, carried + keep_rules, None),
+                    {},
+                    [],
+                ),
+                (
+                    'passes a video of a keep rule without an old entry',
+                    (
+                        kept,
+                        {'shows/x/INFO.yaml': 'files:\n  x.s01e03.mkv:\n'},
+                        OLD_INFO_RULE + '\n' + keep_rules,
+                        None,
+                    ),
+                    {},
+                    [],
+                ),
+                (
+                    'passes a video of a keep rule without an old INFO.yaml',
+                    ([*KEPT_SHOW_FILES, NEW], {}, keep_rules, None),
+                    {},
+                    [],
+                ),
+                (
+                    'passes a keep rule without a created INFO.yaml',
+                    (
+                        KEPT_SHOW_FILES,
+                        {},
+                        KEEP_SHOWS_CATALOG,
+                        f'{STREAM_HEADER}\n',
+                    ),
+                    {},
+                    [],
+                ),
+                (
+                    'refuses a video of a rule with other in a library',
+                    shows_kit,
+                    {'shows/kit/INFO.yaml': 'talk.mkv'},
+                    ['video without an INFO.yaml entry: shows/kit/talk.mkv'],
+                ),
+                (
+                    'passes a video of a rule with other outside a library',
+                    other_kit,
+                    {},
+                    [],
+                ),
+                ('passes a film in its place', film, {}, []),
+                (
+                    'refuses a film in its place without its entry',
+                    film,
+                    {'movies/film.2001/INFO.yaml': 'film.2001.mkv'},
+                    [
+                        (
+                            'video without an INFO.yaml entry: '
+                            'movies/film.2001/film.2001.mkv'
+                        )
+                    ],
+                ),
+            )
+        ):
+            with t.subTest(label):
+                folder = t.root.parent / f'kept-{number}'
+                inputs, out = _kept_plan(folder, *fixture)
+                for info, key in cuts.items():
+                    _cut_entry(out / 'preview' / info, key)
+
+                check = check_plan(
+                    inputs['listing'],
+                    out / 'plan.tsv',
+                    catalog=inputs['catalog'],
+                )
+
+                t.assertEqual(check.problems, problems)
+                t.assertEqual(check.notes, [])
+
+        for label, removed, note in (
+            (
+                'notes a video in its place without a planned INFO.yaml',
+                'shows/x/INFO.yaml',
+                'note: no planned INFO.yaml: shows/x',
+            ),
+            (
+                'notes a video in its place without a preview folder',
+                '',
+                'note: no preview folder: INFO.yaml cover not tested',
+            ),
+        ):
+            with t.subTest(label):
+                folder = t.root.parent / label.replace(' ', '-')
+                inputs, out = _kept_plan(folder, *in_place)
+                _remove(out / 'preview' / removed)
+
+                check = check_plan(
+                    inputs['listing'],
+                    out / 'plan.tsv',
+                    catalog=inputs['catalog'],
+                )
+
+                t.assertEqual(check.problems, [])
+                t.assertEqual(check.notes, [note])
+
+        for label, fixture in (
+            ('stops at a fault of the catalog', in_place),
+            (
+                'stops a plan without a keep row at a fault of the catalog',
+                ([NEW], {}, NEW_SHOW_RULE, None),
+            ),
+        ):
+            with t.subTest(label):
+                folder = t.root.parent / label.replace(' ', '-')
+                inputs, out = _kept_plan(folder, *fixture)
+                inputs['catalog'].write_text("[[rule]]\nshow = 'x'\n")
+
+                with t.assertRaises(ValueError) as caught:
+                    check_plan(
+                        inputs['listing'],
+                        out / 'plan.tsv',
+                        catalog=inputs['catalog'],
+                    )
+
+                t.assertEqual(
+                    str(caught.exception), 'rule table 1 without match'
+                )
+
     def test_film_in_a_collection(t) -> None:
         with t.subTest('places the files of a film in its collection'):
             folders = ['', 'staging', STAGED, f'{STAGED}/Subs']
@@ -6666,3 +6858,36 @@ def copies_plan(kept: list[str], new: list[str]) -> tuple[str, str]:
         'rmdir\tstaging\t\t\n',
     ]
     return listing_of([*kept, *staged]), ''.join(rows)
+
+
+def _kept_plan(
+    folder: Path,
+    files: list[str],
+    texts: dict[str, str],
+    catalog: str,
+    streams: str | None,
+) -> tuple[dict[str, Path], Path]:
+    """Write the plan of `files` under `catalog` into `folder`, and return
+    the inputs and the plan folder. None keeps the stream table of
+    `listed_inputs`."""
+    folder.mkdir()
+    inputs = listed_inputs(folder, texts, files, catalog)
+    if streams is not None:
+        inputs['streams'].write_text(streams)
+    out = folder / 'plan'
+    write_plan(**inputs, verified_on='2001-02-03', out=out)
+    return inputs, out
+
+
+def _cut_entry(info: Path, key: str) -> None:
+    """Remove the entry of `key` under `files` from the file `info`."""
+    entry = re.compile(rf'^  {re.escape(key)}:\n(?:    .*\n)*', re.MULTILINE)
+    info.write_text(entry.sub('', info.read_text()))
+
+
+def _remove(path: Path) -> None:
+    """Remove the file or the folder `path`."""
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink()

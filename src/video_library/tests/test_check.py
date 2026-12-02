@@ -1607,6 +1607,81 @@ class PlanCheckTests(TestCase):
 
                 t.assertEqual(ret, {})
 
+        with t.subTest('keeps each path of _paths_in_place after the moves'):
+            t.plan_check.__dict__.pop('_placed_videos', None)
+            t.plan_check._rows = [
+                Row('move', 'S/a.mkv', 'shows/a/a.s01e01.mkv', ''),
+            ]
+            t.plan_check._paths_in_place = [
+                'shows/b/b.s01e01.mkv',
+                'shows/a/a.s01e02.mkv',
+            ]
+
+            ret = t.plan_check._placed_videos
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/a': [
+                        'shows/a/a.s01e01.mkv',
+                        'shows/a/a.s01e02.mkv',
+                    ],
+                    'shows/b': ['shows/b/b.s01e01.mkv'],
+                },
+            )
+
+    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    def test__paths_in_place(t, kept_paths: PropertyMock) -> None:
+        rules = {
+            path: Mock(spec=['action', 'other'], action=action, other=other)
+            for path, action, other in (
+                ('shows/a/placed.mkv', '', ''),
+                ('shows/a/kept.mkv', 'keep', ''),
+                ('shows/a/../bad-path.mkv', '', ''),
+                ('shows/kit/talk.mkv', '', 'shows/kit'),
+                ('other/kit/talk.mkv', '', 'other/kit'),
+            )
+        }
+        t.plan_check._catalog = Mock(spec=['rule'])
+        t.plan_check._catalog.rule.side_effect = rules.get
+        for label, paths, expected in (
+            (
+                'keeps each path whose rule holds no action',
+                [
+                    'shows/a/placed.mkv',
+                    'shows/a/kept.mkv',
+                    'shows/a/without-rule.mkv',
+                    'shows/a/../bad-path.mkv',
+                ],
+                ['shows/a/placed.mkv'],
+            ),
+            (
+                'keeps a path in a Kodi library under a rule with other',
+                ['shows/kit/talk.mkv'],
+                ['shows/kit/talk.mkv'],
+            ),
+            (
+                'leaves out a path outside a Kodi library',
+                ['other/kit/talk.mkv'],
+                [],
+            ),
+        ):
+            with t.subTest(label):
+                t.plan_check.__dict__.pop('_paths_in_place', None)
+                kept_paths.return_value = paths
+
+                ret = t.plan_check._paths_in_place
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('holds none without a catalog'):
+            t.plan_check.__dict__.pop('_paths_in_place', None)
+            t.plan_check._catalog = None
+
+            ret = t.plan_check._paths_in_place
+
+            t.assertEqual(ret, [])
+
     @patch(f'{SRC}._info_item', autospec=True)
     @patch(f'{SRC}.covers', autospec=True)
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
@@ -1810,6 +1885,17 @@ class PlanCheckTests(TestCase):
                 'shows/b': ['shows/b/b.s01e01.mkv'],
             },
         )
+
+        with t.subTest('leaves out each path of _paths_in_place'):
+            t.plan_check.__dict__.pop('_kept_videos')
+            t.plan_check._paths_in_place = [
+                'shows/a/a.s01e01.mkv',
+                'shows/b/b.s01e01.mkv',
+            ]
+
+            ret = t.plan_check._kept_videos
+
+            t.assertEqual(ret, {'shows/a': ['shows/a/extras/a.mkv']})
 
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__collection_movies(t, order_tags: PropertyMock) -> None:
@@ -2303,6 +2389,50 @@ class PlanCheckTests(TestCase):
                     'note: INFO.yaml from --preview: movies/b, shows/c',
                 ],
             )
+
+        with t.subTest('notes the kept videos without a catalog last'):
+            placed_videos.return_value = {}
+            t.preview.is_dir.return_value = True
+            t.plan_check._second_preview = None
+            folders_without_info.return_value = ['shows/a']
+            second_info_folders.return_value = []
+            t.plan_check._catalog = None
+            t.plan_check._kept_videos = {'shows/b': ['shows/b/b.mkv']}
+
+            ret = t.plan_check.notes
+
+            t.assertEqual(
+                ret,
+                [
+                    'note: no planned INFO.yaml: shows/a',
+                    (
+                        'note: no catalog: INFO.yaml entry of kept videos not '
+                        'tested'
+                    ),
+                ],
+            )
+
+    def test__catalog_notes(t) -> None:
+        kept = {'shows/a': ['shows/a/a.mkv']}
+        for label, catalog, kept_videos, expected in (
+            (
+                'notes the kept videos without a catalog',
+                None,
+                kept,
+                [
+                    'note: no catalog: INFO.yaml entry of kept videos not tested'
+                ],
+            ),
+            ('no note with a catalog', sentinel.catalog, kept, []),
+            ('no note without a kept video', None, {}, []),
+        ):
+            with t.subTest(label):
+                t.plan_check._catalog = catalog
+                t.plan_check._kept_videos = kept_videos
+
+                ret = t.plan_check._catalog_notes
+
+                t.assertEqual(ret, expected)
 
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
