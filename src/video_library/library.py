@@ -1440,8 +1440,8 @@ class Library:
         label that the name does not hold (`_holds_label`).
 
         A kept episode file is a kept video with a number in a show folder,
-        outside its extras. A name whose title starts with the label word
-        also holds the label, because the rule declares it.
+        outside its extras. A name whose title starts or ends with the
+        label word also holds the label, because the rule declares it.
         """
         return frozenset(
             video
@@ -2006,15 +2006,18 @@ def _other_target(path: str, rule: Rule, extension: str) -> str:
 
 
 def _holds_label(path: str, label: str) -> bool:
-    """Return whether the file name of `path` holds `label` as the words
-    directly after its episode code, or holds the lead of `label` there
-    and its 3D part at the end. The function reads the code only in the
-    lower-case form that `Show.path` writes."""
+    """Return whether the file name of `path` holds `label` as its last
+    words or directly after its episode code. A label with a 3D part also
+    counts when its lead follows the code and its 3D part ends the name.
+    The function reads only a name with an episode code in the lower-case
+    form that `Show.path` writes."""
     stem = PurePosixPath(path).stem
     lead, part_3d = _split_3d(label)
     head = stem.removesuffix(f'.{part_3d}')
-    return _follows_code(stem, label) or (
-        part_3d != '' and head != stem and _follows_code(head, lead)
+    return (
+        (stem.endswith(f'.{label}') and _follows_code(stem, ''))
+        or _follows_code(stem, label)
+        or (part_3d != '' and head != stem and _follows_code(head, lead))
     )
 
 
