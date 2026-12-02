@@ -917,10 +917,11 @@ changes no mode and no owner.
   To pass both stops for a kept episode outside `extras`, give it a rule
   that places it under another name, such as with `label`, and leave the
   key out of `kept_entries`. `plan` then writes a new entry for that video
-  and drops the lines of the old entry. A rule with `extra = true` gives a
-  kept video under `extras` no other name, so this way out does not apply
-  to it. The stop applies also to a `remove` or `delete` rule without
-  `kept_entries`.
+  and drops the lines of the old entry. A rule that places the video at
+  the path that it has is a way out too, also under `extras`, such as a
+  rule with `extra = true`: `plan` then writes a `keep` row and a new
+  entry for that video. The stop applies also to a `remove` or `delete`
+  rule without `kept_entries`.
   For such a rule, `plan` reads the old file from its text copy when the folder
   holds a kept video and gets a new `INFO.yaml`, and a missing or
   unreadable copy stops `plan`. `plan` then cannot tell which entries the

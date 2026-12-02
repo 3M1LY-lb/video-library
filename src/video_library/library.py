@@ -310,7 +310,10 @@ class Library:
         """Return the action of the row of one listed file."""
         if path in self.actor_namesakes:
             return 'remove'
-        return ACTIONS.get(self._placements[path].kind, 'move')
+        placement = self._placements[path]
+        if placement.kind in VIDEO_KINDS and self._targets[path] == path:
+            return 'keep'
+        return ACTIONS.get(placement.kind, 'move')
 
     @cached_property
     def _actor_targets(self) -> dict[str, str]:
