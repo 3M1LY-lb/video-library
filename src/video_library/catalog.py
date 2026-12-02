@@ -14,7 +14,7 @@ from typing import Any, NamedTuple
 
 from video_library.names import MOVIE_FOLDER, NAME
 
-ROLES = frozenset(('forced', 'sdh', 'singalong'))
+ROLES = frozenset(('forced', 'sdh', 'singalong', 'commentary'))
 REGIONS = frozenset(
     ('spain', 'latam', 'portugal', 'brazil', 'simplified', 'traditional')
 )
