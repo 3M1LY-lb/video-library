@@ -477,6 +477,29 @@ class CatalogTests(TestCase):
                     'a whole number from 2 to 4',
                 )
 
+        for value, shown in (
+            (True, 'True'),
+            (1, '1'),
+            ('key', "'key'"),
+            (['key', 1], "['key', 1]"),
+        ):
+            with t.subTest(
+                'raises ValueError on bad kept_entries', value=value
+            ):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'kept_entries': value}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"bad kept_entries in the rule 'x': {shown}; "
+                    'a list of entry keys',
+                )
+
         for value in (2, 4):
             with t.subTest('reads episode_digits', value=value):
                 t.catalog._tables = {
