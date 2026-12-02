@@ -946,9 +946,20 @@ changes no mode and no owner.
   `film.2001.en.srt` becomes `film.2001.en.en.srt`, and
   `film.2001.English.srt`, which does not follow, takes
   `film.2001.en.en.2.srt`.
-- A group that holds two or more files, with its held names counted,
-  opens the case `subtitles-<folder>`, unless its language is `und`. One
-  new subtitle beside a held name of its group thus opens the case.
+- A group without a label that holds two or more files, with its held
+  names counted, opens the case `subtitles-<folder>`, unless its language
+  is `und`. One new subtitle beside a held name of its group thus opens
+  the case.
+- A group with a label, a region or a role, opens the case
+  `labels-<folder>` in place of `subtitles-<folder>`, because a label
+  takes the place of a number. The options of the case are to keep one
+  file and move the others to `_removed`, or to give each file its own
+  region or role in the catalog. Until the case has its ruling, `plan`
+  holds the rows back under numbered names, such as
+  `film.2001.en.2.sdh.srt`, and `check` passes them. A rule with
+  `action = 'remove'`, or a rule that gives a file its own `role` or
+  `region`, settles the case. An `outcome` alone leaves the numbered
+  names, and `check` refuses them.
 - The count has two limits. A kept name that differs from a new name only
   in case, such as `film.2001.EN.srt` beside a new `film.2001.en.srt`,
   makes `check` refuse the plan with `new paths differ only in case`. A

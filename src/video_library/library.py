@@ -71,15 +71,15 @@ AUTO_RULINGS = {
         id='subtitles',
         case=(
             'These videos have more than one subtitle file with the same '
-            'language, region and role. Files that the library folder '
-            'already holds with the same tags count too. Kodi lists each '
-            'file, so each needs its own name.'
+            'language and no label. Files that the library folder already '
+            'holds with the same tags count too. Kodi lists each file, so '
+            'each needs its own name.'
         ),
         options=(
             (
                 'a: keep all files. Each new file takes the next number of '
-                'its group, after the language and region tags. Number 1 is '
-                'the name without a number.'
+                'its group, after the language tag. Number 1 is the name '
+                'without a number.'
             ),
             'b: keep the first file only, and move the others to _removed.',
             (
@@ -88,6 +88,26 @@ AUTO_RULINGS = {
             ),
         ),
         recommendation='a, because it keeps every file and names none '
+        'of them by a guess.',
+    ),
+    'labels': Ruling(
+        id='labels',
+        case=(
+            'These videos have more than one subtitle file with the same '
+            'language and the same label, a region or a role. Files that '
+            'the library folder already holds with the same tags count '
+            'too. A label takes the place of a number, so each file needs '
+            'its own label. Until a rule settles the case, the plan holds '
+            'the files back under numbered names.'
+        ),
+        options=(
+            'a: keep one file, and move the others to _removed.',
+            (
+                'b: open each file and give it its own region or role in '
+                'the catalog.'
+            ),
+        ),
+        recommendation='b, because it keeps every file and names none '
         'of them by a guess.',
     ),
     'subtitle-language': Ruling(
@@ -666,10 +686,10 @@ class Library:
             for path, target in self._follower_targets.items()
         }
         for key, paths in self._subtitle_groups.items():
-            video, language, *_ = key
+            video, *_ = key
             target = self._video_targets[video]
             held = self._held_number(key)
-            ruling = self._subtitle_ruling(target, language, held + len(paths))
+            ruling = self._subtitle_ruling(target, key, held + len(paths))
             for number, path in enumerate(paths, held + 1):
                 subtitles[path] = (self._subtitle_path(key, number), ruling)
         return subtitles
@@ -840,14 +860,19 @@ class Library:
         ]  # fmt: skip
         return max(held, default=0)
 
-    def _subtitle_ruling(self, target: str, language: str, last: int) -> str:
+    def _subtitle_ruling(
+        self, target: str, key: _SubtitleKey, last: int
+    ) -> str:
         """Return the automatic case of a subtitle group whose last file takes
-        the number `last`, or ''."""
+        the number `last`, or ''. A group with a label opens the case
+        `labels` in place of `subtitles`."""
+        _, language, region, role, _ = key
         if language == 'und':
             return 'subtitle-language'
         if last > 1:
             folder = self._library_folder(target) or target.rpartition('/')[0]
-            return f'subtitles-{folder.rsplit("/", 1)[-1]}'
+            case = 'labels' if region or role else 'subtitles'
+            return f'{case}-{folder.rsplit("/", 1)[-1]}'
         return ''
 
     def _subtitle_path(self, key: _SubtitleKey, number: int) -> str:
@@ -1834,7 +1859,7 @@ class Library:
         if key in self._catalog.rulings:
             return self._catalog.rulings[key]
         prefix = key.partition('-')[0]
-        base = prefix if prefix in ('subtitles', 'copies') else key
+        base = prefix if prefix in ('subtitles', 'labels', 'copies') else key
         return AUTO_RULINGS[base]._replace(id=key)
 
 
