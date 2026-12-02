@@ -130,9 +130,9 @@ AUTO_RULINGS = {
             ),
             (
                 'b: keep all files. Give the rule of each file a label, '
-                'and rule this case in the catalog. The 3D part of a label '
-                'ends the file name, and the other words of the label '
-                'stand after the episode code.'
+                'and rule this case in the catalog. The words of a label '
+                'stand after the title, and the 3D part of the label ends '
+                'the file name.'
             ),
         ),
         recommendation='a, because Kodi has no versions of an episode.',

@@ -615,13 +615,18 @@ changes no mode and no owner.
   stops it with `collection table 'x' twice`. A name that no rule holds as
   its collection stops it with `collection table 'x' without a rule`.
 - An episode whose rule holds a label takes the name
-  `<show>.<code>.<label>.<title>.<ext>`, such as `x.s01e01.ja.pilot.mkv`:
-  the label follows the episode code. A 3D label has the form
-  `3d.<layout>`, such as `3d.hsbs`, and ends the name of a film and of
-  an episode, such as `film.2001.3d.hsbs.mkv` and
-  `x.s01e01.pilot.3d.hsbs.mkv`. In an episode name, the lead of a label
-  before its 3D part follows the episode code: the label `ja.3d.hsbs`
-  gives `x.s01e01.ja.pilot.3d.hsbs.mkv`. The layout word is one of
+  `<show>.<code>.<title>.<label>.<ext>`, such as `x.s01e01.pilot.ja.mkv`:
+  the label follows the title. An episode without a title takes the
+  label directly after the episode code, such as `x.s01e01.ja.mkv`. The
+  parts of an episode name stand in this order: the show, the episode
+  code, the title, the edition or version, the language, and the 3D
+  part, such as `x.s01e01.pilot.extended.ja.3d.hsbs.mkv`. The parts of a
+  film name stand in the same order: the title, the year, the words of
+  the label, and the 3D part, such as `film.2001.extended.ja.3d.hsbs.mkv`.
+  `plan` writes the words of a label in the order of the rule. A 3D label
+  has the form `3d.<layout>`, such as `3d.hsbs`, and ends the name of a
+  film and of an episode, such as `film.2001.3d.hsbs.mkv` and
+  `x.s01e01.pilot.3d.hsbs.mkv`. The layout word is one of
   `hsbs`, `htab`, `sbs`, and `tab`, and the other words of a label stand
   before `3d`. For a film and for an episode, `plan` stops with
   `3D label without a layout word in the rule '<match>': write 3d.hsbs,
@@ -654,7 +659,8 @@ changes no mode and no owner.
   stops with
   `episode name that Kodi reads as a sub-episode in the rule '<match>':
   <new name>` when a new episode name takes that form, such as with the
-  label `9`, or with the title `3rd.time` and no label. To avoid the
+  label `9` on an episode without a title, or with the title `3rd.time`
+  and no label. To avoid the
   stop, set the rule key `label` or `title` to a text that Kodi does not
   read this way, such as the label `1080p`. A 3D label `3d.<layout>`
   ends an episode name, so it does not cause this stop. A film name
@@ -1511,7 +1517,7 @@ beside that stem with a label that passes the test, such as
 `film.2001.ja.3d.hsbs`.
 
 For an episode, `plan` passes `x.s01e01.pilot.mkv` beside
-`x.s01e01.extended.pilot.mkv` under a ruling that keeps both copies
+`x.s01e01.pilot.extended.mkv` under a ruling that keeps both copies
 (see "Two copies of an episode"). In `shows/`, `check` passes a stem
 beside a longer stem when the rest of the longer stem is a dot and a
 label that passes the test, as for a film. So `plan` and `check` pass
@@ -1544,10 +1550,11 @@ episode with two kept copies stops. For an episode, the plain copy is
 the kept copy whose rule does not declare a label. Each other copy
 passes only when its name is the name of the plain copy with a dot and
 its label at the end, such as `x.s01e01.pilot.mkv` beside
-`x.s01e01.pilot.3d.hsbs.mkv`. A label word before the title fails this
-test, such as `extended` in `x.s01e01.extended.pilot.mkv` or `ja` in
-`x.s01e01.ja.pilot.3d.hsbs.mkv`, so a late file beside such a pair
-stops. `plan` also stops when the folder holds no single plain copy,
+`x.s01e01.pilot.3d.hsbs.mkv` or beside `x.s01e01.pilot.extended.mkv`.
+A label word before the title, the form of a name from an older plan,
+fails this test, such as `extended` in `x.s01e01.extended.pilot.mkv` or
+`ja` in `x.s01e01.ja.pilot.3d.hsbs.mkv`, so a late file beside such a
+pair stops. `plan` also stops when the folder holds no single plain copy,
 such as two labelled copies or two plain copies, and when the label of
 another copy fails the test. The stop names the late file:
 `subtitle without a video: <old path>`,
@@ -1589,7 +1596,7 @@ it is. A file of two episodes thus belongs to one case only.
 While the catalog holds no `outcome` for the case, the case is open. The
 plan then gives each placed copy whose rule does not hold a label a
 provisional label, `copy1`, `copy2` and so on in the order of the old
-paths, such as `x.s01e01.copy1.pilot.mkv`, so that two copies never take
+paths, such as `x.s01e01.pilot.copy1.mkv`, so that two copies never take
 one name. A placed copy whose rule holds a label keeps that label. The
 rows of each placed copy and of its subtitles carry the id of the case.
 `check` passes such a plan, because a row of an open case alone does not
@@ -1626,7 +1633,7 @@ a copy that breaks this rule:
 - `copy with the label of a kept copy: <old path>`: a placed copy takes
   the label that a kept copy of one of its episodes holds.
 
-A keep rule, such as `match = '^shows/x/x\.s01e01\.en\.'` with
+A keep rule, such as `match = '^shows/x/x\.s01e01\.pilot\.en\.'` with
 `action = 'keep'` and `label = 'en'`, can declare the label of a library copy
 that already holds one, so that the copy stays as it is (see the last recipe).
 The tool reads the label as the last words before the extension, such as
@@ -1723,18 +1730,18 @@ This catalog gives these new names in `shows/x/`:
 
 ```text
 old path                        new name
-shows/x/x.s01e01.pilot.mkv      x.s01e01.en.pilot.mkv
-shows/x/x.s01e01.pilot.en.srt   x.s01e01.en.pilot.en.srt
-<staged>/<release>.mkv          x.s01e01.ja.pilot.mkv
-<staged>/Subs/2_English.srt     x.s01e01.ja.pilot.en.srt
+shows/x/x.s01e01.pilot.mkv      x.s01e01.pilot.en.mkv
+shows/x/x.s01e01.pilot.en.srt   x.s01e01.pilot.en.en.srt
+<staged>/<release>.mkv          x.s01e01.pilot.ja.mkv
+<staged>/Subs/2_English.srt     x.s01e01.pilot.ja.en.srt
 ```
 
 The new `INFO.yaml` holds the old entry of `x.s01e01.pilot.mkv` under
-`x.s01e01.en.pilot.mkv`, with its CRC32 value, and a new entry for
-`x.s01e01.ja.pilot.mkv`.
+`x.s01e01.pilot.en.mkv`, with its CRC32 value, and a new entry for
+`x.s01e01.pilot.ja.mkv`.
 
 The last recipe starts from a show folder that holds `INFO.yaml`,
-`x.s01e01.en.pilot.mkv`, `x.s01e01.ja.pilot.mkv` and `x.s01e02.second.mkv`.
+`x.s01e01.pilot.en.mkv`, `x.s01e01.pilot.ja.mkv` and `x.s01e02.second.mkv`.
 To add one more copy beside the two kept copies, a keep rule for each kept copy
 declares its label, and the rule of the new copy gives it a third label:
 
@@ -1743,18 +1750,18 @@ declares its label, and the rule of the new copy gives it a third label:
 match = '^shows/x/INFO\.yaml$'
 action = 'remove'
 kept_entries = [
-  'x.s01e01.en.pilot.mkv',
-  'x.s01e01.ja.pilot.mkv',
+  'x.s01e01.pilot.en.mkv',
+  'x.s01e01.pilot.ja.mkv',
   'x.s01e02.second.mkv',
 ]
 
 [[rule]]
-match = '^shows/x/x\.s01e01\.en\.'
+match = '^shows/x/x\.s01e01\.pilot\.en\.'
 action = 'keep'
 label = 'en'
 
 [[rule]]
-match = '^shows/x/x\.s01e01\.ja\.'
+match = '^shows/x/x\.s01e01\.pilot\.ja\.'
 action = 'keep'
 label = 'ja'
 
@@ -1773,7 +1780,7 @@ id = 'copies-x.s01e01'
 outcome = 'b: keep all copies'
 ```
 
-The new copy becomes `x.s01e01.fr.pilot.mkv`, and the kept copies stay
+The new copy becomes `x.s01e01.pilot.fr.mkv`, and the kept copies stay
 as they are.
 
 ### INFO.yaml of the copies
@@ -1796,7 +1803,7 @@ the two entries of the episodes, the recipe that keeps both copies takes
 
 ```yaml
 files:
-  x.s01e01.ja.pilot.mkv:
+  x.s01e01.pilot.ja.mkv:
     source: WEB-DL
     group: GRP
   s01e01-s01e02:
@@ -1804,7 +1811,7 @@ files:
     group: OLD
 crc32:
   x.s01e02.second.mkv: 'EEFF0011'
-  x.s01e01.en.pilot.mkv: 'AABBCCDD'
+  x.s01e01.pilot.en.mkv: 'AABBCCDD'
 crc32_verified: 2000-01-01
 ```
 
@@ -1817,10 +1824,10 @@ is the file name of a new file still stops the plan, such as with
 The copies have these limits:
 
 - Two placed copies with one label and different titles, such as
-  `x.s01e01.ja.pilot.mkv` and `x.s01e01.ja.the.pilot.mkv`, pass `check`.
+  `x.s01e01.pilot.ja.mkv` and `x.s01e01.the.pilot.ja.mkv`, pass `check`.
 - A rule with `show` and a label doubles a label that the name of a
-  library copy already holds: `x.s01e01.en.pilot.mkv` becomes
-  `x.s01e01.en.en.pilot.mkv`, and `check` passes the plan. A keep rule
+  library copy already holds: `x.s01e01.pilot.en.mkv` becomes
+  `x.s01e01.pilot.en.en.mkv`, and `check` passes the plan. A keep rule
   that declares the label leaves such a copy as it is.
 - In an open case, the new `INFO.yaml` lists the provisional names, and
   its `create` row does not carry a ruling.
