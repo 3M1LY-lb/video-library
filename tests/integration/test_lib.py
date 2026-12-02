@@ -994,6 +994,38 @@ match = '^staging/'
 movie = 'film.2001'
 collection = 'saga'
 """
+SAGA_MOVIE_CATALOG = (
+    COLLECTION_CATALOG
+    + """
+[[rule]]
+match = '^other/'
+movie = 'saga'
+"""
+)
+SAGA_SERIES_CATALOG = (
+    COLLECTION_CATALOG
+    + """
+[[rule]]
+match = '^other/'
+movie = 'film.one'
+series = 'saga'
+"""
+)
+KEPT_MOVIES_COLLECTION_CATALOG = (
+    """
+[[rule]]
+match = '^movies/'
+action = 'keep'
+"""
+    + COLLECTION_CATALOG
+)
+EXTRAS_COLLECTION_CATALOG = """
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+collection = 'extras'
+order = '020.0'
+"""
 KEPT_FILM = 'movies/x/010.0.film.one/film.one.mkv'
 KODI_MOVIE_NFO = '<movie><title>Film</title></movie>\n'
 KEPT_FILM_INFO = 'movies/x/010.0.film.one/INFO.yaml'
@@ -5086,6 +5118,77 @@ class WritePlanTests(TestCase):
                 str(caught.exception),
                 "collection without order in the rule '^staging/'",
             )
+
+        for title, files, catalog, message in (
+            (
+                'stops on a collection that is the movie of a rule',
+                [STAGED_VIDEO],
+                SAGA_MOVIE_CATALOG,
+                (
+                    "collection is the movie of the rule '^other/': 'saga'; "
+                    'give the collection another name'
+                ),
+            ),
+            (
+                'stops on a collection that is the series of a rule',
+                [STAGED_VIDEO],
+                SAGA_SERIES_CATALOG,
+                (
+                    "collection is the series of the rule '^other/': "
+                    "'saga'; give the collection another name"
+                ),
+            ),
+            (
+                'stops on a collection that names a folder with a video',
+                [STAGED_VIDEO, 'movies/saga/saga.mkv'],
+                KEPT_MOVIES_COLLECTION_CATALOG,
+                (
+                    "collection in the rule '^staging/' names a folder of "
+                    "movies/ with a video: 'saga'; give the collection "
+                    'another name'
+                ),
+            ),
+            (
+                'stops on the collection extras',
+                [STAGED_VIDEO],
+                EXTRAS_COLLECTION_CATALOG,
+                (
+                    "bad collection in the rule '^staging/': 'extras'; give "
+                    'the collection another name'
+                ),
+            ),
+        ):
+            with t.subTest(title):
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(catalog)
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(str(caught.exception), message)
+
+        with t.subTest('places a collection beside a film folder'):
+            files = [*COLLECTION_FILM, 'movies/film.2001/film.2001.mkv']
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(KEPT_MOVIES_COLLECTION_CATALOG)
+            release_notes = t.inputs['texts'] / f'{STAGED}/movie.nfo'
+            release_notes.parent.mkdir(parents=True, exist_ok=True)
+            release_notes.write_text(RELEASE_NFO_TEXT)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
+
+            t.assertIn(
+                (
+                    f'move\t{STAGED_VIDEO}\t'
+                    'movies/saga/020.0.film.2001/film.2001.mkv\t'
+                ),
+                rows,
+            )
+            t.assertEqual(problems, [])
 
         with t.subTest('moves a collection from the top into movies/'):
             t.inputs['listing'].write_text(listing_of(list(TOP_COLLECTION)))

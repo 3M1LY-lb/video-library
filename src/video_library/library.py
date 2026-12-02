@@ -441,6 +441,18 @@ class Library:
         )  # fmt: skip
 
     @cached_property
+    def _collection_problems(self) -> list[str]:
+        """The collections of the catalog that name a folder of `movies/`
+        with a listed video directly inside it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _listed_movie_folders(self) -> set[str]:
+        """The name of each folder of `movies/` with a listed video
+        directly inside it, case-folded for a drive that ignores case."""
+        raise NotImplementedError
+
+    @cached_property
     def _rules(self) -> dict[str, Rule | None]:
         """The catalog rule of each listed file."""
         return {path: self._catalog.rule(path) for path in self._placements}

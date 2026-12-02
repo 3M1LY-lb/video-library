@@ -479,6 +479,7 @@ class LibraryTests(TestCase):
                 placement('movie'), placement('remove'), placement('remove'),
             ]  # fmt: skip
             placement_class.side_effect = made
+            t.library._collection_problems = []
             t.library._movie_nfos = {}
             t.library._listed_videos = sentinel.videos
 
@@ -501,6 +502,7 @@ class LibraryTests(TestCase):
             placement_class.reset_mock()
             t.catalog.rule.reset_mock()
             t.library.__dict__.pop('_placements', None)
+            t.library._collection_problems = []
             t.library._movie_nfos = {}
             t.library._listed_videos = sentinel.videos
             t.listing.files = [
@@ -542,6 +544,7 @@ class LibraryTests(TestCase):
             t.catalog.rule.side_effect = [sentinel.rule_f, sentinel.rule_r]
             made = [placement('nfo'), placement('remove')]
             placement_class.side_effect = made
+            t.library._collection_problems = []
             t.library._movie_nfos = {'f.nfo': sentinel.nfo_text}
             t.library._listed_videos = sentinel.videos
 
@@ -565,6 +568,22 @@ class LibraryTests(TestCase):
                     ),
                 ],
             )
+
+        with t.subTest('raises ValueError for a collection problem'):
+            placement_class.reset_mock()
+            t.catalog.rule.reset_mock()
+            t.library.__dict__.pop('_placements', None)
+            t.library._movie_nfos = {}
+            t.library._listed_videos = sentinel.videos
+            t.listing.files = [Mock(spec=['path'], path='a')]
+            t.catalog.rule.side_effect = [sentinel.rule_a]
+            placement_class.side_effect = [placement('movie')]
+            t.library._collection_problems = ['first', 'second']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._placements
+
+            t.assertEqual(str(caught.exception), 'first')
 
     @patch.object(Library, '_nfo_text', autospec=True)
     def test__movie_nfos(t, nfo_text: Mock) -> None:
@@ -855,6 +874,46 @@ class LibraryTests(TestCase):
         ret = t.library._listed_videos
 
         t.assertEqual(ret, frozenset({'x/a.b', 'x/C'}))
+
+    def test__collection_problems(t) -> None:
+        t.catalog.collections = {
+            name: rule(match=re.compile(pattern))
+            for name, pattern in (('x', '^x/'), ('saga', '^staging/'))
+        }
+        t.library._listed_movie_folders = {'saga', 'film.2001'}
+
+        ret = t.library._collection_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    "collection in the rule '^staging/' names a folder of "
+                    "movies/ with a video: 'saga'; give the collection "
+                    'another name'
+                )
+            ],
+        )
+
+    def test__listed_movie_folders(t) -> None:
+        for title, stem, expected in (
+            ('takes a folder with a video', 'movies/saga/film', {'saga'}),
+            ('folds the case of the name', 'movies/Saga/film', {'saga'}),
+            (
+                'leaves out a video below a sub-folder',
+                'movies/film.2001/sub/clip',
+                set(),
+            ),
+            ('leaves out a video directly in movies/', 'movies/top', set()),
+            ('leaves out a video outside movies/', 'staging/x/a', set()),
+        ):
+            with t.subTest(title):
+                t.library.__dict__.pop('_listed_movie_folders', None)
+                t.library._listed_videos = frozenset((stem,))
+
+                ret = t.library._listed_movie_folders
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.Show', autospec=True)
     def test__shows(t, show_class: Mock) -> None:

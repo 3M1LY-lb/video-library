@@ -387,6 +387,14 @@ class CatalogTests(TestCase):
                 'movies',
                 "bad collection in the rule 'x': 'movies'",
             ),
+            (
+                'collection',
+                'extras',
+                (
+                    "bad collection in the rule 'x': 'extras'; give the "
+                    'collection another name'
+                ),
+            ),
             ('order', '2', "bad order in the rule 'x': '2'" + form),
             ('order', '02', "bad order in the rule 'x': '02'" + form),
             ('order', '3.5', "bad order in the rule 'x': '3.5'" + form),
@@ -624,6 +632,64 @@ class CatalogTests(TestCase):
                 t.assertEqual(
                     [rule.series for rule in ret], ['saga'] * len(tables)
                 )
+
+        collection = {'match': 'y', 'movie': 'film', 'collection': 'saga'}
+        for title, table, message in (
+            (
+                'raises ValueError on a collection that is a movie',
+                {'match': 'x', 'movie': 'saga'},
+                (
+                    "collection is the movie of the rule 'x': 'saga'; give "
+                    'the collection another name'
+                ),
+            ),
+            (
+                'raises ValueError on a collection that is a series',
+                {'match': 'x', 'movie': 'film', 'series': 'saga'},
+                (
+                    "collection is the series of the rule 'x': 'saga'; give "
+                    'the collection another name'
+                ),
+            ),
+        ):
+            with t.subTest(title):
+                t.catalog._tables = {
+                    'rule': [table, collection | {'order': '010.0'}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
+        for title, tables in (
+            (
+                'reads a collection that is the movie of its own film',
+                [
+                    {
+                        'match': 'x',
+                        'movie': 'saga',
+                        'collection': 'saga',
+                        'order': '010.0',
+                    }
+                ],
+            ),
+            (
+                'reads a collection that is the movie of a film of a series',
+                [
+                    {'match': 'x', 'movie': 'saga', 'series': 'other'},
+                    collection | {'order': '010.0'},
+                ],
+            ),
+        ):
+            with t.subTest(title):
+                t.catalog._tables = {'rule': tables}
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(ret[-1].collection, 'saga')
 
         with t.subTest('raises ValueError on a collection without a rule'):
             t.catalog._tables = {
