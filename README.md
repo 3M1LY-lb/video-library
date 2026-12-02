@@ -57,6 +57,13 @@ with `rmdir row for an unlisted folder: Old Folder`.
 `check` refuses a subtitle name that is not, in order, the stem of a
 video in its new folder, the subtitle tags (see Inputs), and the
 extension.
+It refuses a settled subtitle name with a number beside a label, a
+region or a role, such as `film.2001.en.2.sdh.srt`, with
+`number beside a label: movies/film.2001/film.2001.en.2.sdh.srt; the
+label takes its place: film.2001.en.sdh.srt`. The fix is the name
+without the number. When another file holds that name, keep one of the
+files, or give each file its own label in the catalog. It passes such a
+name in a row that a case holds back, because that name is provisional.
 
 `check` refuses a video stem that starts another video stem of its
 folder, such as `film.2001` beside `film.2001.ja`, with

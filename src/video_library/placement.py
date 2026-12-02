@@ -42,6 +42,9 @@ _OLD_ROLES = frozenset(('forced', 'sdh'))
 OLD_ROLE_TAG = rf'(?:{ROLE_TAG}|-(?:{"|".join(_OLD_ROLES)}))'
 REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
+# A code tag of a subtitle name: a code of two or three letters after a
+# dot that is not a role.
+_CODE_TAG = rf'(?:(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}})'
 SUBTITLE_LANGUAGE = re.compile(
     r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE | re.ASCII
 )
@@ -88,9 +91,17 @@ SUBTITLE_TAG_FORMS = (
 # a role, then an optional region, number and role; or a number alone, or
 # no tag.
 TOOL_TAGS = re.compile(
-    rf'(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}}'
+    rf'{_CODE_TAG}'
     rf'{REGION_TAG}?{NUMBER_TAG}?{ROLE_TAG}?'
     rf'|{NUMBER_TAG}?'
+)
+# The tags of a subtitle name with a number beside a label, a region or a
+# role. A label takes the place of a number, so `check` refuses such a
+# settled name.
+LABEL_NUMBER_TAGS = re.compile(
+    rf'(?P<language>{_CODE_TAG})'
+    rf'(?={REGION_TAG}|{NUMBER_TAG}{ROLE_TAG})'
+    rf'(?P<region>{REGION_TAG}?){NUMBER_TAG}(?P<role>{ROLE_TAG}?)'
 )
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')

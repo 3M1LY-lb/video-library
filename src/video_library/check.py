@@ -22,7 +22,12 @@ from video_library.library import (
 )
 from video_library.listing import Listing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME, YEAR_WORD
-from video_library.placement import SUBTITLES, TOOL_TAGS, VIDEOS
+from video_library.placement import (
+    LABEL_NUMBER_TAGS,
+    SUBTITLES,
+    TOOL_TAGS,
+    VIDEOS,
+)
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
@@ -787,20 +792,42 @@ class PlanCheck:
     @property
     def _subtitle_problems(self) -> list[str]:
         """Subtitle names that are not a video stem of their folder, then
-        the tags, then the extension."""
+        the tags, then the extension. Also the settled subtitle names with
+        a number beside a label."""
         problems = []
-        for path in self._library_paths:
+        for row in self._library_rows:
+            path = row.new
             if not path.endswith(SUBTITLE_EXTENSIONS):
                 continue
             folder, _, name = path.rpartition('/')
-            base = name.rsplit('.', 1)[0]
+            base, _, extension = name.rpartition('.')
             tags = [
                 base.removeprefix(stem)
                 for stem in self._video_stems.get(folder, [])
                     if base.startswith(stem)
             ]  # fmt: skip
-            if not any(TOOL_TAGS.fullmatch(tag) for tag in tags):
+            numbered = [
+                found
+                for tag in tags
+                    if (found := LABEL_NUMBER_TAGS.fullmatch(tag))
+            ]  # fmt: skip
+            fits = any(
+                TOOL_TAGS.fullmatch(tag)
+                for tag in tags
+                    if not LABEL_NUMBER_TAGS.fullmatch(tag)
+            )  # fmt: skip
+            if fits:
+                continue
+            if not numbered:
                 problems.append(f'not a subtitle name: {path}')
+            elif not row.ruling:
+                tagged = numbered[0]
+                stem = base.removesuffix(tagged.string)
+                label = ''.join(tagged.group('language', 'region', 'role'))
+                problems.append(
+                    f'number beside a label: {path}; the label takes its '
+                    f'place: {stem}{label}.{extension}'
+                )
         return problems
 
     @property
