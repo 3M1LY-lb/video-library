@@ -521,12 +521,16 @@ changes no mode and no owner.
   Two images of one new path merge as in a series folder (see the key
   `series`).
 - The keys `collection` and `order` place a film in a collection: a folder
-  `movies/<collection>/` that holds films in an order. A rule that holds
-  one of the two keys also holds the other one and `movie`. Such a movie
-  takes the path `movies/<collection>/<order>.<movie>/<movie>.<ext>`,
-  such as `movies/x/010.0.film.one.2001/film.one.2001.mkv`, in place of
-  `movies/<movie>/<movie>.<ext>`. With a label, it takes
-  `movies/<collection>/<order>.<movie>/<movie>.<label>.<ext>`. Its
+  `movies/<collection>/` that holds films. A rule that holds `collection`
+  also holds `movie`, and a rule that holds `order` also holds
+  `collection` and `movie`. Such a movie takes the path
+  `movies/<collection>/<movie>/<movie>.<ext>`, such as
+  `movies/x/film.one.2001/film.one.2001.mkv`, in place of
+  `movies/<movie>/<movie>.<ext>`. With `order`, the order tag leads the
+  name of the film folder, as in
+  `movies/<collection>/<order>.<movie>/<movie>.<ext>`, such as
+  `movies/x/010.0.film.one.2001/film.one.2001.mkv`. With a label, the
+  video takes the name `<movie>.<label>.<ext>` in its film folder. Its
   subtitles, its artwork and its `README.md` take the names that they take
   in `movies/<movie>/`. See "A film in a collection".
 - A collection takes the form of a library name: words of lower-case ASCII
@@ -544,9 +548,10 @@ changes no mode and no owner.
   as a number. `plan` stops at another value, such as with
   `bad order in the rule '^staging/one/': 10.0; an order is 3 digits, a
   dot and 1 digit, such as 090.0`.
-- `plan` stops at a rule with only one of the two keys, or without `movie`,
-  such as with `collection without order in the rule '^staging/one/'` or
-  `collection without movie in the rule '^staging/one/'`.
+- `plan` stops at a rule with `collection` and without `movie`, and at a
+  rule with `order` and without `collection` or `movie`, such as with
+  `collection without movie in the rule '^staging/one/'` or
+  `order without collection in the rule '^staging/one/'`.
 - `plan` stops at a collection name that another folder of `movies/`
   already has, and at the name `extras`, with one of these lines:
   - the `movie` of a rule without `series` or `collection`:
@@ -1146,8 +1151,9 @@ The labels have these limits:
 ## A film in a collection
 
 A collection is a folder `movies/<collection>/`. It holds each film in a
-film folder `<order>.<movie>/`, and the order tag leads the folder name
-(see Inputs). A film folder is a library folder, so the rules of Inputs
+film folder `<movie>/`. A rule with `order` puts the order tag in front
+of the movie name, in a film folder `<order>.<movie>/` (see Inputs). A
+film folder is a library folder, so the rules of Inputs
 for a library folder apply to it, such as the keep rule and
 `kept_entries`.
 
@@ -1188,7 +1194,8 @@ staging/two/movie.nfo            movies/x/020.0.film.two.2002/film.two.2002.nfo
 The two `.nfo` files of the films are Kodi `.nfo` files, and `info.nfo`
 is a file of plain text (see "Kodi .nfo files"). Each film folder gets a
 new `INFO.yaml`. Its first lines name the collection and the order tag.
-The tag stays in quotes, so that YAML reads it as a text:
+The file of a film without `order` holds no line `order:`. The tag stays
+in quotes, so that YAML reads it as a text:
 
 ```yaml
 collection: x
@@ -1229,7 +1236,8 @@ files:
 
 A collection at the top of the drive moves into `movies/` with one plan.
 A rule that matches its film folders moves each file into
-`movies/<collection>/<order>.<movie>/`, and `plan` writes a new
+`movies/<collection>/<order>.<movie>/`, or, for a rule without `order`,
+into `movies/<collection>/<movie>/`, and `plan` writes a new
 `INFO.yaml` in each film folder. The old `INFO.yaml` files need a rule of
 their own, such as `action = 'remove'`. Without one, `plan` stops with
 `unplanned files: x/010.0.film.one.2001/INFO.yaml`. The emptied old
@@ -1238,7 +1246,8 @@ folders get `rmdir` rows.
 ### Two copies
 
 Two copies of one film share one film folder. The rule of each copy holds
-the same `movie`, `collection` and `order`, and a label of its own, such
+the same `movie` and `collection`, the same `order` when the films of
+the collection have an order, and a label of its own, such
 as `en` and `ja`. The copies then take the names `film.one.2001.en.mkv`
 and `film.one.2001.ja.mkv` in `movies/x/010.0.film.one.2001/`. Each copy needs a
 label, because `check` refuses a video stem that starts another video

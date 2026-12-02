@@ -36,7 +36,7 @@ RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
 ORDER = re.compile('[0-9]{3}[.][0-9]')
 # The keys that place a film in a collection, with the form of each value.
 FILM_KEYS = {'collection': NAME, 'order': ORDER}
-FILM_NEEDS = ('collection', 'order', 'movie')
+FILM_NEEDS = ('collection', 'movie')
 # The keys that a rule with `series` cannot hold.
 SERIES_EXCLUDES = ('collection', 'show', 'other')
 LIBRARY_ROOTS = frozenset(('shows', 'movies'))
@@ -128,8 +128,8 @@ class Catalog:
             A rule holds a collection that is not a library name or that
             is `shows` or `movies`, or an order that is not 3 digits, a
             dot and 1 digit.
-            A rule holds a collection or an order without the other key or
-            without a movie.
+            A rule holds a collection without a movie, or an order without
+            a collection or a movie.
             A rule holds the collection `extras`, or a collection that is
             the movie of a rule without a series or a collection, or the
             series of a rule.

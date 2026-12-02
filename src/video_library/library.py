@@ -1876,12 +1876,15 @@ def _rule_folder(rule: Rule) -> str:
 
 def _movie_folder(rule: Rule) -> str:
     """Return the folder of the movie of a rule: `movies/<movie>`,
-    `movies/<series>` for a film of a series, or
-    `movies/<collection>/<order>.<movie>` in a collection."""
+    `movies/<series>` for a film of a series,
+    `movies/<collection>/<order>.<movie>` for a film with an order in a
+    collection, or `movies/<collection>/<movie>` for a film without one."""
     if rule.series:
         return f'movies/{rule.series}'
-    if rule.collection:
+    if rule.order:
         return f'movies/{rule.collection}/{rule.order}.{rule.movie}'
+    if rule.collection:
+        return f'movies/{rule.collection}/{rule.movie}'
     return f'movies/{rule.movie}'
 
 

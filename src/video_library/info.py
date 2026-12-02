@@ -117,7 +117,8 @@ class InfoFile:
         lines = [f'show: {scalar(self._show)}'] if self._show else []
         if self._collection:
             lines.append(f'collection: {scalar(self._collection)}')
-            lines.append(f'order: {scalar(self._order)}')
+            if self._order:
+                lines.append(f'order: {scalar(self._order)}')
         if self._series:
             lines.append(f'series: {scalar(self._series)}')
         lines.append('files:')
