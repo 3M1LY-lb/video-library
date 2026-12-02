@@ -30,6 +30,12 @@ DRIVE_COMMANDS = {
     ),
     'delete': 'delete the delete rows: a dry run unless --real',
 }
+PREVIEW_HELP = (
+    'The preview folder of another plan part. The cover test reads it only '
+    'for a folder that gets a video by a move row and has no INFO.yaml in '
+    'the own preview folder. A plan with a create row does not need this '
+    'option.'
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,7 +72,7 @@ def _parser() -> ArgumentParser:
     check = commands.add_parser('check', help='check a plan table')
     check.add_argument('--listing', type=Path, required=True)
     check.add_argument('--plan', type=Path, required=True)
-    check.add_argument('--preview', type=Path)
+    check.add_argument('--preview', type=Path, help=PREVIEW_HELP)
     for name, text in DRIVE_COMMANDS.items():
         command = commands.add_parser(name, help=text)
         for option in DRIVE_INPUTS:
@@ -76,7 +82,7 @@ def _parser() -> ArgumentParser:
         if name in REAL:
             command.add_argument('--real', action='store_true')
         if name in CHECKED:
-            command.add_argument('--preview', type=Path)
+            command.add_argument('--preview', type=Path, help=PREVIEW_HELP)
     return parser
 
 
