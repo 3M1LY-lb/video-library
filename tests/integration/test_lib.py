@@ -2832,6 +2832,54 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('two files with one label open the labels case'):
+            t.inputs['listing'].write_text(
+                ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))
+                + f'f\t1\t{JOINED}/{JOINED}.mkv\n'
+                + ''.join(
+                    f'f\t1\t{JOINED}/{JOINED}.{tags}.srt\n'
+                    for tags in (
+                        'en',
+                        'en.2',
+                        'en.sdh',
+                        'en.2.sdh',
+                        'es.latam',
+                        'es.latam.2',
+                        'en.singalong',
+                        'en.2.singalong',
+                        'en.commentary',
+                        'en.2.commentary',
+                    )
+                )
+            )
+            t.inputs['catalog'].write_text(JOINED_CATALOG)
+            stem = 'movies/three.2003/three.2003'
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            cases = dict(
+                row.split('\t')[2:]
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            )  # fmt: skip
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(
+                cases,
+                {
+                    f'{stem}.en.srt': 'subtitles-three.2003',
+                    f'{stem}.en.2.srt': 'subtitles-three.2003',
+                    f'{stem}.en.sdh.srt': 'labels-three.2003',
+                    f'{stem}.en.2.sdh.srt': 'labels-three.2003',
+                    f'{stem}.es.latam.srt': 'labels-three.2003',
+                    f'{stem}.es.latam.2.srt': 'labels-three.2003',
+                    f'{stem}.en.singalong.srt': 'labels-three.2003',
+                    f'{stem}.en.2.singalong.srt': 'labels-three.2003',
+                    f'{stem}.en.commentary.srt': 'labels-three.2003',
+                    f'{stem}.en.2.commentary.srt': 'labels-three.2003',
+                },
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('a subtitle folder of a rule pairs by stem or episode'):
             t.inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in ('', 'Pack', PACK))

@@ -1723,11 +1723,11 @@ class LibraryTests(TestCase):
                 ),
                 'F/Subs/4_Spanish.srt': (
                     'movies/film.2001/film.2001.es.latam.forced.srt',
-                    'subtitles-film.2001',
+                    'labels-film.2001',
                 ),
                 'F/Subs/5_Spanish.srt': (
                     'movies/film.2001/film.2001.es.latam.2.forced.srt',
-                    'subtitles-film.2001',
+                    'labels-film.2001',
                 ),
                 'T/Subs/Show.S02E03.x265-G/2_English.srt': (
                     'shows/x/s02/x.s02e03.en.srt',
@@ -1801,6 +1801,41 @@ class LibraryTests(TestCase):
                     ),
                 },
             )
+
+        for held, new in (
+            ({'film.2001.en.sdh.srt'}, 'film.2001.en.2.sdh.srt'),
+            (
+                {'film.2001.en.sdh.srt', 'film.2001.en.2.sdh.srt'},
+                'film.2001.en.3.sdh.srt',
+            ),
+        ):
+            with t.subTest('a held label opens the labels case', new=new):
+                t.library.__dict__.pop('_subtitles', None)
+                t.library._subtitle_videos = {
+                    'F/English SDH.srt': 'F/Film.mkv'
+                }
+                t.library._subtitle_placements = {
+                    'F/English SDH.srt': subtitle('en', role='sdh')
+                }
+                t.library._rules = {'F/English SDH.srt': None}
+                t.library._video_targets = {
+                    'F/Film.mkv': 'movies/film.2001/film.2001.mkv'
+                }
+                t.library._held_paths = frozenset(
+                    f'movies/film.2001/{name}' for name in held
+                )
+
+                ret = t.library._subtitles
+
+                t.assertEqual(
+                    ret,
+                    {
+                        'F/English SDH.srt': (
+                            f'movies/film.2001/{new}',
+                            'labels-film.2001',
+                        ),
+                    },
+                )
 
         with t.subTest('gives each follower its new path and an empty case'):
             t.library.__dict__.pop('_subtitles', None)
@@ -4792,12 +4827,33 @@ class LibraryTests(TestCase):
             ret = t.library._ruling('case')
             t.assertIs(ret, sentinel.ruling)
 
+        with t.subTest('returns the labels case of a folder'):
+            ret = t.library._ruling('labels-film')
+            t.assertEqual(
+                (ret.id, ret.options),
+                (
+                    'labels-film',
+                    (
+                        'a: keep one file, and move the others to _removed.',
+                        (
+                            'b: open each file and give it its own region '
+                            'or role in the catalog.'
+                        ),
+                    ),
+                ),
+            )
+
         with t.subTest('returns the subtitles case of a folder'):
             ret = t.library._ruling('subtitles-film')
             t.assertEqual(
-                (ret.id, ret.recommendation),
+                (ret.id, ret.options[0], ret.recommendation),
                 (
                     'subtitles-film',
+                    (
+                        'a: keep all files. Each new file takes the next '
+                        'number of its group, after the language tag. '
+                        'Number 1 is the name without a number.'
+                    ),
                     (
                         'a, because it keeps every file and names none of '
                         'them by a guess.'
