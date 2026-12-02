@@ -108,6 +108,10 @@ class Catalog:
         Raises
         ------
         ValueError
+            The key rule holds a value other than an array of tables.
+            A rule table is not a table, or holds no match.
+            A rule holds a match or a pattern that is not a text or not a
+            regular expression.
             A rule holds an unknown key or names an unknown ruling.
             A rule names a ruling that `RULING_ID` does not match in full.
             A rule names an unknown action.
@@ -135,7 +139,10 @@ class Catalog:
             A collection table holds a sort_prefix, and a rule of its
             collection holds no order.
         """
-        rules = [self._rule(table) for table in self._tables.get('rule', [])]
+        rules = [
+            self._rule(number, table)
+            for number, table in enumerate(self._array_of_tables('rule'), 1)
+        ]
         film_folders = {
             rule.movie: rule.match.pattern
             for rule in rules
@@ -204,6 +211,8 @@ class Catalog:
         Raises
         ------
         ValueError
+            The key collection holds a value other than an array of
+            tables.
             A collection table does not hold a name of 1 or more
             characters.
             A collection table holds an unknown key.
@@ -212,7 +221,7 @@ class Catalog:
             Two collection tables hold the same name.
         """
         tables: dict[str, CollectionTable] = {}
-        for number, table in enumerate(self._tables.get('collection', []), 1):
+        for number, table in enumerate(self._array_of_tables('collection'), 1):
             name = table.get('name') if isinstance(table, dict) else None
             if not (isinstance(name, str) and name):
                 raise ValueError(f'collection table {number} without a name')
@@ -258,13 +267,22 @@ class Catalog:
             The value is not an array of tables, such as a number or a
             single table.
         """
-        raise NotImplementedError
+        value = self._tables.get(key, [])
+        if isinstance(value, list):
+            return value
+        if value in ('', {}):
+            return []
+        raise ValueError(f'bad {key}: {value!r}; use [[{key}]] tables')
 
-    def _rule(self, table: dict[str, Any]) -> Rule:
-        """Return the rule of one `[[rule]]` table."""
+    def _rule(self, number: int, table: object) -> Rule:
+        """Return the rule of one `[[rule]]` table, the table `number` of
+        the catalog, counted from 1."""
+        if not isinstance(table, dict):
+            raise ValueError(f'rule table {number} without match')  # noqa: TRY004
         match = table.get('match', '')
-        # The retired key stops before the test of an unknown key,
-        # so that its line names the fix.
+        # The retired key stops before the test of an unknown key, and
+        # both stop before the test of match, so that their lines name
+        # the fix.
         if 'series' in table:
             raise ValueError(
                 f'retired key series in the rule {match!r}: '
@@ -273,22 +291,30 @@ class Catalog:
         for key in table:
             if key not in Rule._fields:
                 raise ValueError(f'unknown rule key: {key!r}')
+        if 'match' not in table:
+            raise ValueError(f'rule table {number} without match')
+        if not isinstance(match, str):
+            raise ValueError(  # noqa: TRY004
+                f'bad match in the rule table {number}: {match!r}; '
+                'a regular expression'
+            )
         ruling = table.get('ruling', '')
         if ruling != '' and not _is_ruling_id(ruling):
             raise ValueError(f'bad ruling: {ruling!r}')
         if ruling and ruling not in self.rulings:
             raise ValueError(f'unknown ruling: {ruling!r}')
         action = table.get('action')
-        if action and action not in RULE_ACTIONS:
+        if action and not _is_choice(action, RULE_ACTIONS):
             raise ValueError(f'unknown action: {action!r}')
         for key, allowed in TAG_CHOICES.items():
             value = table.get(key)
-            if value and value not in allowed:
+            if value and not _is_choice(value, allowed):
                 raise ValueError(f'unknown {key}: {value!r}')
             if value and table.get('tagless'):
                 raise ValueError(f'{key} on a tagless rule: {value!r}')
         label = table.get('label', '')
-        if label and not LABEL.fullmatch(label):
+        fits = isinstance(label, str) and LABEL.fullmatch(label)
+        if label != '' and not fits:
             raise ValueError(f'bad label: {label!r}')
         if problem := _label_3d_problem(label, match):
             raise ValueError(problem)
@@ -344,7 +370,7 @@ class Catalog:
                 'a list of entry keys'
             )
         compiled = {
-            key: re.compile(table[key])
+            key: _expression(table[key], key, match)
             for key in EXPRESSION_KEYS
                 if key in table
         }  # fmt: skip
@@ -383,7 +409,7 @@ def _is_ruling_id(value: object) -> bool:
 
 def _is_choice(value: object, choices: Collection[str]) -> bool:
     """Return whether `value` is a text of `choices`."""
-    raise NotImplementedError
+    return isinstance(value, str) and value in choices
 
 
 def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
@@ -394,4 +420,13 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
     ValueError
         `value` is not a text or not a regular expression.
     """
-    raise NotImplementedError
+    if isinstance(value, str):
+        try:
+            return re.compile(value)
+        except re.error as error:
+            raise ValueError(
+                f'bad {key} in the rule {match!r}: {error}'
+            ) from error
+    raise ValueError(
+        f'bad {key} in the rule {match!r}: {value!r}; a regular expression'
+    )

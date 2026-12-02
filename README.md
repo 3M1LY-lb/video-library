@@ -404,6 +404,16 @@ changes no mode and no owner.
   digit first, and `plan` stops at another text, such as
   `bad ruling id: 'Case'` for an id and `bad ruling: 'Case'` for a rule.
   The keys of a rule are the fields of `video_library.catalog.Rule`.
+  `plan` stops at a `[[rule]]` table without `match`, such as with
+  `rule table 3 without match`, where the number counts the `[[rule]]`
+  tables from 1. It stops at a `match` or a `pattern` that is not a text
+  or not a regular expression, such as with `bad match in the rule
+  '(New': missing ), unterminated subpattern at position 0`, and at a key
+  `rule` or `collection` that holds another value than an array of
+  tables, such as with `bad rule: 5; use [[rule]] tables`. A list or a
+  table in place of the text of `action`, `role` or `region` stops it as
+  another word does, such as with `unknown action: ['keep']`, and a
+  `label` that is not a text stops it with `bad label: 5`.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
