@@ -1731,7 +1731,8 @@ class Library:
         show of the rule of a file, or ''.
 
         With `placed`, a video that the plan places in the film folder of a
-        rule with `movie` also counts.
+        rule with `movie` also counts. Under a rule without `label`, two or
+        more videos give the plain copy that `_plain_copy` finds.
         """
         rule = self._rules[path]
         candidates: list[str] = []
@@ -1755,7 +1756,11 @@ class Library:
                     if self._episode_code(video) == code
                     and not video.startswith(f'shows/{rule.show}/extras/')
             ]  # fmt: skip
-        return candidates[0] if len(candidates) == 1 else ''
+        if len(candidates) == 1:
+            return candidates[0]
+        if len(candidates) > 1 and rule and not rule.label:
+            return self._plain_copy(rule, candidates)
+        return ''
 
     def _plain_copy(self, rule: Rule, copies: list[str]) -> str:
         """Return the one copy of `copies` without a label, when the label of
@@ -1766,7 +1771,31 @@ class Library:
         Each other copy counts only when its new stem is the new stem of the
         plain copy with its label after it (`_labelled`).
         """
-        raise NotImplementedError
+        stems = [
+            PurePosixPath(self._video_targets[copy]).stem for copy in copies
+        ]
+        if rule.movie:
+            labels = [
+                stem.removeprefix(rule.movie).removeprefix('.')
+                for stem in stems
+            ]
+        else:
+            labels = [self._rules[copy].label for copy in copies]
+        plain_stems = [
+            stem
+            for stem, label in zip(stems, labels, strict=True)
+                if not label
+        ]  # fmt: skip
+        named = len(plain_stems) == 1 and all(
+            stem == _labelled(plain_stems[0], label)
+            for stem, label in zip(stems, labels, strict=True)
+        )
+        beside = all(
+            stands_beside_plain(f'.{label}')
+            for label in labels
+                if label
+        )  # fmt: skip
+        return copies[stems.index(plain_stems[0])] if named and beside else ''
 
     @cached_property
     def _videos_by_folder(self) -> dict[str, dict[str, str]]:

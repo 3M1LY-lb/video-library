@@ -731,7 +731,10 @@ changes no mode and no owner.
   when the rule sets `label`. The season and the episode come from the name
   of the subtitle file or from its rule, and not from the name of a
   folder. With none, or with more than one, `plan` stops with
-  `subtitle without a video: <old path>`. With the keep rule
+  `subtitle without a video: <old path>`. When the rule does not set
+  `label`, one exception holds: the subtitle joins the plain copy beside
+  labelled copies (see "A plain copy beside a labelled copy").
+  With the keep rule
   `match = '^movies/'` and a rule `match = '^staging/'` with
   `movie = 'film.2001'`, the subtitle
   `staging/Film.2001.1080p.WEB-DL.x264-GRP/Subs/6_Spanish.srt` becomes
@@ -1365,8 +1368,11 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   rule, placed or kept, such as `film.two.2002.nfo` in the example above.
 - A late Kodi `.nfo` file, in an old folder without a video, goes beside
   the one video that the plan places or keeps in the film folder of its
-  rule. A late subtitle of the film does the same (see Inputs). With the
-  keep rule `match = '^x/'` and a rule with `movie = 'film.five.2005'`,
+  rule. A late subtitle of the film does the same (see Inputs). Beside a
+  plain copy and labelled copies, a late file under a rule without
+  `label` goes beside the plain copy (see "A plain copy beside a labelled
+  copy"). With the keep rule `match = '^x/'` and a rule with
+  `movie = 'film.five.2005'`,
   `collection = 'x'` and
   `order = '050.0'`, `staging/late/film.five.2005.nfo` becomes
   `film.five.2005.nfo` beside the kept
@@ -1522,6 +1528,28 @@ the longest stem that the subtitle name starts with. Kodi pairs a
 subtitle of the labelled copy, such as `film.2001.extended.en.srt` or
 `film.2001.3d.hsbs.en.srt`, also with the plain copy, because its name
 starts with the plain stem.
+
+A late file is a subtitle, an artwork file or a Kodi `.nfo` file that
+arrives in a later plan part than its video. Under a rule without
+`label`, a late file takes the names of the plain copy: beside
+`film.2001.mkv` and `film.2001.extended.mkv`, a late English subtitle
+becomes `film.2001.en.srt`. Under a rule with `label`, a late file of a
+film takes the names of the copy with that label, and a late file of an
+episode with two kept copies stops. For an episode, the plain copy is
+the kept copy whose rule does not declare a label. Each other copy
+passes only when its name is the name of the plain copy with a dot and
+its label at the end, such as `x.s01e01.pilot.mkv` beside
+`x.s01e01.pilot.3d.hsbs.mkv`. A label word before the title fails this
+test, such as `extended` in `x.s01e01.extended.pilot.mkv` or `ja` in
+`x.s01e01.ja.pilot.3d.hsbs.mkv`, so a late file beside such a pair
+stops. `plan` also stops when the folder holds no single plain copy,
+such as two labelled copies or two plain copies, and when the label of
+another copy fails the test. The stop names the late file:
+`subtitle without a video: <old path>`,
+`.nfo file without a video: <old path>` or
+`thumb without a video: <old path>`. A Kodi `movie.nfo` file follows
+the one video of its film folder, so beside two copies it stops with
+`cannot choose a copy for the .nfo file`.
 
 Outside `shows/`, `check` passes the pair only when Kodi reads one film
 from both names: the same title and the same year. A film with a 3D copy
@@ -1791,8 +1819,10 @@ The copies have these limits:
 - A file of two episodes belongs to the case of the first episode that
   it shares, so `RULINGS.txt` can list the case of its second episode
   with `files: 1`, although two files hold that episode.
-- A late subtitle of an episode with two kept copies stops the plan (see
-  Inputs).
+- When the rule of the subtitle does not set `label`, a late subtitle of
+  an episode with two kept copies joins the plain copy (see "A plain copy
+  beside a labelled copy"). Without a plain copy, or under a rule with
+  `label`, it stops the plan (see Inputs).
 
 ## Plan files
 
