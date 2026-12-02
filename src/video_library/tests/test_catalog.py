@@ -1,6 +1,6 @@
 import re
 from unittest import TestCase
-from unittest.mock import sentinel
+from unittest.mock import PropertyMock, patch, sentinel
 
 from video_library.catalog import (
     Catalog,
@@ -733,6 +733,22 @@ class CatalogTests(TestCase):
             t.assertEqual(
                 str(caught.exception), "collection table 'y' without a rule"
             )
+
+    @patch.object(Catalog, 'rulings', new_callable=PropertyMock)
+    @patch.object(Catalog, 'collection_tables', new_callable=PropertyMock)
+    @patch.object(Catalog, '_rules', new_callable=PropertyMock)
+    def test_parse(
+        t,
+        rules: PropertyMock,
+        collection_tables: PropertyMock,
+        rulings: PropertyMock,
+    ) -> None:
+        ret = t.catalog.parse()
+
+        t.assertIsNone(ret)
+        rules.assert_called_once_with()
+        collection_tables.assert_called_once_with()
+        rulings.assert_called_once_with()
 
     def test_rulings(t) -> None:
         with t.subTest('reads each ruling by its id'):

@@ -180,6 +180,18 @@ class Catalog:
                 )
         return rules
 
+    def parse(self) -> None:
+        """Read the rule tables, the collection tables and the ruling tables.
+
+        Raises
+        ------
+        ValueError
+            A rule table, a collection table or a ruling table holds a
+            fault, such as a rule table without match or a ruling with a
+            bad id.
+        """
+        raise NotImplementedError
+
     @cached_property
     def rulings(self) -> dict[str, Ruling]:
         """The rulings by id.

@@ -5264,17 +5264,30 @@ class WritePlanTests(TestCase):
                 t.assertEqual(check.problems, [])
                 t.assertEqual(check.notes, [note])
 
-        for label, fixture in (
-            ('stops at a fault of the catalog', in_place),
+        for label, fixture, text, message in (
+            (
+                'stops at a fault of the catalog',
+                in_place,
+                "[[rule]]\nshow = 'x'\n",
+                'rule table 1 without match',
+            ),
             (
                 'stops a plan without a keep row at a fault of the catalog',
                 ([NEW], {}, NEW_SHOW_RULE, None),
+                "[[rule]]\nshow = 'x'\n",
+                'rule table 1 without match',
+            ),
+            (
+                'stops a plan without a keep row at a bad ruling table',
+                ([NEW], {}, NEW_SHOW_RULE, None),
+                "[[ruling]]\nid = 'Bad Id'\n",
+                "bad ruling id: 'Bad Id'",
             ),
         ):
             with t.subTest(label):
                 folder = t.root.parent / label.replace(' ', '-')
                 inputs, out = _kept_plan(folder, *fixture)
-                inputs['catalog'].write_text("[[rule]]\nshow = 'x'\n")
+                inputs['catalog'].write_text(text)
 
                 with t.assertRaises(ValueError) as caught:
                     check_plan(
@@ -5283,9 +5296,7 @@ class WritePlanTests(TestCase):
                         catalog=inputs['catalog'],
                     )
 
-                t.assertEqual(
-                    str(caught.exception), 'rule table 1 without match'
-                )
+                t.assertEqual(str(caught.exception), message)
 
     def test_film_in_a_collection(t) -> None:
         with t.subTest('places the files of a film in its collection'):

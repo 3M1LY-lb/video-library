@@ -157,7 +157,7 @@ class CheckPlanTests(TestCase):
             catalog.assert_called_once_with(
                 catalog_file.read_text.return_value
             )
-            catalog.return_value.rule.assert_called_once_with('')
+            catalog.return_value.parse.assert_called_once_with()
             plan_check.assert_called_once_with(
                 listing.return_value,
                 sentinel.plan_lines,
