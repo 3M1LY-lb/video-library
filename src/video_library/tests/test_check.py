@@ -2430,6 +2430,34 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, ['--preview path leaves its folder: a/INFO.yaml'])
 
+    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    def test__two_3d_problems(t, library_paths: PropertyMock) -> None:
+        library_paths.return_value = [
+            'shows/x/x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv',
+            'shows/x/x.s01e01.pilot.3d.hsbs.mkv',
+            'shows/3d.x/x.s01e01.pilot.3d.hsbs.mkv',
+            'shows/x/x.s01e01.hsbs.3d.pilot.3d.hsbs.en.srt',
+            'movies/film.2001/film.2001.hsbs.3d.mkv',
+            'shows/x/x.s01e01.hsbs.3d.hsbs.3d.pilot.mkv',
+            'shows/x/x.s01e01.the.3d.pilot.3d.hsbs.mkv',
+        ]
+
+        ret = t.plan_check._two_3d_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'two 3D parts in the name: '
+                    'shows/x/x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv'
+                ),
+                (
+                    'two 3D parts in the name: '
+                    'shows/x/x.s01e01.hsbs.3d.hsbs.3d.pilot.mkv'
+                ),
+            ],
+        )
+
 
 class LabelledBesidePlainTests(TestCase):
     """Unit tests for video_library.check._labelled_beside_plain."""

@@ -1983,6 +1983,23 @@ def _split_3d(label: str) -> tuple[str, str]:
     return words[1].removeprefix('.'), words[2]
 
 
+def count_3d_parts(name: str) -> int:
+    """Return the number of 3D parts in `name`.
+
+    Parameters
+    ----------
+    name
+        Words joined by dots, such as the name of a file or a title.
+
+    Returns
+    -------
+    int
+        The number of words `3d` with a layout word of `LAYOUT_WORDS`
+        directly after them, or, in the old order, directly before them.
+    """
+    raise NotImplementedError
+
+
 def _follows_code(stem: str, words: str) -> bool:
     """Return whether `words` directly follow an episode code of `stem`.
     Empty `words` follow each code."""

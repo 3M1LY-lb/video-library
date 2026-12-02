@@ -10,6 +10,7 @@ from video_library.library import (
     Library,
     Row,
     RulingEntry,
+    count_3d_parts,
     is_3d_label,
     stands_beside_plain,
 )
@@ -1259,6 +1260,103 @@ class LibraryTests(TestCase):
                 str(caught.exception),
                 '3D copy of an episode without a title: e.mkv',
             )
+
+        with t.subTest('raises ValueError for a 3D part in a title'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.return_value = ('', [(1, 1, 0)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.ja.3d.hsbs.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            titled = placement(
+                'episode', season=1, episode=1, title='hsbs.3d.pilot'
+            )
+            t.library._placements = {'e.mkv': titled}
+            t.library._rules = {'e.mkv': rule(show='x', label='3d.hsbs')}
+            t.library._reused_labels = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                '3D copy of an episode with a 3D part in its title: e.mkv: '
+                'set the key title in the rule',
+            )
+
+        with t.subTest('raises ValueError for the old order and a 3D title'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.return_value = ('', [(1, 1, 0)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.hsbs.3d.pilot.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            titled = placement(
+                'episode', season=1, episode=1, title='hsbs.3d.pilot'
+            )
+            t.library._placements = {'e.mkv': titled}
+            t.library._rules = {'e.mkv': rule(show='x', label='hsbs.3d')}
+            t.library._reused_labels = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                '3D copy of an episode with a 3D part in its title: e.mkv: '
+                'set the key title in the rule',
+            )
+
+        with t.subTest('places a 3D episode with 3d in its title'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.return_value = ('', [(1, 1, 0)])
+            new = 'shows/x/x.s01e01.the.3d.pilot.3d.hsbs.mkv'
+            show = Mock(spec=['path'])
+            show.path.return_value = new
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            titled = placement(
+                'episode', season=1, episode=1, title='the.3d.pilot'
+            )
+            t.library._placements = {'e.mkv': titled}
+            t.library._rules = {'e.mkv': rule(show='x', label='3d.hsbs')}
+            t.library._reused_labels = frozenset()
+
+            ret = t.library._targets
+
+            t.assertEqual(ret, {'e.mkv': new})
+            show.path.assert_called_once_with(titled, '', '3d.hsbs')
+
+        with t.subTest('places a 2D episode with 3d in its title'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            episodes.return_value = ('', [(1, 1, 0)])
+            show = Mock(spec=['path'])
+            show.path.return_value = 'shows/x/x.s01e01.ja.3d.pilot.mkv'
+            t.library._shows = {'x': show}
+            t.library._subtitles = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            titled = placement(
+                'episode', season=1, episode=1, title='3d.pilot'
+            )
+            t.library._placements = {'e.mkv': titled}
+            t.library._rules = {'e.mkv': rule(show='x', label='ja')}
+            t.library._reused_labels = frozenset()
+
+            ret = t.library._targets
+
+            t.assertEqual(ret, {'e.mkv': 'shows/x/x.s01e01.ja.3d.pilot.mkv'})
+            show.path.assert_called_once_with(titled, 'ja', '')
 
         with t.subTest('places an extra with a sub-episode name'):
             t.library.__dict__.pop('_targets', None)
@@ -4804,6 +4902,25 @@ class Split3dTests(TestCase):
         ):
             with t.subTest(repr(label)):
                 ret = library._split_3d(label)
+                t.assertEqual(ret, expected)
+
+
+class Count3dPartsTests(TestCase):
+    """Unit tests for video_library.library.count_3d_parts."""
+
+    def test_count_3d_parts(t) -> None:
+        for name, words, expected in (
+            ('no 3D part', 'x.s01e01.pilot.mkv', 0),
+            ('the new order', 'x.s01e01.pilot.3d.hsbs.mkv', 1),
+            ('the old order', 'x.s01e01.hsbs.3d.pilot.mkv', 1),
+            ('a title word 3d', 'x.s01e01.the.3d.pilot.3d.hsbs.mkv', 1),
+            ('a word outside the list', 'x.s01e01.3d.en.mkv', 0),
+            ('a layout word on each side', 'x.s01e01.sbs.3d.hsbs.mkv', 1),
+            ('both orders', 'x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv', 2),
+            ('the new order twice', 'x.s01e01.3d.sbs.pilot.3d.tab.mkv', 2),
+        ):
+            with t.subTest(name):
+                ret = count_3d_parts(words)
                 t.assertEqual(ret, expected)
 
 

@@ -279,6 +279,11 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _two_3d_problems(self) -> list[str]:
+        """New names of videos that hold two or more 3D parts."""
+        raise NotImplementedError
+
+    @property
     def _sample_problems(self) -> list[str]:
         """New paths outside `_removed` with a part `sample`, case ignored.
         A kept path does not count."""

@@ -1765,6 +1765,102 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_3d_episode_with_a_3d_part_in_its_title(t) -> None:
+        old = 'shows/x/x.s01e01.hsbs.3d.pilot.mkv'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'shows'),
+                    ('d', 'shows/x'),
+                    ('f', old),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        for label in ('3d.hsbs', 'hsbs.3d'):
+            with t.subTest(label):
+                t.inputs['catalog'].write_text(
+                    "[[rule]]\nmatch = '^shows/x/'\nshow = 'x'\n"
+                    f"regular_seasons = 1\nlabel = '{label}'\n"
+                )
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout,
+                    'plan stopped: 3D copy of an episode with a 3D part in '
+                    f'its title: {old}: set the key title in the rule\n',
+                )
+                t.assertFalse(t.out.exists())
+
+    def test_plan_3d_episode_with_a_title_word_3d(t) -> None:
+        old = 'shows/x/x.s01e01.pilot.mkv'
+        new = 'shows/x/x.s01e01.the.3d.pilot.3d.hsbs.mkv'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'shows'),
+                    ('d', 'shows/x'),
+                    ('f', old),
+                ]
+            )
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/x/'\nshow = 'x'\nregular_seasons = 1\n"
+            "label = '3d.hsbs'\ntitle = 'the.3d.pilot'\n"
+        )
+
+        planned = run(*t.plan_arguments)
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertIn(f'move\t{old}\t{new}\t\n', (t.out / 'plan.tsv').read_text())
+
+        # check reads the table that plan writes, so the test runs both.
+        checked = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(checked.returncode, 0, checked.stdout)
+
+    def test_check_two_3d_parts_in_a_name(t) -> None:
+        old = 'shows/x/x.s01e01.hsbs.3d.pilot.mkv'
+        new = 'shows/x/x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n'
+                for kind, path in [
+                    ('d', ''),
+                    ('d', 'shows'),
+                    ('d', 'shows/x'),
+                    ('f', old),
+                ]
+            )
+        )
+        t.out.mkdir()
+        (t.out / 'plan.tsv').write_text(f'move\t{old}\t{new}\t\n')
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
+            f'two 3D parts in the name: {new}\n'
+            'check failed: 1 problems\n',
+        )
+
     def test_plan_ruling_id(t) -> None:
         for ruling_id, expected in (
             ('"\\r"', "bad ruling: '\\r'"),
