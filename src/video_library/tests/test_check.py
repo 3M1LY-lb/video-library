@@ -454,20 +454,6 @@ class PlanCheckTests(TestCase):
                   'movies/film.one')],
             ),
             (
-                {4: Row('move', 'F/Film.mkv', 'movies/arc/film.one.mkv', ''),
-                 6: Row('move', 'F/Release Notes.nfo',
-                        'movies/arc/film.one.hsbs.3d.mkv', '')},
-                [('stem film.one is a prefix of film.one.hsbs.3d in '
-                  'movies/arc')],
-            ),
-            (
-                {4: Row('move', 'F/Film.mkv', 'movies/arc/a.2001.mkv', ''),
-                 6: Row('move', 'F/Release Notes.nfo',
-                        'movies/arc/a.2001.b.2003.hsbs.3d.mkv', '')},
-                [('stem a.2001 is a prefix of a.2001.b.2003.hsbs.3d in '
-                  'movies/arc')],
-            ),
-            (
                 {4: Row('move', 'F/Film.mkv',
                         'movies/film.title.2001/film.title.2001.cd1.mkv', ''),
                  6: Row('move', 'F/Release Notes.nfo',
@@ -1435,49 +1421,6 @@ class PlanCheckTests(TestCase):
             t.plan_check._series_keys = {}
             t.plan_check._video_stems = {
                 'movies/two.films': ['film.one.2001', 'film.two.2003'],
-            }
-
-            ret = t.plan_check._series_folders
-
-            t.assertEqual(ret, set())
-
-        with t.subTest('leaves out a film folder'):
-            t.plan_check.__dict__.pop('_series_folders', None)
-            t.plan_check._video_stems = {
-                'movies/film.one': ['film.one', 'film.one.extended'],
-            }
-
-            ret = t.plan_check._series_folders
-
-            t.assertEqual(ret, set())
-
-        with t.subTest('leaves out a folder that is no movie folder'):
-            t.plan_check.__dict__.pop('_series_folders', None)
-            t.plan_check._video_stems = {
-                'movies/film.three/extras': ['clip'],
-                'movies/x/010.0.film.four': ['film.five'],
-            }
-
-            ret = t.plan_check._series_folders
-
-            t.assertEqual(ret, set())
-
-        with t.subTest('leaves out a film folder with a video under extras/'):
-            t.plan_check.__dict__.pop('_series_folders', None)
-            t.plan_check._video_stems = {
-                'movies/film.one': ['film.one'],
-                'movies/film.one/extras': ['making.of'],
-            }
-
-            ret = t.plan_check._series_folders
-
-            t.assertEqual(ret, set())
-
-        with t.subTest('leaves out a folder whose name ends in a year word'):
-            t.plan_check.__dict__.pop('_series_folders', None)
-            t.plan_check._video_stems = {
-                'movies/film.four.2004': ['film.four.hsbs.3d'],
-                'movies/some.series.2001': ['film.one.2001'],
             }
 
             ret = t.plan_check._series_folders

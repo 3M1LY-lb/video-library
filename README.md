@@ -96,11 +96,12 @@ word of four digits, such as `1234`, is a word of the title.
   name. Kodi must read the words before the year word as the title, and
   the year word as the year.
 - A folder of `movies/` whose name does not end in a year word is a film
-  folder when each video stem equals the folder name or starts with the
-  folder name and a dot, such as `movies/film.one/film.one.mkv`. The
-  title is the folder name. Kodi must read all the words of the folder
-  name as the title, and no year.
-- Each other folder of `movies/` is a series folder. It holds the films
+  folder, such as `movies/film.one/film.one.mkv`. The title is the folder
+  name. Kodi must read all the words of the folder name as the title, and
+  no year. Each video of a film other than the folder name gets one
+  line, such as
+  `Kodi reads 'film two' 2003 from movies/two.films/film.two.2003.mkv`.
+- A folder with the key `series` is a series folder. It holds the films
   of one series, such as `movies/some.series/film.one.2001.mkv` and
   `movies/some.series/film.two.2003.mkv`. The title of each video is
   its stem up to and with its last year word, and Kodi must read it as
@@ -117,8 +118,8 @@ passes the path tests above. A folder whose preview file holds the key is
 a series folder, also when each video stem starts with the folder name,
 such as `movies/saga/saga.two.mkv` and
 `movies/saga/saga.three.2003.mkv`. A plan from before the key, or a plan
-table without its preview, holds no key: `check` then finds the series
-folders by their video stems alone, as above. `check` refuses a key that
+table without its preview, holds no key: `check` then tests each such
+folder as a film folder. `check` refuses a key that
 is not the name of its folder, or that ends in a dot and a year word,
 such as with `bad series 'other' in movies/saga/INFO.yaml`. The key does
 not change the prefix test: `saga` beside `saga.two` in `movies/saga/`

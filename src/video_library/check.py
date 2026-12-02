@@ -354,18 +354,8 @@ class PlanCheck:
     @cached_property
     def _series_folders(self) -> set[str]:
         """The folders of `movies/` whose preview `INFO.yaml` holds the key
-        `series`, and the folders whose name does not end in a dot and a
-        year word, and that hold a video stem other than `<folder>` and
-        `<folder>.*`.
-        Each other folder of `movies/` is a film folder."""
-        return set(self._series_keys) | {
-            folder
-            for folder, stems in self._video_stems.items()
-                if MOVIE_FOLDER_PATH.fullmatch(folder)
-                and not MOVIE_FOLDER.fullmatch(folder.rpartition('/')[2])
-            for stem in stems
-                if not f'{stem}.'.startswith(folder.rpartition('/')[2] + '.')
-        }  # fmt: skip
+        `series`. Each other folder of `movies/` is a film folder."""
+        return set(self._series_keys)
 
     @cached_property
     def _series_keys(self) -> dict[str, str]:
