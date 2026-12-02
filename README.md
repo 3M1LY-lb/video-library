@@ -24,7 +24,8 @@ python3 -I bin/video-library plan \
 python3 -I bin/video-library check \
   --listing <listing.tsv> \
   --plan <plan folder>/plan.tsv \
-  [--preview <preview folder of another plan part>]
+  [--preview <preview folder of another plan part>] \
+  [--catalog <catalog.toml that plan read>]
 ```
 
 `plan` writes the same files on each run with the same inputs. When an
@@ -114,10 +115,21 @@ range. The name of a subfolder, such as `extras`, covers each video in
 that subfolder. `check` reads the episode code from the new name, and
 reads no code under `extras/`. It reads the planned `INFO.yaml` from the
 `preview` folder beside the plan table, and only when the new path of
-the video passes the path tests above. The test leaves out a `keep` row,
-because the entry of a kept video is in the library. It also leaves out
-a path under `_removed/`, a file that is not a video, and a folder whose
-planned `INFO.yaml` is not in the `preview` folder.
+the video passes the path tests above.
+With `--catalog <file>`, the test also covers a video that a `keep` row
+leaves in its place when its rule in the catalog places it in a Kodi
+library, because `plan` writes a new entry for that video. It leaves out
+the other `keep` rows, because `plan` does not write an entry for such a
+file. The catalog must be the one that `plan` read. With another
+catalog, `check` can refuse a right plan, such as when the other catalog
+places a video that a keep rule kept. It can also pass a missing entry,
+such as when no rule of the other catalog fits the path, or when a
+`remove` rule fits it first. Without `--catalog`, the test leaves out
+each `keep` row, and when the plan holds a `keep` row of a video in a
+library folder, `check` prints
+`note: no catalog: INFO.yaml entry of kept videos not tested`.
+It also leaves out a path under `_removed/`, a file that is not a video,
+and a folder whose planned `INFO.yaml` is not in the `preview` folder.
 
 Before `check` reads a planned `INFO.yaml`, it tests that the path
 resolves inside the `preview` folder, after each link resolves. A path
@@ -130,15 +142,16 @@ tests the copy rule (see INFO.yaml of the copies): at most one video of
 one episode code has no key of its own, the key of its file name. A video
 of two episodes, such as `s01e01e02`, has another code than `s01e01`. When
 two or more videos of one episode code have no key of their own, a key of
-another form covers each of them, and a `move` row places at least one of
-them, `check` refuses each of them:
+another form covers each of them, and a `move` row or its rule in the
+catalog places at least one of them, `check` refuses each of them:
 `video without its own INFO.yaml key: <new path>`. The rule counts the
-videos that `move` rows place in the folder and the videos that `keep`
-rows leave there. When only `keep` rows hold such videos, `check` passes
-them, because the plan does not change them. To clear the refusal, let a
-rule of the catalog place the copy, so that `plan` writes the key of that
-copy. A video under `extras/` or without an episode code is outside this
-rule. A video that no key covers gets only the line
+videos that `move` rows place in the folder, the videos that their rules
+place at the paths that they have, and the videos that the other `keep`
+rows leave there. When only the other `keep` rows hold such videos,
+`check` passes them, because the plan does not change them. To clear the
+refusal, let a rule of the catalog place the copy, so that `plan` writes
+the key of that copy. A video under `extras/` or without an episode code
+is outside this rule. A video that no key covers gets only the line
 `video without an INFO.yaml entry`.
 
 `check` prints a note for each part of this test that it cannot run.
@@ -147,8 +160,10 @@ places a video in a library folder, `check` prints
 `note: no preview folder: INFO.yaml cover not tested`. With a `preview`
 folder, `check` names each library folder that gets a video by a `move`
 row and whose planned `INFO.yaml` is not in the `preview` folder, in
-sorted order: `note: no planned INFO.yaml: <folder>, <folder>`. `check`
-reads no catalog, so this note also names a folder that a rule with
+sorted order: `note: no planned INFO.yaml: <folder>, <folder>`. With
+`--catalog`, both notes also count a video that a `keep` row leaves in
+its place when its rule places it in a Kodi library. `check` reads no
+rule of a `move` row, so this note also names a folder that a rule with
 `other` fills with a video. A note is not a refusal: it does not change
 the exit code, and the count of problems does not hold it. `check`,
 `preflight`, `apply` and `delete` print the notes first, before the
@@ -275,6 +290,9 @@ python3 -I bin/video-library <command> \
   `delete` the `preview` folder of another plan part, as for `check`. The
   drive run does not read it: `apply --real` creates each file from the
   own `preview` folder, and `verify` and `undo` do not take the option.
+- `--catalog <file>` gives the plan check of `preflight`, `apply` and
+  `delete` the catalog that `plan` read, as for `check`. `verify` and
+  `undo` do not take the option.
 - `verify` confirms each done row of the journal on the drive, and counts
   the rows that it checked. A `keep` row has no journal line, so `verify`
   does not check or count it.

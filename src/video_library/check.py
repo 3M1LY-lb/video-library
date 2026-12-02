@@ -6,7 +6,13 @@ from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
-from video_library.catalog import ORDER, ORDER_FORM, RULING_ID, Catalog
+from video_library.catalog import (
+    LIBRARY_ROOTS,
+    ORDER,
+    ORDER_FORM,
+    RULING_ID,
+    Catalog,
+)
 from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
@@ -385,11 +391,15 @@ class PlanCheck:
     @cached_property
     def _placed_videos(self) -> dict[str, list[str]]:
         """The new paths of the videos that move rows place in a library
-        folder, by the folder. Each path passes the path tests."""
+        folder, then of `_paths_in_place`, by the folder. Each path passes
+        the path tests."""
         return _videos_by_folder(
-            row.new
-            for row in self._library_rows
-                if row.action == 'move' and not path_problem(row.new)
+            [
+                row.new
+                for row in self._library_rows
+                    if row.action == 'move' and not path_problem(row.new)
+            ]
+            + self._paths_in_place
         )  # fmt: skip
 
     @cached_property
@@ -398,7 +408,16 @@ class PlanCheck:
         rule of the catalog holds no action, and that pass the path tests:
         the files that their rules place at the paths that they have. Empty
         without a catalog."""
-        raise NotImplementedError
+        if self._catalog is None:
+            return []
+        return [
+            path
+            for path in self._kept_paths
+                if path.split('/')[0] in LIBRARY_ROOTS
+                and (rule := self._catalog.rule(path))
+                and not rule.action
+                and not path_problem(path)
+        ]  # fmt: skip
 
     @cached_property
     def _collection_movies(self) -> dict[str, str]:
@@ -513,8 +532,12 @@ class PlanCheck:
     @cached_property
     def _kept_videos(self) -> dict[str, list[str]]:
         """The paths of the videos that keep rows leave in a library
-        folder, by the folder."""
-        return _videos_by_folder(self._kept_paths)
+        folder, by the folder, without the paths of `_paths_in_place`."""
+        return _videos_by_folder(
+            path
+            for path in self._kept_paths
+                if path not in self._paths_in_place
+        )  # fmt: skip
 
     @property
     def _width_problems(self) -> list[str]:
@@ -853,6 +876,11 @@ class PlanCheck:
         """Each test that the check skips, and the folders that the second
         preview folder covers, as one line of text each. A note does not
         refuse the plan."""
+        return self._cover_notes + self._catalog_notes
+
+    @property
+    def _cover_notes(self) -> list[str]:
+        """The notes of the `INFO.yaml` cover test."""
         if (
             self._placed_videos
             and not self._preview.is_dir()
@@ -872,7 +900,11 @@ class PlanCheck:
     def _catalog_notes(self) -> list[str]:
         """The note of the kept videos whose entry the check does not test
         without a catalog, or none."""
-        raise NotImplementedError
+        if self._catalog is None and self._kept_videos:
+            return [
+                'note: no catalog: INFO.yaml entry of kept videos not tested'
+            ]
+        return []
 
     @cached_property
     def _folders_without_info(self) -> list[str]:

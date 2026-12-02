@@ -124,10 +124,14 @@ def check_plan(
         )
     own_preview = plan.parent / 'preview'
     second = None if preview is None else resolve_preview(preview, own_preview)
+    rules: Catalog | None = None
     if catalog is not None:
-        raise NotImplementedError
+        rules = Catalog(catalog.read_text(encoding='utf-8'))
+        # `Catalog.rule` parses each rule table, and the path '' only
+        # starts that parse, so that a fault stops the check of each plan.
+        rules.rule('')
     drive = Listing(table_lines(listing))
-    return PlanCheck(drive, table_lines(plan), own_preview, second)
+    return PlanCheck(drive, table_lines(plan), own_preview, second, rules)
 
 
 def drive_run(

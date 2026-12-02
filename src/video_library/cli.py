@@ -142,7 +142,10 @@ def _check(arguments: Namespace) -> int:
     report a stop without a traceback."""
     try:
         check = check_plan(
-            arguments.listing, arguments.plan, arguments.preview
+            arguments.listing,
+            arguments.plan,
+            arguments.preview,
+            arguments.catalog,
         )
         notes = check.notes
         problems = check.problems
@@ -176,7 +179,10 @@ def _drive_command(arguments: Namespace) -> int:
     if command in CHECKED:
         try:
             check = check_plan(
-                arguments.listing, arguments.plan, arguments.preview
+                arguments.listing,
+                arguments.plan,
+                arguments.preview,
+                arguments.catalog,
             )
             notes = check.notes
             problems = check.problems
