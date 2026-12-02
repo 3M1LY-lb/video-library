@@ -1460,6 +1460,11 @@ class Library:
                     '3D copy of an episode with a 3D part in its title: '
                     f'{path}: set the key title in the rule'
                 )
+            if placement.title_holds_label:
+                raise ValueError(
+                    'episode name that holds the label of its rule: '
+                    f'{path}: set the key title in the rule'
+                )
             _, read = episodes(new)
             if any(sub_episode for _, _, sub_episode in read):
                 name = new.rpartition('/')[2]

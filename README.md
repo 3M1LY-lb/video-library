@@ -580,12 +580,15 @@ changes no mode and no owner.
 - An episode whose rule holds a label takes the name
   `<show>.<code>.<title>.<label>.<ext>`, such as `x.s01e01.pilot.ja.mkv`:
   the label follows the title. An episode without a title takes the
-  label directly after the episode code, such as `x.s01e01.ja.mkv`. The
-  parts of an episode name stand in this order: the show, the episode
-  code, the title, the edition or version, the language, and the 3D
-  part, such as `x.s01e01.pilot.extended.ja.3d.hsbs.mkv`. The parts of a
-  film name stand in the same order: the title, the year, the words of
-  the label, and the 3D part, such as `film.2001.extended.ja.3d.hsbs.mkv`.
+  label directly after the episode code, such as `x.s01e01.ja.mkv`. A
+  rule without `title` takes the title of the old name, so `plan` stops
+  when that title starts or ends with the words of the label, or when a title
+  follows those words directly after the episode code (see Labels). The parts
+  of an episode name stand in this order: the show, the episode code, the
+  title, the edition or version, the language, and the 3D part, such as
+  `x.s01e01.pilot.extended.ja.3d.hsbs.mkv`. The parts of a film name stand in
+  the same order: the title, the year, the words of the label, and the 3D part,
+  such as `film.2001.extended.ja.3d.hsbs.mkv`.
   `plan` writes the words of a label in the order of the rule. A 3D label
   has the form `3d.<layout>`, such as `3d.hsbs`, and ends the name of a
   film and of an episode, such as `film.2001.3d.hsbs.mkv` and
@@ -1563,6 +1566,28 @@ a copy that breaks this rule:
 - `copy with the label of a kept copy: <old path>`: a placed copy takes
   the label that a kept copy of one of its episodes holds.
 
+`plan` also stops at a placed episode whose rule holds a label and no
+`title`, when the pattern of the rule finds no group `title` and the
+old name holds the label beside its title: `episode name that holds the
+label of its rule: <old path>: set the key title in the rule`. The tool
+reads the title of such an episode from the old name: the words after
+the episode code, up to the first tag. The plan stops in two cases:
+
+- The title starts or ends with the words of the label, such as
+  `x.s01e01.en.pilot.mkv` with the label `en`. The new name would hold
+  the label twice. The plan also stops when the label is a real word of
+  the title, such as `x.s01e01.one.last.time.mkv` with the label `one`.
+- The words of the label follow the episode code directly, and a title
+  follows them, such as `x.s01e01.extended.pilot.mkv` with the label
+  `extended`. The tool reads `extended` as a tag, so the new name would
+  lose the title.
+
+Both cases hold in each letter case, with dots, spaces, or underscores
+between the words. A hyphen directly after the label also ends the label,
+so `x.s01e01.en-pilot.mkv` with the label `en` stops. Each other name passes,
+such as `x.s01e01.pilot.1080p.mkv` or `x.s01e01.1080p.web-dl.mkv` with the
+label `1080p`.
+
 A keep rule, such as `match = '^shows/x/x\.s01e01\.pilot\.en\.'` with
 `action = 'keep'` and `label = 'en'`, can declare the label of a library copy
 that already holds one, so that the copy stays as it is (see the last recipe).
@@ -1577,6 +1602,9 @@ hold `en`, and `X.S01E01.en.Pilot.mkv` stops the plan with
 ends with the label word, because the rule declares the label:
 `label = 'pilot'` on `x.s01e01.pilot.mkv` passes. Each
 such keep rule stands before the keep rule of the show folder (see Inputs).
+A placing rule for a copy with the label after the episode code, such as
+`x.s01e01.en.pilot.mkv`, takes the key `title`: `title = 'Pilot'` with
+`label = 'en'` gives `x.s01e01.pilot.en.mkv`.
 
 ### Recipes
 
@@ -1755,10 +1783,6 @@ The copies have these limits:
 
 - Two placed copies with one label and different titles, such as
   `x.s01e01.pilot.ja.mkv` and `x.s01e01.the.pilot.ja.mkv`, pass `check`.
-- A rule with `show` and a label doubles a label that the name of a
-  library copy already holds: `x.s01e01.pilot.en.mkv` becomes
-  `x.s01e01.pilot.en.en.mkv`, and `check` passes the plan. A keep rule
-  that declares the label leaves such a copy as it is.
 - In an open case, the new `INFO.yaml` lists the provisional names, and
   its `create` row does not carry a ruling.
 - A file of two episodes belongs to the case of the first episode that

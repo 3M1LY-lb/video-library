@@ -182,17 +182,19 @@ class Placement:
         A rule title, also an empty one, replaces the pattern title and
         the title of the old name.
         """
+        if self._title_from_name:
+            return self._name.title
         if self._rule and self._rule.title is not None:
             return slug(self._rule.title)
-        if 'title' in self._pattern_groups:
-            return slug(self._pattern_groups['title'])
-        return self._name.title
+        return slug(self._pattern_groups['title'])
 
     @property
     def _title_from_name(self) -> bool:
         """Whether the episode title comes from the old name: the rule holds
         no title, and the pattern finds no group `title`."""
-        raise NotImplementedError
+        if self._rule and self._rule.title is not None:
+            return False
+        return 'title' not in self._pattern_groups
 
     @property
     def extra_name(self) -> str:
@@ -211,7 +213,22 @@ class Placement:
         """Whether the new name doubles the label or loses the old title:
         the title starts or ends with the label words, or a title follows
         the label words directly after the episode code."""
-        raise NotImplementedError
+        if not self._label or not self._title_from_name:
+            return False
+        return self._doubled_label or bool(self._name.title_after(self._label))
+
+    @property
+    def _label(self) -> str:
+        """The label of the rule, or an empty text."""
+        return self._rule.label if self._rule else ''
+
+    @property
+    def _doubled_label(self) -> bool:
+        """Whether the title of the old name starts or ends with the label
+        words."""
+        return f'{self._name.title}.'.startswith(
+            f'{self._label}.'
+        ) or f'.{self._name.title}'.endswith(f'.{self._label}')
 
     @property
     def language(self) -> str:

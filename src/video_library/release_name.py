@@ -163,7 +163,14 @@ class ReleaseName:
             the episode marker directly, in any letter case and with any
             separator. Otherwise an empty name.
         """
-        raise NotImplementedError
+        joined = '[ ._-]+'.join(re.escape(word) for word in words.split('.'))
+        found = re.match(
+            rf'{joined}(?![a-z0-9])', self._following, re.IGNORECASE
+        )
+        if not found:
+            return ''
+        rest = self._following[found.end() :]
+        return slug(_title_of(rest))
 
     @property
     def crc32(self) -> str:
@@ -272,17 +279,28 @@ class ReleaseName:
     @property
     def _title_text(self) -> str:
         """The text between the episode marker and the first tag."""
+        return _title_of(self._following)
+
+    @property
+    def _following(self) -> str:
+        """The text after the episode marker and its separators, or an
+        empty text."""
         if not self._marker:
             return ''
-        following = self._framed[self._marker_end :]
-        text = TITLE_LEAD.sub('', following)
-        end = TITLE_END.search(text)
-        return text[: end.start()] if end else text
+        return TITLE_LEAD.sub('', self._framed[self._marker_end :])
 
     @property
     def _marker_end(self) -> int:
         """The end of the episode marker, with a range only when it counts."""
         return self._marker.end(3 if self._is_range else 2)
+
+
+def _title_of(text: str) -> str:
+    """Return the text before the first tag of `text`, without the
+    separators that lead it."""
+    bare = TITLE_LEAD.sub('', text)
+    end = TITLE_END.search(bare)
+    return bare[: end.start()] if end else bare
 
 
 def _group_like(text: str) -> bool:
