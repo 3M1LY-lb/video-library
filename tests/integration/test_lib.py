@@ -2684,6 +2684,46 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('a rule sets the commentary role'):
+            release = 'Commentary.Track.2006.1080p.WEB-DL.x264-GRP'
+            t.inputs['listing'].write_text(
+                ''.join(
+                    f'd\t0\t{name}\n'
+                    for name in ('', release, f'{release}/Subs')
+                )
+                + f'f\t1\t{release}/{release}.mkv\n'
+                + f'f\t1\t{release}/{release}.en.srt\n'
+                + f'f\t1\t{release}/Subs/2_English.srt\n'
+            )
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '/Subs/'\nmovie = 'six.2006'\n"
+                "role = 'commentary'\n\n"
+                "[[rule]]\nmatch = '^Commentary'\nmovie = 'six.2006'\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_rows = [
+                row
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(
+                subtitle_rows,
+                [
+                    (
+                        f'move\t{release}/{release}.en.srt\t'
+                        'movies/six.2006/six.2006.en.srt\t'
+                    ),
+                    (
+                        f'move\t{release}/Subs/2_English.srt\t'
+                        'movies/six.2006/six.2006.en.commentary.srt\t'
+                    ),
+                ],
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('a hyphen before singalong joins no video'):
             t.inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))
