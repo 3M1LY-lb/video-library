@@ -1806,10 +1806,13 @@ The copies have these limits:
   and a line feed in a new path that a rule forms, and writes no plan
   file.
   A `keep` row holds the path of a kept file as its old and its new path,
-  and no ruling. The kept file replaces nothing, and no created file reads
-  it, so it gets no `INFO.yaml` entry, no case and no line in
-  `DISAGREEMENTS.txt`. A folder that holds a kept file gets no `rmdir`
-  row.
+  and no ruling. A file under a keep rule replaces nothing, and no created
+  file reads it, so it gets no `INFO.yaml` entry of its own, no case and
+  no `DISAGREEMENTS.txt` line. `kept_entries` carries its old entry when
+  the old `INFO.yaml` holds one. A video whose rule places it at the path
+  that it has also gets a `keep` row, and `plan` writes a new entry for
+  it when the path is in a Kodi library. A folder that holds a kept file
+  gets no `rmdir` row.
 - `PLAN.txt`: the same plan grouped by new folder, for review. A kept file
   shows `was: here, this file stays`.
 - `RULINGS.txt`: each open case, its options, the recommendation, and the
