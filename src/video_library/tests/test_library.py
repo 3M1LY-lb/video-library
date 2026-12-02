@@ -4797,6 +4797,8 @@ class Split3dTests(TestCase):
             ('ja.en.3d.htab', ('ja.en', '3d.htab')),
             ('hsbs.3d', ('hsbs.3d', '')),
             ('3d', ('3d', '')),
+            ('3d.en', ('3d.en', '')),
+            ('ja.3d.tab', ('ja', '3d.tab')),
             ('3d.hsbs.extended', ('3d.hsbs.extended', '')),
             ('', ('', '')),
         ):
@@ -5022,7 +5024,13 @@ class Is3dLabelTests(TestCase):
                 t.assertIs(ret, True)
 
     def test_passes_a_label_that_ends_in_the_3d_part(t) -> None:
-        for label in ('.3d.hsbs', '.ja.3d.hsbs'):
+        for label in (
+            '.3d.hsbs',
+            '.ja.3d.hsbs',
+            '.3d.htab',
+            '.3d.sbs',
+            '.3d.tab',
+        ):
             with t.subTest(label):
                 ret = is_3d_label(label)
                 t.assertIs(ret, True)
@@ -5034,6 +5042,8 @@ class Is3dLabelTests(TestCase):
             '.ja',
             '.3d.hsbs.extended',
             '.3d.hsbs.tab',
+            '.3d.en',
+            '.ja.3d.en',
         ):
             with t.subTest(repr(label)):
                 ret = is_3d_label(label)

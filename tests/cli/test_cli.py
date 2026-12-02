@@ -1708,6 +1708,46 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(ret.returncode, 0, ret.stdout)
                 t.assertIn(f'\t{new}\t', (t.out / 'plan.tsv').read_text())
 
+    def test_plan_3d_label_of_a_rule(t) -> None:
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'{kind}\t10\t{path}\n' for kind, path in COLLECTION_LISTING
+            )
+        )
+        t.inputs['damage'].write_text('')
+        nfo = t.inputs['texts'] / 'staging/film.one/film.one.nfo'
+        nfo.parent.mkdir(parents=True)
+        nfo.write_text('<movie/>')
+        without = (
+            '3D label without a layout word in the rule '
+            "'^staging/film[.]one/': write 3d.hsbs, 3d.htab, 3d.sbs, or "
+            '3d.tab'
+        )
+        after = (
+            '3D label with a word after the layout word in the rule '
+            "'^staging/film[.]one/': 3d.hsbs.tab"
+        )
+        for label, line in (
+            ('3d', without),
+            ('3d.hsbs.tab', after),
+            ('3d.3d', without),
+            ('en.3d', without),
+            ('ja.en.3d', without),
+        ):
+            with t.subTest(label):
+                t.inputs['catalog'].write_text(
+                    COLLECTION_CATALOG.replace(
+                        "movie = 'film.one'\n",
+                        f"movie = 'film.one'\nlabel = '{label}'\n",
+                    )
+                )
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stdout, f'plan stopped: {line}\n')
+                t.assertFalse(t.out.exists())
+
     def test_plan_3d_episode_without_a_title(t) -> None:
         seasons = 'regular_seasons = 1\n'
         ruled = f"{seasons}label = '3d.hsbs'\n"

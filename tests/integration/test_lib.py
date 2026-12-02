@@ -1131,11 +1131,16 @@ match = '^copies/a/'
 movie = 'film.one.2001'
 label = '3d.hsbs'
 """
-PREFIX_LABEL_CATALOG = f"""{SEVERAL_WORDS_CATALOG}
+PREFIX_LABEL_CATALOG = """
+[[rule]]
+match = '^copies/a/'
+movie = 'film.one.2001'
+label = 'ja.extended'
+
 [[rule]]
 match = '^copies/b/'
 movie = 'film.one.2001'
-label = '3d'
+label = 'ja'
 """
 SEVERAL_WORDS_FILM_CATALOG = f"""{SEVERAL_WORDS_CATALOG}collection = 'x'
 order = '010.0'

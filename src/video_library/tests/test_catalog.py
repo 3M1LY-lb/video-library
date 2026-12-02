@@ -8,6 +8,7 @@ from video_library.catalog import (
     Rule,
     Ruling,
     _is_ruling_id,
+    _label_3d_problem,
 )
 
 TEXT = """
@@ -308,6 +309,35 @@ class CatalogTests(TestCase):
                     t.catalog._rules
 
                 t.assertEqual(str(caught.exception), message)
+
+        with t.subTest('raises ValueError on a 3D label without a layout'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'label': '3d.en'}]}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "3D label without a layout word in the rule 'x': write "
+                '3d.hsbs, 3d.htab, 3d.sbs, or 3d.tab',
+            )
+
+        with t.subTest('reads a 3D label in either order'):
+            t.catalog._tables = {
+                'rule': [
+                    {'match': label, 'label': label}
+                    for label in ('hsbs.3d', 'ja.3d.hsbs', '3d.tab')
+                ]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                [rule.label for rule in ret],
+                ['hsbs.3d', 'ja.3d.hsbs', '3d.tab'],
+            )
 
         with t.subTest('reads a collection and an order, also empty ones'):
             tables = [
@@ -791,3 +821,32 @@ class IsRulingIdTests(TestCase):
             with t.subTest(value=value):
                 ret = _is_ruling_id(value)
                 t.assertIs(ret, False)
+
+
+class Label3dProblemTests(TestCase):
+    """Unit tests for video_library.catalog._label_3d_problem."""
+
+    def test__label_3d_problem(t) -> None:
+        without = (
+            "3D label without a layout word in the rule 'x': write 3d.hsbs, "
+            '3d.htab, 3d.sbs, or 3d.tab'
+        )
+        after = (
+            "3D label with a word after the layout word in the rule 'x': "
+            '3d.hsbs.tab'
+        )
+        for name, label, expected in (
+            ('no 3D part', 'ja', ''),
+            ('a 3D part', 'ja.3d.hsbs', ''),
+            ('the old order', 'hsbs.3d', ''),
+            ('the old order after another word', 'ja.hsbs.3d', ''),
+            ('3d alone', '3d', without),
+            ('a word outside the list', '3d.en', without),
+            ('3d twice', '3d.3d', without),
+            ('a word outside the list before 3d', 'en.3d', without),
+            ('two words outside the list before 3d', 'ja.en.3d', without),
+            ('a word after the layout word', '3d.hsbs.tab', after),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = _label_3d_problem(label, 'x')
+                t.assertEqual(ret, expected)
