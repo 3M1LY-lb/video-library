@@ -5544,12 +5544,12 @@ class WritePlanTests(TestCase):
                 ),
             ),
             (
-                'stops on a collection that is the series of a rule',
+                'stops on the retired key series',
                 [STAGED_VIDEO],
                 SAGA_SERIES_CATALOG,
                 (
-                    "collection is the series of the rule '^other/': "
-                    "'saga'; give the collection another name"
+                    "retired key series in the rule '^other/': "
+                    "use collection = 'saga'"
                 ),
             ),
             (
@@ -6338,6 +6338,59 @@ class WritePlanTests(TestCase):
                 str(caught.exception),
                 'kept entries without a new file: '
                 'staging/shows/a.show/INFO.yaml',
+            )
+
+    def test_info_lines_of_the_flat_form(t) -> None:
+        with t.subTest('plan stops at a listed file with kept entries'):
+            folder = t.root.parent / 'flat-listed-info'
+            folder.mkdir()
+            texts = {
+                'movies/saga/INFO.yaml': (
+                    'series: saga\nfiles:\n'
+                    '  film.one.mkv:\n    movie: film.one\n'
+                )
+            }
+            files = [*texts, 'movies/saga/film.one.mkv']
+            catalog = (
+                "[[rule]]\nmatch = '^movies/saga/INFO[.]yaml$'\n"
+                "action = 'remove'\nkept_entries = ['film.one.mkv']\n\n"
+                "[[rule]]\nmatch = '^movies/saga/film[.]one'\n"
+                "movie = 'film.one'\ncollection = 'other.collection'\n"
+            )
+            inputs = listed_inputs(folder, texts, files, catalog)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                "cannot read line 1 of movies/saga/INFO.yaml: 'series: saga'",
+            )
+
+        with t.subTest('check stops at a preview file'):
+            folder = t.root.parent / 'flat-preview-info'
+            folder.mkdir()
+            inputs = replacement_inputs(folder)
+            out = folder / 'plan'
+            inputs['listing'].write_text(
+                listing_of(['staging/Film.One.2001.mkv'])
+            )
+            inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
+            )
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            info = out / 'preview/movies/film.one.2001/INFO.yaml'
+            info.write_text(f'series: saga\n{info.read_text()}')
+
+            with t.assertRaises(ValueError) as caught:
+                check_plan(inputs['listing'], out / 'plan.tsv').problems
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read line 1 of movies/film.one.2001/INFO.yaml: '
+                "'series: saga'",
             )
 
     def test_actor_images_of_one_name_of_two_copies(t) -> None:

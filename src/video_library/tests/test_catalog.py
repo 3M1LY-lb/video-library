@@ -600,6 +600,25 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        for table in (
+            {'match': 'x', 'movie': 'film', 'series': 'saga'},
+            {'match': 'x', 'unknown': 'key', 'series': 'saga'},
+        ):
+            with t.subTest(
+                'raises ValueError on the retired key series', **table
+            ):
+                t.catalog._tables = {'rule': [table]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(
+                    str(caught.exception),
+                    "retired key series in the rule 'x': "
+                    "use collection = 'saga'",
+                )
+
         for table, message in (
             (
                 {'collection': 'set', 'order': '010.0'},
