@@ -2331,6 +2331,26 @@ class WritePlanTests(TestCase):
                 f'.nfo file without a video: {SAGA_LATE_NFO}',
             )
 
+    def test_video_of_a_rule_without_show(t) -> None:
+        path = 'New/Show.X.S01E01.mkv'
+        t.inputs['listing'].write_text(listing_of([path]))
+
+        for name, fields in (
+            ('stops at an episode', ''),
+            ('stops at a film extra', "movie = 'x'\nextra = true\n"),
+        ):
+            with t.subTest(name):
+                t.inputs['catalog'].write_text(
+                    f"[[rule]]\nmatch = '^New/'\n{fields}"
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception), f'unplanned files: {path}'
+                )
+
     def test_episode_files_of_two_videos_of_one_stem(t) -> None:
         stem = 'staging/Show.X.S01E01'
         videos = [f'{stem}.mkv', f'{stem}.mp4']
