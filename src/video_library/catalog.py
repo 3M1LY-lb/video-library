@@ -133,6 +133,8 @@ class Catalog:
             A rule holds the collection `extras`, or a collection that is
             the movie of a rule without a series or a collection, or the
             series of a rule.
+            A rule holds the movie `extras` with a collection and without
+            an order.
             The rules of one collection hold an order in one rule and none
             in another.
             A rule holds an episode_digits that is not a whole number from
@@ -310,6 +312,14 @@ class Catalog:
             raise ValueError(
                 f"bad collection in the rule {match!r}: 'extras'; give the "
                 'collection another name'
+            )
+        # A film of a collection without an order takes its movie as the
+        # name of its film folder, and `check` reads a folder `extras` there
+        # as the extras of a film.
+        if movie == 'extras' and film_keys == ['collection']:
+            raise ValueError(
+                f"bad movie in the rule {match!r}: 'extras'; give the movie "
+                'another name'
             )
         missing = [key for key in FILM_NEEDS if not table.get(key)]
         if film_keys and missing:

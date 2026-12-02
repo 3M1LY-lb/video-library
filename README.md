@@ -571,6 +571,11 @@ changes no mode and no owner.
   - the name `extras`, which names the folder of the extras of a film or
     a show: `bad collection in the rule '^staging/one/': 'extras'; give
     the collection another name`
+- `plan` stops at the movie `extras` in a rule with `collection` and
+  without `order`, because the film folder then takes the name `extras`,
+  which names the folder of the extras of a film. The line is
+  `bad movie in the rule '^staging/one/': 'extras'; give the movie another
+  name`.
 - A `[[collection]]` table holds two Kodi values of one collection. The
   key `name` names the collection. The key `set` holds the name of the
   Kodi movie set of its films. The key `sort_prefix` holds the start of
