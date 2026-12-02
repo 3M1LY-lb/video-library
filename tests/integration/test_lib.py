@@ -959,12 +959,48 @@ collection = 'saga'
 order = '020.0'
 label = 'ja'
 """
-KEPT_FILM = 'x/010.0.film.one/film.one.mkv'
-KEPT_FILM_INFO = 'x/010.0.film.one/INFO.yaml'
+# Two films of the collection saga in its old place at the top of the
+# drive, each with a video, a subtitle, a Kodi .nfo file and an INFO.yaml.
+TOP_COLLECTION = (
+    'saga/010.0.film.one.2001/film.one.2001.mkv',
+    'saga/010.0.film.one.2001/film.one.2001.en.srt',
+    'saga/010.0.film.one.2001/film.one.2001.nfo',
+    'saga/010.0.film.one.2001/INFO.yaml',
+    'saga/020.0.film.two.2002/film.two.2002.mkv',
+    'saga/020.0.film.two.2002/film.two.2002.en.srt',
+    'saga/020.0.film.two.2002/film.two.2002.nfo',
+    'saga/020.0.film.two.2002/INFO.yaml',
+)
+TOP_COLLECTION_CATALOG = """
+[[rule]]
+match = '^saga/[^/]+/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^saga/010[.]0[.]film[.]one[.]2001/'
+movie = 'film.one.2001'
+collection = 'saga'
+order = '010.0'
+
+[[rule]]
+match = '^saga/020[.]0[.]film[.]two[.]2002/'
+movie = 'film.two.2002'
+collection = 'saga'
+order = '020.0'
+"""
+UNORDERED_COLLECTION_CATALOG = """
+[[rule]]
+match = '^staging/'
+movie = 'film.2001'
+collection = 'saga'
+"""
+KEPT_FILM = 'movies/x/010.0.film.one/film.one.mkv'
+KODI_MOVIE_NFO = '<movie><title>Film</title></movie>\n'
+KEPT_FILM_INFO = 'movies/x/010.0.film.one/INFO.yaml'
 LATE_SUBTITLE = 'staging/Film.One.2001.1080p.WEB-DL.x264-GRP.en.srt'
 LATE_SUBTITLE_CATALOG = """
 [[rule]]
-match = '^x/010\\.0\\.film\\.one/'
+match = '^movies/x/010\\.0\\.film\\.one/'
 action = 'keep'
 
 [[rule]]
@@ -975,11 +1011,11 @@ order = '010.0'
 """
 DROPPED_ENTRY_CATALOG = """
 [[rule]]
-match = '^x/010\\.0\\.film\\.one/INFO\\.yaml$'
+match = '^movies/x/010\\.0\\.film\\.one/INFO\\.yaml$'
 action = 'remove'
 
 [[rule]]
-match = '^x/010\\.0\\.film\\.one/'
+match = '^movies/x/010\\.0\\.film\\.one/'
 action = 'keep'
 
 [[rule]]
@@ -989,20 +1025,20 @@ collection = 'x'
 order = '010.0'
 label = 'ja'
 """
-FIRST_COPY = 'x/010.0.film.one.2001/film.one.2001.mkv'
-FIRST_COPY_INFO = 'x/010.0.film.one.2001/INFO.yaml'
+FIRST_COPY = 'movies/x/010.0.film.one.2001/film.one.2001.mkv'
+FIRST_COPY_INFO = 'movies/x/010.0.film.one.2001/INFO.yaml'
 SECOND_COPY = 'staging/Film.One.2001.2160p.WEB-DL.x265-GRP.mkv'
 FILM_INFO_TEXT = (
     "collection: x\norder: '010.0'\nfiles:\n  film.one.2001.mkv:\n"
 )
 SECOND_COPY_CATALOG = """
 [[rule]]
-match = '^x/010\\.0\\.film\\.one\\.2001/INFO\\.yaml$'
+match = '^movies/x/010\\.0\\.film\\.one\\.2001/INFO\\.yaml$'
 action = 'remove'
 kept_entries = ['film.one.2001.mkv']
 
 [[rule]]
-match = '^x/010\\.0\\.film\\.one\\.2001/'
+match = '^movies/x/010\\.0\\.film\\.one\\.2001/'
 movie = 'film.one.2001'
 collection = 'x'
 order = '010.0'
@@ -3933,9 +3969,9 @@ class WritePlanTests(TestCase):
                 [
                     (
                         f'move\t{LABELLED_3D_COPY}\t'
-                        'x/010.0.film.one.2001/film.one.2001.3d.hsbs.mkv\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.3d.hsbs.mkv\t'
                     ),
-                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t',
                     'rmdir\tcopies/a\t\t',
                     'rmdir\tcopies\t\t',
                 ],
@@ -4893,21 +4929,21 @@ class WritePlanTests(TestCase):
                     (
                         f'move\t{STAGED}/Film.2001.1080p.WEB-DL.x264-GRP-'
                         'poster.jpg\t'
-                        'saga/020.0.film.2001/film.2001-poster.jpg\t'
+                        'movies/saga/020.0.film.2001/film.2001-poster.jpg\t'
                     ),
                     (
                         f'move\t{STAGED_VIDEO}\t'
-                        'saga/020.0.film.2001/film.2001.mkv\t'
+                        'movies/saga/020.0.film.2001/film.2001.mkv\t'
                     ),
                     (
                         f'move\t{STAGED}/Subs/2_English.srt\t'
-                        'saga/020.0.film.2001/film.2001.en.srt\t'
+                        'movies/saga/020.0.film.2001/film.2001.en.srt\t'
                     ),
                     (
                         f'remove\t{STAGED}/movie.nfo\t'
                         f'_removed/{STAGED}/movie.nfo\t'
                     ),
-                    'create\t\tsaga/020.0.film.2001/INFO.yaml\t',
+                    'create\t\tmovies/saga/020.0.film.2001/INFO.yaml\t',
                     f'rmdir\t{STAGED}/Subs\t\t',
                     f'rmdir\t{STAGED}\t\t',
                     'rmdir\tstaging\t\t',
@@ -4915,7 +4951,7 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(
                 [path.relative_to(t.out) for path in previews],
-                [Path('preview/saga/020.0.film.2001/INFO.yaml')],
+                [Path('preview/movies/saga/020.0.film.2001/INFO.yaml')],
             )
             t.assertEqual(
                 info[:4],
@@ -4947,21 +4983,21 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tcopies/en/film-poster.jpg\t'
-                        'saga/020.0.film.2001/film.2001.en-poster.jpg\t'
+                        'movies/saga/020.0.film.2001/film.2001.en-poster.jpg\t'
                     ),
                     (
                         'move\tcopies/en/film.mp4\t'
-                        'saga/020.0.film.2001/film.2001.en.mp4\t'
+                        'movies/saga/020.0.film.2001/film.2001.en.mp4\t'
                     ),
                     (
                         'move\tcopies/ja/film-poster.jpg\t'
-                        'saga/020.0.film.2001/film.2001.ja-poster.jpg\t'
+                        'movies/saga/020.0.film.2001/film.2001.ja-poster.jpg\t'
                     ),
                     (
                         'move\tcopies/ja/film.mkv\t'
-                        'saga/020.0.film.2001/film.2001.ja.mkv\t'
+                        'movies/saga/020.0.film.2001/film.2001.ja.mkv\t'
                     ),
-                    'create\t\tsaga/020.0.film.2001/INFO.yaml\t',
+                    'create\t\tmovies/saga/020.0.film.2001/INFO.yaml\t',
                     'rmdir\tcopies/en\t\t',
                     'rmdir\tcopies/ja\t\t',
                     'rmdir\tcopies\t\t',
@@ -4976,12 +5012,12 @@ class WritePlanTests(TestCase):
                 + ''.join(f'f\t1\tstaging/{name}.mkv\n' for name in 'abcd')
             )
             plan.write_text(
-                'move\tstaging/a.mkv\tsaga/2a.film.2001/film.2001.mkv\t\n'
-                'create\t\tsaga/2a.film.2001/INFO.yaml\t\n'
-                'move\tstaging/b.mkv\tsaga/020.0.one.2001/one.2001.mkv\t\n'
-                'create\t\tsaga/020.0.one.2001/INFO.yaml\t\n'
-                'move\tstaging/c.mkv\tsaga/020.0.two.2002/two.2002.mkv\t\n'
-                'create\t\tsaga/020.0.two.2002/INFO.yaml\t\n'
+                'move\tstaging/a.mkv\tmovies/saga/2a.film.2001/film.2001.mkv\t\n'
+                'create\t\tmovies/saga/2a.film.2001/INFO.yaml\t\n'
+                'move\tstaging/b.mkv\tmovies/saga/020.0.one.2001/one.2001.mkv\t\n'
+                'create\t\tmovies/saga/020.0.one.2001/INFO.yaml\t\n'
+                'move\tstaging/c.mkv\tmovies/saga/020.0.two.2002/two.2002.mkv\t\n'
+                'create\t\tmovies/saga/020.0.two.2002/INFO.yaml\t\n'
                 'move\tstaging/d.mkv\tclips/020.0.foo/x.mkv\t\n'
                 'rmdir\tstaging\t\t\n'
             )
@@ -4991,8 +5027,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 problems,
                 [
-                    'order tag of a wrong form: saga/2a.film.2001',
-                    'order tag 020.0 names 2 films in saga',
+                    'order tag of a wrong form: movies/saga/2a.film.2001',
+                    'order tag 020.0 names 2 films in movies/saga',
                 ],
             )
 
@@ -5002,16 +5038,18 @@ class WritePlanTests(TestCase):
             t.inputs['listing'].write_text(listing_of(files))
             plan.write_text(
                 'move\tstaging/a.mkv\t'
-                'x/010.0.film.two.2002/film.two.2002.mkv\t\n'
+                'movies/x/010.0.film.two.2002/film.two.2002.mkv\t\n'
                 f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t\n'
                 f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t\n'
-                'create\t\tx/010.0.film.two.2002/INFO.yaml\t\n'
+                'create\t\tmovies/x/010.0.film.two.2002/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
-            t.assertEqual(problems, ['order tag 010.0 names 2 films in x'])
+            t.assertEqual(
+                problems, ['order tag 010.0 names 2 films in movies/x']
+            )
 
         with t.subTest('check replays the Kodi reading of a film'):
             plan = t.out / 'plan.tsv'
@@ -5019,11 +5057,11 @@ class WritePlanTests(TestCase):
             t.inputs['listing'].write_text(listing_of(files))
             plan.write_text(
                 'move\tstaging/a.mkv\t'
-                'x/010.0.film.one.2001/film.one.2001.mkv\t\n'
-                'create\t\tx/010.0.film.one.2001/INFO.yaml\t\n'
+                'movies/x/010.0.film.one.2001/film.one.2001.mkv\t\n'
+                'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t\n'
                 'move\tstaging/b.mkv\t'
-                'x/020.0.film.two.dc.2002/film.two.dc.2002.mkv\t\n'
-                'create\t\tx/020.0.film.two.dc.2002/INFO.yaml\t\n'
+                'movies/x/020.0.film.two.dc.2002/film.two.dc.2002.mkv\t\n'
+                'create\t\tmovies/x/020.0.film.two.dc.2002/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
 
@@ -5034,7 +5072,7 @@ class WritePlanTests(TestCase):
                 [
                     (
                         "Kodi reads 'film two' 2002 from "
-                        'x/020.0.film.two.dc.2002/film.two.dc.2002.mkv'
+                        'movies/x/020.0.film.two.dc.2002/film.two.dc.2002.mkv'
                     ),
                 ],
             )
@@ -5043,13 +5081,99 @@ class WritePlanTests(TestCase):
             plan = t.out / 'plan.tsv'
             t.inputs['listing'].write_text(listing_of(['staging/a.mkv']))
             plan.write_text(
-                'move\tstaging/a.mkv\tx/010.0.film.one/film.one.mkv\t\n'
-                'create\t\tx/010.0.film.one/INFO.yaml\t\n'
+                'move\tstaging/a.mkv\tmovies/x/010.0.film.one/film.one.mkv\t\n'
+                'create\t\tmovies/x/010.0.film.one/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
+            t.assertEqual(problems, [])
+
+        with t.subTest('check refuses a film folder without an order tag'):
+            plan = t.out / 'plan.tsv'
+            t.inputs['listing'].write_text(listing_of(['staging/a.mkv']))
+            plan.write_text(
+                'move\tstaging/a.mkv\tmovies/x/film.one/film.one.mkv\t\n'
+                'create\t\tmovies/x/film.one/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(
+                problems, ['order tag of a wrong form: movies/x/film.one']
+            )
+
+        with t.subTest('stops on a collection without an order'):
+            t.inputs['listing'].write_text(listing_of([STAGED_VIDEO]))
+            t.inputs['catalog'].write_text(UNORDERED_COLLECTION_CATALOG)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "collection without order in the rule '^staging/'",
+            )
+
+        with t.subTest('moves a collection from the top into movies/'):
+            t.inputs['listing'].write_text(listing_of(list(TOP_COLLECTION)))
+            t.inputs['catalog'].write_text(TOP_COLLECTION_CATALOG)
+            for path in TOP_COLLECTION:
+                if path.endswith('.nfo'):
+                    copy = t.inputs['texts'] / path
+                    copy.parent.mkdir(parents=True, exist_ok=True)
+                    copy.write_text(KODI_MOVIE_NFO)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            problems = check_plan(
+                t.inputs['listing'], t.out / 'plan.tsv'
+            ).problems
+
+            t.assertEqual(
+                rows,
+                [
+                    (
+                        'remove\tsaga/010.0.film.one.2001/INFO.yaml\t'
+                        '_removed/saga/010.0.film.one.2001/INFO.yaml\t'
+                    ),
+                    (
+                        'move\tsaga/010.0.film.one.2001/film.one.2001.en.srt\t'
+                        'movies/saga/010.0.film.one.2001/film.one.2001.en.srt\t'
+                    ),
+                    (
+                        'move\tsaga/010.0.film.one.2001/film.one.2001.mkv\t'
+                        'movies/saga/010.0.film.one.2001/film.one.2001.mkv\t'
+                    ),
+                    (
+                        'move\tsaga/010.0.film.one.2001/film.one.2001.nfo\t'
+                        'movies/saga/010.0.film.one.2001/film.one.2001.nfo\t'
+                    ),
+                    (
+                        'remove\tsaga/020.0.film.two.2002/INFO.yaml\t'
+                        '_removed/saga/020.0.film.two.2002/INFO.yaml\t'
+                    ),
+                    (
+                        'move\tsaga/020.0.film.two.2002/film.two.2002.en.srt\t'
+                        'movies/saga/020.0.film.two.2002/film.two.2002.en.srt\t'
+                    ),
+                    (
+                        'move\tsaga/020.0.film.two.2002/film.two.2002.mkv\t'
+                        'movies/saga/020.0.film.two.2002/film.two.2002.mkv\t'
+                    ),
+                    (
+                        'move\tsaga/020.0.film.two.2002/film.two.2002.nfo\t'
+                        'movies/saga/020.0.film.two.2002/film.two.2002.nfo\t'
+                    ),
+                    'create\t\tmovies/saga/010.0.film.one.2001/INFO.yaml\t',
+                    'create\t\tmovies/saga/020.0.film.two.2002/INFO.yaml\t',
+                    'rmdir\tsaga/010.0.film.one.2001\t\t',
+                    'rmdir\tsaga/020.0.film.two.2002\t\t',
+                    'rmdir\tsaga\t\t',
+                ],
+            )
             t.assertEqual(problems, [])
 
         with t.subTest('places a late subtitle beside a kept film'):
@@ -5066,12 +5190,12 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 rows,
                 [
-                    (
-                        f'move\t{LATE_SUBTITLE}\t'
-                        'x/010.0.film.one/film.one.en.srt\t'
-                    ),
                     f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t',
                     f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t',
+                    (
+                        f'move\t{LATE_SUBTITLE}\t'
+                        'movies/x/010.0.film.one/film.one.en.srt\t'
+                    ),
                     'rmdir\tstaging\t\t',
                 ],
             )
@@ -5111,14 +5235,14 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 rows,
                 [
-                    (
-                        f'move\t{SECOND_COPY}\t'
-                        'x/010.0.film.one.2001/film.one.2001.uhd.mkv\t'
-                    ),
                     f'remove\t{FIRST_COPY_INFO}\t_removed/{FIRST_COPY_INFO}\t',
                     (
                         f'move\t{FIRST_COPY}\t'
-                        'x/010.0.film.one.2001/film.one.2001.hd.mkv\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.hd.mkv\t'
+                    ),
+                    (
+                        f'move\t{SECOND_COPY}\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.uhd.mkv\t'
                     ),
                     f'create\t\t{FIRST_COPY_INFO}\t',
                     'rmdir\tstaging\t\t',
@@ -5765,14 +5889,14 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tstaging/film.one/film.one.mkv\t'
-                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.mkv\t'
                     ),
                     (
                         f'move\t{FILM_NFO}\t'
-                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
                     ),
                     f'remove\t{RELEASE_NFO}\t_removed/{RELEASE_NFO}\t',
-                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t',
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],
@@ -5794,9 +5918,9 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 rows,
                 [
-                    f'move\t{LATE_NFO}\tx/010.0.film.one/film.one.nfo\t',
                     f'keep\t{KEPT_FILM_INFO}\t{KEPT_FILM_INFO}\t',
                     f'keep\t{KEPT_FILM}\t{KEPT_FILM}\t',
+                    f'move\t{LATE_NFO}\tmovies/x/010.0.film.one/film.one.nfo\t',
                     'rmdir\tstaging\t\t',
                 ],
             )
@@ -5848,13 +5972,13 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tstaging/film.one/film.one.mkv\t'
-                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.mkv\t'
                     ),
                     (
                         f'move\t{MOVIE_NFO}\t'
-                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
                     ),
-                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t',
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],
@@ -5915,10 +6039,10 @@ class WritePlanTests(TestCase):
                     f'remove\t{RULED_NFO}\t_removed/{RULED_NFO}\t',
                     (
                         'move\tstaging/film.one/film.one.mkv\t'
-                        'x/010.0.film.one/film.one.mkv\t'
+                        'movies/x/010.0.film.one/film.one.mkv\t'
                     ),
-                    f'move\t{FILM_NFO}\tx/010.0.film.one/film.one.nfo\t',
-                    'create\t\tx/010.0.film.one/INFO.yaml\t',
+                    f'move\t{FILM_NFO}\tmovies/x/010.0.film.one/film.one.nfo\t',
+                    'create\t\tmovies/x/010.0.film.one/INFO.yaml\t',
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],
@@ -5942,13 +6066,13 @@ class WritePlanTests(TestCase):
                     f'remove\t{OUT_COPY}\t_removed/{OUT_COPY}\t',
                     (
                         f'move\t{OUT_COPY_NFO}\t'
-                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
                     ),
                     (
                         f'move\t{STAY_COPY}\t'
-                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.mkv\t'
                     ),
-                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t',
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],
@@ -5978,17 +6102,17 @@ class WritePlanTests(TestCase):
                     f'remove\t{OUT_COPY}\t_removed/{OUT_COPY}\t',
                     (
                         f'move\t{OUT_COPY_NFO}\t'
-                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
                     ),
                     (
                         f'move\t{STAY_COPY}\t'
-                        'x/010.0.film.one.2001/film.one.2001.mkv\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.mkv\t'
                     ),
                     (
                         f'move\t{STAY_COPY_NFO}\t'
-                        'x/010.0.film.one.2001/film.one.2001.nfo\t'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
                     ),
-                    'create\t\tx/010.0.film.one.2001/INFO.yaml\t',
+                    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t',
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],
@@ -5998,7 +6122,7 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'new path used 2 times: '
-                        'x/010.0.film.one.2001/film.one.2001.nfo'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo'
                     )
                 ],
             )
@@ -6100,13 +6224,13 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tstaging/film.one/film.one.mkv\t'
-                        'x/010.0.film.one/film.one.mkv\tstream-unreadable'
+                        'movies/x/010.0.film.one/film.one.mkv\tstream-unreadable'
                     ),
                     (
-                        f'move\t{FILM_NFO}\tx/010.0.film.one/film.one.nfo\t'
+                        f'move\t{FILM_NFO}\tmovies/x/010.0.film.one/film.one.nfo\t'
                         'stream-unreadable'
                     ),
-                    'create\t\tx/010.0.film.one/INFO.yaml\tstream-unreadable',
+                    'create\t\tmovies/x/010.0.film.one/INFO.yaml\tstream-unreadable',
                     'rmdir\tstaging/film.one\t\t',
                     'rmdir\tstaging\t\t',
                 ],

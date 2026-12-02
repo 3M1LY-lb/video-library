@@ -661,8 +661,12 @@ class LibraryTests(TestCase):
         nfo_text.assert_called_once_with(sentinel.text, 'f/f.nfo')
 
     def test_notes(t) -> None:
-        t.library._film_folders = {'x/020.0.b', 'x/010.0.a', 'x/030.0.c'}
-        t.library._nfo_folders = {'x/030.0.c', 'x/040.0.d'}
+        t.library._film_folders = {
+            'movies/x/020.0.b',
+            'movies/x/010.0.a',
+            'movies/x/030.0.c',
+        }
+        t.library._nfo_folders = {'movies/x/030.0.c', 'movies/x/040.0.d'}
         t.library._nfo_notes = ['nfo note one', 'nfo note two']
 
         ret = t.library.notes
@@ -671,11 +675,11 @@ class LibraryTests(TestCase):
             ret,
             [
                 (
-                    'no Kodi .nfo file in x/010.0.a: Kodi reads the folder '
+                    'no Kodi .nfo file in movies/x/010.0.a: Kodi reads the folder '
                     'name, with the order tag'
                 ),
                 (
-                    'no Kodi .nfo file in x/020.0.b: Kodi reads the folder '
+                    'no Kodi .nfo file in movies/x/020.0.b: Kodi reads the folder '
                     'name, with the order tag'
                 ),
                 'nfo note one',
@@ -703,24 +707,30 @@ class LibraryTests(TestCase):
 
         ret = t.library._film_folders
 
-        t.assertEqual(ret, {'x/010.0.a', 'x/020.0.b'})
+        t.assertEqual(ret, {'movies/x/010.0.a', 'movies/x/020.0.b'})
 
     def test__nfo_folders(t) -> None:
-        t.library._nfo_targets = {'f/f.nfo': 'x/010.0.a/a.nfo'}
+        t.library._nfo_targets = {'f/f.nfo': 'movies/x/010.0.a/a.nfo'}
         t.library._kept_paths = frozenset(
-            {'x/020.0.b/b.nfo', 'x/030.0.c/c.mkv', 'x/040.0.d/D.NFO'}
+            {
+                'movies/x/020.0.b/b.nfo',
+                'movies/x/030.0.c/c.mkv',
+                'movies/x/040.0.d/D.NFO',
+            }
         )
 
         ret = t.library._nfo_folders
 
-        t.assertEqual(ret, {'x/010.0.a', 'x/020.0.b', 'x/040.0.d'})
+        t.assertEqual(
+            ret, {'movies/x/010.0.a', 'movies/x/020.0.b', 'movies/x/040.0.d'}
+        )
 
     @patch.object(Library, '_film_nfo', autospec=True)
     def test__nfo_notes(t, film_nfo: Mock) -> None:
         t.library._nfo_targets = {
-            'f/b.nfo': 'x/010.0.b/b.nfo',
-            'f/a.nfo': 'x/020.0.a/a.nfo',
-            'f/c.nfo': 'x/030.0.c/c.nfo',
+            'f/b.nfo': 'movies/x/010.0.b/b.nfo',
+            'f/a.nfo': 'movies/x/020.0.a/a.nfo',
+            'f/c.nfo': 'movies/x/030.0.c/c.nfo',
         }
         film_nfo.side_effect = [
             Mock(spec=['notes'], notes=['note a1', 'note a2']),
@@ -743,11 +753,11 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.FilmNfo', autospec=True)
     def test__film_nfo(t, film_nfo: Mock) -> None:
         t.library._nfo_targets = {
-            'f/a.nfo': 'x/010.0.a/a.nfo',
-            'f/b.nfo': 'y/010.0.b/b.nfo',
-            'f/c.nfo': 'x/020.0.c/c.nfo',
+            'f/a.nfo': 'movies/x/010.0.a/a.nfo',
+            'f/b.nfo': 'movies/y/010.0.b/b.nfo',
+            'f/c.nfo': 'movies/x/020.0.c/c.nfo',
             'f/d.nfo': 'movies/d/d.nfo',
-            'f/e.nfo': 'x/030.0.e/e.nfo',
+            'f/e.nfo': 'movies/x/030.0.e/e.nfo',
         }
         t.library._movie_nfos = {
             'f/a.nfo': sentinel.values_a,
@@ -759,14 +769,14 @@ class LibraryTests(TestCase):
         t.library._nfo_videos = {
             'f/a.nfo': 'f/a.mkv',
             'f/b.nfo': 'f/b.mkv',
-            'f/c.nfo': 'x/020.0.c/c.mkv',
+            'f/c.nfo': 'movies/x/020.0.c/c.mkv',
             'f/d.nfo': 'f/d.mkv',
-            'f/e.nfo': 'x/030.0.e/e.mkv',
+            'f/e.nfo': 'movies/x/030.0.e/e.mkv',
         }
         t.library._placements = {
-            'x/020.0.c/c.mkv': placement('keep'),
+            'movies/x/020.0.c/c.mkv': placement('keep'),
             'f/d.mkv': placement('movie'),
-            'x/030.0.e/e.mkv': placement('keep'),
+            'movies/x/030.0.e/e.mkv': placement('keep'),
         }
         t.library._rules = {
             'f/a.nfo': rule(movie='a', collection='x', order='090.0'),
@@ -775,11 +785,13 @@ class LibraryTests(TestCase):
             ),
             'f/b.mkv': rule(movie='b', collection='y', order='010.0'),
             'f/c.nfo': rule(movie='c', collection='x', order='020.0'),
-            'x/020.0.c/c.mkv': rule(),
+            'movies/x/020.0.c/c.mkv': rule(),
             'f/d.nfo': rule(movie='d', collection='x', order='030.0'),
             'f/d.mkv': rule(movie='d'),
             'f/e.nfo': rule(movie='e', collection='y', order='040.0'),
-            'x/030.0.e/e.mkv': rule(movie='e', collection='x', order='030.0'),
+            'movies/x/030.0.e/e.mkv': rule(
+                movie='e', collection='x', order='030.0'
+            ),
         }
         t.catalog.collection_tables = {'x': sentinel.table_x}
 
@@ -789,7 +801,7 @@ class LibraryTests(TestCase):
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
                 'f/a.nfo',
-                'x/010.0.a/a.nfo',
+                'movies/x/010.0.a/a.nfo',
                 sentinel.values_a,
                 t.library._rules['f/a.mkv'],
                 sentinel.table_x,
@@ -803,7 +815,7 @@ class LibraryTests(TestCase):
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
                 'f/b.nfo',
-                'y/010.0.b/b.nfo',
+                'movies/y/010.0.b/b.nfo',
                 sentinel.values_b,
                 t.library._rules['f/b.mkv'],
                 library.CollectionTable('y'),
@@ -817,7 +829,7 @@ class LibraryTests(TestCase):
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
                 'f/c.nfo',
-                'x/020.0.c/c.nfo',
+                'movies/x/020.0.c/c.nfo',
                 sentinel.values_c,
                 t.library._rules['f/c.nfo'],
                 sentinel.table_x,
@@ -831,9 +843,9 @@ class LibraryTests(TestCase):
             t.assertIs(ret, film_nfo.return_value)
             film_nfo.assert_called_once_with(
                 'f/e.nfo',
-                'x/030.0.e/e.nfo',
+                'movies/x/030.0.e/e.nfo',
                 sentinel.values_e,
-                t.library._rules['x/030.0.e/e.mkv'],
+                t.library._rules['movies/x/030.0.e/e.mkv'],
                 sentinel.table_x,
             )
 
@@ -1033,7 +1045,7 @@ class LibraryTests(TestCase):
             show.path.return_value = 'shows/x/x.s01e01.mkv'
             t.library._shows = {'x': show}
             t.library._subtitles = {'s.srt': ('movies/m/m.en.srt', '')}
-            t.library._nfo_targets = {'f/f.nfo': 'x/010.0.f/f.nfo'}
+            t.library._nfo_targets = {'f/f.nfo': 'movies/x/010.0.f/f.nfo'}
             t.library._thumb_targets = {
                 'e-thumb.jpg': 'shows/x/x.s01e01-thumb.jpg'
             }
@@ -1078,7 +1090,7 @@ class LibraryTests(TestCase):
                 ('s.srt', placement('subtitle'), None, 'movies/m/m.en.srt'),
                 ('f/f.nfo', placement('nfo', extension='nfo'),
                  rule(movie='f', collection='x', order='010.0'),
-                 'x/010.0.f/f.nfo'),
+                 'movies/x/010.0.f/f.nfo'),
                 ('e-thumb.jpg', placement('thumb', extension='jpg'),
                  rule(show='x'), 'shows/x/x.s01e01-thumb.jpg'),
                 ('s/S1/Season01-Poster.JPG',
@@ -1851,12 +1863,12 @@ class LibraryTests(TestCase):
         t.library._nfo_videos = {
             'f/f.nfo': 'f/f.mkv',
             'h/f.hd.nfo': 'h/f.mkv',
-            'late/k.nfo': 'x/010.0.k/k.mkv',
+            'late/k.nfo': 'movies/x/010.0.k/k.mkv',
         }
         t.library._video_targets = {
-            'f/f.mkv': 'x/010.0.f/f.mkv',
-            'h/f.mkv': 'x/010.0.f/f.hd.mkv',
-            'x/010.0.k/k.mkv': 'x/010.0.k/k.mkv',
+            'f/f.mkv': 'movies/x/010.0.f/f.mkv',
+            'h/f.mkv': 'movies/x/010.0.f/f.hd.mkv',
+            'movies/x/010.0.k/k.mkv': 'movies/x/010.0.k/k.mkv',
         }
 
         ret = t.library._nfo_targets
@@ -1864,9 +1876,9 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret,
             {
-                'f/f.nfo': 'x/010.0.f/f.nfo',
-                'h/f.hd.nfo': 'x/010.0.f/f.hd.nfo',
-                'late/k.nfo': 'x/010.0.k/k.nfo',
+                'f/f.nfo': 'movies/x/010.0.f/f.nfo',
+                'h/f.hd.nfo': 'movies/x/010.0.f/f.hd.nfo',
+                'late/k.nfo': 'movies/x/010.0.k/k.nfo',
             },
         )
 
@@ -2075,8 +2087,8 @@ class LibraryTests(TestCase):
         t.library._placements = {
             's/f.mkv': placement('movie'),
             's/g.mkv': placement('movie'),
-            'x/010.0.f/k.mkv': placement('keep'),
-            'x/010.0.f/INFO.yaml': placement('keep', extension='yaml'),
+            'movies/x/010.0.f/k.mkv': placement('keep'),
+            'movies/x/010.0.f/INFO.yaml': placement('keep', extension='yaml'),
         }
         t.library._ruled_out_stems = frozenset(('s/r', 's/d', 's/z'))
 
@@ -2090,9 +2102,9 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes the one film of the film folder of its rule'):
             t.library._video_targets = {
-                's/f.mkv': 'x/010.0.f/f.mkv',
-                's/g.mkv': 'x/020.0.g/g.mkv',
-                'x/010.0.f/INFO.yaml': 'x/010.0.f/INFO.yaml',
+                's/f.mkv': 'movies/x/010.0.f/f.mkv',
+                's/g.mkv': 'movies/x/020.0.g/g.mkv',
+                'movies/x/010.0.f/INFO.yaml': 'movies/x/010.0.f/INFO.yaml',
             }
 
             ret = t.library._nfo_video('s/Movie.nfo')
@@ -2114,8 +2126,8 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for two copies of the film'):
             t.library._video_targets = {
-                's/f.mkv': 'x/010.0.f/f.mkv',
-                'x/010.0.f/k.mkv': 'x/010.0.f/k.mkv',
+                's/f.mkv': 'movies/x/010.0.f/f.mkv',
+                'movies/x/010.0.f/k.mkv': 'movies/x/010.0.f/k.mkv',
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -2127,7 +2139,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for a film folder without a video'):
-            t.library._video_targets = {'s/g.mkv': 'x/020.0.g/g.mkv'}
+            t.library._video_targets = {'s/g.mkv': 'movies/x/020.0.g/g.mkv'}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._nfo_video('s/Movie.nfo')
@@ -2137,7 +2149,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('takes the film of its rule for a ruled-out video'):
-            t.library._video_targets = {'s/f.mkv': 'x/010.0.f/f.mkv'}
+            t.library._video_targets = {'s/f.mkv': 'movies/x/010.0.f/f.mkv'}
             video_of.reset_mock()
             video_of.return_value = 's/g.mkv'
 
@@ -2284,16 +2296,22 @@ class LibraryTests(TestCase):
 
     def test__library_folder(t) -> None:
         with t.subTest('returns the folder below a library root'):
-            t.catalog.roots = frozenset(('shows', 'x'))
+            ret = t.library._library_folder('movies/f/f.mkv')
+            t.assertEqual(ret, 'movies/f')
 
-            ret = t.library._library_folder('x/010.0.f/f.mkv')
+        with t.subTest('returns the film folder below a collection'):
+            t.catalog.collections = dict.fromkeys(['x'])
 
-            t.assertEqual(ret, 'x/010.0.f')
+            ret = t.library._library_folder('movies/x/010.0.f/extras/c.mkv')
+
+            t.assertEqual(ret, 'movies/x/010.0.f')
+
+        with t.subTest('returns the collection folder of a file in it'):
+            ret = t.library._library_folder('movies/x/INFO.yaml')
+            t.assertEqual(ret, 'movies/x')
 
         with t.subTest("returns '' for a path outside the roots"):
-            t.catalog.roots = frozenset(('shows', 'x'))
-
-            ret = t.library._library_folder('staging/f/f.mkv')
+            ret = t.library._library_folder('x/010.0.f/f.mkv')
 
             t.assertEqual(ret, '')
 
@@ -3081,14 +3099,16 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes the INFO.yaml of a film in a collection'):
-            t.catalog.roots = frozenset(('shows', 'movies', 'saga'))
+            t.catalog.collections = dict.fromkeys(['saga'])
             info_file_class.reset_mock()
             t.library.__dict__.pop('_info_files', None)
             t.library._placements = {'c.mkv': placement('movie', crc32='')}
             t.library._rules = {
                 'c.mkv': rule(movie='m.2001', collection='saga', order='020.0')
             }
-            t.library._targets = {'c.mkv': 'saga/020.0.m.2001/m.2001.mkv'}
+            t.library._targets = {
+                'c.mkv': 'movies/saga/020.0.m.2001/m.2001.mkv'
+            }
             t.library._attributes = {'c.mkv': sentinel.c}
             t.library._kept_entries = {}
             t.library._copy_cases = {}
@@ -3096,7 +3116,7 @@ class LibraryTests(TestCase):
 
             ret = t.library._info_files
 
-            t.assertEqual(ret, {'saga/020.0.m.2001/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'movies/saga/020.0.m.2001/INFO.yaml': 'text'})
             info_file_class.assert_called_once_with(
                 [library.InfoItem('m.2001.mkv', None, sentinel.c, '', False)],
                 show='',
@@ -3293,14 +3313,18 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, frozenset())
 
         with t.subTest('returns a video that moves in a film folder'):
-            t.catalog.roots = frozenset(('shows', 'movies', 'x'))
+            t.catalog.collections = dict.fromkeys(['x'])
             t.library.__dict__.pop('_moved', None)
-            t.library._placements = {'x/010.0.f/f.mkv': placement('movie')}
-            t.library._targets = {'x/010.0.f/f.mkv': 'x/010.0.f/f.en.mkv'}
+            t.library._placements = {
+                'movies/x/010.0.f/f.mkv': placement('movie')
+            }
+            t.library._targets = {
+                'movies/x/010.0.f/f.mkv': 'movies/x/010.0.f/f.en.mkv'
+            }
 
             ret = t.library._moved
 
-            t.assertEqual(ret, frozenset({'x/010.0.f/f.mkv'}))
+            t.assertEqual(ret, frozenset({'movies/x/010.0.f/f.mkv'}))
 
     def test__renamed(t) -> None:
         with t.subTest('returns the new path of a video in its folder'):
@@ -4749,7 +4773,7 @@ class MovieFolderTests(TestCase):
         with t.subTest('puts the order tag before the movie in a collection'):
             film = rule(movie='m.2001', collection='saga', order='030.5')
             ret = library._movie_folder(film)
-            t.assertEqual(ret, 'saga/030.5.m.2001')
+            t.assertEqual(ret, 'movies/saga/030.5.m.2001')
 
         with t.subTest('returns the series folder for a film of a series'):
             ret = library._movie_folder(rule(movie='m.2001', series='saga'))

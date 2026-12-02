@@ -16,6 +16,7 @@ from video_library.check import (
     _reading_line,
     _reading_problems,
     _series_problems,
+    _videos_by_folder,
     _widths_by_show,
     resolve_preview,
 )
@@ -1068,7 +1069,7 @@ class PlanCheckTests(TestCase):
             stacks.reset_mock()
             stacks.return_value = []
             collection_movies.return_value = {
-                'x/010.0.film.one.2001': 'film.one.2001'
+                'movies/x/010.0.film.one.2001': 'film.one.2001'
             }
             t.plan_check._rows = [
                 Row('move', 'F/a.mkv',
@@ -1077,7 +1078,7 @@ class PlanCheckTests(TestCase):
                 Row('move', 'O/a.mkv', 'other/x/a.mkv', ''),
                 Row('move', 'F/b.mkv', 'movies/film.2001/film.2001.mkv', ''),
                 Row('move', 'C/a.mkv',
-                    'x/010.0.film.one.2001/film.one.2001.mkv', ''),
+                    'movies/x/010.0.film.one.2001/film.one.2001.mkv', ''),
             ]  # fmt: skip
 
             ret = t.plan_check._stack_problems
@@ -1094,13 +1095,13 @@ class PlanCheckTests(TestCase):
                 ['film.one.2001.a.mkv', 'film.one.2001.b.mkv']
             ]
             collection_movies.return_value = {
-                'x/010.0.film.one.2001': 'film.one.2001'
+                'movies/x/010.0.film.one.2001': 'film.one.2001'
             }
             t.plan_check._rows = [
                 Row('move', 'C/a.mkv',
-                    'x/010.0.film.one.2001/film.one.2001.a.mkv', ''),
+                    'movies/x/010.0.film.one.2001/film.one.2001.a.mkv', ''),
                 Row('move', 'C/b.mkv',
-                    'x/010.0.film.one.2001/film.one.2001.b.mkv', ''),
+                    'movies/x/010.0.film.one.2001/film.one.2001.b.mkv', ''),
             ]  # fmt: skip
 
             ret = t.plan_check._stack_problems
@@ -1110,7 +1111,7 @@ class PlanCheckTests(TestCase):
                 [
                     (
                         'Kodi stacks film.one.2001.a.mkv and '
-                        'film.one.2001.b.mkv in x/010.0.film.one.2001'
+                        'film.one.2001.b.mkv in movies/x/010.0.film.one.2001'
                     ),
                 ],
             )
@@ -1268,7 +1269,7 @@ class PlanCheckTests(TestCase):
         entry_movies.return_value = {}
         film_problems.return_value = ['entry']
         collection_movies.return_value = {
-            'x/010.0.film.one.2001': 'film.one.2001',
+            'movies/x/010.0.film.one.2001': 'film.one.2001',
         }
         series_folders.return_value = {'movies/some.series'}
         episode_problems.return_value = ['episode']
@@ -1329,7 +1330,7 @@ class PlanCheckTests(TestCase):
         with t.subTest('replays a film of a collection'):
             reading_problems.reset_mock()
             library_paths.return_value = [
-                'x/010.0.film.one.2001/film.one.2001.mkv'
+                'movies/x/010.0.film.one.2001/film.one.2001.mkv'
             ]
 
             ret = t.plan_check._kodi_problems
@@ -1339,7 +1340,7 @@ class PlanCheckTests(TestCase):
                 reading_problems.mock_calls,
                 [
                     call(
-                        'x/010.0.film.one.2001/film.one.2001.mkv',
+                        'movies/x/010.0.film.one.2001/film.one.2001.mkv',
                         'film.one.2001',
                     )
                 ],
@@ -1352,7 +1353,7 @@ class PlanCheckTests(TestCase):
             reading_problems.reset_mock()
             library_paths.return_value = [
                 'shows/show.one/extras/clip.mkv',
-                'x/010.0.film.one.2001/INFO.yaml',
+                'movies/x/010.0.film.one.2001/INFO.yaml',
                 'x/pack/clip.mkv',
             ]
 
@@ -1366,6 +1367,18 @@ class PlanCheckTests(TestCase):
                 + reading_problems.mock_calls,
                 [],
             )
+
+        with t.subTest('skips a video under extras of a collection film'):
+            reading_problems.reset_mock()
+            library_paths.return_value = [
+                'movies/x/010.0.film.one.2001/extras/clip.mkv',
+                'movies/x/010.0.film.one.2001/extras/deep/clip.mkv',
+            ]
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, [])
+            reading_problems.assert_not_called()
 
     def test__series_folders(t) -> None:
         with t.subTest('finds a folder with a stem of another film'):
@@ -1392,7 +1405,7 @@ class PlanCheckTests(TestCase):
             t.plan_check.__dict__.pop('_series_folders', None)
             t.plan_check._video_stems = {
                 'movies/film.three/extras': ['clip'],
-                'x/010.0.film.four': ['film.five'],
+                'movies/x/010.0.film.four': ['film.five'],
             }
 
             ret = t.plan_check._series_folders
@@ -1940,8 +1953,8 @@ class PlanCheckTests(TestCase):
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__collection_movies(t, order_tags: PropertyMock) -> None:
         order_tags.return_value = {
-            'x/010.0.film.one.2001': '010.0',
-            'x/2a.film.two': '2a',
+            'movies/x/010.0.film.one.2001': '010.0',
+            'movies/x/2a.film.two': '2a',
             'x/film.three': '',
         }
 
@@ -1950,8 +1963,8 @@ class PlanCheckTests(TestCase):
         t.assertEqual(
             ret,
             {
-                'x/010.0.film.one.2001': 'film.one.2001',
-                'x/2a.film.two': 'film.two',
+                'movies/x/010.0.film.one.2001': 'film.one.2001',
+                'movies/x/2a.film.two': 'film.two',
                 'x/film.three': 'film.three',
             },
         )
@@ -2066,9 +2079,9 @@ class PlanCheckTests(TestCase):
     def test__order_problems(t, order_tags: PropertyMock) -> None:
         with t.subTest('refuses an order tag of a wrong form'):
             order_tags.return_value = {
-                'saga/2a.film.2001': '2a',
-                'saga/film.2001': '',
-                'saga/030.5.film.2001': '030.5',
+                'movies/saga/2a.film.2001': '2a',
+                'movies/saga/film.2001': '',
+                'movies/saga/030.5.film.2001': '030.5',
             }
 
             ret = t.plan_check._order_problems
@@ -2076,22 +2089,24 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'order tag of a wrong form: saga/2a.film.2001',
-                    'order tag of a wrong form: saga/film.2001',
+                    'order tag of a wrong form: movies/saga/2a.film.2001',
+                    'order tag of a wrong form: movies/saga/film.2001',
                 ],
             )
 
         with t.subTest('refuses an order tag of two films of a collection'):
             order_tags.return_value = {
-                'saga/020.0.one.2001': '020.0',
-                'saga/020.0.two.2002': '020.0',
-                'saga/020.5.three.2003': '020.5',
-                'other/020.0.four.2004': '020.0',
+                'movies/saga/020.0.one.2001': '020.0',
+                'movies/saga/020.0.two.2002': '020.0',
+                'movies/saga/020.5.three.2003': '020.5',
+                'movies/other/020.0.four.2004': '020.0',
             }
 
             ret = t.plan_check._order_problems
 
-            t.assertEqual(ret, ['order tag 020.0 names 2 films in saga'])
+            t.assertEqual(
+                ret, ['order tag 020.0 names 2 films in movies/saga']
+            )
 
         with t.subTest('counts no tag of a wrong form as a shared tag'):
             order_tags.return_value = {'saga/a.2001': '', 'saga/b.2002': ''}
@@ -2115,14 +2130,17 @@ class PlanCheckTests(TestCase):
         kept_film_folders: PropertyMock,
         video_stems: PropertyMock,
     ) -> None:
-        collection_folders.return_value = ['saga/020.0.film.2001', 'saga/x']
+        collection_folders.return_value = [
+            'movies/saga/020.0.film.2001',
+            'movies/saga/x',
+        ]
         kept_film_folders.return_value = [
-            'saga/010.0.film.one',
-            'saga/020.0.film.2001',
+            'movies/saga/010.0.film.one',
+            'movies/saga/020.0.film.2001',
         ]
         video_stems.return_value = {
-            'saga/020.0.film.2001': ['film.2001.en', 'film.2001.ja'],
-            'saga/010.0.film.one': ['film.one'],
+            'movies/saga/020.0.film.2001': ['film.2001.en', 'film.2001.ja'],
+            'movies/saga/010.0.film.one': ['film.one'],
         }
 
         ret = t.plan_check._order_tags
@@ -2130,19 +2148,25 @@ class PlanCheckTests(TestCase):
         t.assertEqual(
             ret,
             {
-                'saga/020.0.film.2001': '020.0',
-                'saga/x': '',
-                'saga/010.0.film.one': '010.0',
+                'movies/saga/020.0.film.2001': '020.0',
+                'movies/saga/x': '',
+                'movies/saga/010.0.film.one': '010.0',
             },
         )
 
     @patch.object(PlanCheck, '_library_rows', new_callable=PropertyMock)
     def test__collection_folders(t, library_rows: PropertyMock) -> None:
         library_rows.return_value = [
+            Row('create', '', 'movies/saga/020.0.film.2001/INFO.yaml', ''),
             Row('create', '', 'saga/020.0.film.2001/INFO.yaml', ''),
             Row('create', '', 'movies/film.2001/INFO.yaml', ''),
             Row('create', '', 'shows/x/INFO.yaml', ''),
-            Row('create', '', 'saga/020.0.film.2001/extras/INFO.yaml', ''),
+            Row(
+                'create',
+                '',
+                'movies/saga/020.0.film.2001/extras/INFO.yaml',
+                '',
+            ),
             Row('create', '', 'saga/INFO.yaml', ''),
             Row('create', '', 'clips/020.0.foo/.nomedia', ''),
             Row('move', 'a/INFO.yaml', 'clips/020.0.foo/INFO.yaml', ''),
@@ -2150,39 +2174,42 @@ class PlanCheckTests(TestCase):
 
         ret = t.plan_check._collection_folders
 
-        t.assertEqual(ret, ['saga/020.0.film.2001'])
+        t.assertEqual(ret, ['movies/saga/020.0.film.2001'])
 
     @patch.object(PlanCheck, '_collections', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
     def test__kept_film_folders(
         t, kept_paths: PropertyMock, collections: PropertyMock
     ) -> None:
-        collections.return_value = {'x'}
+        collections.return_value = {'movies/x'}
         kept_paths.return_value = [
-            'x/020.0.film.two/film.two.mkv',
-            'x/010.0.film.one/film.one.mkv',
-            'x/010.0.film.one/INFO.yaml',
-            'x/020.0.film.two/extras/clip.mkv',
-            'x/a.mkv',
+            'movies/x/020.0.film.two/film.two.mkv',
+            'movies/x/010.0.film.one/film.one.mkv',
+            'movies/x/010.0.film.one/INFO.yaml',
+            'movies/x/020.0.film.two/extras/clip.mkv',
+            'movies/x/a.mkv',
             'other/pack/INFO.yaml',
             'movies/film.one/film.one.mkv',
+            'movies/film.one/extras/clip.mkv',
         ]
 
         ret = t.plan_check._kept_film_folders
 
-        t.assertEqual(ret, ['x/010.0.film.one', 'x/020.0.film.two'])
+        t.assertEqual(
+            ret, ['movies/x/010.0.film.one', 'movies/x/020.0.film.two']
+        )
 
     @patch.object(PlanCheck, '_collection_folders', new_callable=PropertyMock)
     def test__collections(t, collection_folders: PropertyMock) -> None:
         collection_folders.return_value = [
-            'x/010.0.film.one',
-            'x/020.0.film.two',
-            'y/010.0.film.three',
+            'movies/x/010.0.film.one',
+            'movies/x/020.0.film.two',
+            'movies/y/010.0.film.three',
         ]
 
         ret = t.plan_check._collections
 
-        t.assertEqual(ret, {'x', 'y'})
+        t.assertEqual(ret, {'movies/x', 'movies/y'})
 
     @patch.object(PlanCheck, '_second_info_folders', new_callable=PropertyMock)
     @patch.object(
@@ -2692,7 +2719,7 @@ class ReadingProblemsTests(TestCase):
         t.clean_title.return_value = ('film one', '2001')
 
         ret = _reading_problems(
-            'x/010.0.film.one.2001/film.one.2001.mkv', 'film.one.2001'
+            'movies/x/010.0.film.one.2001/film.one.2001.mkv', 'film.one.2001'
         )
 
         t.assertEqual(ret, [])
@@ -2702,7 +2729,7 @@ class ReadingProblemsTests(TestCase):
             t.clean_title.return_value = ('film one', '')
 
             ret = _reading_problems(
-                'x/010.0.film.one/film.one.mkv', 'film.one'
+                'movies/x/010.0.film.one/film.one.mkv', 'film.one'
             )
 
             t.assertEqual(ret, [])
@@ -2720,7 +2747,7 @@ class ReadingProblemsTests(TestCase):
         t.clean_title.return_value = ('film', '2002')
 
         ret = _reading_problems(
-            'x/020.0.film.two.2002/film.two.2002.mkv', 'film.two.2002'
+            'movies/x/020.0.film.two.2002/film.two.2002.mkv', 'film.two.2002'
         )
 
         t.assertEqual(
@@ -2728,7 +2755,7 @@ class ReadingProblemsTests(TestCase):
             [
                 (
                     "Kodi reads 'film' 2002 from "
-                    'x/020.0.film.two.2002/film.two.2002.mkv'
+                    'movies/x/020.0.film.two.2002/film.two.2002.mkv'
                 ),
             ],
         )
@@ -2836,14 +2863,87 @@ class WidthsByShowTests(TestCase):
             t.assertEqual(ret, {})
 
 
+class VideosByFolderTests(TestCase):
+    """Unit tests for video_library.check._videos_by_folder."""
+
+    def test__videos_by_folder(t) -> None:
+        for title, paths, expected in (
+            (
+                'keys a video by its film folder',
+                ['movies/film.2001/film.2001.mkv'],
+                {'movies/film.2001': ['movies/film.2001/film.2001.mkv']},
+            ),
+            (
+                'keys a video under extras/ by its film folder',
+                ['movies/film.2001/extras/clip.mkv'],
+                {'movies/film.2001': ['movies/film.2001/extras/clip.mkv']},
+            ),
+            (
+                'keys a video by the film folder of its collection',
+                ['movies/x/010.0.film.one/film.one.mkv'],
+                {
+                    'movies/x/010.0.film.one': [
+                        'movies/x/010.0.film.one/film.one.mkv'
+                    ]
+                },
+            ),
+            (
+                'keys a video under extras/ of a collection film',
+                ['movies/x/010.0.film.one/extras/clip.mkv'],
+                {
+                    'movies/x/010.0.film.one': [
+                        'movies/x/010.0.film.one/extras/clip.mkv'
+                    ]
+                },
+            ),
+            (
+                'keys a video in a sub-folder of a film by the sub-folder',
+                ['movies/film.2001/sub/clip.mkv'],
+                {'movies/film.2001/sub': ['movies/film.2001/sub/clip.mkv']},
+            ),
+            (
+                'keys an episode by its show folder',
+                ['shows/show/s01/show.s01e01.mkv'],
+                {'shows/show': ['shows/show/s01/show.s01e01.mkv']},
+            ),
+            (
+                'groups the videos of one folder',
+                [
+                    'movies/film.2001/film.2001.mkv',
+                    'movies/film.2001/extras/clip.mkv',
+                ],
+                {
+                    'movies/film.2001': [
+                        'movies/film.2001/film.2001.mkv',
+                        'movies/film.2001/extras/clip.mkv',
+                    ]
+                },
+            ),
+            (
+                'leaves out a file that is not a video',
+                ['movies/film.2001/INFO.yaml'],
+                {},
+            ),
+            (
+                'leaves out a video outside a library folder',
+                ['staging/a.mkv'],
+                {},
+            ),
+        ):
+            with t.subTest(title):
+                ret = _videos_by_folder(paths)
+
+                t.assertEqual(ret, expected)
+
+
 class OrderTagTests(TestCase):
     """Unit tests for video_library.check._order_tag."""
 
     def test__order_tag(t) -> None:
         for folder, stems in (
-            ('saga/020.0.film.2001', ['film.2001']),
-            ('saga/020.0.9.film.one.1999', ['9.film.one.1999']),
-            ('saga/020.0.film.2001', ['other.2001', 'film.2001']),
+            ('movies/saga/020.0.film.2001', ['film.2001']),
+            ('movies/saga/020.0.9.film.one.1999', ['9.film.one.1999']),
+            ('movies/saga/020.0.film.2001', ['other.2001', 'film.2001']),
         ):
             with t.subTest(
                 'returns the part before a whole stem',
@@ -2854,21 +2954,23 @@ class OrderTagTests(TestCase):
                 t.assertEqual(ret, '020.0')
 
         with t.subTest('returns the part before a stem without its label'):
-            ret = _order_tag('saga/030.5.film.2001', ['film.2001.ja'])
+            ret = _order_tag('movies/saga/030.5.film.2001', ['film.2001.ja'])
             t.assertEqual(ret, '030.5')
 
         with t.subTest('returns the part before a label of several words'):
-            ret = _order_tag('saga/030.5.film.2001', ['film.2001.3d.hsbs'])
+            ret = _order_tag(
+                'movies/saga/030.5.film.2001', ['film.2001.3d.hsbs']
+            )
             t.assertEqual(ret, '030.5')
 
         with t.subTest('returns no tag for a stem that starts with a dot'):
-            ret = _order_tag('saga/030.5.', ['.2001'])
+            ret = _order_tag('movies/saga/030.5.', ['.2001'])
             t.assertEqual(ret, '')
 
         for folder, stems in (
             ('saga/film.2001', ['film.2001']),
-            ('saga/020.0.film.2001', ['clip']),
-            ('saga/020.0.film.2001', []),
+            ('movies/saga/020.0.film.2001', ['clip']),
+            ('movies/saga/020.0.film.2001', []),
         ):
             with t.subTest(
                 'returns no tag when no stem fits', folder=folder, stems=stems

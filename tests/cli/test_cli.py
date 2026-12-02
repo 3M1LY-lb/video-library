@@ -104,12 +104,12 @@ COPIES_LISTING = [
 # Two copies of each of two films of the collection x. Kodi stacks the
 # labels a and b, and it does not stack the labels hd and sd.
 COPIES_TABLE = (
-    'move\tstaging/a.mkv\tx/010.0.film.one.2001/film.one.2001.a.mkv\t\n'
-    'move\tstaging/b.mkv\tx/010.0.film.one.2001/film.one.2001.b.mkv\t\n'
-    'create\t\tx/010.0.film.one.2001/INFO.yaml\t\n'
-    'move\tstaging/hd.mkv\tx/020.0.film.two.2002/film.two.2002.hd.mkv\t\n'
-    'move\tstaging/sd.mkv\tx/020.0.film.two.2002/film.two.2002.sd.mkv\t\n'
-    'create\t\tx/020.0.film.two.2002/INFO.yaml\t\n'
+    'move\tstaging/a.mkv\tmovies/x/010.0.film.one.2001/film.one.2001.a.mkv\t\n'
+    'move\tstaging/b.mkv\tmovies/x/010.0.film.one.2001/film.one.2001.b.mkv\t\n'
+    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t\n'
+    'move\tstaging/hd.mkv\tmovies/x/020.0.film.two.2002/film.two.2002.hd.mkv\t\n'
+    'move\tstaging/sd.mkv\tmovies/x/020.0.film.two.2002/film.two.2002.sd.mkv\t\n'
+    'create\t\tmovies/x/020.0.film.two.2002/INFO.yaml\t\n'
     'rmdir\tstaging\t\t\n'
 )
 WIDTHS_LISTING = [
@@ -579,7 +579,7 @@ class PlanCommandTests(TestCase):
             [
                 'rulings: 0',
                 (
-                    'no Kodi .nfo file in x/020.0.film.two: Kodi reads the '
+                    'no Kodi .nfo file in movies/x/020.0.film.two: Kodi reads the '
                     'folder name, with the order tag'
                 ),
             ],
@@ -659,19 +659,19 @@ class PlanCommandTests(TestCase):
             [
                 'rulings: 0',
                 (
-                    'XML fault in x/010.0.film.one/film.one.nfo: the plan '
+                    'XML fault in movies/x/010.0.film.one/film.one.nfo: the plan '
                     'reads the values before the fault'
                 ),
                 (
-                    "sort title 'other' in x/010.0.film.one/film.one.nfo: the "
+                    "sort title 'other' in movies/x/010.0.film.one/film.one.nfo: the "
                     "sort key is 'pre0100'"
                 ),
                 (
-                    "set 'set two' in x/020.0.film.two/film.two.nfo: the "
+                    "set 'set two' in movies/x/020.0.film.two/film.two.nfo: the "
                     "catalog gives 'set one'"
                 ),
                 (
-                    "sort title 'other' in x/020.0.film.two/film.two.nfo: the "
+                    "sort title 'other' in movies/x/020.0.film.two/film.two.nfo: the "
                     "sort key is 'pre0200'"
                 ),
             ],
@@ -716,11 +716,11 @@ class PlanCommandTests(TestCase):
             [
                 (
                     'move\tstaging/film.one/film.one.nfo\t'
-                    'x/010.0.film.one/film.one.nfo\t'
+                    'movies/x/010.0.film.one/film.one.nfo\t'
                 ),
                 (
                     'move\tstaging/film.two/film.two.nfo\t'
-                    'x/020.0.film.two/film.two.nfo\t'
+                    'movies/x/020.0.film.two/film.two.nfo\t'
                 ),
                 (
                     'remove\tstaging/film.two/info.nfo\t'
@@ -734,7 +734,7 @@ class PlanCommandTests(TestCase):
                 'rulings: 0',
                 (
                     "film .nfo with the root 'episodedetails': "
-                    'x/010.0.film.one/film.one.nfo'
+                    'movies/x/010.0.film.one/film.one.nfo'
                 ),
             ],
         )
@@ -771,12 +771,12 @@ class PlanCommandTests(TestCase):
             [
                 'rulings: 0',
                 (
-                    "set 'set two' in x/010.0.film.one/film.one.nfo: the "
+                    "set 'set two' in movies/x/010.0.film.one/film.one.nfo: the "
                     "catalog gives 'set one'"
                 ),
                 (
                     "film .nfo with the root 'episodedetails': "
-                    'x/010.0.film.one/film.one.nfo'
+                    'movies/x/010.0.film.one/film.one.nfo'
                 ),
             ],
         )
@@ -830,7 +830,7 @@ class PlanCommandTests(TestCase):
                 'rulings: 0',
                 (
                     "sort title 'pre0200 hd' in "
-                    'x/020.0.film.two.2002/film.two.2002.nfo: the sort key is '
+                    'movies/x/020.0.film.two.2002/film.two.2002.nfo: the sort key is '
                     "'pre0200'"
                 ),
             ],
@@ -845,15 +845,15 @@ class PlanCommandTests(TestCase):
                     ('d', 'staging'),
                     ('f', 'staging/film.one.2001.nfo'),
                     ('d', 'x'),
-                    ('d', 'x/010.0.film.one.2001'),
-                    ('f', 'x/010.0.film.one.2001/film.one.2001.mkv'),
-                    ('f', 'x/010.0.film.one.2001/INFO.yaml'),
+                    ('d', 'movies/x/010.0.film.one.2001'),
+                    ('f', 'movies/x/010.0.film.one.2001/film.one.2001.mkv'),
+                    ('f', 'movies/x/010.0.film.one.2001/INFO.yaml'),
                 ]
             )
         )
         t.inputs['damage'].write_text('')
         t.inputs['catalog'].write_text(
-            "[[rule]]\nmatch = '^x/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^movies/x/'\naction = 'keep'\n\n"
             "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
             "collection = 'x'\norder = '010.0'\n\n"
             "[[collection]]\nname = 'x'\nsort_prefix = 'pre'\n"
@@ -871,7 +871,7 @@ class PlanCommandTests(TestCase):
                 'rulings: 0',
                 (
                     "sort title 'other' in "
-                    'x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
+                    'movies/x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
                     "'pre0100'"
                 ),
             ],
@@ -914,7 +914,7 @@ class PlanCommandTests(TestCase):
                 'rulings: 0',
                 (
                     "sort title 'other' in "
-                    'x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
+                    'movies/x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
                     "'pre0100'"
                 ),
             ],
@@ -2132,7 +2132,7 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
             'Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in '
-            'x/010.0.film.one.2001\n'
+            'movies/x/010.0.film.one.2001\n'
             'check failed: 1 problems\n',
         )
 
