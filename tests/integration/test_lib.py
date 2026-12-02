@@ -635,6 +635,38 @@ KEPT_VIDEOS_CATALOG = f"""
 match = '^shows/x/extras/.*\\.mkv$'
 action = 'keep'
 {NEW_EXTRAS_RULE}"""
+IN_PLACE_FILES = [
+    'shows/x/INFO.yaml',
+    'shows/x/x.s01e01.pilot.mkv',
+    'shows/x/x.s01e02.mkv',
+    'shows/x/extras/.nomedia',
+    'shows/x/extras/x.clip.mkv',
+]
+IN_PLACE_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e02.mkv']
+
+[[rule]]
+match = '^shows/x/extras/x\\.clip\\.mkv$'
+show = 'x'
+regular_seasons = 1
+extra = true
+
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.pilot\\.mkv$'
+show = 'x'
+regular_seasons = 1
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+"""
+IN_PLACE_STREAMS = f'{STREAM_HEADER}\n' + ''.join(
+    f'{path}\t1\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
+    for path in ('shows/x/extras/x.clip.mkv', 'shows/x/x.s01e01.pilot.mkv')
+)
 EPISODE_COPIES = (
     'copies/one/Show.X.S01E01.Pilot.en.srt',
     'copies/one/Show.X.S01E01.Pilot.mkv',
@@ -4866,6 +4898,57 @@ class WritePlanTests(TestCase):
                     ],
                 )
                 t.assertEqual(after, before)
+
+    def test_entry_of_a_video_in_its_place(t) -> None:
+        folder = t.root.parent / 'in-place'
+        folder.mkdir()
+        inputs = listed_inputs(
+            folder,
+            {'shows/x/INFO.yaml': 'files:\n  x.s01e02.mkv:\n'},
+            IN_PLACE_FILES,
+            IN_PLACE_CATALOG,
+        )
+        inputs['streams'].write_text(IN_PLACE_STREAMS)
+        out = folder / 'plan'
+
+        write_plan(**inputs, verified_on='2001-02-03', out=out)
+        rows = (out / 'plan.tsv').read_text().splitlines()
+        info = (out / 'preview/shows/x/INFO.yaml').read_text()
+        problems = check_plan(inputs['listing'], out / 'plan.tsv').problems
+
+        t.assertEqual(
+            rows,
+            [
+                (
+                    'keep\tshows/x/extras/x.clip.mkv\t'
+                    'shows/x/extras/x.clip.mkv\t'
+                ),
+                (
+                    'keep\tshows/x/x.s01e01.pilot.mkv\t'
+                    'shows/x/x.s01e01.pilot.mkv\t'
+                ),
+                'remove\tshows/x/INFO.yaml\t_removed/shows/x/INFO.yaml\t',
+                'keep\tshows/x/extras/.nomedia\tshows/x/extras/.nomedia\t',
+                'keep\tshows/x/x.s01e02.mkv\tshows/x/x.s01e02.mkv\t',
+                'create\t\tshows/x/INFO.yaml\t',
+            ],
+        )
+        t.assertEqual(
+            info,
+            'files:\n'
+            '  x.clip.mkv:\n'
+            '    resolution: 1080p\n'
+            '    video: AVC\n'
+            '    audio: AAC 2.0\n'
+            '    languages: en\n'
+            '  x.s01e01.pilot.mkv:\n'
+            '    resolution: 1080p\n'
+            '    video: AVC\n'
+            '    audio: AAC 2.0\n'
+            '    languages: en\n'
+            '  x.s01e02.mkv:\n',
+        )
+        t.assertEqual(problems, [])
 
     def test_film_in_a_collection(t) -> None:
         with t.subTest('places the files of a film in its collection'):

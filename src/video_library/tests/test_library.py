@@ -209,8 +209,16 @@ class LibraryTests(TestCase):
         t.library._placements = {
             'a/.actors/A_B.jpg': placement('artwork', extension='jpg'),
             'b/.actors/A_B.jpg': placement('artwork', extension='jpg'),
+            'shows/x/in.place.mkv': placement('extra'),
+            'shows/x/in.place.jpg': placement('artwork', extension='jpg'),
+            'New/moved.mkv': placement('episode'),
         }
         t.library.actor_namesakes = frozenset({'b/.actors/A_B.jpg'})
+        t.library._targets = {
+            'shows/x/in.place.mkv': 'shows/x/in.place.mkv',
+            'shows/x/in.place.jpg': 'shows/x/in.place.jpg',
+            'New/moved.mkv': 'shows/x/moved.mkv',
+        }
 
         with t.subTest('removes an actor namesake'):
             ret = t.library._action('b/.actors/A_B.jpg')
@@ -218,6 +226,18 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes the action of the kind of the placement'):
             ret = t.library._action('a/.actors/A_B.jpg')
+            t.assertEqual(ret, 'move')
+
+        with t.subTest('keeps a video at its own path'):
+            ret = t.library._action('shows/x/in.place.mkv')
+            t.assertEqual(ret, 'keep')
+
+        with t.subTest('moves a non-video at its own path'):
+            ret = t.library._action('shows/x/in.place.jpg')
+            t.assertEqual(ret, 'move')
+
+        with t.subTest('moves a video to another path'):
+            ret = t.library._action('New/moved.mkv')
             t.assertEqual(ret, 'move')
 
     def test__actor_targets(t) -> None:
