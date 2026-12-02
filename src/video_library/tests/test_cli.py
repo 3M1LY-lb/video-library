@@ -39,6 +39,13 @@ def plan_check(problems: list[str], notes: list[str]) -> Mock:
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
+    # The double of counted marks each count, so each count site shows in
+    # the expected output.
+    @patch(
+        f'{SRC}.counted',
+        autospec=True,
+        side_effect=lambda count, noun: f'[{count} {noun}]',
+    )
     # The double of escaped marks each printed line, so each print site
     # shows in the expected output.
     @patch(
@@ -61,6 +68,7 @@ class MainTests(TestCase):
         table_lines: Mock,
         drive_run: Mock,
         escaped: Mock,
+        counted: Mock,
     ) -> None:
         with t.subTest('default parameters'):
             check_plan.return_value = plan_check([], [])
@@ -172,7 +180,7 @@ class MainTests(TestCase):
             t.assertEqual(
                 stdout.getvalue(),
                 '<a note>\n<one problem>\n<two problem>\n'
-                '<check failed: 2 problems>\n',
+                '<check failed: [2 problem]>\n',
             )
 
         with t.subTest('check passes a plan without problems'):
@@ -187,7 +195,7 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 0)
             t.assertEqual(
-                stdout.getvalue(), '<a note>\n<check passed: 2 rows>\n'
+                stdout.getvalue(), '<a note>\n<check passed: [2 row]>\n'
             )
             table_lines.assert_called_once_with(Path('p.tsv'))
 
@@ -221,52 +229,52 @@ class MainTests(TestCase):
         for arguments, setup, expected_code, expected_text in (
             (['preflight', *drive, '--scope', 's'],
              {'failures': [], 'step_count': 4}, 0,
-             '<preflight passed: 4 steps>\n'),
+             '<preflight passed: [4 step]>\n'),
             (['preflight', *drive], {'failures': ['bad']}, 1,
-             '<bad>\n<preflight failed: 1 problems>\n'),
+             '<bad>\n<preflight failed: [1 problem]>\n'),
             (['apply', *drive], {'apply': ['move: a -> b']}, 0,
-             '<move: a -> b>\n<dry run: 1 steps, nothing changed>\n'),
+             '<move: a -> b>\n<dry run: [1 step], nothing changed>\n'),
             (['apply', *drive, '--real'], {'failures': ['bad']}, 1,
-             '<bad>\n<run not started: 1 problems>\n'),
+             '<bad>\n<run not started: [1 problem]>\n'),
             (['apply', *drive, '--real'],
              {'failures': [], 'apply': ['move: a -> b', 'not empty: c'],
               'verify_problems': [], 'done_count': 1}, 0,
-             ('<move: a -> b>\n<not empty: c>\n<run done: 2 steps>\n'
-              '<verify passed: 1 rows>\n')),
+             ('<move: a -> b>\n<not empty: c>\n<run done: [2 step]>\n'
+              '<verify passed: [1 row]>\n')),
             (['apply', *drive, '--real'],
              {'failures': [],
               'apply': stopping(['move: a -> b'], RunStopped('exists: c')),
               'verify_problems': [], 'done_count': 1}, 1,
              ('<move: a -> b>\n<run stopped: exists: c>\n'
-              '<verify passed: 1 rows>\n')),
+              '<verify passed: [1 row]>\n')),
             (['apply', *drive, '--real'],
              {'failures': [],
               'apply': stopping(['move: a -> b'], OSError(13, 'no', 'c')),
               'verify_problems': ['gone'], 'done_count': 1}, 1,
              ("<move: a -> b>\n<run stopped: [Errno 13] no: 'c'>\n"
-              '<gone>\n<verify failed: 1 problems>\n')),
+              '<gone>\n<verify failed: [1 problem]>\n')),
             (['undo', *drive, '--real'],
              {'undo': stopping(['move back: b -> a'], RunStopped('x'))},
              1, '<move back: b -> a>\n<run stopped: x>\n'),
             (['verify', *drive], {'verify_problems': ['gone']}, 1,
-             '<gone>\n<verify failed: 1 problems>\n'),
+             '<gone>\n<verify failed: [1 problem]>\n'),
             (['verify', *drive],
              {'verify_problems': [], 'done_count': 3}, 0,
-             '<verify passed: 3 rows>\n'),
+             '<verify passed: [3 row]>\n'),
             (['undo', *drive], {'undo': ['move back: b -> a']}, 0,
-             '<move back: b -> a>\n<dry run: 1 steps, nothing changed>\n'),
+             '<move back: b -> a>\n<dry run: [1 step], nothing changed>\n'),
             (['delete', *drive],
              {'deletions': ['delete: x (3 bytes)'], 'delete_failures': []}, 0,
              ('<delete: x (3 bytes)>\n<delete has no undo.>\n'
-              '<dry run: 1 files, nothing changed>\n')),
+              '<dry run: [1 file], nothing changed>\n')),
             (['delete', *drive, '--real'],
              {'deletions': ['fails: gone: y'], 'delete_failures': ['gone: y']},
-             1, '<fails: gone: y>\n<delete not started: 1 problems>\n'),
+             1, '<fails: gone: y>\n<delete not started: [1 problem]>\n'),
             (['delete', *drive, '--real'],
              {'deletions': ['delete: x (3 bytes)'], 'delete_failures': [],
               'delete': ['deleted: x']}, 0,
              ('<delete: x (3 bytes)>\n<delete has no undo.>\n<deleted: x>\n'
-              '<delete done: 1 files>\n')),
+              '<delete done: [1 file]>\n')),
             (['delete', *drive, '--real'],
              {'deletions': ['delete: x (3 bytes)'], 'delete_failures': [],
               'delete': stopping(['deleted: x'], OSError(13, 'no', 'y'))}, 1,
@@ -274,7 +282,7 @@ class MainTests(TestCase):
               "<run stopped: [Errno 13] no: 'y'>\n")),
             (['undo', *drive, '--real'],
              {'undo': ['move back: b -> a']}, 0,
-             '<move back: b -> a>\n<undo done: 1 steps>\n'),
+             '<move back: b -> a>\n<undo done: [1 step]>\n'),
             (['apply', *drive, '--scope', 's'], {'step_count': 0}, 1,
              '<scope selects no row: s>\n'),
         ):  # fmt: skip
@@ -310,7 +318,7 @@ class MainTests(TestCase):
             t.assertEqual(
                 stdout.getvalue(),
                 '<a note>\n<move: a -> b>\n'
-                '<dry run: 1 steps, nothing changed>\n',
+                '<dry run: [1 step], nothing changed>\n',
             )
 
         with t.subTest('preflight prints each note before its report'):
@@ -326,7 +334,7 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 0)
             t.assertEqual(
-                stdout.getvalue(), '<a note>\n<preflight passed: 4 steps>\n'
+                stdout.getvalue(), '<a note>\n<preflight passed: [4 step]>\n'
             )
 
         with t.subTest('apply runs the plan check before the preflight'):
@@ -341,7 +349,7 @@ class MainTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(
                 stdout.getvalue(),
-                '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
+                '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
                 Path('l.tsv'), Path('p.tsv'), None
@@ -360,7 +368,7 @@ class MainTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(
                 stdout.getvalue(),
-                '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
+                '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
                 Path('l.tsv'), Path('p.tsv'), None
@@ -379,7 +387,7 @@ class MainTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(
                 stdout.getvalue(),
-                '<a note>\n<bad row: x>\n<check failed: 1 problems>\n',
+                '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
                 Path('l.tsv'), Path('p.tsv'), None

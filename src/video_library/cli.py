@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from re import error as PatternError
 
-from video_library.apply import DriveRun, RunStopped
+from video_library.apply import DriveRun, RunStopped, counted
 from video_library.controls import escaped
 from video_library.files import table_lines
 from video_library.journal import JournalError

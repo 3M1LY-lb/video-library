@@ -1902,7 +1902,7 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
             f'two 3D parts in the name: {new}\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_plan_ruling_id(t) -> None:
@@ -2107,7 +2107,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             f"row has a bad ruling 'Notes\\x1bcase': {FILM}/notes.txt\n"
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_unlisted_folder(t) -> None:
@@ -2125,7 +2125,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'rmdir row for an unlisted folder: unlisted-empty\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_refused_path(t) -> None:
@@ -2177,7 +2177,7 @@ class PlanCommandTests(TestCase):
             'note: no preview folder: INFO.yaml cover not tested\n'
             'Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in '
             'movies/x/010.0.film.one.2001\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_film_folders_with_a_year(t) -> None:
@@ -2205,7 +2205,7 @@ class PlanCommandTests(TestCase):
             'note: no preview folder: INFO.yaml cover not tested\n'
             "Kodi reads 'film four hsbs' from "
             'movies/film.four.2004/film.four.hsbs.3d.mkv\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_movie_folders(t) -> None:
@@ -2272,7 +2272,7 @@ class PlanCommandTests(TestCase):
             'note: no preview folder: INFO.yaml cover not tested\n'
             'video below a movie folder: '
             'movies/film.2001/clips/film.2001.mkv\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_episode_widths(t) -> None:
@@ -2294,7 +2294,7 @@ class PlanCommandTests(TestCase):
             'note: no preview folder: INFO.yaml cover not tested\n'
             'episode numbers of 2 and 3 digits in shows/show.one: '
             'show.one.s01e01.first.mkv, show.one.s01e100.last.mkv\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_sami_subtitle_name(t) -> None:
@@ -2314,7 +2314,7 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
             'not a subtitle name: shows/some.show/other.name.ko.smi\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_video_without_an_info_entry(t) -> None:
@@ -2338,7 +2338,7 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'video without an INFO.yaml entry: '
             'shows/cover.show/cover.show.s01e05.ep5.ts\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_check_videos_with_info_entries(t) -> None:
@@ -2567,7 +2567,7 @@ class ApplyCommandTests(TestCase):
         )
         t.assertTrue(
             ret.stdout.endswith(
-                'run stopped: dry run found 1 problems, nothing changed\n'
+                'run stopped: dry run found 1 problem, nothing changed\n'
             )
         )
 
@@ -2598,7 +2598,7 @@ class ApplyCommandTests(TestCase):
         t.assertTrue(
             ret.stdout.endswith(
                 'preview path leaves the preview folder: '
-                'shows/show.one/INFO.yaml\ncheck failed: 1 problems\n'
+                'shows/show.one/INFO.yaml\ncheck failed: 1 problem\n'
             ),
             ret.stdout,
         )
@@ -2677,7 +2677,7 @@ class ApplyCommandTests(TestCase):
                 'shows/show.one\n'
                 'video without an INFO.yaml entry: '
                 'shows/show.one/show.one.s01e03.mkv\n'
-                'check failed: 1 problems\n',
+                'check failed: 1 problem\n',
             )
 
     def test_drive_commands_read_a_second_preview(t) -> None:
@@ -2701,7 +2701,7 @@ class ApplyCommandTests(TestCase):
                     'shows/show.one\n'
                     'video without an INFO.yaml entry: '
                     'shows/show.one/show.one.s01e03.mkv\n'
-                    'check failed: 1 problems\n',
+                    'check failed: 1 problem\n',
                 )
 
     def test_check_refuses_an_info_file_in_both_previews(t) -> None:
@@ -2716,7 +2716,7 @@ class ApplyCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'INFO.yaml in both preview folders: shows/show.one/INFO.yaml\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_apply_writes_no_file_of_a_second_preview(t) -> None:
@@ -2798,7 +2798,7 @@ class ApplyCommandTests(TestCase):
             'note: no planned INFO.yaml: shows/show.one\n'
             'note: INFO.yaml from --preview: movies/film.title.2001\n'
             '--preview path leaves its folder: shows/show.one/INFO.yaml\n'
-            'check failed: 1 problems\n',
+            'check failed: 1 problem\n',
         )
 
     def test_apply_run_stop(t) -> None:
@@ -2865,7 +2865,7 @@ class ApplyCommandTests(TestCase):
                     ret.stdout,
                     'video without an INFO.yaml entry: '
                     'shows/show.one/show.one.s01e03.mkv\n'
-                    'check failed: 1 problems\n',
+                    'check failed: 1 problem\n',
                 )
 
     def test_apply_plan_folder(t) -> None:

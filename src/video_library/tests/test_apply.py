@@ -452,3 +452,17 @@ class EmptiersInTests(TestCase):
             with t.subTest(name):
                 ret = apply._emptiers_in(rows)
                 t.assertEqual(ret, expected)
+
+
+class CountedTests(TestCase):
+    """Unit tests for video_library.apply.counted."""
+
+    def test_counted(t) -> None:
+        for name, count, expected in (
+            ('the singular for 1', 1, '1 noun'),
+            ('the plural for 0', 0, '0 nouns'),
+            ('the plural for 2', 2, '2 nouns'),
+        ):
+            with t.subTest(name):
+                ret = apply.counted(count, 'noun')
+                t.assertEqual(ret, expected)

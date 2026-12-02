@@ -836,7 +836,7 @@ class DriveRunTests(TestCase):
             dry,
             (
                 ['old path exists: Removed'],
-                'dry run found 1 problems, nothing changed',
+                'dry run found 1 problem, nothing changed',
             ),
         )
         with t.assertRaises(RunStopped) as caught:
@@ -1115,16 +1115,16 @@ class DriveRunTests(TestCase):
             ('a moved file is missing at its new path', moved.unlink,
              ([('new path missing, put the moved file back there: '
                 'shows/x/x.s01e01.mkv'), *folders],
-              'dry run found 1 problems, nothing changed')),
+              'dry run found 1 problem, nothing changed')),
             ('a file is at an old path',
              lambda: (t.root / 'Old/a.mkv').write_bytes(b'planted'),
              (['old path exists: Old/a.mkv', *folders],
-              'dry run found 1 problems, nothing changed')),
+              'dry run found 1 problem, nothing changed')),
             ('a moved file has another size',
              lambda: moved.write_bytes(b'aaaaa'),
              ([('new path has another size, put the listed file back '
                 'there: shows/x/x.s01e01.mkv'), *folders],
-              'dry run found 1 problems, nothing changed')),
+              'dry run found 1 problem, nothing changed')),
         ):  # fmt: skip
             with t.subTest(name):
                 t.reset()

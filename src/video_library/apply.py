@@ -803,6 +803,19 @@ def _undo_text(row: Row) -> str:
     return f'move back: {row.new} -> {row.old}'
 
 
+def counted(count: int, noun: str) -> str:
+    """Return `count` and `noun`, in the plural unless `count` is 1.
+
+    Parameters
+    ----------
+    count
+        The number of things that a summary line counts.
+    noun
+        The singular noun of one thing. The plural adds an `s`.
+    """
+    raise NotImplementedError
+
+
 def _probe_failure(first: Path, second: Path) -> str:
     """Return why a rename of `first` onto `second` did not refuse.
 
