@@ -567,6 +567,20 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+        with t.subTest('finds a repeated key of a planned INFO.yaml'):
+            t.plan_check._kept_keys = {}
+            t.plan_check._planned_infos = {
+                'shows/a/INFO.yaml': Mock(
+                    spec=['repeated_keys'], repeated_keys={'a.mkv': 2}
+                ),
+            }
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret, ['INFO.yaml key used 2 times: a.mkv in shows/a/INFO.yaml']
+            )
+
     def test__rows(t) -> None:
         with t.subTest('reads each line with four fields'):
             t.plan_check._lines = ['move\ta b\tc\t', 'rmdir\td\t\t']
@@ -1573,6 +1587,10 @@ class PlanCheckTests(TestCase):
             'shows/a/INFO.yaml': ['a.kept.mkv'],
             'shows/k/INFO.yaml': ['k.kept.mkv'],
         }
+        t.plan_check._created_info_paths = [
+            'shows/a/INFO.yaml',
+            'shows/c/INFO.yaml',
+        ]
 
         ret = t.plan_check._planned_info_paths
 
@@ -1582,8 +1600,50 @@ class PlanCheckTests(TestCase):
                 'movies/saga/INFO.yaml',
                 'shows/a/INFO.yaml',
                 'shows/k/INFO.yaml',
+                'shows/c/INFO.yaml',
             ],
         )
+
+    def test__created_info_paths(t) -> None:
+        with t.subTest('keeps a create row of an INFO.yaml'):
+            t.plan_check._rows = [
+                Row('create', '', 'shows/a/INFO.yaml', ''),
+                Row('create', '', 'movies/saga/INFO.yaml', ''),
+            ]
+
+            ret = t.plan_check._created_info_paths
+
+            t.assertEqual(ret, ['shows/a/INFO.yaml', 'movies/saga/INFO.yaml'])
+
+        with t.subTest('leaves out a row of another action'):
+            t.plan_check.__dict__.pop('_created_info_paths', None)
+            t.plan_check._rows = [
+                Row('keep', 'shows/b/INFO.yaml', 'shows/b/INFO.yaml', ''),
+            ]
+
+            ret = t.plan_check._created_info_paths
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves out another file'):
+            t.plan_check.__dict__.pop('_created_info_paths', None)
+            t.plan_check._rows = [
+                Row('create', '', 'shows/c/c.INFO.yaml', ''),
+            ]
+
+            ret = t.plan_check._created_info_paths
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves out a path that fails the path tests'):
+            t.plan_check.__dict__.pop('_created_info_paths', None)
+            t.plan_check._rows = [
+                Row('create', '', 'shows/../INFO.yaml', ''),
+            ]
+
+            ret = t.plan_check._created_info_paths
+
+            t.assertEqual(ret, [])
 
     def test__placed_videos(t) -> None:
         with t.subTest('keeps a moved video by its library folder'):
@@ -1896,6 +1956,27 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
             t.assertEqual(covers.mock_calls, [])
+
+    @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
+    def test__repeated_key_problems(t, cover_infos: PropertyMock) -> None:
+        cover_infos.return_value = {
+            'shows/a/INFO.yaml': Mock(
+                spec=['repeated_keys'], repeated_keys={'a.mkv': 2, 'b.mkv': 3}
+            ),
+            'shows/b/INFO.yaml': Mock(
+                spec=['repeated_keys'], repeated_keys={}
+            ),
+        }
+
+        ret = t.plan_check._repeated_key_problems
+
+        t.assertEqual(
+            ret,
+            [
+                'INFO.yaml key used 2 times: a.mkv in shows/a/INFO.yaml',
+                'INFO.yaml key used 3 times: b.mkv in shows/a/INFO.yaml',
+            ],
+        )
 
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     def test__kept_key_problems(t, cover_infos: PropertyMock) -> None:

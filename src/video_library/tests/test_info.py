@@ -737,6 +737,23 @@ class InfoTextTests(TestCase):
             },
         )
 
+    def test_repeated_keys(t) -> None:
+        with t.subTest('returns no key of a file without a repeated key'):
+            ret = t.info_text.repeated_keys
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('returns the count of each repeated key'):
+            t.info_text._text = (
+                "files:\n  a.mkv:\n    group: A\n  'a.mkv':\n  b.mkv:\n"
+                '  a.mkv:\n'
+            )
+            t.info_text.__dict__.pop('_sections', None)
+
+            ret = t.info_text.repeated_keys
+
+            t.assertEqual(ret, {'a.mkv': 3})
+
     def test_crc32(t) -> None:
         ret = t.info_text.crc32
         t.assertEqual(

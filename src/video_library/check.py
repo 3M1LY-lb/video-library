@@ -478,6 +478,12 @@ class PlanCheck:
         }  # fmt: skip
 
     @cached_property
+    def _created_info_paths(self) -> list[str]:
+        """The new paths of the create rows of an `INFO.yaml` that pass the
+        path tests."""
+        raise NotImplementedError
+
+    @cached_property
     def _collection_movies(self) -> dict[str, str]:
         """The movie of each film folder of a collection, by folder: the
         folder name without its order tag."""
@@ -548,6 +554,12 @@ class PlanCheck:
                 + [*self._kept_keys]
             )
         )
+
+    @property
+    def _repeated_key_problems(self) -> list[str]:
+        """Keys that `files` of a planned `INFO.yaml` in `_cover_infos`
+        holds more than one time."""
+        raise NotImplementedError
 
     @property
     def _kept_key_problems(self) -> list[str]:

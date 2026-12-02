@@ -454,6 +454,12 @@ class InfoText:
         return {key: '\n'.join(lines) for key, lines in blocks.items()}
 
     @property
+    def repeated_keys(self) -> dict[str, int]:
+        """The count of each key under `files` that the text holds more
+        than one time."""
+        raise NotImplementedError
+
+    @property
     def crc32(self) -> dict[str, str]:
         """The CRC32 value of each file name under `crc32`."""
         pairs = [

@@ -7072,6 +7072,42 @@ class CheckPlanTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_repeated_info_key(t) -> None:
+        catalog = t.plan.with_name('catalog.toml')
+        catalog.write_text(
+            "[[rule]]\nmatch = '^shows/x/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+        info = t.plan.with_name('preview') / 'shows/x/INFO.yaml'
+        info.parent.mkdir(parents=True)
+        info.write_text('files:\n  x.s01e01.mkv:\n  x.s01e01.mkv:\n')
+        placed = copies_plan([], ['shows/x/x.s01e01.mkv'])
+        files = ['shows/x/extras/x.s01e01.mkv', 'shows/x/x.s01e01.mkv']
+        in_place = (
+            listing_of(files),
+            ''.join(f'keep\t{path}\t{path}\t\n' for path in files),
+        )
+        for name, (listing, plan), given in (
+            ('a placed video without a catalog', placed, None),
+            ('a placed video with a catalog', placed, catalog),
+            ('videos in place without a catalog', in_place, None),
+            ('videos in place with a catalog', in_place, catalog),
+        ):
+            with t.subTest(f'refuses the INFO.yaml of {name}'):
+                t.listing.write_text(listing)
+                t.plan.write_text(f'{plan}create\t\tshows/x/INFO.yaml\t\n')
+
+                ret = check_plan(t.listing, t.plan, catalog=given).problems
+
+                t.assertEqual(
+                    ret,
+                    [
+                        (
+                            'INFO.yaml key used 2 times: x.s01e01.mkv in '
+                            'shows/x/INFO.yaml'
+                        )
+                    ],
+                )
+
 
 def copies_plan(kept: list[str], new: list[str]) -> tuple[str, str]:
     """Return the listing and the plan that keep the paths `kept` and move
