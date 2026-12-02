@@ -266,9 +266,9 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
-                        'shows/show.one/show.one.s01e01.part.2.mkv', '')},
+                        'shows/show.one/show.one.s01e01.ja.part.2.mkv', '')},
                 [('stem show.one.s01e01 is a prefix of '
-                  'show.one.s01e01.part.2 in shows/show.one')],
+                  'show.one.s01e01.ja.part.2 in shows/show.one')],
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
@@ -279,17 +279,17 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
-                        'shows/show.one/show.one.s01e01.windows.media.wmv',
+                        'shows/show.one/show.one.s01e01.ja.windows.media.wmv',
                         '')},
                 [('stem show.one.s01e01 is a prefix of '
-                  'show.one.s01e01.windows.media in shows/show.one')],
+                  'show.one.s01e01.ja.windows.media in shows/show.one')],
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
-                        'shows/show.one/show.one.s01e01.flash.video.flv',
+                        'shows/show.one/show.one.s01e01.ja.flash.video.flv',
                         '')},
                 [('stem show.one.s01e01 is a prefix of '
-                  'show.one.s01e01.flash.video in shows/show.one')],
+                  'show.one.s01e01.ja.flash.video in shows/show.one')],
             ),
             (
                 {0: Row('move', 'S/Show.S01E01.mkv',
@@ -2643,9 +2643,10 @@ class LabelledBesidePlainTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
 
-    def test_passes_a_3d_copy_in_a_show_folder(t) -> None:
-        t.clean_title.side_effect = [('plain', ''), ('plain hsbs', '')]
-        ret = _labelled_beside_plain('shows/show', 'plain', 'plain.hsbs.3d')
+    def test_passes_a_3d_copy_in_the_extras_of_a_show(t) -> None:
+        ret = _labelled_beside_plain(
+            'shows/show/extras', 'plain', 'plain.hsbs.3d'
+        )
         t.assertIs(ret, True)
 
     def test_passes_a_3d_copy_that_kodi_reads_as_the_plain_film(t) -> None:
@@ -2676,17 +2677,35 @@ class LabelledBesidePlainTests(TestCase):
 
                 t.assertIs(ret, False)
 
-    def test_passes_a_label_that_ends_in_the_3d_part_in_shows(t) -> None:
+    def test_passes_a_label_that_ends_in_the_3d_part_in_extras(t) -> None:
         for second in ('plain.3d.hsbs', 'plain.ja.3d.hsbs'):
             with t.subTest(second):
-                ret = _labelled_beside_plain('shows/show', 'plain', second)
+                ret = _labelled_beside_plain(
+                    'shows/show/extras', 'plain', second
+                )
                 t.assertIs(ret, True)
 
-    def test_refuses_another_label_in_shows(t) -> None:
+    def test_refuses_another_label_in_extras(t) -> None:
         for second in ('plain.extended', 'plain.3d.hsbs.cut'):
             with t.subTest(second):
-                ret = _labelled_beside_plain('shows/show', 'plain', second)
+                ret = _labelled_beside_plain(
+                    'shows/show/extras', 'plain', second
+                )
                 t.assertIs(ret, False)
+
+    def test_applies_the_extras_rule_in_a_folder_below_extras(t) -> None:
+        for second, beside, expected in (
+            ('plain.hsbs.3d', False, True),
+            ('plain.extended', True, False),
+        ):
+            with t.subTest(second):
+                t.stands_beside_plain.return_value = beside
+
+                ret = _labelled_beside_plain(
+                    'shows/show/extras/sub', 'plain', second
+                )
+
+                t.assertIs(ret, expected)
 
     def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
         t.stands_beside_plain.return_value = True
@@ -2710,9 +2729,22 @@ class LabelledBesidePlainTests(TestCase):
         t.assertIs(ret, False)
         t.stands_beside_plain.assert_called_once_with('.ja')
 
-    def test_refuses_an_edition_copy_in_a_show_folder(t) -> None:
+    def test_passes_a_label_that_stands_beside_plain_in_shows(t) -> None:
+        t.stands_beside_plain.return_value = True
+        t.clean_title.side_effect = [('plain', ''), ('plain extended', '')]
+
         ret = _labelled_beside_plain('shows/show', 'plain', 'plain.extended')
+
+        t.assertIs(ret, True)
+        t.stands_beside_plain.assert_called_once_with('.extended')
+
+    def test_refuses_a_label_that_fails_the_test_in_shows(t) -> None:
+        t.stands_beside_plain.return_value = False
+
+        ret = _labelled_beside_plain('shows/show/s01', 'plain', 'plain.ja')
+
         t.assertIs(ret, False)
+        t.stands_beside_plain.assert_called_once_with('.ja')
 
 
 class NamesByFolderTests(TestCase):

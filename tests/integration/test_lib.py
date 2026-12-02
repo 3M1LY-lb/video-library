@@ -6499,3 +6499,70 @@ class WritePlanTests(TestCase):
                     'rmdir\tstaging\t\t',
                 ],
             )
+
+
+class CheckPlanTests(TestCase):
+    """Integration tests for video_library.lib.check_plan."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.listing = Path(folder.name) / 'listing.tsv'
+        t.plan = Path(folder.name) / 'plan.tsv'
+
+    def test_labelled_copy_beside_a_plain_episode(t) -> None:
+        pilot = 'shows/x/x.s01e01.pilot'
+        for name, kept, new, expected in (
+            ('passes an edition label after the title',
+             [f'{pilot}.mkv'], [f'{pilot}.extended.mkv'], []),
+            ('passes an edition label without a title',
+             ['shows/x/x.s01e01.mkv'], ['shows/x/x.s01e01.extended.mkv'],
+             []),
+            ('passes the subtitle of an edition copy',
+             [f'{pilot}.mkv'],
+             [f'{pilot}.uncensored.mkv', f'{pilot}.uncensored.en.srt'], []),
+            ('passes a 3D label after an edition label',
+             [f'{pilot}.mkv'], [f'{pilot}.extended.3d.hsbs.mkv'], []),
+            ('refuses a language label',
+             [f'{pilot}.mkv'], [f'{pilot}.ja.mkv', f'{pilot}.ja.srt'],
+             [('stem x.s01e01.pilot is a prefix of x.s01e01.pilot.ja in '
+               'shows/x')]),
+            ('refuses a label of one character',
+             [f'{pilot}.mkv'], [f'{pilot}.b.mkv'],
+             [('stem x.s01e01.pilot is a prefix of x.s01e01.pilot.b in '
+               'shows/x')]),
+            ('refuses a second episode code after the plain code',
+             ['shows/x/x.s01e01.mkv'], ['shows/x/x.s01e01e02.pilot.mkv'],
+             ['stem x.s01e01 is a prefix of x.s01e01e02.pilot in shows/x']),
+            ('refuses an edition label in extras',
+             ['shows/x/extras/x.interview.mkv'],
+             ['shows/x/extras/x.interview.director.mkv'],
+             [('stem x.interview is a prefix of x.interview.director in '
+               'shows/x/extras')]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                listing, plan = copies_plan(kept, new)
+                t.listing.write_text(listing)
+                t.plan.write_text(plan)
+
+                ret = check_plan(t.listing, t.plan).problems
+
+                t.assertEqual(ret, expected)
+
+
+def copies_plan(kept: list[str], new: list[str]) -> tuple[str, str]:
+    """Return the listing and the plan that keep the paths `kept` and move
+    a staged file to each path of `new`."""
+    staged = [
+        f'staging/{index}.{path.rpartition(".")[2]}'
+        for index, path in enumerate(new)
+    ]
+    rows = [
+        *(f'keep\t{path}\t{path}\t\n' for path in kept),
+        *(
+            f'move\t{old}\t{path}\t\n'
+            for old, path in zip(staged, new, strict=True)
+        ),
+        'rmdir\tstaging\t\t\n',
+    ]
+    return listing_of([*kept, *staged]), ''.join(rows)
