@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from video_library import library
 from video_library.library import (
@@ -2172,19 +2172,6 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 's/f.mkv')
 
-        with t.subTest('takes the film of its rule in a series folder'):
-            t.library._rules['s/movie.nfo'] = rule(movie='f', series='s')
-            t.library._placements['movies/s/f.ja.mkv'] = placement('keep')
-            t.library._video_targets = {
-                's/f.mkv': 'movies/s/f.mkv',
-                's/g.mkv': 'movies/s/g.mkv',
-                'movies/s/f.ja.mkv': 'movies/s/f.ja.mkv',
-            }
-
-            ret = t.library._nfo_video('s/movie.nfo')
-
-            t.assertEqual(ret, 's/f.mkv')
-
         with t.subTest('raises ValueError for two copies of the film'):
             t.library._video_targets = {
                 's/f.mkv': 'movies/x/010.0.f/f.mkv',
@@ -2862,7 +2849,6 @@ class LibraryTests(TestCase):
                         kept_files=[],
                         collection='',
                         order='',
-                        series='',
                         episode_digits=None,
                     ),
                     call(
@@ -2892,7 +2878,6 @@ class LibraryTests(TestCase):
                         kept_files=sentinel.kept_files,
                         collection='',
                         order='',
-                        series='',
                         episode_digits=3,
                     ),
                 ],
@@ -3009,7 +2994,6 @@ class LibraryTests(TestCase):
                 kept_files=sentinel.files,
                 collection='',
                 order='',
-                series='',
                 episode_digits=None,
             )
 
@@ -3060,7 +3044,6 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='',
                 order='',
-                series='',
                 episode_digits=None,
             )
 
@@ -3192,7 +3175,6 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='saga',
                 order='020.0',
-                series='',
                 episode_digits=None,
             )
 
@@ -3665,45 +3647,9 @@ class LibraryTests(TestCase):
                 ret = t.library._kept_item(path)
                 t.assertEqual(ret, expected)
 
-    @patch.object(Library, '_videos', new_callable=PropertyMock)
-    def test__entry_movies(t, videos: PropertyMock) -> None:
-        series = Mock(spec=['series', 'movie'], series='saga', movie='one')
-        film = Mock(spec=['series', 'movie'], series='', movie='film')
-
-        with t.subTest('keeps the movie of a film of a series'):
-            videos.return_value = ['a.mkv']
-            t.library._rules = {'a.mkv': series}
-            t.library._placements = {
-                'a.mkv': Mock(spec=['kind'], kind='movie')
-            }
-
-            ret = t.library._entry_movies
-
-            t.assertEqual(ret, {'a.mkv': 'one'})
-
-        for label, rule, kind in (
-            ('leaves out a video without a rule', None, 'episode'),
-            ('leaves out a rule without series', film, 'movie'),
-            ('leaves out a placement of another kind', series, 'keep'),
-        ):
-            with t.subTest(label):
-                t.library.__dict__.pop('_entry_movies', None)
-                videos.return_value = ['a.mkv']
-                t.library._rules = {'a.mkv': rule}
-                t.library._placements = {
-                    'a.mkv': Mock(spec=['kind'], kind=kind)
-                }
-
-                ret = t.library._entry_movies
-
-                t.assertEqual(ret, {})
-
     @patch(f'{SRC}.rekeyed', autospec=True)
     def test__carried_entries(t, rekeyed: Mock) -> None:
-        rekeyed.side_effect = lambda entry, key, movie='': (
-            f'{entry} as {key}' + (f' of {movie}' if movie else '')
-        )
-        t.library._entry_movies = {}
+        rekeyed.side_effect = lambda entry, key: f'{entry} as {key}'
 
         with t.subTest('raises ValueError for a kept name of the new folder'):
             t.library._kept_entries = {
@@ -3747,37 +3693,6 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception), 'kept entries cover new files: o.mkv'
-            )
-
-        with t.subTest('names the movie of a carried film of a series'):
-            t.library.__dict__.pop('_carried_entries', None)
-            t.library._kept_entries = {'movies/one': {'one.mkv': 'carried'}}
-            t.library._carried = {'movies/one/one.mkv': 'movies/saga/one.mkv'}
-            t.library._entry_movies = {'movies/one/one.mkv': 'one'}
-
-            ret = t.library._carried_entries
-
-            t.assertEqual(
-                ret,
-                {
-                    'movies/one': {},
-                    'movies/saga': {'one.mkv': 'carried as one.mkv of one'},
-                },
-            )
-
-        with t.subTest('names the movie of a film renamed in its series'):
-            t.library.__dict__.pop('_carried_entries', None)
-            t.library._kept_entries = {'movies/saga': {'one.mkv': 'carried'}}
-            t.library._carried = {
-                'movies/saga/one.mkv': 'movies/saga/one.en.mkv'
-            }
-            t.library._entry_movies = {'movies/saga/one.mkv': 'one'}
-
-            ret = t.library._carried_entries
-
-            t.assertEqual(
-                ret,
-                {'movies/saga': {'one.mkv': 'carried as one.en.mkv of one'}},
             )
 
         t.library.__dict__.pop('_carried_entries', None)
@@ -4449,19 +4364,6 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 'staging/one.mkv')
 
-        with t.subTest('takes the film of its rule by its new path'):
-            t.library._rules = {'a.srt': rule(movie='one', series='s')}
-            t.library._videos_by_folder = {
-                'movies/s': {
-                    'staging/one.2001.mkv': 'movies/s/one.mkv',
-                    'movies/s/two.mkv': 'movies/s/two.mkv',
-                }
-            }
-
-            ret = t.library._rule_video('a.srt', placed=True)
-
-            t.assertEqual(ret, 'staging/one.2001.mkv')
-
         with t.subTest('takes the copy that the rule labels by its new path'):
             t.library._rules = {'a.srt': rule(movie='one', label='ja')}
             t.library._videos_by_folder = {
@@ -5110,34 +5012,6 @@ class MovieFolderTests(TestCase):
             ret = library._movie_folder(film)
             t.assertEqual(ret, 'movies/saga/m.2001')
 
-        with t.subTest('returns the series folder for a film of a series'):
-            ret = library._movie_folder(rule(movie='m.2001', series='saga'))
-            t.assertEqual(ret, 'movies/saga')
-
-
-class FilmCopyTests(TestCase):
-    """Unit tests for video_library.library._film_copy."""
-
-    def test__film_copy(t) -> None:
-        with t.subTest('fits each video without series'):
-            ret = library._film_copy(rule(movie='m'), 'movies/m/other.mkv')
-            t.assertIs(ret, True)
-
-        for path, label, expected in (
-            ('movies/s/m.mkv', '', True),
-            ('movies/s/m.en.mkv', 'en', True),
-            ('movies/s/m.en.mkv', '', False),
-            ('movies/s/n.mkv', '', False),
-        ):
-            with t.subTest(
-                'fits only the stem of the film in a series folder',
-                path=path,
-                label=label,
-            ):
-                film = rule(movie='m', series='s', label=label)
-                ret = library._film_copy(film, path)
-                t.assertIs(ret, expected)
-
 
 class OtherTargetTests(TestCase):
     """Unit tests for video_library.library._other_target."""
@@ -5205,10 +5079,15 @@ class ArtworkTargetTests(TestCase):
     """Unit tests for video_library.library._artwork_target."""
 
     def test__artwork_target(t) -> None:
-        with t.subTest('takes a bare name as the kind in a series folder'):
-            film = rule(movie='m', series='saga')
-            ret = library._artwork_target('s/poster.jpg', film, 'jpg')
-            t.assertEqual(ret, 'movies/saga/m-poster.jpg')
+        with t.subTest('places an actor image in the .actors folder'):
+            film = rule(movie='m.2001')
+            ret = library._artwork_target('f/.actors/A_B.jpg', film, 'jpg')
+            t.assertEqual(ret, 'movies/m.2001/.actors/A_B.jpg')
+
+        with t.subTest('takes the kind from the suffix of the old stem'):
+            film = rule(movie='m.2001', label='en')
+            ret = library._artwork_target('l/m-clearlogo.png', film, 'png')
+            t.assertEqual(ret, 'movies/m.2001/m.2001.en-clearlogo.png')
 
 
 class HoldsLabelTests(TestCase):

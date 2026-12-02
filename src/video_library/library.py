@@ -814,9 +814,8 @@ class Library:
         does.
 
         A `movie.nfo` file takes the one placed or kept video in the film
-        folder of its rule. In a series folder, that video has the stem
-        `<movie>[.<label>]` of the rule. A file with another name takes the
-        video of its name, as a subtitle does. When a rule moves the video
+        folder of its rule. A file with another name takes the video of
+        its name, as a subtitle does. When a rule moves the video
         with the name of the file in its folder to `_removed` or deletes
         it, the file takes the video of the film folder of its rule, as a
         `movie.nfo` file does.
@@ -842,7 +841,6 @@ class Library:
                 for video, target in self._video_targets.items()
                     if target.rpartition('/')[0] == folder
                     and self._placements[video].extension in VIDEOS
-                    and _film_copy(rule, target)
             ]  # fmt: skip
         if len(videos) > 1:
             raise ValueError(f'cannot choose a copy for the .nfo file: {path}')
@@ -1056,7 +1054,6 @@ class Library:
         shows: dict[str, str] = {}
         collections: dict[str, str] = {}
         orders: dict[str, str] = {}
-        series_names: dict[str, str] = {}
         digits: dict[str, int] = {}
         for path in self._videos:
             target = self._targets[path]
@@ -1068,7 +1065,6 @@ class Library:
                 shows[folder] = rule.show
                 collections[folder] = rule.collection
                 orders[folder] = rule.order
-                series_names[folder] = rule.series
             if rule and rule.episode_digits:
                 digits[folder] = rule.episode_digits
             # A folder keeps its INFO.yaml when all its videos carry entries.
@@ -1108,7 +1104,6 @@ class Library:
                 kept_files=self._kept_files.get(folder, []),
                 collection=collections.get(folder, ''),
                 order=orders.get(folder, ''),
-                series=series_names.get(folder, ''),
                 episode_digits=digits.get(folder),
             ).text
             for folder in sorted(items)
@@ -1240,7 +1235,6 @@ class Library:
         A carried entry names the new file. In its old library folder it
         keeps its old key, so that a new file under the old name stops the
         plan. In another library folder its key is the new file name.
-        In a series folder it names the movie of the rule of its video.
 
         Raises
         ------
@@ -1256,14 +1250,13 @@ class Library:
             old, key = self._library_folder(path), path.rpartition('/')[2]
             new = self._library_folder(target)
             name = target.rpartition('/')[2]
-            movie = self._entry_movies.get(path, '')
             taken = self._kept_entries.get(new, {}) | entries.get(new, {})
             if new == old:
-                entries[old][key] = rekeyed(entries[old][key], name, movie)
+                entries[old][key] = rekeyed(entries[old][key], name)
             elif name in taken:
                 covered.append(name)
             else:
-                entry = rekeyed(entries[old].pop(key), name, movie)
+                entry = rekeyed(entries[old].pop(key), name)
                 entries.setdefault(new, {})[name] = entry
         if covered:
             names = ', '.join(covered)
@@ -1645,20 +1638,7 @@ class Library:
             copy=path in self._copy_cases,
             unkeyed=path in self._unkeyed,
             moved=path in self._moved,
-            movie=self._entry_movies.get(path, ''),
         )
-
-    @cached_property
-    def _entry_movies(self) -> dict[str, str]:
-        """The movie of each video that the plan places in a series folder,
-        by old path."""
-        return {
-            path: rule.movie
-            for path in self._videos
-                if (rule := self._rules[path])
-                and rule.series
-                and self._placements[path].kind == 'movie'
-        }  # fmt: skip
 
     @cached_property
     def _unkeyed(self) -> frozenset[str]:
@@ -1794,7 +1774,6 @@ class Library:
                 for video, target in videos.items()
                     if (placed or self._placements[video].kind == 'keep')
                     and (not rule.label or PurePosixPath(target).stem == stem)
-                    and _film_copy(rule, target)
             ]  # fmt: skip
         elif rule and rule.show:
             code = self._episode_code(path)
@@ -1966,11 +1945,8 @@ def _rule_folder(rule: Rule) -> str:
 
 def _movie_folder(rule: Rule) -> str:
     """Return the folder of the movie of a rule: `movies/<movie>`,
-    `movies/<series>` for a film of a series,
     `movies/<collection>/<order>.<movie>` for a film with an order in a
     collection, or `movies/<collection>/<movie>` for a film without one."""
-    if rule.series:
-        return f'movies/{rule.series}'
     if rule.order:
         return f'movies/{rule.collection}/{rule.order}.{rule.movie}'
     if rule.collection:
@@ -2002,14 +1978,6 @@ def _sets_subtitle_key(rule: Rule | None) -> bool:
     )
 
 
-def _film_copy(rule: Rule, path: str) -> bool:
-    """Return whether the video at `path` can be a copy of the film of
-    `rule`. In a series folder, only the stem `<movie>[.<label>]` can."""
-    if not rule.series:
-        return True
-    return PurePosixPath(path).stem == _labelled(rule.movie, rule.label)
-
-
 def _labelled(stem: str, label: str) -> str:
     """Return `stem` with the label of its copy after it, if any."""
     return f'{stem}.{label}' if label else stem
@@ -2017,14 +1985,12 @@ def _labelled(stem: str, label: str) -> str:
 
 def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     """Return the new path of one artwork file of a movie, or of one actor
-    image of a show. A bare `poster` or `fanart` takes its name as the
-    kind."""
+    image of a show."""
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
         return f'{_rule_folder(rule)}/.actors/{name}'
     old_stem = name.rsplit('.', 1)[0]
-    found = ARTWORK.search(old_stem)
-    kind = found.group(1) if found else old_stem.lower()
+    kind = ARTWORK.search(old_stem).group(1)
     stem = _labelled(rule.movie, rule.label)
     return f'{_movie_folder(rule)}/{stem}-{kind}.{extension}'
 
