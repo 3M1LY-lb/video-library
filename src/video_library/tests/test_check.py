@@ -721,6 +721,42 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        with t.subTest('refuses a move row onto its own path'):
+            t.plan_check._rows = [
+                Row('move', 'shows/x/in.place.mkv', 'shows/x/in.place.mkv',
+                    ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._case_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'move row onto its own path: shows/x/in.place.mkv: '
+                        'give the file a keep rule'
+                    ),
+                ],
+            )
+
+        with t.subTest('refuses a move row that changes only the case'):
+            t.plan_check._rows = [
+                Row('move', 'shows/x/Case.Only.mkv', 'shows/x/case.only.mkv',
+                    ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._case_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'old and new paths differ only in case: '
+                        'shows/x/Case.Only.mkv and shows/x/case.only.mkv'
+                    ),
+                ],
+            )
+
     def test__delete_problems(t) -> None:
         delete = Row('delete', 'shows/x/A.mkv', '', '')
         move = Row('move', 'New/a.mkv', 'shows/x/a.mkv', '')
