@@ -313,9 +313,22 @@ python3 -I bin/video-library <command> \
 - `verify` confirms each done row of the journal on the drive, and counts
   the rows that it checked. A `keep` row has no journal line, so `verify`
   does not check or count it.
-- `undo` reverses the done rows of the journal, newest first. Without
-  `--real` it lists the reversals and changes nothing. It does not change
-  a kept file.
+- `undo` reverses the done rows of the journal, newest first. It does not
+  change a kept file. Without `--real` it is a dry run, which changes
+  nothing on the drive. The dry run walks the steps in the order of the
+  real run, and a model of the drive in memory takes each earlier
+  reversal. At each step it tests the paths. A problem is a missing new
+  folder, a moved file that is missing at its new path or has another
+  size than the listing, an entry at the old path of a moved file, and a
+  file at the old path of a removed folder. The dry run prints one line
+  per problem, then
+  `run stopped: dry run found <n> problems, nothing changed`, and exits
+  with 1. As in the real run, a created file that differs from its
+  preview file and a new folder that holds another file each print a
+  `kept` line, and neither is a problem. A dry run does not test a change
+  of the drive after the dry run, or what only a write can show, such as
+  a rename that the filesystem refuses or a folder that the run cannot
+  make.
 - `delete` lists each delete row with its size on the drive, or with the
   reason that the row fails the check. With `--real` it deletes the files
   only when every row passes the check. A delete has no undo. A row that

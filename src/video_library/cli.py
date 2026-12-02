@@ -24,7 +24,10 @@ DRIVE_COMMANDS = {
     'preflight': 'check a drive before a real run',
     'apply': 'apply the plan to a drive: a dry run unless --real',
     'verify': 'confirm the done rows of the journal on the drive',
-    'undo': 'reverse the done rows of the journal: a dry run unless --real',
+    'undo': (
+        'reverse the done rows of the journal: a dry run unless --real; '
+        'the dry run tests the paths on the drive, not a write'
+    ),
     'delete': 'delete the delete rows: a dry run unless --real',
 }
 

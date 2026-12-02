@@ -152,55 +152,89 @@ class DriveRun:
     def undo(self, real: bool) -> Iterator[str]:
         """Reverse the done steps of the journal in reverse order.
 
+        A dry run takes each reversal only in a model of the drive, and
+        tests each step in that model.
+
         Yields
         ------
         str
-            The line of each done step, after its reversal.
+            The line of each done step, after its reversal, or in a dry
+            run each problem of the step.
 
         Raises
         ------
         RunStopped
-            The journal cannot serve the run, the probe fails, or an old
-            path exists.
+            The journal cannot serve the run, the probe fails, an old
+            path exists, or a dry run finds a problem.
         """
         self._check_journal()
         if real:
             self._probe()
             self._resume()
+        drive = _DriveModel(self._root)
+        problems = 0
         for row in self._undo_rows:
             if row.action == 'delete':
                 yield f'delete has no undo: {row.old}'
             elif row.action == 'create' and not self._created(row):
                 yield f'changed since the run, kept: {row.new}'
-            elif not real:
-                yield _undo_text(row)
-            elif row.action == 'mkdir' and any(self._path(row.new).iterdir()):
+            elif not real and (failures := self._undo_failures(row, drive)):
+                problems += len(failures)
+                drive.reverse(row)
+                yield from failures
+            elif row.action == 'mkdir' and drive.holds_entries(row.new):
                 yield f'not empty, kept: {row.new}'
+            elif not real:
+                drive.reverse(row)
+                yield _undo_text(row)
             else:
                 self._journal.record('undo', row)
-                self._reverse(row)
+                self._reverse(row, drive)
                 self._journal.record('undone', row)
                 yield _undo_text(row)
+        if problems:
+            raise RunStopped(
+                f'dry run found {problems} problems, nothing changed'
+            )
+
+    def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
+        """Return each problem that the reversal of one step meets in the
+        model of the drive."""
+        if row.action == 'mkdir' and not drive.exists(row.new):
+            return [f'new folder missing, make it again: {row.new}']
+        failures = [
+            self._new_failure(row, drive) if row.action in MOVES else '',
+            self._old_refusal(row, drive),
+        ]
+        return [failure for failure in failures if failure]
+
+    def _new_failure(self, row: Row, drive: '_DriveModel') -> str:
+        """Return why the new path of a move does not hold the listed file,
+        or ''."""
+        if not drive.is_file(row.new):
+            return (
+                f'new path missing, put the moved file back there: {row.new}'
+            )
+        if drive.size(row.new) != self._expected_size(row):
+            return (
+                'new path has another size, put the listed file back '
+                f'there: {row.new}'
+            )
+        return ''
+
+    def _old_refusal(self, row: Row, drive: '_DriveModel') -> str:
+        """Return why the reversal of a move or a removed folder refuses its
+        old path, or ''."""
+        if row.action in MOVES:
+            taken = drive.exists(row.old)
+        else:
+            taken = row.action == 'rmdir' and drive.is_file(row.old)
+        return f'old path exists: {row.old}' if taken else ''
 
     @property
     def done_count(self) -> int:
         """The number of done rows that verify checks."""
         return sum(row.action != 'mkdir' for row in self._done_rows)
-
-    def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
-        """Return each problem that the reversal of one step meets in the
-        model of the drive."""
-        raise NotImplementedError
-
-    def _new_failure(self, row: Row, drive: '_DriveModel') -> str:
-        """Return why the new path of a move does not hold the listed file,
-        or ''."""
-        raise NotImplementedError
-
-    def _old_refusal(self, row: Row, drive: '_DriveModel') -> str:
-        """Return why the reversal of a move or a removed folder refuses its
-        old path, or ''."""
-        raise NotImplementedError
 
     @property
     def verify_problems(self) -> list[str]:
@@ -423,10 +457,9 @@ class DriveRun:
         An entry goes in only when the drive shows the step complete.
         """
         for entry in self._last_entries:
-            if entry.state == 'start' and self._done(entry.row):
-                self._journal.record('done', entry.row)
-            elif entry.state == 'undo' and self._undone(entry.row):
-                self._journal.record('undone', entry.row)
+            state = self._resumed_state(entry)
+            if state != entry.state:
+                self._journal.record(state, entry.row)
             elif entry.state == 'start' and entry.row.action == 'create':
                 self._partial(entry.row).unlink(missing_ok=True)
 
@@ -434,15 +467,21 @@ class DriveRun:
         """Return the state of a step after a resume: a started step that
         the drive shows done is done, and a started reversal that the drive
         shows undone is undone."""
-        raise NotImplementedError
+        if entry.state == 'start' and self._done(entry.row):
+            return 'done'
+        if entry.state == 'undo' and self._undone(entry.row):
+            return 'undone'
+        return entry.state
 
     @property
     def _undo_rows(self) -> list[Row]:
-        """The steps that undo reverses, newest first."""
+        """The steps that undo reverses, newest first: each step that a
+        resume leaves done, and each reversal that a resume leaves
+        started."""
         return [
             entry.row
             for entry in reversed(self._last_entries)
-                if entry.state in ('done', 'undo')
+                if self._resumed_state(entry) in ('done', 'undo')
         ]  # fmt: skip
 
     def _row_failures(self, row: Row) -> list[str]:
@@ -567,8 +606,7 @@ class DriveRun:
             return self._created(row)
         if not self._moved_out(row):
             return False
-        new = self._path(row.new)
-        return new.is_file() and new.stat().st_size == self._expected_size(row)
+        return not self._new_failure(row, _DriveModel(self._root))
 
     def _created(self, row: Row) -> bool:
         """Return whether a new file holds its preview file unchanged."""
@@ -661,8 +699,11 @@ class DriveRun:
                 self._path(folder).mkdir()
                 self._journal.record('done', made)
 
-    def _reverse(self, row: Row) -> None:
+    def _reverse(self, row: Row, drive: '_DriveModel') -> None:
         """Reverse one done step."""
+        refusal = self._old_refusal(row, drive)
+        if refusal:
+            raise RunStopped(refusal)
         if row.action == 'mkdir':
             self._path(row.new).rmdir()
         elif row.action == 'rmdir':
@@ -671,8 +712,6 @@ class DriveRun:
             self._path(row.new).unlink()
         else:
             old = self._path(row.old)
-            if old.exists():
-                raise RunStopped(f'old path exists: {row.old}')
             old.parent.mkdir(parents=True, exist_ok=True)
             try:
                 rename(self._path(row.new), old)
@@ -723,23 +762,34 @@ class _DriveModel:
 
     def is_file(self, path: str) -> bool:
         """Return whether a path holds a file."""
-        raise NotImplementedError
+        return path not in self._freed and self._place(path).is_file()
 
     def exists(self, path: str) -> bool:
         """Return whether a path holds a file or a folder."""
-        raise NotImplementedError
+        return path not in self._freed and self._place(path).exists()
 
     def size(self, path: str) -> int:
         """Return the size of the file at a path."""
-        raise NotImplementedError
+        return self._place(path).stat().st_size
 
     def holds_entries(self, folder: str) -> bool:
         """Return whether a folder holds an entry that no step frees."""
-        raise NotImplementedError
+        return any(
+            f'{folder}/{entry.name}' not in self._freed
+            for entry in self._place(folder).iterdir()
+        )
 
     def reverse(self, row: Row) -> None:
         """Take the reversal of one step in the model."""
-        raise NotImplementedError
+        if row.action in MOVES:
+            self._filled[row.old] = self._place(row.new)
+            self._freed.discard(row.old)
+        if row.action != 'rmdir':
+            self._freed.add(row.new)
+
+    def _place(self, path: str) -> Path:
+        """Return the drive path that holds the content of a plan path."""
+        return self._filled.get(path) or self._root / path
 
 
 def _undo_text(row: Row) -> str:
