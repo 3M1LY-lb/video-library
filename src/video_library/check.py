@@ -426,24 +426,52 @@ class PlanCheck:
         path: the `kept_entries` of its first fitting rule of the catalog,
         without each key that `_carried` finds. Each path passes the path
         tests. Empty without a catalog."""
-        raise NotImplementedError
+        if self._catalog is None:
+            return {}
+        return {
+            row.old: [
+                key
+                for key in rule.kept_entries
+                    if not self._carried(row.old, key)
+            ]
+            for row in self._rows
+                if row.action in ('remove', 'delete')
+                and row.old.endswith('/INFO.yaml')
+                and row.old.split('/')[0] in LIBRARY_ROOTS
+                and row.old in self._created_paths
+                and (rule := self._catalog.rule(row.old))
+                and rule.kept_entries
+                and not path_problem(row.old)
+        }  # fmt: skip
 
     def _carried(self, path: str, key: str) -> bool:
         """Return whether a move row carries `key`, a kept key of the
         `INFO.yaml` at `path`, to a new path: an old path of `_moved_paths`
         below the folder of that file has `key` as its file name. The cover
         test holds that video at its new path."""
-        raise NotImplementedError
+        folder = path.rpartition('/')[0]
+        return any(
+            old.startswith(f'{folder}/') and old.rpartition('/')[2] == key
+            for old in self._moved_paths
+        )
 
     @cached_property
     def _moved_paths(self) -> list[str]:
         """The old paths of the move rows."""
-        raise NotImplementedError
+        return [
+            row.old
+            for row in self._rows
+                if row.action == 'move'
+        ]  # fmt: skip
 
     @cached_property
     def _created_paths(self) -> set[str]:
         """The new paths of the create rows."""
-        raise NotImplementedError
+        return {
+            row.new
+            for row in self._rows
+                if row.action == 'create'
+        }  # fmt: skip
 
     @cached_property
     def _collection_movies(self) -> dict[str, str]:
