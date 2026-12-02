@@ -831,8 +831,8 @@ class ShowTests(TestCase):
             t.assertEqual(ret, 'shows/show.one/show.one.s01e005e006.mkv')
 
         for case, kind, title, expected in (
-            ('puts the label after the code', 'episode', 'pilot',
-             'shows/show.one/show.one.s01e05.ja.pilot.mkv'),
+            ('puts the label after the title', 'episode', 'pilot',
+             'shows/show.one/show.one.s01e05.pilot.ja.mkv'),
             ('puts the label last without a title', 'episode', '',
              'shows/show.one/show.one.s01e05.ja.mkv'),
             ('gives an extra no label', 'extra', '',
@@ -859,8 +859,8 @@ class ShowTests(TestCase):
         for case, label, expected in (
             ('puts the 3D part after the title', '',
              'shows/show.one/show.one.s01e05.pilot.3d.hsbs.mkv'),
-            ('puts the lead after the code and the 3D part last', 'ja',
-             'shows/show.one/show.one.s01e05.ja.pilot.3d.hsbs.mkv'),
+            ('puts the lead after the title and the 3D part last', 'ja',
+             'shows/show.one/show.one.s01e05.pilot.ja.3d.hsbs.mkv'),
         ):  # fmt: skip
             with t.subTest(case):
                 t.show._regular_seasons = 1

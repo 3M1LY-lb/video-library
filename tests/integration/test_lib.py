@@ -713,9 +713,9 @@ OPEN_COPIES_RULING = (
     'option a: keep one file, and move the others to _removed\n'
     '  by a remove rule.\n'
     'option b: keep all files. Give the rule of each file a\n'
-    '  label, and rule this case in the catalog. The 3D part of\n'
-    '  a label ends the file name, and the other words of the\n'
-    '  label stand after the episode code.\n'
+    '  label, and rule this case in the catalog. The words of a\n'
+    '  label stand after the title, and the 3D part of the\n'
+    '  label ends the file name.\n'
     'recommendation: a, because Kodi has no versions of an\n'
     '  episode.\n'
     'files: 3\n'
@@ -3609,11 +3609,11 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.hsbs.3d.pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.hsbs.3d.en.srt\t'
                     ),
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.hsbs.3d.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging/2d\t\t',
@@ -3663,11 +3663,11 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.sbs.3d.pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.sbs.3d.en.srt\t'
                     ),
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.sbs.3d.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.sbs.3d.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging/2d\t\t',
@@ -3705,7 +3705,7 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.hsbs.3d.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.hsbs.3d.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging\t\t',
@@ -3718,7 +3718,7 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tstaging/edition/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.extended.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.extended.mkv\t'
                     ),
                     (
                         'move\tstaging/plain/Show.X.S01E01.Pilot.mkv\t'
@@ -3741,7 +3741,7 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.extended.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.extended.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging\t\t',
@@ -4000,11 +4000,11 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tcopies/ja/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.ja.pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.ja.en.srt\t'
                     ),
                     (
                         'move\tcopies/ja/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.ja.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.ja.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tcopies/ja\t\t',
@@ -4012,6 +4012,31 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(problems, [])
+
+    def test_label_after_the_title_of_an_episode(t) -> None:
+        for staged, label, new in (
+            ('Show.X.S01E01.Pilot.mkv', 'ja', 'x.s01e01.pilot.ja.mkv'),
+            ('Show.X.S01E01.Pilot.mkv', 'extended',
+             'x.s01e01.pilot.extended.mkv'),
+            ('Show.X.S01E01.Pilot.mkv', 'ja.3d.hsbs',
+             'x.s01e01.pilot.ja.3d.hsbs.mkv'),
+            ('Show.X.S01E01.Pilot.mkv', 'extended.ja.3d.hsbs',
+             'x.s01e01.pilot.extended.ja.3d.hsbs.mkv'),
+            ('Show.X.S01E01.mkv', 'ja', 'x.s01e01.ja.mkv'),
+        ):  # fmt: skip
+            with t.subTest(new):
+                t.inputs['listing'].write_text(
+                    listing_of([f'staging/{staged}'])
+                )
+                t.inputs['catalog'].write_text(
+                    "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+                    f"regular_seasons = 1\nlabel = '{label}'\n"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(f'move\tstaging/{staged}\tshows/x/{new}\t', rows)
 
     def test_two_copies_of_an_episode(t) -> None:
         # Each sub-test reads the plan and the drive of the first one, and
@@ -4074,16 +4099,16 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tcopies/one/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.copy1.pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.copy1.en.srt\t'
                         'copies-x.s01e01'
                     ),
                     (
                         'move\tcopies/one/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.copy1.pilot.mkv\tcopies-x.s01e01'
+                        'shows/x/x.s01e01.pilot.copy1.mkv\tcopies-x.s01e01'
                     ),
                     (
                         'move\tcopies/two/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.copy2.pilot.mkv\tcopies-x.s01e01'
+                        'shows/x/x.s01e01.pilot.copy2.mkv\tcopies-x.s01e01'
                     ),
                     (
                         'move\tfilms/Film.2002.mkv\t'
@@ -4103,8 +4128,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 info,
                 'files:\n'
-                '  x.s01e01.copy1.pilot.mkv:\n'
-                '  x.s01e01.copy2.pilot.mkv:\n',
+                '  x.s01e01.pilot.copy1.mkv:\n'
+                '  x.s01e01.pilot.copy2.mkv:\n',
             )
 
         with t.subTest('a scoped real run after the check moves the film'):
@@ -4147,15 +4172,15 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move\tcopies/one/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.one.pilot.en.srt\t'
+                        'shows/x/x.s01e01.pilot.one.en.srt\t'
                     ),
                     (
                         'move\tcopies/one/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.one.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.one.mkv\t'
                     ),
                     (
                         'move\tcopies/two/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.two.pilot.mkv\t'
+                        'shows/x/x.s01e01.pilot.two.mkv\t'
                     ),
                     (
                         'move\tfilms/Film.2002.mkv\t'
@@ -4214,7 +4239,7 @@ class WritePlanTests(TestCase):
 
             t.assertIn(
                 'move\tcopies/c/Show.X.S01E02.Second.mkv\t'
-                'shows/x/x.s01e02.copy1.second.mkv\tcopies-x.s01e02',
+                'shows/x/x.s01e02.second.copy1.mkv\tcopies-x.s01e02',
                 rows,
             )
 
@@ -4301,7 +4326,7 @@ class WritePlanTests(TestCase):
                 ),
                 (
                     'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
-                    'shows/x/x.s01e01.fr.pilot.mkv\t'
+                    'shows/x/x.s01e01.pilot.fr.mkv\t'
                 ),
                 'create\t\tshows/x/INFO.yaml\t',
                 'rmdir\tstaging\t\t',
@@ -4311,7 +4336,7 @@ class WritePlanTests(TestCase):
         t.assertEqual(
             info,
             'files:\n'
-            '  x.s01e01.fr.pilot.mkv:\n'
+            '  x.s01e01.pilot.fr.mkv:\n'
             '  x.s01e01.en.pilot.mkv:\n'
             '  x.s01e01.ja.pilot.mkv:\n',
         )
@@ -4391,35 +4416,35 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'move: copies/one/Show.X.S01E01.Pilot.en.srt -> '
-                        'shows/x/x.s01e01.one.pilot.en.srt'
+                        'shows/x/x.s01e01.pilot.one.en.srt'
                     ),
                     (
                         'move: copies/one/Show.X.S01E01.Pilot.mkv -> '
-                        'shows/x/x.s01e01.one.pilot.mkv'
+                        'shows/x/x.s01e01.pilot.one.mkv'
                     ),
                     (
                         'move: copies/two/Show.X.S01E01.Pilot.mkv -> '
-                        'shows/x/x.s01e01.two.pilot.mkv'
+                        'shows/x/x.s01e01.pilot.two.mkv'
                     ),
                 ],
                 [
                     (
-                        'move back: shows/x/x.s01e01.two.pilot.mkv -> '
+                        'move back: shows/x/x.s01e01.pilot.two.mkv -> '
                         'copies/two/Show.X.S01E01.Pilot.mkv'
                     ),
                     (
-                        'move back: shows/x/x.s01e01.one.pilot.mkv -> '
+                        'move back: shows/x/x.s01e01.pilot.one.mkv -> '
                         'copies/one/Show.X.S01E01.Pilot.mkv'
                     ),
                     (
-                        'move back: shows/x/x.s01e01.one.pilot.en.srt -> '
+                        'move back: shows/x/x.s01e01.pilot.one.en.srt -> '
                         'copies/one/Show.X.S01E01.Pilot.en.srt'
                     ),
                 ],
                 (
                     'files:\n'
-                    '  x.s01e01.one.pilot.mkv:\n'
-                    '  x.s01e01.two.pilot.mkv:\n'
+                    '  x.s01e01.pilot.one.mkv:\n'
+                    '  x.s01e01.pilot.two.mkv:\n'
                 ),
             ),
         ):
@@ -4528,7 +4553,7 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 text,
                 'files:\n'
-                '  x.s01e01.ja.pilot.mkv:\n'
+                '  x.s01e01.pilot.ja.mkv:\n'
                 '  s01e01-s01e02:\n'
                 '    group: OLD\n',
             )

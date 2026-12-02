@@ -1712,17 +1712,17 @@ class PlanCommandTests(TestCase):
         rule = r"'^Show\\.One\\.'"
         seasons = 'regular_seasons = 1\n'
         film = "movie = 'film.title.2001'\n\n"
-        episode = 'shows/show.one/show.one.s01e01'
+        untitled = 'shows/show.one/show.one.s01e02'
         stops = (
-            ("label = '9'", 'show.one.s01e01.9.first.words.mkv'),
+            ("label = '9'", 'show.one.s01e02.9.mkv'),
             ("title = '3rd.time'", 'show.one.s01e01.3rd.time.mkv'),
         )
         passes = (
-            (seasons, "label = 'hsbs.3d'",
-             f'{episode}.hsbs.3d.first.words.mkv'),
-            (seasons, "label = '1080p'", f'{episode}.1080p.first.words.mkv'),
-            (seasons, "label = '0a'", f'{episode}.0a.first.words.mkv'),
-            (seasons, "title = '24.hours'", f'{episode}.24.hours.mkv'),
+            (seasons, "label = 'hsbs.3d'", f'{untitled}.hsbs.3d.mkv'),
+            (seasons, "label = '1080p'", f'{untitled}.1080p.mkv'),
+            (seasons, "label = '0a'", f'{untitled}.0a.mkv'),
+            (seasons, "title = '24.hours'",
+             'shows/show.one/show.one.s01e01.24.hours.mkv'),
             (film, "label = '3d.hsbs'",
              'movies/film.title.2001/film.title.2001.3d.hsbs.mkv'),
         )  # fmt: skip
