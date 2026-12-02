@@ -1141,10 +1141,9 @@ class PlanCheckTests(TestCase):
             'film.2001.und.srt',
             'film.2001.en.sdh.srt',
             'film.2001.en.singalong.srt',
+            'film.2001.en.commentary.srt',
             'film.2001.en.2.srt',
             'film.2001.en.10.srt',
-            'film.2001.es.latam.2.forced.srt',
-            'film.2001.en.2.singalong.srt',
             'film.2001.srt',
             'film.2001.2.idx',
             'film.2001.en.smi',
@@ -1186,6 +1185,57 @@ class PlanCheckTests(TestCase):
                 t.assertEqual(
                     ret, [f'not a subtitle name: movies/film.2001/{name}']
                 )
+
+        for tags, label_tags in (
+            ('.en.2.sdh', '.en.sdh'),
+            ('.en.2.forced', '.en.forced'),
+            ('.en.2.singalong', '.en.singalong'),
+            ('.es.latam.2', '.es.latam'),
+            ('.es.latam.2.forced', '.es.latam.forced'),
+        ):
+            with t.subTest('refuses a number beside a label', tags=tags):
+                t.plan_check._video_stems = stems
+                t.plan_check._rows = [
+                    Row('move', 'F/Film.srt',
+                        f'movies/film.2001/film.2001{tags}.srt', ''),
+                ]  # fmt: skip
+
+                ret = t.plan_check._subtitle_problems
+
+                t.assertEqual(
+                    ret,
+                    [
+                        (
+                            'number beside a label: movies/film.2001/'
+                            f'film.2001{tags}.srt; the label takes its '
+                            f'place: film.2001{label_tags}.srt'
+                        ),
+                    ],
+                )
+
+        with t.subTest('accepts a number beside a label in a held-back row'):
+            t.plan_check._video_stems = stems
+            t.plan_check._rows = [
+                Row('move', 'F/Film.srt',
+                    'movies/film.2001/film.2001.en.2.sdh.srt', 'case'),
+            ]  # fmt: skip
+
+            ret = t.plan_check._subtitle_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('accepts a number after a longer video stem'):
+            t.plan_check._video_stems = {
+                'movies/film.2001': ['film.2001', 'film.2001.es.latam'],
+            }
+            t.plan_check._rows = [
+                Row('move', 'F/Film.srt',
+                    'movies/film.2001/film.2001.es.latam.2.srt', ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._subtitle_problems
+
+            t.assertEqual(ret, [])
 
         with t.subTest('refuses a subtitle without a video in its folder'):
             t.plan_check._video_stems = stems
