@@ -1050,12 +1050,17 @@ class Library:
             new file.
             A new INFO.yaml drops the old entry of a kept video.
             A kept entry names a file that leaves the library.
+            Two new videos take one file name in one INFO.yaml.
         """
         if self._leaving_entry_files:
             names = ', '.join(self._leaving_entry_files)
             raise ValueError(
                 f'kept entries of files that leave their folder: {names}'
             )
+        if self._new_namesakes:
+            path, videos = self._new_namesakes[0]
+            names = ', '.join(videos)
+            raise ValueError(f'files of one name in {path}: {names}')
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         shows: dict[str, str] = {}
         collections: dict[str, str] = {}
@@ -1143,7 +1148,18 @@ class Library:
     def _new_namesakes(self) -> list[tuple[str, list[str]]]:
         """The old paths of the new videos that take one file name in one
         new INFO.yaml, with the path of that file."""
-        raise NotImplementedError
+        groups: dict[tuple[str, str], list[str]] = {}
+        for path in self._videos:
+            target = self._targets[path]
+            folder = self._library_folder(target)
+            if folder:
+                key = (folder, target.rpartition('/')[2])
+                groups.setdefault(key, []).append(path)
+        return [
+            (f'{folder}/INFO.yaml', paths)
+            for (folder, _), paths in sorted(groups.items())
+                if len(paths) > 1
+        ]  # fmt: skip
 
     @cached_property
     def _carried(self) -> dict[str, str]:

@@ -1003,6 +1003,12 @@ changes no mode and no owner.
   rule of `shows/x/INFO.yaml` in the second recipe of "Two copies of an
   episode" leaves out `kept_entries`, `plan` stops
   with `kept videos without kept entries: shows/x/x.s01e02.second.mkv`.
+- `plan` stops with `files of one name in <INFO.yaml path>: <old paths>`
+  when two new videos of one library folder take one file name, such as
+  an episode and an extra under `extras/`, because the new `INFO.yaml`
+  keys each entry by its file name. Give one of the videos another name
+  by its rule, such as with `name` for an extra or with `label` for an
+  episode.
 - When the plan renames a listed video inside its library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new file holds that entry under the new file name, with
