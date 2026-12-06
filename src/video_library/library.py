@@ -1188,6 +1188,19 @@ class Library:
                 renamed[path] = target
         return renamed
 
+    def _owns(self, path: str) -> bool:
+        """Return whether a listed file owns the bare key of its file name
+        in the INFO.yaml of its library folder (`key_owner`)."""
+        raise NotImplementedError
+
+    @cached_property
+    def _left_without_entry(self) -> frozenset[str]:
+        """The old library folders of the renamed or moved videos whose
+        file name is a kept key of that folder that they do not own. A
+        folder counts only when the key has an owner or a kept file below
+        the folder has that file name."""
+        raise NotImplementedError
+
     @cached_property
     def _namesakes(self) -> frozenset[str]:
         """The old paths of the renamed videos that share their old file

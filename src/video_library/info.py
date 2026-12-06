@@ -431,6 +431,28 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
     )
 
 
+def key_owner(paths: Collection[str], folder: str, key: str) -> str:
+    """Return the path of the file that a bare key of an `INFO.yaml`
+    names: its owner.
+
+    Parameters
+    ----------
+    paths
+        The listed paths.
+    folder
+        The folder of the `INFO.yaml`.
+    key
+        A key under `files` that names a file.
+
+    Returns
+    -------
+    str
+        `<folder>/<key>` when `paths` holds it, else the one path of
+        `paths` below `folder` with the file name `key`, else ''.
+    """
+    raise NotImplementedError
+
+
 class InfoText:
     """The text of an `INFO.yaml` file that this module wrote, and the path
     of that file for messages."""

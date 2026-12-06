@@ -7,6 +7,7 @@ from video_library.info import (
     InfoItem,
     InfoText,
     covers,
+    key_owner,
     rekeyed,
     scalar,
 )
@@ -985,3 +986,22 @@ class CoversTests(TestCase):
                 t.assertEqual(ret, expected)
 
         range_spans.assert_called_with(keys)
+
+
+class KeyOwnerTests(TestCase):
+    """Unit tests for video_library.info.key_owner."""
+
+    def test_key_owner(t) -> None:
+        for name, paths, expected in (
+            ('returns the path of the key',
+             ['x/k.mkv', 'x/extras/k.mkv'], 'x/k.mkv'),
+            ('returns the one path of the file name below the folder',
+             ['x/extras/k.mkv', 'x/other.mkv', 'xy/k.mkv'], 'x/extras/k.mkv'),
+            ('returns no path for two paths below the folder',
+             ['x/extras/k.mkv', 'x/s01/k.mkv'], ''),
+            ('returns no path without a file of the name',
+             ['x/other.mkv', 'xy/k.mkv'], ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = key_owner(paths, 'x', 'k.mkv')
+                t.assertEqual(ret, expected)

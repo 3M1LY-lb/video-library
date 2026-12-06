@@ -2812,6 +2812,7 @@ class LibraryTests(TestCase):
         t.library._kept_entries = {'shows/x': sentinel.kept}
         t.library._carried_entries = {'shows/x': sentinel.kept}
         t.library._carried = {}
+        t.library._left_without_entry = frozenset()
         t.library._kept_crc32 = {'shows/x': sentinel.kept_crc32}
         t.library._kept_dates = {'shows/x': '1999-01-01'}
         t.library._kept_files = {'shows/x': sentinel.kept_files}
@@ -2999,9 +3000,25 @@ class LibraryTests(TestCase):
                 episode_digits=None,
             )
 
+        with t.subTest('writes a file for a kept video that a video leaves'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._carried_entries = t.library._kept_entries
+            t.library._left_without_entry = frozenset({'shows/y'})
+
+            ret = t.library._info_files
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m.2001/INFO.yaml': 'text',
+                    'shows/y/INFO.yaml': 'text',
+                },
+            )
+
         with t.subTest('raises ValueError when a kept video loses no entry'):
             t.library.__dict__.pop('_info_files', None)
             t.library._carried_entries = t.library._kept_entries
+            t.library._left_without_entry = frozenset()
 
             with t.assertRaises(ValueError) as caught:
                 t.library._info_files
@@ -3273,14 +3290,14 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, frozenset({'shows/x/unkeyed.mkv'}))
 
-    def test__carried(t) -> None:
+    @patch.object(Library, '_owns', autospec=True, return_value=True)
+    def test__carried(t, owns: Mock) -> None:
         t.library._kept_entries = {
             'movies/m': {'m.mkv': sentinel.m},
             'shows/x': {'x.s01e01.mkv': sentinel.x},
         }
-        t.library._namesakes = frozenset()
 
-        with t.subTest('returns the new path of a video with a kept key'):
+        with t.subTest('returns the new path of the owner of a kept key'):
             t.library._renamed = {
                 'movies/m/m.mkv': 'movies/saga/m.mkv',
                 'shows/x/s01/x.s01e01.mkv': 'shows/x/x.s01e01.title.mkv',
@@ -3310,20 +3327,86 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {})
 
-        with t.subTest('leaves out a namesake'):
+        with t.subTest('leaves out a video that does not own its kept key'):
             t.library.__dict__.pop('_carried', None)
+            owns.reset_mock()
+            owns.return_value = False
             t.library._renamed = {
-                'movies/m/m.mkv': 'm.en.mkv',
-                'shows/x/a/x.s01e01.mkv': 'x.s01e01.a.mkv',
-                'shows/x/b/x.s01e01.mkv': 'x.s01e01.b.mkv',
+                'shows/x/extras/x.s01e01.mkv': 'shows/y/y.s01e01.mkv'
             }
-            t.library._namesakes = frozenset(
-                {'shows/x/a/x.s01e01.mkv', 'shows/x/b/x.s01e01.mkv'}
-            )
 
             ret = t.library._carried
 
-            t.assertEqual(ret, {'movies/m/m.mkv': 'm.en.mkv'})
+            t.assertEqual(ret, {})
+            owns.assert_called_once_with(
+                t.library, 'shows/x/extras/x.s01e01.mkv'
+            )
+
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__owns(t, key_owner: Mock) -> None:
+        t.library._placements = sentinel.placements
+        for name, owner, expected in (
+            ('returns True for the owner of its file name',
+             'shows/x/s01/x.s01e01.mkv', True),
+            ('returns False for a namesake of the owner',
+             'shows/x/x.s01e01.mkv', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                key_owner.reset_mock()
+                key_owner.return_value = owner
+
+                ret = t.library._owns('shows/x/s01/x.s01e01.mkv')
+
+                t.assertIs(ret, expected)
+                key_owner.assert_called_with(
+                    sentinel.placements, 'shows/x', 'x.s01e01.mkv'
+                )
+
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__left_without_entry(t, key_owner: Mock) -> None:
+        t.library._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
+        t.library._carried = {'shows/x/x.s01e02.mkv': 'shows/y/y.s01e02.mkv'}
+        t.library._placements = sentinel.placements
+        t.library._kept_paths = frozenset()
+        key_owner.return_value = 'shows/x/x.s01e02.mkv'
+        for name, path, expected in (
+            ('returns the folder of a video that leaves its kept entry',
+             'shows/x/extras/x.s01e02.mkv', frozenset({'shows/x'})),
+            ('leaves out a video that carries its kept entry',
+             'shows/x/x.s01e02.mkv', frozenset()),
+            ('leaves out a video without a kept key',
+             'shows/x/x.s01e03.mkv', frozenset()),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library.__dict__.pop('_left_without_entry', None)
+                key_owner.reset_mock()
+                t.library._renamed = {path: 'shows/y/y.s01e09.mkv'}
+
+                ret = t.library._left_without_entry
+
+                t.assertEqual(ret, expected)
+
+        for name, kept, expected in (
+            ('returns the folder of an ownerless key with a kept namesake',
+             ['shows/x/featurettes/x.s01e02.mkv'], frozenset({'shows/x'})),
+            ('leaves out an ownerless key without a kept namesake',
+             ['shows/x/x.s01e01.mkv', 'shows/y/x.s01e02.mkv'], frozenset()),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library.__dict__.pop('_left_without_entry', None)
+                key_owner.reset_mock()
+                key_owner.return_value = ''
+                t.library._renamed = {
+                    'shows/x/extras/x.s01e02.mkv': 'shows/y/y.s01e09.mkv',
+                }
+                t.library._kept_paths = frozenset(kept)
+
+                ret = t.library._left_without_entry
+
+                t.assertEqual(ret, expected)
+                key_owner.assert_called_once_with(
+                    sentinel.placements, 'shows/x', 'x.s01e02.mkv'
+                )
 
     def test__leaving_entry_files(t) -> None:
         t.library._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
@@ -3863,31 +3946,68 @@ class LibraryTests(TestCase):
                 'kept entries cover new files: x.s01e01.mkv',
             )
 
-    def test__old_crc32(t) -> None:
-        crc32 = {
-            'x.s01e01.mkv': '0000000A',
-            'x.s02e01.mkv': '0000000B',
-            'x.clip.mkv': '0000000C',
-            'kept.mkv': '0000000D',
-        }
-        t.library._kept_infos = {'shows/x': Mock(spec=['crc32'], crc32=crc32)}
-        t.library._placements = {
-            'shows/x/x.s02e01.mkv': placement('remove'),
-            'shows/x/extras/x.clip.mkv': placement('remove'),
-            'shows/y/x.s01e01.mkv': placement('remove'),
-            'shows/xy/x.s01e01.mkv': placement('remove'),
-            'shows/x/kept.mkv': placement('keep'),
-        }
-        t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
+    @patch.object(Library, '_owns', autospec=True, return_value=False)
+    def test__old_crc32(t, owns: Mock) -> None:
+        with t.subTest('drops the value of each file that the plan drops'):
+            crc32 = {
+                'x.s01e01.mkv': '0000000A',
+                'x.s02e01.mkv': '0000000B',
+                'x.clip.mkv': '0000000C',
+                'kept.mkv': '0000000D',
+            }
+            t.library._kept_infos = {
+                'shows/x': Mock(spec=['crc32'], crc32=crc32)
+            }
+            t.library._placements = {
+                'shows/x/x.s02e01.mkv': placement('remove'),
+                'shows/x/extras/x.clip.mkv': placement('remove'),
+                'shows/y/x.s01e01.mkv': placement('remove'),
+                'shows/xy/x.s01e01.mkv': placement('remove'),
+                'shows/x/kept.mkv': placement('keep'),
+            }
+            t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
 
-        ret = t.library._old_crc32
+            ret = t.library._old_crc32
 
-        t.assertEqual(
-            ret,
-            {'shows/x': {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}},
-        )
+            t.assertEqual(
+                ret,
+                {
+                    'shows/x': {
+                        'x.s01e01.mkv': '0000000A',
+                        'kept.mkv': '0000000D',
+                    },
+                },
+            )
 
-    def test__moved_crc32(t) -> None:
+        for name, owner, expected in (
+            ('keeps the value of a kept file when a namesake leaves',
+             False, {'x.s01e02.mkv': '0000000E'}),
+            ('drops the value of a namesake that owns the file name',
+             True, {}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library.__dict__.pop('_old_crc32', None)
+                crc32 = {'x.s01e02.mkv': '0000000E'}
+                t.library._kept_infos = {
+                    'shows/x': Mock(spec=['crc32'], crc32=crc32)
+                }
+                t.library._placements = {
+                    'shows/x/x.s01e02.mkv': placement('keep'),
+                    'shows/x/extras/x.s01e02.mkv': placement('remove'),
+                }
+                t.library._kept_paths = frozenset({'shows/x/x.s01e02.mkv'})
+                owns.reset_mock()
+                owns.return_value = owner
+
+                ret = t.library._old_crc32
+
+                t.assertEqual(ret, {'shows/x': expected})
+                owns.assert_called_once_with(
+                    t.library, 'shows/x/extras/x.s01e02.mkv'
+                )
+
+    @patch.object(Library, '_owns', autospec=True, return_value=True)
+    def test__moved_crc32(t, owns: Mock) -> None:
         t.library._kept_infos = {
             'movies/m': Mock(
                 spec=['crc32', 'verified_on'],
@@ -3900,7 +4020,6 @@ class LibraryTests(TestCase):
                 verified_on='2002-03-04',
             ),
         }
-        t.library._namesakes = frozenset()
 
         with t.subTest('returns the old value and date in the new folder'):
             t.library._renamed = {
@@ -3938,16 +4057,13 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {})
 
-        with t.subTest('leaves out a namesake'):
+        with t.subTest('leaves out a video that does not own its old name'):
             t.library.__dict__.pop('_moved_crc32', None)
+            owns.side_effect = lambda _, path: path == 'movies/m/m.mkv'
             t.library._renamed = {
                 'movies/m/m.mkv': 'movies/m/m.en.mkv',
                 'shows/x/a/x.s01e01.mkv': 'shows/x/a/x.s01e01.a.mkv',
-                'shows/x/b/x.s01e01.mkv': 'shows/x/b/x.s01e01.b.mkv',
             }
-            t.library._namesakes = frozenset(
-                {'shows/x/a/x.s01e01.mkv', 'shows/x/b/x.s01e01.mkv'}
-            )
 
             ret = t.library._moved_crc32
 

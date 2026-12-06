@@ -1488,6 +1488,37 @@ def carried_inputs(base: Path, staged: str, catalog: str) -> dict[str, Path]:
     return paths
 
 
+NAMESAKE_INFO = (
+    'files:\n'
+    '  x.s01e01.mkv:\n'
+    '    group: ONE\n'
+    '  x.s01e02.mkv:\n'
+    '    group: OLD\n'
+    'crc32:\n'
+    "  x.s01e01.mkv: '11111111'\n"
+    "  x.s01e02.mkv: 'AABBCCDD'\n"
+    'crc32_verified: 2000-01-01\n'
+)
+
+NAMESAKE_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e01.mkv', 'x.s01e02.mkv']
+{movers}
+[[rule]]
+match = '^shows/'
+action = 'keep'
+"""
+
+NAMESAKE_MOVER = """
+[[rule]]
+match = '^shows/x/{folder}'
+show = '{show}'
+regular_seasons = 1
+"""
+
+
 def listed_inputs(
     base: Path, texts: dict[str, str], files: list[str], catalog: str
 ) -> dict[str, Path]:
@@ -6508,6 +6539,119 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'unplanned files: movies/film.one.2001/INFO.yaml',
+            )
+
+        for name, staying, mover in (
+            ('keeps the entry of a video when its extras namesake moves',
+             'x.s01e02.mkv', 'extras/'),
+            ('keeps the entry of a video when its season namesake moves',
+             'x.s01e02.mkv', 'Season 1/'),
+            ('keeps the entry of a key without an owner',
+             'featurettes/x.s01e02.mkv', 'extras/'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                texts = {'shows/x/INFO.yaml': NAMESAKE_INFO}
+                files = [
+                    *texts,
+                    'shows/x/x.s01e01.mkv',
+                    f'shows/x/{staying}',
+                    f'shows/x/{mover}x.s01e02.mkv',
+                ]
+                movers = NAMESAKE_MOVER.format(folder=mover, show='y')
+                catalog = NAMESAKE_CATALOG.format(movers=movers)
+                inputs = listed_inputs(folder, texts, files, catalog)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+                problems = check_plan(
+                    inputs['listing'],
+                    out / 'plan.tsv',
+                    catalog=inputs['catalog'],
+                ).problems
+                old = (out / 'preview/shows/x/INFO.yaml').read_text()
+                new = (out / 'preview/shows/y/INFO.yaml').read_text()
+
+                t.assertEqual(problems, [])
+                t.assertEqual(old, NAMESAKE_INFO)
+                t.assertEqual(new, 'files:\n  y.s01e02.mkv:\n')
+
+        with t.subTest('gives the entry to the video at the key path'):
+            folder = t.root.parent / 'two-movers'
+            folder.mkdir()
+            texts = {'shows/x/INFO.yaml': NAMESAKE_INFO}
+            files = [
+                *texts,
+                'shows/x/x.s01e01.mkv',
+                'shows/x/x.s01e02.mkv',
+                'shows/x/extras/x.s01e02.mkv',
+            ]
+            extras = NAMESAKE_MOVER.format(folder='extras/', show='z')
+            top = NAMESAKE_MOVER.format(folder='x\\.s01e02', show='y')
+            catalog = NAMESAKE_CATALOG.format(movers=extras + top)
+            inputs = listed_inputs(folder, texts, files, catalog)
+            out = folder / 'plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            problems = check_plan(
+                inputs['listing'],
+                out / 'plan.tsv',
+                catalog=inputs['catalog'],
+            ).problems
+            infos = {
+                show: (out / f'preview/shows/{show}/INFO.yaml').read_text()
+                for show in ('x', 'y', 'z')
+            }
+
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                infos,
+                {
+                    'x': (
+                        'files:\n'
+                        '  x.s01e01.mkv:\n'
+                        '    group: ONE\n'
+                        'crc32:\n'
+                        "  x.s01e01.mkv: '11111111'\n"
+                        'crc32_verified: 2000-01-01\n'
+                    ),
+                    'y': (
+                        'files:\n'
+                        '  y.s01e02.mkv:\n'
+                        '    group: OLD\n'
+                        'crc32:\n'
+                        "  y.s01e02.mkv: 'AABBCCDD'\n"
+                        'crc32_verified: 2000-01-01\n'
+                    ),
+                    'z': 'files:\n  z.s01e02.mkv:\n',
+                },
+            )
+
+        with t.subTest('stops at an ownerless key whose namesakes all move'):
+            folder = t.root.parent / 'ownerless-movers'
+            folder.mkdir()
+            texts = {'shows/x/INFO.yaml': NAMESAKE_INFO}
+            files = [
+                *texts,
+                'shows/x/x.s01e01.mkv',
+                'shows/x/extras/x.s01e02.mkv',
+                'shows/x/featurettes/x.s01e02.mkv',
+            ]
+            extras = NAMESAKE_MOVER.format(folder='extras/', show='y')
+            featurettes = NAMESAKE_MOVER.format(
+                folder='featurettes/', show='z'
+            )
+            catalog = NAMESAKE_CATALOG.format(movers=extras + featurettes)
+            inputs = listed_inputs(folder, texts, files, catalog)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: shows/x/INFO.yaml',
             )
 
     def test_kept_entries_of_a_staged_tree(t) -> None:
