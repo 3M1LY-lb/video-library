@@ -936,7 +936,8 @@ class Library:
         """The case of each file that a ruling decides, open or ruled.
 
         A kept file has no case. An open copies case outranks each other
-        case of a copy, of its subtitles and of its thumb.
+        case of a copy, of its subtitles and of its thumb. A subtitle takes
+        its own open case before the case of its video.
         """
         rulings = {}
         for path in self._videos:
@@ -958,9 +959,11 @@ class Library:
             elif rule and rule.ruling:
                 rulings[path] = rule.ruling
             elif placement.kind == 'subtitle':
-                inherited = rulings.get(video) or self._subtitles[path][1]
-                if inherited:
-                    rulings[path] = inherited
+                own = self._subtitles[path][1]
+                open_own = '' if own in self._ruled_ids else own
+                case_id = open_own or rulings.get(video) or own
+                if case_id:
+                    rulings[path] = case_id
             elif placement.kind == 'thumb' and video in rulings:
                 rulings[path] = rulings[video]
             elif placement.kind == 'nfo':

@@ -535,7 +535,7 @@ changes no mode and no owner.
   video: `<new video stem>-thumb.<ext>`, such as
   `shows/some.show/some.show.s01e01.pilot-thumb.jpg`. The thumb of a copy
   takes the label of its copy, and the thumb takes the case of its video,
-  as a subtitle does.
+  as a subtitle without an open case of its own does.
 - Under a rule with `show`, a late thumb joins the kept video of its
   episode, as a late subtitle does. A late thumb is an image
   `<release stem>-thumb.<ext>` beside no listed video of that stem. It
@@ -924,6 +924,11 @@ changes no mode and no owner.
   names counted, opens the case `subtitles-<folder>`, unless its language
   is `und`. One new subtitle beside a held name of its group thus opens
   the case.
+- A subtitle shows its own open case, `labels-<folder>`,
+  `subtitles-<folder>` or `subtitle-language`, before the case of its
+  video, so that one round shows both cases. An open copies case of its
+  video comes first, and a subtitle without an open case of its own
+  takes the case of its video.
 - A group with a label, a region or a role, opens the case
   `labels-<folder>` in place of `subtitles-<folder>`, because a label
   takes the place of a number. The options of the case are to keep one
