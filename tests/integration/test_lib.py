@@ -2784,6 +2784,65 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        movie = "[[rule]]\nmatch = '^Joined\\.Tags\\.'\nmovie = 'three.2003'\n"
+        ruled = (
+            "[[rule]]\nmatch = '^Joined\\.Tags\\..*\\.mkv$'\n"
+            "movie = 'three.2003'\nruling = 'own-case'\n\n"
+            f'{movie}\n'
+            "[[ruling]]\nid = 'own-case'\n"
+            "case = 'The rule of this video holds a case.'\n"
+            "options = ['a: place it.', 'b: hold it.']\n"
+            "recommendation = 'a'\n"
+        )
+        header = f'{STREAM_HEADER}\n'
+        unreadable = f'{header}{JOINED}/{JOINED}.mkv\t1' + '\t' * 13
+        labels = {
+            '.en.sdh.srt': 'labels-three.2003',
+            '.en.2.sdh.srt': 'labels-three.2003',
+        }
+        stem = 'movies/three.2003/three.2003'
+        for name, sources, catalog, streams, expected in (
+            ('labelled subtitles show their case beside a ruled video',
+             ('.en.sdh.srt', '.en.2.sdh.srt'), ruled, header,
+             {'.mkv': 'own-case', **labels}),
+            ('labelled subtitles show their case beside an unreadable video',
+             ('.en.sdh.srt', '.en.2.sdh.srt'), movie,
+             f'{unreadable}no container\n',
+             {'.mkv': 'stream-unreadable', **labels}),
+            ('plain subtitles show their own cases beside a ruled video',
+             ('.en.srt', '.en.2.srt', '.srt'), ruled, header,
+             {'.mkv': 'own-case',
+              '.en.srt': 'subtitles-three.2003',
+              '.en.2.srt': 'subtitles-three.2003',
+              '.und.srt': 'subtitle-language'}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                files = [
+                    f'{JOINED}/{JOINED}{suffix}'
+                    for suffix in ('.mkv', *sources)
+                ]
+                inputs = listed_inputs(folder, {}, files, catalog)
+                inputs['streams'].write_text(streams)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                cases = {
+                    new.removeprefix(stem): case
+                    for action, _, new, case in (
+                        row.split('\t') for row in rows
+                    )
+                        if action == 'move'
+                }  # fmt: skip
+                problems = check_plan(
+                    inputs['listing'], out / 'plan.tsv'
+                ).problems
+
+                t.assertEqual(cases, expected)
+                t.assertEqual(problems, [])
+
         with t.subTest('two files with one label open the labels case'):
             t.inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))

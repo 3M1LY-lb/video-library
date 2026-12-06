@@ -2124,6 +2124,35 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {})
 
+        for label, ruled, expected in (
+            ('a subtitle takes its own open case before the case of its video',
+             frozenset(), 'labels-x'),
+            ('a subtitle takes the case of its video after its own case',
+             frozenset({'labels-x'}), 'stream-unreadable'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.library.__dict__.pop('_cases_of', None)
+                t.library._placements = {
+                    'v.mkv': placement('episode'),
+                    'v.en.srt': placement('subtitle'),
+                }
+                t.library._rules = dict.fromkeys(
+                    t.library._placements, rule(show='x')
+                )
+                t.library._followed_videos = {'v.en.srt': 'v.mkv'}
+                t.library._subtitles = {
+                    'v.en.srt': (sentinel.subtitle, 'labels-x')
+                }
+                t.library._open_copies = {}
+                t.library._ruled_ids = ruled
+                t.streams.row.return_value = unreadable
+
+                ret = t.library._cases_of
+
+                t.assertEqual(
+                    ret, {'v.mkv': 'stream-unreadable', 'v.en.srt': expected}
+                )
+
     @patch.object(Library, '_nfo_video', autospec=True)
     def test__nfo_videos(t, nfo_video: Mock) -> None:
         t.library._placements = {
