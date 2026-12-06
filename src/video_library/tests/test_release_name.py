@@ -268,6 +268,39 @@ class ReleaseNameTests(TestCase):
             ('X.2001.1080p.H.264.5.1-G', {
                 'resolution': '1080p', 'video': 'AVC', 'channels': '5.1',
             }),
+            ('X 2001 DVDRip AC3 5.1-GRP', {
+                'audio': 'AC-3', 'channels': '5.1',
+            }),
+            ('X 2001 AC3 5.1-GRP', {'audio': 'AC-3', 'channels': '5.1'}),
+            ('X 2001 EAC3 5.1-GRP', {'audio': 'E-AC-3', 'channels': '5.1'}),
+            ('X 2001 XviD 5.1-GRP', {'channels': '5.1'}),
+            ('X 2001 DVDScr 5.1-G', {'channels': '5.1'}),
+            ('X 2001 BD 5.1-G', {'channels': '5.1'}),
+            ('X 2001 Unrated 5.1-G', {'channels': '5.1'}),
+            ('X.x265.2.1.DDP5.1-G', {
+                'video': 'HEVC', 'audio': 'E-AC-3', 'channels': '5.1',
+            }),
+            ('X 2001 1920x1080 5.1-G', {
+                'resolution': '1080p', 'channels': '5.1',
+            }),
+            ('X 2001 Dolby Vision 5.1-G', {
+                'hdr': 'Dolby Vision', 'channels': '5.1',
+            }),
+            ('X 2001 PMTP 5.1-G', {'channels': '5.1'}),
+            ('X 2001 HD 5.1-G', {'channels': '5.1'}),
+            ('X.2001.1080p.BluRay.DTS-HD.MA.7.1.DD5.1.x264-G', {
+                'resolution': '1080p', 'video': 'AVC', 'audio': 'AC-3, DTS',
+                'channels': '7.1',
+            }),
+            ('X.2001.TrueHD.Atmos.7.1.DD5.1-G', {
+                'audio': 'AC-3, TrueHD', 'channels': '7.1',
+            }),
+            ('X.2001.DDP.Atmos.5.1.AAC2.0-G', {
+                'audio': 'E-AC-3, AAC', 'channels': '5.1',
+            }),
+            ('X.2001.PMTP2.0-G', {'channels': '2.0'}),
+            ('X.2001.YT2.0-G', {'channels': '2.0'}),
+            ('X.1080p.x264.1.5.1-G', {'resolution': '1080p', 'video': 'AVC'}),
             ('X.S01E01.mkv', {}),
         ):  # fmt: skip
             with t.subTest(name):

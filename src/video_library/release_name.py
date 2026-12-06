@@ -105,7 +105,6 @@ AUDIO_CLAIMS = (
     ('DTS', re.compile(rf'{EDGE}dts(?![a-z])', re.IGNORECASE)),
     ('TrueHD', re.compile(rf'{EDGE}truehd(?![a-z])', re.IGNORECASE)),
 )
-CHANNELS = re.compile(r'(?<![0-9])(?<![0-9]\.)([257])[ .]([01])(?![0-9])')
 LANGUAGE_CLAIMS = (
     (
         'multi',
@@ -116,6 +115,38 @@ LANGUAGE_CLAIMS = (
 TITLE_LEAD = re.compile(r'^[ ._-]+')
 TAG = re.compile(rf'(?<![a-z0-9])(?:{TAG_WORDS})(?![a-z])', re.IGNORECASE)
 TITLE_END = re.compile(rf'\||[ _]+-(?:[ _]|$)|{TAG.pattern}', re.IGNORECASE)
+# Lead words beyond the other patterns: XviD, which none reads, and PMTP
+# and YT, which SERVICE refuses when a digit follows, such as `PMTP2.0`.
+EXTRA_LEAD = re.compile(rf'{EDGE}(?:xvid|pmtp|yt)(?![a-z])', re.IGNORECASE)
+# A channel pair claims channels only after a lead word: a release word that
+# one of these patterns knows. NOT_GROUP holds the tag words and the parts of
+# a split release word, such as `DL`. A number in a title, such as the order
+# tag `7.1` or the title part `2.0`, has the same form.
+CHANNEL_LEADS = (
+    NOT_GROUP,
+    SERVICE,
+    KIND,
+    EDITION,
+    RESOLUTION,
+    FRAME_SIZE,
+    ULTRA_HD,
+    VIDEO,
+    TEN_BIT,
+    *(pattern for _, pattern in HDR_CLAIMS + AUDIO_CLAIMS + LANGUAGE_CLAIMS),
+    EXTRA_LEAD,
+)
+CHANNEL_LEAD = re.compile(
+    '|'.join(pattern.pattern for pattern in CHANNEL_LEADS), re.IGNORECASE
+)
+PAIR = r'([257])[ .]([01])(?![0-9])'
+# A pair after a digit, or after a digit and a dot, is the tail of a longer
+# number, such as `1.5.1`.
+CHANNELS = re.compile(rf'(?<![0-9])(?<![0-9]\.){PAIR}')
+# A pair directly after a whole codec word, such as `x264.5.1`, counts only
+# when CHANNELS finds no pair.
+CODEC_CHANNELS = re.compile(
+    rf'{EDGE}(?:x26[45]|h[ .]?26[45])[ .]{PAIR}', re.IGNORECASE
+)
 
 
 class ReleaseName:
@@ -225,7 +256,7 @@ class ReleaseName:
             ('bit depth', '10-bit' if TEN_BIT.search(text) else ''),
             ('hdr', _named_list(HDR_CLAIMS, text)),
             ('audio', _named_list(AUDIO_CLAIMS, text)),
-            ('channels', '.'.join(_first_groups(CHANNELS, text))),
+            ('channels', _channels(text)),
             ('languages', _first_name(LANGUAGE_CLAIMS, text)),
         )
         return {key: value for key, value in claims if value}
@@ -343,7 +374,13 @@ def _first_name(claims: Claims, text: str) -> str:
     return next((name for name, pattern in claims if pattern.search(text)), '')
 
 
-def _first_groups(pattern: re.Pattern[str], text: str) -> tuple[str, ...]:
-    """Return the groups of the first match of `pattern`, or no groups."""
-    found = pattern.search(text)
-    return found.groups() if found else ()
+def _channels(text: str) -> str:
+    """Return the channel pair that `text` claims, such as `5.1`, or ''."""
+    found = _lead_pair(text) or CODEC_CHANNELS.search(text)
+    return '.'.join(found.groups()) if found else ''
+
+
+def _lead_pair(text: str) -> re.Match[str] | None:
+    """Return the first channel pair from the first lead word on."""
+    lead = CHANNEL_LEAD.search(text)
+    return CHANNELS.search(text, lead.start()) if lead else None
