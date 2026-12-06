@@ -1025,16 +1025,26 @@ changes no mode and no owner.
   video, and the stop for an entry that covers a placed file does not
   apply to it. The move has two limits. A new file that takes the old name
   still stops the plan, such as with
-  `kept entries cover new files: film.2001.mp4`. When two renamed videos
-  of one library folder have one old file name, in two subfolders, no
-  entry and no value moves.
+  `kept entries cover new files: film.2001.mp4`. A kept key names one
+  file, its owner: the listed file at `<folder>/<key>`, or else the one
+  listed file of that name below the folder. Only the owner takes the
+  entry and the CRC32 value. A video that does not own the key of its old
+  file name leaves both in the old folder, and that folder gets a new
+  `INFO.yaml`. A key of two files below the folder, and of no file at its
+  path, has no owner. Its entry and its value stay while a kept file of
+  that name stays below the folder. When each file of that name moves to
+  another library folder, `plan` stops with
+  `kept entries without a new file: <paths>`, unless the old folder gets a
+  new `INFO.yaml` for another reason, such as a new video or a kept entry
+  that moves out. That new file keeps the entry but drops its CRC32 value
+  without a report.
 - When the plan moves a listed video to another library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new `INFO.yaml` of the new folder holds that entry under
   the new file name, with its lines as they stand. The CRC32 value of the
   old file follows the video to its new name. This holds in a film folder
-  and in a show folder, except for two videos of one old file name in one
-  library folder (see above). An entry under an episode code, such as
+  and in a show folder, for the video that owns the key (see above). An
+  entry under an episode code, such as
   `s01e01`, does not follow its video. `plan` stops with
   `kept entries without a new file: <path>` when the old folder gets no
   new `INFO.yaml`. Otherwise the entry stays in the old folder. `plan`

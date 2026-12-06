@@ -17,7 +17,14 @@ from video_library.catalog import (
 )
 from video_library.controls import escaped
 from video_library.health import Crc32Table, DamageRecord
-from video_library.info import InfoFile, InfoItem, InfoText, covers, rekeyed
+from video_library.info import (
+    InfoFile,
+    InfoItem,
+    InfoText,
+    covers,
+    key_owner,
+    rekeyed,
+)
 from video_library.kodi import episodes
 from video_library.listing import ListedFile, Listing
 from video_library.names import slug
@@ -1088,7 +1095,9 @@ class Library:
             facts = held or self._kept_crc32.get(folder)
             if folder in items or not (facts or folder in self._kept_videos):
                 continue
-            if folder in self._kept_videos and len(held) < len(kept):
+            if folder in self._kept_videos and (
+                len(held) < len(kept) or folder in self._left_without_entry
+            ):
                 # A kept video keeps the entries that stay in its folder.
                 items[folder] = []
             else:
@@ -1164,14 +1173,12 @@ class Library:
     @cached_property
     def _carried(self) -> dict[str, str]:
         """The new path of each renamed or moved video whose kept entry
-        follows it, by old path. A key of the kept entries of its old
-        library folder is its old file name."""
+        follows it, by old path. The video owns a key of the kept entries
+        of its old library folder."""
         carried = {}
         for path, target in self._renamed.items():
-            if path in self._namesakes:
-                continue
             kept = self._kept_entries.get(self._library_folder(path), {})
-            if path.rpartition('/')[2] in kept:
+            if path.rpartition('/')[2] in kept and self._owns(path):
                 carried[path] = target
         return carried
 
@@ -1191,7 +1198,8 @@ class Library:
     def _owns(self, path: str) -> bool:
         """Return whether a listed file owns the bare key of its file name
         in the INFO.yaml of its library folder (`key_owner`)."""
-        raise NotImplementedError
+        folder, name = self._library_folder(path), path.rpartition('/')[2]
+        return key_owner(self._placements, folder, name) == path
 
     @cached_property
     def _left_without_entry(self) -> frozenset[str]:
@@ -1199,22 +1207,18 @@ class Library:
         file name is a kept key of that folder that they do not own. A
         folder counts only when the key has an owner or a kept file below
         the folder has that file name."""
-        raise NotImplementedError
-
-    @cached_property
-    def _namesakes(self) -> frozenset[str]:
-        """The old paths of the renamed videos that share their old file
-        name with another renamed video of their library folder."""
-        groups: dict[tuple[str, str], list[str]] = {}
+        left = set()
         for path in self._renamed:
-            key = (self._library_folder(path), path.rpartition('/')[2])
-            groups.setdefault(key, []).append(path)
-        return frozenset(
-            path
-            for paths in groups.values()
-                if len(paths) > 1
-            for path in paths
-        )  # fmt: skip
+            folder, name = self._library_folder(path), path.rpartition('/')[2]
+            kept = self._kept_entries.get(folder, {})
+            if name not in kept or path in self._carried:
+                continue
+            if key_owner(self._placements, folder, name) or any(
+                other.startswith(f'{folder}/') and other.endswith(f'/{name}')
+                for other in self._kept_paths
+            ):
+                left.add(folder)
+        return frozenset(left)
 
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
@@ -1357,15 +1361,25 @@ class Library:
     @cached_property
     def _old_crc32(self) -> dict[str, dict[str, str]]:
         """The CRC32 values that stay in the folder of each old INFO.yaml,
-        by that folder: the values of its kept files and of the files that
-        the listing does not hold."""
+        by that folder. The value of a file name goes when an unkept listed
+        file of the folder owns the name, or when only unkept listed files
+        of the folder have it."""
         kept: dict[str, dict[str, str]] = {}
         for folder, info in self._kept_infos.items():
+            staying = {
+                path.rpartition('/')[2]
+                for path in self._kept_paths
+                    if path.startswith(f'{folder}/')
+            }  # fmt: skip
             dropped = {
                 path.rpartition('/')[2]
                 for path in self._placements
                     if path.startswith(f'{folder}/')
                     and path not in self._kept_paths
+                    and (
+                        path.rpartition('/')[2] not in staying
+                        or self._owns(path)
+                    )
             }  # fmt: skip
             kept[folder] = {
                 name: value
@@ -1377,14 +1391,13 @@ class Library:
     @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
         """The old CRC32 value and its test date that follow each renamed
-        or moved video to its new file name, by its new library folder."""
+        or moved video that owns its old file name to its new file name,
+        by its new library folder."""
         moved: dict[str, dict[str, tuple[str, str]]] = {}
         for path, target in self._renamed.items():
-            if path in self._namesakes:
-                continue
             old = path.rpartition('/')[2]
             info = self._kept_infos.get(self._library_folder(path))
-            if info and old in info.crc32:
+            if info and old in info.crc32 and self._owns(path):
                 folder = self._library_folder(target)
                 name = target.rpartition('/')[2]
                 value = (info.crc32[old], info.verified_on)

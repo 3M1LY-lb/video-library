@@ -3616,32 +3616,6 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {})
 
-    def test__namesakes(t) -> None:
-        with t.subTest('returns the videos of a folder with one old name'):
-            t.library._renamed = {
-                'shows/x/a/x.extra.mkv': 'x.extra.a.mkv',
-                'shows/x/b/x.extra.mkv': 'x.extra.b.mkv',
-                'shows/x/a/x.s01e01.mkv': 'x.s01e01.a.mkv',
-            }
-
-            ret = t.library._namesakes
-
-            t.assertEqual(
-                ret,
-                frozenset({'shows/x/a/x.extra.mkv', 'shows/x/b/x.extra.mkv'}),
-            )
-
-        with t.subTest('leaves out one old name in two library folders'):
-            t.library.__dict__.pop('_namesakes', None)
-            t.library._renamed = {
-                'shows/x/a/x.extra.mkv': 'x.extra.a.mkv',
-                'shows/y/a/x.extra.mkv': 'x.extra.b.mkv',
-            }
-
-            ret = t.library._namesakes
-
-            t.assertEqual(ret, frozenset())
-
     def test__kept_entries(t) -> None:
         entries = {
             's02e01-s02e02': sentinel.kept, 's01e01-s01e02': sentinel.old,

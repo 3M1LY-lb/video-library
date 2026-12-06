@@ -450,7 +450,16 @@ def key_owner(paths: Collection[str], folder: str, key: str) -> str:
         `<folder>/<key>` when `paths` holds it, else the one path of
         `paths` below `folder` with the file name `key`, else ''.
     """
-    raise NotImplementedError
+    path = f'{folder}/{key}'
+    if path in paths:
+        return path
+    below = [
+        other
+        for other in paths
+            if other.startswith(f'{folder}/')
+            and other.rpartition('/')[2] == key
+    ]  # fmt: skip
+    return below[0] if len(below) == 1 else ''
 
 
 class InfoText:
