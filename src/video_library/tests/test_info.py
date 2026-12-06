@@ -727,16 +727,37 @@ class InfoTextTests(TestCase):
         t.info_text = InfoText(OLD_FILE, 'shows/x/INFO.yaml')
 
     def test_entries(t) -> None:
-        ret = t.info_text.entries
-        t.assertEqual(
-            ret,
-            {
-                's01e01-s01e02': (
-                    '  s01e01-s01e02:\n    resolution: 1080p\n    group: GRP'
-                ),
-                "kept's.mkv": "  'kept''s.mkv':\n    group: OLD",
-            },
-        )
+        with t.subTest('reads the lines of each entry by its key'):
+            ret = t.info_text.entries
+            t.assertEqual(
+                ret,
+                {
+                    's01e01-s01e02': (
+                        '  s01e01-s01e02:\n    resolution: 1080p\n'
+                        '    group: GRP'
+                    ),
+                    "kept's.mkv": "  'kept''s.mkv':\n    group: OLD",
+                },
+            )
+
+        with t.subTest('a repeated key keeps its first place and last lines'):
+            t.info_text._text = (
+                'files:\n  b.mkv:\n    group: B1\n  a.mkv:\n  b.mkv:\n'
+                '    group: B2\n  c.mkv:\n'
+            )
+            t.info_text.__dict__.pop('_sections', None)
+
+            ret = t.info_text.entries
+
+            t.assertEqual(
+                ret,
+                {
+                    'b.mkv': '  b.mkv:\n    group: B2',
+                    'a.mkv': '  a.mkv:',
+                    'c.mkv': '  c.mkv:',
+                },
+            )
+            t.assertEqual(list(ret), ['b.mkv', 'a.mkv', 'c.mkv'])
 
     def test_repeated_keys(t) -> None:
         with t.subTest('returns no key of a file without a repeated key'):
