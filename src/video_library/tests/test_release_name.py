@@ -256,6 +256,18 @@ class ReleaseNameTests(TestCase):
                 'resolution': '1080p', 'languages': 'ja',
             }),
             ('X.S01E08.Part.2.1080p.WEB-G', {'resolution': '1080p'}),
+            ('7.1.X.2001', {}),
+            ('X.2.0.Y.2001.1080p.BluRay.x264-GRP.mkv', {
+                'resolution': '1080p', 'video': 'AVC',
+            }),
+            ('X.2.0.Y.2001.1080p.DD5.1.x264-GRP.mkv', {
+                'resolution': '1080p', 'video': 'AVC', 'audio': 'AC-3',
+                'channels': '5.1',
+            }),
+            ('X.x264.5.1', {'video': 'AVC', 'channels': '5.1'}),
+            ('X.2001.1080p.H.264.5.1-G', {
+                'resolution': '1080p', 'video': 'AVC', 'channels': '5.1',
+            }),
             ('X.S01E01.mkv', {}),
         ):  # fmt: skip
             with t.subTest(name):
