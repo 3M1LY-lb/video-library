@@ -13,7 +13,14 @@ from video_library.catalog import (
     RULING_ID,
     Catalog,
 )
-from video_library.info import EPISODE_NAME, Code, InfoItem, InfoText, covers
+from video_library.info import (
+    EPISODE_NAME,
+    Code,
+    InfoItem,
+    InfoText,
+    covers,
+    key_owner,
+)
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
     REMOVED,
@@ -451,20 +458,20 @@ class PlanCheck:
         }  # fmt: skip
 
     def _carried(self, path: str, key: str) -> bool:
-        """Return whether a move row carries `key`, a kept key of the
-        `INFO.yaml` at `path`, to a new path: an old path of `_moved_paths`
-        below the folder of that file has `key` as its file name. The cover
-        test holds that video at its new path."""
+        """Return whether a move row takes the owner of `key`, a kept key
+        of the `INFO.yaml` at `path` (`key_owner` on `_old_paths`). The
+        cover test holds that video at its new path."""
         folder = path.rpartition('/')[0]
-        return any(
-            old.startswith(f'{folder}/') and old.rpartition('/')[2] == key
-            for old in self._moved_paths
-        )
+        return key_owner(self._old_paths, folder, key) in self._moved_paths
 
     @cached_property
     def _old_paths(self) -> frozenset[str]:
         """The old path of each row that has one."""
-        raise NotImplementedError
+        return frozenset(
+            row.old
+            for row in self._rows
+                if row.old
+        )  # fmt: skip
 
     @cached_property
     def _moved_paths(self) -> list[str]:

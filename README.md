@@ -150,13 +150,14 @@ compares keys only, not the lines of an entry, and a range key or a
 folder key of the planned file does not replace a kept key. `check`
 refuses each kept key that the planned file does not hold:
 `planned INFO.yaml without a kept entry: <key> in <path>`. It leaves
-out a kept key that is the old file name of a `move` row from that
-folder or from below it, because the cover test tests that video at
-its new path. `check` reads the planned file as the cover test reads
-one: from the `preview` folder or from the folder of `--preview`, under
-the same path tests. A missing planned file gets the note below, and no
-refusal. Without `--catalog`, the test does not run, and it adds no
-problem and no note.
+out a kept key whose owner a `move` row takes, because the cover test
+tests that video at its new path. The owner of a key is the old path
+`<folder>/<key>` of a plan row, or else the one old path of that file
+name below the folder. `check` reads the planned file as the cover
+test reads one: from the `preview` folder or from the folder of
+`--preview`, under the same path tests. A missing planned file gets
+the note below, and no refusal. Without `--catalog`, the test does not
+run, and it adds no problem and no note.
 
 Before `check` reads a planned `INFO.yaml`, it tests that the path
 resolves inside the `preview` folder, after each link resolves. A path
