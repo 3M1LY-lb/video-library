@@ -3408,7 +3408,8 @@ class LibraryTests(TestCase):
                     sentinel.placements, 'shows/x', 'x.s01e02.mkv'
                 )
 
-    def test__leaving_entry_files(t) -> None:
+    @patch.object(Library, '_owns', autospec=True, return_value=False)
+    def test__leaving_entry_files(t, owns: Mock) -> None:
         t.library._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
 
         with t.subTest('returns a file with a kept key that leaves'):
@@ -3425,8 +3426,21 @@ class LibraryTests(TestCase):
                 ret, ['shows/x/s01/x.s01e02.mkv', 'shows/x/x.s01e02.mkv']
             )
 
-        with t.subTest('leaves out a key that a staying file holds'):
+        with t.subTest('leaves out a key that a staying owner holds'):
             t.library.__dict__.pop('_leaving_entry_files', None)
+            t.library._targets = {
+                'shows/x/extras/x.s01e02.mkv': '',
+                'shows/x/x.s01e02.mkv': 'shows/x/x.s01e02.mkv',
+            }
+
+            ret = t.library._leaving_entry_files
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('returns an owner that leaves while a namesake stays'):
+            t.library.__dict__.pop('_leaving_entry_files', None)
+            owns.reset_mock()
+            owns.return_value = True
             t.library._targets = {
                 'shows/x/extras/x.s01e02.mkv': 'shows/x/extras/x.s01e02.mkv',
                 'shows/x/x.s01e02.mkv': '',
@@ -3434,7 +3448,8 @@ class LibraryTests(TestCase):
 
             ret = t.library._leaving_entry_files
 
-            t.assertEqual(ret, [])
+            t.assertEqual(ret, ['shows/x/x.s01e02.mkv'])
+            owns.assert_called_once_with(t.library, 'shows/x/x.s01e02.mkv')
 
         with t.subTest('leaves out a file that moves to another folder'):
             t.library.__dict__.pop('_leaving_entry_files', None)

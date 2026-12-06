@@ -4913,7 +4913,7 @@ class WritePlanTests(TestCase):
                     f'kept entries of files that leave their folder: {old}',
                 )
 
-        with t.subTest('plans when a file of that name stays'):
+        with t.subTest('stops at an owner that leaves while a namesake stays'):
             t.inputs['listing'].write_text(
                 listing_of([*files, 'shows/x/extras/x.s01e02.mkv'])
             )
@@ -4923,9 +4923,28 @@ class WritePlanTests(TestCase):
                 f"action = 'keep'\n\n{rest}"
             )
 
-            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
-            t.assertTrue((t.out / 'plan.tsv').exists())
+            t.assertEqual(
+                str(caught.exception),
+                f'kept entries of files that leave their folder: {old}',
+            )
+
+        with t.subTest('plans when the owner of the key stays'):
+            t.inputs['listing'].write_text(
+                listing_of([*files, 'shows/x/extras/x.s01e02.mkv'])
+            )
+            t.inputs['catalog'].write_text(
+                f"{kept}[[rule]]\nmatch = '^shows/x/extras/'\n"
+                "action = 'remove'\n\n[[rule]]\nmatch = '^shows/'\n"
+                f"action = 'keep'\n\n{rest}"
+            )
+            out = t.out.parent / 'owner-stays'
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+
+            t.assertTrue((out / 'plan.tsv').exists())
 
     def test_new_videos_of_one_name(t) -> None:
         show = "show = 'x'\nregular_seasons = 1\n"
@@ -5057,7 +5076,7 @@ class WritePlanTests(TestCase):
                 )
                 t.assertFalse(t.out.exists())
 
-        with t.subTest('the old key in kept_entries gives a plan'):
+        with t.subTest('a removed owner of a key in kept_entries stops'):
             files = [*replaced, f'staging/{third}/{third}.mkv']
             kept = ['x.s01e01.pilot.mkv', 'x.s01e02.second.mkv']
             t.inputs['listing'].write_text(listing_of(files))
@@ -5065,24 +5084,14 @@ class WritePlanTests(TestCase):
                 SHARED_NAME_CATALOG.format(kept=kept, rule=REMOVE_PILOT_RULE)
             )
 
-            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            text = (t.out / 'preview/shows/x/INFO.yaml').read_text()
-            problems = check_plan(
-                t.inputs['listing'], t.out / 'plan.tsv'
-            ).problems
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                text,
-                'files:\n'
-                '  x.s01e03.third.mkv:\n'
-                '    source: WEB-DL\n'
-                '    group: GRP\n'
-                '  x.s01e01.pilot.mkv:\n'
-                '    group: OLD\n'
-                '  x.s01e02.second.mkv:\n'
-                '    group: OLD\n',
+                str(caught.exception),
+                'kept entries of files that leave their folder: '
+                'shows/x/x.s01e01.pilot.mkv',
             )
-            t.assertEqual(problems, [])
 
     def test_kept_video_between_new_episodes(t) -> None:
         with t.subTest('no new range key covers a kept video'):
