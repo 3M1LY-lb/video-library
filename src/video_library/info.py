@@ -474,25 +474,13 @@ class InfoText:
     def entries(self) -> dict[str, str]:
         """The lines of each entry under `files`, its key line first, by
         the key as text."""
-        blocks: dict[str, list[str]] = {}
-        key = ''
-        for line in self._section('files'):
-            if not line.startswith('    '):
-                key = _unquoted(line.strip().removesuffix(':'))
-                blocks[key] = [line]
-            elif key:
-                blocks[key].append(line)
-        return {key: '\n'.join(lines) for key, lines in blocks.items()}
+        return dict(self._keyed_entries)
 
     @property
     def repeated_keys(self) -> dict[str, int]:
         """The count of each key under `files` that the text holds more
         than one time."""
-        counts: dict[str, int] = {}
-        for line in self._section('files'):
-            if not line.startswith('    '):
-                key = _unquoted(line.strip().removesuffix(':'))
-                counts[key] = counts.get(key, 0) + 1
+        counts = Counter(key for key, _ in self._keyed_entries)
         return {key: count for key, count in counts.items() if count > 1}
 
     @property
@@ -507,6 +495,20 @@ class InfoText:
     def verified_on(self) -> str:
         """The date under `crc32_verified`, or ''."""
         return self._value('crc32_verified')
+
+    @cached_property
+    def _keyed_entries(self) -> list[tuple[str, str]]:
+        """The key and the lines of each entry under `files`, in text
+        order, with each repeat of a key."""
+        blocks: list[tuple[str, list[str]]] = []
+        key = ''
+        for line in self._section('files'):
+            if not line.startswith('    '):
+                key = _unquoted(line.strip().removesuffix(':'))
+                blocks.append((key, [line]))
+            elif key:
+                blocks[-1][1].append(line)
+        return [(key, '\n'.join(lines)) for key, lines in blocks]
 
     def _section(self, key: str) -> list[str]:
         """Return the indented lines under one top-level key."""

@@ -746,6 +746,7 @@ class InfoTextTests(TestCase):
                 '    group: B2\n  c.mkv:\n'
             )
             t.info_text.__dict__.pop('_sections', None)
+            t.info_text.__dict__.pop('_keyed_entries', None)
 
             ret = t.info_text.entries
 
@@ -761,16 +762,19 @@ class InfoTextTests(TestCase):
 
     def test_repeated_keys(t) -> None:
         with t.subTest('returns no key of a file without a repeated key'):
+            t.info_text._keyed_entries = [('a.mkv', ''), ('b.mkv', '')]
+
             ret = t.info_text.repeated_keys
 
             t.assertEqual(ret, {})
 
         with t.subTest('returns the count of each repeated key'):
-            t.info_text._text = (
-                "files:\n  a.mkv:\n    group: A\n  'a.mkv':\n  b.mkv:\n"
-                '  a.mkv:\n'
-            )
-            t.info_text.__dict__.pop('_sections', None)
+            t.info_text._keyed_entries = [
+                ('a.mkv', ''),
+                ('a.mkv', ''),
+                ('b.mkv', ''),
+                ('a.mkv', ''),
+            ]
 
             ret = t.info_text.repeated_keys
 
@@ -794,6 +798,32 @@ class InfoTextTests(TestCase):
             ret = t.info_text.verified_on
 
             t.assertEqual(ret, '')
+
+    def test__keyed_entries(t) -> None:
+        with t.subTest('keeps each repeat of a key in text order'):
+            t.info_text._text = (
+                "files:\n  a.mkv:\n    group: A\n  'a.mkv':\n  b.mkv:\n"
+            )
+
+            ret = t.info_text._keyed_entries
+
+            t.assertEqual(
+                ret,
+                [
+                    ('a.mkv', '  a.mkv:\n    group: A'),
+                    ('a.mkv', "  'a.mkv':"),
+                    ('b.mkv', '  b.mkv:'),
+                ],
+            )
+
+        with t.subTest('drops the attribute lines of an empty key'):
+            t.info_text._text = "files:\n  '':\n    group: A\n"
+            t.info_text.__dict__.pop('_sections', None)
+            t.info_text.__dict__.pop('_keyed_entries', None)
+
+            ret = t.info_text._keyed_entries
+
+            t.assertEqual(ret, [('', "  '':")])
 
     def test__sections(t) -> None:
         with t.subTest('reads the lines of each top-level key'):
