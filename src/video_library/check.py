@@ -462,6 +462,11 @@ class PlanCheck:
         )
 
     @cached_property
+    def _old_paths(self) -> frozenset[str]:
+        """The old path of each row that has one."""
+        raise NotImplementedError
+
+    @cached_property
     def _moved_paths(self) -> list[str]:
         """The old paths of the move rows."""
         return [

@@ -5321,6 +5321,19 @@ class WritePlanTests(TestCase):
             + KEEP_SHOWS_CATALOG,
             None,
         )
+        namesake = (
+            [
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.mkv',
+                'shows/x/x.s01e02.mkv',
+                'shows/x/extras/x.s01e02.mkv',
+            ],
+            {'shows/x/INFO.yaml': NAMESAKE_INFO},
+            NAMESAKE_CATALOG.format(
+                movers=NAMESAKE_MOVER.format(folder='extras/', show='y')
+            ),
+            None,
+        )
         for number, (label, fixture, cuts, problems) in enumerate(
             (
                 ('passes a video in its place', in_place, {}, []),
@@ -5389,6 +5402,12 @@ class WritePlanTests(TestCase):
                 (
                     'refuses a missing kept entry beside an entry that leaves',
                     leaving,
+                    {'shows/x/INFO.yaml': 'x.s01e02.mkv'},
+                    [f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml'],
+                ),
+                (
+                    'refuses a missing kept entry whose namesake moves',
+                    namesake,
                     {'shows/x/INFO.yaml': 'x.s01e02.mkv'},
                     [f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml'],
                 ),

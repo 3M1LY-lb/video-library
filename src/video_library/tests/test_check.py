@@ -1877,25 +1877,36 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, {})
 
-    def test__carried(t) -> None:
-        t.plan_check._moved_paths = [
-            'shows/a/a.moved.mkv',
-            'shows/a/extras/a.clip.mkv',
-            'shows/ab/ab.moved.mkv',
-        ]
-        for label, key, expected in (
-            ('finds a key that a move row takes', 'a.moved.mkv', True),
-            ('finds a key of a move row below the folder', 'a.clip.mkv', True),
-            ('leaves a key without a move row', 'a.kept.mkv', False),
-            (
-                'leaves a key of a move row of another folder',
-                'ab.moved.mkv',
-                False,
-            ),
-        ):
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__carried(t, key_owner: Mock) -> None:
+        t.plan_check._old_paths = sentinel.old_paths
+        t.plan_check._moved_paths = ['shows/a/extras/a.clip.mkv']
+        for label, owner, expected in (
+            ('finds a key whose owner a move row takes',
+             'shows/a/extras/a.clip.mkv', True),
+            ('leaves a key whose owner stays', 'shows/a/a.clip.mkv', False),
+            ('leaves a key without an owner', '', False),
+        ):  # fmt: skip
             with t.subTest(label):
-                ret = t.plan_check._carried('shows/a/INFO.yaml', key)
+                key_owner.reset_mock()
+                key_owner.return_value = owner
+
+                ret = t.plan_check._carried('shows/a/INFO.yaml', 'a.clip.mkv')
+
                 t.assertIs(ret, expected)
+                key_owner.assert_called_with(
+                    sentinel.old_paths, 'shows/a', 'a.clip.mkv'
+                )
+
+    def test__old_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('keep', 'shows/b/b.mkv', 'shows/b/b.mkv', ''),
+            Row('create', '', 'shows/b/INFO.yaml', ''),
+        ]
+
+        ret = t.plan_check._old_paths
+
+        t.assertEqual(ret, frozenset({'shows/b/b.mkv'}))
 
     def test__moved_paths(t) -> None:
         t.plan_check._rows = [
