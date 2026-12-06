@@ -982,8 +982,13 @@ changes no mode and no owner.
   of that folder that the plan takes out of the library: a file under a
   `remove` or `delete` row, or a file that moves out of the library, such
   as under a rule with `other`. A file of that name that stays in the
-  folder, or a video whose entry moves with it (see below), ends the stop.
-  To drop the entry, leave the key out of `kept_entries`.
+  folder ends the stop when the leaving file does not own the key (see
+  the limits of the move below). A video whose entry moves with it also
+  ends the stop.
+  To drop the entry, leave the key out of `kept_entries`. When the owner
+  of the key leaves while a file of that name stays, also give that file
+  a rule that places it, because `plan` otherwise stops with
+  `kept videos without kept entries: <paths>`.
 - `plan` stops with `kept videos without kept entries: <paths>` when a new
   `INFO.yaml` replaces the old file of a folder, the old file holds an
   entry of a kept video, and no key in `kept_entries` is an entry of that

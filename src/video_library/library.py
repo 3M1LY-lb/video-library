@@ -1133,8 +1133,8 @@ class Library:
     def _leaving_entry_files(self) -> list[str]:
         """The old paths of the listed files that the plan takes out of the
         library roots. The name of each file is a key of the kept entries
-        of its library folder, and no staying file of that folder has that
-        name."""
+        of its library folder, and the file owns that key, or no staying
+        file of that folder has that name."""
         leaving: list[tuple[str, str, str]] = []
         staying: set[tuple[str, str]] = set()
         for path, target in self._targets.items():
@@ -1151,6 +1151,7 @@ class Library:
             path
             for folder, name, path in leaving
                 if (folder, name) not in staying
+                or self._owns(path)
         )  # fmt: skip
 
     @cached_property
