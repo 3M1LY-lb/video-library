@@ -35,6 +35,8 @@ TAG_CHOICES = {
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
+# The form that `LABEL` matches, in the words of a stop line.
+_LABEL_FORM = 'a text of words of a-z and 0-9, with one dot between words'
 # The layout words of a 3D label, in the order of the stop line that lists
 # them. The 3D part of a label is the word `3d` and one layout word.
 LAYOUT_WORDS = ('hsbs', 'htab', 'sbs', 'tab')
@@ -393,7 +395,9 @@ class Catalog:
         label = table.get('label', '')
         fits = isinstance(label, str) and LABEL.fullmatch(label)
         if label != '' and not fits:
-            raise ValueError(f'bad label: {label!r}')
+            raise ValueError(
+                f"bad label: {label!r}; rule '{match}'; {_LABEL_FORM}"
+            )
         if problem := _label_3d_problem(label, match):
             raise ValueError(problem)
         movie = table.get('movie', '')

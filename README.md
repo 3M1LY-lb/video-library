@@ -473,7 +473,9 @@ changes no mode and no owner.
   table in place of the text of `action`, `role` or `region` stops it as
   another word does, such as with
   `unknown action: ['keep']; rule '^New/'; one of delete, keep, or remove`,
-  and a `label` that is not a text stops it with `bad label: 5`. A value other
+  and a `label` that is not a text stops it with
+  `bad label: 5; rule '^New/'; a text of words of a-z and 0-9, with one dot
+  between words`. A value other
   than a text in `show`, `other`, `title`, `name` or `language`, or other
   than a whole number in `regular_seasons`, `season`, `episode`,
   `episode_count`, `episode_offset` or `pad`, stops it, such as
@@ -539,7 +541,8 @@ changes no mode and no owner.
   resolution tag such as `1080p`. A label holds one word or more of
   lower-case ASCII letters and digits, joined by single dots, such as
   `3d.hsbs`, and `plan` stops at another text, such as
-  `bad label: 'EN'`. A movie whose rule holds a label takes the path
+  `bad label: 'EN'; rule '^New/'; a text of words of a-z and 0-9, with one
+  dot between words`. A movie whose rule holds a label takes the path
   `movies/<movie>/<movie>.<label>.<ext>`, and its artwork takes the name
   `<movie>.<label>-<kind>.<ext>`, such as `film.2001.ja-poster.jpg`. A
   file under `.actors/` takes the path `movies/<movie>/.actors/<name>`,
