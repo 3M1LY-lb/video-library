@@ -42,6 +42,15 @@ from video_library.placement import (
 )
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
+# The paths that a row of each action takes.
+_ROW_RULES = {
+    'move': 'an old and a new path',
+    'remove': 'an old and a new path',
+    'delete': 'an old path and no new path',
+    'rmdir': 'an old path and no new path',
+    'create': 'a new path and no old path',
+    'keep': 'one path as its old and its new path',
+}
 MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
@@ -128,9 +137,13 @@ class PlanCheck:
 
     @property
     def _row_problems(self) -> list[str]:
-        """Rows with an unknown action or a wrong pair of paths."""
+        """Rows with an unknown action or a wrong pair of paths, with the
+        paths that the action takes."""
         return [
-            f'bad row: {" ".join(filter(None, row[:3]))}'
+            (
+                f'bad row: {" ".join(filter(None, row[:3]))}; '
+                f'{_row_rule(row.action)}'
+            )
             for row in self._rows
                 if not _well_formed(row)
         ]  # fmt: skip
@@ -332,11 +345,15 @@ class PlanCheck:
 
     @property
     def _name_problems(self) -> list[str]:
-        """New library paths that break the name rules."""
+        """New library paths that break the name rules, with the first part
+        of the path that breaks them."""
         return [
-            f'name breaks the rules: {path}'
+            (
+                f'name breaks the rules: {path}; {name}: use words of a-z '
+                'and 0-9, with a dot or a dash between two words'
+            )
             for path in self._library_paths
-                if not _named_by_rule(path)
+                if (name := _broken_name(path)) is not None
         ]  # fmt: skip
 
     @property
@@ -1126,6 +1143,14 @@ def resolve_preview(path: Path, own: Path) -> Path:
     return folder
 
 
+def _row_rule(action: str) -> str:
+    """Return the paths that a row of `action` takes, or the actions when
+    `action` is not one."""
+    if action in _ROW_RULES:
+        return f'{action} takes {_ROW_RULES[action]}'
+    return f'the action is one of {", ".join(_ROW_RULES)}'
+
+
 def _well_formed(row: Row) -> bool:
     """Return whether a row pairs its action with the right paths."""
     if row.action in ('move', 'remove'):
@@ -1147,15 +1172,20 @@ def _row_paths(row: Row) -> tuple[str, ...]:
     return (row.old, row.new)
 
 
-def _named_by_rule(path: str) -> bool:
-    """Return whether each part of a library path keeps the name rules."""
+def _broken_name(path: str) -> str | None:
+    """Return the first part of a library path that breaks the name rules,
+    or None."""
     parts = path.split('/')
-    return all(
-        NAME.fullmatch(part)
-        or part in MANDATED_NAMES
-        or (index and parts[index - 1] == '.actors')
-        for index, part in enumerate(parts)
-    )
+    return next(
+        (
+            part
+            for index, part in enumerate(parts)
+                if not NAME.fullmatch(part)
+                and part not in MANDATED_NAMES
+                and not (index and parts[index - 1] == '.actors')
+        ),
+        None,
+    )  # fmt: skip
 
 
 def _episode_problems(path: str) -> list[str]:
