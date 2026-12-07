@@ -789,8 +789,12 @@ class ShowTests(TestCase):
         with t.subTest('raises ValueError when rules give other numbers'):
             t.show.__dict__.pop('_regular_seasons', None)
             t.show._placements = [
-                Mock(spec=['regular_seasons'], regular_seasons=count)
-                for count in (7, 2)
+                Mock(
+                    spec=['regular_seasons', 'rule_match'],
+                    regular_seasons=count,
+                    rule_match=pattern,
+                )
+                for count, pattern in ((7, '^b/'), (2, '^a/'))
             ]
 
             with t.assertRaises(ValueError) as caught:
@@ -798,7 +802,8 @@ class ShowTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'show rules with different regular_seasons: show.one',
+                'show rules with different regular_seasons: show.one; '
+                "rules '^a/' and '^b/'",
             )
 
     def test__width(t) -> None:
@@ -837,8 +842,14 @@ class ShowTests(TestCase):
             ):
                 t.show.__dict__.pop('_episode_digits', None)
                 t.show._placements = [
-                    Mock(spec=['episode_digits'], episode_digits=count)
-                    for count in counts
+                    Mock(
+                        spec=['episode_digits', 'rule_match'],
+                        episode_digits=count,
+                        rule_match=pattern,
+                    )
+                    for count, pattern in zip(
+                        counts, ('^b/', '^a/'), strict=True
+                    )
                 ]
 
                 with t.assertRaises(ValueError) as caught:
@@ -846,7 +857,8 @@ class ShowTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    'show rules with different episode_digits: show.one',
+                    'show rules with different episode_digits: show.one; '
+                    "rules '^a/' and '^b/'",
                 )
 
     def test_path(t) -> None:

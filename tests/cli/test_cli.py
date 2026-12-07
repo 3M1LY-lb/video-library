@@ -1681,7 +1681,10 @@ class PlanCommandTests(TestCase):
             (
                 'show rules that give and do not give the key',
                 second + CATALOG,
-                'show rules with different episode_digits: show.one',
+                (
+                    'show rules with different episode_digits: show.one; '
+                    "rules 'S01E02' and '^Show\\.One\\.'"
+                ),
             ),
         ):
             with t.subTest(case):

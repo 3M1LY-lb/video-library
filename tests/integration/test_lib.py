@@ -2228,6 +2228,25 @@ class WritePlanTests(TestCase):
                 failures, ['old path missing: movies/film.2001/film.2001.mkv']
             )
 
+    def test_show_rules_with_different_regular_seasons(t) -> None:
+        t.inputs['listing'].write_text(
+            listing_of(['new/Show.Y.S01E01.mkv', 'new/Show.Y.S01E02.mkv'])
+        )
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^new/Show\\.Y\\.S01E01'\nshow = 'y'\n"
+            'regular_seasons = 2\n\n'
+            "[[rule]]\nmatch = '^new/'\nshow = 'y'\nregular_seasons = 1\n"
+        )
+
+        with t.assertRaises(ValueError) as caught:
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+        t.assertEqual(
+            str(caught.exception),
+            'show rules with different regular_seasons: y; '
+            "rules '^new/' and '^new/Show\\.Y\\.S01E01'",
+        )
+
     def test_late_thumb(t) -> None:
         kept = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv']
         late = 'late/Show.X.S01E01.WEB-GRP-thumb.jpg'
