@@ -75,7 +75,10 @@ def rows_of(lines: list[str]) -> list[Row]:
     for number, line in enumerate(lines, start=1):
         fields = line.split('\t')
         if len(fields) != len(Row._fields):
-            raise ValueError(f'bad plan line {number}')
+            raise ValueError(
+                f'bad --plan line {number}: field count {len(fields)}, '
+                'not 4; action, old, new and ruling, separated by tabs'
+            )
         rows.append(Row(*fields))
     return rows
 
