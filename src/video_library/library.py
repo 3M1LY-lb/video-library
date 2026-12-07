@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
 
 from video_library.catalog import (
+    LABEL_3D_PART,
     LAYOUT_WORDS,
     LIBRARY_ROOTS,
     Catalog,
@@ -47,13 +48,6 @@ REMOVED = '_removed/'
 # A 3D label in the old order `<layout>.3d`: a label whose last word is
 # `3d`, with the dot that joins it to a stem.
 LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
-# A label that ends in its 3D part, the word `3d` and one layout word of
-# `LAYOUT_WORDS`, with the dot that joins it to a stem. Group 1 holds the
-# lead of the label before the 3D part, with its dot, and group 2 the 3D
-# part.
-LABEL_3D_PART = re.compile(
-    rf'((?:\.[^.]+)*)\.(3d\.(?:{"|".join(LAYOUT_WORDS)}))'
-)
 # A label with the dot that joins it to a stem. Group 1 holds its first
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
@@ -2121,9 +2115,10 @@ def _holds_label(path: str, label: str) -> bool:
 
 def _split_3d(label: str) -> tuple[str, str]:
     """Return the lead of `label` and its 3D part (`LABEL_3D_PART`), or
-    `label` and an empty 3D part when no 3D part ends `label`."""
+    `label` and an empty 3D part when no 3D part in the order
+    `3d.<layout>` ends `label`."""
     words = LABEL_3D_PART.fullmatch(f'.{label}')
-    if words is None:
+    if words is None or words[2] is None:
         return label, ''
     return words[1].removeprefix('.'), words[2]
 

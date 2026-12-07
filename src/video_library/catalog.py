@@ -38,6 +38,15 @@ LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
 # The layout words of a 3D label, in the order of the stop line that lists
 # them. The 3D part of a label is the word `3d` and one layout word.
 LAYOUT_WORDS = ('hsbs', 'htab', 'sbs', 'tab')
+# A label that ends in its 3D part, with the dot that joins it to a stem.
+# The 3D part stands in the order `3d.<layout>` or in the old order
+# `<layout>.3d`. Group 1 holds the words before the 3D part, with their
+# dot. Group 2 holds a 3D part in the order `3d.<layout>`, and it is None
+# for the old order.
+LABEL_3D_PART = re.compile(
+    rf'((?:\.[^.]+)*)\.(?:(3d\.(?:{"|".join(LAYOUT_WORDS)}))'
+    rf'|(?:{"|".join(LAYOUT_WORDS)})\.3d)'
+)
 # A ruling id ends a row of plan.tsv, so its form keeps out each space and
 # control character.
 RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
@@ -423,12 +432,11 @@ class Catalog:
 def _label_3d_problem(label: str, match: str) -> str:
     """Return the stop line of the rule `match` for a bad 3D part of
     `label`, or ''. A 3D part is the word `3d` and one layout word of
-    `LAYOUT_WORDS`. A label whose last word `3d` follows a layout word is
-    in the old order and passes."""
+    `LAYOUT_WORDS`. A label that ends in its 3D part in the old order
+    (`LABEL_3D_PART`) passes."""
     words = label.split('.')
-    if '3d' not in words or (
-        len(words) > 1 and words[-2] in LAYOUT_WORDS and words[-1] == '3d'
-    ):
+    part = LABEL_3D_PART.fullmatch(f'.{label}')
+    if '3d' not in words or (part is not None and part[2] is None):
         return ''
     after = words[words.index('3d') + 1 :]
     if not after or after[0] not in LAYOUT_WORDS:
