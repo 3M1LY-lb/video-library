@@ -551,6 +551,8 @@ class ProbeFailureTests(TestCase):
         first = Path('first')
         second = Path('second')
         for name, side_effect, expected in (
+            ('passes a rename that refuses to replace', FileExistsError,
+             ''),
             ('fails a rename that replaces the file', None,
              ('the rename replaces an existing file; a run needs a rename '
               'under the root that refuses to replace a file')),

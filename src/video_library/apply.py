@@ -851,8 +851,13 @@ def _probe_failure(first: Path, second: Path) -> str:
     except FileExistsError:
         return ''
     except OSError as error:
-        return f'the rename fails: {error.strerror}'
-    return 'the rename replaces an existing file'
+        cause = f'the rename fails: {error.strerror}'
+    else:
+        cause = 'the rename replaces an existing file'
+    return (
+        f'{cause}; a run needs a rename under the root that refuses to '
+        'replace a file'
+    )
 
 
 def _device_failure(row: Row) -> str:
