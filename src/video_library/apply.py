@@ -262,6 +262,11 @@ class DriveRun:
                 problems.append(f'old path still there: {row.old}')
         return problems
 
+    def _size_problem(self, row: Row, new: Path) -> str:
+        """Return why the file at the new path of a done step has another
+        size than the listing or the preview file gives, or ''."""
+        raise NotImplementedError
+
     def _moved_out(self, row: Row) -> bool:
         """Return whether the old file of a row is no longer at its old
         path.

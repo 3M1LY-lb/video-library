@@ -382,6 +382,37 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(apply.DriveRun, '_expected_size', autospec=True)
+    def test__size_problem(t, expected_size: MagicMock) -> None:
+        new = Mock(spec=Path)
+        new.stat.return_value = Mock(spec=['st_size'])
+        new.stat.return_value.st_size = 5
+        t.drive_run._sizes = {'old/moved.mkv': 4}
+        for name, row, size, expected in (
+            ('passes a file of the size of its step', MOVE, 5, ''),
+            ('names the listed size of the old path', MOVE, 4,
+             ('new path has another size: new/moved.mkv; size 5 on the '
+              'drive, listing says 4 for old/moved.mkv')),
+            ('names an old path that the listing does not hold',
+             OTHER_MOVE, -1,
+             ('new path has another size: new/other.mkv; size 5 on the '
+              'drive, listing does not hold the path: old/other.mkv')),
+            ('names the size of the preview file of a create row',
+             CREATED, 3,
+             ('new path has another size: new/INFO.yaml; size 5 on the '
+              'drive, preview file has size 3')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                expected_size.reset_mock()
+                new.stat.reset_mock()
+                expected_size.return_value = size
+
+                ret = t.drive_run._size_problem(row, new)
+
+                t.assertEqual(ret, expected)
+                expected_size.assert_called_once_with(t.drive_run, row)
+                new.stat.assert_called_once_with()
+
 
 def _steps(doubles: dict[str, object]) -> Mock:
     """Return a mock that records the calls of the doubles in one list."""

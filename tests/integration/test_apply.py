@@ -1479,8 +1479,14 @@ class DriveRunTests(TestCase):
 
         with t.subTest('finds a new path of another size'):
             (t.root / 'shows/x/x.s01e01.mkv').write_bytes(b'aaaaa')
+
             ret = t.drive_run.verify_problems
-            t.assertIn('new path has another size: shows/x/x.s01e01.mkv', ret)
+
+            t.assertIn(
+                'new path has another size: shows/x/x.s01e01.mkv; size 5 on '
+                'the drive, listing says 4 for Old/a.mkv',
+                ret,
+            )
 
         with t.subTest('finds an old path that is still there'):
             (t.root / 'Old').mkdir()
@@ -1489,11 +1495,36 @@ class DriveRunTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'new path has another size: shows/x/x.s01e01.mkv',
+                    (
+                        'new path has another size: shows/x/x.s01e01.mkv; '
+                        'size 5 on the drive, listing says 4 for Old/a.mkv'
+                    ),
                     'old path still there: Old/a.mkv',
                     'new path missing: shows/x/x.s01e01.en.srt',
                     'old path still there: Old',
                 ],
+            )
+
+        with t.subTest('names the preview file size of a created file'):
+            (t.root / 'shows/x/INFO.yaml').write_text('files: []\n')
+
+            ret = t.drive_run.verify_problems
+
+            t.assertIn(
+                'new path has another size: shows/x/INFO.yaml; size 10 on '
+                'the drive, preview file has size 7',
+                ret,
+            )
+
+        with t.subTest('names an old path that the listing does not hold'):
+            del t.sizes['Old/a.mkv']
+
+            ret = t.make(ROWS).verify_problems
+
+            t.assertIn(
+                'new path has another size: shows/x/x.s01e01.mkv; size 5 on '
+                'the drive, listing does not hold the path: Old/a.mkv',
+                ret,
             )
 
     def test_done_count(t) -> None:
