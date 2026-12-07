@@ -855,6 +855,12 @@ def _probe_failure(first: Path, second: Path) -> str:
     return 'the rename replaces an existing file'
 
 
+def _device_failure(row: Row) -> str:
+    """Return the line of a move or remove row whose old path is on
+    another device than the new folder of the row."""
+    raise NotImplementedError
+
+
 def _emptiers_in(rows: list[Row]) -> dict[str, Row]:
     """Return the earlier row that empties each path that a row fills."""
     emptiers: dict[str, Row] = {}

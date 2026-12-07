@@ -543,6 +543,27 @@ class DriveModelTests(TestCase):
                 )
 
 
+class DeviceFailureTests(TestCase):
+    """Unit tests for video_library.apply._device_failure."""
+
+    def test__device_failure(t) -> None:
+        for name, row, expected in (
+            ('names the new folder of the row', MOVE,
+             ('other device: old/moved.mkv; new folder new, and a rename '
+              'cannot move a file to another device')),
+            ('names the full new folder of a deep new path', REMOVE,
+             ('other device: shows/x/a.mkv; new folder _removed/shows/x, '
+              'and a rename cannot move a file to another device')),
+            ('names a new path in the root',
+             Row('move', 'old/moved.mkv', 'moved.mkv', ''),
+             ('other device: old/moved.mkv; new path moved.mkv in the root, '
+              'and a rename cannot move a file to another device')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = apply._device_failure(row)
+                t.assertEqual(ret, expected)
+
+
 class EmptiersInTests(TestCase):
     """Unit tests for video_library.apply._emptiers_in."""
 
