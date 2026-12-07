@@ -499,6 +499,10 @@ class CatalogTests(TestCase):
 
         film = {'movie': 'film.2001', 'collection': 'saga', 'order': '020.0'}
         form = '; an order is 3 digits, a dot and 1 digit, such as 090.0'
+        name_form = (
+            '; a text of words of a-z and 0-9, with one dot or hyphen '
+            'between words'
+        )
         for key, value, message in (
             ('collection', 'Saga', "bad collection in the rule 'x': 'Saga'"),
             ('collection', 'a/b', "bad collection in the rule 'x': 'a/b'"),
@@ -557,18 +561,32 @@ class CatalogTests(TestCase):
                 t.assertEqual(str(caught.exception), message)
 
         for value, message in (
-            ('a/b.2001', "bad movie in the rule 'x': 'a/b.2001'"),
-            ('../film.2001', "bad movie in the rule 'x': '../film.2001'"),
-            ('..', "bad movie in the rule 'x': '..'"),
-            ('.film.2001', "bad movie in the rule 'x': '.film.2001'"),
-            ('Film.2001', "bad movie in the rule 'x': 'Film.2001'"),
-            (' ', "bad movie in the rule 'x': ' '"),
-            ('film.2001\n', "bad movie in the rule 'x': 'film.2001\\n'"),
-            (2001, "bad movie in the rule 'x': 2001"),
-            (0, "bad movie in the rule 'x': 0"),
+            ('a/b.2001', "bad movie in the rule 'x': 'a/b.2001'" + name_form),
+            (
+                '../film.2001',
+                "bad movie in the rule 'x': '../film.2001'" + name_form,
+            ),
+            ('..', "bad movie in the rule 'x': '..'" + name_form),
+            (
+                '.film.2001',
+                "bad movie in the rule 'x': '.film.2001'" + name_form,
+            ),
+            (
+                'Film.2001',
+                "bad movie in the rule 'x': 'Film.2001'" + name_form,
+            ),
+            (' ', "bad movie in the rule 'x': ' '" + name_form),
+            (
+                'film.2001\n',
+                "bad movie in the rule 'x': 'film.2001\\n'" + name_form,
+            ),
+            (2001, "bad movie in the rule 'x': 2001" + name_form),
+            (0, "bad movie in the rule 'x': 0" + name_form),
         ):
             with t.subTest('raises ValueError on a bad movie', value=value):
-                t.catalog._tables = {'rule': [{'match': 'x', 'movie': value}]}
+                t.catalog._tables = {
+                    'rule': [{'match': 'good'}, {'match': 'x', 'movie': value}]
+                }
                 t.catalog.__dict__.pop('_rules', None)
 
                 with t.assertRaises(ValueError) as caught:

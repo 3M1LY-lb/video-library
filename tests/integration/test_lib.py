@@ -2057,7 +2057,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "bad movie in the rule '[.]S01E01[.]': 'a/b.2001'",
+                (
+                    "bad movie in the rule '[.]S01E01[.]': 'a/b.2001'; a "
+                    'text of words of a-z and 0-9, with one dot or hyphen '
+                    'between words'
+                ),
             )
 
         with t.subTest('a kept library folder stays where it is'):
@@ -6344,6 +6348,17 @@ class WritePlanTests(TestCase):
                 (
                     "bad label: 'EN'; rule '^later/'; a text of words of a-z "
                     'and 0-9, with one dot between words'
+                ),
+            ),
+            (
+                'stops on a movie of another form in a later rule',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG
+                + "[[rule]]\nmatch = '^later/'\nmovie = 'Film.2001'\n",
+                (
+                    "bad movie in the rule '^later/': 'Film.2001'; a text of "
+                    'words of a-z and 0-9, with one dot or hyphen between '
+                    'words'
                 ),
             ),
             (
