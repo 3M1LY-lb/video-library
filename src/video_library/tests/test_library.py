@@ -4505,7 +4505,12 @@ class LibraryTests(TestCase):
                 t.library._video_of('S/Other.nfo')
 
             t.assertEqual(
-                str(caught.exception), '.nfo file without a video: S/Other.nfo'
+                str(caught.exception),
+                '.nfo file without a video: S/Other.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('takes the only video above a Subtitles folder'):
@@ -4678,7 +4683,11 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '.nfo file without a video: F/Pack/Film.nfo',
+                '.nfo file without a video: F/Pack/Film.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('takes the video of a Subs key folder with the rule'):

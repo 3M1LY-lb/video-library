@@ -2421,7 +2421,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'.nfo file without a video: {SAGA_LATE_NFO}',
+                f'.nfo file without a video: {SAGA_LATE_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
     def test_video_of_a_rule_without_show(t) -> None:
@@ -7480,7 +7484,12 @@ class WritePlanTests(TestCase):
                 write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                str(caught.exception), f'.nfo file without a video: {FILM_NFO}'
+                str(caught.exception),
+                f'.nfo file without a video: {FILM_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('reads no text copy under a rule with an action'):
@@ -7648,7 +7657,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '.nfo file without a video: staging/meta/x_meta.nfo',
+                '.nfo file without a video: staging/meta/x_meta.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('stops a language .nfo beside one removed copy'):
@@ -7666,7 +7679,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '.nfo file without a video: staging/film.one/en.nfo',
+                '.nfo file without a video: staging/film.one/en.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('holds a Kodi .nfo back with its video'):
