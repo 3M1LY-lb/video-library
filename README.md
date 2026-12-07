@@ -675,7 +675,9 @@ changes no mode and no owner.
   ends in a layout word and `3d`, such as `hsbs.3d` or `ja.hsbs.3d`, and
   passes. `plan` stops with
   `3D copy of an episode without a title: <old path>` for each episode
-  without a title whose label has a 3D part. The tool still reads the old
+  without a title whose label ends in `3d.<layout>`. A label in the old
+  order does not stop there: the label `hsbs.3d` gives
+  `x.s01e01.hsbs.3d.mkv`. The tool still reads the old
   order `<layout>.3d`, such as `x.s01e01.hsbs.3d.pilot.mkv`, in a name
   that the library holds. For such a library episode, a rule with a label
   that has a 3D part needs the key `title`: without the key, `plan` reads
