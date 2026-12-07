@@ -2335,7 +2335,12 @@ class LibraryTests(TestCase):
                 t.library._nfo_video('s/Movie.nfo')
 
             t.assertEqual(
-                str(caught.exception), '.nfo file without a video: s/Movie.nfo'
+                str(caught.exception),
+                '.nfo file without a video: s/Movie.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('takes the film of its rule for a ruled-out video'):
@@ -2377,7 +2382,12 @@ class LibraryTests(TestCase):
                 t.library._nfo_video('e/e.nfo')
 
             t.assertEqual(
-                str(caught.exception), '.nfo file without a video: e/e.nfo'
+                str(caught.exception),
+                '.nfo file without a video: e/e.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('raises ValueError for two videos of an episode .nfo'):

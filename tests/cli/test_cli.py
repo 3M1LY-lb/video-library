@@ -1187,7 +1187,12 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 1, ret.stderr)
         t.assertEqual(
-            ret.stdout, f'plan stopped: .nfo file without a video: {nfo}\n'
+            ret.stdout,
+            f'plan stopped: .nfo file without a video: {nfo}'
+            "; give it a rule with action = 'keep' "
+            '(it stays at its path) or '
+            "'remove' (it moves under _removed/) "
+            'above each rule that fits it\n',
         )
 
     def test_plan_tvshow_nfo_and_film_nfo(t) -> None:

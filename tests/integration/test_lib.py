@@ -7473,7 +7473,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'.nfo file without a video: {MOVIE_NFO}',
+                f'.nfo file without a video: {MOVIE_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('stops on a Kodi .nfo without a video'):
@@ -7625,7 +7629,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'.nfo file without a video: {OUT_COPY_NFO}',
+                f'.nfo file without a video: {OUT_COPY_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('stops the .nfo of a removed copy beside another film'):
@@ -7638,7 +7646,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'.nfo file without a video: {OUT_COPY_NFO}',
+                f'.nfo file without a video: {OUT_COPY_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('stops the .nfo of a copy that its name moves out'):
