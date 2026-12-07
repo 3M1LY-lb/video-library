@@ -1046,6 +1046,12 @@ class SubtitleTagsTests(TestCase):
              {'language': 'en', 'number': '2', 'role': 'singalong'}),
             ('.it.singalong',
              {'code': 'it', 'role': 'singalong'}),
+            ('.en.singalong.sdh',
+             {'language': 'en', 'role': 'singalong.sdh'}),
+            ('.en.2.singalong.sdh',
+             {'language': 'en', 'number': '2', 'role': 'singalong.sdh'}),
+            ('.it.singalong.sdh',
+             {'code': 'it', 'role': 'singalong.sdh'}),
         ):  # fmt: skip
             with t.subTest(tail):
                 ret = subtitle_tags(tail)

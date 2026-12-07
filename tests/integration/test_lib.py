@@ -2719,6 +2719,48 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('a rule sets the singalong.sdh role'):
+            release = 'Lyrics.Pair.2007.1080p.WEB-DL.x264-GRP'
+            t.inputs['listing'].write_text(
+                ''.join(
+                    f'd\t0\t{name}\n'
+                    for name in ('', release, f'{release}/Subs')
+                )
+                + f'f\t1\t{release}/{release}.mkv\n'
+                + f'f\t1\t{release}/Subs/2_English.srt\n'
+                + f'f\t1\t{release}/Subs/3_English.srt\n'
+            )
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '/Subs/2_'\nmovie = 'seven.2007'\n"
+                "role = 'singalong'\n\n"
+                "[[rule]]\nmatch = '/Subs/3_'\nmovie = 'seven.2007'\n"
+                "role = 'singalong.sdh'\n\n"
+                "[[rule]]\nmatch = '^Lyrics'\nmovie = 'seven.2007'\n"
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            subtitle_rows = [
+                row
+                for row in plan.read_text().splitlines()
+                    if '.srt\t' in row
+            ]  # fmt: skip
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(
+                subtitle_rows,
+                [
+                    (
+                        f'move\t{release}/Subs/2_English.srt\t'
+                        'movies/seven.2007/seven.2007.en.singalong.srt\t'
+                    ),
+                    (
+                        f'move\t{release}/Subs/3_English.srt\t'
+                        'movies/seven.2007/seven.2007.en.singalong.sdh.srt\t'
+                    ),
+                ],
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('a hyphen before singalong joins no video'):
             t.inputs['listing'].write_text(
                 ''.join(f'd\t0\t{name}\n' for name in ('', JOINED))

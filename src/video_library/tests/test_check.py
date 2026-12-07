@@ -1381,6 +1381,7 @@ class PlanCheckTests(TestCase):
             'film.2001.und.srt',
             'film.2001.en.sdh.srt',
             'film.2001.en.singalong.srt',
+            'film.2001.en.singalong.sdh.srt',
             'film.2001.en.commentary.srt',
             'film.2001.en.2.srt',
             'film.2001.en.10.srt',
@@ -1430,6 +1431,7 @@ class PlanCheckTests(TestCase):
             ('.en.2.sdh', '.en.sdh'),
             ('.en.2.forced', '.en.forced'),
             ('.en.2.singalong', '.en.singalong'),
+            ('.en.2.singalong.sdh', '.en.singalong.sdh'),
             ('.es.latam.2', '.es.latam'),
             ('.es.latam.2.forced', '.es.latam.forced'),
         ):

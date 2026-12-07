@@ -194,6 +194,7 @@ class CatalogTests(TestCase):
                 {'match': 'forced', 'role': 'forced'},
                 {'match': 'sdh', 'role': 'sdh'},
                 {'match': 'singalong', 'role': 'singalong'},
+                {'match': 'singalong-sdh', 'role': 'singalong.sdh'},
                 {'match': 'commentary', 'role': 'commentary'},
                 {'match': 'empty', 'role': ''},
                 {'match': 'tagless-empty', 'tagless': True, 'role': ''},
