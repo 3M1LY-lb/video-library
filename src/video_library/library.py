@@ -299,6 +299,24 @@ class Library:
         )  # fmt: skip
 
     @cached_property
+    def _shared_problems(self) -> list[str]:
+        """Each new path that more than one row takes, in new path order,
+        with the old path of each of the rows and what gave the row its new
+        path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _new_path_rows(self) -> dict[str, list[Row]]:
+        """The rows of each new path."""
+        raise NotImplementedError
+
+    def _source(self, row: Row) -> str:
+        """Return the old path of a row and what gave the row its new path:
+        the video that the file follows, or the rule of the file. A create
+        row has no old path."""
+        raise NotImplementedError
+
+    @cached_property
     def _rows(self) -> list[Row]:
         """The row of each listed file, of each new file and of each
         emptied folder, in plan order."""

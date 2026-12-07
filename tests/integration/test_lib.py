@@ -2296,22 +2296,16 @@ class WritePlanTests(TestCase):
 
             t.assertIn(f'move\t{late}\t{thumb}\t', rows)
 
-        with t.subTest('check refuses a kept thumb at its new path'):
+        with t.subTest('plan stops at a kept thumb at its new path'):
             t.inputs['listing'].write_text(listing_of([*kept, thumb, late]))
 
-            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            problems = check_plan(
-                t.inputs['listing'], t.out / 'plan.tsv'
-            ).problems
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                problems,
-                [
-                    (
-                        f'new path used 2 times: {thumb}; '
-                        f'rows of {late} and {thumb}'
-                    )
-                ],
+                str(caught.exception),
+                f'new path used 2 times: {thumb}; {late} by its video '
+                f"shows/x/x.s01e01.mkv and {thumb} kept by rule '^shows/'",
             )
 
     def test_late_episode_nfo(t) -> None:
@@ -2335,18 +2329,35 @@ class WritePlanTests(TestCase):
 
             t.assertIn(f'move\t{late}\t{nfo}\t', rows)
 
-        with t.subTest('check refuses a kept .nfo file at its new path'):
+        with t.subTest('plan stops at a kept .nfo file at its new path'):
             t.inputs['listing'].write_text(listing_of([*kept, nfo, late]))
 
-            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            problems = check_plan(
-                t.inputs['listing'], t.out / 'plan.tsv'
-            ).problems
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                problems,
-                [f'new path used 2 times: {nfo}; rows of {late} and {nfo}'],
+                str(caught.exception),
+                f'new path used 2 times: {nfo}; {late} by its video '
+                f"shows/x/x.s01e01.mkv and {nfo} kept by rule '^shows/'",
             )
+
+    def test_new_info_file_at_a_kept_info_file(t) -> None:
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^late/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+        t.inputs['listing'].write_text(
+            listing_of(['shows/x/INFO.yaml', 'late/Show.X.S01E02.WEB-GRP.mkv'])
+        )
+
+        with t.assertRaises(ValueError) as caught:
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+        t.assertEqual(
+            str(caught.exception),
+            'new path used 2 times: shows/x/INFO.yaml; shows/x/INFO.yaml '
+            "kept by rule '^shows/' and the new file that plan creates",
+        )
 
     def test_late_film_files(t) -> None:
         film = f'{SAGA_TWO}/saga.two.2002.mkv'
@@ -2497,7 +2508,7 @@ class WritePlanTests(TestCase):
             t.assertIn(f'move\t{thumb}\tshows/x/x.s01e01-thumb.jpg\t', rows)
             t.assertIn(f'move\t{nfo}\tshows/x/x.s01e01.nfo\t', rows)
 
-    def test_check_tvshow_nfo_of_two_files(t) -> None:
+    def test_tvshow_nfo_of_two_files(t) -> None:
         texts = t.inputs['texts']
         files = [
             'shows/x/INFO.yaml',
@@ -2512,34 +2523,33 @@ class WritePlanTests(TestCase):
         for path in ('late/tvshow.nfo', 'late/Season 1/TVSHOW.nfo'):
             (texts / path).write_text('<tvshow><title>X</title></tvshow>')
 
-        for label, other, olds in (
+        for label, other, sources in (
             (
                 'two-files',
                 'late/Season 1/TVSHOW.nfo',
-                'late/Season 1/TVSHOW.nfo and late/tvshow.nfo',
+                (
+                    "late/Season 1/TVSHOW.nfo by rule '^late/' and "
+                    "late/tvshow.nfo by rule '^late/'"
+                ),
             ),
             (
                 'a-file-and-a-kept-file',
                 'shows/x/tvshow.nfo',
-                'late/tvshow.nfo and shows/x/tvshow.nfo',
+                (
+                    "late/tvshow.nfo by rule '^late/' and "
+                    "shows/x/tvshow.nfo kept by rule '^shows/'"
+                ),
             ),
         ):
             with t.subTest(label):
                 t.inputs['listing'].write_text(listing_of([*files, other]))
 
-                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-                problems = check_plan(
-                    t.inputs['listing'], t.out / 'plan.tsv'
-                ).problems
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
                 t.assertEqual(
-                    problems,
-                    [
-                        (
-                            'new path used 2 times: shows/x/tvshow.nfo; '
-                            f'rows of {olds}'
-                        )
-                    ],
+                    str(caught.exception),
+                    f'new path used 2 times: shows/x/tvshow.nfo; {sources}',
                 )
 
     def test_artwork_with_an_advert_word(t) -> None:
@@ -7550,7 +7560,7 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
-        with t.subTest('gives two Kodi .nfo files one new path'):
+        with t.subTest('stops at two Kodi .nfo files of one new path'):
             files = [
                 OUT_COPY,
                 OUT_COPY_NFO,
@@ -7561,43 +7571,17 @@ class WritePlanTests(TestCase):
             t.inputs['catalog'].write_text(OUT_COPY_CATALOG)
             (texts / STAY_COPY_NFO).write_text(KODI_NFO_TEXT)
 
-            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
-            rows = (t.out / 'plan.tsv').read_text().splitlines()
-            problems = check_plan(
-                t.inputs['listing'], t.out / 'plan.tsv'
-            ).problems
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                rows,
-                [
-                    f'remove\t{OUT_COPY}\t_removed/{OUT_COPY}\t',
-                    (
-                        f'move\t{OUT_COPY_NFO}\t'
-                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
-                    ),
-                    (
-                        f'move\t{STAY_COPY}\t'
-                        'movies/x/010.0.film.one.2001/film.one.2001.mkv\t'
-                    ),
-                    (
-                        f'move\t{STAY_COPY_NFO}\t'
-                        'movies/x/010.0.film.one.2001/film.one.2001.nfo\t'
-                    ),
-                    'create\t\tmovies/x/010.0.film.one.2001/INFO.yaml\t',
-                    'rmdir\tstaging/film.one\t\t',
-                    'rmdir\tstaging\t\t',
-                ],
-            )
-            t.assertEqual(
-                problems,
-                [
-                    (
-                        'new path used 2 times: '
-                        'movies/x/010.0.film.one.2001/film.one.2001.nfo; '
-                        'rows of staging/film.one/film.one.a.nfo and '
-                        'staging/film.one/film.one.b.nfo'
-                    )
-                ],
+                str(caught.exception),
+                'new path used 2 times: '
+                'movies/x/010.0.film.one.2001/film.one.2001.nfo; '
+                'staging/film.one/film.one.a.nfo by its video '
+                'staging/film.one/film.one.b.mkv and '
+                'staging/film.one/film.one.b.nfo by its video '
+                'staging/film.one/film.one.b.mkv',
             )
 
         with t.subTest('stops the .nfo of a removed copy beside two copies'):

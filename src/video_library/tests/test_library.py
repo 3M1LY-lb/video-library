@@ -72,10 +72,122 @@ class LibraryTests(TestCase):
     def test_rows(t) -> None:
         with t.subTest('returns the rows'):
             t.library._rows = [Row('move', 'a/one.mkv', 'b/one.mkv', '')]
+            t.library._shared_problems = []
 
             ret = t.library.rows
 
             t.assertEqual(ret, [Row('move', 'a/one.mkv', 'b/one.mkv', '')])
+
+        with t.subTest('stops at a shared new path'):
+            t.library.__dict__.pop('rows', None)
+            t.library._shared_problems = [
+                'new path used 2 times: a/one.mkv; first',
+                'new path used 3 times: b/two.mkv; second',
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                'new path used 2 times: a/one.mkv; first; '
+                'new path used 3 times: b/two.mkv; second',
+            )
+
+    @patch.object(Library, '_source', autospec=True)
+    def test__shared_problems(t, source: Mock) -> None:
+        moved = Row('move', 'b/one.jpg', 'x/poster.jpg', '')
+        kept = Row('keep', 'x/poster.jpg', 'x/poster.jpg', '')
+        placed = Row('move', 'a/one.jpg', 'x/poster.jpg', '')
+        follower = Row('move', 'c/one.nfo', 'w/one.nfo', '')
+        created = Row('create', '', 'w/one.nfo', '')
+        alone = Row('move', 'd/one.mkv', 'y/one.mkv', '')
+        sources = {
+            moved: 'b/one.jpg by rule one',
+            kept: 'x/poster.jpg kept',
+            placed: 'a/one.jpg by rule two',
+            follower: 'c/one.nfo by its video',
+            created: 'the new file',
+            alone: 'd/one.mkv by rule three',
+        }
+        t.library._new_path_rows = {
+            'x/poster.jpg': [moved, kept, placed],
+            'w/one.nfo': [follower, created],
+            'y/one.mkv': [alone],
+        }
+        source.side_effect = lambda _, row: sources[row]
+
+        ret = t.library._shared_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'new path used 2 times: w/one.nfo; c/one.nfo by its video '
+                    'and the new file'
+                ),
+                (
+                    'new path used 3 times: x/poster.jpg; a/one.jpg by rule '
+                    'two and b/one.jpg by rule one and x/poster.jpg kept'
+                ),
+            ],
+        )
+
+    def test__new_path_rows(t) -> None:
+        moved = Row('move', 'a/one.jpg', 'x/poster.jpg', '')
+        created = Row('create', '', 'x/poster.jpg', '')
+        other = Row('move', 'b/two.mkv', 'y/two.mkv', '')
+        t.library._rows = [
+            moved,
+            Row('delete', 'c/bad.mkv', '', ''),
+            other,
+            created,
+            Row('rmdir', 'c', '', ''),
+        ]
+
+        ret = t.library._new_path_rows
+
+        t.assertEqual(
+            ret, {'x/poster.jpg': [moved, created], 'y/two.mkv': [other]}
+        )
+
+    def test__source(t) -> None:
+        t.library._nfo_videos = {'late/one.nfo': 'shows/x/one.mkv'}
+        t.library._thumb_videos = {'late/one-thumb.jpg': 'shows/x/two.mkv'}
+        t.library._rules = {
+            'late/one.nfo': rule(match=re.compile('^late/')),
+            'late/one-thumb.jpg': rule(match=re.compile('^late/')),
+            'a/one.jpg': rule(match=re.compile('^a/')),
+            'shows/x/one.jpg': rule(match=re.compile('^shows/')),
+            'shows/x/.nomedia': None,
+            'b/one.srt': None,
+        }
+        for label, row, expected in (
+            ('a create row', Row('create', '', 'x/INFO.yaml', ''),
+             'the new file that plan creates'),
+            ('a .nfo file of a video',
+             Row('move', 'late/one.nfo', 'shows/x/one.nfo', ''),
+             'late/one.nfo by its video shows/x/one.mkv'),
+            ('a thumb of a video',
+             Row('move', 'late/one-thumb.jpg', 'shows/x/two-thumb.jpg', ''),
+             'late/one-thumb.jpg by its video shows/x/two.mkv'),
+            ('a file of a rule',
+             Row('move', 'a/one.jpg', 'shows/x/one.jpg', ''),
+             "a/one.jpg by rule '^a/'"),
+            ('a kept file of a rule',
+             Row('keep', 'shows/x/one.jpg', 'shows/x/one.jpg', ''),
+             "shows/x/one.jpg kept by rule '^shows/'"),
+            ('a kept file without a rule',
+             Row('keep', 'shows/x/.nomedia', 'shows/x/.nomedia', ''),
+             'shows/x/.nomedia kept'),
+            ('a file without a rule',
+             Row('move', 'b/one.srt', 'shows/x/one.en.srt', ''),
+             'b/one.srt'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = t.library._source(row)
+
+                t.assertEqual(ret, expected)
 
     def test__rows(t) -> None:
         t.library.actor_namesakes = frozenset()

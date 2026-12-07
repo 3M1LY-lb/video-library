@@ -1311,7 +1311,7 @@ class PlanCommandTests(TestCase):
             ],
         )
 
-    def test_check_show_image_of_two_files(t) -> None:
+    def test_plan_show_image_of_two_files(t) -> None:
         episode = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP.mkv'
         t.inputs['damage'].write_text('')
         t.inputs['catalog'].write_text(
@@ -1319,9 +1319,23 @@ class PlanCommandTests(TestCase):
             "[[rule]]\nmatch = '^staging/'\nshow = 'some.show'\n"
             'regular_seasons = 1\n'
         )
-        for label, other in (
-            ('two-images', 'staging/Season 1/poster.jpg'),
-            ('an-image-and-a-kept-file', 'shows/some.show/poster.jpg'),
+        for label, other, sources in (
+            (
+                'two-images',
+                'staging/Season 1/poster.jpg',
+                (
+                    "staging/Season 1/poster.jpg by rule '^staging/' and "
+                    "staging/poster.jpg by rule '^staging/'"
+                ),
+            ),
+            (
+                'an-image-and-a-kept-file',
+                'shows/some.show/poster.jpg',
+                (
+                    "shows/some.show/poster.jpg kept by rule '^shows/' and "
+                    "staging/poster.jpg by rule '^staging/'"
+                ),
+            ),
         ):
             with t.subTest(label):
                 out = t.root / label
@@ -1331,21 +1345,16 @@ class PlanCommandTests(TestCase):
                         for path in (episode, 'staging/poster.jpg', other)
                     )
                 )
-                planned = run(*t.plan_arguments[:-1], str(out))
 
-                ret = run(
-                    'check',
-                    '--listing', str(t.inputs['listing']),
-                    '--plan', str(out / 'plan.tsv'),
-                )  # fmt: skip
+                ret = run(*t.plan_arguments[:-1], str(out))
 
-                t.assertEqual(planned.returncode, 0, planned.stdout)
-                t.assertEqual(ret.returncode, 1, ret.stderr)
-                t.assertIn(
-                    'new path used 2 times: shows/some.show/poster.jpg; '
-                    f'rows of {other} and staging/poster.jpg\n',
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
                     ret.stdout,
+                    'plan stopped: new path used 2 times: '
+                    f'shows/some.show/poster.jpg; {sources}\n',
                 )
+                t.assertFalse(out.exists())
 
     def test_plan_actor_images(t) -> None:
         actor = 'staging/.actors/Some_Actor.jpg'
@@ -1419,23 +1428,17 @@ class PlanCommandTests(TestCase):
         with t.subTest('two sizes'):
             out = t.root / 'two-sizes'
             t.inputs['listing'].write_text(_actor_listing(sizes | {second: 9}))
-            planned = run(*t.plan_arguments[:-1], str(out))
 
-            ret = run(
-                'check',
-                '--listing', str(t.inputs['listing']),
-                '--plan', str(out / 'plan.tsv'),
-            )  # fmt: skip
+            ret = run(*t.plan_arguments[:-1], str(out))
 
-            t.assertEqual(planned.returncode, 0, planned.stdout)
-            rows = (out / 'plan.tsv').read_text().splitlines()
-            t.assertIn(f'move\t{second}\t{new}\t', rows)
             t.assertEqual(ret.returncode, 1, ret.stdout)
-            t.assertIn(
-                f'new path used 2 times: {new}; '
-                f'rows of {first} and {second}\n',
+            t.assertEqual(
                 ret.stdout,
+                f'plan stopped: new path used 2 times: {new}; '
+                f"{first} by rule '^staging/one/' and "
+                f"{second} by rule '^staging/two/'\n",
             )
+            t.assertFalse(out.exists())
 
     def test_plan_retired_series_key(t) -> None:
         t.inputs['damage'].write_text('')
