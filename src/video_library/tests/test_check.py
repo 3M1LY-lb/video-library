@@ -225,7 +225,8 @@ class PlanCheckTests(TestCase):
                 {4: Row('move', 'F/Film.mkv',
                         'shows/show.one/show.one.s01e01.mkv', '')},
                 [('new path used 2 times: '
-                  'shows/show.one/show.one.s01e01.mkv')],
+                  'shows/show.one/show.one.s01e01.mkv; rows of F/Film.mkv '
+                  'and S/Show.S01E01.mkv')],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
@@ -407,7 +408,8 @@ class PlanCheckTests(TestCase):
             (
                 {6: Row('move', 'F/Release Notes.nfo',
                         'movies/kept.2000/INFO.yaml', '')},
-                ['new path used 2 times: movies/kept.2000/INFO.yaml'],
+                [('new path used 2 times: movies/kept.2000/INFO.yaml; rows '
+                  'of F/Release Notes.nfo and movies/kept.2000/INFO.yaml')],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
@@ -468,7 +470,8 @@ class PlanCheckTests(TestCase):
                  6: Row('move', 'F/Release Notes.nfo',
                         'movies/film.title.2001/film.title.2001.mkv', 'case')},
                 [('new path used 2 times: '
-                  'movies/film.title.2001/film.title.2001.mkv')],
+                  'movies/film.title.2001/film.title.2001.mkv; rows of '
+                  'F/Film.mkv and F/Release Notes.nfo')],
             ),
             (
                 {4: Row('move', 'F/Film.mkv',
@@ -713,7 +716,7 @@ class PlanCheckTests(TestCase):
                 [
                     (
                         'new path meets a listed file under _removed: '
-                        '_removed/B.nfo'
+                        '_removed/B.nfo; _removed/b.nfo'
                     ),
                 ],
             )
@@ -737,7 +740,7 @@ class PlanCheckTests(TestCase):
                     'row for a listed file under _removed: _removed/b.nfo',
                     (
                         'new path meets a listed file under _removed: '
-                        '_removed/b.nfo'
+                        '_removed/b.nfo; _removed/b.nfo'
                     ),
                 ],
             )
@@ -769,6 +772,65 @@ class PlanCheckTests(TestCase):
                     )
                 ],
             )
+
+        with t.subTest('names the listed spelling of the new path'):
+            t.plan_check._removed_files = {
+                '_removed/d.nfo': ['_removed/D.nfo', '_removed/d.nfo'],
+            }
+            t.plan_check._rows = [
+                Row('remove', 'New/a.mkv', '_removed/d.nfo', ''),
+            ]
+
+            ret = t.plan_check._file_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'new path meets a listed file under _removed: '
+                        '_removed/d.nfo; _removed/d.nfo'
+                    ),
+                ],
+            )
+
+        with t.subTest('names the first listed spelling in sorted order'):
+            t.plan_check._removed_files = {
+                '_removed/d.nfo': ['_removed/D.nfo', '_removed/d.nfo'],
+            }
+            t.plan_check._rows = [
+                Row('remove', 'New/a.mkv', '_removed/d.NFO', ''),
+            ]
+
+            ret = t.plan_check._file_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'new path meets a listed file under _removed: '
+                        '_removed/d.NFO; _removed/D.nfo'
+                    ),
+                ],
+            )
+
+    def test__shared_problems(t) -> None:
+        t.plan_check._rows = [
+            Row('create', '', 'folder/INFO.yaml', ''),
+            Row('move', 'old/notes.yaml', 'folder/INFO.yaml', ''),
+            Row('move', 'old/a.mkv', 'folder/a.mkv', ''),
+        ]
+
+        ret = t.plan_check._shared_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'new path used 2 times: folder/INFO.yaml; rows of create '
+                    'and old/notes.yaml'
+                )
+            ],
+        )
 
     def test__case_problems(t) -> None:
         with t.subTest('accepts kept paths that differ only in case'):
@@ -843,14 +905,17 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._delete_problems
             t.assertEqual(ret, [])
 
-    @patch(f'{SRC}.removed_files', autospec=True)
-    def test__removed_files(t, removed_files: Mock) -> None:
-        t.listing.files = sentinel.files
+    def test__removed_files(t) -> None:
+        t.listing.files = [
+            Mock(spec=['path'], path=path)
+            for path in ('_removed/b.nfo', 'New/a.mkv', '_removed/B.nfo')
+        ]
 
         ret = t.plan_check._removed_files
 
-        t.assertEqual(ret, removed_files.return_value)
-        removed_files.assert_called_once_with(sentinel.files)
+        t.assertEqual(
+            ret, {'_removed/b.nfo': ['_removed/B.nfo', '_removed/b.nfo']}
+        )
 
     def test__folder_problems(t) -> None:
         t.listing.folders = ['New', 'shows']

@@ -1312,7 +1312,8 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(planned.returncode, 0, planned.stdout)
                 t.assertEqual(ret.returncode, 1, ret.stderr)
                 t.assertIn(
-                    'new path used 2 times: shows/some.show/poster.jpg\n',
+                    'new path used 2 times: shows/some.show/poster.jpg; '
+                    f'rows of {other} and staging/poster.jpg\n',
                     ret.stdout,
                 )
 
@@ -1400,7 +1401,11 @@ class PlanCommandTests(TestCase):
             rows = (out / 'plan.tsv').read_text().splitlines()
             t.assertIn(f'move\t{second}\t{new}\t', rows)
             t.assertEqual(ret.returncode, 1, ret.stdout)
-            t.assertIn(f'new path used 2 times: {new}\n', ret.stdout)
+            t.assertIn(
+                f'new path used 2 times: {new}; '
+                f'rows of {first} and {second}\n',
+                ret.stdout,
+            )
 
     def test_plan_retired_series_key(t) -> None:
         t.inputs['damage'].write_text('')

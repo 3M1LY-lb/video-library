@@ -2253,7 +2253,15 @@ class WritePlanTests(TestCase):
                 t.inputs['listing'], t.out / 'plan.tsv'
             ).problems
 
-            t.assertEqual(problems, [f'new path used 2 times: {thumb}'])
+            t.assertEqual(
+                problems,
+                [
+                    (
+                        f'new path used 2 times: {thumb}; '
+                        f'rows of {late} and {thumb}'
+                    )
+                ],
+            )
 
     def test_late_episode_nfo(t) -> None:
         kept = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv']
@@ -2284,7 +2292,10 @@ class WritePlanTests(TestCase):
                 t.inputs['listing'], t.out / 'plan.tsv'
             ).problems
 
-            t.assertEqual(problems, [f'new path used 2 times: {nfo}'])
+            t.assertEqual(
+                problems,
+                [f'new path used 2 times: {nfo}; rows of {late} and {nfo}'],
+            )
 
     def test_late_film_files(t) -> None:
         film = f'{SAGA_TWO}/saga.two.2002.mkv'
@@ -2439,9 +2450,17 @@ class WritePlanTests(TestCase):
         for path in ('late/tvshow.nfo', 'late/Season 1/TVSHOW.nfo'):
             (texts / path).write_text('<tvshow><title>X</title></tvshow>')
 
-        for label, other in (
-            ('two-files', 'late/Season 1/TVSHOW.nfo'),
-            ('a-file-and-a-kept-file', 'shows/x/tvshow.nfo'),
+        for label, other, olds in (
+            (
+                'two-files',
+                'late/Season 1/TVSHOW.nfo',
+                'late/Season 1/TVSHOW.nfo and late/tvshow.nfo',
+            ),
+            (
+                'a-file-and-a-kept-file',
+                'shows/x/tvshow.nfo',
+                'late/tvshow.nfo and shows/x/tvshow.nfo',
+            ),
         ):
             with t.subTest(label):
                 t.inputs['listing'].write_text(listing_of([*files, other]))
@@ -2452,7 +2471,13 @@ class WritePlanTests(TestCase):
                 ).problems
 
                 t.assertEqual(
-                    problems, ['new path used 2 times: shows/x/tvshow.nfo']
+                    problems,
+                    [
+                        (
+                            'new path used 2 times: shows/x/tvshow.nfo; '
+                            f'rows of {olds}'
+                        )
+                    ],
                 )
 
     def test_artwork_with_an_advert_word(t) -> None:
@@ -7158,7 +7183,9 @@ class WritePlanTests(TestCase):
                 [
                     (
                         'new path used 2 times: '
-                        'movies/x/010.0.film.one.2001/film.one.2001.nfo'
+                        'movies/x/010.0.film.one.2001/film.one.2001.nfo; '
+                        'rows of staging/film.one/film.one.a.nfo and '
+                        'staging/film.one/film.one.b.nfo'
                     )
                 ],
             )
