@@ -513,10 +513,11 @@ changes no mode and no owner.
   word. A rule with `action = 'remove'` for the file ends the stop.
   `plan` also cannot place a video whose rule names no `show`, `movie`, or
   `other`, or a video under a rule with `extra` and without `show`.
-- `plan` stops with `thumb without a video: <old path>` when it places no
-  video for the thumb of an episode, such as a video under a rule with
-  `action`. A rule with `action` for the thumb, such as one rule for the
-  video and its thumb, ends the stop.
+- `plan` stops with `thumb without a video: <old path>; give it an action
+  rule above each rule that fits it` when it places no video for the thumb
+  of an episode, such as a video under a rule with `action`. An action rule
+  above each rule that fits the thumb ends the stop, such as one rule for
+  the video and its thumb.
 - `plan` stops with `cannot choose a copy for the thumb: <old path>;
   <old path>, <old path>` when two placed videos have the stem of the
   thumb, such as `a.mkv` and `a.mp4`, and names each video. A rule with
@@ -546,9 +547,10 @@ changes no mode and no owner.
   with the kept video `shows/x/x.s01e01.mkv`,
   `late/Show.X.S01E01.WEB-GRP-thumb.jpg` becomes
   `shows/x/x.s01e01-thumb.jpg`. `plan` stops with
-  `thumb without a video: <old path>` when the show keeps no video or two
-  videos of that episode. When the kept video already has a thumb at that
-  path, `check` refuses the plan with `new path used 2 times: <new path>;
+  `thumb without a video: <old path>; give it an action rule above each
+  rule that fits it` when the show keeps no video or two videos of that
+  episode. When the kept video already has a thumb at that path, `check`
+  refuses the plan with `new path used 2 times: <new path>;
   rows of <old path> and <old path>`.
 - Under a rule with `show`, a show image `<word>.<ext>`, such as
   `poster.jpg`, and a season image go to the show folder `shows/<show>/`,
@@ -787,8 +789,11 @@ changes no mode and no owner.
   outside `extras/` with the season and the episode of the subtitle, also
   when the rule sets `label`. The season and the episode come from the name
   of the subtitle file or from its rule, and not from the name of a
-  folder. With none, or with more than one, `plan` stops with
-  `subtitle without a video: <old path>`. When the rule does not set
+  folder. With none, `plan` stops with
+  `subtitle without a video: <old path>; no video matches it`, and with
+  more than one, with `subtitle without a video: <old path>; videos that
+  match it: <old paths>`. When the
+  rule does not set
   `label`, one exception holds: the subtitle joins the plain copy beside
   labelled copies (see "A plain copy beside a labelled copy").
   With the keep rule
@@ -1115,8 +1120,14 @@ changes no mode and no owner.
 
 `plan` stops at these subtitles:
 
-- `subtitle without a video: <old path>`: a subtitle for which `plan`
-  finds no video. A subtitle beside videos, outside a `Subs` or
+- `subtitle without a video: <old path>; no video matches it` or
+  `subtitle without a video: <old path>; videos that match it: <old
+  paths>`: a subtitle for which `plan` finds no video. The line names the
+  videos of the film or the episode of its rule when the folder of the
+  subtitle holds no video, such as two copies of its film without a plain
+  copy. It says that no video matches it when its name joins none of the
+  videos beside it, or when its rule gives no video. A
+  subtitle beside videos, outside a `Subs` or
   `Subtitles` folder, stops when its name joins none of them, such as
   `Other.srt` beside `Film.2001.mkv`. A name with other text after a
   hyphen or an underscore joins no video there, such as
@@ -1622,9 +1633,11 @@ fails this test, such as `extended` in `x.s01e01.extended.pilot.mkv` or
 pair stops. `plan` also stops when the folder holds no single plain copy,
 such as two labelled copies or two plain copies, and when the label of
 another copy fails the test. The stop names the late file:
-`subtitle without a video: <old path>`,
+`subtitle without a video: <old path>; videos that match it: <old paths>`,
 `.nfo file without a video: <old path>` or
-`thumb without a video: <old path>`. A Kodi `movie.nfo` file follows
+`thumb without a video: <old path>; give it an action rule above each
+rule that fits it`. A Kodi
+`movie.nfo` file follows
 the one video of its film folder, so beside two copies it stops with
 `cannot choose a copy for the .nfo file`.
 

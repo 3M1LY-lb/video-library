@@ -608,7 +608,10 @@ class Library:
                     f'cannot choose a copy for the thumb: {path}; {copies}'
                 )
             if not found:
-                raise ValueError(f'thumb without a video: {path}')
+                raise ValueError(
+                    f'thumb without a video: {path}; give it an action rule '
+                    'above each rule that fits it'
+                )
             videos[path] = found[0]
         return videos
 
@@ -1874,7 +1877,13 @@ class Library:
             return found
         if path.lower().endswith('.nfo'):
             raise ValueError(f'.nfo file without a video: {path}')
-        raise ValueError(f'subtitle without a video: {path}')
+        candidates = [] if videos else sorted(self._rule_videos(path, placed))
+        suffix = (
+            'videos that match it: ' + ', '.join(candidates)
+            if candidates
+            else 'no video matches it'
+        )
+        raise ValueError(f'subtitle without a video: {path}; {suffix}')
 
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
@@ -1885,31 +1894,37 @@ class Library:
         more videos give the plain copy that `_plain_copy` finds.
         """
         rule = self._rules[path]
-        candidates: list[str] = []
-        if rule and rule.movie:
-            stem = _labelled(rule.movie, rule.label)
-            videos = self._videos_by_folder.get(_movie_folder(rule), {})
-            candidates = [
-                video
-                for video, target in videos.items()
-                    if (placed or self._placements[video].kind == 'keep')
-                    and (not rule.label or PurePosixPath(target).stem == stem)
-            ]  # fmt: skip
-        elif rule and rule.show:
-            code = self._episode_code(path)
-            if None in code:
-                return ''
-            candidates = [
-                video
-                for video in self._kept_videos.get(f'shows/{rule.show}', [])
-                    if self._episode_code(video) == code
-                    and not video.startswith(f'shows/{rule.show}/extras/')
-            ]  # fmt: skip
+        candidates = self._rule_videos(path, placed)
         if len(candidates) == 1:
             return candidates[0]
         if len(candidates) > 1 and rule and not rule.label:
             return self._plain_copy(rule, candidates)
         return ''
+
+    def _rule_videos(self, path: str, placed: bool) -> list[str]:
+        """Return the videos, placed or kept, of the film folder or the
+        show of the rule of a file: the candidates of `_rule_video`."""
+        rule = self._rules[path]
+        if rule and rule.movie:
+            stem = _labelled(rule.movie, rule.label)
+            videos = self._videos_by_folder.get(_movie_folder(rule), {})
+            return [
+                video
+                for video, target in videos.items()
+                    if (placed or self._placements[video].kind == 'keep')
+                    and (not rule.label or PurePosixPath(target).stem == stem)
+            ]  # fmt: skip
+        if rule and rule.show:
+            code = self._episode_code(path)
+            if None in code:
+                return []
+            return [
+                video
+                for video in self._kept_videos.get(f'shows/{rule.show}', [])
+                    if self._episode_code(video) == code
+                    and not video.startswith(f'shows/{rule.show}/extras/')
+            ]  # fmt: skip
+        return []
 
     def _plain_copy(self, rule: Rule, copies: list[str]) -> str:
         """Return the one copy of `copies` without a label, when the label of
