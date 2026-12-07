@@ -3,7 +3,9 @@
 import re
 
 from video_library.catalog import (
+    LANGUAGES,
     LAYOUT_WORDS,
+    ROLES,
 )
 from video_library.names import slug
 
@@ -73,6 +75,22 @@ EDITION_NAMES = {'imax': 'IMAX'}
 LEADING_GROUP = re.compile(r'^\[([^\]]+)\]')
 BRACKET_TEXT = re.compile(r'\[([^\]]*)\]')
 TRAILING_GROUP = re.compile(r'-([a-z0-9]+(?:\.[a-z0-9]+)*)$', re.IGNORECASE)
+# A group can also follow a dot after a codec, a channel pair, or both, at
+# the end of the name, such as `x264.5.1.GRP`. This form goes first, because
+# the hyphen of a tag word, such as `WEB-DL`, can lead the other form.
+DOT_GROUP = re.compile(
+    rf'(?:{EDGE}(?:x26[45]|h[ .]?26[45]|hevc|avc|xvid)(?:\.[257]\.[01])?|'
+    rf'{EDGE}(?<![0-9]\.)[257]\.[01])\.([a-z0-9]+)$',
+    re.IGNORECASE,
+)
+ROLE_WORDS = '|'.join(sorted(ROLES))
+# A language word, a subtitle role word, the word `sample`, `DVD`, or a part
+# word after a codec and a dot, such as `ENG`, `forced` or `CD1`, is no group.
+NOT_DOT_GROUP = re.compile(
+    rf'{"|".join(LANGUAGES)}|{ROLE_WORDS}|sample|'
+    r'dvd[0-9]*|(?:cd|p(?:ar)?t|dis[ck])[0-9]+',
+    re.IGNORECASE,
+)
 NOT_GROUP = re.compile(
     rf'{EDGE}(?:{TAG_WORDS}|dl|rip|hd|ma|e?ac3)(?![a-z])', re.IGNORECASE
 )
@@ -250,12 +268,10 @@ class ReleaseName:
         ]  # fmt: skip
         if bracketed:
             return bracketed[-1]
-        core = LINE_END.sub('', BRACKETS.sub('', self._bare))
-        trailing = TRAILING_GROUP.search(core)
-        if not trailing or _tags_only(trailing.group(1)):
+        if not self._group_match or _tags_only(self._group_match.group(1)):
             return ''
-        tagged = TAG.search(core[: trailing.start()])
-        return trailing.group(1) if tagged else ''
+        tagged = TAG.search(self._core[: self._group_match.start(1)])
+        return self._group_match.group(1) if tagged else ''
 
     @property
     def claims(self) -> dict[str, str]:
@@ -286,6 +302,37 @@ class ReleaseName:
     def _framed(self) -> str:
         """The stem without a site prefix, each bracket group as a bar."""
         return BRACKETS.sub(' | ', self._bare)
+
+    @property
+    def _group_match(self) -> re.Match[str] | None:
+        """The group of the core after a codec or a channel pair and a dot,
+        or else after a hyphen. The word after the dot is no group in an
+        episode without a title, or as a language word, a role word,
+        `sample`, `DVD` or a part word."""
+        if not self._dot_group:
+            return self._trailing
+        if self._marker and not self._title_text:
+            return None
+        if NOT_DOT_GROUP.fullmatch(self._dot_group.group(1)):
+            return None
+        return self._dot_group
+
+    @property
+    def _dot_group(self) -> re.Match[str] | None:
+        """The word of the core after a codec or a channel pair and a
+        dot."""
+        return DOT_GROUP.search(self._core)
+
+    @property
+    def _trailing(self) -> re.Match[str] | None:
+        """The trailing group of the core after a hyphen, with the hyphen."""
+        return TRAILING_GROUP.search(self._core)
+
+    @property
+    def _core(self) -> str:
+        """The stem without a site prefix, its bracket groups and its
+        trailing separators."""
+        return LINE_END.sub('', BRACKETS.sub('', self._bare))
 
     @property
     def _marker(self) -> re.Match[str] | None:
