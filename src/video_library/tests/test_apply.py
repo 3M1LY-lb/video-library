@@ -543,6 +543,31 @@ class DriveModelTests(TestCase):
                 )
 
 
+class ProbeFailureTests(TestCase):
+    """Unit tests for video_library.apply._probe_failure."""
+
+    @patch.object(apply, 'rename', autospec=True)
+    def test__probe_failure(t, rename: MagicMock) -> None:
+        first = Path('first')
+        second = Path('second')
+        for name, side_effect, expected in (
+            ('fails a rename that replaces the file', None,
+             ('the rename replaces an existing file; a run needs a rename '
+              'under the root that refuses to replace a file')),
+            ('fails a rename that fails', OSError(1, 'error text'),
+             ('the rename fails: error text; a run needs a rename under the '
+              'root that refuses to replace a file')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                rename.reset_mock()
+                rename.side_effect = side_effect
+
+                ret = apply._probe_failure(first, second)
+
+                t.assertEqual(ret, expected)
+                rename.assert_called_once_with(first, second)
+
+
 class DeviceFailureTests(TestCase):
     """Unit tests for video_library.apply._device_failure."""
 

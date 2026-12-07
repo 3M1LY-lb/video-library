@@ -893,8 +893,20 @@ class DriveRunTests(TestCase):
     def test_probe(t) -> None:
         einval = OSError(errno.EINVAL, os.strerror(errno.EINVAL))
         for side_effect, failure in (
-            (os.rename, 'the rename replaces an existing file'),
-            (einval, 'the rename fails: Invalid argument'),
+            (
+                os.rename,
+                (
+                    'the rename replaces an existing file; a run needs a '
+                    'rename under the root that refuses to replace a file'
+                ),
+            ),
+            (
+                einval,
+                (
+                    'the rename fails: Invalid argument; a run needs a '
+                    'rename under the root that refuses to replace a file'
+                ),
+            ),
         ):
             with t.subTest('apply', failure=failure):
                 t.reset()
