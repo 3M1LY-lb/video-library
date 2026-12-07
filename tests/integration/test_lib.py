@@ -4599,6 +4599,66 @@ class WritePlanTests(TestCase):
         t.assertIn(f'move\t{late}\tshows/x/x.s01e01.pilot.en.srt\t', rows)
         t.assertEqual(problems, [])
 
+    def test_late_thumb_beside_a_kept_label_after_the_title(t) -> None:
+        late = 'late/Show.X.S01E01.Pilot-thumb.jpg'
+        kept = [
+            'shows/x/x.s01e01.pilot.mkv',
+            'shows/x/x.s01e01.pilot.extended.mkv',
+        ]
+        t.inputs['listing'].write_text(listing_of([*kept, late]))
+        t.inputs['catalog'].write_text(
+            '[[rule]]\n'
+            "match = '^shows/x/x[.]s01e01[.]pilot[.]extended[.]'\n"
+            "action = 'keep'\n"
+            "label = 'extended'\n"
+            '[[rule]]\n'
+            "match = '^shows/'\n"
+            "action = 'keep'\n"
+            '[[rule]]\n'
+            "match = '^late/'\n"
+            "show = 'x'\n"
+            'regular_seasons = 1\n'
+        )
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv').problems
+
+        t.assertIn(f'move\t{late}\tshows/x/x.s01e01.pilot-thumb.jpg\t', rows)
+        t.assertEqual(problems, [])
+
+    def test_late_nfo_beside_a_kept_label_after_the_title(t) -> None:
+        late = 'late/Show.X.S01E01.Pilot.nfo'
+        kept = [
+            'shows/x/x.s01e01.pilot.mkv',
+            'shows/x/x.s01e01.pilot.extended.mkv',
+        ]
+        t.inputs['listing'].write_text(listing_of([*kept, late]))
+        t.inputs['catalog'].write_text(
+            '[[rule]]\n'
+            "match = '^shows/x/x[.]s01e01[.]pilot[.]extended[.]'\n"
+            "action = 'keep'\n"
+            "label = 'extended'\n"
+            '[[rule]]\n'
+            "match = '^shows/'\n"
+            "action = 'keep'\n"
+            '[[rule]]\n'
+            "match = '^late/'\n"
+            "show = 'x'\n"
+            'regular_seasons = 1\n'
+        )
+        (t.inputs['texts'] / 'late').mkdir()
+        (t.inputs['texts'] / late).write_text(
+            '<episodedetails><title>Pilot</title></episodedetails>'
+        )
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv').problems
+
+        t.assertIn(f'move\t{late}\tshows/x/x.s01e01.pilot.nfo\t', rows)
+        t.assertEqual(problems, [])
+
     def test_one_more_copy_beside_labelled_copies(t) -> None:
         folder = t.root.parent / 'one-more-copy'
         folder.mkdir()
