@@ -87,7 +87,11 @@ class TextCopiesTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'text copy over 4 bytes: release/over.nfo',
+                'text copy over 4 bytes: release/over.nfo'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
 

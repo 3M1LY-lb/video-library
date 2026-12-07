@@ -7404,7 +7404,11 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'text copy over 1048576 bytes: {LATE_NFO}',
+                f'text copy over 1048576 bytes: {LATE_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('keeps a Kodi movie.nfo beside the film of its rule'):
