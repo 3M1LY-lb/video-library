@@ -1657,6 +1657,8 @@ class PlanCommandTests(TestCase):
             ('no tab', 'f 1 a.mkv',
              ('bad --listing line 1: 1 of 3 fields; '
               'kind, size and path, separated by tabs')),
+            ('a size that is not a number', 'f\t1k\ta.mkv',
+             "bad --listing line 1: size '1k'; a whole number of bytes"),
         ):  # fmt: skip
             with t.subTest(name):
                 t.inputs['listing'].write_text(f'{line}\n{listing}')

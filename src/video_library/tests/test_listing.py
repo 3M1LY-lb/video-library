@@ -89,6 +89,29 @@ class ListingTests(TestCase):
             t.assertEqual(str(caught.exception), 'listing <problem>')
             path_problem.assert_called_once_with('refused')
 
+        for name, size, message in (
+            ('a size with a letter', '1k',
+             "bad --listing line 2: size '1k'; a whole number of bytes"),
+            ('a size with a dot', '1.5',
+             "bad --listing line 2: size '1.5'; a whole number of bytes"),
+            ('an empty size', '',
+             "bad --listing line 2: size ''; a whole number of bytes"),
+            ('a size with a backslash', '1\\k',
+             "bad --listing line 2: size '1\\k'; a whole number of bytes"),
+        ):  # fmt: skip
+            with t.subTest(
+                'raises ValueError on a size that is not a number', size=name
+            ):
+                path_problem.reset_mock()
+                path_problem.return_value = ''
+                t.listing._lines = ['d\t4096\t', f'f\t{size}\tname']
+                t.listing.__dict__.pop('_rows', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.listing._rows
+
+                t.assertEqual(str(caught.exception), message)
+
 
 class PathProblemTests(TestCase):
     """Unit tests for video_library.listing.path_problem."""
