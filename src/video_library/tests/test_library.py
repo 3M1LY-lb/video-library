@@ -2087,7 +2087,9 @@ class LibraryTests(TestCase):
                 t.library._thumb_videos
 
             t.assertEqual(
-                str(caught.exception), 'thumb without a video: s/c-thumb.jpg'
+                str(caught.exception),
+                'thumb without a video: s/c-thumb.jpg; '
+                'give it an action rule above each rule that fits it',
             )
 
         with t.subTest('raises ValueError for two videos of its stem'):
@@ -2115,6 +2117,24 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {'late/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
             rule_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
+
+        with t.subTest('raises ValueError for a late thumb without a video'):
+            t.library.__dict__.pop('_thumb_videos', None)
+            t.library._placements = {
+                'late/none-thumb.jpg': placement(
+                    'thumb', artwork_owner='late/none'
+                ),
+            }
+            rule_video.return_value = ''
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._thumb_videos
+
+            t.assertEqual(
+                str(caught.exception),
+                'thumb without a video: late/none-thumb.jpg; '
+                'give it an action rule above each rule that fits it',
+            )
 
     @patch.object(Library, '_rule_video', autospec=True)
     def test__episode_videos(t, rule_video: Mock) -> None:
@@ -4372,7 +4392,8 @@ class LibraryTests(TestCase):
                 t.library._video_of('S/Other.srt')
 
             t.assertEqual(
-                str(caught.exception), 'subtitle without a video: S/Other.srt'
+                str(caught.exception),
+                'subtitle without a video: S/Other.srt; no video matches it',
             )
 
         with t.subTest('names a .nfo file without a video'):
@@ -4435,7 +4456,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: F/Subs/Pack.S01E02.English.srt',
+                'subtitle without a video: F/Subs/Pack.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('pairs no other episode above a rule folder'):
@@ -4455,7 +4477,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('pairs no video of another show above a rule folder'):
@@ -4475,7 +4498,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('pairs no video of another film above a rule folder'):
@@ -4497,7 +4521,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: F/Pack/Film.English.srt',
+                'subtitle without a video: F/Pack/Film.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('pairs no video above a rule folder without a title'):
@@ -4515,7 +4540,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('pairs no video without a rule above a rule folder'):
@@ -4535,7 +4561,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: F/Pack/Pack.S01E02.English.srt',
+                'subtitle without a video: F/Pack/Pack.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('takes no video above a rule folder for a .nfo file'):
@@ -4596,7 +4623,8 @@ class LibraryTests(TestCase):
                 t.library._video_of('S/Other.srt')
 
             t.assertEqual(
-                str(caught.exception), 'subtitle without a video: S/Other.srt'
+                str(caught.exception),
+                'subtitle without a video: S/Other.srt; no video matches it',
             )
 
         with t.subTest('counts a placed video without a listed video'):
@@ -4623,7 +4651,31 @@ class LibraryTests(TestCase):
                 t.library._video_of('L/a.srt')
 
             t.assertEqual(
-                str(caught.exception), 'subtitle without a video: L/a.srt'
+                str(caught.exception),
+                'subtitle without a video: L/a.srt; no video matches it',
+            )
+
+        with t.subTest('names the videos that a rule with a label fits'):
+            t.library._placements = {
+                'S/p.en.mkv': placement('movie'),
+                'S/p.en.mp4': placement('movie'),
+            }
+            t.library._rules = {'L/b.srt': rule(movie='p', label='en')}
+            t.library._video_folders = frozenset(('S',))
+            t.library._videos_by_folder = {
+                'movies/p': {
+                    'S/p.en.mp4': 'movies/p/p.en.mp4',
+                    'S/p.en.mkv': 'movies/p/p.en.mkv',
+                }
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('L/b.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: L/b.srt; videos that match it: '
+                'S/p.en.mkv, S/p.en.mp4',
             )
 
     @patch.object(Library, '_plain_copy', autospec=True)

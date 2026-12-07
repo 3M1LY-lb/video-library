@@ -2247,6 +2247,30 @@ class WritePlanTests(TestCase):
             "rules '^new/' and '^new/Show\\.Y\\.S01E01'",
         )
 
+    def test_thumb_without_a_video(t) -> None:
+        thumb = 'new/Show.Y.S01E01-thumb.jpg'
+        show = "[[rule]]\nmatch = '^new/'\nshow = 'y'\nregular_seasons = 1\n"
+        t.inputs['listing'].write_text(listing_of([thumb]))
+
+        for name, catalog in (
+            ('stops at a thumb that no video joins', show),
+            (
+                'stops with an action rule after the rule that fits it',
+                f"{show}\n[[rule]]\nmatch = 'thumb'\naction = 'delete'\n",
+            ),
+        ):
+            with t.subTest(name):
+                t.inputs['catalog'].write_text(catalog)
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'thumb without a video: {thumb}; give it an action rule '
+                    'above each rule that fits it',
+                )
+
     def test_late_thumb(t) -> None:
         kept = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv']
         late = 'late/Show.X.S01E01.WEB-GRP-thumb.jpg'
@@ -2623,7 +2647,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'subtitle without a video: {SPACED}/English Forced.srt',
+                f'subtitle without a video: {SPACED}/English Forced.srt; '
+                'no video matches it',
             )
 
         with t.subTest('a hyphen or an underscore joins tags to the stem'):
@@ -2794,7 +2819,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'subtitle without a video: {JOINED}/{JOINED}-singalong.srt',
+                f'subtitle without a video: {JOINED}/{JOINED}-singalong.srt; '
+                'no video matches it',
             )
 
         with t.subTest('a dot before singalong sets the role'):
@@ -3037,7 +3063,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt',
+                f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('a subtitle folder of an untitled rule pairs no video'):
@@ -3053,7 +3080,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt',
+                f'subtitle without a video: {PACK}/Show.X.S01E02.English.srt; '
+                'no video matches it',
             )
 
         with t.subTest('a late .nfo file in a subtitle folder joins its film'):
@@ -6484,7 +6512,10 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'subtitle without a video: '
-                'staging/Film.One.2001.1080p.WEB-DL.x264-GRP.en.srt',
+                'staging/Film.One.2001.1080p.WEB-DL.x264-GRP.en.srt; '
+                'videos that match it: '
+                'movies/x/010.0.film.one/film.one.3d.hsbs.mkv, '
+                'movies/x/010.0.film.one/film.one.extended.mkv',
             )
 
         with t.subTest('stops on a kept film that loses its INFO.yaml entry'):
