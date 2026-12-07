@@ -522,7 +522,7 @@ class DriveRun:
         elif row.action in MOVES and self._path(row.old).exists():
             old_device = self._device(self._path(row.old))
             if old_device != self._device(self._path(row.new)):
-                failures.append(f'other device: {row.old}')
+                failures.append(_device_failure(row))
         return failures
 
     def _will_empty(self, path: str) -> bool:
@@ -858,7 +858,15 @@ def _probe_failure(first: Path, second: Path) -> str:
 def _device_failure(row: Row) -> str:
     """Return the line of a move or remove row whose old path is on
     another device than the new folder of the row."""
-    raise NotImplementedError
+    folder = row.new.rpartition('/')[0]
+    if folder:
+        side = f'new folder {folder}'
+    else:
+        side = f'new path {row.new} in the root'
+    return (
+        f'other device: {row.old}; {side}, and a rename cannot move a file '
+        'to another device'
+    )
 
 
 def _emptiers_in(rows: list[Row]) -> dict[str, Row]:
