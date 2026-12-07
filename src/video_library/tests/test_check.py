@@ -232,7 +232,18 @@ class PlanCheckTests(TestCase):
                 {6: Row('move', 'F/Release Notes.nfo',
                         'movies/film.title.2001/Release Notes.nfo', '')},
                 [('name breaks the rules: '
-                  'movies/film.title.2001/Release Notes.nfo')],
+                  'movies/film.title.2001/Release Notes.nfo; '
+                  'Release Notes.nfo: use words of a-z and 0-9, with a dot '
+                  'or a dash between two words')],
+            ),
+            (
+                {6: Row('move', 'F/Release Notes.nfo',
+                        'movies/film.title.2001/Some Folder/Some Name.nfo',
+                        '')},
+                [('name breaks the rules: '
+                  'movies/film.title.2001/Some Folder/Some Name.nfo; '
+                  'Some Folder: use words of a-z and 0-9, with a dot or a '
+                  'dash between two words')],
             ),
             (
                 {3: Row('move', 'S/Clip 1.mkv',
@@ -364,11 +375,13 @@ class PlanCheckTests(TestCase):
             ),
             (
                 {7: Row('delete', 'D/bad.mkv', 'x/bad.mkv', '')},
-                ['bad row: delete D/bad.mkv x/bad.mkv'],
+                [('bad row: delete D/bad.mkv x/bad.mkv; delete takes an old '
+                  'path and no new path')],
             ),
             (
                 {8: Row('copy', '', 'shows/show.one/INFO.yaml', '')},
-                ['bad row: copy shows/show.one/INFO.yaml'],
+                [('bad row: copy shows/show.one/INFO.yaml; the action is '
+                  'one of move, remove, delete, rmdir, create, keep')],
             ),
             (
                 {2: Row('move', 'S/Show.S01E10.mkv',
@@ -377,7 +390,9 @@ class PlanCheckTests(TestCase):
                   'shows/show.one/extras/Show.One.Clip.01.mkv and '
                   'shows/show.one/extras/show.one.clip.01.mkv'),
                  ('name breaks the rules: '
-                  'shows/show.one/extras/Show.One.Clip.01.mkv')],
+                  'shows/show.one/extras/Show.One.Clip.01.mkv; '
+                  'Show.One.Clip.01.mkv: use words of a-z and 0-9, with a '
+                  'dot or a dash between two words')],
             ),
             (
                 {0: Row('move', 'S/Show.S01E01.mkv', 's/show.s01e01.mkv', ''),
@@ -396,11 +411,13 @@ class PlanCheckTests(TestCase):
                 {14: Row('keep', 'movies/kept.2000/INFO.yaml',
                          'movies/kept.2000/notes.yaml', '')},
                 [('bad row: keep movies/kept.2000/INFO.yaml '
-                  'movies/kept.2000/notes.yaml')],
+                  'movies/kept.2000/notes.yaml; keep takes one path as its '
+                  'old and its new path')],
             ),
             (
                 {14: Row('keep', '', '', '')},
-                ['bad row: keep',
+                [('bad row: keep; keep takes one path as its old and its '
+                  'new path'),
                  'file appears 0 times: movies/kept.2000/INFO.yaml',
                  ('row for an unlisted file: ; not a file in --listing: '
                   'run plan')],
@@ -483,7 +500,9 @@ class PlanCheckTests(TestCase):
                   'movies/film.title.2001/film.title.2001.MKV and '
                   'movies/film.title.2001/film.title.2001.mkv'),
                  ('name breaks the rules: '
-                  'movies/film.title.2001/film.title.2001.MKV')],
+                  'movies/film.title.2001/film.title.2001.MKV; '
+                  'film.title.2001.MKV: use words of a-z and 0-9, with a dot '
+                  'or a dash between two words')],
             ),
             (
                 {2: Row('move', 'S/Show.S01E10.mkv',
@@ -605,6 +624,32 @@ class PlanCheckTests(TestCase):
             t.plan_check.__dict__.pop('_rows', None)
             ret = t.plan_check._rows
             t.assertEqual(ret, [Row('move', 'a b', 'c', '')])
+
+    def test__row_problems(t) -> None:
+        for row, expected in (
+            (
+                Row('move', 'a/b', '', ''),
+                'bad row: move a/b; move takes an old and a new path',
+            ),
+            (
+                Row('remove', '', 'c/d', ''),
+                'bad row: remove c/d; remove takes an old and a new path',
+            ),
+            (
+                Row('rmdir', '', '', ''),
+                'bad row: rmdir; rmdir takes an old path and no new path',
+            ),
+            (
+                Row('create', '', '', ''),
+                'bad row: create; create takes a new path and no old path',
+            ),
+        ):
+            with t.subTest(row.action):
+                t.plan_check._rows = [row]
+
+                ret = t.plan_check._row_problems
+
+                t.assertEqual(ret, [expected])
 
     def test__ruling_problems(t) -> None:
         with t.subTest('accepts an empty ruling and a ruling of the form'):

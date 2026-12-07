@@ -2036,7 +2036,8 @@ class PlanCommandTests(TestCase):
                 'note: no planned INFO.yaml: shows/x\n'
                 'row for an unlisted file: Empty Folder/x.mkv; '
                 'not a file in --listing: run plan\n'
-                'name breaks the rules: shows/x/X.mkv\n'
+                'name breaks the rules: shows/x/X.mkv; X.mkv: use words of '
+                'a-z and 0-9, with a dot or a dash between two words\n'
                 'not an episode name: shows/x/X.mkv\n'
                 'folder Empty Folder is removed before a row inside it\n'
                 'check failed: 4 problems\n',
