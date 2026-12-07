@@ -4,7 +4,7 @@ import re
 from functools import cached_property
 from typing import Protocol
 
-from video_library.catalog import REGIONS, ROLES, Rule
+from video_library.catalog import LANGUAGES, REGIONS, ROLES, Rule
 from video_library.names import padded, slug
 from video_library.release_name import ReleaseName
 
@@ -45,13 +45,6 @@ _CODE_TAG = rf'(?:(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}})'
 SUBTITLE_LANGUAGE = re.compile(
     r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE | re.ASCII
 )
-LANGUAGES = {
-    'en': 'en', 'eng': 'en', 'english': 'en',
-    'es': 'es', 'spa': 'es', 'spanish': 'es',
-    'ja': 'ja', 'jpn': 'ja', 'japanese': 'ja',
-    'fr': 'fr', 'fre': 'fr', 'french': 'fr',
-    'de': 'de', 'ger': 'de', 'german': 'de',
-}  # fmt: skip
 # A language name alone, then a role after a hyphen, or sdh after a space.
 LANGUAGE_NAME = re.compile(
     rf'({"|".join(LANGUAGES)})(?:(?:-| (?=sdh))({"|".join(_OLD_ROLES)}))?',

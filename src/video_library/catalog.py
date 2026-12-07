@@ -18,6 +18,13 @@ ROLES = frozenset(('forced', 'sdh', 'singalong', 'commentary'))
 REGIONS = frozenset(
     ('spain', 'latam', 'portugal', 'brazil', 'simplified', 'traditional')
 )
+LANGUAGES = {
+    'en': 'en', 'eng': 'en', 'english': 'en',
+    'es': 'es', 'spa': 'es', 'spanish': 'es',
+    'ja': 'ja', 'jpn': 'ja', 'japanese': 'ja',
+    'fr': 'fr', 'fre': 'fr', 'french': 'fr',
+    'de': 'de', 'ger': 'de', 'german': 'de',
+}  # fmt: skip
 # The rule keys that take a value from a fixed set.
 TAG_CHOICES = {
     'role': ROLES,
