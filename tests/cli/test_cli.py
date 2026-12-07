@@ -1641,6 +1641,36 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(checked.stdout, f'check stopped: {expected}\n')
                 t.assertEqual(checked.stderr, '')
 
+    def test_bad_listing_line(t) -> None:
+        listing = t.inputs['listing'].read_text()
+        empty_plan = t.root / 'empty.tsv'
+        empty_plan.write_text('')
+        check_arguments = (
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(empty_plan),
+        )  # fmt: skip
+        for name, line, expected in (
+            ('a space in place of a tab', 'f\t1 a.mkv',
+             ('bad --listing line 1: 2 of 3 fields; '
+              'kind, size and path, separated by tabs')),
+            ('no tab', 'f 1 a.mkv',
+             ('bad --listing line 1: 1 of 3 fields; '
+              'kind, size and path, separated by tabs')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.inputs['listing'].write_text(f'{line}\n{listing}')
+
+                ret = run(*t.plan_arguments)
+                checked = run(*check_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
+                t.assertFalse(t.out.exists())
+                t.assertEqual(checked.returncode, 1, checked.stderr)
+                t.assertEqual(checked.stdout, f'check stopped: {expected}\n')
+                t.assertEqual(checked.stderr, '')
+
     def test_plan_without_regular_seasons(t) -> None:
         t.inputs['catalog'].write_text(
             CATALOG.replace('regular_seasons = 1\n', '')

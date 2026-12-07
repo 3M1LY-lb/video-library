@@ -45,6 +45,30 @@ class ListingTests(TestCase):
                 ret, [('d', 4096, ''), ('f', 12, 'folder/file one.mkv')]
             )
 
+        for name, line, message in (
+            ('an empty line', '',
+             ('bad --listing line 2: 1 of 3 fields; '
+              'kind, size and path, separated by tabs')),
+            ('a line without a tab', 'f 1 name',
+             ('bad --listing line 2: 1 of 3 fields; '
+              'kind, size and path, separated by tabs')),
+            ('a line with one tab', 'f\t1 name',
+             ('bad --listing line 2: 2 of 3 fields; '
+              'kind, size and path, separated by tabs')),
+        ):  # fmt: skip
+            with t.subTest(
+                'raises ValueError on a line of fewer than 3 fields',
+                line=name,
+            ):
+                path_problem.reset_mock()
+                t.listing._lines = ['d\t4096\t', line]
+                t.listing.__dict__.pop('_rows', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.listing._rows
+
+                t.assertEqual(str(caught.exception), message)
+
         with t.subTest('raises ValueError on a line of another kind'):
             path_problem.reset_mock()
             t.listing._lines = ['x\t1\tname']
