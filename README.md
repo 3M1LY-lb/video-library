@@ -1077,7 +1077,8 @@ changes no mode and no owner.
   path, has no owner. Its entry and its value stay while a kept file of
   that name stays below the folder. When each file of that name moves to
   another library folder, `plan` stops with
-  `kept entries without a new file: <paths>`, unless the old folder gets a
+  `kept entries without a new file: <paths>;
+  no new INFO.yaml there`, unless the old folder gets a
   new `INFO.yaml` for another reason, such as a new video or a kept entry
   that moves out. That new file keeps the entry but drops its CRC32 value
   without a report.
@@ -1089,7 +1090,8 @@ changes no mode and no owner.
   and in a show folder, for the video that owns the key (see above). An
   entry under an episode code, such as
   `s01e01`, does not follow its video. `plan` stops with
-  `kept entries without a new file: <path>` when the old folder gets no
+  `kept entries without a new file: <path>;
+  no new INFO.yaml there` when the old folder gets no
   new `INFO.yaml`. Otherwise the entry stays in the old folder. `plan`
   stops with `kept entries cover new files: <name>` when the new folder
   keeps an entry or a CRC32 value under that new name, or when two
@@ -1114,7 +1116,8 @@ changes no mode and no owner.
   plan empties the folder. Without that rule, `plan` stops with
   `unplanned files: <old path>;
   give each an action rule above each rule that fits it`. `plan` stops with
-  `kept entries without a new file: <path>` when an entry of
+  `kept entries without a new file: <path>;
+  no new INFO.yaml there` when an entry of
   `kept_entries` stays in a folder that gets no new `INFO.yaml`, such as
   the entry of a file that is neither in the plan nor in the listing.
   `plan` also stops there when each listed video leaves the folder and

@@ -1115,7 +1115,10 @@ class Library:
                 orphans.append(folder)
         if orphans:
             names = ', '.join(f'{folder}/INFO.yaml' for folder in orphans)
-            raise ValueError(f'kept entries without a new file: {names}')
+            raise ValueError(
+                f'kept entries without a new file: {names}; '
+                'no new INFO.yaml there'
+            )
         dropped = sorted(
             video
             for folder in sorted(items)
