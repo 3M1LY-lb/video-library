@@ -564,6 +564,10 @@ class DriveRun:
         size = self._path(row.old).stat().st_size
         listed = self._sizes.get(row.old)
         if size != listed:
+            if listed is None:
+                return [
+                    f'size {size}, listing does not hold the path: {row.old}'
+                ]
             return [f'size {size}, listing says {listed}: {row.old}']
         return []
 

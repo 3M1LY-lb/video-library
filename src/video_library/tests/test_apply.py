@@ -367,6 +367,12 @@ class DriveRunTests(TestCase):
         for name, gone, sizes, expected in (
             ('fails a file that the listing does not hold', False, {},
              ['size 6, listing does not hold the path: old/moved.mkv']),
+            ('fails a file of another size than the listing', False,
+             {'old/moved.mkv': 4}, ['size 6, listing says 4: old/moved.mkv']),
+            ('passes a file of the listed size', False,
+             {'old/moved.mkv': 6}, []),
+            ('fails an old path that the file has left', True, {},
+             ['old path missing: old/moved.mkv']),
         ):  # fmt: skip
             with t.subTest(name):
                 moved_out.return_value = gone
