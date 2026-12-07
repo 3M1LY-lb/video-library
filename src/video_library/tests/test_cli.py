@@ -460,6 +460,21 @@ class MainTests(TestCase):
                 stdout.getvalue(), "<run stopped: [Errno 2] none: 'l.tsv'>\n"
             )
 
+        for command in ('verify', 'undo'):
+            with t.subTest(
+                'a refused input line stops the command', command=command
+            ):
+                stdout.truncate(0)
+                stdout.seek(0)
+                drive_run.side_effect = ValueError('a refused line')
+
+                ret = main([command, *drive])
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(
+                    stdout.getvalue(), '<run stopped: a refused line>\n'
+                )
+
         for command, inputs in (
             ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
             ('preflight', drive),

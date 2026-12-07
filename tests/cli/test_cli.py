@@ -2920,6 +2920,21 @@ class ApplyCommandTests(TestCase):
             'check failed: 1 problem\n',
         )
 
+    def test_verify_and_undo_stop_at_a_bad_listing_line(t) -> None:
+        listing = t.inputs['listing']
+        listing.write_text(f'f\t1k\ta.mkv\n{listing.read_text()}')
+        for command in ('verify', 'undo'):
+            with t.subTest(command):
+                ret = run(command, *t.common)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    "run stopped: bad --listing line 1: size '1k'; "
+                    'a whole number of bytes\n',
+                )
+                t.assertEqual(ret.stderr, '')
+
     def test_apply_writes_no_file_of_a_second_preview(t) -> None:
         second = t.out.parent / 'second'
         info = 'shows/show.one/INFO.yaml'
