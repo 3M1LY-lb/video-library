@@ -5117,7 +5117,8 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    f'kept videos without kept entries: {videos}',
+                    f'kept videos without kept entries: {videos}'
+                    '; kept_entries leaves out an entry of each',
                 )
                 t.assertFalse(t.out.exists())
 
@@ -5150,7 +5151,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept videos without kept entries: shows/x/x.s01e01.mkv',
+                'kept videos without kept entries: shows/x/x.s01e01.mkv'
+                '; kept_entries leaves out an entry of each',
             )
             t.assertFalse(t.out.exists())
 
@@ -5345,7 +5347,8 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    f'kept videos without kept entries: {dropped}',
+                    f'kept videos without kept entries: {dropped}'
+                    '; kept_entries leaves out an entry of each',
                 )
                 t.assertFalse(t.out.exists())
 
@@ -6544,7 +6547,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'kept videos without kept entries: {KEPT_FILM}',
+                f'kept videos without kept entries: {KEPT_FILM}'
+                '; kept_entries leaves out an entry of each',
             )
 
         with t.subTest('reads the INFO.yaml of a film for a second copy'):
@@ -6760,7 +6764,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept videos without kept entries: '
-                'movies/film.one.2001/bonus.mkv',
+                'movies/film.one.2001/bonus.mkv'
+                '; kept_entries leaves out an entry of each',
             )
 
         with t.subTest('stops at a kept entry without a video'):

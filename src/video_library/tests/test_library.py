@@ -3377,7 +3377,8 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept videos without kept entries: movies/m.2001/m.mkv, '
-                'shows/x/a.mkv, shows/x/b.mkv',
+                'shows/x/a.mkv, shows/x/b.mkv'
+                '; kept_entries leaves out an entry of each',
             )
             t.assertEqual(
                 dropped_videos.mock_calls,
