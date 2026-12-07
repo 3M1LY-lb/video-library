@@ -38,6 +38,11 @@ LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
 # The layout words of a 3D label, in the order of the stop line that lists
 # them. The 3D part of a label is the word `3d` and one layout word.
 LAYOUT_WORDS = ('hsbs', 'htab', 'sbs', 'tab')
+# The over-under words, which the 3D part of a rule label cannot take. A
+# 3D label in the old order `<word>.3d` takes one of them in the place of
+# a layout word, such as `ou.3d`, so that a library name with such a
+# label stays a 3D label.
+OVER_UNDER_WORDS = ('hou', 'ou')
 # A label that ends in its 3D part, with the dot that joins it to a stem.
 # The 3D part stands in the order `3d.<layout>` or in the old order
 # `<layout>.3d`. Group 1 holds the words before the 3D part, with their

@@ -7474,6 +7474,10 @@ class CheckPlanTests(TestCase):
              [f'{film}.mkv'], [f'{film}.en.3d.mkv'],
              [('stem film.2001 is a prefix of film.2001.en.3d in '
                'movies/film.2001')]),
+            ('passes a layout word before 3d',
+             [f'{film}.mkv'], [f'{film}.hsbs.3d.mkv'], []),
+            ('passes an over-under word before 3d',
+             [f'{film}.mkv'], [f'{film}.ou.3d.mkv'], []),
         ):  # fmt: skip
             with t.subTest(name):
                 listing, plan = copies_plan(kept, new)

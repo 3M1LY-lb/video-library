@@ -1554,8 +1554,9 @@ such as a 2D copy and a 3D copy, or two editions. In one folder, one
 copy of a film or of an episode may stand without a label when the
 label of each other copy passes one test. A 3D label passes: a label
 that ends in `3d` and one layout word, such as `3d.hsbs` or
-`ja.3d.hsbs`, or a label in the old order whose last word is `3d`,
-such as `sbs.3d`. Another label passes when
+`ja.3d.hsbs`, or a label in the old order whose last word `3d` follows
+a layout word or the over-under word `ou` or `hou`, such as `sbs.3d`
+or `ou.3d`. Another label passes when
 its first word has 2 characters or more and is not a tag of a subtitle
 name, such as `extended`. A tag is a number from 2 to 99, or a word of
 2 or 3 letters that does not name a subtitle role, such as `ja`, `dc`

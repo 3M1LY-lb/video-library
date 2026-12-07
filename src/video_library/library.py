@@ -11,6 +11,7 @@ from video_library.catalog import (
     LABEL_3D_PART,
     LAYOUT_WORDS,
     LIBRARY_ROOTS,
+    OVER_UNDER_WORDS,
     Catalog,
     CollectionTable,
     Rule,
@@ -45,9 +46,10 @@ from video_library.streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 REMOVED = '_removed/'
-# A 3D label in the old order `<layout>.3d`: a label whose last word is
-# `3d`, with the dot that joins it to a stem.
-LABEL_3D = re.compile(r'(?:\.[^.]+)*\.3d')
+# A 3D label in the old order with an over-under word, such as `.ou.3d`,
+# with the dot that joins it to a stem. `LABEL_3D_PART` reads the old
+# order with a layout word.
+_LABEL_3D = re.compile(rf'(?:\.[^.]+)*\.(?:{"|".join(OVER_UNDER_WORDS)})\.3d')
 # A label with the dot that joins it to a stem. Group 1 holds its first
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
@@ -2190,12 +2192,12 @@ def is_3d_label(label: str) -> bool:
     Returns
     -------
     bool
-        True when `label` is a 3D label in the old order (`LABEL_3D`), such
-        as `.sbs.3d`, or ends in its 3D part (`LABEL_3D_PART`), such as
-        `.ja.3d.hsbs`.
+        True when `label` ends in its 3D part (`LABEL_3D_PART`), such as
+        `.ja.3d.hsbs` or `.sbs.3d`, or is a 3D label in the old order with
+        an over-under word (`_LABEL_3D`), such as `.ou.3d`.
     """
     return (
-        LABEL_3D.fullmatch(label) is not None
+        _LABEL_3D.fullmatch(label) is not None
         or LABEL_3D_PART.fullmatch(label) is not None
     )
 
