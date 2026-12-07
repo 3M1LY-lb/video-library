@@ -2438,7 +2438,8 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    f'cannot choose a copy for the {word}: {path}',
+                    f'cannot choose a copy for the {word}: {path}; '
+                    f'{stem}.mkv, {stem}.mp4',
                 )
 
         with t.subTest('follows the video that stays'):
@@ -4587,7 +4588,8 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    'kept copy without its label: shows/x/x.s01e01.pilot.mkv',
+                    'kept copy without its label: shows/x/x.s01e01.pilot.mkv; '
+                    "keep rule label 'en'",
                 )
 
     def test_late_file_beside_a_kept_label_after_the_title(t) -> None:
@@ -4741,7 +4743,8 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    f'copy with the label of a kept copy: {staged}',
+                    f'copy with the label of a kept copy: {staged}; '
+                    'kept copy shows/x/x.s01e01.en.pilot.mkv',
                 )
 
     def test_outcomes_of_two_copies_of_an_episode(t) -> None:
@@ -7198,7 +7201,9 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'cannot choose a copy for the .nfo file: {MOVIE_NFO}',
+                f'cannot choose a copy for the .nfo file: {MOVIE_NFO}; '
+                'staging/film.one/film.one.a.mkv, '
+                'staging/film.one/film.one.b.mkv',
             )
 
         with t.subTest('stops on a movie.nfo without a video'):
@@ -7343,7 +7348,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                f'cannot choose a copy for the .nfo file: {OUT_COPY_NFO}',
+                f'cannot choose a copy for the .nfo file: {OUT_COPY_NFO}; '
+                f'{STAY_COPY}, staging/film.one/film.one.c.mkv',
             )
 
         with t.subTest('stops the .nfo of a removed copy when no copy stays'):

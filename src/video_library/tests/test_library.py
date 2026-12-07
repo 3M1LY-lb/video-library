@@ -1180,7 +1180,8 @@ class LibraryTests(TestCase):
                 t.library._targets
 
             t.assertEqual(
-                str(caught.exception), 'kept copy without its label: kept.mkv'
+                str(caught.exception),
+                "kept copy without its label: kept.mkv; keep rule label 'en'",
             )
 
         with t.subTest('raises ValueError for a copy with a kept label'):
@@ -1193,13 +1194,19 @@ class LibraryTests(TestCase):
             t.library._unlabelled_copies = frozenset()
             t.library._mislabelled_copies = frozenset()
             t.library._reused_labels = frozenset({'placed.mkv'})
+            t.library._episode_shows = {'placed.mkv': 'x'}
+            t.library._episode_codes = {'placed.mkv': ['s01e01']}
+            t.library._kept_label_holders = {
+                ('x', 's01e01', 'en'): ['kept.mkv'],
+            }
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
 
             t.assertEqual(
                 str(caught.exception),
-                'copy with the label of a kept copy: placed.mkv',
+                'copy with the label of a kept copy: placed.mkv; '
+                'kept copy kept.mkv',
             )
 
         with t.subTest('raises ValueError for a name with a sub-episode'):
@@ -2036,7 +2043,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'cannot choose a copy for the thumb: s/e-thumb.jpg',
+                'cannot choose a copy for the thumb: s/e-thumb.jpg; '
+                's/e.mkv, s/e.mp4',
             )
 
         with t.subTest('takes the kept video of a late thumb'):
@@ -2234,7 +2242,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'cannot choose a copy for the .nfo file: s/Movie.nfo',
+                'cannot choose a copy for the .nfo file: s/Movie.nfo; '
+                'movies/x/010.0.f/k.mkv, s/f.mkv',
             )
 
         with t.subTest('raises ValueError for a film folder without a video'):
@@ -2297,7 +2306,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'cannot choose a copy for the .nfo file: e/e.nfo',
+                'cannot choose a copy for the .nfo file: e/e.nfo; '
+                'e/e.mkv, e/e.mp4',
             )
 
     def test__ruled_out_stems(t) -> None:
