@@ -517,10 +517,11 @@ changes no mode and no owner.
   video for the thumb of an episode, such as a video under a rule with
   `action`. A rule with `action` for the thumb, such as one rule for the
   video and its thumb, ends the stop.
-- `plan` stops with `cannot choose a copy for the thumb: <old path>` when
-  two placed videos have the stem of the thumb, such as `a.mkv` and
-  `a.mp4`. A rule with `action` for the thumb or for one of the two videos
-  ends the stop. The thumb then follows the video that the plan places.
+- `plan` stops with `cannot choose a copy for the thumb: <old path>;
+  <old path>, <old path>` when two placed videos have the stem of the
+  thumb, such as `a.mkv` and `a.mp4`, and names each video. A rule with
+  `action` for the thumb or for one of the two videos ends the stop. The
+  thumb then follows the video that the plan places.
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
@@ -692,8 +693,8 @@ changes no mode and no owner.
   `check` passes that name. An extra takes no label. On a
   `keep` rule, `label` declares the label that the name of a kept episode
   file already holds, and `plan` stops with
-  `kept copy without its label: <old path>` when the name does not hold
-  it. See "Two copies of an episode".
+  `kept copy without its label: <old path>; keep rule label '<label>'`
+  when the name does not hold it. See "Two copies of an episode".
 - Kodi reads a dot and one digit from 1 to 9 directly after an episode
   code as a sub-episode, when no other digit follows that digit. `plan`
   stops with
@@ -1476,9 +1477,10 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   loads.
 - `text copy over 1048576 bytes: <old path>`: the text copy holds more
   than 1 MiB.
-- `cannot choose a copy for the .nfo file: <old path>`: a `movie.nfo` file,
-  or a Kodi `.nfo` file whose video moves out, when the film folder of its
-  rule holds two or more videos, such as two copies. A Kodi `.nfo` file of
+- `cannot choose a copy for the .nfo file: <old path>; <old path>,
+  <old path>`: a `movie.nfo` file, or a Kodi `.nfo` file whose video
+  moves out, when the film folder of its rule holds two or more videos,
+  such as two copies. The line names each video. A Kodi `.nfo` file of
   an episode stops the same way when two placed videos have its stem, such
   as `a.mkv` and `a.mp4`. A rule with `action` for the file or for one of
   the videos ends the stop.
@@ -1685,12 +1687,14 @@ a copy that breaks this rule:
   form. A copy passes without a label when the label of each other copy
   of its episodes passes the test of "A plain copy beside a labelled
   copy".
-- `kept copy without its label: <old path>`: a keep rule declares a
-  label, and the name of the kept episode file does not hold it. This
+- `kept copy without its label: <old path>; keep rule label '<label>'`:
+  a keep rule declares a label, and the name of the kept episode file
+  does not hold it. This
   stop applies also when the plan does not open a copies case, because
   the declaration is false.
-- `copy with the label of a kept copy: <old path>`: a placed copy takes
-  the label that a kept copy of one of its episodes holds.
+- `copy with the label of a kept copy: <old path>; kept copy
+  <old path>`: a placed copy takes the label that a kept copy of one of
+  its episodes holds. The line names each such kept copy.
 
 `plan` also stops at a placed episode whose rule holds a label and no
 `title`, when the pattern of the rule finds no group `title` and the

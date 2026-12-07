@@ -603,7 +603,10 @@ class Library:
             owner = placement.artwork_owner
             found = self._episode_videos(owner, path)
             if len(found) > 1:
-                raise ValueError(f'cannot choose a copy for the thumb: {path}')
+                copies = ', '.join(found)
+                raise ValueError(
+                    f'cannot choose a copy for the thumb: {path}; {copies}'
+                )
             if not found:
                 raise ValueError(f'thumb without a video: {path}')
             videos[path] = found[0]
@@ -846,7 +849,10 @@ class Library:
                     and self._placements[video].extension in VIDEOS
             ]  # fmt: skip
         if len(videos) > 1:
-            raise ValueError(f'cannot choose a copy for the .nfo file: {path}')
+            copies = ', '.join(sorted(videos))
+            raise ValueError(
+                f'cannot choose a copy for the .nfo file: {path}; {copies}'
+            )
         if not videos:
             raise ValueError(f'.nfo file without a video: {path}')
         return videos[0]
@@ -1503,9 +1509,15 @@ class Library:
         rule = self._rules[path]
         kind = placement.kind
         if path in self._mislabelled_copies:
-            raise ValueError(f'kept copy without its label: {path}')
+            raise ValueError(
+                f'kept copy without its label: {path}; keep rule label '
+                f"'{rule.label}'"
+            )
         if path in self._reused_labels:
-            raise ValueError(f'copy with the label of a kept copy: {path}')
+            raise ValueError(
+                f'copy with the label of a kept copy: {path}; kept copy '
+                f'{self._label_holders(path)}'
+            )
         if path in self._unlabelled_copies:
             raise ValueError(f'copy without a label: {path}')
         if kind == 'delete':
@@ -1601,6 +1613,36 @@ class Library:
                 and _holds_label(path, self._rules[path].label)
             for code in self._episode_codes[path]
         )  # fmt: skip
+
+    def _label_holders(self, path: str) -> str:
+        """Return the kept copies that hold the label of the placed copy at
+        `path` for one of its episodes, in sorted order and joined by a
+        comma."""
+        show = self._episode_shows[path]
+        label = self._rules[path].label
+        holders = {
+            holder
+            for code in self._episode_codes[path]
+            for holder in self._kept_label_holders.get((show, code, label), [])
+        }  # fmt: skip
+        return ', '.join(sorted(holders))
+
+    @cached_property
+    def _kept_label_holders(self) -> dict[tuple[str, str, str], list[str]]:
+        """The kept episode files whose names hold the label that their
+        rules declare, by episode. Each key holds the show folder, the code
+        and the label, and each list is in sorted order."""
+        holders: dict[tuple[str, str, str], list[str]] = {}
+        for path, show in sorted(self._episode_shows.items()):
+            label = self._rules[path].label
+            if (
+                path in self._kept_paths
+                and label
+                and _holds_label(path, label)
+            ):
+                for code in self._episode_codes[path]:
+                    holders.setdefault((show, code, label), []).append(path)
+        return holders
 
     @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:

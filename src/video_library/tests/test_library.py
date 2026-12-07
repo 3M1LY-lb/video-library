@@ -1578,6 +1578,64 @@ class LibraryTests(TestCase):
             }),
         )  # fmt: skip
 
+    def test__kept_label_holders(t) -> None:
+        files = {
+            'shows/x/x.s01e01.en.pilot.mp4':
+                ('x', ['s01e01'], rule(action='keep', label='en')),
+            'shows/x/x.s01e01.en.pilot.mkv':
+                ('x', ['s01e01'], rule(action='keep', label='en')),
+            'shows/x/x.s01e02e03.ja.two.mkv':
+                ('x', ['s01e02', 's01e03'], rule(action='keep', label='ja')),
+            'shows/x/x.s01e04.pilot.mkv':
+                ('x', ['s01e04'], rule(action='keep', label='en')),
+            'shows/x/x.s01e05.pilot.mkv':
+                ('x', ['s01e05'], rule(action='keep')),
+            'staging/x.s01e06.en.mkv':
+                ('x', ['s01e06'], rule(show='x', label='en')),
+        }  # fmt: skip
+        t.library._episode_shows = {
+            path: show for path, (show, _, _) in files.items()
+        }
+        t.library._episode_codes = {
+            path: codes for path, (_, codes, _) in files.items()
+        }
+        t.library._rules = {
+            path: file_rule for path, (_, _, file_rule) in files.items()
+        }
+        t.library._kept_paths = frozenset(files) - {'staging/x.s01e06.en.mkv'}
+
+        ret = t.library._kept_label_holders
+
+        t.assertEqual(
+            ret,
+            {
+                ('x', 's01e01', 'en'): [
+                    'shows/x/x.s01e01.en.pilot.mkv',
+                    'shows/x/x.s01e01.en.pilot.mp4',
+                ],
+                ('x', 's01e02', 'ja'):
+                    ['shows/x/x.s01e02e03.ja.two.mkv'],
+                ('x', 's01e03', 'ja'):
+                    ['shows/x/x.s01e02e03.ja.two.mkv'],
+            },
+        )  # fmt: skip
+
+    def test__label_holders(t) -> None:
+        t.library._episode_shows = {'placed.mkv': 'x'}
+        t.library._episode_codes = {
+            'placed.mkv': ['s01e01', 's01e02', 's01e03'],
+        }
+        t.library._rules = {'placed.mkv': rule(show='x', label='en')}
+        t.library._kept_label_holders = {
+            ('x', 's01e01', 'en'): ['kept-b.mkv'],
+            ('x', 's01e02', 'en'): ['kept-a.mkv', 'kept-b.mkv'],
+            ('x', 's01e03', 'ja'): ['kept-ja.mkv'],
+        }
+
+        ret = t.library._label_holders('placed.mkv')
+
+        t.assertEqual(ret, 'kept-a.mkv, kept-b.mkv')
+
     @patch.object(Library, '_beside_labelled_copies', autospec=True)
     def test__unlabelled_copies(t, beside_labelled_copies: Mock) -> None:
         beside_labelled_copies.side_effect = lambda _, path: (
