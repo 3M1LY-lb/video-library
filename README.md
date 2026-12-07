@@ -75,7 +75,8 @@ episode, such as `film.2001` beside `film.2001.extended` (see "A plain
 copy beside a labelled copy"). It refuses
 two videos of one folder with one stem, such as `film.2001.mkv` and
 `film.2001.mp4`, with
-`stem film.2001 names 2 videos in movies/film.2001`, because Kodi pairs
+`stem film.2001 names 2 videos in movies/film.2001: film.2001.mkv,
+film.2001.mp4`, because Kodi pairs
 each subtitle and each artwork file of the stem with each of the videos.
 In a movie folder, such as `movies/film.2001/`, it also refuses video
 names that Kodi stacks into one entry, such as `film.2001.ca.mkv` and
@@ -1323,7 +1324,8 @@ files:
   video` in place of the line of a wrong order tag, and its collection
   gets no `films with and without an order tag` line.
 - `check` refuses one order tag on two films of one collection, such as
-  with `order tag 020.0 names 2 films in movies/x`. It counts the kept film
+  with `order tag 020.0 names 2 films in movies/x: <film folder>,
+  <film folder>`. It counts the kept film
   folders of the collection too.
 - `check` tests a film folder without an order tag, such as
   `movies/x/film.one/`, as a film folder of `movies/`, with the folder

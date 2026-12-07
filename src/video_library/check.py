@@ -730,12 +730,7 @@ class PlanCheck:
         and without an order tag.
         In a collection without an order tag of the right form, a folder
         name with words before the movie of a stem fits no stem."""
-        counts = Counter(
-            (folder.rpartition('/')[0], tag)
-            for folder, tag in self._order_tags.items()
-                if tag and ORDER.fullmatch(tag)
-        )  # fmt: skip
-        numbered = {collection for collection, _ in counts}
+        numbered = {collection for collection, _ in self._tagged_films}
         problems: list[str] = []
         for folder, tag in self._order_tags.items():
             plain = folder.rpartition('/')[0] not in numbered
@@ -763,9 +758,12 @@ class PlanCheck:
                     f'order tag of {ORDER_FORM}'
                 )
         problems.extend(
-            f'order tag {tag} names {count} films in {collection}'
-            for (collection, tag), count in counts.items()
-                if count > 1
+            (
+                f'order tag {tag} names {len(folders)} films in '
+                f'{collection}: {", ".join(sorted(folders))}'
+            )
+            for (collection, tag), folders in self._tagged_films.items()
+                if len(folders) > 1
         )  # fmt: skip
         problems.extend(
             (
@@ -775,6 +773,17 @@ class PlanCheck:
             for collection in self._mixed_collections
         )
         return problems
+
+    @property
+    def _tagged_films(self) -> dict[tuple[str, str], list[str]]:
+        """The film folders of each order tag of the right form, by
+        collection and tag."""
+        films: dict[tuple[str, str], list[str]] = {}
+        for folder, tag in self._order_tags.items():
+            if tag and ORDER.fullmatch(tag):
+                collection = folder.rpartition('/')[0]
+                films.setdefault((collection, tag), []).append(folder)
+        return films
 
     @property
     def _order_tags(self) -> dict[str, str | None]:
@@ -871,20 +880,25 @@ class PlanCheck:
         new path holds at least one of the videos. Kodi pairs each subtitle
         and each artwork file of the stem with each of the videos."""
         return [
-            f'stem {stem} names {count} videos in {folder}'
-            for folder, counts in self._stem_counts.items()
-            for stem, count in counts.items()
-                if count > 1
+            (
+                f'stem {stem} names {len(names)} videos in {folder}: '
+                f'{", ".join(names)}'
+            )
+            for folder, stems in self._stem_names.items()
+            for stem, names in stems.items()
+                if len(names) > 1
                 and stem in self._new_stems.get(folder, [])
         ]  # fmt: skip
 
     @property
-    def _stem_counts(self) -> dict[str, Counter[str]]:
-        """The count of video names of each stem, by folder."""
-        return {
-            folder: Counter(name.rsplit('.', 1)[0] for name in sorted(names))
-            for folder, names in self._video_names.items()
-        }
+    def _stem_names(self) -> dict[str, dict[str, list[str]]]:
+        """The sorted video names of each stem, by folder."""
+        stems: dict[str, dict[str, list[str]]] = {}
+        for folder, names in self._video_names.items():
+            for name in sorted(names):
+                stem = name.rsplit('.', 1)[0]
+                stems.setdefault(folder, {}).setdefault(stem, []).append(name)
+        return stems
 
     @property
     def _video_names(self) -> dict[str, set[str]]:

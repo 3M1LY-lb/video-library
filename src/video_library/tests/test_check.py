@@ -1158,9 +1158,9 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
     @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
-    def test__stem_counts(t, video_names: PropertyMock) -> None:
+    def test__stem_names(t, video_names: PropertyMock) -> None:
         # A list in reverse order stands in for the set of names, so that
-        # the order of the stems shows the sort.
+        # the order of the names shows the sort.
         video_names.return_value = {
             'movies/film.2001': [
                 'film.2001.mp4',
@@ -1170,17 +1170,17 @@ class PlanCheckTests(TestCase):
             'movies/kept.2000': ['kept.2000.mkv'],
         }
 
-        ret = t.plan_check._stem_counts
+        ret = t.plan_check._stem_names
 
         t.assertEqual(
             ret,
             {
-                'movies/film.2001': {'film.2001.en': 1, 'film.2001': 2},
-                'movies/kept.2000': {'kept.2000': 1},
+                'movies/film.2001': {
+                    'film.2001': ['film.2001.mkv', 'film.2001.mp4'],
+                    'film.2001.en': ['film.2001.en.mkv'],
+                },
+                'movies/kept.2000': {'kept.2000': ['kept.2000.mkv']},
             },
-        )
-        t.assertEqual(
-            list(ret['movies/film.2001']), ['film.2001.en', 'film.2001']
         )
 
     @patch(f'{SRC}._names_by_folder', autospec=True)
@@ -2635,6 +2635,26 @@ class PlanCheckTests(TestCase):
                     )
                 ],
             )
+
+    @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
+    def test__tagged_films(t, order_tags: PropertyMock) -> None:
+        order_tags.return_value = {
+            'col/010.0.a': '010.0',
+            'col/plain': None,
+            'col/bad': '1a',
+            'col/010.0.b': '010.0',
+            'other/020.0.c': '020.0',
+        }
+
+        ret = t.plan_check._tagged_films
+
+        t.assertEqual(
+            ret,
+            {
+                ('col', '010.0'): ['col/010.0.a', 'col/010.0.b'],
+                ('other', '020.0'): ['other/020.0.c'],
+            },
+        )
 
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__mixed_collections(t, order_tags: PropertyMock) -> None:
