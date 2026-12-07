@@ -314,6 +314,10 @@ class DriveRunTests(TestCase):
              Row('create', '', 'new/held.yaml', 'held-case'), True,
              ("row has an open ruling: new/held.yaml; ruling 'held-case' "
               'is open in the plan')),
+            ('refuses a path that leaves the root', MOVE, False,
+             'path leaves the root: old/moved.mkv'),
+            ('passes a row inside the root without a ruling', MOVE,
+             True, ''),
         ):  # fmt: skip
             with t.subTest(name):
                 inside.return_value = inside_root

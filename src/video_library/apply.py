@@ -569,7 +569,10 @@ class DriveRun:
     def _refusal(self, row: Row) -> str:
         """Return why the tool refuses a row, or ''."""
         if row.ruling:
-            return f'row has an open ruling: {row.old or row.new}'
+            return (
+                f'row has an open ruling: {row.old or row.new}; '
+                f"ruling '{row.ruling}' is open in the plan"
+            )
         for path in filter(None, (row.old, row.new)):
             if not self._inside(path):
                 return f'path leaves the root: {path}'

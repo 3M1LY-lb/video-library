@@ -1683,7 +1683,8 @@ rows of each placed copy and of its subtitles carry the id of the case.
 `check` passes such a plan, because a row of an open case alone does not
 make a test of video stems refuse a set of videos (see Commands).
 `preflight` and `apply --real` refuse each row of the case with
-`row has an open ruling: <old path>`, and the run changes nothing.
+`row has an open ruling: <old path>; ruling '<id>' is open in the plan`, and
+the run changes nothing.
 
 The case has two options:
 
