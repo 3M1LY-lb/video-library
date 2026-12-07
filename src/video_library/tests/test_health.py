@@ -48,14 +48,16 @@ class Crc32TableTests(TestCase):
             ret = t.crc32_table.results
             t.assertEqual(ret, {'good.mkv': 'ok', 'bad.mkv': 'mismatch'})
 
+        suffix = '; path odd.mkv in crc32.tsv; a result is mismatch or ok'
         for result, expected in (
-            ('ok\r', "bad CRC32 result: 'ok\\r'"),
-            ('OK', "bad CRC32 result: 'OK'"),
-            ('', "bad CRC32 result: ''"),
+            ('ok\r', "bad CRC32 result: 'ok\\r'" + suffix),
+            ('OK', "bad CRC32 result: 'OK'" + suffix),
+            ('', "bad CRC32 result: ''" + suffix),
         ):
             with t.subTest('raises ValueError on a bad result', result=result):
                 t.crc32_table._lines = [
                     'path\tsize\texpected\tactual\tresult',
+                    'good.mkv\t10\t0000ABCD\t0000ABCD\tok',
                     f'odd.mkv\t10\t0000ABCD\t0000ABCD\t{result}',
                 ]
                 t.crc32_table.__dict__.pop('results', None)

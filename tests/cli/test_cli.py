@@ -1062,12 +1062,17 @@ class PlanCommandTests(TestCase):
     def test_plan_crc32_result(t) -> None:
         crc32 = t.inputs['crc32'].read_text()
         episode = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+        suffix = (
+            f'; path {episode} in {t.inputs["crc32"]}; a result is mismatch '
+            'or ok'
+        )
         for name, crc32_text, expected in (
             ('CR LF line ends',
              f'{crc32}{episode}\t10\t0\t0\tok\n'.replace('\n', '\r\n'),
-             "bad CRC32 result: 'ok\\r'"),
-            ('another word', f'{crc32}{episode}\t10\t0\t0\tOK\n',
-             "bad CRC32 result: 'OK'"),
+             "bad CRC32 result: 'ok\\r'" + suffix),
+            ('another word',
+             f'{crc32}good.mkv\t10\t0\t0\tok\n{episode}\t10\t0\t0\tOK\n',
+             "bad CRC32 result: 'OK'" + suffix),
         ):  # fmt: skip
             with t.subTest('stops at another result', table=name):
                 t.inputs['crc32'].write_bytes(crc32_text.encode())
