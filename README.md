@@ -1532,7 +1532,9 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   an episode stops the same way when two placed videos have its stem, such
   as `a.mkv` and `a.mp4`. A rule with `action` for the file or for one of
   the videos ends the stop.
-- `.nfo file without a video: <old path>`: a Kodi `.nfo` file for which
+- `.nfo file without a video: <old path>; give it a rule with action =
+  'keep' (it stays at its path) or 'remove' (it moves under _removed/)
+  above each rule that fits it`: a Kodi `.nfo` file for which
   `plan` finds no video. A file whose video moves out also stops when the
   film folder of its rule holds no video. A rule for the file that names
   the film of the copy that stays, or a rule with `action = 'remove'` for

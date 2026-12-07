@@ -860,7 +860,11 @@ class Library:
                 f'cannot choose a copy for the .nfo file: {path}; {copies}'
             )
         if not videos:
-            raise ValueError(f'.nfo file without a video: {path}')
+            raise ValueError(
+                f'.nfo file without a video: {path}; give it a rule with '
+                "action = 'keep' (it stays at its path) or 'remove' "
+                '(it moves under _removed/) above each rule that fits it'
+            )
         return videos[0]
 
     @cached_property
