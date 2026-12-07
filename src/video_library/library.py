@@ -1889,7 +1889,11 @@ class Library:
         if found:
             return found
         if path.lower().endswith('.nfo'):
-            raise ValueError(f'.nfo file without a video: {path}')
+            raise ValueError(
+                f'.nfo file without a video: {path}; give it a rule with '
+                "action = 'keep' (it stays at its path) or 'remove' "
+                '(it moves under _removed/) above each rule that fits it'
+            )
         candidates = [] if videos else sorted(self._rule_videos(path, placed))
         suffix = (
             'videos that match it: ' + ', '.join(candidates)

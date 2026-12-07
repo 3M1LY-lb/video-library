@@ -1671,7 +1671,9 @@ pair stops. `plan` also stops when the folder holds no single plain copy,
 such as two labelled copies or two plain copies, and when the label of
 another copy fails the test. The stop names the late file:
 `subtitle without a video: <old path>; videos that match it: <old paths>`,
-`.nfo file without a video: <old path>` or
+`.nfo file without a video: <old path>; give it a rule with action =
+'keep' (it stays at its path) or 'remove' (it moves under _removed/)
+above each rule that fits it` or
 `thumb without a video: <old path>; give it an action rule above each
 rule that fits it`. A Kodi
 `movie.nfo` file follows
