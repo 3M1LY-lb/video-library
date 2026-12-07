@@ -60,7 +60,7 @@ def write_plan(
         Catalog(catalog.read_text(encoding='utf-8')),
         StreamTable(table_lines(streams)),
         DamageRecord(table_lines(damage)),
-        Crc32Table(table_lines(crc32)),
+        Crc32Table(table_lines(crc32), crc32),
         TextCopies(texts).read,
         verified_on,
     )

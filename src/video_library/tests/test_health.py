@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest import TestCase
 
 from video_library.health import Crc32Table, DamageRecord
@@ -38,7 +39,8 @@ class Crc32TableTests(TestCase):
                 'path\tsize\texpected\tactual\tresult',
                 'good.mkv\t10\t0000ABCD\t0000ABCD\tok',
                 'bad.mkv\t10\t0000ABCD\t1111ABCD\tmismatch',
-            ]
+            ],
+            Path('crc32.tsv'),
         )
 
     def test_results(t) -> None:

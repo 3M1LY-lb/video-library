@@ -1,6 +1,7 @@
 """Health records of the files: the damage record and the CRC32 test."""
 
 from functools import cached_property
+from pathlib import Path
 
 DAMAGE_MARKS = (
     ('TRUNCATED', 'truncated'),
@@ -28,8 +29,9 @@ class DamageRecord:
 class Crc32Table:
     """The CRC32 test result of each tested file, from a table."""
 
-    def __init__(self, lines: list[str]) -> None:
+    def __init__(self, lines: list[str], path: Path) -> None:
         self._lines = lines
+        self._path = path
 
     @cached_property
     def results(self) -> dict[str, str]:

@@ -70,7 +70,9 @@ class WritePlanTests(TestCase):
         t.Listing.assert_called_once_with(sentinel.listing_lines)
         t.StreamTable.assert_called_once_with(sentinel.stream_lines)
         t.DamageRecord.assert_called_once_with(sentinel.damage_lines)
-        t.Crc32Table.assert_called_once_with(sentinel.crc32_lines)
+        t.Crc32Table.assert_called_once_with(
+            sentinel.crc32_lines, sentinel.crc32
+        )
         t.TextCopies.assert_called_once_with(sentinel.texts)
         t.PlanFolder.assert_called_once_with(sentinel.out)
         t.PlanFolder.return_value.write.assert_called_once_with(
