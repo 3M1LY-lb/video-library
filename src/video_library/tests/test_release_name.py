@@ -95,6 +95,11 @@ class ReleaseNameTests(TestCase):
             ('X.S01E05-720.mkv', '720'),
             ('X.S01E05-720p.WEB-DL.mkv', ''),
             ('X.S01E09-10bit.mkv', ''),
+            ('X.S01E01.Pilot.NTSC.DVD.x264-GRP.mkv', 'pilot'),
+            ('X.S01E01.Pilot.DVDRip.XviD-GRP.avi', 'pilot'),
+            ('X.S01E01.Pilot.DVD-Rip.x264-GRP.mkv', 'pilot'),
+            ('X.S01E01.Pilot.DVDScr.x264-GRP.mkv', 'pilot'),
+            ('X.S01E01.Pilot.XviD-GRP.avi', 'pilot'),
             ('Film.Title.2001.1080p.BluRay.x264-GRP.mkv', ''),
         ):  # fmt: skip
             with t.subTest(name):
@@ -191,6 +196,7 @@ class ReleaseNameTests(TestCase):
             ('X.S01E01.1080p.WEB.h264-GRP.mkv', 'GRP'),
             ('X.S01E01.1080p.WEB.h264-GRP.ts', 'GRP'),
             ('X.S01E01.1080p.WEB.h264-GRP.smi', 'GRP'),
+            ('X.S01E01.Pilot.DVDRip.XviD-GRP.avi', 'GRP'),
             ('[Lead] X - 01 - T [ABCDEF12].mkv', 'Lead'),
             ('X - 2x01 - T   [Name Here].mkv', 'Name Here'),
             ('X.S01E01.1080p.x265-QXZ[site.re].mp4', 'QXZ'),

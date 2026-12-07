@@ -2517,6 +2517,24 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
+    def test_title_of_an_episode_with_a_release_word(t) -> None:
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^s/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+
+        with t.subTest('a DVD release word ends the title'):
+            moves = {
+                's/X.S01E01.Pilot.NTSC.DVD.x264-G.mkv': 'x.s01e01.pilot.mkv',
+                's/X.S01E02.Pilot.DVDRip.XviD-G.avi': 'x.s01e02.pilot.avi',
+            }
+            t.inputs['listing'].write_text(listing_of(list(moves)))
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            for old, new in moves.items():
+                t.assertIn(f'move\t{old}\tshows/x/{new}\t', rows)
+
     def test_subtitle_name_forms(t) -> None:
         plan = t.out / 'plan.tsv'
 
