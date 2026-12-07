@@ -1026,8 +1026,10 @@ changes no mode and no owner.
   To drop the entry, leave the key out of `kept_entries`. When the owner
   of the key leaves while a file of that name stays, also give that file
   a rule that places it, because `plan` otherwise stops with
-  `kept videos without kept entries: <paths>`.
-- `plan` stops with `kept videos without kept entries: <paths>` when a new
+  `kept videos without kept entries: <paths>;
+  kept_entries leaves out an entry of each`.
+- `plan` stops with `kept videos without kept entries: <paths>;
+  kept_entries leaves out an entry of each` when a new
   `INFO.yaml` replaces the old file of a folder, the old file holds an
   entry of a kept video, and no key in `kept_entries` is an entry of that
   video. A kept episode in a file type that the tool does not list as a
@@ -1054,7 +1056,8 @@ changes no mode and no owner.
   copy to the lines that the tool writes, and run `plan` again. When the
   rule of `shows/x/INFO.yaml` in the second recipe of "Two copies of an
   episode" leaves out `kept_entries`, `plan` stops
-  with `kept videos without kept entries: shows/x/x.s01e02.second.mkv`.
+  with `kept videos without kept entries: shows/x/x.s01e02.second.mkv;
+  kept_entries leaves out an entry of each`.
 - `plan` stops with `files of one name in <INFO.yaml path>: <old paths>`
   when two new videos of one library folder take one file name, such as
   an episode and an extra under `extras/`, because the new `INFO.yaml`

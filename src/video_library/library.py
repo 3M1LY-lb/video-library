@@ -1126,7 +1126,10 @@ class Library:
         )  # fmt: skip
         if dropped:
             names = ', '.join(dropped)
-            raise ValueError(f'kept videos without kept entries: {names}')
+            raise ValueError(
+                f'kept videos without kept entries: {names}; '
+                'kept_entries leaves out an entry of each'
+            )
         return {
             f'{folder}/INFO.yaml': InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
