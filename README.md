@@ -605,7 +605,9 @@ changes no mode and no owner.
 - A collection takes the form of a library name: words of lower-case ASCII
   letters and digits, joined by dots, with a hyphen allowed inside a word.
   It is not `shows` or `movies`. `plan` stops at another text, such as
-  `bad collection in the rule '^staging/one/': 'X'`.
+  `bad collection in the rule '^staging/one/': 'X'; a text of words of a-z
+  and 0-9, with one dot or hyphen between words, other than movies or
+  shows`.
 - The key `movie` takes the form of a library name too, under `movies/`
   and in a collection. The form applies to each rule that holds the key,
   even a rule that sets `action`. `plan` stops at another text, such as with

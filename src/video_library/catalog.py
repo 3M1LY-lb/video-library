@@ -415,9 +415,14 @@ class Catalog:
             value = table[key]
             fits = isinstance(value, str) and FILM_KEYS[key].fullmatch(value)
             if not fits or value in LIBRARY_ROOTS:
-                form = f'; an order is {ORDER_FORM}' if key == 'order' else ''
+                form = (
+                    f'an order is {ORDER_FORM}'
+                    if key == 'order'
+                    else f'{_NAME_FORM}, other than '
+                    + ' or '.join(sorted(LIBRARY_ROOTS))
+                )
                 raise ValueError(
-                    f'bad {key} in the rule {match!r}: {value!r}{form}'
+                    f'bad {key} in the rule {match!r}: {value!r}; {form}'
                 )
         if table.get('collection') == 'extras':
             raise ValueError(
