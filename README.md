@@ -132,7 +132,8 @@ library, because `plan` writes a new entry for that video. It leaves out
 the other `keep` rows, because `plan` does not write an entry for such a
 file. The catalog must be the one that `plan` read. A catalog with a
 fault stops `check` with exit code 1 and a `check stopped:` line, such
-as `check stopped: bad ruling id: 'Bad Id'`, also for a plan without a
+as `check stopped: bad ruling id: 'Bad Id'; a text of a-z, 0-9, dot and
+hyphen, with a-z or 0-9 first`, also for a plan without a
 `keep` row. With another catalog, `check` can refuse a right plan, such
 as when the other catalog places a video that a keep rule kept. It can
 also pass a missing entry,

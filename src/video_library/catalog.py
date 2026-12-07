@@ -55,6 +55,8 @@ LABEL_3D_PART = re.compile(
 # A ruling id ends a row of plan.tsv, so its form keeps out each space and
 # control character.
 RULING_ID = re.compile('[a-z0-9][a-z0-9.-]*')
+# The form that `RULING_ID` matches, in the words of a stop line.
+_RULING_ID_FORM = 'a text of a-z, 0-9, dot and hyphen, with a-z or 0-9 first'
 # A fixed width gives each order tag one spelling, and tags sort as text.
 ORDER = re.compile('[0-9]{3}[.][0-9]')
 # The keys that place a film in a collection, with the form of each value.
@@ -263,7 +265,9 @@ class Catalog:
             )
         for ruling in rulings:
             if not _is_ruling_id(ruling.id):
-                raise ValueError(f'bad ruling id: {ruling.id!r}')
+                raise ValueError(
+                    f'bad ruling id: {ruling.id!r}; {_RULING_ID_FORM}'
+                )
         return {ruling.id: ruling for ruling in rulings}
 
     @cached_property
