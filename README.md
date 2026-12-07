@@ -440,7 +440,8 @@ changes no mode and no owner.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
   A line feed ends each line, and no other character ends a line.
   `plan` stops at a result other than `ok` or `mismatch`, such as
-  `bad CRC32 result: 'ok\r'`.
+  `bad CRC32 result: 'ok\r'; path movies/film.2001/film.2001.mkv in
+  crc32.tsv; a result is mismatch or ok`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film or

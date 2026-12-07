@@ -8,6 +8,8 @@ DAMAGE_MARKS = (
     ('short copy', 'short copy'),
     ('suspect', 'suspect'),
 )
+# The results that a row of the CRC32 table can hold.
+_CRC32_RESULTS = ('ok', 'mismatch')
 
 
 class DamageRecord:
@@ -45,9 +47,13 @@ class Crc32Table:
         _, *lines = self._lines
         rows = (line.split('\t') for line in lines)
         results = {path: result for path, _, _, _, result in rows}
-        for result in results.values():
-            if result not in ('ok', 'mismatch'):
-                raise ValueError(f'bad CRC32 result: {result!r}')
+        for path, result in results.items():
+            if result not in _CRC32_RESULTS:
+                raise ValueError(
+                    f'bad CRC32 result: {result!r}; path {path} in '
+                    f'{self._path}; a result is '
+                    + ' or '.join(sorted(_CRC32_RESULTS))
+                )
         return results
 
 
