@@ -48,10 +48,17 @@ class Listing:
         ValueError
             A line holds a kind other than `f` or `d`, or a path that the
             tool refuses.
+            A line holds fewer than 3 fields.
         """
         rows = []
-        for line in self._lines:
-            kind, size, path = line.split('\t', 2)
+        for number, line in enumerate(self._lines, start=1):
+            fields = line.split('\t', 2)
+            if len(fields) < 3:
+                raise ValueError(
+                    f'bad --listing line {number}: {len(fields)} of 3 '
+                    'fields; kind, size and path, separated by tabs'
+                )
+            kind, size, path = fields
             if kind not in ('f', 'd'):
                 raise ValueError(f'bad listing line: {kind!r}')
             problem = path_problem(path)
