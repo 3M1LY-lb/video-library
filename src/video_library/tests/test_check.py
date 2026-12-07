@@ -426,7 +426,8 @@ class PlanCheckTests(TestCase):
                 {6: Row('move', 'F/Release Notes.nfo',
                         'movies/film.title.2001/film.title.2001.mp4', '')},
                 [('stem film.title.2001 names 2 videos in '
-                  'movies/film.title.2001')],
+                  'movies/film.title.2001: film.title.2001.mkv, '
+                  'film.title.2001.mp4')],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
@@ -1117,14 +1118,22 @@ class PlanCheckTests(TestCase):
         )
 
     @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
-    @patch.object(PlanCheck, '_stem_counts', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
     def test__equal_stem_problems(
-        t, stem_counts: PropertyMock, new_stems: PropertyMock
+        t, video_names: PropertyMock, new_stems: PropertyMock
     ) -> None:
+        # A list in reverse order stands in for the set of names, so that
+        # the order of the names shows the sort.
+        video_names.return_value = {
+            'movies/film.2001': [
+                'film.2001.mp4',
+                'film.2001.mkv',
+                'film.2001.en.mkv',
+            ],
+            'movies/kept.2000': ['kept.2000.mp4', 'kept.2000.mkv'],
+        }
+
         with t.subTest('refuses a stem of two videos where one is new'):
-            stem_counts.return_value = {
-                'movies/film.2001': {'film.2001': 2, 'film.2001.en': 1},
-            }
             new_stems.return_value = {
                 'movies/film.2001': ['film.2001', 'film.2001.en'],
             }
@@ -1132,14 +1141,16 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._equal_stem_problems
 
             t.assertEqual(
-                ret, ['stem film.2001 names 2 videos in movies/film.2001']
+                ret,
+                [
+                    (
+                        'stem film.2001 names 2 videos in movies/film.2001: '
+                        'film.2001.mkv, film.2001.mp4'
+                    )
+                ],
             )
 
         with t.subTest('accepts a stem of two kept videos'):
-            stem_counts.return_value = {
-                'movies/film.2001': {'film.2001': 2, 'film.2001.en': 1},
-                'movies/kept.2000': {'kept.2000': 2},
-            }
             new_stems.return_value = {'movies/film.2001': ['film.2001.en']}
 
             ret = t.plan_check._equal_stem_problems
@@ -2592,7 +2603,14 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._order_problems
 
             t.assertEqual(
-                ret, ['order tag 020.0 names 2 films in movies/saga']
+                ret,
+                [
+                    (
+                        'order tag 020.0 names 2 films in movies/saga: '
+                        'movies/saga/020.0.one.2001, '
+                        'movies/saga/020.0.two.2002'
+                    )
+                ],
             )
 
         with t.subTest('passes films without an order tag'):

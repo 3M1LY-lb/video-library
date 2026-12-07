@@ -3499,7 +3499,13 @@ class WritePlanTests(TestCase):
                 ],
             )
             t.assertEqual(
-                problems, ['stem film.2001 names 2 videos in movies/film.2001']
+                problems,
+                [
+                    (
+                        'stem film.2001 names 2 videos in movies/film.2001: '
+                        'film.2001.mkv, film.2001.mp4'
+                    )
+                ],
             )
 
     def test_two_copies_of_a_movie(t) -> None:
@@ -5802,7 +5808,11 @@ class WritePlanTests(TestCase):
                         'movies/saga/2a.film.2001; give the film an order '
                         'tag of 3 digits, a dot and 1 digit, such as 090.0'
                     ),
-                    'order tag 020.0 names 2 films in movies/saga',
+                    (
+                        'order tag 020.0 names 2 films in movies/saga: '
+                        'movies/saga/020.0.one.2001, '
+                        'movies/saga/020.0.two.2002'
+                    ),
                 ],
             )
 
@@ -5822,7 +5832,14 @@ class WritePlanTests(TestCase):
             problems = check_plan(t.inputs['listing'], plan).problems
 
             t.assertEqual(
-                problems, ['order tag 010.0 names 2 films in movies/x']
+                problems,
+                [
+                    (
+                        'order tag 010.0 names 2 films in movies/x: '
+                        'movies/x/010.0.film.one, '
+                        'movies/x/010.0.film.two.2002'
+                    )
+                ],
             )
 
         for title, kept, expected in (
