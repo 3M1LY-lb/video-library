@@ -240,18 +240,27 @@ class Catalog:
         Raises
         ------
         ValueError
+            The key `ruling` holds another value than an array of tables.
+            A ruling table holds no id.
             A ruling holds an id that `RULING_ID` does not match in full.
         """
-        rulings = [
-            Ruling(
-                id=table['id'],
-                case=table.get('case', ''),
-                options=tuple(table.get('options', ())),
-                recommendation=table.get('recommendation', ''),
-                outcome=table.get('outcome', ''),
+        rulings: list[Ruling] = []
+        for number, table in enumerate(self._array_of_tables('ruling'), 1):
+            try:
+                ruling_id = table['id']
+            except KeyError as error:
+                raise ValueError(
+                    f'ruling table {number} without id'
+                ) from error
+            rulings.append(
+                Ruling(
+                    id=ruling_id,
+                    case=table.get('case', ''),
+                    options=tuple(table.get('options', ())),
+                    recommendation=table.get('recommendation', ''),
+                    outcome=table.get('outcome', ''),
+                )
             )
-            for table in self._tables.get('ruling', [])
-        ]
         for ruling in rulings:
             if not _is_ruling_id(ruling.id):
                 raise ValueError(f'bad ruling id: {ruling.id!r}')

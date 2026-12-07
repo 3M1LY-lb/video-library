@@ -852,6 +852,13 @@ class CatalogTests(TestCase):
                 "bad ruling: {'id': 'first-case'}; use [[ruling]] tables",
             )
 
+        with t.subTest('passes on the error of a ruling that is not a table'):
+            t.catalog._tables = {'ruling': ['first-case']}
+            t.catalog.__dict__.pop('rulings', None)
+
+            with t.assertRaises(TypeError):
+                t.catalog.rulings
+
     def test_collection_tables(t) -> None:
         with t.subTest('holds no table when the catalog holds none'):
             ret = t.catalog.collection_tables
