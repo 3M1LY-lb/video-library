@@ -222,7 +222,13 @@ class PlanCheck:
                 for row in self._rows
                     if row.new.casefold() in self._removed_files
             ),
-            *(f'row for an unlisted file: {path}' for path in unlisted),
+            *(
+                (
+                    f'row for an unlisted file: {path}; not a file in '
+                    '--listing: run plan'
+                )
+                for path in unlisted
+            ),
         ]  # fmt: skip
 
     @cached_property
@@ -946,7 +952,10 @@ class PlanCheck:
                 and counts[folder]
         )  # fmt: skip
         problems.extend(
-            f'rmdir row for an unlisted folder: {folder}'
+            (
+                f'rmdir row for an unlisted folder: {folder}; not a folder '
+                'in --listing: run plan'
+            )
             for folder in sorted(set(counts) - set(self._listing.folders))
         )
         for index, folder in removed:

@@ -54,7 +54,8 @@ empty part, or holds a control character.
 ruling id (see Inputs), such as a field that ends in a carriage return,
 with `row has a bad ruling 'notes-case\r': Film/notes.txt`. It refuses
 an `rmdir` row for a folder that the listing does not hold as a folder,
-with `rmdir row for an unlisted folder: Old Folder`.
+with `rmdir row for an unlisted folder: Old Folder; not a folder in
+--listing: run plan`.
 `check` refuses a subtitle name that is not, in order, the stem of a
 video in its new folder, the subtitle tags (see Inputs), and the
 extension.
