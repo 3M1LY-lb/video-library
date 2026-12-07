@@ -5836,7 +5836,10 @@ class WritePlanTests(TestCase):
                 'stops a plan without a keep row at a bad ruling table',
                 ([NEW], {}, NEW_SHOW_RULE, None),
                 "[[ruling]]\nid = 'Bad Id'\n",
-                "bad ruling id: 'Bad Id'",
+                (
+                    "bad ruling id: 'Bad Id'; a text of a-z, 0-9, dot and "
+                    'hyphen, with a-z or 0-9 first'
+                ),
             ),
         ):
             with t.subTest(label):

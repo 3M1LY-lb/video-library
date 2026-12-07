@@ -911,11 +911,14 @@ class CatalogTests(TestCase):
                 },
             )
 
+        form = '; a text of a-z, 0-9, dot and hyphen, with a-z or 0-9 first'
         for ruling_id, message in (
-            ('\r', "bad ruling id: '\\r'"),
+            ('\r', "bad ruling id: '\\r'" + form),
             ('\nrmdir\tunlisted-empty\t\t',
-             "bad ruling id: '\\nrmdir\\tunlisted-empty\\t\\t'"),
-            (5, 'bad ruling id: 5'),
+             "bad ruling id: '\\nrmdir\\tunlisted-empty\\t\\t'" + form),
+            (5, 'bad ruling id: 5' + form),
+            ('-case', "bad ruling id: '-case'" + form),
+            ('', "bad ruling id: ''" + form),
         ):  # fmt: skip
             with t.subTest(
                 'raises ValueError on an id of another form', id=ruling_id

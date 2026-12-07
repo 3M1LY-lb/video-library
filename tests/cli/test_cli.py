@@ -2037,7 +2037,11 @@ class PlanCommandTests(TestCase):
             ret = run(*t.plan_arguments)
 
             t.assertEqual(ret.returncode, 1, ret.stderr)
-            t.assertEqual(ret.stdout, "plan stopped: bad ruling id: '\\r'\n")
+            t.assertEqual(
+                ret.stdout,
+                "plan stopped: bad ruling id: '\\r'; a text of a-z, 0-9, dot "
+                'and hyphen, with a-z or 0-9 first\n',
+            )
             t.assertFalse(t.out.exists())
 
     def test_plan_table_control_characters(t) -> None:
