@@ -49,6 +49,7 @@ class Listing:
             A line holds a kind other than `f` or `d`, or a path that the
             tool refuses.
             A line holds fewer than 3 fields.
+            A line holds a size that `int` refuses.
         """
         rows = []
         for number, line in enumerate(self._lines, start=1):
@@ -64,7 +65,14 @@ class Listing:
             problem = path_problem(path)
             if problem:
                 raise ValueError(f'listing {problem}')
-            rows.append((kind, int(size), path))
+            try:
+                size_in_bytes = int(size)
+            except ValueError as error:
+                raise ValueError(
+                    f"bad --listing line {number}: size '{escaped(size)}'; "
+                    'a whole number of bytes'
+                ) from error
+            rows.append((kind, size_in_bytes, path))
         return rows
 
 
