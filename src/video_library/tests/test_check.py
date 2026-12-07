@@ -684,7 +684,7 @@ class PlanCheckTests(TestCase):
             Mock(spec=['path'], path=name)
             for name in ('New/a.mkv', '_removed/b.nfo')
         ]
-        t.plan_check._removed_files = frozenset({'_removed/b.nfo'})
+        t.plan_check._removed_files = {'_removed/b.nfo': ['_removed/b.nfo']}
         rows = [Row('move', 'New/a.mkv', 'shows/a.mkv', '')]
 
         with t.subTest('does not need a row for a file under _removed'):
@@ -830,6 +830,24 @@ class PlanCheckTests(TestCase):
                     'and old/notes.yaml'
                 )
             ],
+        )
+
+    def test__new_path_olds(t) -> None:
+        t.plan_check._rows = [
+            Row('create', '', 'new/INFO.yaml', ''),
+            Row('move', 'old/notes.yaml', 'new/INFO.yaml', ''),
+            Row('move', 'old/a.mkv', 'new/a.mkv', ''),
+            Row('rmdir', 'old', '', ''),
+        ]
+
+        ret = t.plan_check._new_path_olds
+
+        t.assertEqual(
+            ret,
+            {
+                'new/INFO.yaml': ['create', 'old/notes.yaml'],
+                'new/a.mkv': ['old/a.mkv'],
+            },
         )
 
     def test__case_problems(t) -> None:

@@ -29,7 +29,6 @@ from video_library.library import (
     emptied_folders,
     in_removed,
     is_3d_label,
-    removed_files,
     resolves_inside,
     stands_beside_plain,
 )
@@ -218,7 +217,10 @@ class PlanCheck:
                     and counts[path]
             ),
             *(
-                f'new path meets a listed file under _removed: {row.new}'
+                (
+                    f'new path meets a listed file under _removed: {row.new}; '
+                    f'{self._listed_spelling(row.new)}'
+                )
                 for row in self._rows
                     if row.new.casefold() in self._removed_files
             ),
@@ -231,21 +233,46 @@ class PlanCheck:
             ),
         ]  # fmt: skip
 
+    def _listed_spelling(self, path: str) -> str:
+        """Return `path` when the listing holds that spelling under
+        `_removed`, or else the first listed spelling of `path` with case
+        ignored."""
+        listed = self._removed_files[path.casefold()]
+        return path if path in listed else listed[0]
+
     @cached_property
-    def _removed_files(self) -> frozenset[str]:
-        """The paths of the listed files under `_removed`, with case
-        folded."""
-        return removed_files(self._listing.files)
+    def _removed_files(self) -> dict[str, list[str]]:
+        """The listed spellings of each listed file under `_removed`, in
+        sorted order, by path with case folded."""
+        spellings: dict[str, list[str]] = {}
+        for path in sorted(listed.path for listed in self._listing.files):
+            if in_removed(path):
+                spellings.setdefault(path.casefold(), []).append(path)
+        return spellings
 
     @property
     def _shared_problems(self) -> list[str]:
-        """New paths that more than one row takes."""
-        counts = Counter(row.new for row in self._rows if row.new)
+        """New paths that more than one row takes, with the old path of
+        each of the rows."""
         return [
-            f'new path used {count} times: {path}'
-            for path, count in counts.items()
-                if count > 1
+            (
+                f'new path used {len(paths)} times: {path}; rows of '
+                f'{" and ".join(sorted(paths))}'
+            )
+            for path, paths in self._new_path_olds.items()
+                if len(paths) > 1
         ]  # fmt: skip
+
+    @property
+    def _new_path_olds(self) -> dict[str, list[str]]:
+        """The old path of each row, by the new path of the row. A row
+        without an old path, such as a `create` row, gives its action in
+        its place."""
+        olds: dict[str, list[str]] = {}
+        for row in self._rows:
+            if row.new:
+                olds.setdefault(row.new, []).append(row.old or row.action)
+        return olds
 
     @property
     def _case_problems(self) -> list[str]:

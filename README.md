@@ -546,7 +546,8 @@ changes no mode and no owner.
   `shows/x/x.s01e01-thumb.jpg`. `plan` stops with
   `thumb without a video: <old path>` when the show keeps no video or two
   videos of that episode. When the kept video already has a thumb at that
-  path, `check` refuses the plan with `new path used 2 times: <new path>`.
+  path, `check` refuses the plan with `new path used 2 times: <new path>;
+  rows of <old path> and <old path>`.
 - Under a rule with `show`, a show image `<word>.<ext>`, such as
   `poster.jpg`, and a season image go to the show folder `shows/<show>/`,
   in the lower-case name that Kodi reads. The word is an artwork word of
@@ -559,7 +560,8 @@ changes no mode and no owner.
   because Kodi reads no artwork from a season folder. `check` stops at
   two images with one new path, such as `poster.jpg` and
   `Season 1/poster.jpg`, and at an image that takes the path of a kept
-  file: `new path used 2 times: <new path>`.
+  file: `new path used 2 times: <new path>; rows of <old path> and
+  <old path>`.
 - Under a rule with `show`, an image in a folder `.actors/` takes the path
   `shows/<show>/.actors/<name>`, with its name unchanged, such as
   `shows/some.show/.actors/Some_Actor.jpg`, also when its folder stands
@@ -817,7 +819,8 @@ changes no mode and no owner.
   removed image stays in `_removed/` until you empty that folder. An
   image of another size has a `move` row, and `check` refuses the
   plan with
-  `new path used 2 times: movies/<movie>/.actors/<Actor_Name>.jpg`. Give
+  `new path used 2 times: movies/<movie>/.actors/<Actor_Name>.jpg; rows of
+  <old path> and <old path>`. Give
   one of the two images a rule with `action = 'remove'`. A show folder
   and the season folders of a show release merge their actor images in
   the same way.
