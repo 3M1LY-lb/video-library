@@ -537,6 +537,30 @@ changes no mode and no owner.
   thumb, such as `a.mkv` and `a.mp4`, and names each video. A rule with
   `action` for the thumb or for one of the two videos ends the stop. The
   thumb then follows the video that the plan places.
+- `plan` stops with `new path used <n> times: <new path>; <source> and
+  <source>` before it writes a file, when 2 or more rows take one new path.
+  Each source names the old path of a row and what gave the row its new
+  path:
+
+  - `<old path> by rule '<match>'`: the rule of the file places it.
+  - `<old path> kept by rule '<match>'`: the rule of the file keeps it in
+    its place.
+  - `<old path> kept`: the file stays without a rule, as the `.nomedia`
+    file of a library folder does.
+  - `<old path> by its video <old path>`: a Kodi `.nfo` file or a thumb
+    takes the new stem of its video.
+  - `<old path>`: the file has no rule, and it is not a Kodi `.nfo` file
+    or a thumb, such as a subtitle without a rule.
+  - `the new file that plan creates`: the plan creates the file, such as
+    an `INFO.yaml`.
+
+  The sources stand in sorted order. 2 or more shared paths stand in the
+  order of their new paths, joined by a semicolon. An example:
+  `plan stopped: new path used 2 times: shows/some.show/poster.jpg;
+  shows/some.show/poster.jpg kept by rule '^shows/' and staging/poster.jpg
+  by rule '^staging/'`. `check` refuses such rows in a plan that a hand
+  edits, with `new path used <n> times: <new path>; rows of <old path>
+  and <old path>`.
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
@@ -564,9 +588,9 @@ changes no mode and no owner.
   `shows/x/x.s01e01-thumb.jpg`. `plan` stops with
   `thumb without a video: <old path>; give it an action rule above each
   rule that fits it` when the show keeps no video or two videos of that
-  episode. When the kept video already has a thumb at that path, `check`
-  refuses the plan with `new path used 2 times: <new path>;
-  rows of <old path> and <old path>`.
+  episode. When the kept video already has a thumb at that path, `plan`
+  stops with `new path used 2 times: <new path>; <old path> by its video
+  <old path> and <old path> kept by rule '<match>'`.
 - Under a rule with `show`, a show image `<word>.<ext>`, such as
   `poster.jpg`, and a season image go to the show folder `shows/<show>/`,
   in the lower-case name that Kodi reads. The word is an artwork word of
@@ -576,11 +600,11 @@ changes no mode and no owner.
   `Season1-Poster.JPG`, `season-all-<word>.<ext>` for all seasons, and
   `season-specials-<word>.<ext>` for the specials and for season 0. An
   image in a season folder of the release also goes to the show folder,
-  because Kodi reads no artwork from a season folder. `check` stops at
+  because Kodi reads no artwork from a season folder. `plan` stops at
   two images with one new path, such as `poster.jpg` and
   `Season 1/poster.jpg`, and at an image that takes the path of a kept
-  file: `new path used 2 times: <new path>; rows of <old path> and
-  <old path>`.
+  file: `new path used 2 times: <new path>; <old path> by rule '<match>'
+  and <old path> kept by rule '<match>'`.
 - Under a rule with `show`, an image in a folder `.actors/` takes the path
   `shows/<show>/.actors/<name>`, with its name unchanged, such as
   `shows/some.show/.actors/Some_Actor.jpg`, also when its folder stands
@@ -746,7 +770,7 @@ changes no mode and no owner.
 - A library folder that gets a new video takes a `remove` rule with
   `kept_entries` (see below) for its `INFO.yaml`, before its keep rule.
   With the keep rule alone, the plan creates a new `INFO.yaml` at the
-  kept path, and `check` refuses the plan with `new path used 2 times`.
+  kept path, and `plan` stops with `new path used 2 times`.
   A second copy of a film in its folder takes a rule with a label in place
   of the keep rule (see "Two copies of a film"). A second copy of an
   episode opens a case (see "Two copies of an episode"). When the catalog
@@ -855,10 +879,9 @@ changes no mode and no owner.
   `action = 'remove'` gives. The equal listed size is the evidence of
   equal content, because the tool reads no content of a file. Each
   removed image stays in `_removed/` until you empty that folder. An
-  image of another size has a `move` row, and `check` refuses the
-  plan with
-  `new path used 2 times: movies/<movie>/.actors/<Actor_Name>.jpg; rows of
-  <old path> and <old path>`. Give
+  image of another size takes the same new path, and `plan` stops with
+  `new path used 2 times: movies/<movie>/.actors/<Actor_Name>.jpg;
+  <old path> by rule '<match>' and <old path> by rule '<match>'`. Give
   one of the two images a rule with `action = 'remove'`. A show folder
   and the season folders of a show release merge their actor images in
   the same way.
@@ -1466,7 +1489,7 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   a season folder: `staging/Season 1/TVShow.NFO` becomes
   `shows/some.show/tvshow.nfo`. Two such files of one show, or one such
   file and a kept `tvshow.nfo` file of the show, give one new path twice,
-  and `check` refuses the plan.
+  and `plan` stops.
 - A rule with `movie` and without `collection` places a Kodi `.nfo` file
   as a collection does, under `movies/`:
   `staging/film/Film.One.2001.1080p.nfo` becomes

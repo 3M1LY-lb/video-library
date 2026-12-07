@@ -214,7 +214,15 @@ class Library:
 
     @cached_property
     def rows(self) -> list[Row]:
-        """The plan rows: files, then new files, then folders."""
+        """The plan rows: files, then new files, then folders.
+
+        Raises
+        ------
+        ValueError
+            More than one row takes one new path.
+        """
+        if self._shared_problems:
+            raise ValueError('; '.join(self._shared_problems))
         return self._rows
 
     @cached_property
@@ -303,18 +311,40 @@ class Library:
         """Each new path that more than one row takes, in new path order,
         with the old path of each of the rows and what gave the row its new
         path."""
-        raise NotImplementedError
+        problems = []
+        for path, rows in sorted(self._new_path_rows.items()):
+            if len(rows) > 1:
+                sources = sorted(map(self._source, rows))
+                problems.append(
+                    f'new path used {len(rows)} times: {path}; '
+                    f'{" and ".join(sources)}'
+                )
+        return problems
 
     @cached_property
     def _new_path_rows(self) -> dict[str, list[Row]]:
         """The rows of each new path."""
-        raise NotImplementedError
+        rows: dict[str, list[Row]] = {}
+        for row in self._rows:
+            if row.new:
+                rows.setdefault(row.new, []).append(row)
+        return rows
 
     def _source(self, row: Row) -> str:
         """Return the old path of a row and what gave the row its new path:
         the video that the file follows, or the rule of the file. A create
         row has no old path."""
-        raise NotImplementedError
+        if not row.old:
+            return 'the new file that plan creates'
+        video = self._nfo_videos.get(row.old) or self._thumb_videos.get(
+            row.old
+        )
+        if video:
+            return f'{row.old} by its video {video}'
+        kept = ' kept' if row.action == 'keep' else ''
+        rule = self._rules[row.old]
+        by = f" by rule '{rule.match.pattern}'" if rule else ''
+        return f'{row.old}{kept}{by}'
 
     @cached_property
     def _rows(self) -> list[Row]:

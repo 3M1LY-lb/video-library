@@ -1425,20 +1425,33 @@ class PlanCommandTests(TestCase):
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertIn('actor namesakes: 1\n', planned.stdout)
 
-        with t.subTest('two sizes'):
-            out = t.root / 'two-sizes'
-            t.inputs['listing'].write_text(_actor_listing(sizes | {second: 9}))
-
-            ret = run(*t.plan_arguments[:-1], str(out))
-
-            t.assertEqual(ret.returncode, 1, ret.stdout)
-            t.assertEqual(
-                ret.stdout,
-                f'plan stopped: new path used 2 times: {new}; '
-                f"{first} by rule '^staging/one/' and "
-                f"{second} by rule '^staging/two/'\n",
+    def test_plan_actor_images_of_two_sizes(t) -> None:
+        first = 'staging/one/.actors/Some_Actor.jpg'
+        second = 'staging/two/.actors/Some_Actor.jpg'
+        new = 'movies/film.one.2001/.actors/Some_Actor.jpg'
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(_COPIES_CATALOG)
+        t.inputs['listing'].write_text(
+            _actor_listing(
+                {
+                    'staging/one/Film.One.mkv': 10,
+                    first: 5,
+                    'staging/two/Film.Two.mkv': 10,
+                    second: 9,
+                }
             )
-            t.assertFalse(out.exists())
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            f'plan stopped: new path used 2 times: {new}; '
+            f"{first} by rule '^staging/one/' and "
+            f"{second} by rule '^staging/two/'\n",
+        )
+        t.assertFalse(t.out.exists())
 
     def test_plan_retired_series_key(t) -> None:
         t.inputs['damage'].write_text('')
@@ -2150,6 +2163,30 @@ class PlanCommandTests(TestCase):
                 'folder Empty Folder is removed before a row inside it\n'
                 'check failed: 4 problems\n',
             )
+
+    def test_check_shared_new_path(t) -> None:
+        plan = t.root / 'hand' / 'plan.tsv'
+        plan.parent.mkdir()
+        t.inputs['listing'].write_text(
+            'f\t10\ta/poster.jpg\nf\t10\tb/poster.jpg\n'
+        )
+        plan.write_text(
+            'move\ta/poster.jpg\tshows/x/poster.jpg\t\n'
+            'move\tb/poster.jpg\tshows/x/poster.jpg\t\n'
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(plan),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(
+            'new path used 2 times: shows/x/poster.jpg; '
+            'rows of a/poster.jpg and b/poster.jpg\n',
+            ret.stdout,
+        )
 
     def test_check_stops(t) -> None:
         run(*t.plan_arguments)

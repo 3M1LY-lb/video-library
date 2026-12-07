@@ -7720,6 +7720,24 @@ class CheckPlanTests(TestCase):
         t.listing = Path(folder.name) / 'listing.tsv'
         t.plan = Path(folder.name) / 'plan.tsv'
 
+    def test_shared_new_path(t) -> None:
+        t.listing.write_text(
+            listing_of(['a/poster.jpg', 'b/poster.jpg', 'shows/x/poster.jpg'])
+        )
+        t.plan.write_text(
+            'move\ta/poster.jpg\tshows/x/poster.jpg\t\n'
+            'move\tb/poster.jpg\tshows/x/poster.jpg\t\n'
+            'keep\tshows/x/poster.jpg\tshows/x/poster.jpg\t\n'
+        )
+
+        ret = check_plan(t.listing, t.plan).problems
+
+        t.assertIn(
+            'new path used 3 times: shows/x/poster.jpg; rows of a/poster.jpg '
+            'and b/poster.jpg and shows/x/poster.jpg',
+            ret,
+        )
+
     def test_labelled_copy_beside_a_plain_episode(t) -> None:
         pilot = 'shows/x/x.s01e01.pilot'
         for name, kept, new, expected in (
