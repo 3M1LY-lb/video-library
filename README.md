@@ -1521,7 +1521,9 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   above each rule that fits it`: the text copy holds a DOCTYPE.
   The read refuses it, so that no entity expands and no external file
   loads.
-- `text copy over 1048576 bytes: <old path>`: the text copy holds more
+- `text copy over 1048576 bytes: <old path>; give it a rule with
+  action = 'keep' (it stays at its path) or 'remove' (it moves under
+  _removed/) above each rule that fits it`: the text copy holds more
   than 1 MiB.
 - `cannot choose a copy for the .nfo file: <old path>; <old path>,
   <old path>`: a `movie.nfo` file, or a Kodi `.nfo` file whose video
