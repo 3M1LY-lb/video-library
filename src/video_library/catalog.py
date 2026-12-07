@@ -87,6 +87,8 @@ VALUE_TYPES = {
     'episode_offset': int,
     'pad': int,
 }
+# The words of each type of `VALUE_TYPES` in a stop line.
+_TYPE_FORMS = {str: 'a text', int: 'an integer'}
 
 
 class Rule(NamedTuple):
@@ -181,8 +183,8 @@ class Catalog:
             A rule holds an episode_digits that is not a whole number from
             2 to 4, or an episode_digits without a show.
             A rule holds a key of `VALUE_TYPES` with a value of another
-            type, also a false value, or a boolean in place of a whole
-            number.
+            type, also a false value, or a boolean in place of an
+            integer.
             A collection table holds a name that no rule holds as its
             collection, or a fault that `collection_tables` names.
             A collection table holds a sort_prefix, and a rule of its
@@ -470,7 +472,10 @@ class Catalog:
         for key, kind in VALUE_TYPES.items():
             value = table.get(key)
             if key in table and type(value) is not kind:
-                raise ValueError(f'bad {key} in the rule {match!r}: {value!r}')
+                raise ValueError(
+                    f'bad {key} in the rule {match!r}: {value!r}; '
+                    f'{_TYPE_FORMS[kind]}'
+                )
         return Rule(**(table | compiled))
 
 

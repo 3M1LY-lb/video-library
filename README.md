@@ -478,11 +478,11 @@ changes no mode and no owner.
   `bad label: 5; rule '^New/'; a text of words of a-z and 0-9, with one dot
   between words`. A value other
   than a text in `show`, `other`, `title`, `name` or `language`, or other
-  than a whole number in `regular_seasons`, `season`, `episode`,
+  than an integer in `regular_seasons`, `season`, `episode`,
   `episode_count`, `episode_offset` or `pad`, stops it, such as
-  `show = 5` with `bad show in the rule '^New/': 5`. A false value of
-  another type, such as `title = 0`, and a boolean in place of a whole
-  number, such as `season = true`, stop it too.
+  `show = 5` with `bad show in the rule '^New/': 5; a text`. A false value of
+  another type, such as `title = 0`, and a boolean in place of an
+  integer, such as `season = true`, stop it too.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
