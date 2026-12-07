@@ -762,7 +762,8 @@ changes no mode and no owner.
   staging/one/Some.Show.S00E100.mkv`. Set `episode_digits` to the digit
   count of the highest episode number of the show. `plan` also stops when
   the rules of one show do not agree on the key, such as with
-  `show rules with different episode_digits: some.show`. Give each rule
+  `show rules with different episode_digits: some.show; rules
+  '^staging/one/' and '^staging/two/'`. Give each rule
   of the show, extras included, the same `episode_digits`, or leave the
   key out of each rule.
 - A file name states two episodes when its second episode number is one

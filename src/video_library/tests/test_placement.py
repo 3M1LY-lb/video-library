@@ -593,6 +593,17 @@ class PlacementTests(TestCase):
             ret = t.placement.episode_digits
             t.assertIsNone(ret)
 
+    def test_rule_match(t) -> None:
+        with t.subTest('returns the text of the match of the rule'):
+            t.placement._rule = rule(match=re.compile('^rule/'))
+            ret = t.placement.rule_match
+            t.assertEqual(ret, '^rule/')
+
+        with t.subTest('returns an empty text without a rule'):
+            t.placement._rule = None
+            ret = t.placement.rule_match
+            t.assertEqual(ret, '')
+
     def test__stem(t) -> None:
         with t.subTest('returns the name without its extension'):
             t.placement._path = 'Show/Clip.One.mkv'
@@ -805,6 +816,23 @@ class ShowTests(TestCase):
                 'show rules with different regular_seasons: show.one; '
                 "rules '^a/' and '^b/'",
             )
+
+    def test__match_list(t) -> None:
+        t.show._rule_matches = ['^a/', '^b/', '^c\\.d/']
+
+        ret = t.show._match_list
+
+        t.assertEqual(ret, "'^a/' and '^b/' and '^c\\.d/'")
+
+    def test__rule_matches(t) -> None:
+        t.show._placements = [
+            Mock(spec=['rule_match'], rule_match=pattern)
+            for pattern in ('^c/', '^a/', '^b/', '^a/')
+        ]
+
+        ret = t.show._rule_matches
+
+        t.assertEqual(ret, ['^a/', '^b/', '^c/'])
 
     def test__width(t) -> None:
         for episodes, expected in (([1, 99], 2), ([5, 120], 3), ([], 2)):

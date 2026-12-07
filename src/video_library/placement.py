@@ -329,6 +329,11 @@ class Placement:
         return self._rule.episode_digits if self._rule else None
 
     @property
+    def rule_match(self) -> str:
+        """The text of the `match` of the rule, or an empty text."""
+        return self._rule.match.pattern if self._rule else ''
+
+    @property
     def show_artwork_path(self) -> str:
         """The path of a show image or a season image in the show folder,
         in the lower-case name that Kodi reads, such as
@@ -587,6 +592,7 @@ class ShowFile(Protocol):
     extension: str
     regular_seasons: int | None
     episode_digits: int | None
+    rule_match: str
 
 
 class Show:
@@ -607,7 +613,8 @@ class Show:
         """
         if len(self._season_counts) > 1:
             raise ValueError(
-                f'show rules with different regular_seasons: {self._folder}'
+                f'show rules with different regular_seasons: {self._folder}; '
+                f'rules {self._match_list}'
             )
         return next(iter(self._season_counts))
 
@@ -615,6 +622,17 @@ class Show:
     def _season_counts(self) -> set[int | None]:
         """The regular season numbers that the rules of the show give."""
         return {placement.regular_seasons for placement in self._placements}
+
+    @property
+    def _match_list(self) -> str:
+        """The `match` of each rule of the show, between single quotes and
+        joined by `and`."""
+        return ' and '.join(f"'{text}'" for text in self._rule_matches)
+
+    @cached_property
+    def _rule_matches(self) -> list[str]:
+        """The `match` of each rule of the show, in sorted order."""
+        return sorted({placement.rule_match for placement in self._placements})
 
     @property
     def _width(self) -> int:
@@ -634,7 +652,8 @@ class Show:
         """
         if len(self._digit_counts) > 1:
             raise ValueError(
-                f'show rules with different episode_digits: {self._folder}'
+                f'show rules with different episode_digits: {self._folder}; '
+                f'rules {self._match_list}'
             )
         return next(iter(self._digit_counts), None)
 
