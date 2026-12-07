@@ -401,7 +401,8 @@ class PlanCheckTests(TestCase):
                 {14: Row('keep', '', '', '')},
                 ['bad row: keep',
                  'file appears 0 times: movies/kept.2000/INFO.yaml',
-                 'row for an unlisted file: '],
+                 ('row for an unlisted file: ; not a file in --listing: '
+                  'run plan')],
             ),
             (
                 {6: Row('move', 'F/Release Notes.nfo',
@@ -744,7 +745,30 @@ class PlanCheckTests(TestCase):
         with t.subTest('refuses a keep row for an unlisted file'):
             t.plan_check._rows = [*rows, Row('keep', 'c.mkv', 'c.mkv', '')]
             ret = t.plan_check._file_problems
-            t.assertEqual(ret, ['row for an unlisted file: c.mkv'])
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'row for an unlisted file: c.mkv; not a file in '
+                        '--listing: run plan'
+                    )
+                ],
+            )
+
+        with t.subTest('refuses a keep row for a listed folder'):
+            t.plan_check._rows = [*rows, Row('keep', 'movies', 'movies', '')]
+
+            ret = t.plan_check._file_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'row for an unlisted file: movies; not a file in '
+                        '--listing: run plan'
+                    )
+                ],
+            )
 
     def test__case_problems(t) -> None:
         with t.subTest('accepts kept paths that differ only in case'):
@@ -869,8 +893,29 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'rmdir row for an unlisted folder: aa',
-                    'rmdir row for an unlisted folder: zz',
+                    (
+                        'rmdir row for an unlisted folder: aa; not a folder '
+                        'in --listing: run plan'
+                    ),
+                    (
+                        'rmdir row for an unlisted folder: zz; not a folder '
+                        'in --listing: run plan'
+                    ),
+                ],
+            )
+
+        with t.subTest('refuses an rmdir row of a listed file'):
+            t.plan_check._rows = [*rows, Row('rmdir', 'D/bad.mkv', '', '')]
+
+            ret = t.plan_check._folder_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'rmdir row for an unlisted folder: D/bad.mkv; not a '
+                        'folder in --listing: run plan'
+                    )
                 ],
             )
 

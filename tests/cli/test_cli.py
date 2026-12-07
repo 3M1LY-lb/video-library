@@ -2029,7 +2029,8 @@ class PlanCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout,
                 'note: no planned INFO.yaml: shows/x\n'
-                'row for an unlisted file: Empty Folder/x.mkv\n'
+                'row for an unlisted file: Empty Folder/x.mkv; '
+                'not a file in --listing: run plan\n'
                 'name breaks the rules: shows/x/X.mkv\n'
                 'not an episode name: shows/x/X.mkv\n'
                 'folder Empty Folder is removed before a row inside it\n'
@@ -2079,7 +2080,8 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1)
         t.assertIn(
             'row for an unlisted file: '
-            'Empty Folder/a\\x1b[2J\\x9b\\u202e.mkv\n',
+            'Empty Folder/a\\x1b[2J\\x9b\\u202e.mkv; '
+            'not a file in --listing: run plan\n',
             ret.stdout,
         )
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
@@ -2160,7 +2162,8 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stderr)
         t.assertEqual(
             ret.stdout,
-            'rmdir row for an unlisted folder: unlisted-empty\n'
+            'rmdir row for an unlisted folder: unlisted-empty; not a folder '
+            'in --listing: run plan\n'
             'check failed: 1 problem\n',
         )
 
