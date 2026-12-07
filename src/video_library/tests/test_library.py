@@ -5683,6 +5683,10 @@ class Is3dLabelTests(TestCase):
             'x.hsbs.3d',
             '.3d.en',
             '.ja.3d.en',
+            '.3d',
+            '.en.3d',
+            '.ja.3d',
+            '.extended.3d',
         ):
             with t.subTest(repr(label)):
                 ret = is_3d_label(label)

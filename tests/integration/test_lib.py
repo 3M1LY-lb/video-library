@@ -7467,6 +7467,23 @@ class CheckPlanTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_labelled_copy_beside_a_plain_film(t) -> None:
+        film = 'movies/film.2001/film.2001'
+        for name, kept, new, expected in (
+            ('refuses a language word before 3d',
+             [f'{film}.mkv'], [f'{film}.en.3d.mkv'],
+             [('stem film.2001 is a prefix of film.2001.en.3d in '
+               'movies/film.2001')]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                listing, plan = copies_plan(kept, new)
+                t.listing.write_text(listing)
+                t.plan.write_text(plan)
+
+                ret = check_plan(t.listing, t.plan).problems
+
+                t.assertEqual(ret, expected)
+
     def test_repeated_info_key(t) -> None:
         catalog = t.plan.with_name('catalog.toml')
         catalog.write_text(
