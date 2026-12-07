@@ -1139,6 +1139,7 @@ class Library:
                 kept_crc32=self._kept_crc32.get(folder, {}),
                 kept_verified_on=self._kept_dates.get(folder, ''),
                 kept_files=self._kept_files.get(folder, []),
+                library_folder=folder,
                 collection=collections.get(folder, ''),
                 order=orders.get(folder, ''),
                 episode_digits=digits.get(folder),
@@ -1333,6 +1334,7 @@ class Library:
             folder: dict(kept) for folder, kept in self._kept_entries.items()
         }
         covered = []
+        keys: dict[str, set[str]] = {}
         for path, target in self._carried.items():
             old, key = self._library_folder(path), path.rpartition('/')[2]
             new = self._library_folder(target)
@@ -1342,12 +1344,12 @@ class Library:
                 entries[old][key] = rekeyed(entries[old][key], name)
             elif name in taken:
                 covered.append(name)
+                keys.setdefault(new, set()).add(name)
             else:
                 entry = rekeyed(entries[old].pop(key), name)
                 entries.setdefault(new, {})[name] = entry
         if covered:
-            names = ', '.join(covered)
-            raise ValueError(f'kept entries cover new files: {names}')
+            raise _covered_error(covered, keys, 'key')
         return entries
 
     @cached_property
@@ -1363,13 +1365,15 @@ class Library:
             or moved video.
         """
         covered = []
+        keys: dict[str, set[str]] = {}
         for target in self._renamed.values():
             name = target.rpartition('/')[2]
-            if name in self._old_crc32.get(self._library_folder(target), {}):
+            folder = self._library_folder(target)
+            if name in self._old_crc32.get(folder, {}):
                 covered.append(name)
+                keys.setdefault(folder, set()).add(name)
         if covered:
-            names = ', '.join(covered)
-            raise ValueError(f'kept entries cover new files: {names}')
+            raise _covered_error(covered, keys, 'crc32')
         kept = dict(self._old_crc32)
         for folder, values in self._moved_crc32.items():
             moved = {name: value for name, (value, _) in values.items()}
@@ -2021,7 +2025,12 @@ def _covered_error(
 ) -> ValueError:
     """Return the stop for new files that kept keys cover: the names, then
     the keys of each library folder after the word of their section."""
-    raise NotImplementedError
+    listed = ', '.join(names)
+    parts = '; '.join(
+        f'folder {folder}: {word} {", ".join(sorted(keys[folder]))}'
+        for folder in sorted(keys)
+    )
+    return ValueError(f'kept entries cover new files: {listed}; {parts}')
 
 
 def _deepest_first(folder: str) -> tuple[int, str]:

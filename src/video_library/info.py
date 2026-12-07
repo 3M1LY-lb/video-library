@@ -86,6 +86,7 @@ class InfoFile:
         kept_crc32: Mapping[str, str],
         kept_verified_on: str,
         kept_files: Sequence[InfoItem],
+        library_folder: str,
         collection: str = '',
         order: str = '',
         episode_digits: int | None = None,
@@ -99,6 +100,7 @@ class InfoFile:
         self._kept_crc32 = kept_crc32
         self._kept_verified_on = kept_verified_on
         self._kept_files = kept_files
+        self._library_folder = library_folder
         self._episode_digits = episode_digits
 
     @property
@@ -135,7 +137,11 @@ class InfoFile:
         """
         if self._covered:
             names = ', '.join(self._covered)
-            raise ValueError(f'kept entries cover new files: {names}')
+            keys = ', '.join(self._cover_keys)
+            raise ValueError(
+                f'kept entries cover new files: {names}; '
+                f'folder {self._library_folder}: key {keys}'
+            )
         entries: list[tuple[str, dict[str, str]]] = []
         run: list[InfoItem] = []
         folders: set[str] = set()
@@ -187,20 +193,17 @@ class InfoFile:
     def _kept_spans(self) -> list[tuple[Code, Code]]:
         """The episode codes that each kept key of an episode file covers:
         from the first code up to the second, without it."""
-        spans = []
-        for key in self._kept_entries:
-            episode = EPISODE_NAME.search(key)
-            if episode:
-                season = int(episode.group(1))
-                numbers = NUMBER.findall(episode.group(2))
-                first, last = int(numbers[0]), int(numbers[-1])
-                spans.append(((season, first), (season, last + 1)))
-        return spans
+        return _episode_spans(self._kept_entries)
 
     @cached_property
     def _cover_keys(self) -> list[str]:
         """The kept keys that cover the new files, in sorted order."""
-        raise NotImplementedError
+        return sorted({
+            key
+            for item in self._items
+            for key in self._kept_entries
+                if _key_covers(key, item)
+        })  # fmt: skip
 
     @property
     def _keyed(self) -> list[InfoItem]:
@@ -400,7 +403,15 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
 def _episode_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     """Return the episode codes that each key of an episode file of `keys`
     covers: from the first code up to the second, without it."""
-    raise NotImplementedError
+    spans = []
+    for key in keys:
+        episode = EPISODE_NAME.search(key)
+        if episode:
+            season = int(episode.group(1))
+            numbers = NUMBER.findall(episode.group(2))
+            first, last = int(numbers[0]), int(numbers[-1])
+            spans.append(((season, first), (season, last + 1)))
+    return spans
 
 
 def _key_covers(key: str, item: InfoItem) -> bool:
@@ -408,7 +419,16 @@ def _key_covers(key: str, item: InfoItem) -> bool:
     a key of an episode file of one of its episodes, or a range key of one
     of its episodes when the plan moves the video in its folder. A copy of
     an episode takes only the key of its name."""
-    raise NotImplementedError
+    if key == item.name:
+        return True
+    if not item.code or item.copy:
+        return False
+    spans = _episode_spans([key])
+    if item.moved:
+        spans += _range_spans([key])
+    season, episode = item.last_code
+    high = (season, episode + 1)
+    return any(max(item.code, start) < min(high, end) for start, end in spans)
 
 
 def _range_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:

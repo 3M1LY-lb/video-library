@@ -1007,7 +1007,8 @@ changes no mode and no owner.
   library copy that the plan renames, with no key in the old file, stays
   under the range key. A library video that is not a copy and that the
   plan moves to another path in its folder under a kept range key stops
-  the plan with `kept entries cover new files: <name>`. To move such a
+  the plan with `kept entries cover new files: <name>;
+  folder <folder>: key <key>`. To move such a
   video, leave the range key out of `kept_entries`. When the range key also
   covers a kept video, give that video a rule that places it too. `plan`
   then writes new entries for these videos and drops the lines of the old
@@ -1040,7 +1041,8 @@ changes no mode and no owner.
   covers the video. The old key of the file name of a kept video is the
   entry of that video, also when another file of the folder has that name.
   When the plan also places a file of that name in the folder, that key in
-  `kept_entries` stops the plan with `kept entries cover new files: <name>`.
+  `kept_entries` stops the plan with `kept entries cover new files: <name>;
+  folder <folder>: key <name>`.
   To pass both stops for a kept episode outside `extras`, give it a rule
   that places it under another name, such as with `label`, and leave the
   key out of `kept_entries`. `plan` then writes a new entry for that video
@@ -1071,7 +1073,8 @@ changes no mode and no owner.
   video, and the stop for an entry that covers a placed file does not
   apply to it. The move has two limits. A new file that takes the old name
   still stops the plan, such as with
-  `kept entries cover new files: film.2001.mp4`. A kept key names one
+  `kept entries cover new files: film.2001.mp4;
+  folder movies/film.2001: key film.2001.mp4`. A kept key names one
   file, its owner: the listed file at `<folder>/<key>`, or else the one
   listed file of that name below the folder. Only the owner takes the
   entry and the CRC32 value. A video that does not own the key of its old
@@ -1096,11 +1099,14 @@ changes no mode and no owner.
   `kept entries without a new file: <path>;
   no new INFO.yaml there` when the old folder gets no
   new `INFO.yaml`. Otherwise the entry stays in the old folder. `plan`
-  stops with `kept entries cover new files: <name>` when the new folder
+  stops with `kept entries cover new files: <name>;
+  folder <folder>: key <name>` when the new folder
   keeps an entry or a CRC32 value under that new name, or when two
   carried entries take one new name in one new folder. The stop on a
   CRC32 value also holds for a rename inside one folder, when the old
-  file holds a value under the new name. The entries of several old
+  file holds a value under the new name. The line names each folder
+  once, in sorted order, with each key that covers a new file there, and
+  it names `crc32 <name>` for a CRC32 value. The entries of several old
   folders that move into one folder, such as two copies of one film, land
   in one `INFO.yaml`, after its new entries and in the order of the old
   paths. A new `INFO.yaml` holds no `crc32_verified` when its kept values
@@ -1934,7 +1940,8 @@ When the show folder holds only `x.s01e01.pilot.mkv` under the range key
 `s01e01-s01e02`, a staged second episode that becomes `x.s01e02.second.mkv`
 gets its own entry, and the range entry stays (see Inputs). A kept key that
 is the file name of a new file still stops the plan, such as with
-`kept entries cover new files: x.s01e02.second.mkv`.
+`kept entries cover new files: x.s01e02.second.mkv;
+folder shows/x: key x.s01e02.second.mkv`.
 
 The copies have these limits:
 

@@ -98,6 +98,7 @@ class InfoFileTests(TestCase):
             kept_crc32={},
             kept_verified_on='',
             kept_files=[],
+            library_folder='',
             # Default: collection='',
             # Default: order='',
             # Default: episode_digits=None,
