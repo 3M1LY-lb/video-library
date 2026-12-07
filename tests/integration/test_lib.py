@@ -6777,7 +6777,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries without a new file: '
-                'movies/film.one.2001/INFO.yaml',
+                'movies/film.one.2001/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
         with t.subTest('stops at a carried name that the new folder keeps'):
@@ -6821,7 +6822,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries without a new file: '
-                'movies/film.one.2001/INFO.yaml',
+                'movies/film.one.2001/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
         with t.subTest('stops at an episode code key of a renamed show'):
@@ -6837,7 +6839,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries without a new file: shows/y.old/INFO.yaml',
+                'kept entries without a new file: shows/y.old/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
         with t.subTest('stops at an old INFO.yaml without its own rule'):
@@ -6967,7 +6970,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries without a new file: shows/x/INFO.yaml',
+                'kept entries without a new file: shows/x/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
     def test_kept_entries_of_a_staged_tree(t) -> None:
@@ -6999,7 +7003,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries without a new file: '
-                'staging/shows/a.show/INFO.yaml',
+                'staging/shows/a.show/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
     def test_info_lines_of_the_flat_form(t) -> None:

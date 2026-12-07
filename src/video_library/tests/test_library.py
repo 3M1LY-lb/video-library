@@ -3070,7 +3070,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries without a new file: shows/y/INFO.yaml',
+                'kept entries without a new file: shows/y/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
         with t.subTest('writes no file for kept entries that all leave'):
@@ -3091,7 +3092,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries without a new file: shows/y/INFO.yaml',
+                'kept entries without a new file: shows/y/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
         with t.subTest('writes a file for a kept video whose entries leave'):
@@ -3168,7 +3170,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries without a new file: shows/y/INFO.yaml',
+                'kept entries without a new file: shows/y/INFO.yaml'
+                '; no new INFO.yaml there',
             )
 
         with t.subTest('leaves out a video outside the Kodi libraries'):
