@@ -537,7 +537,11 @@ class LibraryTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 t.library._placements
 
-            t.assertEqual(str(caught.exception), 'unplanned files: b')
+            t.assertEqual(
+                str(caught.exception),
+                'unplanned files: b; give each an action rule above each rule '
+                'that fits it',
+            )
             t.assertEqual(
                 placement_class.mock_calls,
                 [

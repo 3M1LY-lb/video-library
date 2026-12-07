@@ -2423,6 +2423,10 @@ class WritePlanTests(TestCase):
         for name, fields in (
             ('stops at an episode', ''),
             ('stops at a film extra', "movie = 'x'\nextra = true\n"),
+            (
+                'stops with an action rule after the rule that fits it',
+                "\n[[rule]]\nmatch = '^New/'\naction = 'delete'\n",
+            ),
         ):
             with t.subTest(name):
                 t.inputs['catalog'].write_text(
@@ -2433,7 +2437,9 @@ class WritePlanTests(TestCase):
                     write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
                 t.assertEqual(
-                    str(caught.exception), f'unplanned files: {path}'
+                    str(caught.exception),
+                    f'unplanned files: {path}; give each an action rule '
+                    'above each rule that fits it',
                 )
 
     def test_episode_files_of_two_videos_of_one_stem(t) -> None:
@@ -6840,7 +6846,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'unplanned files: movies/film.one.2001/INFO.yaml',
+                'unplanned files: movies/film.one.2001/INFO.yaml; '
+                'give each an action rule above each rule that fits it',
             )
 
         for name, staying, mover in (
