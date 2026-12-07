@@ -1167,6 +1167,26 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_episode_without_a_number(t) -> None:
+        video = 'staging/Show.X.Pilot.mkv'
+        t.inputs['listing'].write_text(f'f\t10\t{video}\n')
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'show.x'\n"
+            'regular_seasons = 1\n'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            f'plan stopped: episode without a number: {video}; '
+            "rule '^staging/'; give it a copy of that rule that matches it "
+            'alone and sets season and episode, or a rule with action = '
+            "'keep' or 'remove', above each rule that fits it\n",
+        )
+
     def test_plan_episode_nfo_without_a_video(t) -> None:
         nfo = 'staging/Some.Show.S01E03.Three.720p.WEB-DL-GRP.nfo'
         t.inputs['listing'].write_text(
