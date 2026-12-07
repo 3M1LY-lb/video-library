@@ -56,6 +56,11 @@ KIND = re.compile(
     re.IGNORECASE,
 )
 KIND_NAMES = {'WEBDL': 'WEB-DL'}
+# A lone DVD is also a title word, so it gives the source only after the
+# first tag word or alone in brackets. A DVD after `HD-` or `HD.` is part
+# of the medium HD DVD.
+DVD = re.compile(rf'{EDGE}(?<!hd[.-])dvd(?![a-z0-9])', re.IGNORECASE)
+LONE_DVD = re.compile(r'\[dvd\]|\(dvd\)', re.IGNORECASE)
 EDITION = re.compile(
     rf'{EDGE}(imax|remastered|extended|unrated|uncut|theatrical|criterion)'
     r'(?![a-z])',
@@ -214,12 +219,7 @@ class ReleaseName:
     @property
     def source(self) -> str:
         """The streaming service and the source kind, such as `NF WEB-DL`."""
-        kind = KIND.search(self._tag_text)
-        parts = (
-            self._service,
-            KIND_NAMES.get(kind.lastgroup, kind.lastgroup) if kind else '',
-        )
-        return ' '.join(filter(None, parts))
+        return ' '.join(filter(None, (self._service, self._kind)))
 
     @property
     def edition(self) -> str:
@@ -303,6 +303,38 @@ class ReleaseName:
         return SERVICE_NAMES.get(tag.lower(), tag.upper())
 
     @property
+    def _kind(self) -> str:
+        """The source kind, such as `WEB-DL`, or an empty text."""
+        if self._kind_match:
+            return KIND_NAMES.get(
+                self._kind_match.lastgroup, self._kind_match.lastgroup
+            )
+        return 'DVD' if self._lone_dvd else ''
+
+    @property
+    def _kind_match(self) -> re.Match[str] | None:
+        """The first source kind word of the tag text."""
+        return KIND.search(self._tag_text)
+
+    @property
+    def _lone_dvd(self) -> bool:
+        """Whether the name gives DVD as its kind: alone in brackets, or
+        after the first tag word."""
+        return bool(LONE_DVD.search(self._tag_text)) or self._dvd_after_tag
+
+    @property
+    def _dvd_after_tag(self) -> bool:
+        """Whether a lone DVD follows the first tag word."""
+        if not self._first_tag:
+            return False
+        return DVD.search(self._tag_text, self._first_tag.end()) is not None
+
+    @property
+    def _first_tag(self) -> re.Match[str] | None:
+        """The first tag word of the tag text."""
+        return TAG.search(self._tag_text)
+
+    @property
     def _tag_text(self) -> str:
         """The stem without its site prefix and its episode title."""
         if not self._title_text:
@@ -341,6 +373,7 @@ def _group_like(text: str) -> bool:
     return bool(LETTER.search(text)) and not (
         SITES.search(text)
         or CRC32.fullmatch(f'[{text}]')
+        or DVD.fullmatch(text)
         or TITLE_END.search(text)
     )
 
