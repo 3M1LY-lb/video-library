@@ -506,11 +506,13 @@ changes no mode and no owner.
   `_removed/`: an image whose name fits no video, such as
   `rekako-poster.jpg`, an image in `.actors/`, and an image in another
   folder than its video.
-- `plan` stops with one error, `unplanned files: <old paths>`, that
+- `plan` stops with one error, `unplanned files: <old paths>;
+  give each an action rule above each rule that fits it`, that
   names each listed file outside `_removed/` that the plan cannot place,
   such as a video without a rule, or `cover.jpg` under a rule with
   `movie`, because its name does not end in `-poster` or another artwork
-  word. A rule with `action = 'remove'` for the file ends the stop.
+  word. A rule with `action = 'remove'` for the file ends the stop when it
+  stands above each rule that fits the file.
   `plan` also cannot place a video whose rule names no `show`, `movie`, or
   `other`, or a video under a rule with `extra` and without `show`.
 - `plan` stops with `thumb without a video: <old path>; give it an action
@@ -1107,7 +1109,8 @@ changes no mode and no owner.
   with the entries that stay. When each video leaves the old folder, the
   `remove` rule of the old `INFO.yaml` moves it to `_removed/`, and the
   plan empties the folder. Without that rule, `plan` stops with
-  `unplanned files: <old path>`. `plan` stops with
+  `unplanned files: <old path>;
+  give each an action rule above each rule that fits it`. `plan` stops with
   `kept entries without a new file: <path>` when an entry of
   `kept_entries` stays in a folder that gets no new `INFO.yaml`, such as
   the entry of a file that is neither in the plan nor in the listing.
@@ -1373,7 +1376,8 @@ A rule that matches its film folders moves each file into
 into `movies/<collection>/<movie>/`, and `plan` writes a new
 `INFO.yaml` in each film folder. The old `INFO.yaml` files need a rule of
 their own, such as `action = 'remove'`. Without one, `plan` stops with
-`unplanned files: x/010.0.film.one.2001/INFO.yaml`. The emptied old
+`unplanned files: x/010.0.film.one.2001/INFO.yaml;
+give each an action rule above each rule that fits it`. The emptied old
 folders get `rmdir` rows.
 
 ### Two copies

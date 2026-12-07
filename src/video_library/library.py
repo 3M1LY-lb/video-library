@@ -433,7 +433,10 @@ class Library:
                 if placement.kind == 'unplanned'
         ]  # fmt: skip
         if unplanned:
-            raise ValueError(f'unplanned files: {", ".join(unplanned)}')
+            raise ValueError(
+                f'unplanned files: {", ".join(unplanned)}; '
+                'give each an action rule above each rule that fits it'
+            )
         if self._collection_problems:
             raise ValueError(self._collection_problems[0])
         return placements
