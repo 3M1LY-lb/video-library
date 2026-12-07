@@ -37,6 +37,10 @@ RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
 # The form that `LABEL` matches, in the words of a stop line.
 _LABEL_FORM = 'a text of words of a-z and 0-9, with one dot between words'
+# The form that `NAME` matches, in the words of a stop line.
+_NAME_FORM = (
+    'a text of words of a-z and 0-9, with one dot or hyphen between words'
+)
 # The layout words of a 3D label, in the order of the stop line that lists
 # them. The 3D part of a label is the word `3d` and one layout word.
 LAYOUT_WORDS = ('hsbs', 'htab', 'sbs', 'tab')
@@ -403,7 +407,9 @@ class Catalog:
         movie = table.get('movie', '')
         fits = isinstance(movie, str) and NAME.fullmatch(movie)
         if movie != '' and not fits:
-            raise ValueError(f'bad movie in the rule {match!r}: {movie!r}')
+            raise ValueError(
+                f'bad movie in the rule {match!r}: {movie!r}; {_NAME_FORM}'
+            )
         film_keys = [key for key in FILM_KEYS if table.get(key, '') != '']
         for key in film_keys:
             value = table[key]

@@ -608,8 +608,10 @@ changes no mode and no owner.
 - The key `movie` takes the form of a library name too, under `movies/`
   and in a collection. The form applies to each rule that holds the key,
   even a rule that sets `action`. `plan` stops at another text, such as with
-  `bad movie in the rule '^staging/one/': 'a/b.2001'`, and at a value that
-  is not a text, such as with `bad movie in the rule '^staging/one/': 2001`.
+  `bad movie in the rule '^staging/one/': 'a/b.2001'; a text of words of
+  a-z and 0-9, with one dot or hyphen between words`, and at a value that
+  is not a text, such as with `bad movie in the rule '^staging/one/': 2001;
+  a text of words of a-z and 0-9, with one dot or hyphen between words`.
 - An order is a tag of 3 digits, a dot and 1 digit, such as `010.0`. The
   tags sort as text, so the film folders of a collection list in the order
   of their tags. Write the tag in quotes, because TOML reads `order = 10.0`
