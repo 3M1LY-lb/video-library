@@ -2935,6 +2935,21 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(ret.stderr, '')
 
+    def test_verify_and_undo_stop_at_a_bad_plan_line(t) -> None:
+        table = t.out / 'plan.tsv'
+        table.write_text(f'keep\tstaging/a.mkv\n{table.read_text()}')
+        for command in ('verify', 'undo'):
+            with t.subTest(command):
+                ret = run(command, *t.common)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    'run stopped: bad --plan line 1: field count 2, not 4; '
+                    'action, old, new and ruling, separated by tabs\n',
+                )
+                t.assertEqual(ret.stderr, '')
+
     def test_apply_writes_no_file_of_a_second_preview(t) -> None:
         second = t.out.parent / 'second'
         info = 'shows/show.one/INFO.yaml'

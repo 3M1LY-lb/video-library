@@ -75,10 +75,27 @@ class RowsOfTests(TestCase):
                 ret, [Row('move', 'a b', 'c', ''), Row('rmdir', 'd', '', '')]
             )
 
-        with t.subTest('raises ValueError on a line of another shape'):
-            with t.assertRaises(ValueError) as caught:
-                rows_of(['move\ta\tb'])
-            t.assertEqual(str(caught.exception), 'bad plan line 1')
+        for name, line, message in (
+            ('an empty line', '',
+             ('bad --plan line 2: field count 1, not 4; '
+              'action, old, new and ruling, separated by tabs')),
+            ('a line of 2 fields', 'move\ta',
+             ('bad --plan line 2: field count 2, not 4; '
+              'action, old, new and ruling, separated by tabs')),
+            ('a line of 3 fields', 'move\ta\tb',
+             ('bad --plan line 2: field count 3, not 4; '
+              'action, old, new and ruling, separated by tabs')),
+            ('a line of 5 fields', 'move\ta\tb\t\tc',
+             ('bad --plan line 2: field count 5, not 4; '
+              'action, old, new and ruling, separated by tabs')),
+        ):  # fmt: skip
+            with t.subTest(
+                'raises ValueError on a line of another shape', line=name
+            ):
+                with t.assertRaises(ValueError) as caught:
+                    rows_of(['rmdir\td\t\t', line])
+
+                t.assertEqual(str(caught.exception), message)
 
 
 class PlanTextTests(TestCase):
