@@ -6362,6 +6362,18 @@ class WritePlanTests(TestCase):
                 ),
             ),
             (
+                'stops on a collection of another form in a later rule',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG
+                + "[[rule]]\nmatch = '^later/'\nmovie = 'film.two.2002'\n"
+                + "collection = 'shows'\n",
+                (
+                    "bad collection in the rule '^later/': 'shows'; a text "
+                    'of words of a-z and 0-9, with one dot or hyphen between '
+                    'words, other than movies or shows'
+                ),
+            ),
+            (
                 'stops on an action that is not a text',
                 [STAGED_VIDEO],
                 COLLECTION_CATALOG + "action = ['keep']\n",

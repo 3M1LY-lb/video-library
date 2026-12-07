@@ -503,19 +503,52 @@ class CatalogTests(TestCase):
             '; a text of words of a-z and 0-9, with one dot or hyphen '
             'between words'
         )
+        collection_form = name_form + ', other than movies or shows'
         for key, value, message in (
-            ('collection', 'Saga', "bad collection in the rule 'x': 'Saga'"),
-            ('collection', 'a/b', "bad collection in the rule 'x': 'a/b'"),
-            ('collection', '..', "bad collection in the rule 'x': '..'"),
-            ('collection', '.a', "bad collection in the rule 'x': '.a'"),
-            ('collection', '\x1b', "bad collection in the rule 'x': '\\x1b'"),
-            ('collection', 'a\n', "bad collection in the rule 'x': 'a\\n'"),
-            ('collection', 1, "bad collection in the rule 'x': 1"),
-            ('collection', 'shows', "bad collection in the rule 'x': 'shows'"),
+            (
+                'collection',
+                'Saga',
+                "bad collection in the rule 'x': 'Saga'" + collection_form,
+            ),
+            (
+                'collection',
+                'a/b',
+                "bad collection in the rule 'x': 'a/b'" + collection_form,
+            ),
+            (
+                'collection',
+                '..',
+                "bad collection in the rule 'x': '..'" + collection_form,
+            ),
+            (
+                'collection',
+                '.a',
+                "bad collection in the rule 'x': '.a'" + collection_form,
+            ),
+            (
+                'collection',
+                '\x1b',
+                "bad collection in the rule 'x': '\\x1b'" + collection_form,
+            ),
+            (
+                'collection',
+                'a\n',
+                "bad collection in the rule 'x': 'a\\n'" + collection_form,
+            ),
+            (
+                'collection',
+                1,
+                "bad collection in the rule 'x': 1" + collection_form,
+            ),
+            (
+                'collection',
+                'shows',
+                "bad collection in the rule 'x': 'shows'" + collection_form,
+            ),
             (
                 'collection',
                 'movies',
-                "bad collection in the rule 'x': 'movies'",
+                "bad collection in the rule 'x': 'movies'" + collection_form,
             ),
             (
                 'collection',
@@ -551,7 +584,10 @@ class CatalogTests(TestCase):
         ):
             with t.subTest(f'raises ValueError on a bad {key}', value=value):
                 t.catalog._tables = {
-                    'rule': [{'match': 'x', **film, key: value}]
+                    'rule': [
+                        {'match': 'good'},
+                        {'match': 'x', **film, key: value},
+                    ]
                 }
                 t.catalog.__dict__.pop('_rules', None)
 
