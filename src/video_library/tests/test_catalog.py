@@ -7,6 +7,7 @@ from video_library.catalog import (
     CollectionTable,
     Rule,
     Ruling,
+    _choices,
     _expression,
     _is_choice,
     _is_ruling_id,
@@ -181,13 +182,45 @@ class CatalogTests(TestCase):
             )
 
         with t.subTest('raises ValueError on an unknown action'):
-            t.catalog._tables = {'rule': [{'match': 'x', 'action': 'kepe'}]}
+            tables = [{'match': 'x\\.y', 'action': 'kepe'}]
+            t.catalog._tables = {'rule': tables}
             t.catalog.__dict__.pop('_rules', None)
 
             with t.assertRaises(ValueError) as caught:
                 t.catalog._rules
 
-            t.assertEqual(str(caught.exception), "unknown action: 'kepe'")
+            t.assertEqual(
+                str(caught.exception),
+                "unknown action: 'kepe'; rule 'x\\.y'; one of delete, keep, "
+                'or remove',
+            )
+
+        with t.subTest('raises ValueError on an action that is not a text'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'action': ['keep']}]}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown action: ['keep']; rule 'x'; one of delete, keep, "
+                'or remove',
+            )
+
+        with t.subTest('raises ValueError on an action of a later rule'):
+            tables = [{'match': 'x'}, {'match': 'y', 'action': 'kepe'}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown action: 'kepe'; rule 'y'; one of delete, keep, "
+                'or remove',
+            )
 
         with t.subTest('reads each role, also an empty one'):
             tables = [
@@ -216,7 +249,40 @@ class CatalogTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 t.catalog._rules
 
-            t.assertEqual(str(caught.exception), "unknown role: 'forcd'")
+            t.assertEqual(
+                str(caught.exception),
+                "unknown role: 'forcd'; rule 'x'; one of commentary, forced, "
+                'sdh, singalong, or singalong.sdh',
+            )
+
+        with t.subTest('raises ValueError on an unknown tagless role'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'tagless': True, 'role': 'forcd'}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown role: 'forcd'; rule 'x'; a tagless rule takes no "
+                'role',
+            )
+
+        with t.subTest('raises ValueError on a role of a later rule'):
+            tables = [{'match': 'x'}, {'match': 'y', 'role': 'forcd'}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown role: 'forcd'; rule 'y'; one of commentary, forced, "
+                'sdh, singalong, or singalong.sdh',
+            )
 
         with t.subTest('raises ValueError on a role of a tagless rule'):
             t.catalog._tables = {
@@ -259,7 +325,40 @@ class CatalogTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 t.catalog._rules
 
-            t.assertEqual(str(caught.exception), "unknown region: 'brasil'")
+            t.assertEqual(
+                str(caught.exception),
+                "unknown region: 'brasil'; rule 'x'; one of brazil, latam, "
+                'portugal, simplified, spain, or traditional',
+            )
+
+        with t.subTest('raises ValueError on an unknown tagless region'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'tagless': True, 'region': 'brasil'}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown region: 'brasil'; rule 'x'; a tagless rule takes no "
+                'region',
+            )
+
+        with t.subTest('raises ValueError on a region of a later rule'):
+            tables = [{'match': 'x'}, {'match': 'y', 'region': 'brasil'}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown region: 'brasil'; rule 'y'; one of brazil, latam, "
+                'portugal, simplified, spain, or traditional',
+            )
 
         with t.subTest('raises ValueError on a region of a tagless rule'):
             t.catalog._tables = {
@@ -1048,6 +1147,14 @@ class IsChoiceTests(TestCase):
             with t.subTest(value=value):
                 ret = _is_choice(value, frozenset(('choice',)))
                 t.assertIs(ret, False)
+
+
+class ChoicesTests(TestCase):
+    """Unit tests for video_library.catalog._choices."""
+
+    def test_joins_the_choices_in_sorted_order(t) -> None:
+        ret = _choices(frozenset(('b', 'c', 'a')))
+        t.assertEqual(ret, 'a, b, or c')
 
 
 class ExpressionTests(TestCase):

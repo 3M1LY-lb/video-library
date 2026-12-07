@@ -477,6 +477,12 @@ def _is_choice(value: object, choices: Collection[str]) -> bool:
     return isinstance(value, str) and value in choices
 
 
+def _choices(choices: Collection[str]) -> str:
+    """Return `choices` in sorted order, joined by commas, with `or`
+    before the last."""
+    raise NotImplementedError
+
+
 def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
     """Return `value`, the `key` of the rule `match`, compiled.
 

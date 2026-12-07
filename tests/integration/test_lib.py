@@ -2038,7 +2038,11 @@ class WritePlanTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 write_plan(**inputs, verified_on='2001-02-03', out=t.out)
 
-            t.assertEqual(str(caught.exception), "unknown action: 'kepe'")
+            t.assertEqual(
+                str(caught.exception),
+                "unknown action: 'kepe'; rule '^New/'; one of delete, keep, "
+                'or remove',
+            )
 
         with t.subTest('a movie of another form than a name stops the plan'):
             folder = t.root.parent / 'slash-movie'
@@ -6330,7 +6334,50 @@ class WritePlanTests(TestCase):
                 'stops on an action that is not a text',
                 [STAGED_VIDEO],
                 COLLECTION_CATALOG + "action = ['keep']\n",
-                "unknown action: ['keep']",
+                (
+                    "unknown action: ['keep']; rule '^staging/'; one of "
+                    'delete, keep, or remove'
+                ),
+            ),
+            (
+                'stops on an action of a later rule',
+                [STAGED_VIDEO],
+                (
+                    COLLECTION_CATALOG
+                    + "[[rule]]\nmatch = '^other/'\naction = 'kepe'\n"
+                ),
+                (
+                    "unknown action: 'kepe'; rule '^other/'; one of delete, "
+                    'keep, or remove'
+                ),
+            ),
+            (
+                'stops on an unknown role',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "role = 'forcd'\n",
+                (
+                    "unknown role: 'forcd'; rule '^staging/'; one of "
+                    'commentary, forced, sdh, singalong, or singalong.sdh'
+                ),
+            ),
+            (
+                'stops on an unknown role of a tagless rule',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "tagless = true\nrole = 'forcd'\n",
+                (
+                    "unknown role: 'forcd'; rule '^staging/'; a tagless rule "
+                    'takes no role'
+                ),
+            ),
+            (
+                'stops on an unknown region',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "region = 'brasil'\n",
+                (
+                    "unknown region: 'brasil'; rule '^staging/'; one of "
+                    'brazil, latam, portugal, simplified, spain, or '
+                    'traditional'
+                ),
             ),
             (
                 'stops on a collection that names a folder with a video',
