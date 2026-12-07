@@ -455,7 +455,10 @@ changes no mode and no owner.
   its case open. An id, and the key `ruling` of a rule, hold only
   lower-case ASCII letters, digits, dots and hyphens, with a letter or a
   digit first, and `plan` stops at another text, such as
-  `bad ruling id: 'Case'` for an id and `bad ruling: 'Case'` for a rule.
+  `bad ruling id: 'Case'; a text of a-z, 0-9, dot and hyphen, with a-z or
+  0-9 first` for an id and
+  `bad ruling: 'Case'; rule '^New/'; a text of a-z, 0-9, dot and hyphen,
+  with a-z or 0-9 first` for a rule.
   `plan` stops at a `[[ruling]]` table without `id`, such as with
   `ruling table 2 without id`, where the number counts the `[[ruling]]`
   tables from 1.

@@ -366,9 +366,11 @@ class Catalog:
             )
         ruling = table.get('ruling', '')
         if ruling != '' and not _is_ruling_id(ruling):
-            raise ValueError(f'bad ruling: {ruling!r}')
+            raise ValueError(
+                f"bad ruling: {ruling!r}; rule '{match}'; {_RULING_ID_FORM}"
+            )
         if ruling and ruling not in self.rulings:
-            raise ValueError(f'unknown ruling: {ruling!r}')
+            raise ValueError(f"unknown ruling: {ruling!r}; rule '{match}'")
         action = table.get('action')
         if action and not _is_choice(action, RULE_ACTIONS):
             raise ValueError(
