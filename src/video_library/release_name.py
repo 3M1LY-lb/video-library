@@ -39,17 +39,18 @@ SITES = re.compile(
 )
 EDGE = r'(?<![a-z0-9])'
 # iT and Amazon count only directly before a web kind, because both are
-# also title words.
+# also title words. `MA` after `DTS-`, or after `HD` and a separator, is
+# part of an audio tag, such as `DTS-HD.MA`.
 SERVICE = re.compile(
-    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|pmtp|yt|ma|'
+    rf'{EDGE}(?<!hd[ .])(amzn|dsnp|nf|hmax|atvp|pmtp|yt|(?<!hd-)(?<!dts-)ma|'
     r'(?:(?-i:iT)|amazon)(?=[ ._-]web(?:-?dl|-?rip)?(?![a-z])))'
     r'(?![a-z0-9])',
     re.IGNORECASE,
 )
 SERVICE_NAMES = {'amazon': 'AMZN', 'it': 'iT'}
 KIND = re.compile(
-    rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web-?dl)|'
-    r'(?P<WEBRip>web-?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
+    rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web[.-]?dl)|'
+    r'(?P<WEBRip>web[.-]?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
     r'(?P<HDTV>hdtv)|(?P<DVDRip>dvd-?rip)|(?P<DVDScr>dvd-?scr))(?![a-z])',
     re.IGNORECASE,
 )
