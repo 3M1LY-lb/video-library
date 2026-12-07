@@ -32,6 +32,7 @@ TAG_WORDS = (
     r'amzn|dsnp|nf|hmax|atvp|x26[45]|h[ .]?26[45]|hevc|avc|hi10p?|'
     r'10[ .-]?bits?|ddp|dd\+?|aac|flac|opus|dts|truehd|atmos|dv|hdr10\+|'
     r'hdr(?:10)?|repack|proper|internal|remastered|imax|extended|multi|'
+    r'dvd-?rip|dvd-?scr|ntsc|xvid|'
     r'dual[ ._-]?audio|japanese'
 )
 SITES = re.compile(
@@ -116,9 +117,9 @@ LANGUAGE_CLAIMS = (
 TITLE_LEAD = re.compile(r'^[ ._-]+')
 TAG = re.compile(rf'(?<![a-z0-9])(?:{TAG_WORDS})(?![a-z])', re.IGNORECASE)
 TITLE_END = re.compile(rf'\||[ _]+-(?:[ _]|$)|{TAG.pattern}', re.IGNORECASE)
-# Lead words beyond the other patterns: XviD, which none reads, and PMTP
-# and YT, which SERVICE refuses when a digit follows, such as `PMTP2.0`.
-EXTRA_LEAD = re.compile(rf'{EDGE}(?:xvid|pmtp|yt)(?![a-z])', re.IGNORECASE)
+# Lead words beyond the other patterns: PMTP and YT, which SERVICE refuses
+# when a digit follows, such as `PMTP2.0`.
+EXTRA_LEAD = re.compile(rf'{EDGE}(?:pmtp|yt)(?![a-z])', re.IGNORECASE)
 # A channel pair claims channels only after a lead word: a release word that
 # one of these patterns knows. NOT_GROUP holds the tag words and the parts of
 # a split release word, such as `DL`. A number in a title, such as the order
