@@ -380,7 +380,7 @@ scratch file of a create that stopped during its write.
 
 A command stops before it changes anything when a journal line is torn or
 malformed, when a line matches no row of the plan, or when the journal
-lies on the drive. The message names the line.
+lies on the drive. The message names the line and the journal file.
 
 ### Stops and refusals
 

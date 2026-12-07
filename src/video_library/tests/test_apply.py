@@ -343,6 +343,9 @@ class DriveRunTests(TestCase):
              [OTHER_MOVE],
              [('journal line 2 matches no row of the plan: move old/other.mkv '
                'new/other.mkv; journal drive-journal.tsv')]),
+            ('names a journal on the drive', True, [],
+             ['journal lies on the drive: drive-journal.tsv']),
+            ('passes a journal whose lines match the plan', False, [], []),
         ):  # fmt: skip
             with t.subTest(name):
                 on_drive.return_value = inside

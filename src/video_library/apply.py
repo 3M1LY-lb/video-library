@@ -368,6 +368,7 @@ class DriveRun:
         failures.extend(
             f'journal line {entry.number} matches no row of the plan: '
             + ' '.join(filter(None, entry.row[:3]))
+            + f'; journal {journal}'
             for entry in self._journal.entries
                 if not self._known(entry.row)
         )  # fmt: skip

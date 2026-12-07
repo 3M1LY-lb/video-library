@@ -44,10 +44,11 @@ class Journal:
         if tail:
             raise JournalError(
                 f'journal line {len(lines) + 1} has no line end: '
-                f'{_text(tail)!r}'
+                f'{_text(tail)!r}; journal {self.path}'
             )
         return [
-            _entry(number, line) for number, line in enumerate(lines, start=1)
+            _entry(number, line, self.path)
+            for number, line in enumerate(lines, start=1)
         ]
 
     def record(self, state: str, row: Row) -> None:
@@ -73,7 +74,7 @@ class Journal:
         return self.path.read_bytes()
 
 
-def _entry(number: int, line: bytes) -> Entry:
+def _entry(number: int, line: bytes, journal: Path) -> Entry:
     """Return the entry of one journal line.
 
     Raises
@@ -85,11 +86,13 @@ def _entry(number: int, line: bytes) -> Entry:
         state, action, old, new = line.decode('utf-8').split('\t')
     except ValueError as error:
         raise JournalError(
-            f'journal line {number} is malformed: {_text(line)!r}'
+            f'journal line {number} is malformed: {_text(line)!r}; '
+            f'journal {journal}'
         ) from error
     if state not in STATES or action not in ACTIONS:
         raise JournalError(
-            f'journal line {number} is malformed: {_text(line)!r}'
+            f'journal line {number} is malformed: {_text(line)!r}; '
+            f'journal {journal}'
         )
     return Entry(number, state, Row(action, old, new, ''))
 
