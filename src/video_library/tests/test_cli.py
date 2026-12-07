@@ -475,6 +475,12 @@ class MainTests(TestCase):
                     stdout.getvalue(), '<run stopped: a refused line>\n'
                 )
 
+        with t.subTest('another error passes through the command'):
+            drive_run.side_effect = TypeError('a fault')
+
+            with t.assertRaises(TypeError):
+                main(['verify', *drive])
+
         for command, inputs in (
             ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
             ('preflight', drive),

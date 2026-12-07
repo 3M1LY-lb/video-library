@@ -195,7 +195,11 @@ def _drive_command(arguments: Namespace) -> int:
             return _report(problems, 'check', '')
     inputs = [getattr(arguments, name) for name in DRIVE_INPUTS]
     scope = getattr(arguments, 'scope', None) or ''
-    run = drive_run(*inputs, scope=scope)
+    try:
+        run = drive_run(*inputs, scope=scope)
+    except ValueError as stop:
+        _print(f'run stopped: {stop}')
+        return 1
     real = getattr(arguments, 'real', False)
     if scope and not run.step_count:
         _print(f'scope selects no row: {scope}')
