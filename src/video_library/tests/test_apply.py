@@ -324,6 +324,36 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._refusal(row)
                 t.assertEqual(ret, expected)
 
+    @patch.object(apply.DriveRun, '_known', autospec=True)
+    def test__journal_failures(t, known: MagicMock) -> None:
+        drive_journal = create_autospec(apply.Journal, instance=True)
+        drive_journal.path = MagicMock(spec=Path)
+        drive_journal.path.__str__.return_value = 'drive-journal.tsv'
+        drive_journal.entries = [
+            apply.Entry(1, 'done', MOVE),
+            apply.Entry(2, 'done', OTHER_MOVE),
+        ]
+        t.drive_run._journal = drive_journal
+        t.drive_run._root = Mock(spec=Path)
+        resolved = Mock(spec=Path)
+        drive_journal.path.resolve.return_value = resolved
+        on_drive = resolved.is_relative_to
+        for name, inside, foreign, expected in (
+            ('names the journal at a line that matches no row', False,
+             [OTHER_MOVE],
+             [('journal line 2 matches no row of the plan: move old/other.mkv '
+               'new/other.mkv; journal drive-journal.tsv')]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                on_drive.return_value = inside
+                known.side_effect = [
+                    row not in foreign for row in (MOVE, OTHER_MOVE)
+                ]
+
+                ret = t.drive_run._journal_failures
+
+                t.assertEqual(ret, expected)
+
 
 def _steps(doubles: dict[str, object]) -> Mock:
     """Return a mock that records the calls of the doubles in one list."""

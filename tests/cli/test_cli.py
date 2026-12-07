@@ -3124,7 +3124,7 @@ class ApplyCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1)
         t.assertIn(
             'journal line 1 matches no row of the plan: '
-            'move New/b\\x1b[2J\\u202e.mkv x.mkv\n',
+            f'move New/b\\x1b[2J\\u202e.mkv x.mkv; journal {journal}\n',
             ret.stdout,
         )
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))

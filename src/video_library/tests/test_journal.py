@@ -1,0 +1,69 @@
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import MagicMock, PropertyMock, call, patch, sentinel
+
+from video_library import journal
+
+JOURNAL = Path('drive-journal.tsv')
+
+
+class JournalTests(TestCase):
+    """Unit tests for video_library.journal.Journal."""
+
+    def setUp(t) -> None:
+        t.journal = journal.Journal(JOURNAL)
+
+    @patch.object(journal, '_entry', autospec=True)
+    @patch.object(journal.Journal, '_data', new_callable=PropertyMock)
+    def test_entries(t, data: PropertyMock, entry: MagicMock) -> None:
+        with t.subTest('raises at a torn last line, naming the journal'):
+            data.return_value = b'start\tmove\ta\tb\ndone\tmo'
+
+            with t.assertRaises(journal.JournalError) as caught:
+                _ = t.journal.entries
+
+            t.assertEqual(
+                str(caught.exception),
+                "journal line 2 has no line end: 'done\\tmo'; "
+                'journal drive-journal.tsv',
+            )
+
+        with t.subTest('returns the entry of each line'):
+            data.return_value = b'first\nsecond\n'
+            entry.side_effect = [sentinel.first, sentinel.second]
+
+            ret = t.journal.entries
+
+            t.assertEqual(ret, [sentinel.first, sentinel.second])
+            t.assertEqual(
+                entry.call_args_list,
+                [call(1, b'first', JOURNAL), call(2, b'second', JOURNAL)],
+            )
+
+
+class EntryTests(TestCase):
+    """Unit tests for video_library.journal._entry."""
+
+    def test__entry(t) -> None:
+        for name, line, expected in (
+            ('raises at a line without four fields', b'done\tmove\ta',
+             ("journal line 3 is malformed: 'done\\tmove\\ta'; "
+              'journal drive-journal.tsv')),
+            ('raises at a line that is not UTF-8', b'done\tmove\t\xff\tb',
+             ("journal line 3 is malformed: 'done\\tmove\\t�\\tb'; "
+              'journal drive-journal.tsv')),
+            ('raises at an unknown state', b'made\tmove\ta\tb',
+             ("journal line 3 is malformed: 'made\\tmove\\ta\\tb'; "
+              'journal drive-journal.tsv')),
+            ('raises at an unknown action', b'done\tmake\ta\tb',
+             ("journal line 3 is malformed: 'done\\tmake\\ta\\tb'; "
+              'journal drive-journal.tsv')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                with t.assertRaises(journal.JournalError) as caught:
+                    journal._entry(3, line, JOURNAL)
+                t.assertEqual(str(caught.exception), expected)
+
+        with t.subTest('returns the entry of a line'):
+            ret = journal._entry(3, b'done\tmove\ta\tb', JOURNAL)
+            t.assertEqual(ret, (3, 'done', ('move', 'a', 'b', '')))

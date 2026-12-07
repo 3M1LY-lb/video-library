@@ -1263,7 +1263,10 @@ class DriveRunTests(TestCase):
                     with t.assertRaises(JournalError) as caught:
                         command()
 
-                    t.assertEqual(str(caught.exception), message)
+                    t.assertEqual(
+                        str(caught.exception),
+                        f'{message}; journal {t.paths["journal"]}',
+                    )
                     t.assertEqual(t.paths['journal'].read_bytes(), data)
                     t.assertEqual(tree(t.root), before)
 
@@ -1296,7 +1299,8 @@ class DriveRunTests(TestCase):
 
                     t.assertEqual(
                         str(caught.exception),
-                        f'journal line 1 matches no row of the plan: {step}',
+                        f'journal line 1 matches no row of the plan: {step}; '
+                        f'journal {t.paths["journal"]}',
                     )
                     t.assertEqual(tree(t.root), before)
                     t.assertFalse((t.base / 'outside.txt').exists())
@@ -1308,7 +1312,7 @@ class DriveRunTests(TestCase):
             for number, step in enumerate(foreign.values(), start=1):
                 t.assertIn(
                     f'journal line {number} matches no row of the plan: '
-                    f'{step}',
+                    f'{step}; journal {t.paths["journal"]}',
                     ret,
                 )
 
