@@ -367,11 +367,21 @@ class Catalog:
             raise ValueError(f'unknown ruling: {ruling!r}')
         action = table.get('action')
         if action and not _is_choice(action, RULE_ACTIONS):
-            raise ValueError(f'unknown action: {action!r}')
+            raise ValueError(
+                f"unknown action: {action!r}; rule '{match}'; one of "
+                f'{_choices(RULE_ACTIONS)}'
+            )
         for key, allowed in TAG_CHOICES.items():
             value = table.get(key)
             if value and not _is_choice(value, allowed):
-                raise ValueError(f'unknown {key}: {value!r}')
+                form = (
+                    f'a tagless rule takes no {key}'
+                    if table.get('tagless')
+                    else f'one of {_choices(allowed)}'
+                )
+                raise ValueError(
+                    f"unknown {key}: {value!r}; rule '{match}'; {form}"
+                )
             if value and table.get('tagless'):
                 raise ValueError(f'{key} on a tagless rule: {value!r}')
         label = table.get('label', '')
@@ -480,7 +490,8 @@ def _is_choice(value: object, choices: Collection[str]) -> bool:
 def _choices(choices: Collection[str]) -> str:
     """Return `choices` in sorted order, joined by commas, with `or`
     before the last."""
-    raise NotImplementedError
+    *lead, last = sorted(choices)
+    return f'{", ".join(lead)}, or {last}'
 
 
 def _expression(value: object, key: str, match: str) -> re.Pattern[str]:

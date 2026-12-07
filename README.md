@@ -467,8 +467,9 @@ changes no mode and no owner.
   `rule`, `collection` or `ruling` that holds another value than an array
   of tables, such as with `bad rule: 5; use [[rule]] tables`. A list or a
   table in place of the text of `action`, `role` or `region` stops it as
-  another word does, such as with `unknown action: ['keep']`, and a
-  `label` that is not a text stops it with `bad label: 5`. A value other
+  another word does, such as with
+  `unknown action: ['keep']; rule '^New/'; one of delete, keep, or remove`,
+  and a `label` that is not a text stops it with `bad label: 5`. A value other
   than a text in `show`, `other`, `title`, `name` or `language`, or other
   than a whole number in `regular_seasons`, `season`, `episode`,
   `episode_count`, `episode_offset` or `pad`, stops it, such as
@@ -478,8 +479,9 @@ changes no mode and no owner.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
-  file where it is. `plan` stops at another word, such as
-  `unknown action: 'copy'`.
+  file where it is. `plan` stops at another word, and the line names the
+  rule and the three words, such as
+  `unknown action: 'copy'; rule '^New/'; one of delete, keep, or remove`.
   `plan` also gives a `remove` row to an actor image when a keeper of
   equal listed size takes the new path of that image (see the actor
   images of two copies below).
