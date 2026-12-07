@@ -703,6 +703,15 @@ changes no mode and no owner.
   read this way, such as the label `1080p`. A 3D label `3d.<layout>`
   ends an episode name, so it does not cause this stop. A film name
   holds no episode code.
+- A rule can set `edition`, a text that `plan` writes as the field
+  `edition` of the `INFO.yaml` entry of each video of the rule. The key
+  does not change a planned name. The key `label` does not set the field.
+  So a rule for a second copy of `film.2001` with `label = 'extended'`
+  and `edition = 'extended cut'` places `film.2001.extended.mkv`, and the
+  entry of that video holds `edition: extended cut`. Without the key, the
+  entry takes the edition that `plan` reads from the old file name or
+  from the names of its folders, such as `Extended` from
+  `Film.2001.Extended.Cut.mkv`. An empty text leaves the field out.
 - A listing can hold a library folder. A keep rule, such as
   `match = '^movies/'` with `action = 'keep'`, leaves each file of that
   folder in place, so that a late subtitle joins the video that the
