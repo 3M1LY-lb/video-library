@@ -228,11 +228,13 @@ class DriveRunTests(TestCase):
             (t.root / 'shows/x').mkdir(parents=True)
             (t.root / 'shows/x/x.s01e01.en.srt').write_bytes(b'x')
             (t.root / 'Old/a.mkv').write_bytes(b'longer')
+            (t.root / 'Old/unlisted.mkv').write_bytes(b'u')
             rows = [
                 *ROWS,
                 Row('move', 'Old/gone.mkv', 'shows/x/x.s01e02.mkv', ''),
                 Row('move', '../outside.mkv', 'shows/x/x.s01e03.mkv', ''),
                 Row('move', 'Old/a.srt', 'shows/x/x.s01e09.srt', 'case'),
+                Row('move', 'Old/unlisted.mkv', 'shows/x/x.s01e04.mkv', ''),
             ]
             t.root.chmod(0o555)
             t.addCleanup(t.root.chmod, 0o755)
@@ -249,6 +251,7 @@ class DriveRunTests(TestCase):
                         'row has an open ruling: Old/a.srt; '
                         "ruling 'case' is open in the plan"
                     ),
+                    'size 1, listing does not hold the path: Old/unlisted.mkv',
                 ],
             )
 

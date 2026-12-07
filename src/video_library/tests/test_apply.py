@@ -357,6 +357,25 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(apply.DriveRun, '_path', autospec=True)
+    @patch.object(apply.DriveRun, '_moved_out', autospec=True)
+    def test__old_failures(t, moved_out: MagicMock, path: MagicMock) -> None:
+        drive_file = Mock(spec=Path)
+        drive_file.stat.return_value = Mock(spec=['st_size'])
+        drive_file.stat.return_value.st_size = 6
+        path.return_value = drive_file
+        for name, gone, sizes, expected in (
+            ('fails a file that the listing does not hold', False, {},
+             ['size 6, listing does not hold the path: old/moved.mkv']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                moved_out.return_value = gone
+                t.drive_run._sizes = sizes
+
+                ret = t.drive_run._old_failures(MOVE)
+
+                t.assertEqual(ret, expected)
+
 
 def _steps(doubles: dict[str, object]) -> Mock:
     """Return a mock that records the calls of the doubles in one list."""
