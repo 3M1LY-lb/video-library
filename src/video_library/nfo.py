@@ -294,4 +294,8 @@ class _Outline:
 
 def _refuse_doctype(path: str, *_: object) -> NoReturn:
     """Raise ValueError for the DOCTYPE of the `.nfo` file at `path`."""
-    raise ValueError(f'.nfo file with a DOCTYPE: {path}')
+    raise ValueError(
+        f'.nfo file with a DOCTYPE: {path}; give it a rule with '
+        "action = 'keep' (it stays at its path) or 'remove' (it moves under "
+        '_removed/) above each rule that fits it'
+    )

@@ -1516,7 +1516,9 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
 
 `plan` stops at these `.nfo` files:
 
-- `.nfo file with a DOCTYPE: <old path>`: the text copy holds a DOCTYPE.
+- `.nfo file with a DOCTYPE: <old path>; give it a rule with action =
+  'keep' (it stays at its path) or 'remove' (it moves under _removed/)
+  above each rule that fits it`: the text copy holds a DOCTYPE.
   The read refuses it, so that no entity expands and no external file
   loads.
 - `text copy over 1048576 bytes: <old path>`: the text copy holds more
