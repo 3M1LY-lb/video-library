@@ -6331,7 +6331,20 @@ class WritePlanTests(TestCase):
                 'stops on a label that is not a text',
                 [STAGED_VIDEO],
                 COLLECTION_CATALOG + 'label = 5\n',
-                'bad label: 5',
+                (
+                    "bad label: 5; rule '^staging/'; a text of words of a-z "
+                    'and 0-9, with one dot between words'
+                ),
+            ),
+            (
+                'stops on a label of another form in a later rule',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG
+                + "[[rule]]\nmatch = '^later/'\nlabel = 'EN'\n",
+                (
+                    "bad label: 'EN'; rule '^later/'; a text of words of a-z "
+                    'and 0-9, with one dot between words'
+                ),
             ),
             (
                 'stops on an action that is not a text',

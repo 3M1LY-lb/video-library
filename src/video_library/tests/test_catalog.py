@@ -409,20 +409,26 @@ class CatalogTests(TestCase):
                 ['en', 'extended', '1080p', '3d.hsbs', '', ''],
             )
 
+        suffix = (
+            "; rule 'x'; a text of words of a-z and 0-9, with one dot "
+            'between words'
+        )
         for label, message in (
-            ('EN', "bad label: 'EN'"),
-            ('en-us', "bad label: 'en-us'"),
-            ('.3d', "bad label: '.3d'"),
-            ('3d.', "bad label: '3d.'"),
-            ('3d..hsbs', "bad label: '3d..hsbs'"),
-            ('3d/hsbs', "bad label: '3d/hsbs'"),
-            ('3D.hsbs', "bad label: '3D.hsbs'"),
-            ('3d hsbs', "bad label: '3d hsbs'"),
-            ('é', "bad label: 'é'"),
-            ('en\n', "bad label: 'en\\n'"),
+            ('EN', "bad label: 'EN'" + suffix),
+            ('en-us', "bad label: 'en-us'" + suffix),
+            ('.3d', "bad label: '.3d'" + suffix),
+            ('3d.', "bad label: '3d.'" + suffix),
+            ('3d..hsbs', "bad label: '3d..hsbs'" + suffix),
+            ('3d/hsbs', "bad label: '3d/hsbs'" + suffix),
+            ('3D.hsbs', "bad label: '3D.hsbs'" + suffix),
+            ('3d hsbs', "bad label: '3d hsbs'" + suffix),
+            ('é', "bad label: 'é'" + suffix),
+            ('en\n', "bad label: 'en\\n'" + suffix),
         ):
             with t.subTest('raises ValueError on a bad label', label=label):
-                t.catalog._tables = {'rule': [{'match': 'x', 'label': label}]}
+                t.catalog._tables = {
+                    'rule': [{'match': 'good'}, {'match': 'x', 'label': label}]
+                }
                 t.catalog.__dict__.pop('_rules', None)
 
                 with t.assertRaises(ValueError) as caught:
@@ -753,8 +759,12 @@ class CatalogTests(TestCase):
             ([{'mach': 'x'}], "unknown rule key: 'mach'"),
             ([{'match': 5}],
              'bad match in the rule table 1: 5; a regular expression'),
-            ([{'match': 'x', 'label': 5}], 'bad label: 5'),
-            ([{'match': 'x', 'label': False}], 'bad label: False'),
+            ([{'match': 'x', 'label': 5}],
+             ("bad label: 5; rule 'x'; a text of words of a-z and 0-9, with "
+              'one dot between words')),
+            ([{'match': 'x', 'label': False}],
+             ("bad label: False; rule 'x'; a text of words of a-z and 0-9, "
+              'with one dot between words')),
             ([{'match': 'x', 'show': 5}], "bad show in the rule 'x': 5"),
             ([{'match': 'x', 'other': ['x']}],
              "bad other in the rule 'x': ['x']"),
