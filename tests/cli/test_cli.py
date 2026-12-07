@@ -1476,7 +1476,8 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(
-            ret.stdout, "plan stopped: bad show in the rule '^staging/': 5\n"
+            ret.stdout,
+            "plan stopped: bad show in the rule '^staging/': 5; a text\n",
         )
 
     def test_plan_actor_namesakes_of_season_folders(t) -> None:

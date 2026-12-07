@@ -6308,7 +6308,14 @@ class WritePlanTests(TestCase):
                 'stops on a show that is not a text',
                 [STAGED_VIDEO],
                 COLLECTION_CATALOG + 'show = 5\n',
-                "bad show in the rule '^staging/': 5",
+                "bad show in the rule '^staging/': 5; a text",
+            ),
+            (
+                'stops on a pad that is not an integer in a later rule',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG
+                + "[[rule]]\nmatch = '^later/'\npad = 2.0\n",
+                "bad pad in the rule '^later/': 2.0; an integer",
             ),
             (
                 'stops on a pattern that is not a regular expression',
