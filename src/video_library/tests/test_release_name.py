@@ -221,6 +221,7 @@ class ReleaseNameTests(TestCase):
             ('X.2001.1080p.WEB-DL.x264.forced.srt', ''),
             ('Film.2001.1080p.x264.sample.mkv', ''),
             ('Film.2001.1080p.x264.forced.srt', ''),
+            ('Film.2001.1080p.x264.singalongxsdh.mkv', 'singalongxsdh'),
             ('X.S01E01.1080p.WEB-DL.x264.Pilot.mkv', ''),
             ('Y.1999.1080p.x264.DVD.mkv', ''),
             ('X.S01E01.1080p.x264.HEVC.mkv', ''),

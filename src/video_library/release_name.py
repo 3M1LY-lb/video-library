@@ -83,7 +83,7 @@ DOT_GROUP = re.compile(
     rf'{EDGE}(?<![0-9]\.)[257]\.[01])\.([a-z0-9]+)$',
     re.IGNORECASE,
 )
-ROLE_WORDS = '|'.join(sorted(ROLES))
+ROLE_WORDS = '|'.join(map(re.escape, sorted(ROLES)))
 # A language word, a subtitle role word, the word `sample`, `DVD`, or a part
 # word after a codec and a dot, such as `ENG`, `forced` or `CD1`, is no group.
 NOT_DOT_GROUP = re.compile(

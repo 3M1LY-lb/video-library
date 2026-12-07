@@ -845,10 +845,14 @@ changes no mode and no owner.
   letters that is not a role word, and only a number from 2 to 99. A rule
   can set `region` to
   `spain`, `latam`, `portugal`, `brazil`, `simplified` or `traditional`,
-  and `role` to `forced`, `sdh`, `singalong` or `commentary`. A
-  `singalong` subtitle
+  and `role` to `forced`, `sdh`, `singalong`, `singalong.sdh` or
+  `commentary`. A `singalong` subtitle
   holds only the lyrics of the songs, for a viewer who chooses to sing
-  along. By a read of the Kodi 21.3 source, Kodi does not read
+  along. A `singalong.sdh` subtitle holds the lyrics in the
+  hard-of-hearing style, such as `<video stem>.en.singalong.sdh.srt`.
+  `check` refuses `sdh.singalong`, the two parts of that word in the
+  other order.
+  By a read of the Kodi 21.3 source, Kodi does not read
   `singalong` as a flag word, such as `forced`. Kodi reads the words
   after the video stem from the right. It takes the first word that its
   language lookup accepts as the language, and it adds each other word

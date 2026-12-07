@@ -30,7 +30,9 @@ SHOW_ARTWORK = re.compile(
     rf'(?P<word>{ARTWORK_WORDS}|folder)',
     re.IGNORECASE | re.ASCII,
 )
-ROLE_TAG = rf'(?:\.(?:{"|".join(ROLES)}))'
+# A role word can hold a dot, such as `singalong.sdh`, so the pattern
+# escapes each word.
+ROLE_TAG = rf'(?:\.(?:{"|".join(map(re.escape, ROLES))}))'
 # The role words that an old subtitle name gives after a hyphen or a
 # space.
 _OLD_ROLES = frozenset(('forced', 'sdh'))

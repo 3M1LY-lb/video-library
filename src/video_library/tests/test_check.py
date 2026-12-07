@@ -1403,6 +1403,8 @@ class PlanCheckTests(TestCase):
             'film.2001.sdh.srt',
             'film.2001.en.sdh.2.srt',
             'film.2001.en.2.lyrics.srt',
+            'film.2001.en.sdh.singalong.srt',
+            'film.2001.en.singalongxsdh.srt',
             'film.2001.en.1.srt',
             'film.2001.en.02.srt',
             'film.2001.en.100.srt',

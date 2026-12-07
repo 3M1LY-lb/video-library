@@ -1069,6 +1069,8 @@ class SubtitleTagsTests(TestCase):
             '.en-singalong',
             '.en-commentary',
             '-singalong',
+            '.en.singalongxsdh',
+            '.en.sdh.singalong',
             '.Extended.en.forced',
             '.en.100',
             '.en.\u017fdh',
