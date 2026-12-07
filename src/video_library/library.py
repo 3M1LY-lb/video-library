@@ -215,7 +215,7 @@ class Library:
     @cached_property
     def rows(self) -> list[Row]:
         """The plan rows: files, then new files, then folders."""
-        return [*self._file_rows, *self._created_rows, *self._folder_rows]
+        return self._rows
 
     @cached_property
     def created(self) -> dict[str, str]:
@@ -297,6 +297,12 @@ class Library:
                 if (keeper := self._actor_keepers[target]) != path
                 and self._sizes[path] == self._sizes[keeper]
         )  # fmt: skip
+
+    @cached_property
+    def _rows(self) -> list[Row]:
+        """The row of each listed file, of each new file and of each
+        emptied folder, in plan order."""
+        return [*self._file_rows, *self._created_rows, *self._folder_rows]
 
     @property
     def _file_rows(self) -> list[Row]:

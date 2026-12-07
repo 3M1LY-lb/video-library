@@ -70,6 +70,14 @@ class LibraryTests(TestCase):
         )
 
     def test_rows(t) -> None:
+        with t.subTest('returns the rows'):
+            t.library._rows = [Row('move', 'a/one.mkv', 'b/one.mkv', '')]
+
+            ret = t.library.rows
+
+            t.assertEqual(ret, [Row('move', 'a/one.mkv', 'b/one.mkv', '')])
+
+    def test__rows(t) -> None:
         t.library.actor_namesakes = frozenset()
         t.library._placements = {
             'b/one.mkv': placement('episode'),
@@ -87,7 +95,7 @@ class LibraryTests(TestCase):
         t.library.created = {'shows/x/INFO.yaml': 'text'}
         t.listing.folders = ['a', 'b', 'b/inner/deep', 'b/inner', 'c']
 
-        ret = t.library.rows
+        ret = t.library._rows
 
         t.assertEqual(
             ret,
