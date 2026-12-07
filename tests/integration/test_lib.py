@@ -7388,7 +7388,12 @@ class WritePlanTests(TestCase):
                 write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                str(caught.exception), f'.nfo file with a DOCTYPE: {LATE_NFO}'
+                str(caught.exception),
+                f'.nfo file with a DOCTYPE: {LATE_NFO}'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
             )
 
         with t.subTest('stops on a .nfo over the read limit'):
