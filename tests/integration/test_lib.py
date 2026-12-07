@@ -6383,6 +6383,30 @@ class WritePlanTests(TestCase):
                 ),
             ),
             (
+                'stops on a ruling that is not a text',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + 'ruling = 0\n',
+                (
+                    "bad ruling: 0; rule '^staging/'; a text of a-z, 0-9, dot "
+                    'and hyphen, with a-z or 0-9 first'
+                ),
+            ),
+            (
+                'stops on a ruling that no ruling table holds',
+                [STAGED_VIDEO],
+                COLLECTION_CATALOG + "ruling = 'none'\n",
+                "unknown ruling: 'none'; rule '^staging/'",
+            ),
+            (
+                'stops on a ruling of a later rule that no table holds',
+                [STAGED_VIDEO],
+                (
+                    COLLECTION_CATALOG
+                    + "[[rule]]\nmatch = '^other/'\nruling = 'none'\n"
+                ),
+                "unknown ruling: 'none'; rule '^other/'",
+            ),
+            (
                 'stops on a collection that names a folder with a video',
                 [STAGED_VIDEO, 'movies/saga/saga.mkv'],
                 KEPT_MOVIES_COLLECTION_CATALOG,

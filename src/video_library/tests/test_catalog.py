@@ -145,11 +145,28 @@ class CatalogTests(TestCase):
             t.catalog.__dict__.pop('rulings', None)
             with t.assertRaises(ValueError) as caught:
                 t.catalog._rules
-            t.assertEqual(str(caught.exception), "unknown ruling: 'none'")
+            t.assertEqual(
+                str(caught.exception), "unknown ruling: 'none'; rule 'x'"
+            )
 
+        with t.subTest('raises ValueError on an unknown id of a later rule'):
+            tables = [{'match': 'x'}, {'match': 'y', 'ruling': 'none'}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+            t.catalog.__dict__.pop('rulings', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception), "unknown ruling: 'none'; rule 'y'"
+            )
+
+        form = '; a text of a-z, 0-9, dot and hyphen, with a-z or 0-9 first'
         for ruling, message in (
-            ('\r', "bad ruling: '\\r'"),
-            (0, 'bad ruling: 0'),
+            ('\r', "bad ruling: '\\r'; rule 'x'" + form),
+            (0, "bad ruling: 0; rule 'x'" + form),
+            ('-case', "bad ruling: '-case'; rule 'x'" + form),
         ):
             with t.subTest(
                 'raises ValueError on a ruling of another form', ruling=ruling

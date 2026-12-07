@@ -2011,6 +2011,10 @@ class PlanCommandTests(TestCase):
         )
 
     def test_plan_ruling_id(t) -> None:
+        suffix = (
+            f"; rule '^{FILM}/notes\\.txt$'; a text of a-z, 0-9, dot and "
+            'hyphen, with a-z or 0-9 first'
+        )
         for ruling_id, expected in (
             ('"\\r"', "bad ruling: '\\r'"),
             ('"\\nrmdir\\tunlisted-empty\\t\\t"',
@@ -2026,7 +2030,9 @@ class PlanCommandTests(TestCase):
                 ret = run(*t.plan_arguments)
 
                 t.assertEqual(ret.returncode, 1, ret.stderr)
-                t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
+                t.assertEqual(
+                    ret.stdout, f'plan stopped: {expected}{suffix}\n'
+                )
                 t.assertFalse(t.out.exists())
 
         with t.subTest('stops at an id of another form that no rule names'):
