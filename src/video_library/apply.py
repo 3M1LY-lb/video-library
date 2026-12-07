@@ -256,8 +256,8 @@ class DriveRun:
                 new = self._path(row.new)
                 if not new.exists():
                     problems.append(f'new path missing: {row.new}')
-                elif new.stat().st_size != self._expected_size(row):
-                    problems.append(f'new path has another size: {row.new}')
+                elif problem := self._size_problem(row, new):
+                    problems.append(problem)
             if row.old and not self._moved_out(row):
                 problems.append(f'old path still there: {row.old}')
         return problems
@@ -265,7 +265,20 @@ class DriveRun:
     def _size_problem(self, row: Row, new: Path) -> str:
         """Return why the file at the new path of a done step has another
         size than the listing or the preview file gives, or ''."""
-        raise NotImplementedError
+        size = new.stat().st_size
+        expected = self._expected_size(row)
+        if size == expected:
+            return ''
+        if row.action == 'create':
+            source = f'preview file has size {expected}'
+        elif row.old in self._sizes:
+            source = f'listing says {expected} for {row.old}'
+        else:
+            source = f'listing does not hold the path: {row.old}'
+        return (
+            f'new path has another size: {row.new}; size {size} on the '
+            f'drive, {source}'
+        )
 
     def _moved_out(self, row: Row) -> bool:
         """Return whether the old file of a row is no longer at its old
