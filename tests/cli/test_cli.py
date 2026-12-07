@@ -1432,6 +1432,35 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertEqual(ret.stdout, 'plan stopped: rule table 1 without match\n')
 
+    def test_plan_ruling_table_without_id(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[ruling]]\nid = 'first-case'\n\n"
+            "[[ruling]]\ncase = 'no id'\n\n"
+            "[[rule]]\nmatch = 'x'\nruling = 'first-case'\n"
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stdout, 'plan stopped: ruling table 2 without id\n')
+
+    def test_plan_single_ruling_table(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[ruling]\nid = 'first-case'\n\n"
+            "[[rule]]\nmatch = 'x'\nruling = 'first-case'\n"
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            "plan stopped: bad ruling: {'id': 'first-case'}; "
+            'use [[ruling]] tables\n',
+        )
+
     def test_plan_rule_value_of_another_type(t) -> None:
         t.inputs['damage'].write_text('')
         t.inputs['catalog'].write_text(

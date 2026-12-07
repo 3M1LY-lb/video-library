@@ -829,6 +829,29 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        with t.subTest('raises ValueError on a ruling table without id'):
+            t.catalog._tables = {
+                'ruling': [{'id': 'first-case'}, {'case': 'no id'}]
+            }
+            t.catalog.__dict__.pop('rulings', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog.rulings
+
+            t.assertEqual(str(caught.exception), 'ruling table 2 without id')
+
+        with t.subTest('raises ValueError on a single [ruling] table'):
+            t.catalog._tables = {'ruling': {'id': 'first-case'}}
+            t.catalog.__dict__.pop('rulings', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog.rulings
+
+            t.assertEqual(
+                str(caught.exception),
+                "bad ruling: {'id': 'first-case'}; use [[ruling]] tables",
+            )
+
     def test_collection_tables(t) -> None:
         with t.subTest('holds no table when the catalog holds none'):
             ret = t.catalog.collection_tables
