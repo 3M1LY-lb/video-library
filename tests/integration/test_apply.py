@@ -245,7 +245,10 @@ class DriveRunTests(TestCase):
                     'new path exists: shows/x/x.s01e01.en.srt',
                     'old path missing: Old/gone.mkv',
                     'path leaves the root: ../outside.mkv',
-                    'row has an open ruling: Old/a.srt',
+                    (
+                        'row has an open ruling: Old/a.srt; '
+                        "ruling 'case' is open in the plan"
+                    ),
                 ],
             )
 
@@ -904,7 +907,9 @@ class DriveRunTests(TestCase):
         with t.assertRaises(RunStopped) as caught:
             list(run.apply(real=True))
         t.assertEqual(
-            str(caught.exception), 'row has an open ruling: Old/a.mkv'
+            str(caught.exception),
+            'row has an open ruling: Old/a.mkv; '
+            "ruling 'case' is open in the plan",
         )
 
     def test_apply_scope(t) -> None:
@@ -1347,7 +1352,10 @@ class DriveRunTests(TestCase):
                     'fails: size 8, listing says 3: Bad/bad.mkv',
                     'delete: Full/k (0 bytes)',
                     'fails: old path missing: Bad/gone.mkv',
-                    'fails: row has an open ruling: Old/a.mkv',
+                    (
+                        'fails: row has an open ruling: Old/a.mkv; '
+                        "ruling 'case' is open in the plan"
+                    ),
                     'fails: path leaves the root: ../outside.mkv',
                 ],
             )

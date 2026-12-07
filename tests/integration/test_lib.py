@@ -4423,16 +4423,22 @@ class WritePlanTests(TestCase):
                     (
                         'row has an open ruling: '
                         'copies/one/Show.X.S01E01.Pilot.en.srt'
+                        "; ruling 'copies-x.s01e01' is open in the plan"
                     ),
                     (
                         'row has an open ruling: '
                         'copies/one/Show.X.S01E01.Pilot.mkv'
+                        "; ruling 'copies-x.s01e01' is open in the plan"
                     ),
                     (
                         'row has an open ruling: '
                         'copies/two/Show.X.S01E01.Pilot.mkv'
+                        "; ruling 'copies-x.s01e01' is open in the plan"
                     ),
-                    'row has an open ruling: shows/x/INFO.yaml',
+                    (
+                        'row has an open ruling: shows/x/INFO.yaml; '
+                        "ruling 'copies-x.s01e01' is open in the plan"
+                    ),
                 ],
             )
 
@@ -4446,7 +4452,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'row has an open ruling: '
-                'copies/one/Show.X.S01E01.Pilot.en.srt',
+                'copies/one/Show.X.S01E01.Pilot.en.srt'
+                "; ruling 'copies-x.s01e01' is open in the plan",
             )
             t.assertEqual(after, before)
 

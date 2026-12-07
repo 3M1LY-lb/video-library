@@ -303,6 +303,23 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, [OTHER_MOVE, MOVE])
 
+    @patch.object(apply.DriveRun, '_inside', autospec=True)
+    def test__refusal(t, inside: MagicMock) -> None:
+        for name, row, inside_root, expected in (
+            ('refuses a row with an open ruling by its old path',
+             Row('move', 'old/held.mkv', 'new/held.mkv', 'held-case'), True,
+             ("row has an open ruling: old/held.mkv; ruling 'held-case' "
+              'is open in the plan')),
+            ('refuses a create row with an open ruling by its new path',
+             Row('create', '', 'new/held.yaml', 'held-case'), True,
+             ("row has an open ruling: new/held.yaml; ruling 'held-case' "
+              'is open in the plan')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                inside.return_value = inside_root
+                ret = t.drive_run._refusal(row)
+                t.assertEqual(ret, expected)
+
 
 def _steps(doubles: dict[str, object]) -> Mock:
     """Return a mock that records the calls of the doubles in one list."""
