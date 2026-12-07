@@ -2987,6 +2987,7 @@ class LibraryTests(TestCase):
                                 True,
                             )
                         ],
+                        library_folder='movies/m.2001',
                         show='x',
                         verified_on='2001-02-03',
                         kept_entries={},
@@ -3016,6 +3017,7 @@ class LibraryTests(TestCase):
                                 count=2,
                             ),
                         ],
+                        library_folder='shows/x',
                         show='',
                         verified_on='2001-02-03',
                         kept_entries=sentinel.kept,
@@ -3134,6 +3136,7 @@ class LibraryTests(TestCase):
             )
             info_file_class.assert_called_with(
                 [],
+                library_folder='shows/y',
                 show='',
                 verified_on='2001-02-03',
                 kept_entries={'b.mkv': 'b'},
@@ -3201,6 +3204,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {'movies/m.2001/INFO.yaml': 'text'})
             info_file_class.assert_called_once_with(
                 [],
+                library_folder='movies/m.2001',
                 show='x',
                 verified_on='2001-02-03',
                 kept_entries=sentinel.carried,
@@ -3332,6 +3336,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {'movies/saga/020.0.m.2001/INFO.yaml': 'text'})
             info_file_class.assert_called_once_with(
                 [library.InfoItem('m.2001.mkv', None, sentinel.c, '', False)],
+                library_folder='movies/saga/020.0.m.2001',
                 show='',
                 verified_on='2001-02-03',
                 kept_entries={},
@@ -3978,7 +3983,9 @@ class LibraryTests(TestCase):
                 t.library._carried_entries
 
             t.assertEqual(
-                str(caught.exception), 'kept entries cover new files: n.mkv'
+                str(caught.exception),
+                'kept entries cover new files: n.mkv; '
+                'folder movies/n: key n.mkv',
             )
 
         with t.subTest('raises ValueError for a kept name that moves on'):
@@ -3991,7 +3998,9 @@ class LibraryTests(TestCase):
                 t.library._carried_entries
 
             t.assertEqual(
-                str(caught.exception), 'kept entries cover new files: n.mkv'
+                str(caught.exception),
+                'kept entries cover new files: n.mkv; '
+                'folder movies/n: key n.mkv',
             )
 
         with t.subTest('raises ValueError for two entries of one new name'):
@@ -4008,7 +4017,49 @@ class LibraryTests(TestCase):
                 t.library._carried_entries
 
             t.assertEqual(
-                str(caught.exception), 'kept entries cover new files: o.mkv'
+                str(caught.exception),
+                'kept entries cover new files: o.mkv; '
+                'folder movies/o: key o.mkv',
+            )
+
+        with t.subTest('raises ValueError for kept names of two new folders'):
+            t.library._kept_entries = {
+                'movies/m': {'m.mkv': 'carried'},
+                'movies/n': {'n.mkv': 'kept', 'r.mkv': 'kept'},
+                'movies/p': {'p.mkv': 'carried'},
+                'movies/q': {'q.mkv': 'kept'},
+                'movies/r': {'r.mkv': 'carried'},
+            }
+            t.library._carried = {
+                'movies/p/p.mkv': 'movies/q/q.mkv',
+                'movies/m/m.mkv': 'movies/n/n.mkv',
+                'movies/r/r.mkv': 'movies/n/r.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: q.mkv, n.mkv, r.mkv; '
+                'folder movies/n: key n.mkv, r.mkv; '
+                'folder movies/q: key q.mkv',
+            )
+
+        with t.subTest('names the library folder of a season folder'):
+            t.library._kept_entries = {
+                'shows/y': {'y.mkv': 'carried'},
+                'shows/x': {'x.s01e01.mkv': 'kept'},
+            }
+            t.library._carried = {'shows/y/y.mkv': 'shows/x/s01/x.s01e01.mkv'}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e01.mkv; '
+                'folder shows/x: key x.s01e01.mkv',
             )
 
         t.library.__dict__.pop('_carried_entries', None)
@@ -4079,7 +4130,49 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries cover new files: x.s01e01.mkv',
+                'kept entries cover new files: x.s01e01.mkv; '
+                'folder shows/x: crc32 x.s01e01.mkv',
+            )
+
+        with t.subTest('raises ValueError for kept names of two folders'):
+            t.library.__dict__.pop('_kept_crc32', None)
+            t.library._old_crc32 = {
+                'movies/m': {'m.mkv': '0000000F'},
+                'shows/x': {
+                    'x.s01e01.mkv': '0000000A',
+                    'x.s01e02.mkv': '0000000B',
+                },
+            }
+            t.library._renamed = {
+                'shows/y/y.mkv': 'shows/x/x.s01e01.mkv',
+                'movies/n/n.mkv': 'movies/m/m.mkv',
+                'shows/z/z.mkv': 'shows/x/x.s01e02.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e01.mkv, m.mkv, '
+                'x.s01e02.mkv; folder movies/m: crc32 m.mkv; '
+                'folder shows/x: crc32 x.s01e01.mkv, x.s01e02.mkv',
+            )
+
+        with t.subTest('names the library folder of a season folder'):
+            t.library.__dict__.pop('_kept_crc32', None)
+            t.library._old_crc32 = {'shows/y': {'y.s01e02.mkv': '0000000C'}}
+            t.library._renamed = {
+                'shows/y/Show.Y.S01E02.mkv': 'shows/y/s01/y.s01e02.mkv'
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: y.s01e02.mkv; '
+                'folder shows/y: crc32 y.s01e02.mkv',
             )
 
     @patch.object(Library, '_owns', autospec=True, return_value=False)
@@ -5758,3 +5851,21 @@ class Is3dLabelTests(TestCase):
             with t.subTest(repr(label)):
                 ret = is_3d_label(label)
                 t.assertIs(ret, False)
+
+
+class CoveredErrorTests(TestCase):
+    """Unit tests for video_library.library._covered_error."""
+
+    def test_names_the_keys_of_each_folder(t) -> None:
+        ret = library._covered_error(
+            ['b.mkv', 'a.mkv', 'c.mkv'],
+            {'shows/y': {'c.mkv', 'b.mkv'}, 'movies/m': {'a.mkv'}},
+            'crc32',
+        )
+
+        t.assertEqual(
+            str(ret),
+            'kept entries cover new files: b.mkv, a.mkv, c.mkv; '
+            'folder movies/m: crc32 a.mkv; '
+            'folder shows/y: crc32 b.mkv, c.mkv',
+        )

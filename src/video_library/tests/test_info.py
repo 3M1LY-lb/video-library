@@ -392,6 +392,8 @@ class InfoFileTests(TestCase):
             ]
             t.info_file._kept_entries = {'x.s01e02.mkv': '  x.s01e02.mkv:'}
             t.info_file._kept_spans = [((1, 2), (1, 3))]
+            t.info_file._library_folder = 'shows/x'
+            t.info_file._cover_keys = ['x.s01e02.mkv']
             t.info_file.__dict__.pop('_entries', None)
 
             with t.assertRaises(ValueError) as caught:
@@ -399,7 +401,8 @@ class InfoFileTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries cover new files: x.s01e02.mkv',
+                'kept entries cover new files: x.s01e02.mkv; '
+                'folder shows/x: key x.s01e02.mkv',
             )
 
         with t.subTest('gives no entry to a copy under a kept range key'):
@@ -505,20 +508,34 @@ class InfoFileTests(TestCase):
                 ret = t.info_file._meets_kept(low, high)
                 t.assertEqual(ret, expected)
 
-    def test__kept_spans(t) -> None:
-        t.info_file._kept_entries = dict.fromkeys(
-            [
-                's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
-                'x.clip.mkv', 's01e099-s01e100', 'x.s06e01e02.title.mkv',
-            ],
-            '',
-        )  # fmt: skip
-        # The spans of the range keys stay in _kept_ranges.
-        t.info_file._kept_ranges = [((9, 1), (9, 2))]
+    @patch(f'{SRC}._episode_spans', autospec=True)
+    def test__kept_spans(t, episode_spans: Mock) -> None:
+        t.info_file._kept_entries = {'x.s01e01.mkv': 'entry'}
 
         ret = t.info_file._kept_spans
 
-        t.assertEqual(ret, [((5, 10), (5, 11)), ((6, 1), (6, 3))])
+        t.assertIs(ret, episode_spans.return_value)
+        episode_spans.assert_called_once_with({'x.s01e01.mkv': 'entry'})
+
+    @patch(f'{SRC}._key_covers', autospec=True)
+    def test__cover_keys(t, key_covers: Mock) -> None:
+        covers = {
+            ('b-key', 'x.s01e01.mkv'),
+            ('b-key', 'x.s01e02.mkv'),
+            ('x.s01e02.mkv', 'x.s01e02.mkv'),
+        }
+        key_covers.side_effect = lambda key, item: (key, item.name) in covers
+        t.info_file._items = [
+            item('x.s01e01.mkv', (1, 1), PLAIN),
+            item('x.s01e02.mkv', (1, 2), PLAIN),
+        ]
+        t.info_file._kept_entries = dict.fromkeys(
+            ['x.s01e02.mkv', 'b-key', 'a-key'], 'entry'
+        )
+
+        ret = t.info_file._cover_keys
+
+        t.assertEqual(ret, ['b-key', 'x.s01e02.mkv'])
 
     def test__keyed(t) -> None:
         t.info_file._kept_ranges = [((1, 1), (1, 3))]
@@ -967,6 +984,73 @@ class AttributeLinesTests(TestCase):
         ret = info._attribute_lines(attributes)
 
         t.assertEqual(ret, ['    first: <one>', '    last: <two>'])
+
+
+class EpisodeSpansTests(TestCase):
+    """Unit tests for video_library.info._episode_spans."""
+
+    def test__episode_spans(t) -> None:
+        keys = [
+            's02e02-s02e08',
+            's03-s04',
+            'x.s05e010.title.mkv',
+            'extras',
+            'x.clip.mkv',
+            's01e099-s01e100',
+            'x.s06e01e02.title.mkv',
+        ]
+
+        ret = info._episode_spans(keys)
+
+        t.assertEqual(ret, [((5, 10), (5, 11)), ((6, 1), (6, 3))])
+
+
+class KeyCoversTests(TestCase):
+    """Unit tests for video_library.info._key_covers."""
+
+    @patch(f'{SRC}._range_spans', autospec=True)
+    @patch(f'{SRC}._episode_spans', autospec=True)
+    def test__key_covers(t, episode_spans: Mock, range_spans: Mock) -> None:
+        plain = item('x.s01e02.mkv', (1, 2), PLAIN)
+        moved = moved_video('x.s01e02.mkv', (1, 2), PLAIN)
+        en_copy = episode_copy('x.s01e02.en.mkv', (1, 2), PLAIN)
+        moved_copy = en_copy._replace(moved=True)
+        clip = item('x.clip.mkv', None, PLAIN)
+        meets, misses = [((1, 2), (1, 3))], [((1, 3), (1, 4))]
+        for name, key, new, spans, ranges, expected in (
+            ('the key of its name', 'x.s01e02.mkv', plain, [], [], True),
+            ('the key of the name of a copy', 'x.s01e02.en.mkv', en_copy,
+             [], [], True),
+            ('an episode key of its episode', 'e-key', plain, meets, [], True),
+            ('an episode key of another episode', 'e-key', plain, misses, [],
+             False),
+            ('a range key of a moved video', 'r-key', moved, [], meets, True),
+            ('a range key of a video that stays', 'r-key', plain, [], meets,
+             False),
+            ('a range key of a moved copy', 'r-key', moved_copy, [], meets,
+             False),
+            ('a key of a file without a code', 'e-key', clip, meets, [],
+             False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                episode_spans.return_value = list(spans)
+                range_spans.return_value = ranges
+
+                ret = info._key_covers(key, new)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('reads the spans of the key alone'):
+            episode_spans.reset_mock()
+            range_spans.reset_mock()
+            episode_spans.return_value = []
+            range_spans.return_value = meets
+
+            ret = info._key_covers('r-key', moved)
+
+            t.assertTrue(ret)
+            episode_spans.assert_called_once_with(['r-key'])
+            range_spans.assert_called_once_with(['r-key'])
 
 
 class RangeSpansTests(TestCase):

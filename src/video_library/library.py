@@ -2016,6 +2016,14 @@ def _target_of(pair: tuple[str, InfoItem]) -> str:
     return pair[0]
 
 
+def _covered_error(
+    names: list[str], keys: dict[str, set[str]], word: str
+) -> ValueError:
+    """Return the stop for new files that kept keys cover: the names, then
+    the keys of each library folder after the word of their section."""
+    raise NotImplementedError
+
+
 def _deepest_first(folder: str) -> tuple[int, str]:
     """Return the sort key that puts inner folders first."""
     return -folder.count('/'), folder

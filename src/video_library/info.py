@@ -197,6 +197,11 @@ class InfoFile:
                 spans.append(((season, first), (season, last + 1)))
         return spans
 
+    @cached_property
+    def _cover_keys(self) -> list[str]:
+        """The kept keys that cover the new files, in sorted order."""
+        raise NotImplementedError
+
     @property
     def _keyed(self) -> list[InfoItem]:
         """The new files, without the copies that stay under a kept range
@@ -390,6 +395,20 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
         for name, value in attributes.items()
             if value
     ]  # fmt: skip
+
+
+def _episode_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
+    """Return the episode codes that each key of an episode file of `keys`
+    covers: from the first code up to the second, without it."""
+    raise NotImplementedError
+
+
+def _key_covers(key: str, item: InfoItem) -> bool:
+    """Return whether one kept key covers a new file: the key of its name,
+    a key of an episode file of one of its episodes, or a range key of one
+    of its episodes when the plan moves the video in its folder. A copy of
+    an episode takes only the key of its name."""
+    raise NotImplementedError
 
 
 def _range_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:

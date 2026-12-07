@@ -3843,7 +3843,8 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries cover new files: film.2001.mp4',
+                'kept entries cover new files: film.2001.mp4'
+                '; folder movies/film.2001: key film.2001.mp4',
             )
 
         with t.subTest('a renamed copy carries its CRC32 value'):
@@ -5023,7 +5024,8 @@ class WritePlanTests(TestCase):
 
                     t.assertEqual(
                         str(caught.exception),
-                        'kept entries cover new files: x.s01e02.mkv',
+                        'kept entries cover new files: x.s01e02.mkv'
+                        '; folder shows/x: key s01e01-s01e02',
                     )
                     t.assertFalse(t.out.exists())
 
@@ -6807,7 +6809,74 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries cover new files: film.one.mkv',
+                'kept entries cover new files: film.one.mkv'
+                '; folder movies/film.one: key film.one.mkv',
+            )
+
+        with t.subTest('stops at a CRC32 value of a name in a season folder'):
+            folder = t.root.parent / 'season-value'
+            folder.mkdir()
+            texts = {
+                'shows/y/INFO.yaml': (
+                    'files:\n'
+                    '  Show.Y.S01E02.mkv:\n'
+                    '    source: WEB-DL\n'
+                    'crc32:\n'
+                    "  y.s01e02.mkv: '0000AAAA'\n"
+                )
+            }
+            files = [
+                *texts,
+                'shows/y/Show.Y.S01E02.mkv',
+                'shows/y/y.s02e01.mkv',
+            ]
+            catalog = (
+                "[[rule]]\nmatch = '^shows/y/INFO\\.yaml$'\n"
+                "action = 'remove'\n"
+                "kept_entries = ['Show.Y.S01E02.mkv']\n\n"
+                "[[rule]]\nmatch = '^shows/y/Show'\nshow = 'y'\n"
+                'regular_seasons = 2\n\n'
+                "[[rule]]\nmatch = '^shows/y/y\\.'\naction = 'keep'\n"
+            )
+            inputs = listed_inputs(folder, texts, files, catalog)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: y.s01e02.mkv; '
+                'folder shows/y: crc32 y.s01e02.mkv',
+            )
+
+        with t.subTest('stops at a carried name in a season folder'):
+            folder = t.root.parent / 'season-name'
+            folder.mkdir()
+            texts = {
+                'shows/x/INFO.yaml': 'files:\n  x.s01e01.mkv:\n',
+                'shows/y/INFO.yaml': 'files:\n  y.s01e01.mkv:\n',
+            }
+            files = [*texts, 'shows/y/y.s01e01.mkv', 'shows/x/x.s02e01.mkv']
+            catalog = (
+                "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\n"
+                "action = 'remove'\nkept_entries = ['x.s01e01.mkv']\n\n"
+                "[[rule]]\nmatch = '^shows/y/INFO\\.yaml$'\n"
+                "action = 'remove'\nkept_entries = ['y.s01e01.mkv']\n\n"
+                "[[rule]]\nmatch = '^shows/y/'\nshow = 'x'\n"
+                'regular_seasons = 2\n\n'
+                "[[rule]]\nmatch = '^shows/x/x\\.'\naction = 'keep'\n"
+            )
+            inputs = listed_inputs(folder, texts, files, catalog)
+            out = folder / 'plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e01.mkv; '
+                'folder shows/x: key x.s01e01.mkv',
             )
 
         with t.subTest('stops at the value of a file outside the listing'):
