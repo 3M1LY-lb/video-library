@@ -2,6 +2,9 @@
 
 import re
 
+from video_library.catalog import (
+    LAYOUT_WORDS,
+)
 from video_library.names import slug
 
 Claims = tuple[tuple[str, re.Pattern[str]], ...]
@@ -72,6 +75,12 @@ BRACKET_TEXT = re.compile(r'\[([^\]]*)\]')
 TRAILING_GROUP = re.compile(r'-([a-z0-9]+(?:\.[a-z0-9]+)*)$', re.IGNORECASE)
 NOT_GROUP = re.compile(
     rf'{EDGE}(?:{TAG_WORDS}|dl|rip|hd|ma|e?ac3)(?![a-z])', re.IGNORECASE
+)
+# The 3D format words, such as `hsbs` and `hou`, are never a group.
+# TAG_WORDS and NOT_GROUP leave them out: a 3D word can stand in a title,
+# and NOT_GROUP leads a channel pair.
+TAG_3D = re.compile(
+    rf'{EDGE}(?:3d|hou|{"|".join(LAYOUT_WORDS)})(?![a-z])', re.IGNORECASE
 )
 NUMBERS = re.compile(r'[0-9.]*')
 LINE_END = re.compile(r'[ ._-]+$')
@@ -375,12 +384,14 @@ def _group_like(text: str) -> bool:
         or CRC32.fullmatch(f'[{text}]')
         or DVD.fullmatch(text)
         or TITLE_END.search(text)
+        or TAG_3D.search(text)
     )
 
 
 def _tags_only(text: str) -> bool:
-    """Return whether the text holds only stream tags and numbers."""
-    rest = NOT_GROUP.sub('', text)
+    """Return whether the text holds only stream tags, 3D words and
+    numbers."""
+    rest = NOT_GROUP.sub('', TAG_3D.sub('', text))
     return bool(NUMBERS.fullmatch(rest))
 
 
