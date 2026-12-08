@@ -259,6 +259,21 @@ class SaveFileTests(TestCase):
                 'form YYYY-MM-DDTHH:MM:SSZ',
             )
 
+        with t.subTest('cuts a long path of the listing'):
+            listed = json.loads(t.path.read_text())
+            listed['state']['listing'] = {
+                'path': 'a' * 5000,
+                'modified': '1970-01-02T00:00:00Z',
+            }
+            t.path.write_text(json.dumps(listed))
+
+            ret = SaveFile(t.path).status
+
+            t.assertEqual(
+                ret[2],
+                f'listing: {"a" * 200}..., modified 1970-01-02T00:00:00Z',
+            )
+
     def test_folders(t) -> None:
         t.path.write_text(
             document(('d', 'Film', 4096), ('f', 'Film/film.mkv', 700))

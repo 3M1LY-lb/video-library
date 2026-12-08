@@ -537,6 +537,16 @@ class SaveFileTests(TestCase):
 
             t.assertEqual(ret, 'listing: l\\x1b.tsv, modified when')
 
+        with t.subTest('cuts a long path of the listing'):
+            listing_state.return_value = {
+                'path': LONG_PATH,
+                'modified': 'when',
+            }
+
+            ret = t.save_file._listing_line
+
+            t.assertEqual(ret, f'listing: {CUT_PATH}, modified when')
+
     @patch(f'{SRC}._is_utc_time', autospec=True)
     @patch(f'{SRC}._names_a_listing', autospec=True)
     def test__listing_state(
