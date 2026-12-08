@@ -354,13 +354,17 @@ def tree_bytes(folder: Path) -> dict[str, bytes]:
     }  # fmt: skip
 
 
-def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-    """Run the installed command with `arguments`."""
+def run(
+    *arguments: str, timeout: float | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run the installed command with `arguments`. A run past `timeout`
+    seconds raises `subprocess.TimeoutExpired`."""
     return subprocess.run(
         [sys.executable, '-I', str(COMMAND), *arguments],
         capture_output=True,
         text=True,
         check=False,
+        timeout=timeout,
     )
 
 
@@ -3464,4 +3468,22 @@ class InspectCommandTests(TestCase):
                 f'inspect stopped: bad save file {t.batch}: not a JSON '
                 'object; a JSON object with format, version, root, state and '
                 'files\n',
+            )
+
+        with t.subTest('stops at a FIFO without a hang'):
+            fifo = t.root / 'fifo.json'
+            os.mkfifo(fifo)
+
+            try:
+                ret = run(
+                    'inspect', 'status', '--batch', str(fifo), timeout=10
+                )
+            except subprocess.TimeoutExpired:
+                t.fail('inspect status hangs at a FIFO')
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'inspect stopped: bad save file {fifo}: not a regular file; '
+                'a regular file\n',
             )

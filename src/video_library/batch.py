@@ -29,6 +29,7 @@ _MEMBERS = ('format', 'version', 'root', 'state', 'files')
 _ENTRY = ('path', 'kind', 'size', 'mtime_ns', 'facts')
 _SHOWN = 40
 _PATH_SHOWN = 200
+_MOST_BYTES = 256 * 1024 * 1024
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _UTC_TIME = re.compile(
     r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
@@ -516,6 +517,21 @@ def _shown(text: str, cut: int = _SHOWN) -> str:
     return f'{shown[:cut]}...'
 
 
+def _read_whole(path: Path) -> bytes:
+    """Return the bytes of the regular file at `path`, read without a
+    block.
+
+    Raises
+    ------
+    OSError
+        The file cannot be opened or read.
+    _BadFile
+        `path` is not a regular file, or the file holds more than
+        `_MOST_BYTES` bytes.
+    """
+    raise NotImplementedError
+
+
 def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """Return the JSON object of the members `pairs`.
 
@@ -541,8 +557,24 @@ def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return members
 
 
+def _finite_number(text: str) -> float:
+    """Return the number of the JSON number text `text`.
+
+    Raises
+    ------
+    _BadMember
+        The number is not finite: NaN, Infinity, -Infinity, or a number
+        that reads as an infinity, such as 1e999.
+    """
+    raise NotImplementedError
+
+
 class _BadMember(ValueError):
     """A member of the save file that the load refuses."""
+
+
+class _BadFile(ValueError):
+    """A save file that the load refuses as a file."""
 
 
 def _texts(value: Any) -> Iterator[str]:

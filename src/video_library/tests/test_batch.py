@@ -1,4 +1,7 @@
+from errno import ENXIO
+from os import O_NOCTTY, O_NONBLOCK, O_RDONLY
 from pathlib import Path
+from stat import S_IFIFO, S_IFREG
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -12,12 +15,15 @@ from unittest.mock import (
 from video_library.batch import (
     ListedFile,
     SaveFile,
+    _BadFile,
     _BadMember,
     _entries_of,
+    _finite_number,
     _is_utc_time,
     _listing_state_of,
     _members,
     _names_a_listing,
+    _read_whole,
     _shown,
     _write_whole,
 )
@@ -141,6 +147,11 @@ class SaveFileTests(TestCase):
             t.save_file._document = document(entry('a'))
             ret = t.save_file._listed_entries
             t.assertEqual(ret, [entry('a')])
+
+        with t.subTest('returns the files of a document with a root'):
+            t.save_file._document = document(entry('a'), root='r')
+            ret = t.save_file._listed_entries
+            t.assertEqual(ret, [entry('a')])
         for label, value, line in (
             (
                 'refuses a document that is no object',
@@ -156,6 +167,11 @@ class SaveFileTests(TestCase):
                 'refuses a state that is no object',
                 document(state=[]),
                 'state; an object',
+            ),
+            (
+                'refuses a root that is no text',
+                document(root=1),
+                'root; null or a text',
             ),
         ):
             with t.subTest(label):
@@ -203,14 +219,27 @@ class SaveFileTests(TestCase):
                     str(caught.exception), f'bad save file batch.json: {line}'
                 )
 
+    @patch(
+        f'{SRC}._finite_number',
+        autospec=True,
+        side_effect=_BadMember('number detail'),
+    )
+    @patch(f'{SRC}._read_whole', autospec=True)
     @patch(f'{SRC}._members', autospec=True, side_effect=_members)
-    def test__document(t, members: Mock) -> None:
+    def test__document(
+        t, members: Mock, read_whole: Mock, finite_number: Mock
+    ) -> None:
         t.save_file._path = MagicMock(spec=Path)
         t.save_file._path.__str__.return_value = 'batch.json'
+        t.save_file._path.read_bytes.return_value = b'{"read": "direct"}'
         with t.subTest('parses the JSON text of the save file'):
-            t.save_file._path.read_bytes.return_value = b'{"files": [1]}'
+            read_whole.return_value = b'{"files": [1]}'
+
             ret = t.save_file._document
+
             t.assertEqual(ret, {'files': [1]})
+            read_whole.assert_called_once_with(t.save_file._path)
+            t.save_file._path.read_bytes.assert_not_called()
         for label, data, error in (
             (
                 'refuses an empty file',
@@ -228,7 +257,7 @@ class SaveFileTests(TestCase):
         ):
             with t.subTest(label):
                 t.save_file.__dict__.pop('_document', None)
-                t.save_file._path.read_bytes.return_value = data
+                read_whole.return_value = data
 
                 with t.assertRaises(ValueError) as caught:
                     t.save_file._document
@@ -240,7 +269,7 @@ class SaveFileTests(TestCase):
 
         with t.subTest('refuses a file that nests past the depth limit'):
             t.save_file.__dict__.pop('_document', None)
-            t.save_file._path.read_bytes.return_value = b'[' * 100000
+            read_whole.return_value = b'[' * 100000
 
             with t.assertRaises(ValueError) as caught:
                 t.save_file._document
@@ -251,9 +280,28 @@ class SaveFileTests(TestCase):
                 r'with format, version, root, state and files$',
             )
 
+        for label, text, argument in (
+            ('passes a constant to _finite_number', b'[NaN]', 'NaN'),
+            ('passes a number with an exponent to _finite_number',
+             b'[1e999]', '1e999'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.save_file.__dict__.pop('_document', None)
+                read_whole.return_value = text
+                finite_number.reset_mock()
+
+                with t.assertRaises(ValueError) as caught:
+                    t.save_file._document
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'bad save file batch.json: number detail',
+                )
+                finite_number.assert_called_once_with(argument)
+
         with t.subTest('refuses a member that _members refuses'):
             t.save_file.__dict__.pop('_document', None)
-            t.save_file._path.read_bytes.return_value = b'{"a": 1}'
+            read_whole.return_value = b'{"a": 1}'
             members.reset_mock()
             members.side_effect = _BadMember('detail')
 
@@ -264,6 +312,17 @@ class SaveFileTests(TestCase):
                 str(caught.exception), 'bad save file batch.json: detail'
             )
             members.assert_called_once_with([('a', 1)])
+
+        with t.subTest('refuses a save file that _read_whole refuses'):
+            t.save_file.__dict__.pop('_document', None)
+            read_whole.side_effect = _BadFile('file detail')
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._document
+
+            t.assertEqual(
+                str(caught.exception), 'bad save file batch.json: file detail'
+            )
 
     def test__stop_head(t) -> None:
         with t.subTest('names the save file'):
@@ -380,6 +439,22 @@ class SaveFileTests(TestCase):
                 f'files entry 2: mtime_ns of {CUT_PATH}: -1; {TIME}',
             ),
             (
+                'refuses a size above 2**63 - 1',
+                entry('a', size=2**63),
+                (
+                    'files entry 2: size of a: 9223372036854775808; a whole '
+                    'number of bytes, at most 9223372036854775807'
+                ),
+            ),
+            (
+                'refuses a time above 2**63 - 1',
+                entry('a', mtime=2**63),
+                (
+                    'files entry 2: mtime_ns of a: 9223372036854775808; a '
+                    'whole number of nanoseconds, at most 9223372036854775807'
+                ),
+            ),
+            (
                 'refuses facts that are no object',
                 {**entry('a'), 'facts': []},
                 'files entry 2: facts of a: []; an object',
@@ -421,6 +496,14 @@ class SaveFileTests(TestCase):
                 'bad save file batch.json: files entry 3: path problem: '
                 f'{"a" * 186}...; a path inside the root',
             )
+
+        with t.subTest('returns an entry at 2**63 - 1'):
+            path_problem.return_value = ''
+            bound = entry('a', size=2**63 - 1, mtime=2**63 - 1)
+
+            ret = t.save_file._entry(1, bound)
+
+            t.assertEqual(ret, entry('a', size=2**63 - 1, mtime=2**63 - 1))
 
     @patch.object(
         SaveFile,
@@ -723,6 +806,19 @@ class SaveFileTests(TestCase):
         t.assertIn(b'\n      "path": "\xc3\xa9",\n', ret)
         t.assertTrue(ret.endswith(b'\n}\n'))
 
+        with t.subTest('refuses a number that JSON does not define'):
+            t.save_file._source = Path('listing.tsv')
+            valid_document.return_value = {'facts': {'a': float('inf')}}
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._data
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: value NaN or an infinity; a finite '
+                'number',
+            )
+
     @patch.object(SaveFile, '_entries', new_callable=PropertyMock)
     def test__valid_document(t, entries: PropertyMock) -> None:
         t.save_file._document = document(entry('a'))
@@ -905,6 +1001,89 @@ class ShownTests(TestCase):
             t.assertEqual(ret, '\\x1b' * 10 + '...')
 
 
+class ReadWholeTests(TestCase):
+    """Unit tests for video_library.batch._read_whole."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_reads_the_regular_file_without_a_block(t, os: Mock) -> None:
+        os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
+        os.O_NONBLOCK = O_NONBLOCK
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        file = os.fdopen.return_value.__enter__.return_value
+        file.read.return_value = b'data'
+
+        ret = _read_whole(Path('batch.json'))
+
+        t.assertEqual(ret, b'data')
+        os.open.assert_called_once_with(
+            Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK
+        )
+        os.fdopen.assert_called_once_with(
+            os.open.return_value, 'rb', closefd=False
+        )
+        os.fstat.assert_called_once_with(os.open.return_value)
+        file.read.assert_called_once_with(268435457)
+        os.close.assert_called_once_with(os.open.return_value)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_file_that_is_not_regular(t, os: Mock) -> None:
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFIFO)
+        for label, open_error, closes in (
+            ('refuses a FIFO by its mode', None,
+             [call(os.open.return_value)]),
+            ('refuses a socket, whose open fails with ENXIO',
+             OSError(ENXIO, 'No such device or address'), []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                os.reset_mock()
+                os.open.side_effect = open_error
+
+                with t.assertRaises(_BadFile) as caught:
+                    _read_whole(Path('batch.json'))
+
+                t.assertEqual(
+                    str(caught.exception), 'not a regular file; a regular file'
+                )
+                os.fdopen.assert_not_called()
+                t.assertEqual(os.close.call_args_list, closes)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_keeps_another_error_of_the_open(t, os: Mock) -> None:
+        os.open.side_effect = FileNotFoundError(
+            2, 'No such file or directory', 'batch.json'
+        )
+
+        with t.assertRaises(FileNotFoundError) as caught:
+            _read_whole(Path('batch.json'))
+
+        t.assertEqual(
+            str(caught.exception),
+            "[Errno 2] No such file or directory: 'batch.json'",
+        )
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_file_above_256_mib(t, os: Mock) -> None:
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        data = MagicMock(spec=bytes)
+        os.fdopen.return_value.__enter__.return_value.read.return_value = data
+        with t.subTest('keeps a file of 256 MiB'):
+            data.__len__.return_value = 268435456
+            ret = _read_whole(Path('batch.json'))
+            t.assertIs(ret, data)
+
+        with t.subTest('refuses a file of 256 MiB and 1 byte'):
+            data.__len__.return_value = 268435457
+
+            with t.assertRaises(_BadFile) as caught:
+                _read_whole(Path('batch.json'))
+
+            t.assertEqual(
+                str(caught.exception),
+                'more than 268435456 bytes; a save file of at most '
+                '268435456 bytes',
+            )
+
+
 class MembersTests(TestCase):
     """Unit tests for video_library.batch._members."""
 
@@ -940,6 +1119,31 @@ class MembersTests(TestCase):
                     _members(pairs)
 
                 t.assertEqual(str(caught.exception), line)
+
+
+class FiniteNumberTests(TestCase):
+    """Unit tests for video_library.batch._finite_number."""
+
+    def test_returns_a_finite_number(t) -> None:
+        ret = _finite_number('-1.5e3')
+        t.assertEqual(ret, -1500.0)
+
+    def test_refuses_a_number_that_is_not_finite(t) -> None:
+        for text, shown in (
+            ('NaN', 'NaN'),
+            ('Infinity', 'Infinity'),
+            ('-Infinity', '-Infinity'),
+            ('1e999', '1e999'),
+            ('-1e999', '-1e999'),
+            (f'{"1" * 50}e999', f'{"1" * 40}...'),
+        ):
+            with t.subTest(f'refuses {shown}'):
+                with t.assertRaises(_BadMember) as caught:
+                    _finite_number(text)
+
+                t.assertEqual(
+                    str(caught.exception), f'value {shown}; a finite number'
+                )
 
 
 class NamesAListingTests(TestCase):

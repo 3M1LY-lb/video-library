@@ -2,6 +2,7 @@ import json
 import os
 from io import FileIO
 from pathlib import Path
+from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -106,6 +107,42 @@ class SaveFileTests(TestCase):
                 document().replace('"video-library-batch"', '"\\udc80"'),
                 f'member "format": "\\udc80"; {UTF8}',
             ),
+            (
+                'refuses NaN in facts',
+                document(('f', 'a', 7)).replace(
+                    '"facts": {}', '"facts": {"crc32": NaN}'
+                ),
+                'value NaN; a finite number',
+            ),
+            (
+                'refuses a size of 30 digits',
+                document(('f', 'a', 10**29)),
+                (
+                    'files entry 1: size of a: '
+                    '100000000000000000000000000000; a whole number of '
+                    'bytes, at most 9223372036854775807'
+                ),
+            ),
+            (
+                'refuses a time above 2**63 - 1',
+                document(('f', 'a', 7)).replace(
+                    '"mtime_ns": null', '"mtime_ns": 9223372036854775808'
+                ),
+                (
+                    'files entry 1: mtime_ns of a: 9223372036854775808; a '
+                    'whole number of nanoseconds, at most 9223372036854775807'
+                ),
+            ),
+            (
+                'refuses a root that is no text',
+                document().replace('"root": null', '"root": 1'),
+                'root; null or a text',
+            ),
+            (
+                'refuses a number that reads as an infinity',
+                document().replace('"root": null', '"root": 1e999'),
+                'value 1e999; a finite number',
+            ),
         ):
             with t.subTest(label):
                 t.save_file.__dict__.pop('_document', None)
@@ -117,6 +154,39 @@ class SaveFileTests(TestCase):
                 t.assertEqual(
                     str(caught.exception), f'bad save file {t.path}: {line}'
                 )
+
+        listener = socket(AF_UNIX)
+        t.addCleanup(listener.close)
+        listener.bind(str(t.path.with_name('socket.json')))
+        t.path.with_name('folder.json').mkdir()
+        for label, path in (
+            ('refuses a folder', t.path.with_name('folder.json')),
+            ('refuses a socket', t.path.with_name('socket.json')),
+            ('refuses a device', Path('/dev/null')),
+        ):
+            with t.subTest(label):
+                with t.assertRaises((ValueError, OSError)) as caught:
+                    SaveFile(path).files
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad save file {path}: not a regular file; a regular '
+                    'file',
+                )
+                t.assertIsInstance(caught.exception, ValueError)
+
+        with t.subTest('refuses a save file above the bound'):
+            t.path.touch()
+            os.truncate(t.path, 268435457)
+
+            with t.assertRaises(ValueError) as caught:
+                SaveFile(t.path).files
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad save file {t.path}: more than 268435456 bytes; a save '
+                'file of at most 268435456 bytes',
+            )
 
     def test_make(t) -> None:
         listing = t.path.with_name('listing.tsv')
