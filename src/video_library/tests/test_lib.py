@@ -2,7 +2,13 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
-from video_library.lib import check_plan, drive_run, write_plan
+from video_library.lib import (
+    SaveFile,
+    _listed,
+    check_plan,
+    drive_run,
+    write_plan,
+)
 
 SRC = 'video_library.lib'
 
@@ -128,6 +134,7 @@ class CheckPlanTests(TestCase):
                 sentinel.preview,
                 None,
                 None,
+                '--listing',
             )
             plan.parent.__truediv__.assert_called_once_with('preview')
 
@@ -146,6 +153,7 @@ class CheckPlanTests(TestCase):
                 sentinel.preview,
                 resolve_preview.return_value,
                 None,
+                '--listing',
             )
 
         with t.subTest('passes the catalog that the plan read'):
@@ -166,6 +174,7 @@ class CheckPlanTests(TestCase):
                 sentinel.preview,
                 None,
                 catalog.return_value,
+                '--listing',
             )
 
         with t.subTest('stops at a refused preview folder before a read'):
@@ -176,6 +185,22 @@ class CheckPlanTests(TestCase):
                 check_plan(sentinel.listing, plan, sentinel.second)
 
             table_lines.assert_not_called()
+
+        with t.subTest('names --batch for a save file'):
+            plan_check.reset_mock()
+            save_file = Mock(spec=SaveFile)
+
+            ret = check_plan(save_file, plan)
+
+            t.assertIs(ret, plan_check.return_value)
+            plan_check.assert_called_once_with(
+                save_file,
+                sentinel.plan_lines,
+                sentinel.preview,
+                None,
+                None,
+                '--batch',
+            )
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_plan_folder(t, table_lines: Mock) -> None:
@@ -231,3 +256,23 @@ class DriveRunTests(TestCase):
             sentinel.journal,
             scope='shows/x',
         )
+
+
+class ListedTests(TestCase):
+    """Unit tests for video_library.lib._listed."""
+
+    def test_returns_a_save_file(t) -> None:
+        save_file = Mock(spec=SaveFile)
+        ret = _listed(save_file)
+        t.assertIs(ret, save_file)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    @patch(f'{SRC}.Listing', autospec=True)
+    def test_reads_the_listing_at_a_path(
+        t, listing: Mock, table_lines: Mock
+    ) -> None:
+        ret = _listed(sentinel.path)
+
+        t.assertIs(ret, listing.return_value)
+        listing.assert_called_once_with(table_lines.return_value)
+        table_lines.assert_called_once_with(sentinel.path)

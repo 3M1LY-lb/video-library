@@ -1,4 +1,7 @@
-from argparse import ArgumentTypeError
+from argparse import (
+    ArgumentParser,
+    ArgumentTypeError,
+)
 from collections.abc import Iterator
 from io import StringIO
 from pathlib import Path
@@ -523,3 +526,63 @@ class ScopeTests(TestCase):
         with t.assertRaises(ArgumentTypeError) as caught:
             cli._scope('/')
         t.assertEqual(str(caught.exception), 'scope is empty')
+
+
+class AddListingTests(TestCase):
+    """Unit tests for video_library.cli._add_listing."""
+
+    def setUp(t) -> None:
+        t.parser = ArgumentParser(prog='command')
+
+    def test_listing_gives_a_path(t) -> None:
+        cli._add_listing(t.parser)
+        ret = t.parser.parse_args(['--listing', 'l.tsv'])
+        t.assertEqual(ret.listing, Path('l.tsv'))
+
+    @patch(f'{SRC}._batch', autospec=True)
+    def test_batch_gives_a_save_file(t, batch: Mock) -> None:
+        cli._add_listing(t.parser)
+
+        ret = t.parser.parse_args(['--batch', 'b.json'])
+
+        t.assertIs(ret.listing, batch.return_value)
+        batch.assert_called_once_with('b.json')
+
+    @patch('sys.stderr', new_callable=StringIO)
+    def test_one_option_of_two(t, stderr: StringIO) -> None:
+        cli._add_listing(t.parser)
+        for arguments, line in (
+            (
+                ['--listing', 'l.tsv', '--batch', 'b.json'],
+                (
+                    'command: error: argument --batch: not allowed with '
+                    'argument --listing'
+                ),
+            ),
+            (
+                [],
+                (
+                    'command: error: one of the arguments --listing --batch '
+                    'is required'
+                ),
+            ),
+        ):
+            with t.subTest(line):
+                stderr.truncate(0)
+                stderr.seek(0)
+
+                with t.assertRaises(SystemExit) as caught:
+                    t.parser.parse_args(arguments)
+
+                t.assertEqual(caught.exception.code, 2)
+                t.assertEqual(stderr.getvalue().splitlines()[-1], line)
+
+
+class BatchTests(TestCase):
+    """Unit tests for video_library.cli._batch."""
+
+    @patch(f'{SRC}.SaveFile', autospec=True)
+    def test_returns_the_save_file_at_a_path(t, save_file: Mock) -> None:
+        ret = cli._batch('b.json')
+        t.assertIs(ret, save_file.return_value)
+        save_file.assert_called_once_with(Path('b.json'))

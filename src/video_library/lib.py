@@ -3,12 +3,13 @@
 from pathlib import Path
 
 from video_library.apply import DriveRun
+from video_library.batch import SaveFile
 from video_library.catalog import Catalog
 from video_library.check import PlanCheck, resolve_preview
 from video_library.files import PlanFolder, TextCopies, table_lines
 from video_library.health import Crc32Table, DamageRecord
 from video_library.library import Library
-from video_library.listing import Listing
+from video_library.listing import DriveListing, Listing
 from video_library.report import (
     disagreements_text,
     plan_table,
@@ -76,6 +77,12 @@ def write_plan(
         preview=library.created,
     )
     return library
+
+
+def _listed(listing: Path | SaveFile) -> DriveListing:
+    """Return the listed paths of a save file, or of the listing at a
+    path."""
+    raise NotImplementedError
 
 
 def check_plan(

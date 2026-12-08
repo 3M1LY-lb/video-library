@@ -7,6 +7,7 @@ from pathlib import Path
 from re import error as PatternError
 
 from video_library.apply import DriveRun, RunStopped, counted
+from video_library.batch import SaveFile
 from video_library.controls import escaped
 from video_library.files import table_lines
 from video_library.journal import JournalError
@@ -91,6 +92,17 @@ def _parser() -> ArgumentParser:
             command.add_argument('--preview', type=Path, help=PREVIEW_HELP)
             command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
     return parser
+
+
+def _add_listing(command: ArgumentParser) -> None:
+    """Add the options `--listing` and `--batch`, of which a call gives
+    one."""
+    raise NotImplementedError
+
+
+def _batch(text: str) -> SaveFile:
+    """Return the save file at the path `text`."""
+    raise NotImplementedError
 
 
 def _scope(text: str) -> str:

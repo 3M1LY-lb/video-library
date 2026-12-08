@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 import sys
@@ -316,6 +317,40 @@ def write_drive(root: Path) -> dict[str, Path]:
     notes.parent.mkdir(parents=True)
     notes.write_text('Release notes\r\n')
     return paths
+
+
+def save_file_text(listing: list[tuple[str, str]]) -> str:
+    """Return the JSON text of the save file of `listing`, with the size of
+    10 that `write_drive` gives each line."""
+    return json.dumps(
+        {
+            'format': 'video-library-batch',
+            'version': 1,
+            'root': None,
+            'state': {},
+            'files': [
+                {
+                    'path': path,
+                    'kind': kind,
+                    'size': 10,
+                    'mtime_ns': None,
+                    'facts': {},
+                }
+                for kind, path in sorted(listing, key=lambda line: line[1])
+                    if path
+            ],
+        }
+    )  # fmt: skip
+
+
+def tree_bytes(folder: Path) -> dict[str, bytes]:
+    """Return the bytes of each file under `folder`, by its relative
+    path."""
+    return {
+        str(path.relative_to(folder)): path.read_bytes()
+        for path in sorted(folder.rglob('*'))
+            if path.is_file()
+    }  # fmt: skip
 
 
 def run(*arguments: str) -> subprocess.CompletedProcess[str]:
@@ -3231,3 +3266,69 @@ class ApplyCommandTests(TestCase):
             ret = run('preflight', *t.common, '--scope', 'shows/show.one/')
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertEqual(ret.stdout, 'preflight passed: 4 steps\n')
+
+
+class BatchOptionTests(TestCase):
+    """CLI tests for the option --batch of plan and check."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.inputs = write_drive(t.root)
+        t.batch = t.root / 'batch.json'
+        t.batch.write_text(save_file_text(LISTING))
+        t.tables = [
+            argument
+            for name in ('streams', 'damage', 'crc32', 'texts', 'catalog')
+            for argument in (f'--{name}', str(t.inputs[name]))
+        ]  # fmt: skip
+
+    def test_plan(t) -> None:
+        listed = run(
+            'plan', '--listing', str(t.inputs['listing']), *t.tables,
+            '--verified-on', '2001-02-03', '--out', str(t.root / 'listed'),
+        )  # fmt: skip
+
+        ret = run(
+            'plan', '--batch', str(t.batch), *t.tables,
+            '--verified-on', '2001-02-03', '--out', str(t.root / 'batch'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertEqual(listed.returncode, 0, listed.stderr)
+        t.assertEqual(
+            ret.stdout.splitlines()[1:], listed.stdout.splitlines()[1:]
+        )
+        t.assertEqual(
+            tree_bytes(t.root / 'batch'), tree_bytes(t.root / 'listed')
+        )
+
+    def test_check(t) -> None:
+        planned = run(
+            'plan', '--listing', str(t.inputs['listing']), *t.tables,
+            '--verified-on', '2001-02-03', '--out', str(t.root / 'plan'),
+        )  # fmt: skip
+
+        ret = run(
+            'check', '--batch', str(t.batch),
+            '--plan', str(t.root / 'plan' / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stderr)
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertEqual(ret.stdout, 'check passed: 17 rows\n')
+
+    def test_listing_and_batch(t) -> None:
+        ret = run(
+            'check', '--listing', str(t.inputs['listing']),
+            '--batch', str(t.batch), '--plan', 'plan.tsv',
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 2)
+        t.assertEqual(ret.stdout, '')
+        t.assertEqual(
+            ret.stderr.splitlines()[-1],
+            'video-library check: error: argument --batch: not allowed '
+            'with argument --listing',
+        )

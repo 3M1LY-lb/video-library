@@ -73,12 +73,14 @@ class PlanCheck:
         preview: Path,
         second_preview: Path | None = None,
         catalog: Catalog | None = None,
+        option: str = '--listing',
     ) -> None:
         self._listing = listing
         self._lines = lines
         self._preview = preview
         self._second_preview = second_preview
         self._catalog = catalog
+        self._option = option
 
     @property
     def problems(self) -> list[str]:

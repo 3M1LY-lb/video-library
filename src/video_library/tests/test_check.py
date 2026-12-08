@@ -1048,6 +1048,30 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+    def test_names_the_option_of_the_listing(t) -> None:
+        plan_check = PlanCheck(t.listing, [], t.preview, option='--batch')
+        with t.subTest('names --batch in a row of an unlisted file'):
+            plan_check._rows = [Row('move', 'zz.mkv', 'shows/zz.mkv', '')]
+
+            ret = plan_check._file_problems
+
+            t.assertIn(
+                'row for an unlisted file: zz.mkv; not a file in --batch: '
+                'run plan',
+                ret,
+            )
+
+        with t.subTest('names --batch in an rmdir row of an unlisted folder'):
+            plan_check._rows = [Row('rmdir', 'zz', '', '')]
+
+            ret = plan_check._folder_problems
+
+            t.assertIn(
+                'rmdir row for an unlisted folder: zz; not a folder in '
+                '--batch: run plan',
+                ret,
+            )
+
     @patch(f'{SRC}.emptied_folders', autospec=True)
     def test__emptied_folders(t, emptied_folders: Mock) -> None:
         t.listing.folders = sentinel.folders
