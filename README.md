@@ -477,6 +477,7 @@ changes no mode and no owner.
   of the file. A time of `null` is not known yet. A command that reads
   the save file stops at a document of another `format` or `version`, a
   missing member, a path that the listing refuses or that 2 entries hold,
+  a change time of the listing that is not in the form `YYYY-MM-DDTHH:MM:SSZ`,
   a kind other than `f` or `d`, and a size or a time that is no whole
   number of 0 or more, such as `bad save file batch.json: files entry 1:
   size of Film/film.mkv: -1; a whole number of bytes, 0 or more`. A stop

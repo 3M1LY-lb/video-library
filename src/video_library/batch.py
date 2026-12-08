@@ -30,6 +30,9 @@ _ENTRY = ('path', 'kind', 'size', 'mtime_ns', 'facts')
 _SHOWN = 40
 _PATH_SHOWN = 200
 _SURROGATE = re.compile('[\ud800-\udfff]')
+_UTC_TIME = re.compile(
+    r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+)
 
 
 class SaveFile:
@@ -370,7 +373,7 @@ class SaveFile:
         change time."""
         return (
             f'listing: {escaped(self._listing_state["path"])}, '
-            f'modified {escaped(self._listing_state["modified"])}'
+            f'modified {self._listing_state["modified"]}'
         )
 
     @property
@@ -381,12 +384,18 @@ class SaveFile:
         ------
         ValueError
             The state is no object with `listing`, an object of the texts
-            `path` and `modified`.
+            `path` and `modified`, or `modified` is no time in the form
+            `YYYY-MM-DDTHH:MM:SSZ`.
         """
         if not _names_a_listing(self._document['state']):
             raise ValueError(
                 f'{self._stop_head}: state; an object with listing, an object '
                 'of the texts path and modified'
+            )
+        if not _is_utc_time(self._document['state']['listing']['modified']):
+            raise ValueError(
+                f'{self._stop_head}: state; listing modified in the form '
+                'YYYY-MM-DDTHH:MM:SSZ'
             )
         return self._document['state']['listing']
 
@@ -557,4 +566,4 @@ def _names_a_listing(state: Any) -> bool:
 def _is_utc_time(text: str) -> bool:
     """Return whether `text` is a time in UTC in the form
     `YYYY-MM-DDTHH:MM:SSZ`."""
-    raise NotImplementedError
+    return _UTC_TIME.fullmatch(text) is not None
