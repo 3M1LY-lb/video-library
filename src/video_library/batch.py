@@ -11,6 +11,7 @@ from pathlib import Path
 from secrets import token_hex
 from typing import Any
 
+from video_library.apply import counted
 from video_library.controls import escaped
 from video_library.files import (
     FILE_MODE,
@@ -89,7 +90,12 @@ class SaveFile:
             The save file holds no valid document, or its state names no
             listing.
         """
-        raise NotImplementedError
+        return [
+            self._counts_line,
+            f'save file: {self._name}, format {_FORMAT}, version {_VERSION}',
+            self._listing_line,
+            *self._step_lines,
+        ]
 
     def make(self, source: Path) -> None:
         """Write a new save file of the listed paths of the listing at
@@ -313,17 +319,26 @@ class SaveFile:
     def _counts_line(self) -> str:
         """The first line of `inspect status`: the counts of the batch and
         each step with an open entry."""
-        raise NotImplementedError
+        return (
+            f'batch: {counted(len(self.files), "file")}, '
+            f'{counted(self._size, "byte")}, '
+            f'{counted(len(self.folders), "folder")}; '
+            f'open steps: {self._open_steps}'
+        )
 
     @property
     def _size(self) -> int:
         """The bytes of the listed files."""
-        raise NotImplementedError
+        return sum(listed.size for listed in self.files)
 
     @property
     def _open_steps(self) -> str:
         """The names of the steps with an open entry, or `none`."""
-        raise NotImplementedError
+        return ', '.join(
+            name
+            for name, counts in self._steps.items()
+                if counts['open']
+        ) or 'none'  # fmt: skip
 
     @property
     def _steps(self) -> dict[str, dict[str, int]]:
@@ -335,18 +350,28 @@ class SaveFile:
         ValueError
             The document is not valid.
         """
-        raise NotImplementedError
+        return {
+            'list': {
+                'done': self._known_times,
+                'open': len(self._entries) - self._known_times,
+            }
+        }
 
     @property
     def _known_times(self) -> int:
         """The count of the entries with a known change time."""
-        raise NotImplementedError
+        return sum(
+            entry['mtime_ns'] is not None for entry in self._entries.values()
+        )
 
     @property
     def _listing_line(self) -> str:
         """The line of `inspect status` that names the listing and its
         change time."""
-        raise NotImplementedError
+        return (
+            f'listing: {escaped(self._listing_state["path"])}, '
+            f'modified {escaped(self._listing_state["modified"])}'
+        )
 
     @property
     def _listing_state(self) -> dict[str, str]:
@@ -358,13 +383,21 @@ class SaveFile:
             The state is no object with `listing`, an object of the texts
             `path` and `modified`.
         """
-        raise NotImplementedError
+        if not _names_a_listing(self._document['state']):
+            raise ValueError(
+                f'{self._stop_head}: state; an object with listing, an object '
+                'of the texts path and modified'
+            )
+        return self._document['state']['listing']
 
     @property
     def _step_lines(self) -> list[str]:
         """The line of `inspect status` of each step: its done and its open
         count."""
-        raise NotImplementedError
+        return [
+            f'step {name}: {counts["done"]} done, {counts["open"]} open'
+            for name, counts in self._steps.items()
+        ]
 
     @property
     def _data(self) -> bytes:
@@ -515,4 +548,7 @@ def _texts(value: Any) -> Iterator[str]:
 def _names_a_listing(state: Any) -> bool:
     """Return whether `state` is an object with `listing`, an object of the
     texts `path` and `modified`."""
-    raise NotImplementedError
+    listing = state.get('listing') if type(state) is dict else None
+    return type(listing) is dict and all(
+        type(listing.get(name)) is str for name in ('path', 'modified')
+    )

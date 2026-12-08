@@ -639,6 +639,13 @@ class InspectTests(TestCase):
 class InspectLinesTests(TestCase):
     """Unit tests for video_library.cli._inspect_lines."""
 
+    def test_prints_the_status_of_a_save_file(t) -> None:
+        arguments = Namespace(
+            action='status', batch=Mock(spec=cli.SaveFile, status=['line'])
+        )
+        ret = cli._inspect_lines(arguments)
+        t.assertEqual(ret, ['line'])
+
     @patch(f'{SRC}.import_listing', autospec=True)
     def test_imports_a_listing(t, import_listing: Mock) -> None:
         import_listing.return_value = Mock(

@@ -114,6 +114,10 @@ def _parser() -> ArgumentParser:
     )
     listed.add_argument('--listing', type=Path, required=True)
     listed.add_argument('--batch', type=Path, required=True)
+    status = actions.add_parser(
+        'status', help='print the state of the save file of a batch'
+    )
+    status.add_argument('--batch', type=_batch, required=True)
     return parser
 
 
@@ -222,6 +226,8 @@ def _inspect(arguments: Namespace) -> int:
 
 def _inspect_lines(arguments: Namespace) -> list[str]:
     """Run one inspect action and return the lines that it prints."""
+    if arguments.action == 'status':
+        return arguments.batch.status
     save_file = import_listing(arguments.listing, arguments.batch)
     return [
         f'save file written to {arguments.batch}',

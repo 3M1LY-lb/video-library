@@ -50,6 +50,20 @@ no file written, such as `inspect stopped: bad listing listing.tsv:
 files entry 2: path listed 2 times: Film/film.mkv; one entry per path`.
 The entry number counts the listed paths in path order.
 
+`inspect status --batch <batch.json>` prints the state of a save file in
+a few lines, such as:
+
+```text
+batch: 10 files, 100 bytes, 4 folders; open steps: list
+save file: batch.json, format video-library-batch, version 1
+listing: listing.tsv, modified 2026-12-08T18:00:00Z
+step list: 0 done, 14 open
+```
+
+The first line holds the counts of the batch and each step with an open
+entry. Each later line names one step with its done and its open count.
+The step `list` is done for an entry with a known change time.
+
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. Otherwise `plan` prints the number of rows, the number of rows of
