@@ -34,6 +34,22 @@ they then read the listed paths from the save file of a batch (see
 A call with both options stops with `video-library plan: error: argument
 --batch: not allowed with argument --listing` and exits with 2.
 
+`inspect import --listing <listing.tsv> --batch <batch.json>` writes the
+save file of a batch from a listing, and prints `save file written to
+batch.json`, `files: 10` and `folders: 4` with the counts of the listing.
+The save file names the listing and its change time. A listing holds no
+change time of a file, so each entry holds the time `null`. The tool
+writes the save file to a temporary file in its folder and then replaces
+the save file in one step, so that a stop leaves the old or the new file
+whole. `inspect import` stops at a save file that exists, with `inspect
+stopped: save file exists: batch.json; import writes a new save file
+only`, because a listing cannot tell a changed file from an unchanged
+one. Before the write, `inspect import` checks the new document by the
+checks of the load. A listing that fails a check stops the import with
+no file written, such as `inspect stopped: bad listing listing.tsv:
+files entry 2: path listed 2 times: Film/film.mkv; one entry per path`.
+The entry number counts the listed paths in path order.
+
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. Otherwise `plan` prints the number of rows, the number of rows of

@@ -505,6 +505,22 @@ class MainTests(TestCase):
                     Path('l.tsv'), Path('p.tsv'), Path('o'), None
                 )
 
+    @patch(f'{SRC}._inspect', autospec=True)
+    def test_runs_an_inspect_action(t, inspect: Mock) -> None:
+        ret = main(
+            ['inspect', 'import', '--listing', 'l.tsv', '--batch', 'b.json']
+        )
+
+        t.assertIs(ret, inspect.return_value)
+        inspect.assert_called_once_with(
+            Namespace(
+                command='inspect',
+                action='import',
+                listing=Path('l.tsv'),
+                batch=Path('b.json'),
+            )
+        )
+
 
 class PrintTests(TestCase):
     """Unit tests for video_library.cli._print."""

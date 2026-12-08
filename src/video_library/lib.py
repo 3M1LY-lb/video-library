@@ -174,7 +174,9 @@ def import_listing(listing: Path, batch: Path) -> SaveFile:
         The listing reader refuses the listing, or an entry of the
         listing fails a check of the load of a save file.
     """
-    raise NotImplementedError
+    save_file = SaveFile(batch)
+    save_file.make(listing)
+    return save_file
 
 
 def drive_run(

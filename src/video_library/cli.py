@@ -1,4 +1,5 @@
-"""The command line: `video-library plan`, `check` and the drive commands."""
+"""The command line: `video-library plan`, `check`, the drive commands and
+`inspect`."""
 
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
@@ -11,7 +12,12 @@ from video_library.batch import SaveFile
 from video_library.controls import escaped
 from video_library.files import table_lines
 from video_library.journal import JournalError
-from video_library.lib import check_plan, drive_run, write_plan
+from video_library.lib import (
+    check_plan,
+    drive_run,
+    import_listing,
+    write_plan,
+)
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
 DRIVE_INPUTS = ('listing', 'plan', 'root', 'journal')
@@ -67,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         return _plan(arguments)
     if arguments.command == 'check':
         return _check(arguments)
+    if arguments.command == 'inspect':
+        return _inspect(arguments)
     return _drive(arguments)
 
 
@@ -97,6 +105,15 @@ def _parser() -> ArgumentParser:
         if name in CHECKED:
             command.add_argument('--preview', type=Path, help=PREVIEW_HELP)
             command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
+    inspect = commands.add_parser(
+        'inspect', help='make or read the save file of a batch'
+    )
+    actions = inspect.add_subparsers(dest='action', required=True)
+    listed = actions.add_parser(
+        'import', help='make the save file of a batch from a listing'
+    )
+    listed.add_argument('--listing', type=Path, required=True)
+    listed.add_argument('--batch', type=Path, required=True)
     return parser
 
 
@@ -193,12 +210,24 @@ def _check(arguments: Namespace) -> int:
 def _inspect(arguments: Namespace) -> int:
     """Run one inspect action and print its lines, or report a stop without
     a traceback."""
-    raise NotImplementedError
+    try:
+        lines = _inspect_lines(arguments)
+    except CHECK_STOPS as stop:
+        _print(f'inspect stopped: {stop}')
+        return 1
+    for line in lines:
+        _print(line)
+    return 0
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:
     """Run one inspect action and return the lines that it prints."""
-    raise NotImplementedError
+    save_file = import_listing(arguments.listing, arguments.batch)
+    return [
+        f'save file written to {arguments.batch}',
+        f'files: {len(save_file.files)}',
+        f'folders: {len(save_file.folders)}',
+    ]
 
 
 def _drive(arguments: Namespace) -> int:

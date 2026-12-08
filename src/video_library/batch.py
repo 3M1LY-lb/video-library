@@ -3,8 +3,10 @@
 import os
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from functools import cached_property
 from json import dumps, loads
+from operator import itemgetter
 from pathlib import Path
 from secrets import token_hex
 from typing import Any
@@ -12,6 +14,7 @@ from typing import Any
 from video_library.controls import escaped
 from video_library.files import (
     FILE_MODE,
+    table_lines,
 )
 from video_library.listing import (
     ListedFile,
@@ -37,6 +40,7 @@ class SaveFile:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._source: Path | None = None
 
     @property
     def files(self) -> list[ListedFile]:
@@ -92,7 +96,26 @@ class SaveFile:
             the listing, or an entry of the listing fails a check of the
             load.
         """
-        raise NotImplementedError
+        if self._path.is_symlink():
+            raise ValueError(
+                f'save file is a symbolic link: {self._name}; import writes '
+                'a regular file only'
+            )
+        if self._path.exists():
+            raise FileExistsError(
+                f'save file exists: {self._name}; import writes a new save '
+                'file only'
+            )
+        self._source = source
+        listing = Listing(table_lines(source))
+        self._document = {
+            'format': _FORMAT,
+            'version': _VERSION,
+            'root': None,
+            'state': {'listing': _listing_state_of(source)},
+            'files': _entries_of(listing),
+        }
+        _write_whole(self._path, self._data)
 
     @property
     def _entries(self) -> dict[str, dict[str, Any]]:
@@ -180,6 +203,8 @@ class SaveFile:
     @property
     def _stop_head(self) -> str:
         """The start of a stop line on the document."""
+        if self._source is not None:
+            return f'bad listing {escaped(str(self._source))}'
         return f'bad save file {self._name}'
 
     @property
@@ -273,7 +298,8 @@ class SaveFile:
     def _data(self) -> bytes:
         """The bytes of the valid document: JSON text in UTF-8, the members
         in document order, an indent of 2, and one line feed at the end."""
-        raise NotImplementedError
+        text = dumps(self._valid_document, ensure_ascii=False, indent=2)
+        return f'{text}\n'.encode()
 
     @property
     def _valid_document(self) -> dict[str, Any]:
@@ -284,20 +310,34 @@ class SaveFile:
         ValueError
             The document is not valid.
         """
-        raise NotImplementedError
+        return {**self._document, 'files': [*self._entries.values()]}
 
 
 def _listing_state_of(source: Path) -> dict[str, str]:
     """Return the state of the listing at `source`: its path, and its
     change time in UTC."""
-    raise NotImplementedError
+    modified = datetime.fromtimestamp(source.stat().st_mtime, UTC)
+    return {
+        'path': str(source),
+        'modified': modified.strftime('%Y-%m-%dT%H:%M:%SZ'),
+    }
 
 
 def _entries_of(listing: Listing) -> list[dict[str, Any]]:
     """Return an entry of each listed path of `listing`, by path, with no
     change time and no facts. The line of the listed folder itself gives
     no entry."""
-    raise NotImplementedError
+    return [
+        {
+            'path': path,
+            'kind': kind,
+            'size': size,
+            'mtime_ns': None,
+            'facts': {},
+        }
+        for kind, size, path in sorted(listing.rows, key=itemgetter(2))
+            if path
+    ]  # fmt: skip
 
 
 def _write_whole(path: Path, data: bytes) -> None:
