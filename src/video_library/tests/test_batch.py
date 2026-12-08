@@ -1,0 +1,473 @@
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    patch,
+)
+
+from video_library.batch import (
+    ListedFile,
+    SaveFile,
+    _BadMember,
+    _members,
+    _shown,
+)
+
+SRC = 'video_library.batch'
+DOCUMENT = 'a JSON object with format, version, root, state and files'
+ENTRY = 'an object with path, kind, size, mtime_ns and facts'
+SIZE = 'a whole number of bytes, 0 or more'
+TIME = 'a whole number of nanoseconds, 0 or more, or null'
+KIND = 'f for a file or d for a folder'
+LONG_PATH = 'a' * 10000
+CUT_PATH = f'{"a" * 200}...'
+KNOWN_FORMAT = 'format "video-library-batch", version 1'
+READS = 'the tool reads format "video-library-batch", version 1'
+UTF8 = 'a text that encodes as UTF-8'
+
+
+def entry(
+    path: object, kind: object = 'f', size: object = 10, mtime: object = None
+) -> dict[str, object]:
+    """Return a save file entry of `path` without facts."""
+    return {
+        'path': path,
+        'kind': kind,
+        'size': size,
+        'mtime_ns': mtime,
+        'facts': {},
+    }
+
+
+def document(*entries: object, **members: object) -> dict[str, object]:
+    """Return a save file document of format 1 that holds `entries`, with
+    `members` in place of its own."""
+    return {
+        'format': 'video-library-batch',
+        'version': 1,
+        'root': None,
+        'state': {},
+        'files': list(entries),
+        **members,
+    }
+
+
+class SaveFileTests(TestCase):
+    """Unit tests for video_library.batch.SaveFile."""
+
+    def setUp(t) -> None:
+        t.save_file = SaveFile(Path('batch.json'))
+
+    def test_files(t) -> None:
+        t.save_file._document = document(
+            entry('b.mkv', size=2),
+            entry('a', kind='d'),
+            entry('a/c.srt', size=3),
+        )
+
+        ret = t.save_file.files
+
+        t.assertEqual(ret, [ListedFile('b.mkv', 2), ListedFile('a/c.srt', 3)])
+
+    def test_folders(t) -> None:
+        t.save_file._document = document(
+            entry('b.mkv'), entry('a', kind='d'), entry('a/c', kind='d')
+        )
+
+        ret = t.save_file.folders
+
+        t.assertEqual(ret, ['a', 'a/c'])
+
+    def test__entries(t) -> None:
+        with t.subTest('returns the entries by path'):
+            t.save_file._document = document(
+                entry('b'), entry('a', kind='d', mtime=0)
+            )
+
+            ret = t.save_file._entries
+
+            t.assertEqual(
+                ret, {'b': entry('b'), 'a': entry('a', kind='d', mtime=0)}
+            )
+
+        with t.subTest('refuses a path listed 2 times'):
+            t.save_file._document = document(entry('a'), entry('a', kind='d'))
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: files entry 2: path listed 2 '
+                'times: a; one entry per path',
+            )
+
+        with t.subTest('cuts a long path'):
+            t.save_file._document = document(
+                entry(LONG_PATH), entry(LONG_PATH, kind='d')
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: files entry 2: path listed 2 '
+                f'times: {CUT_PATH}; one entry per path',
+            )
+
+    @patch.object(SaveFile, '_format', new_callable=PropertyMock)
+    @patch.object(SaveFile, '_unknown_members', new_callable=PropertyMock)
+    @patch.object(SaveFile, '_missing_members', new_callable=PropertyMock)
+    def test__listed_entries(
+        t,
+        missing_members: PropertyMock,
+        unknown_members: PropertyMock,
+        format_: PropertyMock,
+    ) -> None:
+        missing_members.return_value = []
+        unknown_members.return_value = []
+        format_.return_value = KNOWN_FORMAT
+        with t.subTest('returns the files of a document of format 1'):
+            t.save_file._document = document(entry('a'))
+            ret = t.save_file._listed_entries
+            t.assertEqual(ret, [entry('a')])
+        for label, value, line in (
+            (
+                'refuses a document that is no object',
+                [],
+                f'not a JSON object; {DOCUMENT}',
+            ),
+            (
+                'refuses files that are no list',
+                document(files={}),
+                'files; a list of entries',
+            ),
+            (
+                'refuses a state that is no object',
+                document(state=[]),
+                'state; an object',
+            ),
+        ):
+            with t.subTest(label):
+                t.save_file._document = value
+
+                with t.assertRaises(ValueError) as caught:
+                    t.save_file._listed_entries
+
+                t.assertEqual(
+                    str(caught.exception), f'bad save file batch.json: {line}'
+                )
+        for label, missing, unknown, shown, line in (
+            (
+                'refuses a document without a member',
+                ['files'],
+                [],
+                KNOWN_FORMAT,
+                f'no member files; {DOCUMENT}',
+            ),
+            (
+                'refuses an unknown member',
+                [],
+                ['extra'],
+                KNOWN_FORMAT,
+                f'unknown member "extra"; {DOCUMENT}',
+            ),
+            (
+                'refuses another format or version',
+                [],
+                [],
+                'format "other", version 1',
+                f'format "other", version 1; {READS}',
+            ),
+        ):
+            with t.subTest(label):
+                t.save_file._document = document()
+                missing_members.return_value = missing
+                unknown_members.return_value = unknown
+                format_.return_value = shown
+
+                with t.assertRaises(ValueError) as caught:
+                    t.save_file._listed_entries
+
+                t.assertEqual(
+                    str(caught.exception), f'bad save file batch.json: {line}'
+                )
+
+    @patch(f'{SRC}._members', autospec=True, side_effect=_members)
+    def test__document(t, members: Mock) -> None:
+        t.save_file._path = MagicMock(spec=Path)
+        t.save_file._path.__str__.return_value = 'batch.json'
+        with t.subTest('parses the JSON text of the save file'):
+            t.save_file._path.read_bytes.return_value = b'{"files": [1]}'
+            ret = t.save_file._document
+            t.assertEqual(ret, {'files': [1]})
+        for label, data, error in (
+            (
+                'refuses an empty file',
+                b'',
+                'Expecting value: line 1 column 1 (char 0)',
+            ),
+            (
+                'refuses a file that is no UTF-8',
+                b'\xff',
+                (
+                    "'utf-8' codec can't decode byte 0xff in position 0: "
+                    'invalid start byte'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                t.save_file.__dict__.pop('_document', None)
+                t.save_file._path.read_bytes.return_value = data
+
+                with t.assertRaises(ValueError) as caught:
+                    t.save_file._document
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad save file batch.json: not JSON: {error}; {DOCUMENT}',
+                )
+
+        with t.subTest('refuses a file that nests past the depth limit'):
+            t.save_file.__dict__.pop('_document', None)
+            t.save_file._path.read_bytes.return_value = b'[' * 100000
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._document
+
+            t.assertRegex(
+                str(caught.exception),
+                r'^bad save file batch\.json: not JSON: .+; a JSON object '
+                r'with format, version, root, state and files$',
+            )
+
+        with t.subTest('refuses a member that _members refuses'):
+            t.save_file.__dict__.pop('_document', None)
+            t.save_file._path.read_bytes.return_value = b'{"a": 1}'
+            members.reset_mock()
+            members.side_effect = _BadMember('detail')
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._document
+
+            t.assertEqual(
+                str(caught.exception), 'bad save file batch.json: detail'
+            )
+            members.assert_called_once_with([('a', 1)])
+
+    def test__stop_head(t) -> None:
+        with t.subTest('names the save file'):
+            ret = t.save_file._stop_head
+            t.assertEqual(ret, 'bad save file batch.json')
+
+    def test__name(t) -> None:
+        t.save_file._path = Path('batch\x1b.json')
+        ret = t.save_file._name
+        t.assertEqual(ret, 'batch\\x1b.json')
+
+    def test__missing_members(t) -> None:
+        t.save_file._document = {'format': 1, 'files': [], 'extra': 1}
+        ret = t.save_file._missing_members
+        t.assertEqual(ret, ['version', 'root', 'state'])
+
+    def test__unknown_members(t) -> None:
+        t.save_file._document = document(extra=1, more=2)
+        ret = t.save_file._unknown_members
+        t.assertEqual(ret, ['extra', 'more'])
+
+    def test__format(t) -> None:
+        t.save_file._document = document(format='other', version=True)
+        ret = t.save_file._format
+        t.assertEqual(ret, 'format "other", version true')
+
+    @patch(f'{SRC}.path_problem', autospec=True, return_value='')
+    def test__entry(t, path_problem: Mock) -> None:
+        no_facts = entry('a')
+        del no_facts['facts']
+        with t.subTest('returns a valid entry'):
+            ret = t.save_file._entry(1, entry('a', mtime=0))
+            t.assertEqual(ret, entry('a', mtime=0))
+            path_problem.assert_called_once_with('a')
+        for label, value, line in (
+            (
+                'refuses an entry that is no object',
+                'a',
+                f'files entry 2; {ENTRY}',
+            ),
+            (
+                'refuses an entry without a member',
+                no_facts,
+                f'files entry 2; {ENTRY}',
+            ),
+            (
+                'refuses an entry with an unknown member',
+                {**entry('a'), 'extra': 1},
+                f'files entry 2; {ENTRY}',
+            ),
+            (
+                'refuses a path that is no text',
+                entry(5),
+                'files entry 2: path 5; a non-empty text',
+            ),
+            (
+                'refuses an empty path',
+                entry(''),
+                'files entry 2: path ""; a non-empty text',
+            ),
+            (
+                'refuses a kind other than f or d',
+                entry('a', kind='x'),
+                f'files entry 2: kind of a: "x"; {KIND}',
+            ),
+            (
+                'cuts a long value',
+                entry('a', kind='x' * 50),
+                f'files entry 2: kind of a: "{"x" * 39}...; {KIND}',
+            ),
+            (
+                'cuts a long path in the line of a kind',
+                entry(LONG_PATH, kind='x'),
+                f'files entry 2: kind of {CUT_PATH}: "x"; {KIND}',
+            ),
+            (
+                'refuses a size below 0',
+                entry('a', size=-1),
+                f'files entry 2: size of a: -1; {SIZE}',
+            ),
+            (
+                'refuses a size of true',
+                entry('a', size=True),
+                f'files entry 2: size of a: true; {SIZE}',
+            ),
+            (
+                'refuses a size of 1.0',
+                entry('a', size=1.0),
+                f'files entry 2: size of a: 1.0; {SIZE}',
+            ),
+            (
+                'cuts a long path in the line of a size',
+                entry(LONG_PATH, size=-1),
+                f'files entry 2: size of {CUT_PATH}: -1; {SIZE}',
+            ),
+            (
+                'refuses a time below 0',
+                entry('a', mtime=-1),
+                f'files entry 2: mtime_ns of a: -1; {TIME}',
+            ),
+            (
+                'refuses a time of text',
+                entry('a', mtime='1'),
+                f'files entry 2: mtime_ns of a: "1"; {TIME}',
+            ),
+            (
+                'cuts a long path in the line of a time',
+                entry(LONG_PATH, mtime=-1),
+                f'files entry 2: mtime_ns of {CUT_PATH}: -1; {TIME}',
+            ),
+            (
+                'refuses facts that are no object',
+                {**entry('a'), 'facts': []},
+                'files entry 2: facts of a: []; an object',
+            ),
+            (
+                'cuts a long path in the line of facts',
+                {**entry(LONG_PATH), 'facts': []},
+                f'files entry 2: facts of {CUT_PATH}: []; an object',
+            ),
+        ):
+            with t.subTest(label):
+                with t.assertRaises(ValueError) as caught:
+                    t.save_file._entry(2, value)
+
+                t.assertEqual(
+                    str(caught.exception), f'bad save file batch.json: {line}'
+                )
+
+        with t.subTest('refuses a path that path_problem refuses'):
+            path_problem.return_value = 'path problem: a'
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._entry(3, entry('a'))
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: files entry 3: path problem: a; '
+                'a path inside the root',
+            )
+
+        with t.subTest('cuts a long path in the line of a refused path'):
+            path_problem.return_value = f'path problem: {LONG_PATH}'
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._entry(3, entry(LONG_PATH))
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: files entry 3: path problem: '
+                f'{"a" * 186}...; a path inside the root',
+            )
+
+
+class ShownTests(TestCase):
+    """Unit tests for video_library.batch._shown."""
+
+    def test_escapes_a_text(t) -> None:
+        ret = _shown('a\x1b')
+        t.assertEqual(ret, 'a\\x1b')
+
+    def test_cuts_a_long_text(t) -> None:
+        with t.subTest('default parameters'):
+            ret = _shown('a' * 50)
+            t.assertEqual(ret, f'{"a" * 40}...')
+
+        with t.subTest('keeps a text of the cut length'):
+            ret = _shown('a' * 200, 200)
+            t.assertEqual(ret, 'a' * 200)
+
+        with t.subTest('cuts at the given length'):
+            ret = _shown('a' * 201, 200)
+            t.assertEqual(ret, f'{"a" * 200}...')
+
+        with t.subTest('cuts the escaped text'):
+            ret = _shown('\x1b' * 20)
+            t.assertEqual(ret, '\\x1b' * 10 + '...')
+
+
+class MembersTests(TestCase):
+    """Unit tests for video_library.batch._members."""
+
+    def test_returns_the_object_of_the_members(t) -> None:
+        ret = _members([('a', 1), ('b', ['c'])])
+        t.assertEqual(ret, {'a': 1, 'b': ['c']})
+
+    def test_refuses_a_member(t) -> None:
+        for label, pairs, line in (
+            (
+                'refuses a member listed 2 times',
+                [('a', 1), ('a', 2)],
+                'member "a" 2 times; one value per member',
+            ),
+            (
+                'refuses a key that does not encode as UTF-8',
+                [('\udc80', 1)],
+                f'member "\\udc80": "\\udc80"; {UTF8}',
+            ),
+            (
+                'refuses a text that does not encode as UTF-8',
+                [('a', 'b\udc80')],
+                f'member "a": "b\\udc80"; {UTF8}',
+            ),
+            (
+                'refuses a text in a list',
+                [('a', ['b', ['\udc80']])],
+                f'member "a": "\\udc80"; {UTF8}',
+            ),
+        ):
+            with t.subTest(label):
+                with t.assertRaises(_BadMember) as caught:
+                    _members(pairs)
+
+                t.assertEqual(str(caught.exception), line)
