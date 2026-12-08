@@ -435,6 +435,11 @@ class SaveFile:
         ]
 
     @property
+    def _exists_line(self) -> str:
+        """The stop line of `make` at a save file that exists."""
+        raise NotImplementedError
+
+    @property
     def _data(self) -> bytes:
         """The bytes of the valid document: JSON text in UTF-8, the members
         in document order, an indent of 2, and one line feed at the end.

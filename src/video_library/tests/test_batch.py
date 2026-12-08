@@ -730,7 +730,7 @@ class SaveFileTests(TestCase):
             listing.assert_called_once_with(table_lines.return_value)
             entries_of.assert_called_once_with(listing.return_value)
             write_whole.assert_called_once_with(
-                t.save_file._path, t.save_file._data
+                t.save_file._path, t.save_file._data, new=True
             )
         for label, entries, line in (
             (
@@ -761,8 +761,23 @@ class SaveFileTests(TestCase):
                 )
                 write_whole.assert_not_called()
 
+        with t.subTest('refuses a save file that appears before the rename'):
+            write_whole.reset_mock()
+            entries_of.return_value = [entry('a')]
+            write_whole.side_effect = FileExistsError(17, 'File exists')
+
+            with t.assertRaises(FileExistsError) as caught:
+                t.save_file.make(Path('listing.tsv'))
+
+            t.assertEqual(
+                str(caught.exception),
+                'save file exists: batch.json; import writes a new save file '
+                'only',
+            )
+
         with t.subTest('refuses a save file that exists'):
             write_whole.reset_mock()
+            write_whole.side_effect = None
             table_lines.reset_mock()
             t.save_file._path.exists.return_value = True
 
@@ -790,6 +805,17 @@ class SaveFileTests(TestCase):
             )
             write_whole.assert_not_called()
             table_lines.assert_not_called()
+
+    def test__exists_line(t) -> None:
+        t.save_file._path = Path('batch\x1b.json')
+
+        ret = t.save_file._exists_line
+
+        t.assertEqual(
+            ret,
+            'save file exists: batch\\x1b.json; import writes a new save '
+            'file only',
+        )
 
     @patch.object(SaveFile, '_valid_document', new_callable=PropertyMock)
     def test__data(t, valid_document: PropertyMock) -> None:
@@ -904,6 +930,32 @@ class WriteWholeTests(TestCase):
                 call.close(os.open.return_value),
             ],
         )
+
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_renames_a_new_file_without_a_replace(
+        t, os: Mock, rename: Mock
+    ) -> None:
+        _write_whole(t.path, b'data', new=True)
+
+        rename.assert_called_once_with(t.temporary, t.path)
+        t.assertEqual(
+            [name for name, _, _ in os.mock_calls],
+            ['fchmod', 'fsync', 'open', 'fsync', 'close'],
+        )
+
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_removes_the_temporary_file_at_a_stop_in_the_rename(
+        t, os: Mock, rename: Mock
+    ) -> None:
+        rename.side_effect = FileExistsError(17, 'File exists')
+
+        with t.assertRaises(FileExistsError):
+            _write_whole(t.path, b'data', new=True)
+
+        t.temporary.unlink.assert_called_once_with(missing_ok=True)
+        os.open.assert_not_called()
 
     @patch(f'{SRC}.os', autospec=True)
     def test_removes_the_temporary_file_at_a_stop(t, os: Mock) -> None:
