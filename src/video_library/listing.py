@@ -36,7 +36,7 @@ class Listing:
         """The listed files, in listing order."""
         return [
             ListedFile(path, size)
-            for kind, size, path in self._rows
+            for kind, size, path in self.rows
                 if kind == 'f'
         ]  # fmt: skip
 
@@ -45,12 +45,12 @@ class Listing:
         """The listed folder paths without the root, in listing order."""
         return [
             path
-            for kind, _, path in self._rows
+            for kind, _, path in self.rows
                 if kind == 'd' and path
         ]  # fmt: skip
 
     @cached_property
-    def _rows(self) -> list[tuple[str, int, str]]:
+    def rows(self) -> list[tuple[str, int, str]]:
         """The kind, size and path of each line.
 
         Raises

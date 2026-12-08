@@ -20,7 +20,7 @@ class ListingTests(TestCase):
         t.listing = Listing(['d\t4096\t', 'f\t12\tfolder/file one.mkv'])
 
     def test_files(t) -> None:
-        t.listing._rows = ROWS
+        t.listing.rows = ROWS
 
         ret = t.listing.files
 
@@ -33,14 +33,14 @@ class ListingTests(TestCase):
         )
 
     def test_folders(t) -> None:
-        t.listing._rows = ROWS
+        t.listing.rows = ROWS
         ret = t.listing.folders
         t.assertEqual(ret, ['folder', 'folder/inner'])
 
     @patch(f'{SRC}.path_problem', autospec=True, return_value='')
-    def test__rows(t, path_problem: Mock) -> None:
+    def test_rows(t, path_problem: Mock) -> None:
         with t.subTest('splits each line at its tabs'):
-            ret = t.listing._rows
+            ret = t.listing.rows
             t.assertEqual(
                 ret, [('d', 4096, ''), ('f', 12, 'folder/file one.mkv')]
             )
@@ -62,29 +62,29 @@ class ListingTests(TestCase):
             ):
                 path_problem.reset_mock()
                 t.listing._lines = ['d\t4096\t', line]
-                t.listing.__dict__.pop('_rows', None)
+                t.listing.__dict__.pop('rows', None)
 
                 with t.assertRaises(ValueError) as caught:
-                    t.listing._rows
+                    t.listing.rows
 
                 t.assertEqual(str(caught.exception), message)
 
         with t.subTest('raises ValueError on a line of another kind'):
             path_problem.reset_mock()
             t.listing._lines = ['x\t1\tname']
-            t.listing.__dict__.pop('_rows', None)
+            t.listing.__dict__.pop('rows', None)
             with t.assertRaises(ValueError) as caught:
-                t.listing._rows
+                t.listing.rows
             t.assertEqual(str(caught.exception), "bad listing line: 'x'")
 
         with t.subTest('raises ValueError on a path that the tool refuses'):
             path_problem.reset_mock()
             path_problem.return_value = '<problem>'
             t.listing._lines = ['f\t1\trefused']
-            t.listing.__dict__.pop('_rows', None)
+            t.listing.__dict__.pop('rows', None)
 
             with t.assertRaises(ValueError) as caught:
-                t.listing._rows
+                t.listing.rows
 
             t.assertEqual(str(caught.exception), 'listing <problem>')
             path_problem.assert_called_once_with('refused')
@@ -105,10 +105,10 @@ class ListingTests(TestCase):
                 path_problem.reset_mock()
                 path_problem.return_value = ''
                 t.listing._lines = ['d\t4096\t', f'f\t{size}\tname']
-                t.listing.__dict__.pop('_rows', None)
+                t.listing.__dict__.pop('rows', None)
 
                 with t.assertRaises(ValueError) as caught:
-                    t.listing._rows
+                    t.listing.rows
 
                 t.assertEqual(str(caught.exception), message)
 
