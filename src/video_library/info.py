@@ -7,7 +7,7 @@ from functools import cached_property
 from typing import NamedTuple
 
 from video_library.catalog import LIBRARY_ROOTS, ORDER
-from video_library.controls import CONTROLS, escaped
+from video_library.controls import CONTROLS, controls_escaped
 from video_library.names import NAME
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
@@ -383,7 +383,7 @@ class InfoFile:
 def scalar(value: str) -> str:
     """Return `value` as a YAML scalar that reads back as this text, with
     each control character in its escape form."""
-    text = escaped(value)
+    text = controls_escaped(value)
     if PLAIN_SCALAR.fullmatch(text) and not NON_TEXT.fullmatch(text):
         return text
     quoted = text.replace("'", "''")

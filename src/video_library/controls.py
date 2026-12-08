@@ -1,9 +1,17 @@
-"""Control characters in drive content, and their escape form.
+"""Control characters in drive content, and their escape forms.
 
-The set holds C0, DEL, C1, the bidi controls, and the line and paragraph
-separators. A terminal or a text viewer acts on these characters: they
-move the cursor, change the state of the terminal, reorder the text on
-screen, or start a new line.
+`CONTROLS` holds C0, DEL, C1, the bidi controls, and the line and
+paragraph separators. A terminal or a text viewer acts on these
+characters: they move the cursor, change the state of the terminal,
+reorder the text on screen, or start a new line.
+
+`escaped` gives the form of text that a person or an agent reads. It
+also escapes each other character that `str.isprintable` rejects, such
+as a format character, a private use or unassigned code point, or a
+space other than the space, and each filler and variation selector.
+`controls_escaped` gives the form of a file that the tool reads back:
+it escapes the characters of `CONTROLS` only, so that a file keeps its
+bytes when the tool writes it again.
 """
 
 import re
@@ -13,9 +21,15 @@ CONTROLS = re.compile(
     r'\u202a-\u202e\u2066-\u2069]'
 )
 
+_CHECKED = re.compile(r'[^ -~]')
+_INVISIBLE = re.compile(
+    r'[\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\U000e0100-\U000e01ef]'
+)
+
 
 def escaped(text: str) -> str:
-    """Return `text` with each control character in its escape form.
+    """Return `text` with each control character and each character that
+    shows as nothing or as a blank in its escape form.
 
     Parameters
     ----------
@@ -25,14 +39,19 @@ def escaped(text: str) -> str:
     Returns
     -------
     str
-        The text with each character of `CONTROLS` replaced by its escape
-        in a Python string literal, such as `\\x1b` or `\\u202e`.
+        The text with each character that `str.isprintable` rejects,
+        apart from the space, and each filler or variation selector
+        replaced by its escape in a Python string literal, such as
+        `\\x1b`, `\\u200b` or `\\U000e0041`.
     """
-    return CONTROLS.sub(_escape, text)
+    return _CHECKED.sub(_escape, text)
 
 
 def _escape(found: re.Match[str]) -> str:
-    """Return the escape form of one control character."""
+    """Return the escape form of one character outside printable ASCII, or
+    the character when it shows on screen."""
+    if found[0].isprintable() and not _INVISIBLE.match(found[0]):
+        return found[0]
     return found[0].encode('unicode_escape').decode('ascii')
 
 
@@ -52,4 +71,4 @@ def controls_escaped(text: str) -> str:
         The text with each character of `CONTROLS` replaced by its escape
         in a Python string literal, such as `\\x1b` or `\\u202e`.
     """
-    raise NotImplementedError
+    return CONTROLS.sub(_escape, text)

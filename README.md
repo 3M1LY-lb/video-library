@@ -74,7 +74,10 @@ with 0. When an input stops it, such as a plan folder in place of its
 `plan.tsv`, `check` prints the reason after `check stopped:` and exits
 with 1. Each command prints a control character (C0, DEL, C1, a bidi
 control, or a line or paragraph separator) of a path or a journal line in
-its escape form, such as `\x1b` for ESC.
+its escape form, such as `\x1b` for ESC. It prints in the same form each
+other character that may show as nothing or as a blank, such as a format
+character (`\u200b`), a private use or unassigned code point, a space
+other than the space, a filler, or a variation selector.
 `check` splits each new path at its dots and slashes, and refuses the
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with
@@ -2095,8 +2098,11 @@ The copies have these limits:
 
 A control character (C0, DEL, C1, a bidi control, or a line or paragraph
 separator) of a release note or a stream value takes its escape form in
-the plan files, such as `\x1b` for ESC. A line end of the release notes
-stays, and a tab becomes `\t`.
+the plan files, such as `\x1b` for ESC. So does a character that shows
+as nothing or as a blank, such as `\u200b`, in `README.md` and
+`DISAGREEMENTS.txt`. A line end of the release notes stays, and a tab
+becomes `\t`. An `INFO.yaml` file keeps such a character as it is,
+because the tool reads that file back.
 
 ## Tests
 

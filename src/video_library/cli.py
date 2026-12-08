@@ -179,8 +179,7 @@ def _plan(arguments: Namespace) -> int:
 
 
 def _print(line: str) -> None:
-    """Print one line as it comes, with each control character in its
-    escape form."""
+    """Print one line as it comes, in the form that `escaped` gives."""
     print(escaped(line), flush=True)
 
 

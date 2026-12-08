@@ -499,8 +499,8 @@ def _write_whole(path: Path, data: bytes) -> None:
 
 
 def _shown(text: str, cut: int = _SHOWN) -> str:
-    """Return `text` for a stop line: each control character in its escape
-    form, and cut to `cut` characters with `...` at the cut."""
+    """Return `text` for a stop line: in the form that `escaped` gives,
+    and cut to `cut` characters with `...` at the cut."""
     shown = escaped(text)
     if len(shown) <= cut:
         return shown

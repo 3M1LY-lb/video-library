@@ -2407,7 +2407,7 @@ def _source_name(path: str) -> str:
 
 def _clean_text(text: str) -> str:
     """Return release notes with plain line ends, no trailing space, and
-    each other control character in its escape form."""
+    each line in the form that `escaped` gives."""
     plain = text.lstrip('﻿').replace('\r\n', '\n').replace('\r', '\n')
     lines = TRAILING_SPACE.sub('', plain).strip('\n').split('\n')
     return '\n'.join(map(escaped, lines)) + '\n'
