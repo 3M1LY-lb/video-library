@@ -5,10 +5,12 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from tests.cli.test_cli import LISTING, save_file_text, tree_bytes, write_drive
 from video_library.batch import (
     SaveFile,
     _write_whole,
 )
+from video_library.lib import check_plan, write_plan
 from video_library.listing import (
     ListedFile,
 )
@@ -215,3 +217,36 @@ class WriteWholeTests(TestCase):
             str(caught.exception),
             f'no folder {path.parent} for save file {path}',
         )
+
+
+class SaveFileListingTests(TestCase):
+    """Integration tests for video_library.lib.write_plan and check_plan
+    with a SaveFile in place of the listing."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.inputs = write_drive(t.root)
+        t.batch = t.root / 'batch.json'
+        t.batch.write_text(save_file_text(LISTING))
+
+    def test_write_plan(t) -> None:
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.root / 'listed')
+
+        write_plan(
+            **{**t.inputs, 'listing': SaveFile(t.batch)},
+            verified_on='2001-02-03',
+            out=t.root / 'batch',
+        )
+
+        t.assertEqual(
+            tree_bytes(t.root / 'batch'), tree_bytes(t.root / 'listed')
+        )
+
+    def test_check_plan(t) -> None:
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.root / 'plan')
+
+        ret = check_plan(SaveFile(t.batch), t.root / 'plan' / 'plan.tsv')
+
+        t.assertEqual(ret.problems, [])

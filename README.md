@@ -28,6 +28,12 @@ python3 -I bin/video-library check \
   [--catalog <catalog.toml that plan read>]
 ```
 
+`plan` and `check` take `--batch <batch.json>` in place of `--listing`:
+they then read the listed paths from the save file of a batch (see
+"Inputs"). One input gives the same plan by `--listing` and by `--batch`.
+A call with both options stops with `video-library plan: error: argument
+--batch: not allowed with argument --listing` and exits with 2.
+
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. Otherwise `plan` prints the number of rows, the number of rows of

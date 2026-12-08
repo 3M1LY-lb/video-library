@@ -21,7 +21,7 @@ from video_library.streams import StreamTable
 
 
 def write_plan(
-    listing: Path,
+    listing: Path | SaveFile,
     streams: Path,
     damage: Path,
     crc32: Path,
@@ -35,7 +35,8 @@ def write_plan(
     Parameters
     ----------
     listing
-        The drive listing: kind, size and path per line.
+        The drive listing: kind, size and path per line. A save file
+        gives the listed paths of its batch in its place.
     streams
         The stream table of the video files.
     damage
@@ -57,7 +58,7 @@ def write_plan(
         The planned library.
     """
     library = Library(
-        Listing(table_lines(listing)),
+        _listed(listing),
         Catalog(catalog.read_text(encoding='utf-8')),
         StreamTable(table_lines(streams)),
         DamageRecord(table_lines(damage)),
@@ -82,11 +83,13 @@ def write_plan(
 def _listed(listing: Path | SaveFile) -> DriveListing:
     """Return the listed paths of a save file, or of the listing at a
     path."""
-    raise NotImplementedError
+    if isinstance(listing, SaveFile):
+        return listing
+    return Listing(table_lines(listing))
 
 
 def check_plan(
-    listing: Path,
+    listing: Path | SaveFile,
     plan: Path,
     preview: Path | None = None,
     catalog: Path | None = None,
@@ -96,7 +99,8 @@ def check_plan(
     Parameters
     ----------
     listing
-        The drive listing that the plan covers.
+        The drive listing that the plan covers, or the save file of its
+        batch.
     plan
         The plan table, `plan.tsv`, beside its `preview` folder.
     preview
@@ -122,9 +126,9 @@ def check_plan(
     OSError
         A table or the catalog cannot be read.
     ValueError
-        The listing reader refuses the listing, a table or the catalog is
-        not UTF-8, `Catalog` refuses the TOML text or a table of the
-        catalog, or `resolve_preview` refuses `preview`.
+        The listing reader refuses the listing, `SaveFile` refuses the save
+        file, a table or the catalog is not UTF-8, `Catalog` refuses the TOML
+        text or a table of the catalog, or `resolve_preview` refuses `preview`.
     """
     if plan.is_dir():
         raise IsADirectoryError(
@@ -138,8 +142,11 @@ def check_plan(
         # `Catalog.parse` reads each table, so that a fault stops the check
         # of each plan, also of a plan without a keep row.
         rules.parse()
-    drive = Listing(table_lines(listing))
-    return PlanCheck(drive, table_lines(plan), own_preview, second, rules)
+    drive = _listed(listing)
+    option = '--batch' if isinstance(listing, SaveFile) else '--listing'
+    return PlanCheck(
+        drive, table_lines(plan), own_preview, second, rules, option
+    )
 
 
 def drive_run(

@@ -42,6 +42,10 @@ PREVIEW_HELP = (
     'the own preview folder. A plan with a create row does not need this '
     'option.'
 )
+BATCH_HELP = (
+    'The save file of a batch, in place of --listing: the command reads the '
+    'listed paths from it.'
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -71,12 +75,14 @@ def _parser() -> ArgumentParser:
     parser = ArgumentParser(prog='video-library')
     commands = parser.add_subparsers(dest='command', required=True)
     plan = commands.add_parser('plan', help='write a rename plan')
+    _add_listing(plan)
     for name in PLAN_INPUTS:
-        plan.add_argument(f'--{name}', type=Path, required=True)
+        if name != 'listing':
+            plan.add_argument(f'--{name}', type=Path, required=True)
     plan.add_argument('--verified-on', required=True)
     plan.add_argument('--out', type=Path, required=True)
     check = commands.add_parser('check', help='check a plan table')
-    check.add_argument('--listing', type=Path, required=True)
+    _add_listing(check)
     check.add_argument('--plan', type=Path, required=True)
     check.add_argument('--preview', type=Path, help=PREVIEW_HELP)
     check.add_argument('--catalog', type=Path, help=CATALOG_HELP)
@@ -97,12 +103,20 @@ def _parser() -> ArgumentParser:
 def _add_listing(command: ArgumentParser) -> None:
     """Add the options `--listing` and `--batch`, of which a call gives
     one."""
-    raise NotImplementedError
+    listed = command.add_mutually_exclusive_group(required=True)
+    listed.add_argument('--listing', type=Path)
+    listed.add_argument(
+        '--batch',
+        type=_batch,
+        dest='listing',
+        metavar='BATCH',
+        help=BATCH_HELP,
+    )
 
 
 def _batch(text: str) -> SaveFile:
     """Return the save file at the path `text`."""
-    raise NotImplementedError
+    return SaveFile(Path(text))
 
 
 def _scope(text: str) -> str:
