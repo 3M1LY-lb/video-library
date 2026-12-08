@@ -39,9 +39,10 @@ save file of a batch from a listing, and prints `save file written to
 batch.json`, `files: 10` and `folders: 4` with the counts of the listing.
 The save file names the listing and its change time. A listing holds no
 change time of a file, so each entry holds the time `null`. The tool
-writes the save file to a temporary file in its folder and then replaces
-the save file in one step, so that a stop leaves the old or the new file
-whole. `inspect import` stops at a save file that exists, with `inspect
+writes the save file to a temporary file in its folder and then renames
+it to the save file. The rename refuses an existing target in the same
+call, so that a stop leaves either no save file or a whole new save file.
+`inspect import` stops at a save file that exists, with `inspect
 stopped: save file exists: batch.json; import writes a new save file
 only`, because a listing cannot tell a changed file from an unchanged
 one. Before the write, `inspect import` checks the new document by the

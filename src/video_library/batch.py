@@ -26,6 +26,7 @@ from video_library.listing import (
     Listing,
     path_problem,
 )
+from video_library.noreplace import rename
 
 _FORMAT = 'video-library-batch'
 _VERSION = 1
@@ -119,7 +120,7 @@ class SaveFile:
         Raises
         ------
         FileExistsError
-            The save file exists.
+            The save file exists, also when it appears during the import.
         OSError
             The listing cannot be read, or the write fails.
         ValueError
@@ -133,10 +134,7 @@ class SaveFile:
                 'a regular file only'
             )
         if self._path.exists():
-            raise FileExistsError(
-                f'save file exists: {self._name}; import writes a new save '
-                'file only'
-            )
+            raise FileExistsError(self._exists_line)
         self._source = source
         listing = Listing(table_lines(source))
         self._document = {
@@ -146,7 +144,10 @@ class SaveFile:
             'state': {'listing': _listing_state_of(source)},
             'files': _entries_of(listing),
         }
-        _write_whole(self._path, self._data)
+        try:
+            _write_whole(self._path, self._data, new=True)
+        except FileExistsError as error:
+            raise FileExistsError(self._exists_line) from error
 
     @property
     def _entries(self) -> dict[str, dict[str, Any]]:
@@ -437,7 +438,10 @@ class SaveFile:
     @property
     def _exists_line(self) -> str:
         """The stop line of `make` at a save file that exists."""
-        raise NotImplementedError
+        return (
+            f'save file exists: {self._name}; import writes a new save '
+            'file only'
+        )
 
     @property
     def _data(self) -> bytes:
@@ -501,9 +505,9 @@ def _entries_of(listing: Listing) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def _write_whole(path: Path, data: bytes) -> None:
+def _write_whole(path: Path, data: bytes, new: bool = False) -> None:
     """Write `data` to the file at `path` by a temporary file in its folder
-    and a replace, so that a stop leaves the old or the new file whole.
+    and a rename, so that a stop leaves the old or the new file whole.
     The new file takes the shared file mode.
 
     Parameters
@@ -512,15 +516,21 @@ def _write_whole(path: Path, data: bytes) -> None:
         The file to write.
     data
         The bytes of the new file.
+    new
+        Whether no file may exist at `path`: the rename then refuses a
+        file at `path` in the same step. By default the rename replaces
+        the file.
 
     Raises
     ------
+    FileExistsError
+        `new` is true, and a file exists at `path`.
     FileNotFoundError
         The folder of `path` does not exist.
     OSError
-        A write, the replace or a flush fails. A failure before the
-        replace removes the temporary file and keeps the old file. A
-        failure to open or to flush the folder comes after the replace,
+        A write, the rename or a flush fails. A failure before the
+        rename removes the temporary file and keeps the old file. A
+        failure to open or to flush the folder comes after the rename,
         and the new file stands.
     """
     temporary = path.with_name(f'.{path.name}.{token_hex(8)}')
@@ -537,7 +547,10 @@ def _write_whole(path: Path, data: bytes) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        os.replace(temporary, path)
+        if new:
+            rename(temporary, path)
+        else:
+            os.replace(temporary, path)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
