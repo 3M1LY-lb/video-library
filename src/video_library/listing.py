@@ -1,7 +1,7 @@
 """The listing of a drive: one line per file or folder."""
 
 from functools import cached_property
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from video_library.controls import CONTROLS, escaped
 
@@ -9,6 +9,16 @@ from video_library.controls import CONTROLS, escaped
 class ListedFile(NamedTuple):
     path: str
     size: int
+
+
+class DriveListing(Protocol):
+    """The listed files and folders of a drive, which a plan reads."""
+
+    @property
+    def files(self) -> list[ListedFile]: ...
+
+    @property
+    def folders(self) -> list[str]: ...
 
 
 class Listing:

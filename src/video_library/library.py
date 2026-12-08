@@ -28,7 +28,7 @@ from video_library.info import (
     rekeyed,
 )
 from video_library.kodi import episodes
-from video_library.listing import ListedFile, Listing
+from video_library.listing import DriveListing, ListedFile
 from video_library.names import slug
 from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from video_library.placement import (
@@ -196,7 +196,7 @@ class Library:
 
     def __init__(
         self,
-        listing: Listing,
+        listing: DriveListing,
         catalog: Catalog,
         streams: StreamTable,
         damage: DamageRecord,

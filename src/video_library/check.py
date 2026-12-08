@@ -32,7 +32,7 @@ from video_library.library import (
     resolves_inside,
     stands_beside_plain,
 )
-from video_library.listing import Listing, path_problem
+from video_library.listing import DriveListing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME
 from video_library.placement import (
     LABEL_NUMBER_TAGS,
@@ -68,7 +68,7 @@ class PlanCheck:
 
     def __init__(
         self,
-        listing: Listing,
+        listing: DriveListing,
         lines: list[str],
         preview: Path,
         second_preview: Path | None = None,
