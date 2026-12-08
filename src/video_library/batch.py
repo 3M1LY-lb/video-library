@@ -552,3 +552,9 @@ def _names_a_listing(state: Any) -> bool:
     return type(listing) is dict and all(
         type(listing.get(name)) is str for name in ('path', 'modified')
     )
+
+
+def _is_utc_time(text: str) -> bool:
+    """Return whether `text` is a time in UTC in the form
+    `YYYY-MM-DDTHH:MM:SSZ`."""
+    raise NotImplementedError

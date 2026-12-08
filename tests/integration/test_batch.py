@@ -243,6 +243,22 @@ class SaveFileTests(TestCase):
             ],
         )
 
+        with t.subTest('stops at a change time in another form'):
+            listed = json.loads(t.path.read_text())
+            listed['state']['listing']['modified'] = (
+                '1970-01-02T00:00:00Z; step crc32: 9 done, 0 open; EXIT=0'
+            )
+            t.path.write_text(json.dumps(listed))
+
+            with t.assertRaises(ValueError) as caught:
+                SaveFile(t.path).status
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad save file {t.path}: state; listing modified in the '
+                'form YYYY-MM-DDTHH:MM:SSZ',
+            )
+
     def test_folders(t) -> None:
         t.path.write_text(
             document(('d', 'Film', 4096), ('f', 'Film/film.mkv', 700))

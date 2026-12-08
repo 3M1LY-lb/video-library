@@ -14,6 +14,7 @@ from video_library.batch import (
     SaveFile,
     _BadMember,
     _entries_of,
+    _is_utc_time,
     _listing_state_of,
     _members,
     _names_a_listing,
@@ -524,22 +525,29 @@ class SaveFileTests(TestCase):
 
         t.assertEqual(ret, 2)
 
-    def test__listing_line(t) -> None:
-        t.save_file._document = document(
-            state={'listing': {'path': 'l\x1b.tsv', 'modified': 'when'}}
-        )
+    @patch.object(SaveFile, '_listing_state', new_callable=PropertyMock)
+    def test__listing_line(t, listing_state: PropertyMock) -> None:
+        with t.subTest('names the listing and its change time'):
+            listing_state.return_value = {
+                'path': 'l\x1b.tsv',
+                'modified': 'when',
+            }
 
-        ret = t.save_file._listing_line
+            ret = t.save_file._listing_line
 
-        t.assertEqual(ret, 'listing: l\\x1b.tsv, modified when')
+            t.assertEqual(ret, 'listing: l\\x1b.tsv, modified when')
 
+    @patch(f'{SRC}._is_utc_time', autospec=True)
     @patch(f'{SRC}._names_a_listing', autospec=True)
-    def test__listing_state(t, names_a_listing: Mock) -> None:
+    def test__listing_state(
+        t, names_a_listing: Mock, is_utc_time: Mock
+    ) -> None:
         t.save_file._document = document(
             state={'listing': {'path': 'l.tsv', 'modified': 'when'}}
         )
         with t.subTest('returns the listing of the state'):
             names_a_listing.return_value = True
+            is_utc_time.return_value = True
 
             ret = t.save_file._listing_state
 
@@ -547,6 +555,7 @@ class SaveFileTests(TestCase):
             names_a_listing.assert_called_once_with(
                 {'listing': {'path': 'l.tsv', 'modified': 'when'}}
             )
+            is_utc_time.assert_called_once_with('when')
 
         with t.subTest('refuses a state that names no listing'):
             names_a_listing.reset_mock()
@@ -559,6 +568,19 @@ class SaveFileTests(TestCase):
                 str(caught.exception),
                 'bad save file batch.json: state; an object with listing, '
                 'an object of the texts path and modified',
+            )
+
+        with t.subTest('refuses a change time in another form'):
+            names_a_listing.return_value = True
+            is_utc_time.return_value = False
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._listing_state
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: state; listing modified in the '
+                'form YYYY-MM-DDTHH:MM:SSZ',
             )
 
     @patch.object(SaveFile, '_steps', new_callable=PropertyMock)
@@ -940,4 +962,42 @@ class NamesAListingTests(TestCase):
         ):
             with t.subTest(label):
                 ret = _names_a_listing(state)
+                t.assertIs(ret, expected)
+
+
+class IsUtcTimeTests(TestCase):
+    """Unit tests for video_library.batch._is_utc_time."""
+
+    def test_returns_whether_the_text_is_a_time_in_utc(t) -> None:
+        for label, text, expected in (
+            ('returns True for a time in UTC', '2001-02-03T04:05:06Z', True),
+            ('returns False for a word', 'when', False),
+            (
+                'returns False for a time with a line feed',
+                '2001-02-03T04:05:06Z\n',
+                False,
+            ),
+            (
+                'returns False for a time with planted text',
+                '2001-02-03T04:05:06Z; step crc32: 9 done, 0 open',
+                False,
+            ),
+            (
+                'returns False for a time without its zone',
+                '2001-02-03T04:05:06',
+                False,
+            ),
+            (
+                'returns False for a time with a space',
+                '2001-02-03 04:05:06Z',
+                False,
+            ),
+            (
+                'returns False for a digit of another script',
+                '2001-02-03T04:05:0\u0666Z',
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                ret = _is_utc_time(text)
                 t.assertIs(ret, expected)
