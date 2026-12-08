@@ -372,7 +372,7 @@ class SaveFile:
         """The line of `inspect status` that names the listing and its
         change time."""
         return (
-            f'listing: {escaped(self._listing_state["path"])}, '
+            f'listing: {_shown(self._listing_state["path"], _PATH_SHOWN)}, '
             f'modified {self._listing_state["modified"]}'
         )
 
