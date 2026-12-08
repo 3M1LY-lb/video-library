@@ -4,11 +4,15 @@ import os
 import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from errno import ENXIO
 from functools import cached_property
 from json import dumps, loads
+from math import isfinite
 from operator import itemgetter
 from pathlib import Path
 from secrets import token_hex
+from stat import S_ISREG
+from types import NoneType
 from typing import Any
 
 from video_library.apply import counted
@@ -30,6 +34,8 @@ _ENTRY = ('path', 'kind', 'size', 'mtime_ns', 'facts')
 _SHOWN = 40
 _PATH_SHOWN = 200
 _MOST_BYTES = 256 * 1024 * 1024
+_LARGEST = 2**63 - 1
+_NOT_REGULAR = 'not a regular file; a regular file'
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _UTC_TIME = re.compile(
     r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
@@ -172,7 +178,8 @@ class SaveFile:
         ValueError
             The document is no JSON object, lacks a member or holds an
             unknown one, has another format or version, or holds `files`
-            that are no list or a `state` that is no object.
+            that are no list, a `state` that is no object, or a `root`
+            that is neither null nor a text.
         """
         if type(self._document) is not dict:
             raise ValueError(
@@ -199,6 +206,8 @@ class SaveFile:
             raise ValueError(f'{self._stop_head}: files; a list of entries')
         if type(self._document['state']) is not dict:
             raise ValueError(f'{self._stop_head}: state; an object')
+        if type(self._document['root']) not in (str, NoneType):
+            raise ValueError(f'{self._stop_head}: root; null or a text')
         return self._document['files']
 
     @cached_property
@@ -210,14 +219,18 @@ class SaveFile:
         OSError
             The save file cannot be read.
         ValueError
-            The save file holds no JSON text in UTF-8, or a member that
-            `_members` refuses.
+            The save path is not a regular file, the save file holds more
+            than 256 MiB or no JSON text in UTF-8, or it holds a member or
+            a number that the load refuses.
         """
         try:
             return loads(
-                self._path.read_bytes().decode(), object_pairs_hook=_members
+                _read_whole(self._path).decode(),
+                object_pairs_hook=_members,
+                parse_constant=_finite_number,
+                parse_float=_finite_number,
             )
-        except _BadMember as error:
+        except (_BadMember, _BadFile) as error:
             raise ValueError(f'{self._stop_head}: {error}') from error
         except (ValueError, RecursionError) as error:
             raise ValueError(
@@ -304,12 +317,24 @@ class SaveFile:
                 f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(size))}; a '
                 'whole number of bytes, 0 or more'
             )
+        if size > _LARGEST:
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: size of '
+                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(size))}; a '
+                f'whole number of bytes, at most {_LARGEST}'
+            )
         mtime = value['mtime_ns']
         if mtime is not None and (type(mtime) is not int or mtime < 0):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
                 f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(mtime))}; a '
                 'whole number of nanoseconds, 0 or more, or null'
+            )
+        if mtime is not None and mtime > _LARGEST:
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: mtime_ns of '
+                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(mtime))}; a '
+                f'whole number of nanoseconds, at most {_LARGEST}'
             )
         if type(value['facts']) is not dict:
             raise ValueError(
@@ -412,8 +437,24 @@ class SaveFile:
     @property
     def _data(self) -> bytes:
         """The bytes of the valid document: JSON text in UTF-8, the members
-        in document order, an indent of 2, and one line feed at the end."""
-        text = dumps(self._valid_document, ensure_ascii=False, indent=2)
+        in document order, an indent of 2, and one line feed at the end.
+
+        Raises
+        ------
+        ValueError
+            The document is not valid, or holds NaN or an infinity, which
+            JSON does not define.
+        """
+        document = self._valid_document
+        try:
+            text = dumps(
+                document, ensure_ascii=False, indent=2, allow_nan=False
+            )
+        except ValueError as error:
+            raise ValueError(
+                f'bad save file {self._name}: value NaN or an infinity; a '
+                'finite number'
+            ) from error
         return f'{text}\n'.encode()
 
     @property
@@ -529,7 +570,26 @@ def _read_whole(path: Path) -> bytes:
         `path` is not a regular file, or the file holds more than
         `_MOST_BYTES` bytes.
     """
-    raise NotImplementedError
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError as error:
+        # The open of a socket fails with ENXIO.
+        if error.errno != ENXIO:
+            raise
+        raise _BadFile(_NOT_REGULAR) from error
+    try:
+        if not S_ISREG(os.fstat(descriptor).st_mode):
+            raise _BadFile(_NOT_REGULAR)
+        with os.fdopen(descriptor, 'rb', closefd=False) as file:
+            data = file.read(_MOST_BYTES + 1)
+    finally:
+        os.close(descriptor)
+    if len(data) > _MOST_BYTES:
+        raise _BadFile(
+            f'more than {_MOST_BYTES} bytes; a save file of at most '
+            f'{_MOST_BYTES} bytes'
+        )
+    return data
 
 
 def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -566,11 +626,14 @@ def _finite_number(text: str) -> float:
         The number is not finite: NaN, Infinity, -Infinity, or a number
         that reads as an infinity, such as 1e999.
     """
-    raise NotImplementedError
+    number = float(text)
+    if not isfinite(number):
+        raise _BadMember(f'value {_shown(text)}; a finite number')
+    return number
 
 
 class _BadMember(ValueError):
-    """A member of the save file that the load refuses."""
+    """A member or a value of the save file that the load refuses."""
 
 
 class _BadFile(ValueError):

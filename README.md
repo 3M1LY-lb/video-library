@@ -475,11 +475,14 @@ changes no mode and no owner.
   path, the listed folder itself apart: the `path`, the `kind` (`f` or
   `d`), the `size` in bytes, the change time `mtime_ns`, and the `facts`
   of the file. A time of `null` is not known yet. A command that reads
-  the save file stops at a document of another `format` or `version`, a
+  the save file stops at a save path that is not a regular file, a save
+  file of more than 256 MiB, a document of another `format` or `version`, a
   missing member, a path that the listing refuses or that 2 entries hold,
   a change time of the listing that is not in the form `YYYY-MM-DDTHH:MM:SSZ`,
-  a kind other than `f` or `d`, and a size or a time that is no whole
-  number of 0 or more, such as `bad save file batch.json: files entry 1:
+  a kind other than `f` or `d`, a `root` other than null or a text, a
+  number that is not finite, such as `NaN` or `1e999`, and a size or a
+  time that is no whole number from 0 to `2**63 - 1`, such as `bad save
+  file batch.json: files entry 1:
   size of Film/film.mkv: -1; a whole number of bytes, 0 or more`. A stop
   line on an entry names the number of the entry in `files`. A stop line
   cuts a path, or the problem of a refused path, after 200 characters,
