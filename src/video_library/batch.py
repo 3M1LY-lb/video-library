@@ -76,6 +76,21 @@ class SaveFile:
                 if entry['kind'] == 'd'
         ]  # fmt: skip
 
+    @property
+    def status(self) -> list[str]:
+        """The lines of `inspect status`. The first line holds the counts of
+        the batch and each step with an open entry.
+
+        Raises
+        ------
+        OSError
+            The save file cannot be read.
+        ValueError
+            The save file holds no valid document, or its state names no
+            listing.
+        """
+        raise NotImplementedError
+
     def make(self, source: Path) -> None:
         """Write a new save file of the listed paths of the listing at
         `source`.
@@ -295,6 +310,63 @@ class SaveFile:
         return value
 
     @property
+    def _counts_line(self) -> str:
+        """The first line of `inspect status`: the counts of the batch and
+        each step with an open entry."""
+        raise NotImplementedError
+
+    @property
+    def _size(self) -> int:
+        """The bytes of the listed files."""
+        raise NotImplementedError
+
+    @property
+    def _open_steps(self) -> str:
+        """The names of the steps with an open entry, or `none`."""
+        raise NotImplementedError
+
+    @property
+    def _steps(self) -> dict[str, dict[str, int]]:
+        """The done and the open count of each step, by step name. The
+        step `list` is done for an entry with a known change time.
+
+        Raises
+        ------
+        ValueError
+            The document is not valid.
+        """
+        raise NotImplementedError
+
+    @property
+    def _known_times(self) -> int:
+        """The count of the entries with a known change time."""
+        raise NotImplementedError
+
+    @property
+    def _listing_line(self) -> str:
+        """The line of `inspect status` that names the listing and its
+        change time."""
+        raise NotImplementedError
+
+    @property
+    def _listing_state(self) -> dict[str, str]:
+        """The path and the change time of the listing of the batch.
+
+        Raises
+        ------
+        ValueError
+            The state is no object with `listing`, an object of the texts
+            `path` and `modified`.
+        """
+        raise NotImplementedError
+
+    @property
+    def _step_lines(self) -> list[str]:
+        """The line of `inspect status` of each step: its done and its open
+        count."""
+        raise NotImplementedError
+
+    @property
     def _data(self) -> bytes:
         """The bytes of the valid document: JSON text in UTF-8, the members
         in document order, an indent of 2, and one line feed at the end."""
@@ -438,3 +510,9 @@ def _texts(value: Any) -> Iterator[str]:
     elif isinstance(value, list):
         for item in value:
             yield from _texts(item)
+
+
+def _names_a_listing(state: Any) -> bool:
+    """Return whether `state` is an object with `listing`, an object of the
+    texts `path` and `modified`."""
+    raise NotImplementedError

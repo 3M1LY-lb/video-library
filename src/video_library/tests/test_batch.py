@@ -16,6 +16,7 @@ from video_library.batch import (
     _entries_of,
     _listing_state_of,
     _members,
+    _names_a_listing,
     _shown,
     _write_whole,
 )
@@ -420,6 +421,159 @@ class SaveFileTests(TestCase):
                 f'{"a" * 186}...; a path inside the root',
             )
 
+    @patch.object(
+        SaveFile,
+        '_step_lines',
+        new_callable=PropertyMock,
+        return_value=['step line'],
+    )
+    @patch.object(
+        SaveFile,
+        '_listing_line',
+        new_callable=PropertyMock,
+        return_value='listing line',
+    )
+    @patch.object(
+        SaveFile,
+        '_counts_line',
+        new_callable=PropertyMock,
+        return_value='counts line',
+    )
+    def test_status(
+        t,
+        counts_line: PropertyMock,
+        listing_line: PropertyMock,
+        step_lines: PropertyMock,
+    ) -> None:
+        ret = t.save_file.status
+
+        t.assertEqual(
+            ret,
+            [
+                'counts line',
+                'save file: batch.json, format video-library-batch, version 1',
+                'listing line',
+                'step line',
+            ],
+        )
+
+    @patch(
+        f'{SRC}.counted',
+        autospec=True,
+        side_effect=lambda count, noun: f'[{count} {noun}]',
+    )
+    def test__counts_line(t, counted: Mock) -> None:
+        t.save_file._document = document(
+            entry('a', size=2),
+            entry('b', size=3, mtime=1),
+            entry('c', kind='d'),
+        )
+
+        ret = t.save_file._counts_line
+
+        t.assertEqual(
+            ret, 'batch: [2 file], [5 byte], [1 folder]; open steps: list'
+        )
+
+    def test__size(t) -> None:
+        t.save_file._document = document(
+            entry('a', size=2), entry('b', size=3), entry('c', kind='d')
+        )
+
+        ret = t.save_file._size
+
+        t.assertEqual(ret, 5)
+
+    @patch.object(SaveFile, '_steps', new_callable=PropertyMock)
+    def test__open_steps(t, steps: PropertyMock) -> None:
+        with t.subTest('names each step with an open entry'):
+            steps.return_value = {
+                'list': {'done': 1, 'open': 2},
+                'read': {'done': 3, 'open': 0},
+                'hash': {'done': 0, 'open': 1},
+            }
+            ret = t.save_file._open_steps
+            t.assertEqual(ret, 'list, hash')
+
+        with t.subTest('names no step'):
+            steps.return_value = {'list': {'done': 1, 'open': 0}}
+            ret = t.save_file._open_steps
+            t.assertEqual(ret, 'none')
+
+    @patch.object(
+        SaveFile, '_known_times', new_callable=PropertyMock, return_value=1
+    )
+    @patch.object(
+        SaveFile,
+        '_entries',
+        new_callable=PropertyMock,
+        return_value={'a': {}, 'b': {}, 'c': {}},
+    )
+    def test__steps(
+        t, entries: PropertyMock, known_times: PropertyMock
+    ) -> None:
+        ret = t.save_file._steps
+        t.assertEqual(ret, {'list': {'done': 1, 'open': 2}})
+
+    def test__known_times(t) -> None:
+        t.save_file._document = document(
+            entry('a', mtime=5), entry('b', mtime=0), entry('c')
+        )
+
+        ret = t.save_file._known_times
+
+        t.assertEqual(ret, 2)
+
+    def test__listing_line(t) -> None:
+        t.save_file._document = document(
+            state={'listing': {'path': 'l\x1b.tsv', 'modified': 'when'}}
+        )
+
+        ret = t.save_file._listing_line
+
+        t.assertEqual(ret, 'listing: l\\x1b.tsv, modified when')
+
+    @patch(f'{SRC}._names_a_listing', autospec=True)
+    def test__listing_state(t, names_a_listing: Mock) -> None:
+        t.save_file._document = document(
+            state={'listing': {'path': 'l.tsv', 'modified': 'when'}}
+        )
+        with t.subTest('returns the listing of the state'):
+            names_a_listing.return_value = True
+
+            ret = t.save_file._listing_state
+
+            t.assertEqual(ret, {'path': 'l.tsv', 'modified': 'when'})
+            names_a_listing.assert_called_once_with(
+                {'listing': {'path': 'l.tsv', 'modified': 'when'}}
+            )
+
+        with t.subTest('refuses a state that names no listing'):
+            names_a_listing.reset_mock()
+            names_a_listing.return_value = False
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file._listing_state
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad save file batch.json: state; an object with listing, '
+                'an object of the texts path and modified',
+            )
+
+    @patch.object(SaveFile, '_steps', new_callable=PropertyMock)
+    def test__step_lines(t, steps: PropertyMock) -> None:
+        steps.return_value = {
+            'list': {'done': 1, 'open': 2},
+            'read': {'done': 3, 'open': 0},
+        }
+
+        ret = t.save_file._step_lines
+
+        t.assertEqual(
+            ret, ['step list: 1 done, 2 open', 'step read: 3 done, 0 open']
+        )
+
     @patch(f'{SRC}._entries_of', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.table_lines', autospec=True)
@@ -754,3 +908,36 @@ class MembersTests(TestCase):
                     _members(pairs)
 
                 t.assertEqual(str(caught.exception), line)
+
+
+class NamesAListingTests(TestCase):
+    """Unit tests for video_library.batch._names_a_listing."""
+
+    def test_returns_whether_the_state_names_a_listing(t) -> None:
+        for label, state, expected in (
+            (
+                'returns True for a listing of a path and a time',
+                {'listing': {'path': 'l', 'modified': 'm'}},
+                True,
+            ),
+            ('returns False for a state that is no object', [], False),
+            ('returns False for a state without a listing', {}, False),
+            (
+                'returns False for a listing that is no object',
+                {'listing': 'l'},
+                False,
+            ),
+            (
+                'returns False for a listing without a time',
+                {'listing': {'path': 'l'}},
+                False,
+            ),
+            (
+                'returns False for a path that is no text',
+                {'listing': {'path': 1, 'modified': 'm'}},
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                ret = _names_a_listing(state)
+                t.assertIs(ret, expected)

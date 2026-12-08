@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import sys
@@ -3425,3 +3426,42 @@ class InspectCommandTests(TestCase):
                     f'inspect stopped: bad listing {listing}: {line}\n',
                 )
                 t.assertFalse(batch.exists())
+
+    def test_status(t) -> None:
+        os.utime(t.inputs['listing'], (86400, 86400))
+        run(
+            'inspect', 'import', '--listing', str(t.inputs['listing']),
+            '--batch', str(t.batch),
+        )  # fmt: skip
+        with t.subTest('prints the state of the save file'):
+            ret = run('inspect', 'status', '--batch', str(t.batch))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout.splitlines(),
+                [
+                    'batch: 10 files, 100 bytes, 4 folders; open steps: list',
+                    (
+                        f'save file: {t.batch}, format video-library-batch, '
+                        'version 1'
+                    ),
+                    (
+                        f'listing: {t.inputs["listing"]}, modified '
+                        '1970-01-02T00:00:00Z'
+                    ),
+                    'step list: 0 done, 14 open',
+                ],
+            )
+
+        with t.subTest('stops at a save file that is no JSON object'):
+            t.batch.write_text('[]')
+
+            ret = run('inspect', 'status', '--batch', str(t.batch))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'inspect stopped: bad save file {t.batch}: not a JSON '
+                'object; a JSON object with format, version, root, state and '
+                'files\n',
+            )

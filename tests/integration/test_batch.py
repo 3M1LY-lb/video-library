@@ -204,6 +204,45 @@ class SaveFileTests(TestCase):
                 )
                 t.assertEqual([*folder.iterdir()], [])
 
+    def test_status(t) -> None:
+        t.path.write_text(
+            json.dumps(
+                {
+                    'format': 'video-library-batch',
+                    'version': 1,
+                    'root': None,
+                    'state': {
+                        'listing': {
+                            'path': 'listing.tsv',
+                            'modified': '1970-01-02T00:00:00Z',
+                        }
+                    },
+                    'files': [
+                        {
+                            'path': path,
+                            'kind': kind,
+                            'size': 700,
+                            'mtime_ns': None,
+                            'facts': {},
+                        }
+                        for kind, path in (('d', 'Film'), ('f', 'Film/a.mkv'))
+                    ],
+                }
+            )
+        )
+
+        ret = t.save_file.status
+
+        t.assertEqual(
+            ret,
+            [
+                'batch: 1 file, 700 bytes, 1 folder; open steps: list',
+                f'save file: {t.path}, format video-library-batch, version 1',
+                'listing: listing.tsv, modified 1970-01-02T00:00:00Z',
+                'step list: 0 done, 2 open',
+            ],
+        )
+
     def test_folders(t) -> None:
         t.path.write_text(
             document(('d', 'Film', 4096), ('f', 'Film/film.mkv', 700))
