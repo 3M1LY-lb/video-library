@@ -15,6 +15,7 @@ from video_library.files import (
 )
 from video_library.listing import (
     ListedFile,
+    Listing,
     path_problem,
 )
 
@@ -70,6 +71,28 @@ class SaveFile:
             for path, entry in self._entries.items()
                 if entry['kind'] == 'd'
         ]  # fmt: skip
+
+    def make(self, source: Path) -> None:
+        """Write a new save file of the listed paths of the listing at
+        `source`.
+
+        Parameters
+        ----------
+        source
+            The path of the listing, which the save file names.
+
+        Raises
+        ------
+        FileExistsError
+            The save file exists.
+        OSError
+            The listing cannot be read, or the write fails.
+        ValueError
+            The save path is a symbolic link, the listing reader refuses
+            the listing, or an entry of the listing fails a check of the
+            load.
+        """
+        raise NotImplementedError
 
     @property
     def _entries(self) -> dict[str, dict[str, Any]]:
@@ -245,6 +268,36 @@ class SaveFile:
                 f'{_shown(dumps(value["facts"]))}; an object'
             )
         return value
+
+    @property
+    def _data(self) -> bytes:
+        """The bytes of the valid document: JSON text in UTF-8, the members
+        in document order, an indent of 2, and one line feed at the end."""
+        raise NotImplementedError
+
+    @property
+    def _valid_document(self) -> dict[str, Any]:
+        """The document with the entries that the load accepts.
+
+        Raises
+        ------
+        ValueError
+            The document is not valid.
+        """
+        raise NotImplementedError
+
+
+def _listing_state_of(source: Path) -> dict[str, str]:
+    """Return the state of the listing at `source`: its path, and its
+    change time in UTC."""
+    raise NotImplementedError
+
+
+def _entries_of(listing: Listing) -> list[dict[str, Any]]:
+    """Return an entry of each listed path of `listing`, by path, with no
+    change time and no facts. The line of the listed folder itself gives
+    no entry."""
+    raise NotImplementedError
 
 
 def _write_whole(path: Path, data: bytes) -> None:

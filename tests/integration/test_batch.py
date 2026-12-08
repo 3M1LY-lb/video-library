@@ -1,4 +1,5 @@
 import json
+import os
 from io import FileIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -116,6 +117,92 @@ class SaveFileTests(TestCase):
                 t.assertEqual(
                     str(caught.exception), f'bad save file {t.path}: {line}'
                 )
+
+    def test_make(t) -> None:
+        listing = t.path.with_name('listing.tsv')
+        listing.write_text('d\t4096\t\nf\t700\tFilm/film.mkv\nd\t4096\tFilm\n')
+        os.utime(listing, (86400, 86400))
+        with t.subTest('writes the save file of a listing'):
+            t.save_file.make(listing)
+
+            t.assertEqual(
+                t.path.read_bytes(),
+                (
+                    '{\n  "format": "video-library-batch",\n  "version": 1,\n'
+                    '  "root": null,\n  "state": {\n    "listing": {\n'
+                    f'      "path": "{listing}",\n'
+                    '      "modified": "1970-01-02T00:00:00Z"\n    }\n  },\n'
+                    '  "files": [\n'
+                    '    {\n      "path": "Film",\n      "kind": "d",\n'
+                    '      "size": 4096,\n      "mtime_ns": null,\n'
+                    '      "facts": {}\n    },\n    {\n'
+                    '      "path": "Film/film.mkv",\n      "kind": "f",\n'
+                    '      "size": 700,\n      "mtime_ns": null,\n'
+                    '      "facts": {}\n    }\n  ]\n}\n'
+                ).encode(),
+            )
+
+        with t.subTest('refuses a save file that exists'):
+            with t.assertRaises(FileExistsError) as caught:
+                SaveFile(t.path).make(listing)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'save file exists: {t.path}; import writes a new save file '
+                'only',
+            )
+        for label, target in (
+            ('refuses a link to no file', 'missing.json'),
+            ('refuses a link to a file', 'batch.json'),
+        ):
+            with t.subTest(label):
+                link = t.path.with_name(f'link-to-{target}')
+                link.symlink_to(target)
+
+                with t.assertRaises(ValueError) as caught:
+                    SaveFile(link).make(t.path.with_name('no-listing.tsv'))
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'save file is a symbolic link: {link}; import writes a '
+                    'regular file only',
+                )
+                t.assertEqual(link.readlink(), Path(target))
+                t.assertFalse(t.path.with_name('missing.json').exists())
+
+        for label, rows, line in (
+            (
+                'refuses a path listed 2 times',
+                'f\t7\ta\nf\t9\ta\n',
+                'files entry 2: path listed 2 times: a; one entry per path',
+            ),
+            (
+                'refuses a file and a folder on one path',
+                'd\t4096\ta\nf\t7\ta\n',
+                'files entry 2: path listed 2 times: a; one entry per path',
+            ),
+            (
+                'refuses a size below 0',
+                'f\t-1\ta\n',
+                (
+                    'files entry 1: size of a: -1; a whole number of bytes, '
+                    '0 or more'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                bad = t.path.with_name('bad.tsv')
+                bad.write_text(f'd\t4096\t\n{rows}')
+                folder = t.path.with_name('new')
+                folder.mkdir(exist_ok=True)
+
+                with t.assertRaises(ValueError) as caught:
+                    SaveFile(folder / 'batch.json').make(bad)
+
+                t.assertEqual(
+                    str(caught.exception), f'bad listing {bad}: {line}'
+                )
+                t.assertEqual([*folder.iterdir()], [])
 
     def test_folders(t) -> None:
         t.path.write_text(

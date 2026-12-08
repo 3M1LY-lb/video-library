@@ -149,6 +149,34 @@ def check_plan(
     )
 
 
+def import_listing(listing: Path, batch: Path) -> SaveFile:
+    """Write a new save file of a listing.
+
+    Parameters
+    ----------
+    listing
+        The drive listing: kind, size and path per line.
+    batch
+        The save file of the batch, which does not exist yet.
+
+    Returns
+    -------
+    SaveFile
+        The save file, which holds the listed paths.
+
+    Raises
+    ------
+    FileExistsError
+        The save file exists.
+    OSError
+        The listing cannot be read, or the write fails.
+    ValueError
+        The listing reader refuses the listing, or an entry of the
+        listing fails a check of the load of a save file.
+    """
+    raise NotImplementedError
+
+
 def drive_run(
     listing: Path, plan: Path, root: Path, journal: Path, scope: str = ''
 ) -> DriveRun:

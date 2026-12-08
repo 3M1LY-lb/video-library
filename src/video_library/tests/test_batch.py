@@ -13,6 +13,8 @@ from video_library.batch import (
     ListedFile,
     SaveFile,
     _BadMember,
+    _entries_of,
+    _listing_state_of,
     _members,
     _shown,
     _write_whole,
@@ -266,6 +268,11 @@ class SaveFileTests(TestCase):
             ret = t.save_file._stop_head
             t.assertEqual(ret, 'bad save file batch.json')
 
+        with t.subTest('names the listing of a new save file'):
+            t.save_file._source = Path('listing\x1b.tsv')
+            ret = t.save_file._stop_head
+            t.assertEqual(ret, 'bad listing listing\\x1b.tsv')
+
     def test__name(t) -> None:
         t.save_file._path = Path('batch\x1b.json')
         ret = t.save_file._name
@@ -412,6 +419,163 @@ class SaveFileTests(TestCase):
                 'bad save file batch.json: files entry 3: path problem: '
                 f'{"a" * 186}...; a path inside the root',
             )
+
+    @patch(f'{SRC}._entries_of', autospec=True)
+    @patch(f'{SRC}.Listing', autospec=True)
+    @patch(f'{SRC}.table_lines', autospec=True)
+    @patch(
+        f'{SRC}._listing_state_of',
+        autospec=True,
+        return_value={'path': 'l.tsv', 'modified': 'when'},
+    )
+    @patch(f'{SRC}._write_whole', autospec=True)
+    def test_make(
+        t,
+        write_whole: Mock,
+        listing_state_of: Mock,
+        table_lines: Mock,
+        listing: Mock,
+        entries_of: Mock,
+    ) -> None:
+        t.save_file._path = MagicMock(spec=Path)
+        t.save_file._path.__str__.return_value = 'batch.json'
+        t.save_file._path.is_symlink.return_value = False
+        t.save_file._path.exists.return_value = False
+        with t.subTest('writes a new save file of the listing'):
+            entries_of.return_value = [entry('a')]
+
+            t.save_file.make(Path('listing.tsv'))
+
+            t.assertEqual(
+                t.save_file._document,
+                {
+                    'format': 'video-library-batch',
+                    'version': 1,
+                    'root': None,
+                    'state': {'listing': listing_state_of.return_value},
+                    'files': [entry('a')],
+                },
+            )
+            listing_state_of.assert_called_once_with(Path('listing.tsv'))
+            table_lines.assert_called_once_with(Path('listing.tsv'))
+            listing.assert_called_once_with(table_lines.return_value)
+            entries_of.assert_called_once_with(listing.return_value)
+            write_whole.assert_called_once_with(
+                t.save_file._path, t.save_file._data
+            )
+        for label, entries, line in (
+            (
+                'refuses a path listed 2 times',
+                [entry('a'), entry('a')],
+                'files entry 2: path listed 2 times: a; one entry per path',
+            ),
+            (
+                'refuses a file and a folder on one path',
+                [entry('a', kind='d'), entry('a')],
+                'files entry 2: path listed 2 times: a; one entry per path',
+            ),
+            (
+                'refuses a size below 0',
+                [entry('a', size=-1)],
+                f'files entry 1: size of a: -1; {SIZE}',
+            ),
+        ):
+            with t.subTest(label):
+                write_whole.reset_mock()
+                entries_of.return_value = entries
+
+                with t.assertRaises(ValueError) as caught:
+                    t.save_file.make(Path('listing.tsv'))
+
+                t.assertEqual(
+                    str(caught.exception), f'bad listing listing.tsv: {line}'
+                )
+                write_whole.assert_not_called()
+
+        with t.subTest('refuses a save file that exists'):
+            write_whole.reset_mock()
+            table_lines.reset_mock()
+            t.save_file._path.exists.return_value = True
+
+            with t.assertRaises(FileExistsError) as caught:
+                t.save_file.make(Path('listing.tsv'))
+
+            t.assertEqual(
+                str(caught.exception),
+                'save file exists: batch.json; import writes a new save file '
+                'only',
+            )
+            write_whole.assert_not_called()
+            table_lines.assert_not_called()
+
+        with t.subTest('refuses a save path that is a symbolic link'):
+            t.save_file._path.is_symlink.return_value = True
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file.make(Path('listing.tsv'))
+
+            t.assertEqual(
+                str(caught.exception),
+                'save file is a symbolic link: batch.json; import writes a '
+                'regular file only',
+            )
+            write_whole.assert_not_called()
+            table_lines.assert_not_called()
+
+    @patch.object(SaveFile, '_valid_document', new_callable=PropertyMock)
+    def test__data(t, valid_document: PropertyMock) -> None:
+        valid_document.return_value = {
+            'format': 'video-library-batch',
+            'files': [{'path': 'é', 'mtime_ns': None}],
+        }
+
+        ret = t.save_file._data
+
+        t.assertTrue(
+            ret.startswith(b'{\n  "format": "video-library-batch",\n')
+        )
+        t.assertIn(b'\n      "path": "\xc3\xa9",\n', ret)
+        t.assertTrue(ret.endswith(b'\n}\n'))
+
+    @patch.object(SaveFile, '_entries', new_callable=PropertyMock)
+    def test__valid_document(t, entries: PropertyMock) -> None:
+        t.save_file._document = document(entry('a'))
+        entries.return_value = {'a': sentinel.entry}
+
+        ret = t.save_file._valid_document
+
+        t.assertEqual(ret, document(sentinel.entry))
+
+
+class ListingStateOfTests(TestCase):
+    """Unit tests for video_library.batch._listing_state_of."""
+
+    def test_returns_the_path_and_the_change_time(t) -> None:
+        source = MagicMock(spec=Path)
+        source.__str__.return_value = 'listing.tsv'
+        source.stat.return_value = Mock(spec=['st_mtime'], st_mtime=86400.0)
+
+        ret = _listing_state_of(source)
+
+        t.assertEqual(
+            ret, {'path': 'listing.tsv', 'modified': '1970-01-02T00:00:00Z'}
+        )
+
+
+class EntriesOfTests(TestCase):
+    """Unit tests for video_library.batch._entries_of."""
+
+    def test_returns_an_entry_of_each_listed_path_by_path(t) -> None:
+        listing = Mock(
+            spec=['rows'],
+            rows=[('d', 4096, ''), ('f', 7, 'b.mkv'), ('d', 4096, 'a')],
+        )
+
+        ret = _entries_of(listing)
+
+        t.assertEqual(
+            ret, [entry('a', kind='d', size=4096), entry('b.mkv', size=7)]
+        )
 
 
 class WriteWholeTests(TestCase):

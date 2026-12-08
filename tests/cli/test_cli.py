@@ -3332,3 +3332,96 @@ class BatchOptionTests(TestCase):
             'video-library check: error: argument --batch: not allowed '
             'with argument --listing',
         )
+
+
+class InspectCommandTests(TestCase):
+    """CLI tests for the video-library inspect command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.inputs = write_drive(t.root)
+        t.batch = t.root / 'batch.json'
+
+    def test_import(t) -> None:
+        with t.subTest('writes the save file that plan reads by --batch'):
+            tables = [
+                argument
+                for name in ('streams', 'damage', 'crc32', 'texts', 'catalog')
+                for argument in (f'--{name}', str(t.inputs[name]))
+            ]  # fmt: skip
+            listed = run(
+                'plan', '--listing', str(t.inputs['listing']), *tables,
+                '--verified-on', '2001-02-03', '--out', str(t.root / 'listed'),
+            )  # fmt: skip
+
+            ret = run(
+                'inspect', 'import', '--listing', str(t.inputs['listing']),
+                '--batch', str(t.batch),
+            )  # fmt: skip
+
+            t.assertEqual(listed.returncode, 0, listed.stderr)
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'save file written to {t.batch}\nfiles: 10\nfolders: 4\n',
+            )
+            planned = run(
+                'plan', '--batch', str(t.batch), *tables,
+                '--verified-on', '2001-02-03', '--out', str(t.root / 'batch'),
+            )  # fmt: skip
+            t.assertEqual(planned.returncode, 0, planned.stderr)
+            t.assertEqual(
+                tree_bytes(t.root / 'batch'), tree_bytes(t.root / 'listed')
+            )
+
+        with t.subTest('stops at a save file that exists'):
+            ret = run(
+                'inspect', 'import', '--listing', str(t.inputs['listing']),
+                '--batch', str(t.batch),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'inspect stopped: save file exists: {t.batch}; import '
+                'writes a new save file only\n',
+            )
+
+        for label, rows, line in (
+            (
+                'stops at a path listed 2 times',
+                'f\t7\ta\nf\t9\ta\n',
+                'files entry 2: path listed 2 times: a; one entry per path',
+            ),
+            (
+                'stops at a file and a folder on one path',
+                'd\t4096\ta\nf\t7\ta\n',
+                'files entry 2: path listed 2 times: a; one entry per path',
+            ),
+            (
+                'stops at a size below 0',
+                'f\t-1\ta\n',
+                (
+                    'files entry 1: size of a: -1; a whole number of bytes, '
+                    '0 or more'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                listing = t.root / 'bad.tsv'
+                listing.write_text(f'd\t4096\t\n{rows}')
+                batch = t.root / 'bad.json'
+
+                ret = run(
+                    'inspect', 'import', '--listing', str(listing),
+                    '--batch', str(batch),
+                )  # fmt: skip
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    f'inspect stopped: bad listing {listing}: {line}\n',
+                )
+                t.assertFalse(batch.exists())

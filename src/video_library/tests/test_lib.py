@@ -7,6 +7,7 @@ from video_library.lib import (
     _listed,
     check_plan,
     drive_run,
+    import_listing,
     write_plan,
 )
 
@@ -276,3 +277,24 @@ class ListedTests(TestCase):
         t.assertIs(ret, listing.return_value)
         listing.assert_called_once_with(table_lines.return_value)
         table_lines.assert_called_once_with(sentinel.path)
+
+
+class ImportListingTests(TestCase):
+    """Unit tests for video_library.lib.import_listing."""
+
+    @patch(f'{SRC}.SaveFile', autospec=True)
+    def test_writes_the_save_file_of_a_listing(t, save_file: Mock) -> None:
+        ret = import_listing(sentinel.listing, sentinel.batch)
+
+        t.assertIs(ret, save_file.return_value)
+        save_file.assert_called_once_with(sentinel.batch)
+        ret.make.assert_called_once_with(sentinel.listing)
+
+    @patch(f'{SRC}.SaveFile', autospec=True)
+    def test_raises_the_stop_of_the_save_file(t, save_file: Mock) -> None:
+        save_file.return_value.make.side_effect = ValueError('stop')
+
+        with t.assertRaises(ValueError) as caught:
+            import_listing(sentinel.listing, sentinel.batch)
+
+        t.assertEqual(str(caught.exception), 'stop')

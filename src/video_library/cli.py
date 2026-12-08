@@ -190,6 +190,17 @@ def _check(arguments: Namespace) -> int:
     return 0
 
 
+def _inspect(arguments: Namespace) -> int:
+    """Run one inspect action and print its lines, or report a stop without
+    a traceback."""
+    raise NotImplementedError
+
+
+def _inspect_lines(arguments: Namespace) -> list[str]:
+    """Run one inspect action and return the lines that it prints."""
+    raise NotImplementedError
+
+
 def _drive(arguments: Namespace) -> int:
     """Run one drive command, and report a stop without a traceback."""
     try:

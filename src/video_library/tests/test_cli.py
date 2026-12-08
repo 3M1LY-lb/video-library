@@ -1,6 +1,7 @@
 from argparse import (
     ArgumentParser,
     ArgumentTypeError,
+    Namespace,
 )
 from collections.abc import Iterator
 from io import StringIO
@@ -586,3 +587,58 @@ class BatchTests(TestCase):
         ret = cli._batch('b.json')
         t.assertIs(ret, save_file.return_value)
         save_file.assert_called_once_with(Path('b.json'))
+
+
+class InspectTests(TestCase):
+    """Unit tests for video_library.cli._inspect."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}._inspect_lines', autospec=True)
+    def test_prints_the_lines_of_an_action(
+        t, inspect_lines: Mock, stdout: StringIO
+    ) -> None:
+        inspect_lines.return_value = ['one', 'two']
+
+        ret = cli._inspect(sentinel.arguments)
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(stdout.getvalue(), 'one\ntwo\n')
+        inspect_lines.assert_called_once_with(sentinel.arguments)
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}._inspect_lines', autospec=True)
+    def test_reports_a_stop(t, inspect_lines: Mock, stdout: StringIO) -> None:
+        for stop in (ValueError('bad value'), OSError('no file')):
+            with t.subTest(str(stop)):
+                stdout.truncate(0)
+                stdout.seek(0)
+                inspect_lines.side_effect = stop
+
+                ret = cli._inspect(sentinel.arguments)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), f'inspect stopped: {stop}\n')
+
+
+class InspectLinesTests(TestCase):
+    """Unit tests for video_library.cli._inspect_lines."""
+
+    @patch(f'{SRC}.import_listing', autospec=True)
+    def test_imports_a_listing(t, import_listing: Mock) -> None:
+        import_listing.return_value = Mock(
+            spec=cli.SaveFile,
+            files=[sentinel.first, sentinel.second],
+            folders=[sentinel.folder],
+        )
+        arguments = Namespace(
+            action='import', listing=sentinel.listing, batch=Path('b.json')
+        )
+
+        ret = cli._inspect_lines(arguments)
+
+        t.assertEqual(
+            ret, ['save file written to b.json', 'files: 2', 'folders: 1']
+        )
+        import_listing.assert_called_once_with(
+            sentinel.listing, Path('b.json')
+        )
