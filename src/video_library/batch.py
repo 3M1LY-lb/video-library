@@ -3,11 +3,14 @@
 import re
 from collections.abc import Iterator
 from functools import cached_property
+from json import dumps, loads
 from pathlib import Path
 from typing import Any
 
+from video_library.controls import escaped
 from video_library.listing import (
     ListedFile,
+    path_problem,
 )
 
 _FORMAT = 'video-library-batch'
@@ -40,7 +43,11 @@ class SaveFile:
         ValueError
             The save file holds no valid document.
         """
-        raise NotImplementedError
+        return [
+            ListedFile(path, entry['size'])
+            for path, entry in self._entries.items()
+                if entry['kind'] == 'f'
+        ]  # fmt: skip
 
     @property
     def folders(self) -> list[str]:
@@ -53,7 +60,11 @@ class SaveFile:
         ValueError
             The save file holds no valid document.
         """
-        raise NotImplementedError
+        return [
+            path
+            for path, entry in self._entries.items()
+                if entry['kind'] == 'd'
+        ]  # fmt: skip
 
     @property
     def _entries(self) -> dict[str, dict[str, Any]]:
@@ -64,7 +75,17 @@ class SaveFile:
         ValueError
             The document is not valid, or 2 entries hold one path.
         """
-        raise NotImplementedError
+        entries: dict[str, dict[str, Any]] = {}
+        for number, value in enumerate(self._listed_entries, start=1):
+            entry = self._entry(number, value)
+            path = entry['path']
+            if path in entries:
+                raise ValueError(
+                    f'{self._stop_head}: files entry {number}: path listed 2 '
+                    f'times: {_shown(path, _PATH_SHOWN)}; one entry per path'
+                )
+            entries[path] = entry
+        return entries
 
     @property
     def _listed_entries(self) -> list[Any]:
@@ -77,7 +98,32 @@ class SaveFile:
             unknown one, has another format or version, or holds `files`
             that are no list or a `state` that is no object.
         """
-        raise NotImplementedError
+        if type(self._document) is not dict:
+            raise ValueError(
+                f'{self._stop_head}: not a JSON object; a JSON object with '
+                'format, version, root, state and files'
+            )
+        if self._missing_members:
+            raise ValueError(
+                f'{self._stop_head}: no member {self._missing_members[0]}; a '
+                'JSON object with format, version, root, state and files'
+            )
+        if self._unknown_members:
+            raise ValueError(
+                f'{self._stop_head}: unknown member '
+                f'{_shown(dumps(self._unknown_members[0]))}; a JSON object '
+                'with format, version, root, state and files'
+            )
+        if self._format != f'format {dumps(_FORMAT)}, version {_VERSION}':
+            raise ValueError(
+                f'{self._stop_head}: {self._format}; the tool reads format '
+                f'{dumps(_FORMAT)}, version {_VERSION}'
+            )
+        if type(self._document['files']) is not list:
+            raise ValueError(f'{self._stop_head}: files; a list of entries')
+        if type(self._document['state']) is not dict:
+            raise ValueError(f'{self._stop_head}: state; an object')
+        return self._document['files']
 
     @cached_property
     def _document(self) -> Any:
@@ -91,33 +137,54 @@ class SaveFile:
             The save file holds no JSON text in UTF-8, or a member that
             `_members` refuses.
         """
-        raise NotImplementedError
+        try:
+            return loads(
+                self._path.read_bytes().decode(), object_pairs_hook=_members
+            )
+        except _BadMember as error:
+            raise ValueError(f'{self._stop_head}: {error}') from error
+        except (ValueError, RecursionError) as error:
+            raise ValueError(
+                f'{self._stop_head}: not JSON: {error}; a JSON object with '
+                'format, version, root, state and files'
+            ) from error
 
     @property
     def _stop_head(self) -> str:
         """The start of a stop line on the document."""
-        raise NotImplementedError
+        return f'bad save file {self._name}'
 
     @property
     def _name(self) -> str:
         """The path of the save file, as a stop line prints it."""
-        raise NotImplementedError
+        return escaped(str(self._path))
 
     @property
     def _missing_members(self) -> list[str]:
         """The members of the schema that the document lacks."""
-        raise NotImplementedError
+        return [
+            name
+            for name in _MEMBERS
+                if name not in self._document
+        ]  # fmt: skip
 
     @property
     def _unknown_members(self) -> list[str]:
         """The members of the document that the schema does not name."""
-        raise NotImplementedError
+        return [
+            name
+            for name in self._document
+                if name not in _MEMBERS
+        ]  # fmt: skip
 
     @property
     def _format(self) -> str:
         """The format and the version of the document, as a stop line
         shows them."""
-        raise NotImplementedError
+        return (
+            f'format {_shown(dumps(self._document["format"]))}, version '
+            f'{_shown(dumps(self._document["version"]))}'
+        )
 
     def _entry(self, number: int, value: Any) -> dict[str, Any]:
         """Return the entry `value` at `number` in `files` when valid.
@@ -128,13 +195,60 @@ class SaveFile:
             `value` is no object of the entry members alone, or holds a
             path, a kind, a size, a time or facts that the tool refuses.
         """
-        raise NotImplementedError
+        if not isinstance(value, dict) or value.keys() != set(_ENTRY):
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}; an object with '
+                'path, kind, size, mtime_ns and facts'
+            )
+        path = value['path']
+        if not isinstance(path, str) or not path:
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: path '
+                f'{_shown(dumps(path))}; a non-empty text'
+            )
+        problem = path_problem(path)
+        if problem:
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: '
+                f'{_shown(problem, _PATH_SHOWN)}; a path inside the root'
+            )
+        if value['kind'] not in ('f', 'd'):
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: kind of '
+                f'{_shown(path, _PATH_SHOWN)}: '
+                f'{_shown(dumps(value["kind"]))}; f for a file or d for a '
+                'folder'
+            )
+        size = value['size']
+        if type(size) is not int or size < 0:
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: size of '
+                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(size))}; a '
+                'whole number of bytes, 0 or more'
+            )
+        mtime = value['mtime_ns']
+        if mtime is not None and (type(mtime) is not int or mtime < 0):
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: mtime_ns of '
+                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(mtime))}; a '
+                'whole number of nanoseconds, 0 or more, or null'
+            )
+        if type(value['facts']) is not dict:
+            raise ValueError(
+                f'{self._stop_head}: files entry {number}: facts of '
+                f'{_shown(path, _PATH_SHOWN)}: '
+                f'{_shown(dumps(value["facts"]))}; an object'
+            )
+        return value
 
 
 def _shown(text: str, cut: int = _SHOWN) -> str:
     """Return `text` for a stop line: each control character in its escape
     form, and cut to `cut` characters with `...` at the cut."""
-    raise NotImplementedError
+    shown = escaped(text)
+    if len(shown) <= cut:
+        return shown
+    return f'{shown[:cut]}...'
 
 
 def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -146,7 +260,20 @@ def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         A key comes 2 times, or a key or a text of its value does not
         encode as UTF-8.
     """
-    raise NotImplementedError
+    members: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in members:
+            raise _BadMember(
+                f'member {_shown(dumps(key))} 2 times; one value per member'
+            )
+        for text in (key, *_texts(value)):
+            if _SURROGATE.search(text):
+                raise _BadMember(
+                    f'member {_shown(dumps(key))}: '
+                    f'{_shown(dumps(text))}; a text that encodes as UTF-8'
+                )
+        members[key] = value
+    return members
 
 
 class _BadMember(ValueError):
@@ -155,4 +282,8 @@ class _BadMember(ValueError):
 
 def _texts(value: Any) -> Iterator[str]:
     """Yield `value` when it is a text, and each text in a list `value`."""
-    raise NotImplementedError
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _texts(item)

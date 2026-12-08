@@ -430,6 +430,23 @@ changes no mode and no owner.
   lists `_removed/` too, or preflight refuses the taken path.
 - Each command that reads the listing stops at a listed path that is
   absolute, has a `.`, `..` or empty part, or holds a control character.
+- The save file of a batch holds the listing of the batch in one JSON
+  document with the members `format` (`video-library-batch`), `version`
+  (1), `root`, `state` and `files`. `files` holds one entry per listed
+  path, the listed folder itself apart: the `path`, the `kind` (`f` or
+  `d`), the `size` in bytes, the change time `mtime_ns`, and the `facts`
+  of the file. A time of `null` is not known yet. A command that reads
+  the save file stops at a document of another `format` or `version`, a
+  missing member, a path that the listing refuses or that 2 entries hold,
+  a kind other than `f` or `d`, and a size or a time that is no whole
+  number of 0 or more, such as `bad save file batch.json: files entry 1:
+  size of Film/film.mkv: -1; a whole number of bytes, 0 or more`. A stop
+  line on an entry names the number of the entry in `files`. A stop line
+  cuts a path, or the problem of a refused path, after 200 characters,
+  and another value after 40, with `...` at the cut.
+  A later step adds its data to `state` and to the `facts` of an entry
+  without a new version, so the load accepts an unknown member there
+  and refuses one elsewhere.
 - The stream table holds one `mediainfo` row per video, with a header line.
   A line feed ends each line, and no other character ends a line.
   A video whose `container` field is empty, or holds only white space and
