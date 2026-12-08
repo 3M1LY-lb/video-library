@@ -4,7 +4,9 @@ from unittest.mock import (
     MagicMock,
     Mock,
     PropertyMock,
+    call,
     patch,
+    sentinel,
 )
 
 from video_library.batch import (
@@ -13,6 +15,7 @@ from video_library.batch import (
     _BadMember,
     _members,
     _shown,
+    _write_whole,
 )
 
 SRC = 'video_library.batch'
@@ -409,6 +412,122 @@ class SaveFileTests(TestCase):
                 'bad save file batch.json: files entry 3: path problem: '
                 f'{"a" * 186}...; a path inside the root',
             )
+
+
+class WriteWholeTests(TestCase):
+    """Unit tests for video_library.batch._write_whole."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+        t.path.name = 'batch.json'
+        t.path.__str__.return_value = 'batch.json'
+        t.path.parent.__str__.return_value = 'films'
+        t.temporary = t.path.with_name.return_value
+        t.file = t.temporary.open.return_value
+
+    @patch(f'{SRC}.FILE_MODE', new=sentinel.mode)
+    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
+    @patch(f'{SRC}.os', autospec=True)
+    def test_writes_a_temporary_file_and_replaces_the_file(
+        t, os: Mock, token_hex: Mock
+    ) -> None:
+        _write_whole(t.path, b'data')
+
+        t.path.with_name.assert_called_once_with('.batch.json.feed')
+        token_hex.assert_called_once_with(8)
+        t.temporary.open.assert_called_once_with('xb')
+        t.assertEqual(
+            t.file.mock_calls,
+            [
+                call.__enter__(),
+                call.fileno(),
+                call.write(b'data'),
+                call.flush(),
+                call.fileno(),
+                call.__exit__(None, None, None),
+            ],
+        )
+        t.assertEqual(
+            os.mock_calls,
+            [
+                call.fchmod(t.file.fileno.return_value, sentinel.mode),
+                call.fsync(t.file.fileno.return_value),
+                call.replace(t.temporary, t.path),
+                call.open(t.path.parent, os.O_RDONLY),
+                call.fsync(os.open.return_value),
+                call.close(os.open.return_value),
+            ],
+        )
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_removes_the_temporary_file_at_a_stop(t, os: Mock) -> None:
+        for label, stop, steps in (
+            ('stops at the write', t.file.write, ['fchmod']),
+            ('stops at the flush', os.fsync, ['fchmod', 'fsync']),
+            (
+                'stops at the replace',
+                os.replace,
+                ['fchmod', 'fsync', 'replace'],
+            ),
+        ):
+            with t.subTest(label):
+                os.reset_mock()
+                t.temporary.unlink.reset_mock()
+                stop.side_effect = OSError('stop')
+
+                with t.assertRaises(OSError) as caught:
+                    _write_whole(t.path, b'data')
+
+                stop.side_effect = None
+                t.assertEqual(str(caught.exception), 'stop')
+                t.temporary.unlink.assert_called_once_with(missing_ok=True)
+                t.assertEqual([name for name, _, _ in os.mock_calls], steps)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_names_the_save_file_and_a_missing_folder(t, os: Mock) -> None:
+        t.temporary.open.side_effect = FileNotFoundError('temporary')
+
+        with t.assertRaises(FileNotFoundError) as caught:
+            _write_whole(t.path, b'data')
+
+        t.assertEqual(
+            str(caught.exception), 'no folder films for save file batch.json'
+        )
+        t.assertEqual(os.mock_calls, [])
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_names_the_written_file_at_a_stop_in_the_flush_of_the_folder(
+        t, os: Mock
+    ) -> None:
+        os.fsync.side_effect = [None, OSError('flush')]
+
+        with t.assertRaises(OSError) as caught:
+            _write_whole(t.path, b'data')
+
+        t.assertEqual(
+            str(caught.exception),
+            'save file written: batch.json; the flush of its folder failed: '
+            'flush',
+        )
+        t.temporary.unlink.assert_not_called()
+        os.close.assert_called_once_with(os.open.return_value)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_names_the_written_file_at_a_stop_in_the_open_of_the_folder(
+        t, os: Mock
+    ) -> None:
+        os.open.side_effect = PermissionError(13, 'Permission denied')
+
+        with t.assertRaises(OSError) as caught:
+            _write_whole(t.path, b'data')
+
+        t.assertEqual(
+            str(caught.exception),
+            'save file written: batch.json; the flush of its folder failed: '
+            '[Errno 13] Permission denied',
+        )
+        t.temporary.unlink.assert_not_called()
+        os.close.assert_not_called()
 
 
 class ShownTests(TestCase):

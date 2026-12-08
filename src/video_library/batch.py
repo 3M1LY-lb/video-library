@@ -242,6 +242,31 @@ class SaveFile:
         return value
 
 
+def _write_whole(path: Path, data: bytes) -> None:
+    """Write `data` to the file at `path` by a temporary file in its folder
+    and a replace, so that a stop leaves the old or the new file whole.
+    The new file takes the shared file mode.
+
+    Parameters
+    ----------
+    path
+        The file to write.
+    data
+        The bytes of the new file.
+
+    Raises
+    ------
+    FileNotFoundError
+        The folder of `path` does not exist.
+    OSError
+        A write, the replace or a flush fails. A failure before the
+        replace removes the temporary file and keeps the old file. A
+        failure to open or to flush the folder comes after the replace,
+        and the new file stands.
+    """
+    raise NotImplementedError
+
+
 def _shown(text: str, cut: int = _SHOWN) -> str:
     """Return `text` for a stop line: each control character in its escape
     form, and cut to `cut` characters with `...` at the cut."""

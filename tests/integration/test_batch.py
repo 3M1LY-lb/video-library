@@ -1,10 +1,13 @@
 import json
+from io import FileIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 from video_library.batch import (
     SaveFile,
+    _write_whole,
 )
 from video_library.listing import (
     ListedFile,
@@ -34,6 +37,14 @@ def document(*paths: tuple[str, str, int]) -> str:
             ],
         }
     )
+
+
+class FullFile(FileIO):
+    """A new file whose write fails as on a full disk."""
+
+    def write(self, _data: object) -> int:
+        """Fail as on a full disk."""
+        raise OSError(28, 'No space left on device')
 
 
 class SaveFileTests(TestCase):
@@ -112,3 +123,95 @@ class SaveFileTests(TestCase):
         ret = t.save_file.folders
 
         t.assertEqual(ret, ['Film'])
+
+
+class WriteWholeTests(TestCase):
+    """Integration tests for video_library.batch._write_whole."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.folder = Path(folder.name)
+        t.path = t.folder / 'batch.json'
+
+    def test_writes_the_file(t) -> None:
+        with t.subTest('writes a new file'):
+            _write_whole(t.path, b'new\n')
+
+            t.assertEqual(t.path.read_bytes(), b'new\n')
+            t.assertEqual(sorted(t.folder.iterdir()), [t.path])
+
+        with t.subTest('replaces an old file'):
+            _write_whole(t.path, b'newer\n')
+
+            t.assertEqual(t.path.read_bytes(), b'newer\n')
+            t.assertEqual(sorted(t.folder.iterdir()), [t.path])
+
+    def test_keeps_the_old_file_at_a_stop_before_the_replace(t) -> None:
+        t.path.write_bytes(b'old\n')
+        for label, stop in (
+            (
+                'stops at the write of the temporary file',
+                patch.object(
+                    Path,
+                    'open',
+                    autospec=True,
+                    side_effect=lambda path, mode: FullFile(path, 'x'),
+                ),
+            ),
+            (
+                'stops at the flush of the temporary file',
+                patch(
+                    'video_library.batch.os.fsync',
+                    autospec=True,
+                    side_effect=OSError('stop'),
+                ),
+            ),
+            (
+                'stops at the replace',
+                patch(
+                    'video_library.batch.os.replace',
+                    autospec=True,
+                    side_effect=OSError('stop'),
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                with stop, t.assertRaises(OSError):
+                    _write_whole(t.path, b'new\n')
+
+                t.assertEqual(t.path.read_bytes(), b'old\n')
+                t.assertEqual(sorted(t.folder.iterdir()), [t.path])
+
+    @patch(
+        'video_library.batch.os.fsync',
+        autospec=True,
+        side_effect=[None, OSError('flush')],
+    )
+    def test_keeps_the_new_file_at_a_stop_in_the_flush_of_the_folder(
+        t, fsync: Mock
+    ) -> None:
+        t.path.write_bytes(b'old\n')
+
+        with t.assertRaises(OSError) as caught:
+            _write_whole(t.path, b'new\n')
+
+        t.assertEqual(
+            str(caught.exception),
+            f'save file written: {t.path}; the flush of its folder failed: '
+            'flush',
+        )
+        t.assertEqual(fsync.call_count, 2)
+        t.assertEqual(t.path.read_bytes(), b'new\n')
+        t.assertEqual(sorted(t.folder.iterdir()), [t.path])
+
+    def test_names_the_save_file_and_a_missing_folder(t) -> None:
+        path = t.folder / 'films' / 'batch.json'
+
+        with t.assertRaises(FileNotFoundError) as caught:
+            _write_whole(path, b'new\n')
+
+        t.assertEqual(
+            str(caught.exception),
+            f'no folder {path.parent} for save file {path}',
+        )
