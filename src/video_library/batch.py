@@ -1,13 +1,18 @@
 """The save file of a batch: one JSON document of its listed paths."""
 
+import os
 import re
 from collections.abc import Iterator
 from functools import cached_property
 from json import dumps, loads
 from pathlib import Path
+from secrets import token_hex
 from typing import Any
 
 from video_library.controls import escaped
+from video_library.files import (
+    FILE_MODE,
+)
 from video_library.listing import (
     ListedFile,
     path_problem,
@@ -264,7 +269,35 @@ def _write_whole(path: Path, data: bytes) -> None:
         failure to open or to flush the folder comes after the replace,
         and the new file stands.
     """
-    raise NotImplementedError
+    temporary = path.with_name(f'.{path.name}.{token_hex(8)}')
+    try:
+        file = temporary.open('xb')
+    except FileNotFoundError as error:
+        raise FileNotFoundError(
+            f'no folder {escaped(str(path.parent))} for save file '
+            f'{escaped(str(path))}'
+        ) from error
+    try:
+        with file:
+            os.fchmod(file.fileno(), FILE_MODE)
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    try:
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+    except OSError as error:
+        raise OSError(
+            f'save file written: {escaped(str(path))}; the flush of its '
+            f'folder failed: {error}'
+        ) from error
 
 
 def _shown(text: str, cut: int = _SHOWN) -> str:
