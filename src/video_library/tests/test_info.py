@@ -13,7 +13,7 @@ from video_library.info import (
 )
 
 SRC = 'video_library.info'
-# The double of escaped returns this text for the one value of
+# The double of controls_escaped returns this text for the one value of
 # test_scalar that holds control characters, and each other value as
 # it is.
 ESCAPED = {'HEVC\x00\x7f\x9b': 'HEVC\\x00\\x7f\\x9b'}
@@ -944,11 +944,11 @@ class ScalarTests(TestCase):
     """Unit tests for video_library.info.scalar."""
 
     @patch(
-        f'{SRC}.escaped',
+        f'{SRC}.controls_escaped',
         autospec=True,
         side_effect=lambda value: ESCAPED.get(value, value),
     )
-    def test_scalar(t, escaped: Mock) -> None:
+    def test_scalar(t, controls_escaped: Mock) -> None:
         for value, expected in (
             ('1080p', '1080p'),
             ('Dolby Vision, HDR10', 'Dolby Vision, HDR10'),
@@ -965,10 +965,10 @@ class ScalarTests(TestCase):
             ('1..2', "'1..2'"),
         ):
             with t.subTest(value):
-                escaped.reset_mock()
+                controls_escaped.reset_mock()
                 ret = scalar(value)
                 t.assertEqual(ret, expected)
-                escaped.assert_called_once_with(value)
+                controls_escaped.assert_called_once_with(value)
 
 
 class AttributeLinesTests(TestCase):

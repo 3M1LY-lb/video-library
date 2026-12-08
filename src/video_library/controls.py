@@ -34,3 +34,22 @@ def escaped(text: str) -> str:
 def _escape(found: re.Match[str]) -> str:
     """Return the escape form of one control character."""
     return found[0].encode('unicode_escape').decode('ascii')
+
+
+def controls_escaped(text: str) -> str:
+    """Return `text` with each control character in its escape form, and
+    each other character as it is.
+
+    Parameters
+    ----------
+    text
+        Text from drive content for a file that the tool reads back, such
+        as a value of an info file.
+
+    Returns
+    -------
+    str
+        The text with each character of `CONTROLS` replaced by its escape
+        in a Python string literal, such as `\\x1b` or `\\u202e`.
+    """
+    raise NotImplementedError
