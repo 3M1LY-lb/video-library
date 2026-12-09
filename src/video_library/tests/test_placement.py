@@ -848,6 +848,28 @@ class ShowTests(TestCase):
 
         t.assertEqual(ret, ['^a/', '^b/', '^c/'])
 
+    def test_width(t) -> None:
+        t.show._episode_digits = None
+        t.show._folder_numbers = {
+            'shows/show.one/s01': [1, 99],
+            'shows/show.one/s00': [5, 120],
+        }
+        for folder, expected in (
+            ('shows/show.one/s01', 2),
+            ('shows/show.one/s00', 3),
+            ('shows/show.one/s02', 2),
+        ):
+            with t.subTest(folder):
+                ret = t.show.width(folder)
+                t.assertEqual(ret, expected)
+
+        with t.subTest('gives the count that the rules of the show give'):
+            t.show._episode_digits = 4
+
+            ret = t.show.width('shows/show.one/s01')
+
+            t.assertEqual(ret, 4)
+
     def test__width(t) -> None:
         for episodes, expected in (([1, 99], 2), ([5, 120], 3), ([], 2)):
             with t.subTest(str(episodes)):
@@ -924,7 +946,7 @@ class ShowTests(TestCase):
         ):  # fmt: skip
             with t.subTest(expected):
                 t.show._regular_seasons = regular
-                t.show._episodes_of = [episode or 1]
+                t.show._folder_numbers = {}
                 placement = Mock(
                     spec=[*PLACEMENT_FACTS, 'extension'],
                     kind=kind,
@@ -939,9 +961,9 @@ class ShowTests(TestCase):
                 ret = t.show.path(placement, '', '')
                 t.assertEqual(ret, expected)
 
-        with t.subTest('writes each code of a file at the width of the show'):
+        with t.subTest('writes each code at the width of its folder'):
             t.show._regular_seasons = 1
-            t.show._episodes_of = [5, 6, 100]
+            t.show._folder_numbers = {'shows/show.one': [100]}
             placement = Mock(
                 spec=[*PLACEMENT_FACTS, 'extension'],
                 kind='episode',
@@ -968,7 +990,7 @@ class ShowTests(TestCase):
         ):  # fmt: skip
             with t.subTest(case):
                 t.show._regular_seasons = 1
-                t.show._episodes_of = [5]
+                t.show._folder_numbers = {}
                 placement = Mock(
                     spec=[*PLACEMENT_FACTS, 'extension'],
                     kind=kind,
@@ -993,7 +1015,7 @@ class ShowTests(TestCase):
         ):  # fmt: skip
             with t.subTest(case):
                 t.show._regular_seasons = 1
-                t.show._episodes_of = [5]
+                t.show._folder_numbers = {}
                 placement = Mock(
                     spec=[*PLACEMENT_FACTS, 'extension'],
                     kind='episode',
@@ -1012,7 +1034,7 @@ class ShowTests(TestCase):
 
         with t.subTest('writes an episode of a film folder into it'):
             t.show._regular_seasons = 2
-            t.show._episodes_of = [900]
+            t.show._folder_numbers = {'shows/show.one/s01.film.one': [900]}
             placement = Mock(
                 spec=[*PLACEMENT_FACTS, 'extension'],
                 kind='episode',
@@ -1051,24 +1073,58 @@ class ShowTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_codes(t) -> None:
-        for case, episodes, expected in (
-            ('returns the code of each episode of a file', [5, 6],
+        for case, numbers, expected in (
+            ('returns the code of each episode of a file', {},
              ['s01e05', 's01e06']),
-            ('writes each code at the width of the show', [5, 6, 100],
-             ['s01e005', 's01e006']),
+            ('writes each code at the width of its folder',
+             {'shows/show.one': [100]}, ['s01e005', 's01e006']),
         ):  # fmt: skip
             with t.subTest(case):
-                t.show._episodes_of = episodes
+                t.show._regular_seasons = 1
+                t.show._folder_numbers = numbers
                 placement = Mock(
-                    spec=['season', 'episode', 'episode_count'],
+                    spec=['season', 'episode', 'episode_count', 'film_folder'],
                     season=1,
                     episode=5,
                     episode_count=2,
+                    film_folder='',
                 )
 
                 ret = t.show.codes(placement)
 
                 t.assertEqual(ret, expected)
+
+    def test__folder_numbers(t) -> None:
+        t.show._regular_seasons = 2
+        t.show._placements = [
+            Mock(
+                spec=PLACEMENT_FACTS,
+                kind=kind,
+                season=season,
+                episode=episode,
+                episode_count=count,
+                film_folder=film_folder,
+            )
+            for kind, season, episode, count, film_folder in (
+                ('episode', 1, 1, 1, ''),
+                ('episode', 2, 99, 2, ''),
+                ('episode', 1, 3, 1, ''),
+                ('extra', 1, 3, 1, ''),
+                ('episode', 1, None, 1, ''),
+                ('episode', 0, 900, 1, 's01.film.one'),
+            )
+        ]
+
+        ret = t.show._folder_numbers
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/show.one/s01': [1, 3],
+                'shows/show.one/s02': [99, 100],
+                'shows/show.one/s01.film.one': [900],
+            },
+        )
 
     def test__episodes_of(t) -> None:
         t.show._placements = [

@@ -643,6 +643,27 @@ class Show:
         """The `match` of each rule of the show, in sorted order."""
         return sorted({placement.rule_match for placement in self._placements})
 
+    def width(self, folder: str) -> int:
+        """Return the digit count of every episode number in one folder
+        of the show.
+
+        A placed episode counts in its new folder, also when `apply` holds
+        it back.
+
+        Parameters
+        ----------
+        folder
+            A library folder of the show, such as `shows/<show>/s01`.
+
+        Returns
+        -------
+        int
+            The count that the rules of the show give. Without it, 3
+            when an episode number of the folder is 100 or more, and 2
+            otherwise.
+        """
+        raise NotImplementedError
+
     @property
     def _width(self) -> int:
         """The digit count of every episode number of the show."""
@@ -723,6 +744,12 @@ class Show:
                 if placement.kind == 'episode' and placement.episode
             for number in _episode_numbers(placement)
         ]  # fmt: skip
+
+    @cached_property
+    def _folder_numbers(self) -> dict[str, list[int]]:
+        """Every episode number of each folder of the show after the
+        plan."""
+        raise NotImplementedError
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:
