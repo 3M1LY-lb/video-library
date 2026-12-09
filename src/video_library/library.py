@@ -39,6 +39,7 @@ from video_library.placement import (
     VIDEOS,
     Placement,
     Show,
+    extra_path,
     subtitle_tags,
 )
 from video_library.release_name import ReleaseName
@@ -1607,6 +1608,8 @@ class Library:
                 'matches it alone and sets season and episode, or a rule with '
                 "action = 'keep' or 'remove', above each rule that fits it"
             )
+        if kind == 'extra' and not rule.show:
+            return extra_path(f'movies/{rule.collection}', placement)
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
             lead, part_3d = _split_3d(label)

@@ -518,13 +518,16 @@ class Placement:
 
     @property
     def _video_kind(self) -> str:
-        """The kind of a video file that a rule matches. An episode or an
-        extra of a rule without `show` is `unplanned`."""
+        """The kind of a video file that a rule matches. A rule with
+        `collection` and without `movie` places an extra of the collection.
+        Another episode or extra of a rule without `show` is `unplanned`."""
         rule = self._rule
         if rule.other:
             return 'other'
         if rule.movie and not rule.extra:
             return 'movie'
+        if rule.collection and not rule.movie:
+            return 'extra'
         if not rule.show:
             return 'unplanned'
         return 'extra' if rule.extra else 'episode'
@@ -668,13 +671,10 @@ class Show:
         The label follows the title, or the episode code without a title,
         and the 3D part of the label ends the name. An extra does not take
         a label.
-        An extra name that starts with the folder name and a dot does not
-        take the folder name again.
         """
         base = f'shows/{self._folder}'
         if placement.kind == 'extra':
-            name = placement.extra_name.removeprefix(f'{self._folder}.')
-            return f'{base}/extras/{self._folder}.{name}.{placement.extension}'
+            return extra_path(base, placement)
         season = f's{placement.season:02d}'
         episodes = ''.join(
             f'e{number:0{self._width}d}'
@@ -711,7 +711,9 @@ def extra_path(folder: str, placement: ShowFile) -> str:
     """Return the path of an extra in the `extras/` folder of the library
     folder `folder`, with the name of `folder` first. An extra name that
     starts with that name and a dot does not take it again."""
-    raise NotImplementedError
+    title = folder.rpartition('/')[2]
+    name = placement.extra_name.removeprefix(f'{title}.')
+    return f'{folder}/extras/{title}.{name}.{placement.extension}'
 
 
 def _episode_numbers(placement: ShowFile) -> range:
