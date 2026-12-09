@@ -336,7 +336,7 @@ class Placement:
     @property
     def film_folder(self) -> str:
         """The folder of a film of a show, or an empty text."""
-        raise NotImplementedError
+        return self._rule.film_folder if self._rule else ''
 
     @property
     def show_artwork_path(self) -> str:
@@ -676,7 +676,8 @@ class Show:
 
         The label follows the title, or the episode code without a title,
         and the 3D part of the label ends the name. An extra does not take
-        a label.
+        a label. An episode with a film folder goes into that folder of the
+        show.
         """
         base = f'shows/{self._folder}'
         if placement.kind == 'extra':
@@ -692,6 +693,8 @@ class Show:
         )
         name = '.'.join(words)
         folder = f'{base}/{season}' if self._regular_seasons > 1 else base
+        if placement.film_folder:
+            folder = f'{base}/{placement.film_folder}'
         return f'{folder}/{name}.{placement.extension}'
 
     def codes(self, placement: ShowFile) -> list[str]:
