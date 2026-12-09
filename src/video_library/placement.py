@@ -334,6 +334,11 @@ class Placement:
         return self._rule.match.pattern if self._rule else ''
 
     @property
+    def film_folder(self) -> str:
+        """The folder of a film of a show, or an empty text."""
+        raise NotImplementedError
+
+    @property
     def show_artwork_path(self) -> str:
         """The path of a show image or a season image in the show folder,
         in the lower-case name that Kodi reads, such as
@@ -596,6 +601,7 @@ class ShowFile(Protocol):
     regular_seasons: int | None
     episode_digits: int | None
     rule_match: str
+    film_folder: str
 
 
 class Show:

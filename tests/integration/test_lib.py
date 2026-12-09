@@ -2341,6 +2341,48 @@ class WritePlanTests(TestCase):
                 f"shows/x/x.s01e01.mkv and {nfo} kept by rule '^shows/'",
             )
 
+    def test_film_folder(t) -> None:
+        film = 'staging/X.The.Film.2001'
+        stem = 'shows/x/s01.the.film.2001/x.s00e900.the.film'
+        t.inputs['listing'].write_text(
+            listing_of(
+                [
+                    f'{film}.mkv',
+                    f'{film}.en.srt',
+                    f'{film}-thumb.jpg',
+                    f'{film}.nfo',
+                ]
+            )
+        )
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\nregular_seasons = 2\n"
+            "season = 0\nepisode = 900\ntitle = 'the.film'\n"
+            "film_folder = 's01.the.film.2001'\n"
+        )
+        (t.inputs['texts'] / 'staging').mkdir()
+        (t.inputs['texts'] / f'{film}.nfo').write_text(
+            '<episodedetails><title>The Film</title></episodedetails>'
+        )
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        info = (t.out / 'preview/shows/x/INFO.yaml').read_text()
+        problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv').problems
+
+        t.assertEqual(
+            rows,
+            [
+                f'move\t{film}-thumb.jpg\t{stem}-thumb.jpg\t',
+                f'move\t{film}.en.srt\t{stem}.en.srt\t',
+                f'move\t{film}.mkv\t{stem}.mkv\t',
+                f'move\t{film}.nfo\t{stem}.nfo\t',
+                'create\t\tshows/x/INFO.yaml\t',
+                'rmdir\tstaging\t\t',
+            ],
+        )
+        t.assertIn('  x.s00e900.the.film.mkv:', info.splitlines())
+        t.assertEqual(problems, [])
+
     def test_new_info_file_at_a_kept_info_file(t) -> None:
         t.inputs['catalog'].write_text(
             "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"

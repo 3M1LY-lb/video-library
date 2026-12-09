@@ -13,6 +13,7 @@ from video_library.placement import (
 
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
+    'film_folder',
 ]  # fmt: skip
 
 
@@ -606,6 +607,17 @@ class PlacementTests(TestCase):
             ret = t.placement.rule_match
             t.assertEqual(ret, '')
 
+    def test_film_folder(t) -> None:
+        with t.subTest('returns the film_folder of the rule'):
+            t.placement._rule = rule(film_folder='s01.film.one')
+            ret = t.placement.film_folder
+            t.assertEqual(ret, 's01.film.one')
+
+        with t.subTest('returns an empty text without a rule'):
+            t.placement._rule = None
+            ret = t.placement.film_folder
+            t.assertEqual(ret, '')
+
     def test__stem(t) -> None:
         with t.subTest('returns the name without its extension'):
             t.placement._path = 'Show/Clip.One.mkv'
@@ -922,6 +934,7 @@ class ShowTests(TestCase):
                     title=title,
                     extra_name=name,
                     extension='mkv',
+                    film_folder='',
                 )
                 ret = t.show.path(placement, '', '')
                 t.assertEqual(ret, expected)
@@ -938,6 +951,7 @@ class ShowTests(TestCase):
                 title='',
                 extra_name='',
                 extension='mkv',
+                film_folder='',
             )
 
             ret = t.show.path(placement, '', '')
@@ -964,6 +978,7 @@ class ShowTests(TestCase):
                     title=title,
                     extra_name='clip',
                     extension='mkv',
+                    film_folder='',
                 )
 
                 ret = t.show.path(placement, 'ja', '')
@@ -988,11 +1003,34 @@ class ShowTests(TestCase):
                     title='pilot',
                     extra_name='',
                     extension='mkv',
+                    film_folder='',
                 )
 
                 ret = t.show.path(placement, label, '3d.hsbs')
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('writes an episode of a film folder into it'):
+            t.show._regular_seasons = 2
+            t.show._episodes_of = [900]
+            placement = Mock(
+                spec=[*PLACEMENT_FACTS, 'extension'],
+                kind='episode',
+                season=0,
+                episode=900,
+                episode_count=1,
+                title='film.one',
+                extra_name='',
+                extension='mkv',
+                film_folder='s01.film.one',
+            )
+
+            ret = t.show.path(placement, '', '')
+
+            t.assertEqual(
+                ret,
+                'shows/show.one/s01.film.one/show.one.s00e900.film.one.mkv',
+            )
 
     def test_codes(t) -> None:
         for case, episodes, expected in (
