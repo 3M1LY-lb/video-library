@@ -2109,6 +2109,11 @@ as nothing or as a blank, such as `\u200b`, in `README.md` and
 becomes `\t`. An `INFO.yaml` file keeps such a character as it is,
 because the tool reads that file back.
 
+`PLAN.txt` and `RULINGS.txt` show such a character of a name, a path,
+or a case text in its escape form too.
+`plan.tsv` holds the real name. ASCII white space of a catalog text,
+such as a tab or a line end, does not take an escape form.
+
 ## Tests
 
 ```bash

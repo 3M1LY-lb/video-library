@@ -1,5 +1,6 @@
 """The plan files: the machine table and the texts for review."""
 
+import re
 from textwrap import fill
 
 from video_library.controls import CONTROLS, escaped
@@ -43,6 +44,8 @@ DELETED = 'none, these files are deleted'
 EMPTIED = 'none, these old folders go when they are empty'
 NEW_FILE = 'nothing, this is a new file'
 KEPT = 'here, this file stays'
+# A run of text without ASCII white space.
+_UNBROKEN = re.compile(r'\S+', re.ASCII)
 
 
 def plan_table(rows: list[Row]) -> str:
@@ -91,7 +94,7 @@ def plan_text(rows: list[Row]) -> str:
         groups.setdefault(folder, []).append(entry)
     blocks = [PLAN_HEAD]
     for folder in sorted(groups, key=_folder_rank):
-        blocks.append(f'folder: {folder}')
+        blocks.append(f'folder: {escaped(folder)}')
         blocks.extend(groups[folder])
     return '\n\n'.join(blocks) + '\n'
 
@@ -104,7 +107,10 @@ def rulings_text(entries: list[RulingEntry], ruled: list[Ruling]) -> str:
     if not entries:
         blocks.append('No case is open.')
     if ruled:
-        outcomes = (f'{ruling.id}: {ruling.outcome}' for ruling in ruled)
+        outcomes = (
+            f'{escaped(ruling.id)}: {_visible(ruling.outcome)}'
+            for ruling in ruled
+        )
         blocks.append('\n'.join([f'ruled cases: {len(ruled)}', *outcomes]))
     return '\n\n'.join(blocks) + '\n'
 
@@ -131,7 +137,7 @@ def disagreements_text(
 def _plan_entry(row: Row) -> tuple[str, str]:
     """Return the folder and the entry text of one plan row."""
     if row.action == 'rmdir':
-        return EMPTIED, f'was: {row.old}'
+        return EMPTIED, f'was: {escaped(row.old)}'
     if row.action == 'delete':
         folder, name = DELETED, row.old.rsplit('/', 1)[-1]
     else:
@@ -139,9 +145,9 @@ def _plan_entry(row: Row) -> tuple[str, str]:
     if row.action == 'keep':
         was = KEPT
     else:
-        was = row.old or NEW_FILE
-    ruling = f'\nruling: {row.ruling}' if row.ruling else ''
-    return folder, f'{name}\nwas: {was}{ruling}'
+        was = escaped(row.old) or NEW_FILE
+    ruling = f'\nruling: {escaped(row.ruling)}' if row.ruling else ''
+    return folder, f'{escaped(name)}\nwas: {was}{ruling}'
 
 
 def _folder_rank(folder: str) -> tuple[int, str]:
@@ -158,15 +164,23 @@ def _folder_rank(folder: str) -> tuple[int, str]:
 def _ruling_block(entry: RulingEntry) -> str:
     """Return the text of one RULINGS.txt entry."""
     ruling = entry.ruling
-    lines = [f'id: {ruling.id}', _wrapped(f'case: {ruling.case}')]
+    lines = [f'id: {escaped(ruling.id)}', _wrapped(f'case: {ruling.case}')]
     for option in ruling.options:
         lines.append(_wrapped(f'option {option}'))
     lines.append(_wrapped(f'recommendation: {ruling.recommendation}'))
     lines.append(f'files: {len(entry.paths)}')
-    lines.extend(f'  {path}' for path in entry.paths)
+    lines.extend(f'  {escaped(path)}' for path in entry.paths)
     return '\n'.join(lines)
 
 
+def _visible(text: str) -> str:
+    """Return `text` with each hidden character in its escape form, and
+    with each ASCII white space character as it is."""
+    return _UNBROKEN.sub(lambda found: escaped(found[0]), text)
+
+
 def _wrapped(text: str) -> str:
-    """Return `text` in short lines, with an indent after the first."""
-    return fill(text, width=WIDTH, subsequent_indent='  ')
+    """Return `text` in short lines, with an indent after the first. Each
+    hidden character takes its escape form after the wrap, so that a line
+    break never splits an escape form."""
+    return _visible(fill(text, width=WIDTH, subsequent_indent='  '))
