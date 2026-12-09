@@ -3677,6 +3677,9 @@ class WidthsByFolderTests(TestCase):
              'shows/b/B.S01E100.mkv', 'shows/b', {3: 'B.S01E100.mkv'}),
             ('ignores the case of the extension',
              'shows/a/a.s01e01.t.MKV', 'shows/a', {2: 'a.s01e01.t.MKV'}),
+            ('reads each number of a code',
+             'shows/x/s01/x.s01e99e100.mkv', 'shows/x/s01',
+             {2: 'x.s01e99e100.mkv', 3: 'x.s01e99e100.mkv'}),
         ):  # fmt: skip
             with t.subTest(case):
                 ret = _widths_by_folder([path])
