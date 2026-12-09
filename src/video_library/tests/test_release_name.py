@@ -80,6 +80,17 @@ class ReleaseNameTests(TestCase):
                 ret = t.release_name.episode_count
                 t.assertEqual(ret, expected)
 
+    def test__numbers(t) -> None:
+        for name, expected in (
+            ('X.S01E01E02E03.Title.mkv', [1, 2, 3]),
+            ('X.s01e01-002.Title.mkv', [1, 2]),
+            ('X.S01E01E03.Title.mkv', [1, 3]),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name._numbers
+                t.assertEqual(ret, expected)
+
     def test_title(t) -> None:
         for name, expected in (
             ('Show.Name.S02E05.Some.Title.1080p.WEB-DL.x264-GRP.mkv',

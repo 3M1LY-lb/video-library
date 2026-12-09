@@ -1,6 +1,7 @@
 """The facts that a release name states about its file."""
 
 import re
+from itertools import pairwise
 
 from video_library.catalog import (
     LANGUAGES,
@@ -19,19 +20,20 @@ EXTENSION = re.compile(
 SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)
 BRACKETS = re.compile(r'\[[^\]]*\]|\([^)]*\)')
 CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
-# Each marker has three groups: the season, the episode, and the last
-# episode of a range. An empty group holds the place of a fact that the
+# Each marker has three groups: the season, the episode, and the later
+# episodes of a range. An empty group holds the place of a fact that the
 # form does not state. A version mark, such as `v2`, can follow a range
 # and stays outside the marker.
 MARKERS = (
     re.compile(
         r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,4})'
-        r'(?:(?:-?e|-)(\d{2,3})(?=(?:v\d)?(?![a-z0-9])))?(?![0-9])',
+        r'(?:(-e?\d{2,4}|(?:e\d{2,4})+)(?=(?:v\d)?(?![a-z0-9])))?(?![0-9])',
         re.IGNORECASE,
     ),
     re.compile(r'(?<![a-z0-9])(\d{1,2})x(\d{2,3})()(?![0-9])', re.IGNORECASE),
     re.compile(r'[ _]-[ _]()(\d{1,3})()(?![0-9a-z])', re.IGNORECASE),
 )
+DIGITS = re.compile(r'\d+')
 TAG_WORDS = (
     r'\d{3,4}[pi]|4k|uhd|blu-?ray|bdrip|brrip|web-?dl|web-?rip|web|hdtv|'
     r'amzn|dsnp|nf|hmax|atvp|x26[45]|h[ .]?26[45]|hevc|avc|hi10p?|'
@@ -206,7 +208,9 @@ class ReleaseName:
     @property
     def episode_count(self) -> int:
         """The number of episodes that the name states, 1 without a range."""
-        return 2 if self._is_range else 1
+        if not self._is_range:
+            return 1
+        return len(self._numbers)
 
     @property
     def title(self) -> str:
@@ -345,11 +349,23 @@ class ReleaseName:
 
     @property
     def _is_range(self) -> bool:
-        """Whether the marker holds a range whose second number is the
-        first plus 1."""
+        """Whether the marker holds 2 or more episode numbers, each the
+        number before it plus 1."""
         if not self._marker or not self._marker.group(3):
             return False
-        return int(self._marker.group(3)) == self.episode + 1
+        return all(
+            later == earlier + 1 for earlier, later in pairwise(self._numbers)
+        )
+
+    @property
+    def _numbers(self) -> list[int]:
+        """The episode numbers of the marker, in the order of the name."""
+        return [
+            int(number)
+            for number in DIGITS.findall(
+                self._framed, self._marker.start(2), self._marker.end()
+            )
+        ]
 
     @property
     def _service(self) -> str:
