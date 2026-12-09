@@ -375,6 +375,8 @@ class Library:
         """Return the action of the row of one listed file."""
         if path in self.actor_namesakes:
             return 'remove'
+        if path in self._reflowed:
+            return 'move'
         placement = self._placements[path]
         if placement.kind in VIDEO_KINDS and self._targets[path] == path:
             return 'keep'
@@ -384,7 +386,11 @@ class Library:
     def _reflowed(self) -> dict[str, str]:
         """The new path of each kept file that the plan renames, by old
         path."""
-        raise NotImplementedError
+        return {
+            path: self._targets[path]
+            for path in sorted(self._kept_paths)
+                if self._targets[path] != path
+        }  # fmt: skip
 
     @cached_property
     def _actor_targets(self) -> dict[str, str]:
@@ -1011,7 +1017,8 @@ class Library:
         """Return the new path of one kept file: the kept path that its
         show gives, or its old path outside a show of the plan.
         """
-        raise NotImplementedError
+        show = self._library_shows.get(self._library_folder(path))
+        return show.kept_path(path) if show else path
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:
@@ -1641,7 +1648,7 @@ class Library:
         if kind == 'delete':
             return ''
         if kind == 'keep':
-            return path
+            return self._kept_target(path)
         if kind in ('remove', 'readme'):
             return self._removed_path(path)
         if kind == 'episode' and None in (placement.season, placement.episode):
@@ -1695,7 +1702,7 @@ class Library:
     @cached_property
     def _library_shows(self) -> dict[str, Show]:
         """The layout of each show folder, by its library folder."""
-        raise NotImplementedError
+        return {f'shows/{name}': show for name, show in self._shows.items()}
 
     @cached_property
     def _mislabelled_copies(self) -> frozenset[str]:
