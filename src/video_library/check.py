@@ -1359,7 +1359,27 @@ def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
     The episode number follows the show name, and case does not matter.
     The folders ascend, and the widths of a folder ascend. A video under
     `extras/` is not an episode video."""
-    raise NotImplementedError
+    numbers: list[tuple[str, int, int, str]] = []
+    for path in paths:
+        if (
+            path.startswith('shows/')
+            and '/extras/' not in path
+            and path.lower().endswith(VIDEO_EXTENSIONS)
+        ):
+            show = path.split('/')[1]
+            folder, _, name = path.rpartition('/')
+            code = re.match(
+                rf'{re.escape(show)}\.s\d+e(\d+)',
+                name,
+                re.ASCII | re.IGNORECASE,
+            )
+            if code:
+                number = code[1]
+                numbers.append((folder, len(number), int(number), name))
+    widths: dict[str, dict[int, str]] = {}
+    for folder, width, _, name in sorted(numbers):
+        widths.setdefault(folder, {})[width] = name
+    return widths
 
 
 def _order_tag(folder: str, stems: list[str]) -> str | None:
