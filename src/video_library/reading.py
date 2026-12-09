@@ -15,6 +15,7 @@ refused   why the read does not open the file, as one fixed text:
           `missing`: a part does not exist
           `link`: a part is a symbolic link
           `not a regular file`: the file is not a regular file
+          `other device`: a part is on another device than the root
 before    `size`, `mtime_ns`, `ctime_ns`, `dev`, `ino` of the open file,
           before the first read
 bytes     the count of bytes that the read took
@@ -30,6 +31,7 @@ error     `call`, `errno`, `text` and `offset` of a failed call: `call`
 """
 
 import os
+from contextlib import suppress
 from datetime import (
     UTC,
     datetime,
@@ -73,6 +75,8 @@ class RootFolder:
     def __enter__(self) -> Self:
         """Open the root folder for the reads.
 
+        Keep the device of the root folder for the check of each part.
+
         A root folder that is a symbolic link opens: the caller chose it.
 
         Raises
@@ -83,6 +87,12 @@ class RootFolder:
             file.
         """
         self._descriptor = os.open(self._raw_path, _ROOT_FLAGS)
+        try:
+            self._device = os.fstat(self._descriptor).st_dev
+        except OSError:
+            with suppress(OSError):
+                self.__exit__()
+            raise
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -185,6 +195,8 @@ class RootFolder:
             raise _Fault('open', error) from error
         descriptors.append(descriptor)
         status = _fstat(descriptor)
+        if status.st_dev != self._device:
+            raise _Refusal('other device')
         return descriptor, status
 
 
