@@ -119,6 +119,7 @@ class RootFolderTests(TestCase):
             '/folder/file.mkv',
             'folder/../folder/file.mkv',
             'folder//file.mkv',
+            'folder/' + chr(0xD800),
         ):
             with t.subTest('refuses a bad path', path=path):
                 with RootFolder(str(t.root)) as root_folder:

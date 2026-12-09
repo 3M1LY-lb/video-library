@@ -476,6 +476,25 @@ class RootFolderTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'not a regular file')
             t.assertEqual(open_part.mock_calls, [])
+        with t.subTest('refuses a path that the system cannot encode'):
+            open_part.reset_mock()
+            open_part.side_effect = None
+            open_part.return_value = (sentinel.file, regular)
+            path_problem.return_value = ''
+            mode_of.reset_mock()
+            mode_of.return_value = S_IFREG
+            t.os.fsencode.reset_mock()
+            t.os.fsencode.side_effect = UnicodeEncodeError(
+                'utf-8', '<path>', 0, 1, '<reason>'
+            )
+
+            with t.assertRaises(_Refusal) as caught:
+                t.root_folder._open_file('<path>', t.descriptors)
+
+            t.assertEqual(str(caught.exception), 'bad path')
+            t.os.fsencode.assert_called_once_with('<path>')
+            t.assertEqual(mode_of.mock_calls, [])
+            t.assertEqual(open_part.mock_calls, [])
 
     @patch(f'{SRC}._error_of', autospec=True, return_value=sentinel.error)
     def test__read_content(t, error_of: MagicMock) -> None:
