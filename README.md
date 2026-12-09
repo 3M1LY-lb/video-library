@@ -875,13 +875,18 @@ changes no mode and no owner.
   the drive holds one season only. With one, the episodes and the specials
   stay in the show folder. `plan` stops when such a rule has no number.
 - A rule of a show can set `episode_digits`, the number of digits of each
-  episode number in the new names and in the range keys of `INFO.yaml`:
-  2, 3 or 4. Without the key, a run writes 3 digits when one episode
-  number of the run is 100 or more, and 2 digits otherwise. A run counts
-  only the files that it places, so a show whose numbers pass 99 in a
-  later run needs `episode_digits = 3` from its first run. `plan` stops
-  at another value, such as with `bad episode_digits in the rule
-  '^staging/one/': 5; a whole number from 2 to 4`: write 2, 3 or 4.
+  episode number of the show in the new names and in the range keys of
+  `INFO.yaml`: 2, 3 or 4. The key overrides the width of each folder of
+  the show. Without the key, `plan` gives each folder its own width: 3
+  digits when an episode video of the folder has a number of 100 or more
+  after the plan, and 2 digits otherwise. A new video counts in the
+  folder of its new path, also when `apply` holds it back. A kept video
+  counts in its own folder. A film at `s00e900` in a film folder thus
+  gives 3 digits to its own folder only. Each end of a range key takes
+  the width of the folder of its file, such as `s00e100-s01e02` for a run
+  from `s00/` into `s01/`. `plan` stops at another value, such as with
+  `bad episode_digits in the rule '^staging/one/': 5; a whole number from
+  2 to 4`: write 2, 3 or 4.
   `plan` also stops at the key on a rule without `show`, such as with
   `episode_digits without show in the rule '^staging/one/'`: add `show`
   to the rule, or remove the key.
@@ -1852,6 +1857,9 @@ file of its show belongs to the case `copies-<show>.<code>`, where
 `copies-x.s01e01`. The other file counts also when it is a kept file of
 the show folder, but a kept file does not belong to a case and stays as
 it is. A file of two episodes thus belongs to one case only.
+`<code>` takes the width of the widest new folder among the files
+of the case, so a ruling whose id holds another width does not
+decide the case.
 
 While the catalog holds no `outcome` for the case, the case is open. The
 plan then gives each placed copy whose rule does not hold a label a
