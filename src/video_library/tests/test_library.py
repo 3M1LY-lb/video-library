@@ -335,12 +335,19 @@ class LibraryTests(TestCase):
             'shows/x/in.place.mkv': placement('extra'),
             'shows/x/in.place.jpg': placement('artwork', extension='jpg'),
             'New/moved.mkv': placement('episode'),
+            'shows/x/kept.mkv': placement('keep'),
+            'shows/x/renamed.mkv': placement('keep'),
         }
         t.library.actor_namesakes = frozenset({'b/.actors/A_B.jpg'})
         t.library._targets = {
             'shows/x/in.place.mkv': 'shows/x/in.place.mkv',
             'shows/x/in.place.jpg': 'shows/x/in.place.jpg',
             'New/moved.mkv': 'shows/x/moved.mkv',
+            'shows/x/kept.mkv': 'shows/x/kept.mkv',
+            'shows/x/renamed.mkv': 'shows/x/renamed.wide.mkv',
+        }
+        t.library._reflowed = {
+            'shows/x/renamed.mkv': 'shows/x/renamed.wide.mkv'
         }
 
         with t.subTest('removes an actor namesake'):
@@ -362,6 +369,28 @@ class LibraryTests(TestCase):
         with t.subTest('moves a video to another path'):
             ret = t.library._action('New/moved.mkv')
             t.assertEqual(ret, 'move')
+
+        with t.subTest('keeps a kept file at its own path'):
+            ret = t.library._action('shows/x/kept.mkv')
+            t.assertEqual(ret, 'keep')
+
+        with t.subTest('moves a kept file that the plan renames'):
+            ret = t.library._action('shows/x/renamed.mkv')
+            t.assertEqual(ret, 'move')
+
+    def test__reflowed(t) -> None:
+        t.library._kept_paths = frozenset(
+            {'shows/x/kept.mkv', 'shows/x/renamed.mkv'}
+        )
+        t.library._targets = {
+            'shows/x/kept.mkv': 'shows/x/kept.mkv',
+            'shows/x/renamed.mkv': 'shows/x/renamed.wide.mkv',
+            'New/moved.mkv': 'shows/x/moved.mkv',
+        }
+
+        ret = t.library._reflowed
+
+        t.assertEqual(ret, {'shows/x/renamed.mkv': 'shows/x/renamed.wide.mkv'})
 
     def test__actor_targets(t) -> None:
         t.library._placements = {
@@ -1608,19 +1637,45 @@ class LibraryTests(TestCase):
                 ret, {'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'}
             )
 
+    @patch.object(Library, '_kept_target', autospec=True)
     @patch(f'{SRC}.extra_path', autospec=True)
-    def test__target(t, extra_path: Mock) -> None:
-        extra_path.return_value = 'movies/coll/extras/coll.c.mkv'
-        t.library._rules = {'x/c.mkv': rule(collection='coll', extra=True)}
+    def test__target(t, extra_path: Mock, kept_target: Mock) -> None:
+        t.library._rules = {
+            'x/c.mkv': rule(collection='coll', extra=True),
+            'shows/x/s01/x.kept.mkv': rule(action='keep'),
+        }
         t.library._mislabelled_copies = frozenset()
         t.library._reused_labels = frozenset()
         t.library._unlabelled_copies = frozenset()
-        extra = placement('extra')
 
-        ret = t.library._target('x/c.mkv', extra)
+        with t.subTest('places an extra of a collection'):
+            extra_path.return_value = 'movies/coll/extras/coll.c.mkv'
+            extra = placement('extra')
 
-        t.assertEqual(ret, 'movies/coll/extras/coll.c.mkv')
-        t.assertEqual(extra_path.mock_calls, [call('movies/coll', extra)])
+            ret = t.library._target('x/c.mkv', extra)
+
+            t.assertEqual(ret, 'movies/coll/extras/coll.c.mkv')
+            t.assertEqual(extra_path.mock_calls, [call('movies/coll', extra)])
+
+        with t.subTest('takes the target of a kept file'):
+            kept_target.return_value = 'shows/x/s01/x.kept.wide.mkv'
+            kept = placement('keep')
+
+            ret = t.library._target('shows/x/s01/x.kept.mkv', kept)
+
+            t.assertEqual(ret, 'shows/x/s01/x.kept.wide.mkv')
+            t.assertEqual(
+                kept_target.mock_calls,
+                [call(t.library, 'shows/x/s01/x.kept.mkv')],
+            )
+
+    def test__library_shows(t) -> None:
+        x, y = Mock(spec=library.Show), Mock(spec=library.Show)
+        t.library._shows = {'x': x, 'y.z': y}
+
+        ret = t.library._library_shows
+
+        t.assertEqual(ret, {'shows/x': x, 'shows/y.z': y})
 
     @patch.object(Library, '_removed_path', autospec=True)
     def test__actor_namesake_targets(t, removed_path: Mock) -> None:
@@ -2908,6 +2963,35 @@ class LibraryTests(TestCase):
         ret = t.library._held_paths
 
         t.assertEqual(ret, frozenset({'kept.srt', 'new/follower.srt'}))
+
+    @patch.object(Library, '_library_folder', autospec=True)
+    def test__kept_target(t, library_folder: Mock) -> None:
+        with t.subTest('takes the kept path that its show gives'):
+            library_folder.return_value = 'shows/x'
+            show = Mock(spec=library.Show)
+            show.kept_path.return_value = 'shows/x/s01/x.s01e099.d.mkv'
+            t.library._library_shows = {'shows/x': show}
+
+            ret = t.library._kept_target('shows/x/s01/x.s01e99.d.mkv')
+
+            t.assertEqual(ret, 'shows/x/s01/x.s01e099.d.mkv')
+            t.assertEqual(
+                show.kept_path.mock_calls,
+                [call('shows/x/s01/x.s01e99.d.mkv')],
+            )
+            t.assertEqual(
+                library_folder.mock_calls,
+                [call(t.library, 'shows/x/s01/x.s01e99.d.mkv')],
+            )
+
+        with t.subTest('keeps its path outside a show of the plan'):
+            library_folder.reset_mock()
+            library_folder.return_value = 'movies/m'
+            t.library._library_shows = {}
+
+            ret = t.library._kept_target('movies/m/m.kept.mkv')
+
+            t.assertEqual(ret, 'movies/m/m.kept.mkv')
 
     def test__kept_paths(t) -> None:
         t.library._placements = {

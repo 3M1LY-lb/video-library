@@ -381,6 +381,12 @@ class Library:
         return ACTIONS.get(placement.kind, 'move')
 
     @cached_property
+    def _reflowed(self) -> dict[str, str]:
+        """The new path of each kept file that the plan renames, by old
+        path."""
+        raise NotImplementedError
+
+    @cached_property
     def _actor_targets(self) -> dict[str, str]:
         """The new path of each placed or kept file of an `.actors/`
         folder."""
@@ -1000,6 +1006,12 @@ class Library:
         """The kept paths and the new paths of the subtitles that follow
         their video."""
         return self._kept_paths.union(self._follower_targets.values())
+
+    def _kept_target(self, path: str) -> str:
+        """Return the new path of one kept file: the kept path that its
+        show gives, or its old path outside a show of the plan.
+        """
+        raise NotImplementedError
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:
@@ -1679,6 +1691,11 @@ class Library:
         if kind == 'artwork':
             return _artwork_target(path, rule, placement.extension)
         return _other_target(path, rule, placement.extension)
+
+    @cached_property
+    def _library_shows(self) -> dict[str, Show]:
+        """The layout of each show folder, by its library folder."""
+        raise NotImplementedError
 
     @cached_property
     def _mislabelled_copies(self) -> frozenset[str]:
