@@ -11,6 +11,7 @@ Key       Value
 ========  ===========================================================
 at        the start of the read, as `YYYY-MM-DDTHH:MM:SSZ` (UTC)
 refused   why the read does not open the file, as one fixed text:
+          `bad path`: a check of the path fails
           `link`: a part is a symbolic link
           `not a regular file`: the file is not a regular file
 before    `size`, `mtime_ns`, `ctime_ns`, `dev`, `ino` of the open file,
@@ -38,6 +39,8 @@ from stat import (
 )
 from typing import Any, Self
 from zlib import crc32
+
+from video_library.listing import path_problem
 
 _CHUNK = 8 * 1024 * 1024
 """The count of bytes that one read call asks for: 8 MiB."""
@@ -130,6 +133,8 @@ class RootFolder:
         `path`, the name of the file in it, a descriptor of the file open
         for a read, and its status. Append each descriptor to
         `descriptors`. The caller closes them."""
+        if not path or path_problem(path):
+            raise _Refusal('bad path')
         *parts, name = path.split('/')
         folder = self._descriptor
         for part in parts:
