@@ -72,6 +72,15 @@ LIBRARY_ROOTS = frozenset(('shows', 'movies'))
 ORDER_FORM = '3 digits, a dot and 1 digit, such as 090.0'
 # The digit counts that a show rule can give its episode numbers.
 EPISODE_DIGITS = range(2, 5)
+# The folder of a film of a show: `s`, the 2 digits of the season that the
+# film follows, an optional number that orders several films after one
+# season, and a library name.
+FILM_FOLDER = re.compile(rf's[0-9]{{2}}[.](?:[0-9]+[.])?(?:{NAME.pattern})')
+# The form that `FILM_FOLDER` matches, in the words of a stop line.
+_FILM_FOLDER_FORM = (
+    's<NN>.<name> or s<NN>.<k>.<name>, with 2 digits for NN, 1 or more '
+    f'digits for k, and for name {_NAME_FORM}'
+)
 # The rule keys that the placement step reads as a text or as a whole
 # number, with the type of each value.
 VALUE_TYPES = {
@@ -185,6 +194,9 @@ class Catalog:
             in another.
             A rule holds an episode_digits that is not a whole number from
             2 to 4, or an episode_digits without a show.
+            A rule holds a film_folder that `FILM_FOLDER` does not match in
+            full, or a film_folder without a show, without season 0, or
+            with extra.
             A rule holds a key of `VALUE_TYPES` with a value of another
             type, also a false value, or a boolean in place of an
             integer.
@@ -475,6 +487,21 @@ class Catalog:
             raise ValueError(
                 f'episode_digits without show in the rule {match!r}'
             )
+        folder = table.get('film_folder', '')
+        fits = isinstance(folder, str) and FILM_FOLDER.fullmatch(folder)
+        if folder != '' and not fits:
+            raise ValueError(
+                f'bad film_folder in the rule {match!r}: {folder!r}; '
+                f'{_FILM_FOLDER_FORM}'
+            )
+        if folder and not table.get('show'):
+            raise ValueError(f'film_folder without show in the rule {match!r}')
+        if folder and table.get('season') != 0:
+            raise ValueError(
+                f'film_folder without season 0 in the rule {match!r}'
+            )
+        if folder and table.get('extra'):
+            raise ValueError(f'film_folder with extra in the rule {match!r}')
         kept = table.get('kept_entries', [])
         fits = isinstance(kept, list) and all(
             isinstance(key, str) for key in kept
