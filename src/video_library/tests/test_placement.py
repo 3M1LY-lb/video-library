@@ -1099,8 +1099,15 @@ class ShowTests(TestCase):
                 ('extra', 1, 3, 1, ''),
                 ('episode', 1, None, 1, ''),
                 ('episode', 0, 900, 1, 's01.film.one'),
+                ('episode', 0, 5, 1, ''),
             )
         ]
+        t.show._kept = {
+            'shows/show.one/s00': [
+                Mock(spec=PLACEMENT_FACTS, episode=208, episode_count=1),
+                Mock(spec=PLACEMENT_FACTS, episode=None, episode_count=1),
+            ],
+        }
 
         ret = t.show._folder_numbers
 
@@ -1110,6 +1117,7 @@ class ShowTests(TestCase):
                 'shows/show.one/s01': [1, 3],
                 'shows/show.one/s02': [99, 100],
                 'shows/show.one/s01.film.one': [900],
+                'shows/show.one/s00': [5, 208],
             },
         )
 

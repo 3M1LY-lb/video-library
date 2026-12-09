@@ -1098,11 +1098,17 @@ class LibraryTests(TestCase):
                 'b.mkv': rule(show='x', regular_seasons=1),
                 'c.mkv': rule(movie='m.2001', show='x'),
             }
+            t.library._kept_folders = {
+                'shows/x': {'shows/x/s01': [sentinel.kept]},
+                'shows/y': {'shows/y': [sentinel.other]},
+            }
 
             ret = t.library._shows
 
             t.assertEqual(ret, {'x': show_class.return_value})
-            show_class.assert_called_once_with('x', [episode, extra])
+            show_class.assert_called_once_with(
+                'x', [episode, extra], {'shows/x/s01': [sentinel.kept]}
+            )
 
         with t.subTest('raises ValueError for a rule without the number'):
             t.library.__dict__.pop('_shows', None)
@@ -1119,6 +1125,7 @@ class LibraryTests(TestCase):
         with t.subTest('groups episodes whose numbers fit the digits'):
             t.library.__dict__.pop('_shows', None)
             show_class.reset_mock()
+            t.library._kept_folders = {}
             episode = placement('episode', episode=98, episode_count=2)
             extra = placement('extra', episode=150, episode_count=1)
             t.library._placements = {'a.mkv': episode, 'b.mkv': extra}
@@ -1130,7 +1137,7 @@ class LibraryTests(TestCase):
             ret = t.library._shows
 
             t.assertEqual(ret, {'x': show_class.return_value})
-            show_class.assert_called_once_with('x', [episode, extra])
+            show_class.assert_called_once_with('x', [episode, extra], {})
 
         for episode_number, count in ((99, 2), (100, 1)):
             with t.subTest(
@@ -5380,6 +5387,35 @@ class LibraryTests(TestCase):
         ret = t.library._video_folders
 
         t.assertEqual(ret, frozenset(('a/b', 'a', '')))
+
+    def test__kept_folders(t) -> None:
+        t.library._placements = {
+            'shows/x/s01/x.s01e01.mkv': sentinel.a,
+            'shows/x/s01/x.s01e02.mkv': sentinel.b,
+            'shows/x/s00/x.s00e208.mkv': sentinel.c,
+            'movies/m/m.mkv': sentinel.m,
+        }
+        t.library._kept_videos = {
+            'shows/x': [
+                'shows/x/s01/x.s01e01.mkv',
+                'shows/x/s01/x.s01e02.mkv',
+                'shows/x/s00/x.s00e208.mkv',
+            ],
+            'movies/m': ['movies/m/m.mkv'],
+        }
+
+        ret = t.library._kept_folders
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x': {
+                    'shows/x/s01': [sentinel.a, sentinel.b],
+                    'shows/x/s00': [sentinel.c],
+                },
+                'movies/m': {'movies/m': [sentinel.m]},
+            },
+        )
 
     def test__kept_videos(t) -> None:
         t.library._placements = {

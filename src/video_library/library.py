@@ -598,6 +598,12 @@ class Library:
         }
 
     @cached_property
+    def _kept_folders(self) -> dict[str, dict[str, list[Placement]]]:
+        """The placement of each kept video, by its show or movie folder
+        and then by its own folder."""
+        raise NotImplementedError
+
+    @cached_property
     def _targets(self) -> dict[str, str]:
         """The new path of each listed file, empty for a deleted file."""
         subtitles = {
