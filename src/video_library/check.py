@@ -738,38 +738,33 @@ class PlanCheck:
 
     @property
     def _width_problems(self) -> list[str]:
-        """Show folders whose episode videos hold episode numbers of more
-        than one width, where a settled path holds an episode video of the
-        show. A kept video counts."""
+        """Folders whose episode videos hold episode numbers of more than
+        one width, where a settled path holds an episode video. A kept
+        video counts."""
         problems: list[str] = []
-        for show, names in self._episode_widths.items():
-            if len(names) > 1 and show in self._new_shows:
+        for folder, names in self._episode_widths.items():
+            if len(names) > 1 and folder in self._new_folders:
                 widths = ' and '.join(map(str, names))
                 examples = ', '.join(names.values())
                 problems.append(
-                    f'episode numbers of {widths} digits in {show}: {examples}'
+                    f'episode numbers of {widths} digits in {folder}: '
+                    f'{examples}'
                 )
         return problems
 
     @property
     def _episode_widths(self) -> dict[str, dict[int, str]]:
         """The name with the highest episode number of each width of
-        episode number, by show folder, of the episode videos after the
-        plan: the settled new paths, the held old paths and the kept
-        paths."""
-        return _widths_by_show(
+        episode number, by folder, of the episode videos after the plan:
+        the settled new paths, the held old paths and the kept paths."""
+        return _widths_by_folder(
             [*self._settled_paths, *self._held_paths, *self._kept_paths]
         )
 
     @cached_property
-    def _new_shows(self) -> set[str]:
-        """The show folders where a settled path holds an episode video."""
-        return set(_widths_by_show(self._settled_paths))
-
-    @cached_property
     def _new_folders(self) -> set[str]:
         """The folders where a settled path holds an episode video."""
-        raise NotImplementedError
+        return set(_widths_by_folder(self._settled_paths))
 
     @property
     def _held_paths(self) -> list[str]:
@@ -1325,37 +1320,6 @@ def _info_item(path: str) -> InfoItem:
     numbers = codes.split('e')[1:]
     code = (int(season), int(numbers[0]))
     return InfoItem(name, code, {}, '', False, folder, len(numbers))
-
-
-def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:
-    """Return the name with the highest episode number of each width of
-    episode number, by show folder, for the episode videos of `paths`.
-    The episode number follows the show name, and case does not matter.
-    The widths of a show ascend. A video under `extras/` is not an
-    episode video."""
-    numbers: list[tuple[str, int, int, str]] = []
-    for path in paths:
-        if (
-            path.startswith('shows/')
-            and '/extras/' not in path
-            and path.lower().endswith(VIDEO_EXTENSIONS)
-        ):
-            show = path.split('/')[1]
-            name = path.rpartition('/')[2]
-            code = re.match(
-                rf'{re.escape(show)}\.s\d+e(\d+)',
-                name,
-                re.ASCII | re.IGNORECASE,
-            )
-            if code:
-                number = code[1]
-                numbers.append(
-                    (f'shows/{show}', len(number), int(number), name)
-                )
-    widths: dict[str, dict[int, str]] = {}
-    for folder, width, _, name in sorted(numbers):
-        widths.setdefault(folder, {})[width] = name
-    return widths
 
 
 def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
