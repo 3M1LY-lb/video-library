@@ -1500,17 +1500,18 @@ class Library:
     def _kept_crc32(self) -> dict[str, dict[str, str]]:
         """The CRC32 values that each new INFO.yaml keeps, by its folder:
         the values that stay in the folder of an old file, and the old value
-        of each renamed or moved video under its new name.
+        of each renamed or moved video and of each renamed kept file under
+        its new name.
 
         Raises
         ------
         ValueError
             An old file gives a value under the new file name of a renamed
-            or moved video.
+            or moved video or of a renamed kept file.
         """
         covered = []
         keys: dict[str, set[str]] = {}
-        for target in self._renamed.values():
+        for target in self._retargeted.values():
             name = target.rpartition('/')[2]
             folder = self._library_folder(target)
             if name in self._old_crc32.get(folder, {}):
@@ -1528,8 +1529,8 @@ class Library:
     def _old_crc32(self) -> dict[str, dict[str, str]]:
         """The CRC32 values that stay in the folder of each old INFO.yaml,
         by that folder. The value of a file name goes when an unkept listed
-        file of the folder owns the name, or when only unkept listed files
-        of the folder have it."""
+        file of the folder, or a kept file that the plan renames, owns the
+        name, or when only such files of the folder have it."""
         kept: dict[str, dict[str, str]] = {}
         for folder, info in self._kept_infos.items():
             staying = {
@@ -1541,7 +1542,10 @@ class Library:
                 path.rpartition('/')[2]
                 for path in self._placements
                     if path.startswith(f'{folder}/')
-                    and path not in self._kept_paths
+                    and (
+                        path in self._reflowed
+                        or path not in self._kept_paths
+                    )
                     and (
                         path.rpartition('/')[2] not in staying
                         or self._owns(path)
@@ -1557,10 +1561,10 @@ class Library:
     @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
         """The old CRC32 value and its test date that follow each renamed
-        or moved video that owns its old file name to its new file name,
-        by its new library folder."""
+        or moved video and each renamed kept file that owns its old file
+        name to its new file name, by its new library folder."""
         moved: dict[str, dict[str, tuple[str, str]]] = {}
-        for path, target in self._renamed.items():
+        for path, target in self._retargeted.items():
             old = path.rpartition('/')[2]
             info = self._kept_infos.get(self._library_folder(path))
             if info and old in info.crc32 and self._owns(path):
