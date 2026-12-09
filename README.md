@@ -79,6 +79,9 @@ input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. Otherwise `plan` prints the number of rows, the number of rows of
 each action, such as `keep: 2`, and the number of rulings. Then it prints
 the notes on the films of a collection (see "A film in a collection").
+It also prints a note for each folder where it renames kept files to a
+new width, such as
+`shows/some.show/s01 takes 3 digits for episode 100: 2 files renamed`.
 `check` exits with 1 and prints one line per broken invariant, or exits
 with 0. When an input stops it, such as a plan folder in place of its
 `plan.tsv`, `check` prints the reason after `check stopped:` and exits
@@ -341,6 +344,21 @@ This rule stands before the keep rule of the library folder, because the
 first matching rule decides a file. `plan` then moves the videos to
 names of the new width.
 
+`plan` itself renames kept files in a folder where it places an episode
+video and that folder grows to 3 digits, or to the `episode_digits` of
+the show. Each kept video whose name starts with the show name and an
+episode code takes the new width in a `move` row. Each other kept file
+whose name starts with the name of such a video without the extension
+follows it: its subtitles, its thumb, its `.nfo` file, and any other
+such file. A kept file that follows no renamed video, such as a
+subtitle whose video left the folder, keeps its path. Only the digits
+change. With a `remove` rule that lists `kept_entries` for the
+old `INFO.yaml`, the entry of a renamed video goes to its new name in
+the new `INFO.yaml`, with each of its lines. A kept range key stays as
+it is. `plan` never takes a digit away, and it renames no kept file in a
+folder where it places no episode video: such a folder still needs the
+rules above.
+
 ## Apply an approved plan
 
 Each drive command takes the same four options. The journal file must lie
@@ -562,7 +580,8 @@ changes no mode and no owner.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the
-  file where it is. `plan` stops at another word, and the line names the
+  file where it is, apart from a new episode width (see
+  `episode_digits`). `plan` stops at another word, and the line names the
   rule and the three words, such as
   `unknown action: 'copy'; rule '^New/'; one of delete, keep, or remove`.
   `plan` also gives a `remove` row to an actor image when a keeper of
@@ -891,7 +910,11 @@ changes no mode and no owner.
   after the plan, and 2 digits otherwise. A new video counts in the
   folder of its new path, also when `apply` holds it back. A kept video
   counts in its own folder. A film at `s00e900` in a film folder thus
-  gives 3 digits to its own folder only. Each end of a range key takes
+  gives 3 digits to its own folder only. In a folder where `plan` places
+  an episode video, each kept video whose name starts with the show name
+  and an episode code takes the width of the folder in a `move` row, and
+  each kept file whose name starts with the name of such a video without
+  the extension follows it. Each end of a range key takes
   the width of the folder of its file, such as `s00e100-s01e02` for a run
   from `s00/` into `s01/`. `plan` stops at another value, such as with
   `bad episode_digits in the rule '^staging/one/': 5; a whole number from
@@ -2154,7 +2177,9 @@ The copies have these limits:
   and a line feed in a new path that a rule forms, and writes no plan
   file.
   A `keep` row holds the path of a kept file as its old and its new path,
-  and no ruling. A file under a keep rule replaces nothing, and no created
+  and no ruling. A kept file that `plan` renames to a new episode width
+  gets a `move` row instead. A file under a keep rule replaces nothing,
+  and no created
   file reads it, so it gets no `INFO.yaml` entry of its own, no case and
   no `DISAGREEMENTS.txt` line. `kept_entries` carries its old entry when
   the old `INFO.yaml` holds one. A video whose rule places it at the path

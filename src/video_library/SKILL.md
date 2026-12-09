@@ -182,7 +182,13 @@ Rule keys:
 an episode number of that folder is 100 or more after the plan, and 2
 digits in other folders. A placed episode counts in its new folder, and
 a kept episode counts in its own folder. `episode_digits` sets one width
-for each folder of the show.
+for each folder of the show. In a folder where `plan` places an episode,
+each kept video whose name starts with the show name and an episode code
+takes the width of the folder in a `move` row. Any other kept file, such
+as a subtitle, a thumb, or a `.nfo` file, follows a renamed kept video
+when its name starts with the name of that video without the extension.
+A kept file that follows no renamed video keeps its path. `plan` never
+takes a digit away, and it renames no kept file of another folder.
 
 Ruling keys:
 
@@ -212,7 +218,8 @@ video-library plan --listing listing.tsv --streams streams.tsv \
   - `remove`: move the file to `_removed/`.
   - `delete`: the command `delete` deletes the file.
   - `create`: make the new file from `preview/`.
-  - `keep`: leave the file. The old path and the new path are equal.
+  - `keep`: leave the file. The old path and the new path are equal. A
+    kept file that takes a new width gets a `move` row.
   - `rmdir`: remove the old folder after it is empty.
 - `PLAN.txt`: the rows by new folder, for review.
 - `RULINGS.txt`: each open case, its options, the recommendation, and
