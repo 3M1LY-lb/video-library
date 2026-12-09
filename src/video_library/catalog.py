@@ -172,8 +172,10 @@ class Catalog:
             A rule holds a collection that is not a library name or that
             is `shows` or `movies`, or an order that is not 3 digits, a
             dot and 1 digit.
-            A rule holds a collection without a movie, or an order without
-            a collection or a movie.
+            A rule holds a collection without a movie, and it is not an
+            extra of the collection: `extra = true` without an order, a
+            show, an action or `other`.
+            A rule holds an order without a collection or a movie.
             A rule holds the collection `extras`, or a collection that is
             the movie of a rule without a collection.
             A rule holds the movie `extras` with a collection and without
@@ -209,7 +211,7 @@ class Catalog:
         plain = {
             rule.collection: rule.match.pattern
             for rule in rules
-                if rule.collection and not rule.order
+                if rule.movie and rule.collection and not rule.order
         }  # fmt: skip
         for rule in rules:
             if rule.order and rule.collection in plain:
@@ -440,7 +442,14 @@ class Catalog:
                 'another name'
             )
         missing = [key for key in FILM_NEEDS if not table.get(key)]
-        if film_keys and missing:
+        collection_extra = (
+            film_keys == ['collection']
+            and table.get('extra') is True
+            and not table.get('show')
+            and not table.get('action')
+            and not table.get('other')
+        )
+        if film_keys and missing and not collection_extra:
             raise ValueError(
                 f'{film_keys[0]} without {missing[0]} in the rule {match!r}'
             )
