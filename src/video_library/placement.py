@@ -775,18 +775,36 @@ class Show:
         str
             The new path, or `path` when no number gains a digit.
         """
-        raise NotImplementedError
+        folder, _, name = path.rpartition('/')
+        if folder not in self._touched_folders:
+            return path
+        code = self._code_pattern.match(name)
+        if code is None:
+            return path
+        width = self.width(folder)
+        numbers = re.sub(
+            r'\d+', lambda number: number[0].zfill(width), code[1]
+        )
+        start, end = code.span(1)
+        return f'{folder}/{name[:start]}{numbers}{name[end:]}'
 
     @cached_property
     def _touched_folders(self) -> frozenset[str]:
         """The folders where the plan places an episode."""
-        raise NotImplementedError
+        return frozenset(
+            self._folder_of(placement)
+            for placement in self._placements
+                if placement.kind == 'episode'
+                and placement.season is not None
+        )  # fmt: skip
 
     @cached_property
     def _code_pattern(self) -> re.Pattern[str]:
         """The start of the file name of an episode file of the show, with
         its episode numbers in group 1."""
-        raise NotImplementedError
+        return re.compile(
+            rf'{re.escape(self._folder)}\.s\d+((?:e\d+)+)(?=[.-])'
+        )
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:
