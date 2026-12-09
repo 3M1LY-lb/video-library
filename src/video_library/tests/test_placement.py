@@ -870,19 +870,6 @@ class ShowTests(TestCase):
 
             t.assertEqual(ret, 4)
 
-    def test__width(t) -> None:
-        for episodes, expected in (([1, 99], 2), ([5, 120], 3), ([], 2)):
-            with t.subTest(str(episodes)):
-                t.show._episodes_of = episodes
-                ret = t.show._width
-                t.assertEqual(ret, expected)
-
-        with t.subTest('gives the count that the rules of the show give'):
-            t.show._episode_digits = 4
-            t.show._episodes_of = [1, 120]
-            ret = t.show._width
-            t.assertEqual(ret, 4)
-
     def test__episode_digits(t) -> None:
         for case, counts, expected in (
             ('returns the count that every rule gives', [3, 3], 3),
@@ -1125,26 +1112,6 @@ class ShowTests(TestCase):
                 'shows/show.one/s01.film.one': [900],
             },
         )
-
-    def test__episodes_of(t) -> None:
-        t.show._placements = [
-            Mock(
-                spec=['kind', 'episode', 'episode_count'],
-                kind=kind,
-                episode=episode,
-                episode_count=count,
-            )
-            for kind, episode, count in (
-                ('episode', 1, 1),
-                ('episode', 99, 2),
-                ('extra', 3, 1),
-                ('episode', None, 1),
-            )
-        ]
-
-        ret = t.show._episodes_of
-
-        t.assertEqual(ret, [1, 99, 100])
 
 
 class ExtraPathTests(TestCase):

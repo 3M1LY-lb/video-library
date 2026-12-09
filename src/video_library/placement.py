@@ -662,14 +662,10 @@ class Show:
             when an episode number of the folder is 100 or more, and 2
             otherwise.
         """
-        raise NotImplementedError
-
-    @property
-    def _width(self) -> int:
-        """The digit count of every episode number of the show."""
         if self._episode_digits:
             return self._episode_digits
-        return 3 if max(self._episodes_of, default=0) >= 100 else 2
+        numbers = self._folder_numbers.get(folder, [])
+        return 3 if max(numbers, default=0) >= 100 else 2
 
     @cached_property
     def _episode_digits(self) -> int | None:
@@ -704,10 +700,10 @@ class Show:
         if placement.kind == 'extra':
             return extra_path(base, placement)
         folder = self._folder_of(placement)
+        width = self.width(folder)
         season = f's{placement.season:02d}'
         episodes = ''.join(
-            f'e{number:0{self._width}d}'
-            for number in _episode_numbers(placement)
+            f'e{number:0{width}d}' for number in _episode_numbers(placement)
         )
         code = f'{season}{episodes}'
         words = filter(
@@ -730,26 +726,24 @@ class Show:
     def codes(self, placement: ShowFile) -> list[str]:
         """Return the code of each episode of an episode file, in the form
         that `path` writes."""
+        width = self.width(self._folder_of(placement))
         return [
-            f's{placement.season:02d}e{number:0{self._width}d}'
+            f's{placement.season:02d}e{number:0{width}d}'
             for number in _episode_numbers(placement)
         ]
-
-    @cached_property
-    def _episodes_of(self) -> list[int]:
-        """Every episode number of each episode file."""
-        return [
-            number
-            for placement in self._placements
-                if placement.kind == 'episode' and placement.episode
-            for number in _episode_numbers(placement)
-        ]  # fmt: skip
 
     @cached_property
     def _folder_numbers(self) -> dict[str, list[int]]:
         """Every episode number of each folder of the show after the
         plan."""
-        raise NotImplementedError
+        numbers: dict[str, list[int]] = {}
+        for placement in self._placements:
+            if placement.kind == 'episode' and placement.episode:
+                folder = self._folder_of(placement)
+                numbers.setdefault(folder, []).extend(
+                    _episode_numbers(placement)
+                )
+        return numbers
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:
