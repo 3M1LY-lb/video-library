@@ -10,6 +10,7 @@ from os import (
 )
 from stat import (
     S_IFIFO,
+    S_IFLNK,
     S_IFREG,
 )
 from typing import NoReturn
@@ -23,6 +24,7 @@ from video_library.reading import (
     _error_of,
     _Fault,
     _fstat,
+    _mode_of,
     _now,
     _Refusal,
     _state_of,
@@ -342,12 +344,14 @@ class RootFolderTests(TestCase):
             with t.assertRaises(ValueError):
                 t.root_folder.read('<path>')
 
+    @patch(f'{SRC}._mode_of', autospec=True, return_value=S_IFREG)
     @patch(f'{SRC}.path_problem', autospec=True, return_value='')
     @patch.object(RootFolder, '_open_part', autospec=True)
     def test__open_file(
         t,
         open_part: MagicMock,
         path_problem: MagicMock,
+        mode_of: MagicMock,
     ) -> None:
         regular = Mock(spec=['st_mode'], st_mode=S_IFREG)
         with t.subTest('opens each part from the one before'):
@@ -361,6 +365,14 @@ class RootFolderTests(TestCase):
 
             t.assertEqual(ret, (sentinel.b, 'c', sentinel.file, regular))
             path_problem.assert_called_once_with('a/b/c')
+            t.assertEqual(
+                mode_of.mock_calls,
+                [
+                    call('a', sentinel.root),
+                    call('b', sentinel.a),
+                    call('c', sentinel.b),
+                ],
+            )
             t.assertEqual(
                 open_part.mock_calls,
                 [
@@ -416,6 +428,18 @@ class RootFolderTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'bad path')
             path_problem.assert_called_once_with('<path>')
+            t.assertEqual(open_part.mock_calls, [])
+        with t.subTest('refuses a last part that is not regular, unopened'):
+            open_part.reset_mock()
+            open_part.side_effect = None
+            open_part.return_value = (sentinel.file, regular)
+            path_problem.return_value = ''
+            mode_of.return_value = S_IFIFO
+
+            with t.assertRaises(_Refusal) as caught:
+                t.root_folder._open_file('c', t.descriptors)
+
+            t.assertEqual(str(caught.exception), 'not a regular file')
             t.assertEqual(open_part.mock_calls, [])
 
     @patch(f'{SRC}._error_of', autospec=True, return_value=sentinel.error)
@@ -654,6 +678,51 @@ class ErrorOfTests(TestCase):
                 'offset': sentinel.offset,
             },
         )
+
+
+class ModeOfTests(TestCase):
+    """Unit tests for video_library.reading._mode_of."""
+
+    os: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test__mode_of(t) -> None:
+        with t.subTest('returns the mode of the part, with no link followed'):
+            t.os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+
+            ret = _mode_of('<name>', sentinel.folder)
+
+            t.assertEqual(ret, S_IFREG)
+            t.os.stat.assert_called_once_with(
+                '<name>', dir_fd=sentinel.folder, follow_symlinks=False
+            )
+        with t.subTest('refuses a missing part'):
+            t.os.stat.side_effect = FileNotFoundError('<missing>')
+
+            with t.assertRaises(_Refusal) as caught:
+                _mode_of('<name>', sentinel.folder)
+
+            t.assertEqual(str(caught.exception), 'missing')
+        with t.subTest('raises another failed stat as a fault of stat'):
+            t.os.stat.side_effect = OSError(EIO, '<stat>')
+
+            with t.assertRaises(_Fault) as caught:
+                _mode_of('<name>', sentinel.folder)
+
+            t.assertEqual(caught.exception.call, 'stat')
+            t.assertIs(caught.exception.error, t.os.stat.side_effect)
+        with t.subTest('refuses a link'):
+            t.os.stat.side_effect = None
+            t.os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFLNK)
+
+            with t.assertRaises(_Refusal) as caught:
+                _mode_of('<name>', sentinel.folder)
+
+            t.assertEqual(str(caught.exception), 'link')
 
 
 class CloseTests(TestCase):

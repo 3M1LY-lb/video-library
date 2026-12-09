@@ -261,3 +261,9 @@ def _close(descriptor: int) -> None:
         os.close(descriptor)
     except OSError as error:
         raise _Fault('close', error) from error
+
+
+def _mode_of(name: str, folder: int) -> int:
+    """Return the mode of `name` in the folder `folder`, with no link
+    followed. Refuse a missing part and a link."""
+    raise NotImplementedError

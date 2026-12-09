@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 from signal import SIGALRM, alarm, signal
+from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import ANY
@@ -124,8 +125,16 @@ class RootFolderTests(TestCase):
                     ret = root_folder.read(path)
                 t.assertEqual(ret, {'at': ANY, 'refused': 'bad path'})
         os.symlink('file.mkv', t.root / 'folder' / 'link.mkv')
+        os.symlink('folder', t.root / 'linked')
+        listener = socket(AF_UNIX)
+        t.addCleanup(listener.close)
+        listener.bind(str(t.root / 'folder' / 'socket.mkv'))
         for path, refused in [
+            ('folder/missing.mkv', 'missing'),
+            ('missing/file.mkv', 'missing'),
             ('folder/link.mkv', 'link'),
+            ('linked/file.mkv', 'link'),
+            ('folder/socket.mkv', 'not a regular file'),
         ]:
             with t.subTest('refuses a part', path=path):
                 with RootFolder(str(t.root)) as root_folder:
