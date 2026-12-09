@@ -15,6 +15,7 @@ from video_library.check import (
     _reading_line,
     _reading_problems,
     _videos_by_folder,
+    _widths_by_folder,
     _widths_by_show,
     resolve_preview,
 )
@@ -3678,6 +3679,76 @@ class WidthsByShowTests(TestCase):
 
         with t.subTest('reads the code in ASCII only'):
             ret = _widths_by_show(['shows/a/a.\u017f01e001.mkv'])
+
+            t.assertEqual(ret, {})
+
+
+class WidthsByFolderTests(TestCase):
+    """Unit tests for video_library.check._widths_by_folder."""
+
+    def test_groups_by_folder(t) -> None:
+        # The paths are out of order, so that the order of the folders and
+        # of the widths shows the sort. The name with the highest number of
+        # width 3 in s01 is neither the first nor the last such name there.
+        paths = [
+            'shows/show.one/s02/show.one.s02e003.next.mkv',
+            'shows/show.one/s01/show.one.s01e003.third.mkv',
+            'shows/show.one/s01/show.one.s01e100.last.mp4',
+            'shows/show.one/s01/show.one.s01e002.new.mkv',
+            'shows/show.one/s01/show.one.s01e01.kept.mkv',
+            'shows/show.two/show.two.s01e01e02.mkv',
+        ]
+
+        ret = _widths_by_folder(paths)
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/show.one/s01': {
+                    2: 'show.one.s01e01.kept.mkv',
+                    3: 'show.one.s01e100.last.mp4',
+                },
+                'shows/show.one/s02': {3: 'show.one.s02e003.next.mkv'},
+                'shows/show.two': {2: 'show.two.s01e01e02.mkv'},
+            },
+        )
+        t.assertEqual(
+            list(ret),
+            ['shows/show.one/s01', 'shows/show.one/s02', 'shows/show.two'],
+        )
+        t.assertEqual(list(ret['shows/show.one/s01']), [2, 3])
+
+    def test_leaves_out_other_files(t) -> None:
+        paths = [
+            'shows/show.one/extras/show.one.s01e001.clip.mkv',
+            'shows/show.one/s01/show.one.s01e001.en.srt',
+            'shows/show.one/s01/show.one.s01e001.jpg',
+            'shows/show.one/s01/show.one.s01e001.txt',
+            'shows/show.one/s01/show.one.pilot.mkv',
+            'movies/film.s01e001.2001/film.s01e001.2001.mkv',
+        ]
+
+        ret = _widths_by_folder(paths)
+
+        t.assertEqual(ret, {})
+
+    def test_reads_the_code_after_the_show_name(t) -> None:
+        for case, path, folder, widths in (
+            ('reads the code after a show name that holds a code',
+             'shows/c.s1e1/s01/c.s1e1.s01e001.t.mkv', 'shows/c.s1e1/s01',
+             {3: 'c.s1e1.s01e001.t.mkv'}),
+            ('ignores the case of the name',
+             'shows/b/B.S01E100.mkv', 'shows/b', {3: 'B.S01E100.mkv'}),
+            ('ignores the case of the extension',
+             'shows/a/a.s01e01.t.MKV', 'shows/a', {2: 'a.s01e01.t.MKV'}),
+        ):  # fmt: skip
+            with t.subTest(case):
+                ret = _widths_by_folder([path])
+
+                t.assertEqual(ret, {folder: widths})
+
+        with t.subTest('reads the code in ASCII only'):
+            ret = _widths_by_folder(['shows/a/a.\u017f01e001.mkv'])
 
             t.assertEqual(ret, {})
 

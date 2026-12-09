@@ -1353,6 +1353,15 @@ def _widths_by_show(paths: list[str]) -> dict[str, dict[int, str]]:
     return widths
 
 
+def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
+    """Return the name with the highest episode number of each width of
+    episode number, by folder, for the episode videos of `paths`.
+    The episode number follows the show name, and case does not matter.
+    The folders ascend, and the widths of a folder ascend. A video under
+    `extras/` is not an episode video."""
+    raise NotImplementedError
+
+
 def _order_tag(folder: str, stems: list[str]) -> str | None:
     """Return the order tag of the film folder of a collection: the part of
     the folder name before the movie of one of its video `stems`, '' when
