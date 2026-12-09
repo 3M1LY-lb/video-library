@@ -3015,23 +3015,33 @@ class LibraryTests(TestCase):
 
     def test__copy_cases(t) -> None:
         files = {
-            'a.mkv': ('x', ['s01e01']),
-            'b.mkv': ('x', ['s01e01']),
-            'd.mkv': ('x', ['s01e02', 's01e03']),
-            'e.mkv': ('x', ['s01e03']),
-            'k.mkv': ('x', ['s01e01']),
-            'o.mkv': ('x', ['s01e04']),
-            'y.mkv': ('y', ['s01e01']),
+            'a.mkv': ('x', [(1, 1)], ['s01e001']),
+            'b.mkv': ('x', [(1, 1)], ['s01e001']),
+            'd.mkv': ('x', [(1, 2), (1, 3)], ['s01e002', 's01e003']),
+            'e.mkv': ('x', [(1, 3)], ['s01e003']),
+            'k.mkv': ('x', [(1, 1)], ['s01e001']),
+            'o.mkv': ('x', [(1, 4)], ['s01e004']),
+            'y.mkv': ('y', [(1, 1)], ['s01e01']),
         }
         t.library._episode_shows = {
-            path: show for path, (show, _) in files.items()
+            path: show for path, (show, _, _) in files.items()
         }
         t.library._episode_codes = {
-            path: codes for path, (_, codes) in files.items()
+            path: codes for path, (_, codes, _) in files.items()
         }
+        t.library._placements = {path: placement('episode') for path in files}
+        t.library._shows = {}
+        for name in ('x', 'y'):
+            texts = {
+                t.library._placements[path]: codes
+                for path, (show, _, codes) in files.items()
+                    if show == name
+            }  # fmt: skip
+            t.library._shows[name] = Mock(spec=['codes'])
+            t.library._shows[name].codes.side_effect = texts.__getitem__
         t.library._code_counts = library.Counter({
-            ('x', 's01e01'): 3, ('x', 's01e02'): 1, ('x', 's01e03'): 2,
-            ('x', 's01e04'): 1, ('y', 's01e01'): 1,
+            ('x', (1, 1)): 3, ('x', (1, 2)): 1, ('x', (1, 3)): 2,
+            ('x', (1, 4)): 1, ('y', (1, 1)): 1,
         })  # fmt: skip
         t.library._kept_paths = frozenset({'k.mkv'})
 
@@ -3040,10 +3050,10 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret,
             {
-                'a.mkv': 'copies-x.s01e01',
-                'b.mkv': 'copies-x.s01e01',
-                'd.mkv': 'copies-x.s01e03',
-                'e.mkv': 'copies-x.s01e03',
+                'a.mkv': 'copies-x.s01e001',
+                'b.mkv': 'copies-x.s01e001',
+                'd.mkv': 'copies-x.s01e003',
+                'e.mkv': 'copies-x.s01e003',
             },
         )
 
@@ -3078,16 +3088,15 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'e.mkv': 'x', 'shows/x/x.s01e01.mkv': 'x'})
 
-    def test__episode_codes(t) -> None:
-        show = Mock(spec=['codes'])
-        t.library._shows = {'x': show}
+    @patch(f'{SRC}.episode_codes', autospec=True)
+    def test__episode_codes(t, episode_codes: Mock) -> None:
         t.library._episode_shows = {'a.mkv': 'x'}
         t.library._placements = {'a.mkv': sentinel.a}
 
         ret = t.library._episode_codes
 
-        t.assertEqual(ret, {'a.mkv': show.codes.return_value})
-        show.codes.assert_called_once_with(sentinel.a)
+        t.assertEqual(ret, {'a.mkv': episode_codes.return_value})
+        episode_codes.assert_called_once_with(sentinel.a)
 
     def test__code_counts(t) -> None:
         t.library._episode_shows = {'a.mkv': 'x', 'b.mkv': 'x', 'c.mkv': 'y'}

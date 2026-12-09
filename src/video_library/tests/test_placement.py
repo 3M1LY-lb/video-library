@@ -7,6 +7,7 @@ from video_library.placement import (
     Rule,
     Show,
     _episode_numbers,
+    episode_codes,
     extra_path,
     subtitle_tags,
 )
@@ -1120,6 +1121,22 @@ class ShowTests(TestCase):
                 'shows/show.one/s00': [5, 208],
             },
         )
+
+
+class EpisodeCodesTests(TestCase):
+    """Unit tests for video_library.placement.episode_codes."""
+
+    def test_episode_codes(t) -> None:
+        placement = Mock(
+            spec=['season', 'episode', 'episode_count'],
+            season=1,
+            episode=99,
+            episode_count=2,
+        )
+
+        ret = episode_codes(placement)
+
+        t.assertEqual(ret, [(1, 99), (1, 100)])
 
 
 class ExtraPathTests(TestCase):

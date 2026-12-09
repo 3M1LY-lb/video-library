@@ -768,6 +768,12 @@ def extra_path(folder: str, placement: ShowFile) -> str:
     return f'{folder}/extras/{title}.{name}.{placement.extension}'
 
 
+def episode_codes(placement: ShowFile) -> list[tuple[int | None, int]]:
+    """Return the season and the number of each episode of an episode
+    file."""
+    raise NotImplementedError
+
+
 def _episode_numbers(placement: ShowFile) -> range:
     """Return every episode number of an episode file."""
     first = placement.episode
