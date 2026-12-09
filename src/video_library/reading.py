@@ -29,9 +29,15 @@ error     `call`, `errno`, `text` and `offset` of a failed call: `call`
 
 import os
 from datetime import (
+    UTC,
     datetime,
 )
+from errno import ELOOP
+from stat import (
+    S_ISREG,
+)
 from typing import Any, Self
+from zlib import crc32
 
 _CHUNK = 8 * 1024 * 1024
 """The count of bytes that one read call asks for: 8 MiB."""
@@ -71,12 +77,14 @@ class RootFolder:
             folder is the caller's, and its fault is not a fact of a
             file.
         """
-        raise NotImplementedError
+        self._descriptor = os.open(self._raw_path, _ROOT_FLAGS)
+        return self
 
     def __exit__(self, *_: object) -> None:
         """Close the root folder. A later read raises, unless it refuses
         a bad path."""
-        raise NotImplementedError
+        os.close(self._descriptor)
+        del self._descriptor
 
     def read(self, path: str) -> dict[str, Any]:
         """Return the facts of the read of the listed file at `path`.
@@ -95,7 +103,25 @@ class RootFolder:
             The facts as JSON values: `at`, and `refused` or each key of
             the read that has a value.
         """
-        raise NotImplementedError
+        facts: dict[str, Any] = {'at': _now().strftime(_TIME)}
+        descriptors: list[int] = []
+        try:
+            folder, name, file, status = self._open_file(path, descriptors)
+            facts['before'] = _state_of(status)
+            facts |= self._read_content(file, status.st_size)
+            facts['after'] = _state_of(_fstat(file))
+            facts['entry'] = _entry_of(name, folder)
+        except _Refusal as refusal:
+            facts['refused'] = str(refusal)
+        except _Fault as fault:
+            facts = _with_fault(facts, fault)
+        finally:
+            for descriptor in reversed(descriptors):
+                try:
+                    _close(descriptor)
+                except _Fault as fault:
+                    facts = _with_fault(facts, fault)
+        return facts
 
     def _open_file(
         self, path: str, descriptors: list[int]
@@ -104,12 +130,36 @@ class RootFolder:
         `path`, the name of the file in it, a descriptor of the file open
         for a read, and its status. Append each descriptor to
         `descriptors`. The caller closes them."""
-        raise NotImplementedError
+        *parts, name = path.split('/')
+        folder = self._descriptor
+        for part in parts:
+            folder, _ = self._open_part(
+                part, folder, _FOLDER_FLAGS, descriptors
+            )
+        file, status = self._open_part(name, folder, _FILE_FLAGS, descriptors)
+        if not S_ISREG(status.st_mode):
+            raise _Refusal('not a regular file')
+        return folder, name, file, status
 
     def _read_content(self, file: int, size: int) -> dict[str, Any]:
         """Return `bytes`, and `crc32` or `error`, of a read of `file` in
         chunks. The read stops when it passes `size` and one chunk."""
-        raise NotImplementedError
+        limit = size + self._chunk
+        crc = 0
+        count = 0
+        while count <= limit:
+            try:
+                data = os.read(file, self._chunk)
+            except OSError as error:
+                return {
+                    'bytes': count,
+                    'error': _error_of('read', error, count),
+                }
+            if not data:
+                return {'bytes': count, 'crc32': f'{crc:08x}'}
+            crc = crc32(data, crc)
+            count += len(data)
+        return {'bytes': count}
 
     def _open_part(
         self, name: str, folder: int, flags: int, descriptors: list[int]
@@ -117,29 +167,52 @@ class RootFolder:
         """Return a descriptor of `name` in the folder `folder`, open with
         `flags`, and its status. Refuse a link. Append the descriptor to
         `descriptors`. The caller closes it."""
-        raise NotImplementedError
+        try:
+            descriptor = os.open(name, flags, dir_fd=folder)
+        except OSError as error:
+            if error.errno == ELOOP:
+                raise _Refusal('link') from error
+            raise _Fault('open', error) from error
+        descriptors.append(descriptor)
+        status = _fstat(descriptor)
+        return descriptor, status
 
 
 def _now() -> datetime:
     """Return the time of the clock, in UTC."""
-    raise NotImplementedError
+    return datetime.now(UTC)
 
 
 def _state_of(status: os.stat_result) -> dict[str, int]:
     """Return the size, the times of the last modification and of the
     last change, the device and the inode of `status`."""
-    raise NotImplementedError
+    return {
+        'size': status.st_size,
+        'mtime_ns': status.st_mtime_ns,
+        'ctime_ns': status.st_ctime_ns,
+        'dev': status.st_dev,
+        'ino': status.st_ino,
+    }
 
 
 def _fstat(descriptor: int) -> os.stat_result:
     """Return the status of the open `descriptor`."""
-    raise NotImplementedError
+    try:
+        return os.fstat(descriptor)
+    except OSError as error:
+        raise _Fault('fstat', error) from error
 
 
 def _entry_of(name: str, folder: int) -> dict[str, int] | None:
     """Return the device and the inode of `name` in the folder `folder`,
     with no link followed, or None when the name is gone."""
-    raise NotImplementedError
+    try:
+        status = os.stat(name, dir_fd=folder, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise _Fault('stat', error) from error
+    return {'dev': status.st_dev, 'ino': status.st_ino}
 
 
 class _Refusal(Exception):
@@ -160,14 +233,26 @@ def _with_fault(facts: dict[str, Any], fault: _Fault) -> dict[str, Any]:
     """Return a copy of `facts` with no `crc32`. Add the error of `fault`
     only when `facts` holds no refusal and no error: the first fault of a
     read wins."""
-    raise NotImplementedError
+    kept = dict(facts)
+    kept.pop('crc32', None)
+    if 'refused' not in kept and 'error' not in kept:
+        kept['error'] = _error_of(fault.call, fault.error, kept.get('bytes'))
+    return kept
 
 
 def _error_of(call: str, error: OSError, offset: int | None) -> dict[str, Any]:
     """Return `call`, the errno and its text of `error`, and `offset`."""
-    raise NotImplementedError
+    return {
+        'call': call,
+        'errno': error.errno,
+        'text': error.strerror,
+        'offset': offset,
+    }
 
 
 def _close(descriptor: int) -> None:
     """Close `descriptor`."""
-    raise NotImplementedError
+    try:
+        os.close(descriptor)
+    except OSError as error:
+        raise _Fault('close', error) from error
