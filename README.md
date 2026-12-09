@@ -293,6 +293,9 @@ copy with such a label needs the year. For `film.one.hsbs.3d.mkv` in
 tests that video against the folder name: Kodi must read the folder
 name from it. So `movies/film.2001/extras/making.of.mp4` gets
 `Kodi reads 'making of' from movies/film.2001/extras/making.of.mp4`.
+`check` does not test the name of a video in the `extras/` folder of a
+collection: a folder of `movies/` with a film folder in the plan or in
+the listing.
 
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
@@ -586,8 +589,9 @@ changes no mode and no owner.
   `movie`, because its name does not end in `-poster` or another artwork
   word. A rule with `action = 'remove'` for the file ends the stop when it
   stands above each rule that fits the file.
-  `plan` also cannot place a video whose rule names no `show`, `movie`, or
-  `other`, or a video under a rule with `extra` and without `show`.
+  `plan` also cannot place a video whose rule names no `show`, `movie`,
+  `collection`, or `other`, or a video under a rule with `extra` and
+  `movie` and without `show`.
 - `plan` stops with `thumb without a video: <old path>; give it an action
   rule above each rule that fits it` when it places no video for the thumb
   of an episode, such as a video under a rule with `action`. An action rule
@@ -676,8 +680,9 @@ changes no mode and no owner.
   images of two copies below).
 - The keys `collection` and `order` place a film in a collection: a folder
   `movies/<collection>/` that holds films. A rule that holds `collection`
-  also holds `movie`, and a rule that holds `order` also holds
-  `collection` and `movie`. Such a movie takes the path
+  also holds `movie`, apart from the rule of the extras of a collection
+  below, and a rule that holds `order` also holds `collection` and
+  `movie`. Such a movie takes the path
   `movies/<collection>/<movie>/<movie>.<ext>`, such as
   `movies/x/film.one.2001/film.one.2001.mkv`, in place of
   `movies/<movie>/<movie>.<ext>`. With `order`, the order tag leads the
@@ -687,6 +692,19 @@ changes no mode and no owner.
   video takes the name `<movie>.<label>.<ext>` in its film folder. Its
   subtitles, its artwork and its `README.md` take the names that they take
   in `movies/<movie>/`. See "A film in a collection".
+- A rule with `collection` and `extra = true`, and without `movie` and
+  `order`, places the extras of a collection. Such a video takes the path
+  `movies/<collection>/extras/<collection>.<name>.<ext>`, with the name
+  that an extra of a show takes in `shows/<show>/extras/`, such as
+  `movies/x/extras/x.making.of.mp4`. Its subtitles follow the new name of
+  the video. Its entry goes into `movies/<collection>/INFO.yaml`, and
+  `plan` creates `movies/<collection>/extras/.nomedia` when the library
+  does not hold that file. The rule is not a film of the collection, so it
+  stands beside films with or without `order`. When the library holds
+  `movies/<collection>/INFO.yaml` already, a rule with
+  `action = 'remove'` for that file lets `plan` create the new file, and
+  `kept_entries` in that rule keeps entries of the old file, as for the
+  `INFO.yaml` of a show.
 - A collection takes the form of a library name: words of lower-case ASCII
   letters and digits, joined by dots, with a hyphen allowed inside a word.
   It is not `shows` or `movies`. `plan` stops at another text, such as
@@ -706,8 +724,9 @@ changes no mode and no owner.
   as a number. `plan` stops at another value, such as with
   `bad order in the rule '^staging/one/': 10.0; an order is 3 digits, a
   dot and 1 digit, such as 090.0`.
-- `plan` stops at a rule with `collection` and without `movie`, and at a
-  rule with `order` and without `collection` or `movie`, such as with
+- `plan` stops at a rule with `collection` and without `movie`, unless
+  the rule places the extras of a collection, and at a rule with `order`
+  and without `collection` or `movie`, such as with
   `collection without movie in the rule '^staging/one/'` or
   `order without collection in the rule '^staging/one/'`.
 - `plan` stops when one collection holds rules with `order` and rules
