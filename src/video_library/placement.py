@@ -1,6 +1,7 @@
 """Where one file of the drive goes, and the facts its name states."""
 
 import re
+from collections.abc import Mapping, Sequence
 from functools import cached_property
 from typing import Protocol
 
@@ -607,9 +608,15 @@ class ShowFile(Protocol):
 class Show:
     """The layout of one show folder in the library."""
 
-    def __init__(self, folder: str, placements: list[ShowFile]) -> None:
+    def __init__(
+        self,
+        folder: str,
+        placements: list[ShowFile],
+        kept: Mapping[str, Sequence[ShowFile]],
+    ) -> None:
         self._folder = folder
         self._placements = placements
+        self._kept = kept
 
     @cached_property
     def _regular_seasons(self) -> int:
@@ -743,6 +750,12 @@ class Show:
                 numbers.setdefault(folder, []).extend(
                     _episode_numbers(placement)
                 )
+        for folder, files in self._kept.items():
+            for placement in files:
+                if placement.episode:
+                    numbers.setdefault(folder, []).extend(
+                        _episode_numbers(placement)
+                    )
         return numbers
 
 

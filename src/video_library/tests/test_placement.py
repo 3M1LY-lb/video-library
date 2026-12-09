@@ -798,7 +798,7 @@ class ShowTests(TestCase):
     """Unit tests for video_library.placement.Show."""
 
     def setUp(t) -> None:
-        t.show = Show('show.one', [])
+        t.show = Show('show.one', [], {})
 
     def test__regular_seasons(t) -> None:
         with t.subTest('returns the number that every rule gives'):

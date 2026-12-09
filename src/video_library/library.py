@@ -594,14 +594,23 @@ class Library:
                         )
                 members.setdefault(rule.show, []).append(placement)
         return {
-            folder: Show(folder, files) for folder, files in members.items()
+            folder: Show(
+                folder, files, self._kept_folders.get(f'shows/{folder}', {})
+            )
+            for folder, files in members.items()
         }
 
     @cached_property
     def _kept_folders(self) -> dict[str, dict[str, list[Placement]]]:
         """The placement of each kept video, by its show or movie folder
         and then by its own folder."""
-        raise NotImplementedError
+        kept: dict[str, dict[str, list[Placement]]] = {}
+        for library_folder, paths in self._kept_videos.items():
+            folders = kept.setdefault(library_folder, {})
+            for path in paths:
+                folder = path.rpartition('/')[0]
+                folders.setdefault(folder, []).append(self._placements[path])
+        return kept
 
     @cached_property
     def _targets(self) -> dict[str, str]:
