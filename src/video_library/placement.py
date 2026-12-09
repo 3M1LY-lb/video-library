@@ -707,6 +707,13 @@ class Show:
         ]  # fmt: skip
 
 
+def extra_path(folder: str, placement: ShowFile) -> str:
+    """Return the path of an extra in the `extras/` folder of the library
+    folder `folder`, with the name of `folder` first. An extra name that
+    starts with that name and a dot does not take it again."""
+    raise NotImplementedError
+
+
 def _episode_numbers(placement: ShowFile) -> range:
     """Return every episode number of an episode file."""
     first = placement.episode

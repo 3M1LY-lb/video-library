@@ -1600,6 +1600,20 @@ class LibraryTests(TestCase):
                 ret, {'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'}
             )
 
+    @patch(f'{SRC}.extra_path', autospec=True)
+    def test__target(t, extra_path: Mock) -> None:
+        extra_path.return_value = 'movies/coll/extras/coll.c.mkv'
+        t.library._rules = {'x/c.mkv': rule(collection='coll', extra=True)}
+        t.library._mislabelled_copies = frozenset()
+        t.library._reused_labels = frozenset()
+        t.library._unlabelled_copies = frozenset()
+        extra = placement('extra')
+
+        ret = t.library._target('x/c.mkv', extra)
+
+        t.assertEqual(ret, 'movies/coll/extras/coll.c.mkv')
+        t.assertEqual(extra_path.mock_calls, [call('movies/coll', extra)])
+
     @patch.object(Library, '_removed_path', autospec=True)
     def test__actor_namesake_targets(t, removed_path: Mock) -> None:
         removed_path.return_value = '_removed/a/.actors/A_B.jpg'

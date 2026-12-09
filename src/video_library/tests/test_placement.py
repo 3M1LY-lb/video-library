@@ -7,6 +7,7 @@ from video_library.placement import (
     Rule,
     Show,
     _episode_numbers,
+    extra_path,
     subtitle_tags,
 )
 
@@ -66,6 +67,7 @@ class PlacementTests(TestCase):
             ('New/empty.show.mkv', {'show': ''}, 'unplanned'),
             ('New/extra.mkv', {'extra': True}, 'unplanned'),
             ('New/film.extra.mkv', {'movie': 'm', 'extra': True}, 'unplanned'),
+            ('New/c.extra.mkv', {'collection': 'c', 'extra': True}, 'extra'),
             ('Film/Film.mkv', {'movie': 'film.2001'}, 'movie'),
             ('Show/Show.S01E01.mkv', {'show': 'x'}, 'episode'),
             ('Show/Show.S01E01.m4v', {'show': 'x'}, 'episode'),
@@ -1031,6 +1033,32 @@ class ShowTests(TestCase):
         ret = t.show._episodes_of
 
         t.assertEqual(ret, [1, 99, 100])
+
+
+class ExtraPathTests(TestCase):
+    """Unit tests for video_library.placement.extra_path."""
+
+    def test_names_the_extra_after_its_folder(t) -> None:
+        placement = Mock(
+            spec=['extra_name', 'extension'],
+            extra_name='clip.one',
+            extension='mkv',
+        )
+
+        ret = extra_path('movies/coll', placement)
+
+        t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
+
+    def test_takes_the_folder_name_once(t) -> None:
+        placement = Mock(
+            spec=['extra_name', 'extension'],
+            extra_name='coll.clip.one',
+            extension='mkv',
+        )
+
+        ret = extra_path('movies/coll', placement)
+
+        t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
 
 
 class EpisodeNumbersTests(TestCase):
