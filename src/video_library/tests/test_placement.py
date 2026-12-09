@@ -1032,6 +1032,24 @@ class ShowTests(TestCase):
                 'shows/show.one/s01.film.one/show.one.s00e900.film.one.mkv',
             )
 
+    def test__folder_of(t) -> None:
+        for regular, film_folder, expected in (
+            (2, '', 'shows/show.one/s01'),
+            (1, '', 'shows/show.one'),
+            (2, 's01.film.one', 'shows/show.one/s01.film.one'),
+        ):
+            with t.subTest(expected):
+                t.show._regular_seasons = regular
+                placement = Mock(
+                    spec=['season', 'film_folder'],
+                    season=1,
+                    film_folder=film_folder,
+                )
+
+                ret = t.show._folder_of(placement)
+
+                t.assertEqual(ret, expected)
+
     def test_codes(t) -> None:
         for case, episodes, expected in (
             ('returns the code of each episode of a file', [5, 6],

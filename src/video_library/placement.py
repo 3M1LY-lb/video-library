@@ -682,6 +682,7 @@ class Show:
         base = f'shows/{self._folder}'
         if placement.kind == 'extra':
             return extra_path(base, placement)
+        folder = self._folder_of(placement)
         season = f's{placement.season:02d}'
         episodes = ''.join(
             f'e{number:0{self._width}d}'
@@ -692,10 +693,18 @@ class Show:
             None, (self._folder, code, placement.title, label, part_3d)
         )
         name = '.'.join(words)
+        return f'{folder}/{name}.{placement.extension}'
+
+    def _folder_of(self, placement: ShowFile) -> str:
+        """Return the folder of an episode in the library: its film
+        folder, its season folder, or the show folder in a show with 1
+        regular season."""
+        base = f'shows/{self._folder}'
+        season = f's{placement.season:02d}'
         folder = f'{base}/{season}' if self._regular_seasons > 1 else base
         if placement.film_folder:
             folder = f'{base}/{placement.film_folder}'
-        return f'{folder}/{name}.{placement.extension}'
+        return folder
 
     def codes(self, placement: ShowFile) -> list[str]:
         """Return the code of each episode of an episode file, in the form
