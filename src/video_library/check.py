@@ -385,12 +385,14 @@ class PlanCheck:
         """Show, movie, and collection film names that Kodi reads
         otherwise than planned. A video below a folder of `movies/`, outside
         its `extras/`, gets `video below a movie folder`, and a video below
-        the film folder of a collection gets none."""
+        the film folder or in the `extras/` folder of a collection gets
+        none."""
         problems = []
         for path in self._library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
                 continue
             folder = path.rpartition('/')[0]
+            top = '/'.join(path.split('/')[:3])
             if path.startswith('shows/') and '/extras/' not in path:
                 problems.extend(_episode_problems(path))
             elif folder in self._collection_movies:
@@ -398,8 +400,8 @@ class PlanCheck:
                 problems.extend(_reading_problems(path, movie))
             elif (
                 path.startswith('movies/')
-                and '/'.join(path.split('/')[:3])
-                not in self._collection_movies
+                and top not in self._collection_movies
+                and top not in self._collection_extras
             ):
                 problems.extend(_movie_problems(path))
         return problems
@@ -408,19 +410,31 @@ class PlanCheck:
     def _collection_extras(self) -> set[str]:
         """The `extras/` folder of each collection folder of the plan or of
         the listing."""
-        raise NotImplementedError
+        return {
+            f'{folder}/extras'
+            for folder in self._collections | self._listed_collections
+        }
 
     @property
     def _listed_collections(self) -> set[str]:
         """The collection folders of the listing: each folder of `movies/`
         above a film folder with a listed video, and without a listed video
         of its own."""
-        raise NotImplementedError
+        return {
+            folder.rpartition('/')[0]
+            for folder in self._listed_video_folders
+                if folder.count('/') == 2
+                and folder.rpartition('/')[0] not in self._listed_video_folders
+        }  # fmt: skip
 
     @cached_property
     def _listed_video_folders(self) -> dict[str, list[str]]:
         """The listed videos outside `extras/`, by their library folder."""
-        raise NotImplementedError
+        return _videos_by_folder(
+            listed.path
+            for listed in self._listing.files
+                if '/extras/' not in listed.path
+        )  # fmt: skip
 
     @cached_property
     def _movie_info_paths(self) -> list[str]:
