@@ -149,6 +149,51 @@ class PlanTextTests(TestCase):
             'was: Show\n',
         )
 
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda text: f'<{text}>'
+    )
+    def test_plan_text_hidden_characters(t, escaped: Mock) -> None:
+        rows = [
+            Row('move', 'Pack/a\U000e0041.mkv', 'shows/b/\u3000/a\u200b.mkv',
+                'case\u200b'),
+            Row('move', 'Pack/b.mkv', 'shows/b/b.mkv', ''),
+            Row('delete', 'Bad/b\u200bad.mkv', '', ''),
+            Row('rmdir', 'Pack\u3000', '', ''),
+        ]  # fmt: skip
+
+        ret = plan_text(rows)
+
+        t.assertEqual(
+            ret,
+            'PLAN\n'
+            '\n'
+            'Each entry shows the new name.\n'
+            'The next line shows the old path after "was:".\n'
+            'A line "ruling:" names an open case in RULINGS.txt.\n'
+            'The apply step skips that entry until you rule.\n'
+            '\n'
+            'folder: <shows/b>\n'
+            '\n'
+            '<b.mkv>\n'
+            'was: <Pack/b.mkv>\n'
+            '\n'
+            'folder: <shows/b/\u3000>\n'
+            '\n'
+            '<a\u200b.mkv>\n'
+            'was: <Pack/a\U000e0041.mkv>\n'
+            'ruling: <case\u200b>\n'
+            '\n'
+            'folder: <none, these files are deleted>\n'
+            '\n'
+            '<b\u200bad.mkv>\n'
+            'was: <Bad/b\u200bad.mkv>\n'
+            '\n'
+            'folder: <none, these old folders go when they are empty>\n'
+            '\n'
+            'was: <Pack\u3000>\n',
+        )
+        escaped.assert_any_call('shows/b/\u3000')
+
 
 class RulingsTextTests(TestCase):
     """Unit tests for video_library.report.rulings_text."""
@@ -211,6 +256,99 @@ class RulingsTextTests(TestCase):
             'ruled cases: 1\n'
             'case: a, as ruled.\n',
         )
+
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda text: f'<{text}>'
+    )
+    def test_rulings_text_hidden_characters(t, escaped: Mock) -> None:
+        entry = RulingEntry(
+            Mock(
+                spec=['id', 'case', 'options', 'recommendation'],
+                id='case\u200b',
+                case='The notes\u200b file of the film may hold release '
+                'notes.',
+                options=(
+                    'a: keep the notes\u3000file as the README.md of film.',
+                    'b: another way.',
+                ),
+                recommendation='a\U000e0041, because the file holds release '
+                'notes.',
+            ),
+            ('Film/Film\u200b.mkv',),
+        )
+        ruled = [
+            Mock(
+                spec=['id', 'outcome'],
+                id='done\u200b',
+                outcome='a\u3000as ruled.',
+            ),
+        ]
+
+        ret = rulings_text([entry], ruled)
+
+        t.assertEqual(
+            ret,
+            'RULINGS\n'
+            '\n'
+            'Each entry is a case that the decisions do not settle.\n'
+            'The plan holds the recommended option for now.\n'
+            'The plan rows of the listed files carry the entry id.\n'
+            '\n'
+            'entries: 1\n'
+            '\n'
+            'id: <case\u200b>\n'
+            '<case:> <The> <notes\u200b> <file> <of> <the> <film> <may> '
+            '<hold> <release> <notes.>\n'
+            '<option> <a:> <keep> <the> <notes\u3000file> <as> <the> '
+            '<README.md> <of> <film.>\n'
+            '<option> <b:> <another> <way.>\n'
+            '<recommendation:> <a\U000e0041,> <because> <the> <file> '
+            '<holds> <release> <notes.>\n'
+            'files: 1\n'
+            '  <Film/Film\u200b.mkv>\n'
+            '\n'
+            'ruled cases: 1\n'
+            '<done\u200b>: <a\u3000as> <ruled.>\n',
+        )
+        escaped.assert_any_call('a\u3000as')
+
+    @patch(
+        f'{SRC}.escaped', autospec=True, side_effect=lambda text: f'<{text}>'
+    )
+    def test_rulings_text_white_space(t, escaped: Mock) -> None:
+        word = 50 * 'x' + '\U000e0041' + 6 * 'y'
+        for name, text, case, outcome in (
+            ('a line feed', 'one\ntwo', '<case:> <one> <two>',
+             '<done>: <one>\n<two>'),
+            ('a tab', 'one\ttwo', '<case:> <one>' + 7 * ' ' + '<two>',
+             '<done>: <one>\t<two>'),
+            ('a hidden character beside a space', 'one \u200btwo',
+             '<case:> <one> <\u200btwo>', '<done>: <one> <\u200btwo>'),
+            ('a long word with a hidden character', word,
+             '<case:>\n  <' + 50 * 'x' + '\U000e0041' + 5 * 'y' + '>\n  <y>',
+             f'<done>: <{word}>'),
+        ):  # fmt: skip
+            with t.subTest('keeps white space out of the escape', text=name):
+                entry = RulingEntry(
+                    Mock(
+                        spec=['id', 'case', 'options', 'recommendation'],
+                        id='case',
+                        case=text,
+                        options=(),
+                        recommendation='a',
+                    ),
+                    (),
+                )
+                ruled = [Mock(spec=['id', 'outcome'], id='done', outcome=text)]
+
+                ret = rulings_text([entry], ruled)
+
+                t.assertIn(
+                    f'id: <case>\n{case}\n<recommendation:> <a>\nfiles: 0\n',
+                    ret,
+                )
+                t.assertIn(f'ruled cases: 1\n{outcome}\n', ret)
+        escaped.assert_any_call(50 * 'x' + '\U000e0041' + 5 * 'y')
 
 
 class DisagreementsTextTests(TestCase):

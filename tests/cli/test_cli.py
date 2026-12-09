@@ -567,6 +567,35 @@ class PlanCommandTests(TestCase):
                 t.assertIsNone(RAW_CONTROL.search(path.read_text()), path)
         t.assertIsNone(RAW_CONTROL.search(ret.stdout + ret.stderr))
 
+    def test_plan_hidden_character_in_a_name(t) -> None:
+        listing = t.inputs['listing']
+        listing.write_text(
+            listing.read_text().replace('/notes.txt', '/notes\u200b.txt')
+        )
+        texts = t.inputs['texts'] / FILM
+        (texts / 'notes.txt').rename(texts / 'notes\u200b.txt')
+        catalog = t.inputs['catalog']
+        # A dot of the rule matches the hidden character.
+        catalog.write_text(
+            catalog.read_text().replace('notes\\.txt', 'notes.\\.txt')
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertIn(
+            f'was: {FILM}/notes\\u200b.txt\n',
+            (t.out / 'PLAN.txt').read_text(),
+        )
+        t.assertIn(
+            f'  {FILM}/notes\\u200b.txt\n',
+            (t.out / 'RULINGS.txt').read_text(),
+        )
+        t.assertIn(
+            f'\t{FILM}/notes\u200b.txt\t',
+            (t.out / 'plan.tsv').read_text(),
+        )
+
     def test_plan_stream_separator(t) -> None:
         streams = t.inputs['streams']
         streams.write_text(
