@@ -64,6 +64,25 @@ class GuideTests(TestCase):
         with t.subTest('each command has an example'):
             t.assertEqual(missing, [])
 
+    def test_size(t) -> None:
+        lines = len(t.guide.splitlines())
+        size = len(t.guide.encode('utf-8'))
+
+        with t.subTest('at most 400 lines'):
+            t.assertLessEqual(lines, 400)
+        with t.subTest('at most 20480 bytes'):
+            t.assertLessEqual(size, 20480)
+
+    def test_title(t) -> None:
+        title = t.guide.splitlines()[0]
+
+        t.assertEqual(title, '# video-library')
+
+    def test_links(t) -> None:
+        # A link target that does not start with `#` leads out of the
+        # printed text.
+        t.assertNotRegex(t.guide, r'\]\((?!#)')
+
 
 def code_tokens(text: str) -> set[str]:
     """Return each word of each inline code span of `text`."""
