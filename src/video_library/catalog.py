@@ -329,6 +329,12 @@ class Catalog:
         return rules
 
     @cached_property
+    def extra_collections(self) -> frozenset[str]:
+        """The collections of the rules that place an extra of a
+        collection: a rule with `collection` and without `movie`."""
+        raise NotImplementedError
+
+    @cached_property
     def _tables(self) -> dict[str, Any]:
         """The parsed TOML text."""
         return tomllib.loads(self._text)

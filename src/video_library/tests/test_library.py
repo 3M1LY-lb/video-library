@@ -2663,6 +2663,20 @@ class LibraryTests(TestCase):
             ret = t.library._library_folder('movies/x/INFO.yaml')
             t.assertEqual(ret, 'movies/x')
 
+        with t.subTest('returns the collection folder of its extra rule'):
+            t.catalog.extra_collections = frozenset({'x'})
+
+            ret = t.library._library_folder('movies/x/extras/c.mkv')
+
+            t.assertEqual(ret, 'movies/x')
+
+        with t.subTest('returns the extras folder of another collection'):
+            t.catalog.extra_collections = frozenset()
+
+            ret = t.library._library_folder('movies/x/extras/c.mkv')
+
+            t.assertEqual(ret, 'movies/x/extras')
+
         with t.subTest("returns '' for a path outside the roots"):
             ret = t.library._library_folder('x/010.0.f/f.mkv')
 
