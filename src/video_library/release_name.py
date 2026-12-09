@@ -25,7 +25,7 @@ CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
 # and stays outside the marker.
 MARKERS = (
     re.compile(
-        r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})'
+        r'(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,4})'
         r'(?:(?:-?e|-)(\d{2,3})(?=(?:v\d)?(?![a-z0-9])))?(?![0-9])',
         re.IGNORECASE,
     ),
