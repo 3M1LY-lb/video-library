@@ -324,11 +324,16 @@ class InfoFile:
 
         A kept entry or a kept file of an episode between the two ends the
         run. A copy of an episode, or a file under a kept range key, does
-        not join a run.
+        not join a run. A file of a film folder joins only a run of its own
+        folder.
         """
         if not (previous.code and item.code):
             return False
         if previous.copy or item.copy:
+            return False
+        if (previous.in_film_folder or item.in_film_folder) and (
+            previous.folder != item.folder
+        ):
             return False
         if self._in_kept_range(previous) or self._in_kept_range(item):
             return False
@@ -351,19 +356,24 @@ class InfoFile:
 
     @cached_property
     def _file_spans(self) -> list[tuple[Code, Code]]:
-        """The episode codes of each kept file with a code: from the first
-        code up to the code after the last, without it."""
+        """The episode codes of each kept file with a code and of each new
+        file in a film folder: from the first code up to the code after the
+        last, without it."""
         spans = []
-        for kept in self._kept_files:
-            if kept.code:
-                season, episode = kept.last_code
-                spans.append((kept.code, (season, episode + 1)))
+        for held in [*self._kept_files, *self._film_folder_items]:
+            if held.code:
+                season, episode = held.last_code
+                spans.append((held.code, (season, episode + 1)))
         return spans
 
     @cached_property
     def _film_folder_items(self) -> list[InfoItem]:
         """The new files in a film folder."""
-        raise NotImplementedError
+        return [
+            item
+            for item in self._items
+                if item.in_film_folder
+        ]  # fmt: skip
 
     def _key(self, run: list[InfoItem]) -> str:
         """Return the key of one run: a file name or a range."""

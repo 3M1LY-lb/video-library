@@ -1845,6 +1845,9 @@ class Library:
             copy=path in self._copy_cases,
             unkeyed=path in self._unkeyed,
             moved=path in self._moved,
+            in_film_folder=(
+                placement.kind == 'episode' and placement.film_folder != ''
+            ),
         )
 
     @cached_property
