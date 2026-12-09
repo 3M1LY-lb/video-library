@@ -820,7 +820,7 @@ class Show:
         int
             The largest episode number of the folder.
         """
-        raise NotImplementedError
+        return max(self._folder_numbers[folder])
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:

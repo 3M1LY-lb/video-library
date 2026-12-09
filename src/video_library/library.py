@@ -286,7 +286,8 @@ class Library:
         the file that differs from the catalog, and one line for the values
         of the file that no collection checks. Then one line for each
         subtitle whose rule language replaces another language of its old
-        name."""
+        name. Then one line for each folder where the plan renames kept
+        files to the width of the folder."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -295,6 +296,7 @@ class Library:
             ]
             + self._nfo_notes
             + self._language_notes
+            + self._reflow_notes
         )
 
     @cached_property
@@ -797,19 +799,27 @@ class Library:
     def _reflow_notes(self) -> list[str]:
         """One line for each folder where the plan renames kept files to
         the width of the folder, in folder order."""
-        raise NotImplementedError
+        return [
+            self._reflow_note(folder, count)
+            for folder, count in sorted(self._reflowed_counts.items())
+        ]
 
     @cached_property
     def _reflowed_counts(self) -> dict[str, int]:
         """The count of the kept files that the plan renames, by their
         folder."""
-        raise NotImplementedError
+        return Counter(path.rpartition('/')[0] for path in self._reflowed)
 
     def _reflow_note(self, folder: str, count: int) -> str:
         """Return the note of one folder where the plan renames `count`
         kept files: the width of the folder and its largest episode
         number."""
-        raise NotImplementedError
+        show = self._library_shows[self._library_folder(folder)]
+        files = 'file' if count == 1 else 'files'
+        return (
+            f'{folder} takes {show.width(folder)} digits for episode '
+            f'{show.last_episode(folder)}: {count} {files} renamed'
+        )
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
