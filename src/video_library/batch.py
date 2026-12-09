@@ -3,6 +3,7 @@
 import os
 import re
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import UTC, datetime
 from errno import ENXIO
 from functools import cached_property
@@ -37,6 +38,10 @@ _PATH_SHOWN = 200
 _MOST_BYTES = 256 * 1024 * 1024
 _LARGEST = 2**63 - 1
 _NOT_REGULAR = 'not a regular file; a regular file'
+_PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
+_TEMPORARY_FLAGS = (
+    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+)
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _UTC_TIME = re.compile(
     r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
@@ -508,7 +513,9 @@ def _entries_of(listing: Listing) -> list[dict[str, Any]]:
 def _write_whole(path: Path, data: bytes, new: bool = False) -> None:
     """Write `data` to the file at `path` by a temporary file in its folder
     and a rename, so that a stop leaves the old or the new file whole.
-    The new file takes the shared file mode.
+    The new file takes the shared file mode. Each step after the open of
+    the folder works by its descriptor, so that a link that replaces a
+    part of the path after that open cannot redirect a step.
 
     Parameters
     ----------
@@ -528,43 +535,55 @@ def _write_whole(path: Path, data: bytes, new: bool = False) -> None:
     FileNotFoundError
         The folder of `path` does not exist.
     OSError
-        A write, the rename or a flush fails. A failure before the
-        rename removes the temporary file and keeps the old file. A
-        failure to open or to flush the folder comes after the rename,
-        and the new file stands.
+        The open of the folder, a write, the rename or a flush fails. A
+        failure before the rename removes the temporary file and keeps
+        the old file. A failure to flush the folder comes after the
+        rename, and the new file stands.
     """
-    temporary = path.with_name(f'.{path.name}.{token_hex(8)}')
+    temporary = f'.{path.name}.{token_hex(8)}'
     try:
-        file = temporary.open('xb')
+        folder = os.open(path.parent, _PARENT_FLAGS)
     except FileNotFoundError as error:
         raise FileNotFoundError(
             f'no folder {escaped(str(path.parent))} for save file '
             f'{escaped(str(path))}'
         ) from error
     try:
-        with file:
-            os.fchmod(file.fileno(), FILE_MODE)
-            file.write(data)
-            file.flush()
-            os.fsync(file.fileno())
-        if new:
-            rename(temporary, path)
-        else:
-            os.replace(temporary, path)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
-    try:
-        folder = os.open(path.parent, os.O_RDONLY)
+        descriptor = os.open(
+            temporary, _TEMPORARY_FLAGS, FILE_MODE, dir_fd=folder
+        )
+        try:
+            with os.fdopen(descriptor, 'wb') as file:
+                os.fchmod(descriptor, FILE_MODE)
+                file.write(data)
+                file.flush()
+                os.fsync(descriptor)
+            if new:
+                rename(temporary, path.name, folder)
+            else:
+                os.replace(
+                    temporary, path.name, src_dir_fd=folder, dst_dir_fd=folder
+                )
+        except BaseException:
+            with suppress(FileNotFoundError):
+                os.unlink(temporary, dir_fd=folder)
+            raise
         try:
             os.fsync(folder)
-        finally:
-            os.close(folder)
+        except OSError as error:
+            raise OSError(
+                f'save file written: {escaped(str(path))}; the flush of its '
+                f'folder failed: {error}'
+            ) from error
     except OSError as error:
-        raise OSError(
-            f'save file written: {escaped(str(path))}; the flush of its '
-            f'folder failed: {error}'
-        ) from error
+        # A call by the folder descriptor names the file without its folder.
+        if error.filename is not None:
+            error.filename = str(path.parent / error.filename)
+        if error.filename2 is not None:
+            error.filename2 = str(path.parent / error.filename2)
+        raise
+    finally:
+        os.close(folder)
 
 
 def _shown(text: str, cut: int = _SHOWN) -> str:

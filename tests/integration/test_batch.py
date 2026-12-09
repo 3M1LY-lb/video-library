@@ -413,11 +413,10 @@ class WriteWholeTests(TestCase):
         for label, stop in (
             (
                 'stops at the write of the temporary file',
-                patch.object(
-                    Path,
-                    'open',
+                patch(
+                    'video_library.batch.os.fdopen',
                     autospec=True,
-                    side_effect=lambda path, mode: FullFile(path, 'x'),
+                    side_effect=lambda fd, mode: FullFile(fd, 'w'),
                 ),
             ),
             (
