@@ -12,6 +12,7 @@ Key       Value
 at        the start of the read, as `YYYY-MM-DDTHH:MM:SSZ` (UTC)
 refused   why the read does not open the file, as one fixed text:
           `bad path`: a check of the path fails
+          `missing`: a part does not exist
           `link`: a part is a symbolic link
           `not a regular file`: the file is not a regular file
 before    `size`, `mtime_ns`, `ctime_ns`, `dev`, `ino` of the open file,
@@ -35,6 +36,7 @@ from datetime import (
 )
 from errno import ELOOP
 from stat import (
+    S_ISLNK,
     S_ISREG,
 )
 from typing import Any, Self
@@ -138,9 +140,12 @@ class RootFolder:
         *parts, name = path.split('/')
         folder = self._descriptor
         for part in parts:
+            _mode_of(part, folder)
             folder, _ = self._open_part(
                 part, folder, _FOLDER_FLAGS, descriptors
             )
+        if not S_ISREG(_mode_of(name, folder)):
+            raise _Refusal('not a regular file')
         file, status = self._open_part(name, folder, _FILE_FLAGS, descriptors)
         if not S_ISREG(status.st_mode):
             raise _Refusal('not a regular file')
@@ -266,4 +271,12 @@ def _close(descriptor: int) -> None:
 def _mode_of(name: str, folder: int) -> int:
     """Return the mode of `name` in the folder `folder`, with no link
     followed. Refuse a missing part and a link."""
-    raise NotImplementedError
+    try:
+        mode = os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode
+    except FileNotFoundError as error:
+        raise _Refusal('missing') from error
+    except OSError as error:
+        raise _Fault('stat', error) from error
+    if S_ISLNK(mode):
+        raise _Refusal('link')
+    return mode
