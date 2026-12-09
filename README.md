@@ -65,6 +65,15 @@ The first line holds the counts of the batch and each step with an open
 entry. Each later line names one step with its done and its open count.
 The step `list` is done for an entry with a known change time.
 
+`skill` prints the guide for an agent: what each command does, the
+inputs and the catalog keys, the run in order, and the next step after
+each stop. An agent reads it before its first command.
+
+A change of a command, an option, or a catalog key also changes the
+guide, `src/video_library/SKILL.md`, in the same change. The tests in
+`tests/integration/test_guide.py` name each command, option, or key that
+the guide lacks.
+
 `plan` writes the same files on each run with the same inputs. When an
 input stops it, `plan` prints the reason after `plan stopped:` and exits
 with 1. Otherwise `plan` prints the number of rows, the number of rows of
