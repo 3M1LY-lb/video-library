@@ -1,13 +1,20 @@
 import json
 import os
+import re
 from io import FileIO
 from pathlib import Path
 from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from unittest import TestCase, skipIf
 from unittest.mock import Mock, patch
 
-from tests.cli.test_cli import LISTING, save_file_text, tree_bytes, write_drive
+from tests.cli.test_cli import (
+    LISTING,
+    run,
+    save_file_text,
+    tree_bytes,
+    write_drive,
+)
 from video_library.batch import (
     SaveFile,
     _write_whole,
@@ -41,6 +48,9 @@ def document(*paths: tuple[str, str, int]) -> str:
             ],
         }
     )
+
+
+IMPORT_LISTING = 'd\t4096\t\nf\t700\tFilm/film.mkv\nd\t4096\tFilm\n'
 
 
 class FullFile(FileIO):
@@ -400,7 +410,6 @@ class WriteWholeTests(TestCase):
         t.assertEqual(sorted(t.folder.iterdir()), [t.path])
 
     def test_keeps_the_old_file_at_a_stop_before_the_replace(t) -> None:
-        t.path.write_bytes(b'old\n')
         for label, stop in (
             (
                 'stops at the write of the temporary file',
@@ -429,6 +438,8 @@ class WriteWholeTests(TestCase):
             ),
         ):
             with t.subTest(label):
+                t.path.write_bytes(b'old\n')
+
                 with stop, t.assertRaises(OSError):
                     _write_whole(t.path, b'new\n')
 
@@ -467,6 +478,65 @@ class WriteWholeTests(TestCase):
             str(caught.exception),
             f'no folder {path.parent} for save file {path}',
         )
+
+    @skipIf(os.geteuid() == 0, 'the mode of a folder does not bind root')
+    def test_stops_at_a_folder_that_its_mode_closes(t) -> None:
+        listing = t.folder / 'listing.tsv'
+        listing.write_text(IMPORT_LISTING)
+        token = re.compile(r'(?<=\.batch\.json\.)[0-9a-f]{16}')
+        for label, mode, stop in (
+            ('stops at the create in a folder without write permission',
+             0o555, "Permission denied: '{}/.batch.json.<token>'"),
+            ('stops at the open of a folder without read permission', 0o300,
+             "Permission denied: '{}'"),
+        ):  # fmt: skip
+            with t.subTest(label):
+                folder = t.folder / f'mode-{mode:o}'
+                folder.mkdir()
+                folder.chmod(mode)
+                t.addCleanup(folder.chmod, 0o755)
+                batch = folder / 'batch.json'
+
+                ret = run(
+                    'inspect',
+                    'import',
+                    '--listing',
+                    str(listing),
+                    '--batch',
+                    str(batch),
+                )
+
+                folder.chmod(0o755)
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    token.sub('<token>', ret.stdout),
+                    f'inspect stopped: [Errno 13] {stop.format(folder)}\n',
+                )
+                t.assertEqual(sorted(folder.iterdir()), [])
+
+    def test_stops_at_a_parent_that_is_a_file(t) -> None:
+        listing = t.folder / 'listing.tsv'
+        listing.write_text(IMPORT_LISTING)
+        parent = t.folder / 'parent-file'
+        parent.write_bytes(b'')
+        batch = parent / 'batch.json'
+
+        ret = run(
+            'inspect',
+            'import',
+            '--listing',
+            str(listing),
+            '--batch',
+            str(batch),
+        )
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            f"inspect stopped: [Errno 20] Not a directory: '{parent}'\n",
+        )
+        t.assertEqual(sorted(t.folder.iterdir()), [listing, parent])
+        t.assertEqual(parent.read_bytes(), b'')
 
 
 class SaveFileListingTests(TestCase):

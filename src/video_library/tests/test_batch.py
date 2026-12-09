@@ -1,5 +1,15 @@
 from errno import ENXIO
-from os import O_NOCTTY, O_NONBLOCK, O_RDONLY
+from os import (
+    O_CLOEXEC,
+    O_CREAT,
+    O_DIRECTORY,
+    O_EXCL,
+    O_NOCTTY,
+    O_NOFOLLOW,
+    O_NONBLOCK,
+    O_RDONLY,
+    O_WRONLY,
+)
 from pathlib import Path
 from stat import S_IFIFO, S_IFREG
 from unittest import TestCase
@@ -894,8 +904,6 @@ class WriteWholeTests(TestCase):
         t.path.name = 'batch.json'
         t.path.__str__.return_value = 'batch.json'
         t.path.parent.__str__.return_value = 'films'
-        t.temporary = t.path.with_name.return_value
-        t.file = t.temporary.open.return_value
 
     @patch(f'{SRC}.FILE_MODE', new=sentinel.mode)
     @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
@@ -903,129 +911,190 @@ class WriteWholeTests(TestCase):
     def test_writes_a_temporary_file_and_replaces_the_file(
         t, os: Mock, token_hex: Mock
     ) -> None:
+        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+        file = call.fdopen().__enter__()
+
         _write_whole(t.path, b'data')
 
-        t.path.with_name.assert_called_once_with('.batch.json.feed')
         token_hex.assert_called_once_with(8)
-        t.temporary.open.assert_called_once_with('xb')
-        t.assertEqual(
-            t.file.mock_calls,
-            [
-                call.__enter__(),
-                call.fileno(),
-                call.write(b'data'),
-                call.flush(),
-                call.fileno(),
-                call.__exit__(None, None, None),
-            ],
-        )
         t.assertEqual(
             os.mock_calls,
             [
-                call.fchmod(t.file.fileno.return_value, sentinel.mode),
-                call.fsync(t.file.fileno.return_value),
-                call.replace(t.temporary, t.path),
-                call.open(t.path.parent, os.O_RDONLY),
-                call.fsync(os.open.return_value),
-                call.close(os.open.return_value),
+                call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC),
+                call.open(
+                    '.batch.json.feed',
+                    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                    sentinel.mode,
+                    dir_fd=sentinel.folder,
+                ),
+                call.fdopen(sentinel.descriptor, 'wb'),
+                call.fdopen().__enter__(),
+                call.fchmod(sentinel.descriptor, sentinel.mode),
+                file.write(b'data'),
+                file.flush(),
+                call.fsync(sentinel.descriptor),
+                call.fdopen().__exit__(None, None, None),
+                call.replace(
+                    '.batch.json.feed',
+                    'batch.json',
+                    src_dir_fd=sentinel.folder,
+                    dst_dir_fd=sentinel.folder,
+                ),
+                call.fsync(sentinel.folder),
+                call.close(sentinel.folder),
             ],
         )
 
     @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
     @patch(f'{SRC}.os', autospec=True)
     def test_renames_a_new_file_without_a_replace(
-        t, os: Mock, rename: Mock
+        t, os: Mock, token_hex: Mock, rename: Mock
     ) -> None:
+        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+        os.attach_mock(rename, 'noreplace_rename')
+
         _write_whole(t.path, b'data', new=True)
 
-        rename.assert_called_once_with(t.temporary, t.path)
+        os.replace.assert_not_called()
         t.assertEqual(
-            [name for name, _, _ in os.mock_calls],
-            ['fchmod', 'fsync', 'open', 'fsync', 'close'],
+            os.mock_calls[-3:],
+            [
+                call.noreplace_rename(
+                    '.batch.json.feed', 'batch.json', sentinel.folder
+                ),
+                call.fsync(sentinel.folder),
+                call.close(sentinel.folder),
+            ],
         )
 
     @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
     @patch(f'{SRC}.os', autospec=True)
-    def test_removes_the_temporary_file_at_a_stop_in_the_rename(
-        t, os: Mock, rename: Mock
+    def test_cleans_up_at_a_stop(
+        t, os: Mock, token_hex: Mock, rename: Mock
     ) -> None:
-        rename.side_effect = FileExistsError(17, 'File exists')
-
-        with t.assertRaises(FileExistsError):
-            _write_whole(t.path, b'data', new=True)
-
-        t.temporary.unlink.assert_called_once_with(missing_ok=True)
-        os.open.assert_not_called()
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_removes_the_temporary_file_at_a_stop(t, os: Mock) -> None:
-        for label, stop, steps in (
-            ('stops at the write', t.file.write, ['fchmod']),
-            ('stops at the flush', os.fsync, ['fchmod', 'fsync']),
-            (
-                'stops at the replace',
-                os.replace,
-                ['fchmod', 'fsync', 'replace'],
-            ),
-        ):
+        file = os.fdopen.return_value.__enter__.return_value
+        removal = call('.batch.json.feed', dir_fd=sentinel.folder)
+        flush = (
+            'save file written: batch.json; the flush of its folder failed: '
+            'flush'
+        )
+        for label, new, stop, effect, removals, text in (
+            ('stops at the create of the temporary file', False, os.open,
+             [sentinel.folder, OSError('stop')], [], 'stop'),
+            ('stops at the mode of the temporary file', False, os.fchmod,
+             OSError('stop'), [removal], 'stop'),
+            ('stops at the write', False, file.write, OSError('stop'),
+             [removal], 'stop'),
+            ('stops at the flush of the temporary file', False, os.fsync,
+             OSError('stop'), [removal], 'stop'),
+            ('stops at the replace', False, os.replace, OSError('stop'),
+             [removal], 'stop'),
+            ('stops at the rename', True, rename, FileExistsError('stop'),
+             [removal], 'stop'),
+            ('stops at the flush of the folder', False, os.fsync,
+             [None, OSError('flush')], [], flush),
+        ):  # fmt: skip
             with t.subTest(label):
-                os.reset_mock()
-                t.temporary.unlink.reset_mock()
-                stop.side_effect = OSError('stop')
+                os.reset_mock(side_effect=True)
+                file.write.side_effect = rename.side_effect = None
+                os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+                stop.side_effect = effect
 
                 with t.assertRaises(OSError) as caught:
-                    _write_whole(t.path, b'data')
+                    _write_whole(t.path, b'data', new=new)
 
-                stop.side_effect = None
-                t.assertEqual(str(caught.exception), 'stop')
-                t.temporary.unlink.assert_called_once_with(missing_ok=True)
-                t.assertEqual([name for name, _, _ in os.mock_calls], steps)
+                t.assertEqual(str(caught.exception), text)
+                t.assertEqual(os.unlink.call_args_list, removals)
+                os.close.assert_called_once_with(sentinel.folder)
+
+    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
+    @patch(f'{SRC}.os', autospec=True)
+    def test_keeps_the_stop_when_the_temporary_file_is_gone(
+        t, os: Mock, token_hex: Mock
+    ) -> None:
+        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+        os.replace.side_effect = OSError('stop')
+        os.unlink.side_effect = FileNotFoundError('gone')
+
+        with t.assertRaises(OSError) as caught:
+            _write_whole(t.path, b'data')
+
+        t.assertEqual(str(caught.exception), 'stop')
+        os.unlink.assert_called_once_with(
+            '.batch.json.feed', dir_fd=sentinel.folder
+        )
+        os.close.assert_called_once_with(sentinel.folder)
+
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
+    @patch(f'{SRC}.os', autospec=True)
+    def test_names_the_temporary_file_in_its_folder_at_a_stop(
+        t, os: Mock, token_hex: Mock, rename: Mock
+    ) -> None:
+        t.path.parent.__truediv__.side_effect = 'films/{}'.format
+        name = '.batch.json.feed'
+        denied = "[Errno 13] Permission denied: 'films/.batch.json.feed'"
+        for label, new, stop, effect, text in (
+            ('stops at the create of the temporary file', False, os.open,
+             [sentinel.folder, PermissionError(13, 'Permission denied', name)],
+             denied),
+            ('stops at the replace', False, os.replace,
+             PermissionError(13, 'Permission denied', name, None,
+                             'batch.json'),
+             f"{denied} -> 'films/batch.json'"),
+            ('stops at the rename', True, rename,
+             FileExistsError(17, 'File exists', name, None, 'batch.json'),
+             ("[Errno 17] File exists: 'films/.batch.json.feed' -> "
+              "'films/batch.json'")),
+            ('stops at the removal of the temporary file', False, os.unlink,
+             PermissionError(13, 'Permission denied', name), denied),
+        ):  # fmt: skip
+            with t.subTest(label):
+                os.reset_mock(side_effect=True)
+                rename.side_effect = None
+                os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+                os.replace.side_effect = OSError('stop')
+                stop.side_effect = effect
+
+                with t.assertRaises(OSError) as caught:
+                    _write_whole(t.path, b'data', new=new)
+
+                t.assertEqual(str(caught.exception), text)
 
     @patch(f'{SRC}.os', autospec=True)
     def test_names_the_save_file_and_a_missing_folder(t, os: Mock) -> None:
-        t.temporary.open.side_effect = FileNotFoundError('temporary')
+        os.open.side_effect = FileNotFoundError('folder')
 
-        with t.assertRaises(FileNotFoundError) as caught:
+        with t.assertRaises(OSError) as caught:
             _write_whole(t.path, b'data')
 
         t.assertEqual(
             str(caught.exception), 'no folder films for save file batch.json'
         )
-        t.assertEqual(os.mock_calls, [])
+        t.assertIsInstance(caught.exception, FileNotFoundError)
+        t.assertEqual(
+            os.mock_calls,
+            [call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC)],
+        )
 
     @patch(f'{SRC}.os', autospec=True)
-    def test_names_the_written_file_at_a_stop_in_the_flush_of_the_folder(
-        t, os: Mock
-    ) -> None:
-        os.fsync.side_effect = [None, OSError('flush')]
+    def test_keeps_a_stop_at_the_open_of_the_folder(t, os: Mock) -> None:
+        stop = PermissionError(13, 'Permission denied', 'films')
+        os.open.side_effect = stop
 
         with t.assertRaises(OSError) as caught:
             _write_whole(t.path, b'data')
 
+        t.assertIs(caught.exception, stop)
         t.assertEqual(
-            str(caught.exception),
-            'save file written: batch.json; the flush of its folder failed: '
-            'flush',
+            str(caught.exception), "[Errno 13] Permission denied: 'films'"
         )
-        t.temporary.unlink.assert_not_called()
-        os.close.assert_called_once_with(os.open.return_value)
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_names_the_written_file_at_a_stop_in_the_open_of_the_folder(
-        t, os: Mock
-    ) -> None:
-        os.open.side_effect = PermissionError(13, 'Permission denied')
-
-        with t.assertRaises(OSError) as caught:
-            _write_whole(t.path, b'data')
-
         t.assertEqual(
-            str(caught.exception),
-            'save file written: batch.json; the flush of its folder failed: '
-            '[Errno 13] Permission denied',
+            os.mock_calls,
+            [call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC)],
         )
-        t.temporary.unlink.assert_not_called()
-        os.close.assert_not_called()
 
 
 class ShownTests(TestCase):
