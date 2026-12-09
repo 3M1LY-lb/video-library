@@ -39,6 +39,7 @@ from video_library.placement import (
     VIDEOS,
     Placement,
     Show,
+    episode_codes,
     extra_path,
     subtitle_tags,
 )
@@ -1085,16 +1086,20 @@ class Library:
         episode with another episode file of its show, placed or kept.
 
         The id names the show folder and the first episode that the file
-        shares.
+        shares, in the width of the new folder of the file.
         """
         cases = {}
         for path, show in self._episode_shows.items():
+            if path in self._kept_paths:
+                continue
+            codes = self._episode_codes[path]
+            texts = self._shows[show].codes(self._placements[path])
             shared = [
-                code
-                for code in self._episode_codes[path]
+                text
+                for code, text in zip(codes, texts, strict=True)
                     if self._code_counts[show, code] > 1
             ]  # fmt: skip
-            if shared and path not in self._kept_paths:
+            if shared:
                 cases[path] = f'copies-{show}.{shared[0]}'
         return cases
 
@@ -1119,15 +1124,16 @@ class Library:
         return shows
 
     @cached_property
-    def _episode_codes(self) -> dict[str, list[str]]:
-        """The code of each episode of each placed or kept episode file."""
+    def _episode_codes(self) -> dict[str, list[tuple[int | None, int]]]:
+        """The season and the number of each episode of each placed or
+        kept episode file."""
         return {
-            path: self._shows[show].codes(self._placements[path])
-            for path, show in self._episode_shows.items()
+            path: episode_codes(self._placements[path])
+            for path in self._episode_shows
         }
 
     @cached_property
-    def _code_counts(self) -> Counter[tuple[str, str]]:
+    def _code_counts(self) -> Counter[tuple[str, tuple[int | None, int]]]:
         """The number of episode files of each show that hold each episode
         code."""
         return Counter(

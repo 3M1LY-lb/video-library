@@ -3101,16 +3101,16 @@ class LibraryTests(TestCase):
     def test__code_counts(t) -> None:
         t.library._episode_shows = {'a.mkv': 'x', 'b.mkv': 'x', 'c.mkv': 'y'}
         t.library._episode_codes = {
-            'a.mkv': ['s01e01', 's01e02'],
-            'b.mkv': ['s01e01'],
-            'c.mkv': ['s01e01'],
+            'a.mkv': [(1, 1), (1, 2)],
+            'b.mkv': [(1, 1)],
+            'c.mkv': [(1, 1)],
         }
 
         ret = t.library._code_counts
 
         t.assertEqual(
             ret,
-            {('x', 's01e01'): 2, ('x', 's01e02'): 1, ('y', 's01e01'): 1},
+            {('x', (1, 1)): 2, ('x', (1, 2)): 1, ('y', (1, 1)): 1},
         )
 
     @patch.object(Library, '_dropped_videos', autospec=True, return_value=[])
