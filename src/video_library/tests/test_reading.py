@@ -48,6 +48,7 @@ class RootFolderTests(TestCase):
         t.addCleanup(patcher.stop)
         t.root_folder = RootFolder('<root>', chunk=4)
         t.root_folder._descriptor = sentinel.root
+        t.root_folder._device = sentinel.device
         t.descriptors = Mock(spec=list)
 
     def test___init__(t) -> None:
@@ -76,6 +77,40 @@ class RootFolderTests(TestCase):
                 t.root_folder.__enter__()
 
             t.assertIs(caught.exception, t.os.open.side_effect)
+        with t.subTest('keeps the device of the root folder'):
+            t.os.open.side_effect = None
+            t.os.open.return_value = sentinel.opened
+            t.os.fstat.reset_mock()
+            t.os.fstat.return_value = Mock(
+                spec=['st_dev'], st_dev=sentinel.root_device
+            )
+
+            ret = t.root_folder.__enter__()
+
+            t.assertIs(ret._device, sentinel.root_device)
+            t.os.fstat.assert_called_once_with(sentinel.opened)
+        with t.subTest('closes the root folder when its fstat fails'):
+            t.os.open.side_effect = None
+            t.os.open.return_value = sentinel.opened
+            t.os.close.reset_mock()
+            t.os.fstat.side_effect = OSError('<fstat>')
+
+            with t.assertRaises(OSError) as caught:
+                t.root_folder.__enter__()
+
+            t.assertIs(caught.exception, t.os.fstat.side_effect)
+            t.os.close.assert_called_once_with(sentinel.opened)
+            t.assertNotIn('_descriptor', vars(t.root_folder))
+        with t.subTest('raises the fstat error when the close fails too'):
+            t.os.close.reset_mock()
+            t.os.fstat.side_effect = OSError('<fstat>')
+            t.os.close.side_effect = OSError('<close>')
+
+            with t.assertRaises(OSError) as caught:
+                t.root_folder.__enter__()
+
+            t.assertIs(caught.exception, t.os.fstat.side_effect)
+            t.os.close.assert_called_once_with(sentinel.opened)
 
     def test___exit__(t) -> None:
         t.root_folder.__exit__(None, None, None)
@@ -519,6 +554,22 @@ class RootFolderTests(TestCase):
                 )
 
             t.assertEqual(str(caught.exception), 'link')
+        with t.subTest('refuses a part on another device'):
+            t.descriptors.reset_mock()
+            t.os.open.side_effect = None
+            t.os.open.return_value = sentinel.descriptor
+            t.os.fstat.side_effect = None
+            t.os.fstat.return_value = Mock(
+                spec=['st_dev'], st_dev=sentinel.other_device
+            )
+
+            with t.assertRaises(_Refusal) as caught:
+                t.root_folder._open_part(
+                    '<name>', sentinel.folder, sentinel.flags, t.descriptors
+                )
+
+            t.assertEqual(str(caught.exception), 'other device')
+            t.descriptors.append.assert_called_once_with(sentinel.descriptor)
 
 
 class NowTests(TestCase):
