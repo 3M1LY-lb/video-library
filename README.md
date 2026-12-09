@@ -971,10 +971,12 @@ changes no mode and no owner.
   `season = 0`, such as with `film_folder without season 0 in the rule
   '^staging/one/'`, and on a rule with `extra`, such as with
   `film_folder with extra in the rule '^staging/one/'`.
-- A file name states two episodes when its second episode number is one
-  more than the first, such as `S01E01E02` or `s01e01-002`. The new name
-  of such a file holds both codes: `<show>.s01e01e02.<title>.<ext>`. Its
-  `INFO.yaml` entry covers both episodes. A rule can set `episode_count`,
+- A file name states two or more episodes when each episode number is
+  one more than the number before it, such as `S01E01E02`,
+  `S01E01E02E03` or `s01e01-002`. A form with a hyphen states two
+  episodes at most. The new name of such a file holds each code, such as
+  `<show>.s01e01e02e03.<title>.<ext>`. Its `INFO.yaml` entry covers each
+  episode. A rule can set `episode_count`,
   the number of episodes of the file, in place of the number that the
   name states.
 - `plan` and `check` treat a file with the extension `srt`, `ass`, `ssa`,
