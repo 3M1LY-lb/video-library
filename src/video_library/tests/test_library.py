@@ -3014,13 +3014,17 @@ class LibraryTests(TestCase):
         t.assertEqual(ret, {'a.mkv': 'copies-x.s01e01'})
 
     def test__copy_cases(t) -> None:
+        # A narrow copy comes before (f) and after (e) a wide copy of its
+        # case. The kept copy j is wide, and its case stays narrow.
         files = {
+            'f.mkv': ('x', [(1, 1)], ['s01e01']),
             'a.mkv': ('x', [(1, 1)], ['s01e001']),
             'b.mkv': ('x', [(1, 1)], ['s01e001']),
             'd.mkv': ('x', [(1, 2), (1, 3)], ['s01e002', 's01e003']),
-            'e.mkv': ('x', [(1, 3)], ['s01e003']),
+            'e.mkv': ('x', [(1, 3)], ['s01e03']),
             'k.mkv': ('x', [(1, 1)], ['s01e001']),
-            'o.mkv': ('x', [(1, 4)], ['s01e004']),
+            'o.mkv': ('x', [(1, 4)], ['s01e04']),
+            'j.mkv': ('x', [(1, 4)], ['s01e004']),
             'y.mkv': ('y', [(1, 1)], ['s01e01']),
         }
         t.library._episode_shows = {
@@ -3040,10 +3044,10 @@ class LibraryTests(TestCase):
             t.library._shows[name] = Mock(spec=['codes'])
             t.library._shows[name].codes.side_effect = texts.__getitem__
         t.library._code_counts = library.Counter({
-            ('x', (1, 1)): 3, ('x', (1, 2)): 1, ('x', (1, 3)): 2,
-            ('x', (1, 4)): 1, ('y', (1, 1)): 1,
+            ('x', (1, 1)): 4, ('x', (1, 2)): 1, ('x', (1, 3)): 2,
+            ('x', (1, 4)): 2, ('y', (1, 1)): 1,
         })  # fmt: skip
-        t.library._kept_paths = frozenset({'k.mkv'})
+        t.library._kept_paths = frozenset({'j.mkv', 'k.mkv'})
 
         ret = t.library._copy_cases
 
@@ -3054,6 +3058,8 @@ class LibraryTests(TestCase):
                 'b.mkv': 'copies-x.s01e001',
                 'd.mkv': 'copies-x.s01e003',
                 'e.mkv': 'copies-x.s01e003',
+                'f.mkv': 'copies-x.s01e001',
+                'o.mkv': 'copies-x.s01e04',
             },
         )
 
