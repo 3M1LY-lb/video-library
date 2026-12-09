@@ -1037,9 +1037,11 @@ class Library:
 
     @cached_property
     def _held_paths(self) -> frozenset[str]:
-        """The kept paths and the new paths of the subtitles that follow
+        """The new paths of the kept files and of the subtitles that follow
         their video."""
-        return self._kept_paths.union(self._follower_targets.values())
+        return frozenset(map(self._kept_target, self._kept_paths)).union(
+            self._follower_targets.values()
+        )
 
     def _kept_target(self, path: str) -> str:
         """Return the new path of one kept file: the kept path that its
