@@ -811,7 +811,8 @@ class Library:
     def _library_folder(self, target: str) -> str:
         """Return the folder of a library path one level below a library
         root, the film folder of a path below a collection folder, or
-        ''."""
+        ''. A path in the `extras/` folder of a collection with an extra
+        rule takes the collection folder."""
         parts = target.split('/')
         if parts[0] not in LIBRARY_ROOTS:
             return ''
@@ -819,6 +820,10 @@ class Library:
             len(parts) > 3
             and parts[0] == 'movies'
             and parts[1] in self._catalog.collections
+            and not (
+                parts[2] == 'extras'
+                and parts[1] in self._catalog.extra_collections
+            )
         ):
             return '/'.join(parts[:3])
         return '/'.join(parts[:2])
