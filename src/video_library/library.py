@@ -1086,22 +1086,31 @@ class Library:
         episode with another episode file of its show, placed or kept.
 
         The id names the show folder and the first episode that the file
-        shares, in the width of the new folder of the file.
+        shares, in the width of the widest new folder among the files
+        of its case.
         """
-        cases = {}
+        keys = {}
+        widest = {}
         for path, show in self._episode_shows.items():
             if path in self._kept_paths:
                 continue
             codes = self._episode_codes[path]
             texts = self._shows[show].codes(self._placements[path])
             shared = [
-                text
+                (code, text)
                 for code, text in zip(codes, texts, strict=True)
                     if self._code_counts[show, code] > 1
             ]  # fmt: skip
             if shared:
-                cases[path] = f'copies-{show}.{shared[0]}'
-        return cases
+                code, text = shared[0]
+                keys[path] = show, code
+                widest[show, code] = max(
+                    widest.get((show, code), text), text, key=len
+                )
+        return {
+            path: f'copies-{show}.{widest[show, code]}'
+            for path, (show, code) in keys.items()
+        }
 
     @cached_property
     def _episode_shows(self) -> dict[str, str]:
