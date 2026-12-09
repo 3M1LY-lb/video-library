@@ -376,6 +376,29 @@ class WriteWholeTests(TestCase):
             t.assertEqual(t.path.read_bytes(), b'newer\n')
             t.assertEqual(sorted(t.folder.iterdir()), [t.path])
 
+        with t.subTest('writes through a linked folder'):
+            (t.folder / 'films').mkdir()
+            (t.folder / 'link').symlink_to('films')
+
+            _write_whole(t.folder / 'link' / 'batch.json', b'linked\n')
+
+            t.assertEqual(
+                sorted((t.folder / 'films').iterdir()),
+                [t.folder / 'films' / 'batch.json'],
+            )
+            t.assertEqual(
+                (t.folder / 'films' / 'batch.json').read_bytes(), b'linked\n'
+            )
+
+    def test_refuses_to_replace_a_file_at_a_new_write(t) -> None:
+        t.path.write_bytes(b'old\n')
+
+        with t.assertRaises(FileExistsError):
+            _write_whole(t.path, b'new\n', new=True)
+
+        t.assertEqual(t.path.read_bytes(), b'old\n')
+        t.assertEqual(sorted(t.folder.iterdir()), [t.path])
+
     def test_keeps_the_old_file_at_a_stop_before_the_replace(t) -> None:
         t.path.write_bytes(b'old\n')
         for label, stop in (
