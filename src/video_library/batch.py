@@ -597,20 +597,23 @@ def _shown(text: str, cut: int = _SHOWN) -> str:
 
 def _read_whole(path: Path) -> bytes:
     """Return the bytes of the regular file at `path`, read without a
-    block.
+    block. A stat refuses a file that is not regular before the open,
+    and a check after the open refuses a file that changes in between.
 
     Raises
     ------
     OSError
-        The file cannot be opened or read.
+        The stat, the open or the read of the file fails.
     _BadFile
         `path` is not a regular file, or the file holds more than
         `_MOST_BYTES` bytes.
     """
+    if not S_ISREG(os.stat(path).st_mode):
+        raise _BadFile(_NOT_REGULAR)
     try:
         descriptor = os.open(path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
     except OSError as error:
-        # The open of a socket fails with ENXIO.
+        # After the stat, a socket in its place fails the open with ENXIO.
         if error.errno != ENXIO:
             raise
         raise _BadFile(_NOT_REGULAR) from error
