@@ -323,6 +323,28 @@ class SaveFileTests(TestCase):
             ],
         )
 
+        with t.subTest('reads a save file through a link'):
+            link = t.path.with_name('link.json')
+            link.symlink_to(t.path.name)
+
+            ret = SaveFile(link).status
+
+            t.assertEqual(
+                ret[1],
+                f'save file: {link}, format video-library-batch, version 1',
+            )
+
+        with t.subTest('keeps the error of a missing save file'):
+            missing = t.path.with_name('missing.json')
+
+            with t.assertRaises(FileNotFoundError) as caught:
+                SaveFile(missing).status
+
+            t.assertEqual(
+                str(caught.exception),
+                f"[Errno 2] No such file or directory: '{missing}'",
+            )
+
         with t.subTest('stops at a change time in another form'):
             listed = json.loads(t.path.read_text())
             listed['state']['listing']['modified'] = (
