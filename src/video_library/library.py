@@ -1046,7 +1046,14 @@ class Library:
     def _kept_target(self, path: str) -> str:
         """Return the new path of one kept file: the kept path that its
         show gives, or its old path outside a show of the plan.
+
+        A kept file that is not a video takes the kept path only when its
+        name starts with the old stem of a kept video of its folder that
+        the plan renames, and the next character is `.` or `-`.
         """
+        video = self._placements[path].extension in VIDEOS
+        if not video and not path.startswith(self._reflowed_stems):
+            return path
         show = self._library_shows.get(self._library_folder(path))
         return show.kept_path(path) if show else path
 
@@ -1054,7 +1061,13 @@ class Library:
     def _reflowed_stems(self) -> tuple[str, ...]:
         """The old path of each kept video that the plan renames, once
         with `.` and once with `-` in place of its extension."""
-        raise NotImplementedError
+        return tuple(
+            path.rsplit('.', 1)[0] + separator
+            for videos in self._kept_videos.values()
+            for path in videos
+                if self._kept_target(path) != path
+            for separator in '.-'
+        )  # fmt: skip
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:
