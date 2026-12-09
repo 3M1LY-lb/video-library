@@ -1162,7 +1162,6 @@ class Library:
         shows: dict[str, str] = {}
         collections: dict[str, str] = {}
         orders: dict[str, str] = {}
-        digits: dict[str, int] = {}
         for path in self._videos:
             target = self._targets[path]
             folder = self._library_folder(target)
@@ -1173,8 +1172,6 @@ class Library:
                 shows[folder] = rule.show
                 collections[folder] = rule.collection
                 orders[folder] = rule.order
-            if rule and rule.episode_digits:
-                digits[folder] = rule.episode_digits
             # A folder keeps its INFO.yaml when all its videos carry entries.
             items.setdefault(folder, [])
             if path not in self._carried:
@@ -1221,7 +1218,6 @@ class Library:
                 library_folder=folder,
                 collection=collections.get(folder, ''),
                 order=orders.get(folder, ''),
-                episode_digits=digits.get(folder),
             ).text
             for folder in sorted(items)
         }
@@ -1845,9 +1841,12 @@ class Library:
         placement = self._placements[path]
         code = None
         count = 1
+        width = 2
         if placement.kind == 'episode':
             code = (placement.season, placement.episode)
             count = placement.episode_count
+            show = self._shows[self._rules[path].show]
+            width = show.width(target.rpartition('/')[0])
         inner = target[len(self._library_folder(target)) + 1 :]
         return InfoItem(
             target.rsplit('/', 1)[-1],
@@ -1863,6 +1862,7 @@ class Library:
             in_film_folder=(
                 placement.kind == 'episode' and placement.film_folder != ''
             ),
+            width=width,
         )
 
     @cached_property

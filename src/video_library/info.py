@@ -91,7 +91,6 @@ class InfoFile:
         library_folder: str,
         collection: str = '',
         order: str = '',
-        episode_digits: int | None = None,
     ) -> None:
         self._items = items
         self._show = show
@@ -103,7 +102,6 @@ class InfoFile:
         self._kept_verified_on = kept_verified_on
         self._kept_files = kept_files
         self._library_folder = library_folder
-        self._episode_digits = episode_digits
 
     @property
     def text(self) -> str:
@@ -300,14 +298,6 @@ class InfoFile:
         }  # fmt: skip
 
     @property
-    def _width(self) -> int:
-        """The digit count of the episode numbers in range keys."""
-        if self._episode_digits:
-            return self._episode_digits
-        numbers = [item.last_code[1] for item in self._items if item.code]
-        return 3 if max(numbers, default=0) >= 100 else 2
-
-    @property
     def _season_bounds(self) -> dict[int, tuple[int, int]]:
         """The first and the last episode of each season."""
         episodes: dict[int, list[int]] = {}
@@ -377,7 +367,8 @@ class InfoFile:
         ]  # fmt: skip
 
     def _key(self, run: list[InfoItem]) -> str:
-        """Return the key of one run: a file name or a range."""
+        """Return the key of one run: a file name or a range. Each end
+        of a range takes the width of its item."""
         if len(run) == 1:
             return run[0].name
         first_season, first_episode = run[0].code
@@ -390,10 +381,9 @@ class InfoFile:
         )
         if whole:
             return f's{first_season:02d}-s{last_season:02d}'
-        width = self._width
         return (
-            f's{first_season:02d}e{first_episode:0{width}d}-'
-            f's{last_season:02d}e{last_episode:0{width}d}'
+            f's{first_season:02d}e{first_episode:0{run[0].width}d}-'
+            f's{last_season:02d}e{last_episode:0{run[-1].width}d}'
         )
 
 
