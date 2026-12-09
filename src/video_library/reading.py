@@ -147,6 +147,10 @@ class RootFolder:
         `descriptors`. The caller closes them."""
         if not path or path_problem(path):
             raise _Refusal('bad path')
+        try:
+            os.fsencode(path)
+        except UnicodeEncodeError as error:
+            raise _Refusal('bad path') from error
         *parts, name = path.split('/')
         folder = self._descriptor
         for part in parts:
