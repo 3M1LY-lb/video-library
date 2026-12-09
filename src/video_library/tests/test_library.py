@@ -4503,6 +4503,7 @@ class LibraryTests(TestCase):
         t.library._old_crc32 = {'shows/x': dict(values)}
         t.library._moved_crc32 = {}
         t.library._renamed = {}
+        t.library._reflowed = {}
 
         ret = t.library._kept_crc32
 
@@ -4584,6 +4585,23 @@ class LibraryTests(TestCase):
                 'folder shows/y: crc32 y.s01e02.mkv',
             )
 
+        with t.subTest('raises ValueError for a renamed kept video'):
+            t.library.__dict__.pop('_kept_crc32', None)
+            t.library._old_crc32 = {'shows/x': {'x.s01e001.mkv': '0000000C'}}
+            t.library._renamed = {}
+            t.library._reflowed = {
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e001.mkv; '
+                'folder shows/x: crc32 x.s01e001.mkv',
+            )
+
     @patch.object(Library, '_owns', autospec=True, return_value=False)
     def test__old_crc32(t, owns: Mock) -> None:
         with t.subTest('drops the value of each file that the plan drops'):
@@ -4604,6 +4622,7 @@ class LibraryTests(TestCase):
                 'shows/x/kept.mkv': placement('keep'),
             }
             t.library._kept_paths = frozenset({'shows/x/kept.mkv'})
+            t.library._reflowed = {}
 
             ret = t.library._old_crc32
 
@@ -4634,6 +4653,7 @@ class LibraryTests(TestCase):
                     'shows/x/extras/x.s01e02.mkv': placement('remove'),
                 }
                 t.library._kept_paths = frozenset({'shows/x/x.s01e02.mkv'})
+                t.library._reflowed = {}
                 owns.reset_mock()
                 owns.return_value = owner
 
@@ -4643,6 +4663,29 @@ class LibraryTests(TestCase):
                 owns.assert_called_once_with(
                     t.library, 'shows/x/extras/x.s01e02.mkv'
                 )
+
+        with t.subTest('drops the value of a renamed kept video'):
+            t.library.__dict__.pop('_old_crc32', None)
+            crc32 = {'x.s01e99.d.mkv': '0000000E'}
+            t.library._kept_infos = {
+                'shows/x': Mock(spec=['crc32'], crc32=crc32)
+            }
+            t.library._placements = {
+                'shows/x/s01/x.s01e99.d.mkv': placement('keep'),
+            }
+            t.library._kept_paths = frozenset({'shows/x/s01/x.s01e99.d.mkv'})
+            t.library._reflowed = {
+                'shows/x/s01/x.s01e99.d.mkv': 'shows/x/s01/x.s01e099.d.mkv'
+            }
+            owns.reset_mock()
+            owns.return_value = True
+
+            ret = t.library._old_crc32
+
+            t.assertEqual(ret, {'shows/x': {}})
+            owns.assert_called_once_with(
+                t.library, 'shows/x/s01/x.s01e99.d.mkv'
+            )
 
     @patch.object(Library, '_owns', autospec=True, return_value=True)
     def test__moved_crc32(t, owns: Mock) -> None:
@@ -4658,6 +4701,7 @@ class LibraryTests(TestCase):
                 verified_on='2002-03-04',
             ),
         }
+        t.library._reflowed = {}
 
         with t.subTest('returns the old value and date in the new folder'):
             t.library._renamed = {
@@ -4708,6 +4752,23 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 ret, {'movies/m': {'m.en.mkv': ('0000000A', '2001-02-03')}}
             )
+
+        with t.subTest('moves the value of a renamed kept video'):
+            t.library.__dict__.pop('_moved_crc32', None)
+            owns.reset_mock()
+            owns.side_effect = None
+            t.library._renamed = {}
+            t.library._reflowed = {
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'
+            }
+
+            ret = t.library._moved_crc32
+
+            t.assertEqual(
+                ret,
+                {'shows/x': {'x.s01e001.mkv': ('0000000B', '2002-03-04')}},
+            )
+            owns.assert_called_once_with(t.library, 'shows/x/s01/x.s01e01.mkv')
 
     def test__kept_dates(t) -> None:
         t.library._kept_infos = {
