@@ -7282,6 +7282,138 @@ class WritePlanTests(TestCase):
 
         t.assertEqual(problems, [])
 
+    def test_extras_of_a_collection_in_the_library(t) -> None:
+        clips = 'staging/Coll.Extras'
+        folders = ['', 'movies', 'movies/coll', 'movies/coll/film.one.2001']
+        files = [
+            'movies/coll/film.one.2001/film.one.2001.mkv',
+            'movies/coll/film.one.2001/INFO.yaml',
+            'movies/coll/INFO.yaml',
+            f'{clips}/Coll.Clip.One.mp4',
+            f'{clips}/Coll.Clip.One.en.srt',
+            f'{clips}/Coll.Clip.Two.mp4',
+        ]
+        t.inputs['listing'].write_text(
+            ''.join(f'd\t0\t{name}\n' for name in [*folders, 'staging', clips])
+            + ''.join(f'f\t1\t{path}\n' for path in files)
+        )
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^movies/coll/INFO\\.yaml$'\n"
+            "action = 'remove'\n\n"
+            "[[rule]]\nmatch = '^movies/coll/film\\.one\\.2001/'\n"
+            "action = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/Coll\\.Extras/'\n"
+            "collection = 'coll'\nextra = true\n"
+        )
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        previews = sorted((t.out / 'preview').rglob('INFO.yaml'))
+        problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv').problems
+
+        film = 'movies/coll/film.one.2001'
+        t.assertEqual(
+            rows,
+            [
+                (
+                    'remove\tmovies/coll/INFO.yaml\t'
+                    '_removed/movies/coll/INFO.yaml\t'
+                ),
+                f'keep\t{film}/INFO.yaml\t{film}/INFO.yaml\t',
+                f'keep\t{film}/film.one.2001.mkv\t{film}/film.one.2001.mkv\t',
+                (
+                    f'move\t{clips}/Coll.Clip.One.en.srt\t'
+                    'movies/coll/extras/coll.clip.one.en.srt\t'
+                ),
+                (
+                    f'move\t{clips}/Coll.Clip.One.mp4\t'
+                    'movies/coll/extras/coll.clip.one.mp4\t'
+                ),
+                (
+                    f'move\t{clips}/Coll.Clip.Two.mp4\t'
+                    'movies/coll/extras/coll.clip.two.mp4\t'
+                ),
+                'create\t\tmovies/coll/INFO.yaml\t',
+                'create\t\tmovies/coll/extras/.nomedia\t',
+                f'rmdir\t{clips}\t\t',
+                'rmdir\tstaging\t\t',
+            ],
+        )
+        t.assertEqual(
+            [path.relative_to(t.out) for path in previews],
+            [Path('preview/movies/coll/INFO.yaml')],
+        )
+        t.assertEqual(problems, [])
+
+    def test_extras_of_a_collection_with_its_films(t) -> None:
+        pack = 'staging/Coll.Pack'
+        t.inputs['listing'].write_text(
+            ''.join(
+                f'd\t0\t{name}\n'
+                for name in ['', 'staging', pack, f'{pack}/Extras']
+            )
+            + ''.join(
+                f'f\t1\t{pack}/{name}\n'
+                for name in [
+                    'Film.One.2001.1080p.mkv',
+                    'Film.Two.2003.1080p.mkv',
+                    'Extras/Coll.Clip.One.mp4',
+                    'Extras/Coll.Clip.One.en.srt',
+                ]
+            )
+        )
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/Coll\\.Pack/Film\\.One'\n"
+            "movie = 'film.one.2001'\ncollection = 'coll'\n\n"
+            "[[rule]]\nmatch = '^staging/Coll\\.Pack/Film\\.Two'\n"
+            "movie = 'film.two.2003'\ncollection = 'coll'\n\n"
+            "[[rule]]\nmatch = '^staging/Coll\\.Pack/Extras/'\n"
+            "collection = 'coll'\nextra = true\n"
+        )
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        previews = sorted((t.out / 'preview').rglob('INFO.yaml'))
+        problems = check_plan(t.inputs['listing'], t.out / 'plan.tsv').problems
+
+        t.assertEqual(
+            rows,
+            [
+                (
+                    f'move\t{pack}/Extras/Coll.Clip.One.en.srt\t'
+                    'movies/coll/extras/coll.clip.one.en.srt\t'
+                ),
+                (
+                    f'move\t{pack}/Extras/Coll.Clip.One.mp4\t'
+                    'movies/coll/extras/coll.clip.one.mp4\t'
+                ),
+                (
+                    f'move\t{pack}/Film.One.2001.1080p.mkv\t'
+                    'movies/coll/film.one.2001/film.one.2001.mkv\t'
+                ),
+                (
+                    f'move\t{pack}/Film.Two.2003.1080p.mkv\t'
+                    'movies/coll/film.two.2003/film.two.2003.mkv\t'
+                ),
+                'create\t\tmovies/coll/INFO.yaml\t',
+                'create\t\tmovies/coll/extras/.nomedia\t',
+                'create\t\tmovies/coll/film.one.2001/INFO.yaml\t',
+                'create\t\tmovies/coll/film.two.2003/INFO.yaml\t',
+                f'rmdir\t{pack}/Extras\t\t',
+                f'rmdir\t{pack}\t\t',
+                'rmdir\tstaging\t\t',
+            ],
+        )
+        t.assertEqual(
+            [path.relative_to(t.out / 'preview') for path in previews],
+            [
+                Path('movies/coll/INFO.yaml'),
+                Path('movies/coll/film.one.2001/INFO.yaml'),
+                Path('movies/coll/film.two.2003/INFO.yaml'),
+            ],
+        )
+        t.assertEqual(problems, [])
+
     def test_subtitle_folder_of_a_collection_film(t) -> None:
         folder = t.root.parent / 'collection-subtitle-folder'
         folder.mkdir()

@@ -1563,6 +1563,7 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, ['folder/b.mkv'])
 
+    @patch.object(PlanCheck, '_collection_extras', new_callable=PropertyMock)
     @patch(f'{SRC}._reading_problems', autospec=True)
     @patch(f'{SRC}._movie_problems', autospec=True)
     @patch(f'{SRC}._episode_problems', autospec=True)
@@ -1575,7 +1576,9 @@ class PlanCheckTests(TestCase):
         episode_problems: Mock,
         movie_problems: Mock,
         reading_problems: Mock,
+        collection_extras: PropertyMock,
     ) -> None:
+        collection_extras.return_value = {'movies/x/extras'}
         collection_movies.return_value = {
             'movies/x/010.0.film.one.2001': 'film.one.2001',
         }
@@ -1624,6 +1627,25 @@ class PlanCheckTests(TestCase):
                     )
                 ],
             )
+
+        with t.subTest('replays an extra of a film'):
+            movie_problems.reset_mock()
+            library_paths.return_value = ['movies/film.2001/extras/c.mkv']
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, ['movie'])
+            t.assertEqual(
+                movie_problems.mock_calls,
+                [call('movies/film.2001/extras/c.mkv')],
+            )
+
+        with t.subTest('skips an extra of a collection'):
+            library_paths.return_value = ['movies/x/extras/x.c.mkv']
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, [])
 
         with t.subTest('skips a show extra, a text file and another folder'):
             episode_problems.reset_mock()
@@ -2828,6 +2850,54 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(
             ret, ['movies/x/010.0.film.one', 'movies/x/020.0.film.two']
+        )
+
+    @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_collections', new_callable=PropertyMock)
+    def test__collection_extras(
+        t, collections: PropertyMock, listed_collections: PropertyMock
+    ) -> None:
+        collections.return_value = {'movies/x'}
+        listed_collections.return_value = {'movies/y'}
+
+        ret = t.plan_check._collection_extras
+
+        t.assertEqual(ret, {'movies/x/extras', 'movies/y/extras'})
+
+    @patch.object(
+        PlanCheck, '_listed_video_folders', new_callable=PropertyMock
+    )
+    def test__listed_collections(
+        t, listed_video_folders: PropertyMock
+    ) -> None:
+        listed_video_folders.return_value = {
+            'movies/x/film.2001': ['movies/x/film.2001/film.2001.mkv'],
+            'movies/film.2003': ['movies/film.2003/film.2003.mkv'],
+            'movies/film.2003/clips': ['movies/film.2003/clips/c.mkv'],
+            'shows/s': ['shows/s/s01/s.s01e01.mkv'],
+        }
+
+        ret = t.plan_check._listed_collections
+
+        t.assertEqual(ret, {'movies/x'})
+
+    def test__listed_video_folders(t) -> None:
+        t.plan_check._listing = Mock(
+            spec=['files'],
+            files=[
+                Mock(spec=['path'], path=path)
+                for path in (
+                    'movies/x/film.2001/film.2001.mkv',
+                    'movies/y/film.2002/INFO.yaml',
+                    'movies/x/extras/x.c.mkv',
+                )
+            ],
+        )
+
+        ret = t.plan_check._listed_video_folders
+
+        t.assertEqual(
+            ret, {'movies/x/film.2001': ['movies/x/film.2001/film.2001.mkv']}
         )
 
     @patch.object(PlanCheck, '_collection_folders', new_callable=PropertyMock)

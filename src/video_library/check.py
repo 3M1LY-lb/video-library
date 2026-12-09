@@ -405,6 +405,24 @@ class PlanCheck:
         return problems
 
     @cached_property
+    def _collection_extras(self) -> set[str]:
+        """The `extras/` folder of each collection folder of the plan or of
+        the listing."""
+        raise NotImplementedError
+
+    @property
+    def _listed_collections(self) -> set[str]:
+        """The collection folders of the listing: each folder of `movies/`
+        above a film folder with a listed video, and without a listed video
+        of its own."""
+        raise NotImplementedError
+
+    @cached_property
+    def _listed_video_folders(self) -> dict[str, list[str]]:
+        """The listed videos outside `extras/`, by their library folder."""
+        raise NotImplementedError
+
+    @cached_property
     def _movie_info_paths(self) -> list[str]:
         """The new paths of the create rows of an `INFO.yaml` in a folder
         of `movies/` that pass the path tests, so that each read stays in
