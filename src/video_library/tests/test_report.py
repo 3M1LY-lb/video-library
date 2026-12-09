@@ -372,8 +372,8 @@ class DisagreementsTextTests(TestCase):
             'The old name and the stream data disagree on these facts.\n'
             'INFO.yaml takes the stream data.\n'
             '\n'
-            'file: shows/x/x.s01e01.mkv\n'
-            'was: a/A.mkv\n'
+            'file: <shows/x/x.s01e01.mkv>\n'
+            'was: <a/A.mkv>\n'
             'fact: hdr\n'
             'old name says: HDR10\n'
             'stream data says: <none>\n'
@@ -383,6 +383,6 @@ class DisagreementsTextTests(TestCase):
             'The damage record marks these files as suspect.\n'
             'Their CRC32 test passed, so INFO.yaml marks no damage.\n'
             '\n'
-            'file: shows/x/x.s01e02.mkv\n'
-            'was: b/B.mkv\n',
+            'file: <shows/x/x.s01e02.mkv>\n'
+            'was: <b/B.mkv>\n',
         )
