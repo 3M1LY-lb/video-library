@@ -113,6 +113,16 @@ class RootFolderTests(TestCase):
                 ret = lowest_free_descriptor()
 
             t.assertEqual(ret, free)
+        for path in (
+            '',
+            '/folder/file.mkv',
+            'folder/../folder/file.mkv',
+            'folder//file.mkv',
+        ):
+            with t.subTest('refuses a bad path', path=path):
+                with RootFolder(str(t.root)) as root_folder:
+                    ret = root_folder.read(path)
+                t.assertEqual(ret, {'at': ANY, 'refused': 'bad path'})
         os.symlink('file.mkv', t.root / 'folder' / 'link.mkv')
         for path, refused in [
             ('folder/link.mkv', 'link'),

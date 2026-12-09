@@ -342,10 +342,12 @@ class RootFolderTests(TestCase):
             with t.assertRaises(ValueError):
                 t.root_folder.read('<path>')
 
+    @patch(f'{SRC}.path_problem', autospec=True, return_value='')
     @patch.object(RootFolder, '_open_part', autospec=True)
     def test__open_file(
         t,
         open_part: MagicMock,
+        path_problem: MagicMock,
     ) -> None:
         regular = Mock(spec=['st_mode'], st_mode=S_IFREG)
         with t.subTest('opens each part from the one before'):
@@ -358,6 +360,7 @@ class RootFolderTests(TestCase):
             ret = t.root_folder._open_file('a/b/c', t.descriptors)
 
             t.assertEqual(ret, (sentinel.b, 'c', sentinel.file, regular))
+            path_problem.assert_called_once_with('a/b/c')
             t.assertEqual(
                 open_part.mock_calls,
                 [
@@ -395,6 +398,25 @@ class RootFolderTests(TestCase):
                 t.root_folder._open_file('c', t.descriptors)
 
             t.assertEqual(str(caught.exception), 'not a regular file')
+        with t.subTest('refuses an empty path, with no call of the system'):
+            open_part.reset_mock()
+
+            with t.assertRaises(_Refusal) as caught:
+                t.root_folder._open_file('', t.descriptors)
+
+            t.assertEqual(str(caught.exception), 'bad path')
+            t.assertEqual(open_part.mock_calls, [])
+        with t.subTest('refuses a path that path_problem refuses'):
+            open_part.reset_mock()
+            path_problem.reset_mock()
+            path_problem.return_value = '<problem>'
+
+            with t.assertRaises(_Refusal) as caught:
+                t.root_folder._open_file('<path>', t.descriptors)
+
+            t.assertEqual(str(caught.exception), 'bad path')
+            path_problem.assert_called_once_with('<path>')
+            t.assertEqual(open_part.mock_calls, [])
 
     @patch(f'{SRC}._error_of', autospec=True, return_value=sentinel.error)
     def test__read_content(t, error_of: MagicMock) -> None:
