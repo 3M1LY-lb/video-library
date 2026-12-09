@@ -787,6 +787,99 @@ class CatalogTests(TestCase):
                 'or none',
             )
 
+        for value in ('s01.film.one', 's01.1.film.one', 's01.12.film.one'):
+            with t.subTest(
+                'reads film_folder of a show rule of season 0', value=value
+            ):
+                t.catalog._tables = {
+                    'rule': [
+                        {
+                            'match': 'x',
+                            'show': 'x',
+                            'season': 0,
+                            'film_folder': value,
+                        }
+                    ]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(ret[0].film_folder, value)
+
+        folder_form = (
+            '; s<NN>.<name> or s<NN>.<k>.<name>, with 2 digits for NN, 1 or '
+            'more digits for k, and for name a text of words of a-z and 0-9, '
+            'with one dot or hyphen between words'
+        )
+        film = {'show': 'x', 'season': 0}
+        for table, message in (
+            (
+                {'film_folder': 's01.film.one', 'season': 0},
+                "film_folder without show in the rule 'x'",
+            ),
+            (
+                {'film_folder': 's01.film.one', 'show': 'x'},
+                "film_folder without season 0 in the rule 'x'",
+            ),
+            (
+                {**film, 'film_folder': 's01.film.one', 'season': 1},
+                "film_folder without season 0 in the rule 'x'",
+            ),
+            (
+                {**film, 'film_folder': 's01.film.one', 'extra': True},
+                "film_folder with extra in the rule 'x'",
+            ),
+            (
+                {**film, 'film_folder': 's01'},
+                "bad film_folder in the rule 'x': 's01'" + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 's1.film.one'},
+                "bad film_folder in the rule 'x': 's1.film.one'" + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 'S01.film.one'},
+                "bad film_folder in the rule 'x': 'S01.film.one'"
+                + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 's001.film.one'},
+                "bad film_folder in the rule 'x': 's001.film.one'"
+                + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 's01.film one'},
+                "bad film_folder in the rule 'x': 's01.film one'"
+                + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 's01..film.one'},
+                "bad film_folder in the rule 'x': 's01..film.one'"
+                + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 'film.one'},
+                "bad film_folder in the rule 'x': 'film.one'" + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 's01.1.'},
+                "bad film_folder in the rule 'x': 's01.1.'" + folder_form,
+            ),
+            (
+                {**film, 'film_folder': 1},
+                "bad film_folder in the rule 'x': 1" + folder_form,
+            ),
+        ):
+            with t.subTest('raises ValueError on a film_folder rule', **table):
+                t.catalog._tables = {'rule': [{'match': 'x', **table}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
         for table, message in (
             (
                 {'movie': 'film.2001', 'order': '020.0'},

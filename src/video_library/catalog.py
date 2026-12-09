@@ -122,6 +122,7 @@ class Rule(NamedTuple):
     readme: bool = False
     kept_entries: Sequence[str] = ()
     ruling: str = ''
+    film_folder: str = ''
 
 
 class Ruling(NamedTuple):
