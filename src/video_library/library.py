@@ -1300,11 +1300,12 @@ class Library:
 
     @cached_property
     def _carried(self) -> dict[str, str]:
-        """The new path of each renamed or moved video whose kept entry
-        follows it, by old path. The video owns a key of the kept entries
-        of its old library folder."""
+        """The new path of each renamed or moved video, and of each kept
+        file that the plan renames, whose kept entry follows it, by old
+        path. The file owns a key of the kept entries of its old library
+        folder."""
         carried = {}
-        for path, target in self._renamed.items():
+        for path, target in self._retargeted.items():
             kept = self._kept_entries.get(self._library_folder(path), {})
             if path.rpartition('/')[2] in kept and self._owns(path):
                 carried[path] = target
@@ -1314,7 +1315,7 @@ class Library:
     def _retargeted(self) -> dict[str, str]:
         """The new path of each renamed or moved video and of each kept
         file that the plan renames, by old path."""
-        raise NotImplementedError
+        return self._renamed | self._reflowed
 
     @cached_property
     def _renamed(self) -> dict[str, str]:
