@@ -2556,9 +2556,30 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
             'note: no catalog: INFO.yaml entry of kept videos not tested\n'
-            'episode numbers of 2 and 3 digits in shows/show.one: '
+            'episode numbers of 2 and 3 digits in shows/show.one/s01: '
             'show.one.s01e01.first.mkv, show.one.s01e100.last.mkv\n'
             'check failed: 1 problem\n',
+        )
+
+    def test_check_two_widths_in_two_folders(t) -> None:
+        listing = t.root / 'folders.tsv'
+        plan = t.root / 'folders-plan.tsv'
+        kept = 'shows/show.one/s00/show.one.s00e01.first.mkv'
+        listing.write_text(f'f\t10\t{kept}\nf\t10\tstaging/b.mkv\n')
+        plan.write_text(
+            f'keep\t{kept}\t{kept}\t\n'
+            'move\tstaging/b.mkv\t'
+            'shows/show.one/s01/show.one.s01e100.next.mkv\t\n'
+        )
+
+        ret = run('check', '--listing', str(listing), '--plan', str(plan))
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'note: no preview folder: INFO.yaml cover not tested\n'
+            'note: no catalog: INFO.yaml entry of kept videos not tested\n'
+            'check passed: 2 rows\n',
         )
 
     def test_check_sami_subtitle_name(t) -> None:

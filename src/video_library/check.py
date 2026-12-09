@@ -766,6 +766,11 @@ class PlanCheck:
         """The show folders where a settled path holds an episode video."""
         return set(_widths_by_show(self._settled_paths))
 
+    @cached_property
+    def _new_folders(self) -> set[str]:
+        """The folders where a settled path holds an episode video."""
+        raise NotImplementedError
+
     @property
     def _held_paths(self) -> list[str]:
         """The old paths of the rows that move or create a file outside

@@ -2453,19 +2453,19 @@ class PlanCheckTests(TestCase):
             },
         )
 
-    @patch.object(PlanCheck, '_new_shows', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_new_folders', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_episode_widths', new_callable=PropertyMock)
     def test__width_problems(
-        t, episode_widths: PropertyMock, new_shows: PropertyMock
+        t, episode_widths: PropertyMock, new_folders: PropertyMock
     ) -> None:
-        with t.subTest('refuses two widths in a show with a new episode'):
+        with t.subTest('refuses two widths in a folder with a new episode'):
             episode_widths.return_value = {
-                'shows/show.one': {
+                'shows/show.one/s01': {
                     2: 'show.one.s01e01.kept.mkv',
                     3: 'show.one.s01e002.new.mkv',
                 },
             }
-            new_shows.return_value = {'shows/show.one'}
+            new_folders.return_value = {'shows/show.one/s01'}
 
             ret = t.plan_check._width_problems
 
@@ -2473,38 +2473,39 @@ class PlanCheckTests(TestCase):
                 ret,
                 [
                     (
-                        'episode numbers of 2 and 3 digits in shows/show.one: '
+                        'episode numbers of 2 and 3 digits in '
+                        'shows/show.one/s01: '
                         'show.one.s01e01.kept.mkv, show.one.s01e002.new.mkv'
                     )
                 ],
             )
 
-        with t.subTest('accepts one width in a show with a new episode'):
+        with t.subTest('accepts one width in a folder with a new episode'):
             episode_widths.return_value = {
-                'shows/show.one': {2: 'show.one.s01e01.kept.mkv'},
+                'shows/show.one/s01': {2: 'show.one.s01e01.kept.mkv'},
             }
-            new_shows.return_value = {'shows/show.one'}
+            new_folders.return_value = {'shows/show.one/s01'}
 
             ret = t.plan_check._width_problems
 
             t.assertEqual(ret, [])
 
-        with t.subTest('accepts two widths in a show without a new episode'):
+        with t.subTest('accepts two widths in a folder without a new episode'):
             episode_widths.return_value = {
-                'shows/show.one': {
+                'shows/show.one/s01': {
                     2: 'show.one.s01e01.kept.mkv',
                     3: 'show.one.s01e002.kept.mkv',
                 },
-                'shows/show.two': {2: 'show.two.s01e01.new.mkv'},
+                'shows/show.one/s02': {2: 'show.one.s02e01.new.mkv'},
             }
-            new_shows.return_value = {'shows/show.two'}
+            new_folders.return_value = {'shows/show.one/s02'}
 
             ret = t.plan_check._width_problems
 
             t.assertEqual(ret, [])
 
-    @patch(f'{SRC}._widths_by_show', autospec=True)
-    def test__episode_widths(t, widths_by_show: Mock) -> None:
+    @patch(f'{SRC}._widths_by_folder', autospec=True)
+    def test__episode_widths(t, widths_by_folder: Mock) -> None:
         t.plan_check._rows = [
             Row('move', 'a.mkv', 'shows/show.one/show.one.s01e01.mkv', ''),
             Row('remove', 'b.mkv', '_removed/b.mkv', ''),
@@ -2525,8 +2526,8 @@ class PlanCheckTests(TestCase):
 
         ret = t.plan_check._episode_widths
 
-        t.assertIs(ret, widths_by_show.return_value)
-        widths_by_show.assert_called_once_with(
+        t.assertIs(ret, widths_by_folder.return_value)
+        widths_by_folder.assert_called_once_with(
             [
                 'shows/show.one/show.one.s01e01.mkv',
                 'shows/show.one/s01/show.one.s01e03.mkv',
@@ -2535,9 +2536,9 @@ class PlanCheckTests(TestCase):
             ]
         )
 
-    @patch(f'{SRC}._widths_by_show', autospec=True)
-    def test__new_shows(t, widths_by_show: Mock) -> None:
-        widths_by_show.return_value = {
+    @patch(f'{SRC}._widths_by_folder', autospec=True)
+    def test__new_folders(t, widths_by_folder: Mock) -> None:
+        widths_by_folder.return_value = {
             'shows/show.one': {2: 'show.one.s01e01.mkv'},
         }
         t.plan_check._rows = [
@@ -2552,10 +2553,10 @@ class PlanCheckTests(TestCase):
             ),
         ]
 
-        ret = t.plan_check._new_shows
+        ret = t.plan_check._new_folders
 
         t.assertEqual(ret, {'shows/show.one'})
-        widths_by_show.assert_called_once_with(
+        widths_by_folder.assert_called_once_with(
             ['shows/show.one/show.one.s01e01.mkv']
         )
 
