@@ -3537,3 +3537,14 @@ class InspectCommandTests(TestCase):
                 f'inspect stopped: bad save file {fifo}: not a regular file; '
                 'a regular file\n',
             )
+
+
+class SkillCommandTests(TestCase):
+    """CLI tests for the video-library skill command."""
+
+    def test_skill(t) -> None:
+        ret = run('skill')
+
+        t.assertEqual(ret.returncode, 0)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(ret.stdout.partition('\n')[0], '# video-library')

@@ -521,6 +521,30 @@ class MainTests(TestCase):
             )
         )
 
+    @patch('sys.stderr', new_callable=StringIO)
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(
+        f'{SRC}.read_guide', autospec=True, return_value='# Guide\n\nA line.'
+    )
+    def test_prints_the_guide(
+        t, read_guide: Mock, stdout: StringIO, stderr: StringIO
+    ) -> None:
+        with t.subTest('prints each line feed of the guide'):
+            ret = main(['skill'])
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(stdout.getvalue(), '# Guide\n\nA line.\n')
+            read_guide.assert_called_once_with()
+        with t.subTest('refuses an argument'):
+            with t.assertRaises(SystemExit) as caught:
+                main(['skill', 'x'])
+
+            t.assertEqual(caught.exception.code, 2)
+            t.assertEqual(
+                stderr.getvalue().splitlines()[-1],
+                'video-library: error: unrecognized arguments: x',
+            )
+
 
 class PrintTests(TestCase):
     """Unit tests for video_library.cli._print."""
