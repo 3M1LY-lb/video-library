@@ -725,6 +725,30 @@ class CatalogTests(TestCase):
                 'name',
             )
 
+        with t.subTest('accepts an extra beside the films of a collection'):
+            t.catalog._tables = {
+                'rule': [
+                    {
+                        'match': 'x',
+                        'movie': 'film.2001',
+                        'collection': 'saga',
+                        'order': '010.0',
+                    },
+                    {'match': 'y', 'collection': 'saga', 'extra': True},
+                ]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            try:
+                ret = t.catalog._rules
+            except ValueError as stop:
+                t.fail(f'stops: {stop}')
+
+            t.assertEqual(
+                [(rule.movie, rule.collection, rule.extra) for rule in ret],
+                [('film.2001', 'saga', False), ('', 'saga', True)],
+            )
+
         with t.subTest('raises ValueError on films with and without an order'):
             t.catalog._tables = {
                 'rule': [
@@ -757,6 +781,26 @@ class CatalogTests(TestCase):
             ),
             (
                 {'show': 'x', 'collection': 'saga', 'order': '020.0'},
+                "collection without movie in the rule 'x'",
+            ),
+            (
+                {'collection': 'saga'},
+                "collection without movie in the rule 'x'",
+            ),
+            (
+                {'collection': 'saga', 'order': '020.0', 'extra': True},
+                "collection without movie in the rule 'x'",
+            ),
+            (
+                {'show': 'x', 'collection': 'saga', 'extra': True},
+                "collection without movie in the rule 'x'",
+            ),
+            (
+                {'collection': 'saga', 'extra': True, 'action': 'remove'},
+                "collection without movie in the rule 'x'",
+            ),
+            (
+                {'collection': 'saga', 'extra': True, 'other': 'movies/x'},
                 "collection without movie in the rule 'x'",
             ),
             (
