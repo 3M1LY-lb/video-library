@@ -42,7 +42,7 @@ def rename(old: Path | str, new: Path | str, folder: int = AT_FDCWD) -> None:
     if renameat2 is None:
         number = errno.ENOSYS
     elif renameat2(
-        AT_FDCWD, os.fsencode(old), AT_FDCWD, os.fsencode(new),
+        folder, os.fsencode(old), folder, os.fsencode(new),
         RENAME_NOREPLACE,
     ):  # fmt: skip
         number = get_errno()
