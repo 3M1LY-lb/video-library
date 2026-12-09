@@ -1325,7 +1325,8 @@ def _info_item(path: str) -> InfoItem:
 def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
     """Return the name with the highest episode number of each width of
     episode number, by folder, for the episode videos of `paths`.
-    The episode number follows the show name, and case does not matter.
+    Each episode number of the code after the show name counts, and case
+    does not matter.
     The folders ascend, and the widths of a folder ascend. A video under
     `extras/` is not an episode video."""
     numbers: list[tuple[str, int, int, str]] = []
@@ -1338,13 +1339,13 @@ def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
             show = path.split('/')[1]
             folder, _, name = path.rpartition('/')
             code = re.match(
-                rf'{re.escape(show)}\.s\d+e(\d+)',
+                rf'{re.escape(show)}\.s\d+((?:e\d+)+)',
                 name,
                 re.ASCII | re.IGNORECASE,
             )
             if code:
-                number = code[1]
-                numbers.append((folder, len(number), int(number), name))
+                for number in re.findall(r'\d+', code[1]):
+                    numbers.append((folder, len(number), int(number), name))
     widths: dict[str, dict[int, str]] = {}
     for folder, width, _, name in sorted(numbers):
         widths.setdefault(folder, {})[width] = name
