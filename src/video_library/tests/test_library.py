@@ -3011,13 +3011,15 @@ class LibraryTests(TestCase):
                 ret = t.library._subtitle_path(key, number)
                 t.assertEqual(ret, expected)
 
-    def test__held_paths(t) -> None:
+    @patch.object(Library, '_kept_target', autospec=True)
+    def test__held_paths(t, kept_target: Mock) -> None:
+        kept_target.side_effect = lambda _, path: f'new/{path}'
         t.library._kept_paths = frozenset({'kept.srt'})
         t.library._follower_targets = {'follower.srt': 'new/follower.srt'}
 
         ret = t.library._held_paths
 
-        t.assertEqual(ret, frozenset({'kept.srt', 'new/follower.srt'}))
+        t.assertEqual(ret, frozenset({'new/kept.srt', 'new/follower.srt'}))
 
     @patch.object(Library, '_library_folder', autospec=True)
     def test__kept_target(t, library_folder: Mock) -> None:
