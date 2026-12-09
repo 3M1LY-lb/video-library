@@ -14,6 +14,7 @@ class ReleaseNameTests(TestCase):
             ('Show.Name.S02E05.Title.1080p.WEB-DL.x264-GRP.mkv', 2),
             ('Show Name - S01 E03 - Title (1080p - NF Web-DL).mp4', 1),
             ('Show Name - 2x07 - Title   [Group].mkv', 2),
+            ('X.S01E1000.Title.mkv', 1),
             ('[Grp] Show Name - 12 - Title [ABCDEF12].mkv', None),
             ('Film.Title.2001.1080p.BluRay.x264-GRP.mkv', None),
         ):
@@ -32,6 +33,8 @@ class ReleaseNameTests(TestCase):
             ('Show Name Extra - 3 [ABCDEF12].mkv', 3),
             ('X.S01E01E02.Title.mkv', 1),
             ('X.S01E10000.Title.mkv', None),
+            ('X.S01E1000.Title.mkv', 1000),
+            ('x.s01e1000e1001e1002.mkv', 1000),
             ('Film.Title.2001.1080p.BluRay.x264-GRP.mkv', None),
         ):
             with t.subTest(name):
