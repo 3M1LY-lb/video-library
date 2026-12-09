@@ -895,6 +895,45 @@ changes no mode and no owner.
   '^staging/one/' and '^staging/two/'`. Give each rule
   of the show, extras included, the same `episode_digits`, or leave the
   key out of each rule.
+- A rule of a film of a show can set `film_folder`, the name of a folder
+  of the film in the show folder. The rule also sets `season = 0` and an
+  `episode` number, so that the film takes the name of a special. The
+  folder name is `s<NN>.<name>`, where `<NN>` is the season that the film
+  follows and `<name>` is a library name, or `s<NN>.<k>.<name>`, where
+  the number `<k>` orders the films that follow one season, such as
+  `s01.1.film.one` and `s01.2.film.two`. The subtitles, the thumb and the
+  `.nfo` of the film follow its video into the folder, and its entry goes
+  into the `INFO.yaml` of the show. A range key of that `INFO.yaml` joins
+  no file of a film folder with a file of another folder. `plan` creates
+  no `.nomedia` in a film folder. This rule places a film after season 1
+  of the show `x`:
+
+  ```toml
+  [[rule]]
+  match = '^staging/X\.The\.Film\.2001'
+  show = 'x'
+  regular_seasons = 2
+  season = 0
+  episode = 900
+  title = 'the.film'
+  film_folder = 's01.the.film.2001'
+  ```
+
+  `plan` moves `staging/X.The.Film.2001.1080p.mkv` to
+  `shows/x/s01.the.film.2001/x.s00e900.the.film.mkv`, and its subtitle
+  `staging/X.The.Film.2001.1080p.en.srt` to
+  `shows/x/s01.the.film.2001/x.s00e900.the.film.en.srt`. When the library
+  holds `shows/x/INFO.yaml`, a rule with `action = 'remove'` and
+  `kept_entries` keeps its entries, as for an episode. `plan` stops at a
+  folder name of another form, such as with `bad film_folder in the rule
+  '^staging/one/': 's1.film.one'; s<NN>.<name> or s<NN>.<k>.<name>, with
+  2 digits for NN, 1 or more digits for k, and for name a text of words
+  of a-z and 0-9, with one dot or hyphen between words`. `plan` also
+  stops at the key on a rule without `show`, such as with `film_folder
+  without show in the rule '^staging/one/'`, on a rule without
+  `season = 0`, such as with `film_folder without season 0 in the rule
+  '^staging/one/'`, and on a rule with `extra`, such as with
+  `film_folder with extra in the rule '^staging/one/'`.
 - A file name states two episodes when its second episode number is one
   more than the first, such as `S01E01E02` or `s01e01-002`. The new name
   of such a file holds both codes: `<show>.s01e01e02.<title>.<ext>`. Its
