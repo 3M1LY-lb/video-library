@@ -2897,6 +2897,42 @@ class PlanCommandTests(TestCase):
         )
         t.assertEqual(checked.returncode, 0, checked.stdout)
 
+    def test_plan_kept_copies_take_the_width_of_a_new_episode(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+            'regular_seasons = 2\n'
+        )
+        t.inputs['listing'].write_text(
+            'f\t10\tshows/x/s01/x.s01e01.a.1080p.mkv\n'
+            'f\t10\tshows/x/s01/x.s01e01.a.720p.mkv\n'
+            'f\t10\tshows/x/s01/x.s01e03e04.c.mkv\n'
+            'f\t10\tstaging/X.S01E100.mkv\n'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        for row in (
+            (
+                'move\tshows/x/s01/x.s01e01.a.1080p.mkv\t'
+                'shows/x/s01/x.s01e001.a.1080p.mkv\t'
+            ),
+            (
+                'move\tshows/x/s01/x.s01e01.a.720p.mkv\t'
+                'shows/x/s01/x.s01e001.a.720p.mkv\t'
+            ),
+            (
+                'move\tshows/x/s01/x.s01e03e04.c.mkv\t'
+                'shows/x/s01/x.s01e003e004.c.mkv\t'
+            ),
+        ):
+            with t.subTest(row):
+                t.assertIn(row, rows)
+        t.assertIn('rulings: 0', ret.stdout.splitlines())
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo
