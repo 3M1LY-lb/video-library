@@ -1310,6 +1310,12 @@ class Library:
                 carried[path] = target
         return carried
 
+    @property
+    def _retargeted(self) -> dict[str, str]:
+        """The new path of each renamed or moved video and of each kept
+        file that the plan renames, by old path."""
+        raise NotImplementedError
+
     @cached_property
     def _renamed(self) -> dict[str, str]:
         """The new path of each listed video that the plan renames in its

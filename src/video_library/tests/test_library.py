@@ -3771,6 +3771,7 @@ class LibraryTests(TestCase):
             'movies/m': {'m.mkv': sentinel.m},
             'shows/x': {'x.s01e01.mkv': sentinel.x},
         }
+        t.library._reflowed = {}
 
         with t.subTest('returns the new path of the owner of a kept key'):
             t.library._renamed = {
@@ -3815,6 +3816,22 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {})
             owns.assert_called_once_with(
                 t.library, 'shows/x/extras/x.s01e01.mkv'
+            )
+
+        with t.subTest('returns the new path of a kept video of a kept key'):
+            t.library.__dict__.pop('_carried', None)
+            owns.reset_mock()
+            owns.return_value = True
+            t.library._renamed = {}
+            t.library._reflowed = {
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv',
+                'shows/x/s01/x.s01e01.en.srt': 'shows/x/s01/x.s01e001.en.srt',
+            }
+
+            ret = t.library._carried
+
+            t.assertEqual(
+                ret, {'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'}
             )
 
     @patch(f'{SRC}.key_owner', autospec=True)
@@ -4042,6 +4059,20 @@ class LibraryTests(TestCase):
             ret = t.library._moved
 
             t.assertEqual(ret, frozenset({'movies/x/010.0.f/f.mkv'}))
+
+    def test__retargeted(t) -> None:
+        t.library._renamed = {'shows/x/x.s01e9.mkv': 'shows/x/x.s01e009.mkv'}
+        t.library._reflowed = {'shows/x/x.s01e8.mkv': 'shows/x/x.s01e008.mkv'}
+
+        ret = t.library._retargeted
+
+        t.assertEqual(
+            list(ret.items()),
+            [
+                ('shows/x/x.s01e9.mkv', 'shows/x/x.s01e009.mkv'),
+                ('shows/x/x.s01e8.mkv', 'shows/x/x.s01e008.mkv'),
+            ],
+        )
 
     def test__renamed(t) -> None:
         with t.subTest('returns the new path of a video in its folder'):
