@@ -1,5 +1,6 @@
 """The functions of the tool: write a plan, and check a plan."""
 
+from importlib.resources import files
 from pathlib import Path
 
 from video_library.apply import DriveRun
@@ -222,4 +223,6 @@ def read_guide() -> str:
         The text of the package file `SKILL.md` after its frontmatter,
         with no blank line at either end.
     """
-    raise NotImplementedError
+    guide = files('video_library').joinpath('SKILL.md')
+    text = guide.read_text(encoding='utf-8')
+    return text.partition('\n---\n')[2].strip()
