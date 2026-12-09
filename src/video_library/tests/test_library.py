@@ -3028,6 +3028,9 @@ class LibraryTests(TestCase):
             show = Mock(spec=library.Show)
             show.kept_path.return_value = 'shows/x/s01/x.s01e099.d.mkv'
             t.library._library_shows = {'shows/x': show}
+            t.library._placements = {
+                'shows/x/s01/x.s01e99.d.mkv': placement('keep')
+            }
 
             ret = t.library._kept_target('shows/x/s01/x.s01e99.d.mkv')
 
@@ -3045,10 +3048,119 @@ class LibraryTests(TestCase):
             library_folder.reset_mock()
             library_folder.return_value = 'movies/m'
             t.library._library_shows = {}
+            t.library._placements = {'movies/m/m.kept.mkv': placement('keep')}
 
             ret = t.library._kept_target('movies/m/m.kept.mkv')
 
             t.assertEqual(ret, 'movies/m/m.kept.mkv')
+
+        with t.subTest('renames a file that starts with a renamed stem'):
+            library_folder.reset_mock()
+            library_folder.return_value = 'shows/x'
+            show = Mock(spec=library.Show)
+            show.kept_path.return_value = 'shows/x/s01/x.s01e099.d.en.srt'
+            t.library._library_shows = {'shows/x': show}
+            t.library._placements = {
+                'shows/x/s01/x.s01e99.d.en.srt': placement(
+                    'keep', extension='srt'
+                ),
+            }
+            t.library._reflowed_stems = (
+                'shows/x/s01/x.s01e99.d.',
+                'shows/x/s01/x.s01e99.d-',
+            )
+
+            ret = t.library._kept_target('shows/x/s01/x.s01e99.d.en.srt')
+
+            t.assertEqual(ret, 'shows/x/s01/x.s01e099.d.en.srt')
+
+        with t.subTest('keeps a file that follows no renamed video'):
+            library_folder.reset_mock()
+            library_folder.return_value = 'shows/x'
+            show = Mock(spec=library.Show)
+            show.kept_path.return_value = 'shows/x/s01/x.s01e050.gone.en.srt'
+            t.library._library_shows = {'shows/x': show}
+            t.library._placements = {
+                'shows/x/s01/x.s01e50.gone.en.srt': placement(
+                    'keep', extension='srt'
+                ),
+            }
+            t.library._reflowed_stems = (
+                'shows/x/s01/x.s01e99.d.',
+                'shows/x/s01/x.s01e99.d-',
+            )
+
+            ret = t.library._kept_target('shows/x/s01/x.s01e50.gone.en.srt')
+
+            t.assertEqual(ret, 'shows/x/s01/x.s01e50.gone.en.srt')
+
+        with t.subTest('keeps a file of a longer episode code'):
+            library_folder.reset_mock()
+            library_folder.return_value = 'shows/x'
+            show = Mock(spec=library.Show)
+            show.kept_path.return_value = 'shows/x/s01/x.s01e010.en.srt'
+            t.library._library_shows = {'shows/x': show}
+            t.library._placements = {
+                'shows/x/s01/x.s01e10.en.srt': placement(
+                    'keep', extension='srt'
+                ),
+            }
+            t.library._reflowed_stems = (
+                'shows/x/s01/x.s01e1.',
+                'shows/x/s01/x.s01e1-',
+            )
+
+            ret = t.library._kept_target('shows/x/s01/x.s01e10.en.srt')
+
+            t.assertEqual(ret, 'shows/x/s01/x.s01e10.en.srt')
+
+        with t.subTest('keeps a file of a longer title'):
+            library_folder.reset_mock()
+            library_folder.return_value = 'shows/x'
+            show = Mock(spec=library.Show)
+            show.kept_path.return_value = 'shows/x/s01/x.s01e005.ab.en.srt'
+            t.library._library_shows = {'shows/x': show}
+            t.library._placements = {
+                'shows/x/s01/x.s01e05.ab.en.srt': placement(
+                    'keep', extension='srt'
+                ),
+            }
+            t.library._reflowed_stems = (
+                'shows/x/s01/x.s01e05.a.',
+                'shows/x/s01/x.s01e05.a-',
+            )
+
+            ret = t.library._kept_target('shows/x/s01/x.s01e05.ab.en.srt')
+
+            t.assertEqual(ret, 'shows/x/s01/x.s01e05.ab.en.srt')
+
+    @patch.object(Library, '_kept_target', autospec=True)
+    def test__reflowed_stems(t, kept_target: Mock) -> None:
+        targets = {
+            'shows/x/s01/x.s01e99.d.mkv': 'shows/x/s01/x.s01e099.d.mkv',
+            'shows/x/s01/x.s01e100.e.mkv': 'shows/x/s01/x.s01e100.e.mkv',
+            'shows/y/s01/y.s01e5.mkv': 'shows/y/s01/y.s01e005.mkv',
+        }
+        kept_target.side_effect = lambda _, path: targets[path]
+        t.library._kept_videos = {
+            'shows/x': [
+                'shows/x/s01/x.s01e99.d.mkv',
+                'shows/x/s01/x.s01e100.e.mkv',
+            ],
+            'shows/y': ['shows/y/s01/y.s01e5.mkv'],
+        }
+
+        ret = t.library._reflowed_stems
+
+        t.assertEqual(
+            ret,
+            (
+                'shows/x/s01/x.s01e99.d.',
+                'shows/x/s01/x.s01e99.d-',
+                'shows/y/s01/y.s01e5.',
+                'shows/y/s01/y.s01e5-',
+            ),
+        )
 
     def test__kept_paths(t) -> None:
         t.library._placements = {

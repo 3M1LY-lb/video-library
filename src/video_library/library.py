@@ -1051,6 +1051,12 @@ class Library:
         return show.kept_path(path) if show else path
 
     @cached_property
+    def _reflowed_stems(self) -> tuple[str, ...]:
+        """The old path of each kept video that the plan renames, once
+        with `.` and once with `-` in place of its extension."""
+        raise NotImplementedError
+
+    @cached_property
     def _kept_paths(self) -> frozenset[str]:
         """The paths of the kept files."""
         return frozenset(
