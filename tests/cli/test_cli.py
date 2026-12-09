@@ -2933,6 +2933,63 @@ class PlanCommandTests(TestCase):
                 t.assertIn(row, rows)
         t.assertIn('rulings: 0', ret.stdout.splitlines())
 
+    def test_plan_reads_back_a_file_of_3_episodes(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+            'regular_seasons = 2\nseason = 1\nepisode = 98\n'
+            'episode_count = 3\n'
+        )
+        t.inputs['listing'].write_text('f\t10\tstaging/X.S01E98.mkv\n')
+
+        # The first plan writes the file that the second plan reads.
+        run(*t.plan_arguments)
+        written = [
+            row.split('\t')[2]
+            for row in (t.out / 'plan.tsv').read_text().splitlines()
+                if row.startswith('move\t')
+        ]  # fmt: skip
+
+        info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        info.parent.mkdir(parents=True)
+        info.write_text((t.out / 'preview/shows/x/INFO.yaml').read_text())
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\n"
+            "action = 'remove'\n"
+            "kept_entries = ['x.s01e098e099e100.mkv']\n\n"
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+            'regular_seasons = 2\n'
+        )
+        t.inputs['listing'].write_text(
+            'f\t10\tshows/x/INFO.yaml\n'
+            + ''.join(f'f\t10\t{path}\n' for path in written)
+            + 'f\t10\tstaging/X.S01E05.mkv\n'
+        )
+        second = t.root / 'second'
+
+        planned = run(*t.plan_arguments[:-1], str(second))
+        checked = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(second / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(written, ['shows/x/s01/x.s01e098e099e100.mkv'])
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        rows = (second / 'plan.tsv').read_text().splitlines()
+        for row in (
+            (
+                'keep\tshows/x/s01/x.s01e098e099e100.mkv\t'
+                'shows/x/s01/x.s01e098e099e100.mkv\t'
+            ),
+            'move\tstaging/X.S01E05.mkv\tshows/x/s01/x.s01e005.mkv\t',
+        ):
+            with t.subTest(row):
+                t.assertIn(row, rows)
+        t.assertEqual(checked.returncode, 0, checked.stdout)
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo
