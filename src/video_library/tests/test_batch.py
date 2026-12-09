@@ -1129,6 +1129,7 @@ class ReadWholeTests(TestCase):
     def test_reads_the_regular_file_without_a_block(t, os: Mock) -> None:
         os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
         os.O_NONBLOCK = O_NONBLOCK
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         file = os.fdopen.return_value.__enter__.return_value
         file.read.return_value = b'data'
@@ -1136,6 +1137,7 @@ class ReadWholeTests(TestCase):
         ret = _read_whole(Path('batch.json'))
 
         t.assertEqual(ret, b'data')
+        os.stat.assert_called_once_with(Path('batch.json'))
         os.open.assert_called_once_with(
             Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK
         )
@@ -1149,14 +1151,17 @@ class ReadWholeTests(TestCase):
     @patch(f'{SRC}.os', autospec=True)
     def test_refuses_a_file_that_is_not_regular(t, os: Mock) -> None:
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFIFO)
-        for label, open_error, closes in (
-            ('refuses a FIFO by its mode', None,
-             [call(os.open.return_value)]),
-            ('refuses a socket, whose open fails with ENXIO',
-             OSError(ENXIO, 'No such device or address'), []),
+        for label, mode, open_error, opens, closes in (
+            ('refuses a FIFO by the stat, before the open', S_IFIFO, None,
+             0, []),
+            ('refuses a FIFO that replaces the file after the stat',
+             S_IFREG, None, 1, [call(os.open.return_value)]),
+            ('refuses a socket after the stat, by the ENXIO of its open',
+             S_IFREG, OSError(ENXIO, 'No such device or address'), 1, []),
         ):  # fmt: skip
             with t.subTest(label):
                 os.reset_mock()
+                os.stat.return_value = Mock(spec=['st_mode'], st_mode=mode)
                 os.open.side_effect = open_error
 
                 with t.assertRaises(_BadFile) as caught:
@@ -1165,11 +1170,13 @@ class ReadWholeTests(TestCase):
                 t.assertEqual(
                     str(caught.exception), 'not a regular file; a regular file'
                 )
+                t.assertEqual(os.open.call_count, opens)
                 os.fdopen.assert_not_called()
                 t.assertEqual(os.close.call_args_list, closes)
 
     @patch(f'{SRC}.os', autospec=True)
     def test_keeps_another_error_of_the_open(t, os: Mock) -> None:
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         os.open.side_effect = FileNotFoundError(
             2, 'No such file or directory', 'batch.json'
         )
@@ -1184,6 +1191,7 @@ class ReadWholeTests(TestCase):
 
     @patch(f'{SRC}.os', autospec=True)
     def test_refuses_a_file_above_256_mib(t, os: Mock) -> None:
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         data = MagicMock(spec=bytes)
         os.fdopen.return_value.__enter__.return_value.read.return_value = data
