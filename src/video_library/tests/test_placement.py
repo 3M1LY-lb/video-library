@@ -1,6 +1,6 @@
 import re
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from video_library.placement import (
     Placement,
@@ -1121,6 +1121,82 @@ class ShowTests(TestCase):
                 'shows/show.one/s00': [5, 208],
             },
         )
+
+    @patch.object(Show, 'width', autospec=True, return_value=3)
+    def test_kept_path(t, width: Mock) -> None:
+        t.show._touched_folders = frozenset({'shows/show.one/s01'})
+        t.show._code_pattern = re.compile(
+            r'show\.one\.s\d+((?:e\d+)+)(?=[.-])'
+        )
+        for path, expected in (
+            ('shows/show.one/s01/show.one.s01e99.d.mkv',
+             'shows/show.one/s01/show.one.s01e099.d.mkv'),
+            ('shows/show.one/s01/show.one.s01e03e04.c.mkv',
+             'shows/show.one/s01/show.one.s01e003e004.c.mkv'),
+            ('shows/show.one/s01/show.one.s01e99.d-thumb.jpg',
+             'shows/show.one/s01/show.one.s01e099.d-thumb.jpg'),
+            ('shows/show.one/s01/show.one.s01e5.d.en.srt',
+             'shows/show.one/s01/show.one.s01e005.d.en.srt'),
+            ('shows/show.one/s01/show.one.s01e1234.f.mkv',
+             'shows/show.one/s01/show.one.s01e1234.f.mkv'),
+            ('shows/show.one/s01/show.one.s01.notes.txt',
+             'shows/show.one/s01/show.one.s01.notes.txt'),
+            ('shows/show.one/s02/show.one.s02e01.e.mkv',
+             'shows/show.one/s02/show.one.s02e01.e.mkv'),
+        ):  # fmt: skip
+            with t.subTest(path):
+                ret = t.show.kept_path(path)
+                t.assertEqual(ret, expected)
+
+        with t.subTest('reads the width of the folder of the file'):
+            width.reset_mock()
+
+            ret = t.show.kept_path('shows/show.one/s01/show.one.s01e99.d.mkv')
+
+            t.assertEqual(ret, 'shows/show.one/s01/show.one.s01e099.d.mkv')
+            t.assertEqual(
+                width.mock_calls, [call(t.show, 'shows/show.one/s01')]
+            )
+
+    def test__touched_folders(t) -> None:
+        t.show._regular_seasons = 2
+        t.show._placements = [
+            Mock(
+                spec=['kind', 'season', 'film_folder'],
+                kind=kind,
+                season=season,
+                film_folder='',
+            )
+            for kind, season in (
+                ('episode', 1),
+                ('episode', 1),
+                ('episode', 3),
+                ('episode', None),
+                ('extra', 2),
+            )
+        ]
+
+        ret = t.show._touched_folders
+
+        t.assertEqual(
+            ret, frozenset({'shows/show.one/s01', 'shows/show.one/s03'})
+        )
+
+    def test__code_pattern(t) -> None:
+        ret = t.show._code_pattern
+
+        for name, expected in (
+            ('show.one.s01e99.d.mkv', 'e99'),
+            ('show.one.s01e03e04-thumb.jpg', 'e03e04'),
+            ('show.one.s01e099.en.srt', 'e099'),
+            ('show.one.s01.d.mkv', None),
+            ('show.one.s01e99x.mkv', None),
+            ('showXone.s01e99.d.mkv', None),
+            ('other.show.one.s01e99.d.mkv', None),
+        ):
+            with t.subTest(name):
+                found = ret.match(name)
+                t.assertEqual(found and found[1], expected)
 
 
 class EpisodeCodesTests(TestCase):

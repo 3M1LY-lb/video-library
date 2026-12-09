@@ -758,6 +758,36 @@ class Show:
                     )
         return numbers
 
+    def kept_path(self, path: str) -> str:
+        """Return the new path of a kept file of the show.
+
+        In a folder where the plan places an episode, each episode number
+        of the code that starts the file name takes the width of the
+        folder. A number never loses a digit.
+
+        Parameters
+        ----------
+        path
+            The path of a kept file in a folder of the show.
+
+        Returns
+        -------
+        str
+            The new path, or `path` when no number gains a digit.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _touched_folders(self) -> frozenset[str]:
+        """The folders where the plan places an episode."""
+        raise NotImplementedError
+
+    @cached_property
+    def _code_pattern(self) -> re.Pattern[str]:
+        """The start of the file name of an episode file of the show, with
+        its episode numbers in group 1."""
+        raise NotImplementedError
+
 
 def extra_path(folder: str, placement: ShowFile) -> str:
     """Return the path of an extra in the `extras/` folder of the library
