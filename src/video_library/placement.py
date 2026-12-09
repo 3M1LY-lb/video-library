@@ -806,6 +806,22 @@ class Show:
             rf'{re.escape(self._folder)}\.s\d+((?:e\d+)+)(?=[.-])'
         )
 
+    def last_episode(self, folder: str) -> int:
+        """Return the largest episode number of one folder of the show
+        after the plan.
+
+        Parameters
+        ----------
+        folder
+            A folder of the show that holds an episode after the plan.
+
+        Returns
+        -------
+        int
+            The largest episode number of the folder.
+        """
+        raise NotImplementedError
+
 
 def extra_path(folder: str, placement: ShowFile) -> str:
     """Return the path of an extra in the `extras/` folder of the library

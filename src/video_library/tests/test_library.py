@@ -847,6 +847,7 @@ class LibraryTests(TestCase):
         t.library._nfo_folders = {'movies/x/030.0.c', 'movies/x/040.0.d'}
         t.library._nfo_notes = ['nfo note one', 'nfo note two']
         t.library._language_notes = ['language note']
+        t.library._reflow_notes = ['reflow note']
 
         ret = t.library.notes
 
@@ -864,6 +865,7 @@ class LibraryTests(TestCase):
                 'nfo note one',
                 'nfo note two',
                 'language note',
+                'reflow note',
             ],
         )
 
@@ -923,6 +925,59 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret, {'movies/x/010.0.a', 'movies/x/020.0.b', 'movies/x/040.0.d'}
         )
+
+    @patch.object(Library, '_reflow_note', autospec=True)
+    def test__reflow_notes(t, reflow_note: Mock) -> None:
+        reflow_note.side_effect = lambda _, folder, count: f'{folder}: {count}'
+        t.library._reflowed_counts = {'shows/x/s02': 1, 'shows/x/s01': 7}
+
+        ret = t.library._reflow_notes
+
+        t.assertEqual(ret, ['shows/x/s01: 7', 'shows/x/s02: 1'])
+
+    def test__reflowed_counts(t) -> None:
+        t.library._reflowed = {
+            'shows/x/s01/one.mkv': 'shows/x/s01/one.wide.mkv',
+            'shows/x/s01/one.en.srt': 'shows/x/s01/one.wide.en.srt',
+            'shows/x/s02/two.mkv': 'shows/x/s02/two.wide.mkv',
+        }
+
+        ret = t.library._reflowed_counts
+
+        t.assertEqual(ret, {'shows/x/s01': 2, 'shows/x/s02': 1})
+
+    @patch.object(
+        Library, '_library_folder', autospec=True, return_value='shows/x'
+    )
+    def test__reflow_note(t, library_folder: Mock) -> None:
+        show = Mock(spec=library.Show)
+        show.width.return_value = 3
+        show.last_episode.return_value = 100
+        t.library._library_shows = {'shows/x': show}
+
+        with t.subTest('names files in the plural'):
+            ret = t.library._reflow_note('shows/x/s01', 7)
+
+            t.assertEqual(
+                ret,
+                'shows/x/s01 takes 3 digits for episode 100: 7 files renamed',
+            )
+            t.assertEqual(
+                library_folder.mock_calls, [call(t.library, 'shows/x/s01')]
+            )
+            t.assertEqual(show.width.mock_calls, [call('shows/x/s01')])
+            t.assertEqual(show.last_episode.mock_calls, [call('shows/x/s01')])
+
+        with t.subTest('names one file in the singular'):
+            library_folder.reset_mock()
+            show.reset_mock()
+
+            ret = t.library._reflow_note('shows/x/s01', 1)
+
+            t.assertEqual(
+                ret,
+                'shows/x/s01 takes 3 digits for episode 100: 1 file renamed',
+            )
 
     @patch.object(Library, '_film_nfo', autospec=True)
     def test__nfo_notes(t, film_nfo: Mock) -> None:

@@ -2847,6 +2847,56 @@ class PlanCommandTests(TestCase):
             r'shows/hand\.show\ncheck passed: \d+ rows\n\Z',
         )
 
+    def test_plan_kept_files_take_the_width_of_a_new_episode(t) -> None:
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text('files:\n  x.s01e99.d.mkv:\n    group: OLD\n')
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\n"
+            "action = 'remove'\n"
+            "kept_entries = ['x.s01e99.d.mkv']\n\n"
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+            'regular_seasons = 2\n'
+        )
+        t.inputs['listing'].write_text(
+            'f\t10\tshows/x/INFO.yaml\n'
+            'f\t10\tshows/x/s01/x.s01e99.d.en.srt\n'
+            'f\t10\tshows/x/s01/x.s01e99.d.mkv\n'
+            'f\t10\tstaging/X.S01E100.mkv\n'
+        )
+
+        planned = run(*t.plan_arguments)
+        checked = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        for row in (
+            (
+                'move\tshows/x/s01/x.s01e99.d.en.srt\t'
+                'shows/x/s01/x.s01e099.d.en.srt\t'
+            ),
+            'move\tshows/x/s01/x.s01e99.d.mkv\tshows/x/s01/x.s01e099.d.mkv\t',
+            'move\tstaging/X.S01E100.mkv\tshows/x/s01/x.s01e100.mkv\t',
+        ):
+            with t.subTest(row):
+                t.assertIn(row, rows)
+        t.assertIn(
+            'shows/x/s01 takes 3 digits for episode 100: 2 files renamed',
+            planned.stdout.splitlines(),
+        )
+        t.assertIn(
+            '  x.s01e099.d.mkv:\n    group: OLD\n',
+            (t.out / 'preview/shows/x/INFO.yaml').read_text(),
+        )
+        t.assertEqual(checked.returncode, 0, checked.stdout)
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo

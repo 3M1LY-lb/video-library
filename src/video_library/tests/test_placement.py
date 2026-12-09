@@ -1198,6 +1198,16 @@ class ShowTests(TestCase):
                 found = ret.match(name)
                 t.assertEqual(found and found[1], expected)
 
+    def test_last_episode(t) -> None:
+        t.show._folder_numbers = {
+            'shows/show.one/s01': [1, 100, 99],
+            'shows/show.one/s02': [120],
+        }
+
+        ret = t.show.last_episode('shows/show.one/s01')
+
+        t.assertEqual(ret, 100)
+
 
 class EpisodeCodesTests(TestCase):
     """Unit tests for video_library.placement.episode_codes."""

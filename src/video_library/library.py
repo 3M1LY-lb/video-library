@@ -794,6 +794,24 @@ class Library:
         ]  # fmt: skip
 
     @cached_property
+    def _reflow_notes(self) -> list[str]:
+        """One line for each folder where the plan renames kept files to
+        the width of the folder, in folder order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _reflowed_counts(self) -> dict[str, int]:
+        """The count of the kept files that the plan renames, by their
+        folder."""
+        raise NotImplementedError
+
+    def _reflow_note(self, folder: str, count: int) -> str:
+        """Return the note of one folder where the plan renames `count`
+        kept files: the width of the folder and its largest episode
+        number."""
+        raise NotImplementedError
+
+    @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
         subtitles = {
