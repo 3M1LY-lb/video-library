@@ -60,6 +60,7 @@ class InfoItem(NamedTuple):
     unkeyed: bool = False
     moved: bool = False
     in_film_folder: bool = False
+    width: int = 2
 
     @property
     def last_code(self) -> Code:

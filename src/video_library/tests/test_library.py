@@ -3120,10 +3120,13 @@ class LibraryTests(TestCase):
             'x.mkv': placement('extra', crc32=''),
         }
         t.library._rules = {
-            'e.mkv': rule(show='x', episode_digits=3),
+            'e.mkv': rule(show='x'),
             'm.mkv': rule(movie='m.2001', show='x'),
-            'x.mkv': rule(show='x', extra=True, episode_digits=3),
+            'x.mkv': rule(show='x', extra=True),
         }
+        show = Mock(spec=['width'])
+        show.width.return_value = 3
+        t.library._shows = {'x': show}
         t.library._targets = {
             'e.mkv': 'shows/x/x.s01e02e03.mkv',
             'm.mkv': 'movies/m.2001/m.2001.mkv',
@@ -3176,7 +3179,6 @@ class LibraryTests(TestCase):
                         kept_files=[],
                         collection='',
                         order='',
-                        episode_digits=None,
                     ),
                     call(
                         [
@@ -3195,6 +3197,7 @@ class LibraryTests(TestCase):
                                 '',
                                 False,
                                 count=2,
+                                width=3,
                             ),
                         ],
                         library_folder='shows/x',
@@ -3206,10 +3209,10 @@ class LibraryTests(TestCase):
                         kept_files=sentinel.kept_files,
                         collection='',
                         order='',
-                        episode_digits=3,
                     ),
                 ],
             )
+            show.width.assert_called_once_with('shows/x')
 
         with t.subTest('keeps both files of a shared target in order'):
             info_file_class.reset_mock()
@@ -3325,7 +3328,6 @@ class LibraryTests(TestCase):
                 kept_files=sentinel.files,
                 collection='',
                 order='',
-                episode_digits=None,
             )
 
         with t.subTest('writes a file for a kept video that a video leaves'):
@@ -3393,7 +3395,6 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='',
                 order='',
-                episode_digits=None,
             )
 
         with t.subTest('marks the item of a copy'):
@@ -3424,6 +3425,7 @@ class LibraryTests(TestCase):
                         False,
                         count=1,
                         copy=True,
+                        width=3,
                     )
                 ],
             )
@@ -3464,6 +3466,7 @@ class LibraryTests(TestCase):
                         's01.film.one',
                         count=1,
                         in_film_folder=True,
+                        width=3,
                     )
                 ],
             )
@@ -3497,6 +3500,7 @@ class LibraryTests(TestCase):
                         count=1,
                         copy=True,
                         unkeyed=True,
+                        width=3,
                     )
                 ],
             )
@@ -3531,6 +3535,7 @@ class LibraryTests(TestCase):
                         False,
                         count=1,
                         moved=True,
+                        width=3,
                     )
                 ],
             )
@@ -3565,7 +3570,6 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='saga',
                 order='020.0',
-                episode_digits=None,
             )
 
         with t.subTest('raises ValueError for kept videos that lose entries'):

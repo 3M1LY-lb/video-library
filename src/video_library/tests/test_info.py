@@ -39,10 +39,16 @@ OLD_FILE = (
 
 
 def item(
-    name: str, code: object, attributes: dict[str, str], count: int = 1
+    name: str,
+    code: object,
+    attributes: dict[str, str],
+    count: int = 1,
+    width: int = 2,
 ) -> InfoItem:
     """Return an info item without a CRC32 value."""
-    return InfoItem(name, code, attributes, '', False, count=count)
+    return InfoItem(
+        name, code, attributes, '', False, count=count, width=width
+    )
 
 
 def extra(name: str, attributes: dict[str, str]) -> InfoItem:
@@ -271,9 +277,9 @@ class InfoFileTests(TestCase):
             ),
             (
                 [
-                    item('x.s01e099.mkv', (1, 99), PLAIN),
-                    item('x.s01e100.mkv', (1, 100), PLAIN),
-                    item('x.s02e001.mkv', (2, 1), OTHER),
+                    item('x.s01e099.mkv', (1, 99), PLAIN, width=3),
+                    item('x.s01e100.mkv', (1, 100), PLAIN, width=3),
+                    item('x.s02e001.mkv', (2, 1), OTHER, width=3),
                 ],
                 [('s01e099-s01e100', PLAIN), ('x.s02e001.mkv', OTHER)],
             ),
@@ -290,10 +296,19 @@ class InfoFileTests(TestCase):
             ),
             (
                 [
-                    item('x.s01e098.mkv', (1, 98), PLAIN),
-                    item('x.s01e099e100.mkv', (1, 99), PLAIN, 2),
+                    item('x.s01e098.mkv', (1, 98), PLAIN, width=3),
+                    item('x.s01e099e100.mkv', (1, 99), PLAIN, 2, width=3),
                 ],
                 [('s01e098-s01e100', PLAIN)],
+            ),
+            (
+                [
+                    item('v.s00e100.mkv', (0, 100), PLAIN, width=3),
+                    item('v.s01e01.mkv', (1, 1), PLAIN),
+                    item('v.s01e02.mkv', (1, 2), PLAIN),
+                    item('v.s01e03.mkv', (1, 3), OTHER),
+                ],
+                [('s00e100-s01e02', PLAIN), ('v.s01e03.mkv', OTHER)],
             ),
             (
                 [
