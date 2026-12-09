@@ -211,3 +211,15 @@ def drive_run(
         journal,
         scope=scope,
     )
+
+
+def read_guide() -> str:
+    """Return the guide for an agent that `video-library skill` prints.
+
+    Returns
+    -------
+    str
+        The text of the package file `SKILL.md` after its frontmatter,
+        with no blank line at either end.
+    """
+    raise NotImplementedError

@@ -8,6 +8,7 @@ from video_library.lib import (
     check_plan,
     drive_run,
     import_listing,
+    read_guide,
     write_plan,
 )
 
@@ -298,3 +299,25 @@ class ImportListingTests(TestCase):
             import_listing(sentinel.listing, sentinel.batch)
 
         t.assertEqual(str(caught.exception), 'stop')
+
+
+class ReadGuideTests(TestCase):
+    """Unit tests for video_library.lib.read_guide."""
+
+    @patch(f'{SRC}.files', autospec=True)
+    def test_read_guide(t, files: Mock) -> None:
+        package = Mock(spec=['joinpath'])
+        resource = Mock(spec=['read_text'])
+        files.return_value = package
+        package.joinpath.return_value = resource
+        resource.read_text.return_value = (
+            '---\nname: guide\n---\n\n# Title\n\n---\n\nThe last line.\n'
+        )
+
+        ret = read_guide()
+
+        # The text keeps a rule line of its own.
+        t.assertEqual(ret, '# Title\n\n---\n\nThe last line.')
+        files.assert_called_once_with('video_library')
+        package.joinpath.assert_called_once_with('SKILL.md')
+        resource.read_text.assert_called_once_with(encoding='utf-8')
