@@ -1,5 +1,5 @@
-"""The command line: `video-library plan`, `check`, the drive commands and
-`inspect`."""
+"""The command line: `video-library plan`, `check`, the drive commands,
+`inspect` and `skill`."""
 
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
@@ -16,6 +16,7 @@ from video_library.lib import (
     check_plan,
     drive_run,
     import_listing,
+    read_guide,
     write_plan,
 )
 
@@ -75,6 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         return _check(arguments)
     if arguments.command == 'inspect':
         return _inspect(arguments)
+    if arguments.command == 'skill':
+        print(read_guide())
+        return 0
     return _drive(arguments)
 
 
@@ -118,6 +122,7 @@ def _parser() -> ArgumentParser:
         'status', help='print the state of the save file of a batch'
     )
     status.add_argument('--batch', type=_batch, required=True)
+    commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
 
