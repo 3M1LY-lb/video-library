@@ -121,8 +121,8 @@ def disagreements_text(
     """Return `DISAGREEMENTS.txt`: name claims that the streams refute."""
     blocks = [DISAGREEMENTS_HEAD]
     blocks.extend(
-        f'file: {item.new}\n'
-        f'was: {item.old}\n'
+        f'file: {escaped(item.new)}\n'
+        f'was: {escaped(item.old)}\n'
         f'fact: {item.fact}\n'
         f'old name says: {item.claim}\n'
         f'stream data says: {escaped(item.held)}'
@@ -130,7 +130,10 @@ def disagreements_text(
     )
     if overrides:
         blocks.append(OVERRIDES_HEAD)
-        blocks.extend(f'file: {new}\nwas: {old}' for old, new in overrides)
+        blocks.extend(
+            f'file: {escaped(new)}\nwas: {escaped(old)}'
+            for old, new in overrides
+        )
     return '\n\n'.join(blocks) + '\n'
 
 
