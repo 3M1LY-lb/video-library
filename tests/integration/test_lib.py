@@ -2383,6 +2383,25 @@ class WritePlanTests(TestCase):
         t.assertIn('  x.s00e900.the.film.mkv:', info.splitlines())
         t.assertEqual(problems, [])
 
+    def test_films_in_two_film_folders(t) -> None:
+        t.inputs['listing'].write_text(
+            listing_of(['staging/Film.One.mkv', 'staging/Film.Two.mkv'])
+        )
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/Film.One'\nshow = 'x'\n"
+            'regular_seasons = 2\nseason = 0\nepisode = 900\n'
+            "title = 'film.one'\nfilm_folder = 's01.1.film.one'\n\n"
+            "[[rule]]\nmatch = '^staging/Film.Two'\nshow = 'x'\n"
+            'regular_seasons = 2\nseason = 0\nepisode = 901\n'
+            "title = 'film.two'\nfilm_folder = 's01.2.film.two'\n"
+        )
+
+        write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+        lines = (t.out / 'preview/shows/x/INFO.yaml').read_text().splitlines()
+
+        t.assertIn('  x.s00e900.film.one.mkv:', lines)
+        t.assertIn('  x.s00e901.film.two.mkv:', lines)
+
     def test_new_info_file_at_a_kept_info_file(t) -> None:
         t.inputs['catalog'].write_text(
             "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"

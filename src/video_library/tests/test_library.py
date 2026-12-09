@@ -22,6 +22,7 @@ PLACEMENT_FACTS = [
     'number', 'show_artwork_path', 'replaced_language',
     'artwork_owner',
     'title_holds_label',
+    'film_folder',
 ]  # fmt: skip
 
 
@@ -30,7 +31,7 @@ def placement(kind: str, **facts: object) -> Mock:
     values = {
         'season': None, 'episode': None, 'extension': 'mkv',
         'role': '', 'region': '', 'track': 0, 'number': 0,
-        'title_holds_label': False,
+        'title_holds_label': False, 'film_folder': '',
     } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
 
@@ -3416,6 +3417,46 @@ class LibraryTests(TestCase):
                         False,
                         count=1,
                         copy=True,
+                    )
+                ],
+            )
+
+        with t.subTest('marks the item of an episode in a film folder'):
+            t.library.__dict__.pop('_info_files', None)
+            t.library._placements = {
+                'f.mkv': placement(
+                    'episode',
+                    season=0,
+                    episode=900,
+                    episode_count=1,
+                    crc32='',
+                    film_folder='s01.film.one',
+                ),
+            }
+            t.library._rules = {'f.mkv': rule(show='x')}
+            t.library._targets = {
+                'f.mkv': 'shows/x/s01.film.one/x.s00e900.mkv'
+            }
+            t.library._attributes = {'f.mkv': sentinel.f}
+            t.library._kept_entries = {}
+            t.library._copy_cases = {}
+
+            ret = t.library._info_files
+
+            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            items = info_file_class.call_args.args[0]
+            t.assertEqual(
+                items,
+                [
+                    library.InfoItem(
+                        'x.s00e900.mkv',
+                        (0, 900),
+                        sentinel.f,
+                        '',
+                        False,
+                        's01.film.one',
+                        count=1,
+                        in_film_folder=True,
                     )
                 ],
             )

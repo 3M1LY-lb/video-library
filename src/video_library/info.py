@@ -59,6 +59,7 @@ class InfoItem(NamedTuple):
     copy: bool = False
     unkeyed: bool = False
     moved: bool = False
+    in_film_folder: bool = False
 
     @property
     def last_code(self) -> Code:
@@ -358,6 +359,11 @@ class InfoFile:
                 season, episode = kept.last_code
                 spans.append((kept.code, (season, episode + 1)))
         return spans
+
+    @cached_property
+    def _film_folder_items(self) -> list[InfoItem]:
+        """The new files in a film folder."""
+        raise NotImplementedError
 
     def _key(self, run: list[InfoItem]) -> str:
         """Return the key of one run: a file name or a range."""

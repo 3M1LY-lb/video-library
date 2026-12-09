@@ -57,6 +57,15 @@ def episode_copy(
     return InfoItem(name, code, attributes, '', False, copy=True)
 
 
+def film_item(
+    name: str, code: tuple[int, int], folder: str, count: int = 1
+) -> InfoItem:
+    """Return an info item of a file in a film folder."""
+    return InfoItem(
+        name, code, PLAIN, '', False, folder, count, in_film_folder=True
+    )
+
+
 def unkeyed_copy(
     name: str, code: tuple[int, int], attributes: dict[str, str]
 ) -> InfoItem:
@@ -688,6 +697,15 @@ class InfoFileTests(TestCase):
             ('ends after a file under a kept range key',
              item('x.s09e02.mkv', (9, 2), PLAIN),
              item('x.s09e03.mkv', (9, 3), PLAIN), False),
+            ('ends at a file of a film folder',
+             item('x.s00e03.mkv', (0, 3), PLAIN),
+             film_item('x.s00e900.a.mkv', (0, 900), 's01.a'), False),
+            ('ends after a file of a film folder',
+             film_item('x.s00e900.a.mkv', (0, 900), 's01.1.a'),
+             film_item('x.s00e901.b.mkv', (0, 901), 's01.2.b'), False),
+            ('joins a file of its own film folder',
+             film_item('x.s00e900.a.mkv', (0, 900), 's01.a'),
+             film_item('x.s00e901.a.mkv', (0, 901), 's01.a'), True),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = t.info_file._continues(previous, new)
@@ -727,15 +745,36 @@ class InfoFileTests(TestCase):
         )
 
     def test__file_spans(t) -> None:
-        t.info_file._kept_files = [
-            item('x.s01e02.mkv', (1, 2), {}),
-            item('x.s01e03e04.mkv', (1, 3), {}, 2),
-            extra('x.clip.mkv', {}),
-        ]
+        with t.subTest('holds each kept file with a code'):
+            t.info_file._kept_files = [
+                item('x.s01e02.mkv', (1, 2), {}),
+                item('x.s01e03e04.mkv', (1, 3), {}, 2),
+                extra('x.clip.mkv', {}),
+            ]
 
-        ret = t.info_file._file_spans
+            ret = t.info_file._file_spans
 
-        t.assertEqual(ret, [((1, 2), (1, 3)), ((1, 3), (1, 5))])
+            t.assertEqual(ret, [((1, 2), (1, 3)), ((1, 3), (1, 5))])
+
+        with t.subTest('holds each new file of a film folder'):
+            t.info_file.__dict__.pop('_file_spans', None)
+            t.info_file._kept_files = []
+            t.info_file._film_folder_items = [
+                film_item('x.s00e900.a.mkv', (0, 900), 's01.1.a'),
+                film_item('x.s00e901e902.b.mkv', (0, 901), 's01.2.b', 2),
+            ]
+
+            ret = t.info_file._file_spans
+
+            t.assertEqual(ret, [((0, 900), (0, 901)), ((0, 901), (0, 903))])
+
+    def test__film_folder_items(t) -> None:
+        film = film_item('x.s00e900.a.mkv', (0, 900), 's01.a')
+        t.info_file._items = [item('x.s00e01.mkv', (0, 1), PLAIN), film]
+
+        ret = t.info_file._film_folder_items
+
+        t.assertEqual(ret, [film])
 
 
 class InfoTextTests(TestCase):
