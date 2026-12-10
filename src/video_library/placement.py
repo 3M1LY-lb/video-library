@@ -763,7 +763,8 @@ class Show:
 
         In a folder where the plan places an episode, each episode number
         of the code that starts the file name takes the width of the
-        folder. A number never loses a digit.
+        folder: it gains or loses leading zeros. A number keeps each digit
+        that its value needs.
 
         Parameters
         ----------
@@ -773,7 +774,7 @@ class Show:
         Returns
         -------
         str
-            The new path, or `path` when no number gains a digit.
+            The new path, or `path` when no number changes its digits.
         """
         folder, _, name = path.rpartition('/')
         if folder not in self._touched_folders:
@@ -783,7 +784,7 @@ class Show:
             return path
         width = self.width(folder)
         numbers = re.sub(
-            r'\d+', lambda number: number[0].zfill(width), code[1]
+            r'\d+', lambda number: number[0].lstrip('0').zfill(width), code[1]
         )
         start, end = code.span(1)
         return f'{folder}/{name[:start]}{numbers}{name[end:]}'
