@@ -81,7 +81,8 @@ each action, such as `keep: 2`, and the number of rulings. Then it prints
 the notes on the films of a collection (see "A film in a collection").
 It also prints a note for each folder where it renames kept files to a
 new width, such as
-`shows/some.show/s01 takes 3 digits for episode 100: 2 files renamed`.
+`shows/some.show/s01 takes 3 digits for episode 100: 2 files renamed`
+or `shows/some.show/s01 takes 2 digits for episode 12: 1 file renamed`.
 `check` exits with 1 and prints one line per broken invariant, or exits
 with 0. When an input stops it, such as a plan folder in place of its
 `plan.tsv`, `check` prints the reason after `check stopped:` and exits
@@ -345,9 +346,11 @@ first matching rule decides a file. `plan` then moves the videos to
 names of the new width.
 
 `plan` itself renames kept files in a folder where it places an episode
-video and that folder grows to 3 digits, or to the `episode_digits` of
-the show. Each kept video whose name starts with the show name and an
-episode code takes the new width in a `move` row. Each other kept file
+video, to the width of that folder: 3 digits when an episode number of
+the folder is 100 or more after the plan, 2 digits otherwise, or the
+`episode_digits` of the show. Each kept video whose name starts with the
+show name and an episode code takes that width in a `move` row.
+Each other kept file
 whose name starts with the name of such a video without the extension
 follows it: its subtitles, its thumb, its `.nfo` file, and any other
 such file. A kept file that follows no renamed video, such as a
@@ -355,9 +358,11 @@ subtitle whose video left the folder, keeps its path. Only the digits
 change. With a `remove` rule that lists `kept_entries` for the
 old `INFO.yaml`, the entry of a renamed video goes to its new name in
 the new `INFO.yaml`, with each of its lines. A kept range key stays as
-it is. `plan` never takes a digit away, and it renames no kept file in a
-folder where it places no episode video: such a folder still needs the
-rules above.
+it is. A kept name with more digits than the width goes back to that
+width, such as `some.show.s01e007.a.mkv` to `some.show.s01e07.a.mkv` in
+a folder of 2 digits. With `episode_digits = 3`, `some.show.s01e007.a.mkv`
+stays. `plan` renames no kept file in a folder where it places no
+episode video: such a folder still needs the rules above.
 
 ## Apply an approved plan
 
