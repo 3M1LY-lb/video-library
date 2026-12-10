@@ -1158,6 +1158,26 @@ class ShowTests(TestCase):
                 width.mock_calls, [call(t.show, 'shows/show.one/s01')]
             )
 
+        for digits, path, expected in (
+            (2, 'shows/show.one/s01/show.one.s01e099.d.mkv',
+             'shows/show.one/s01/show.one.s01e99.d.mkv'),
+            (2, 'shows/show.one/s01/show.one.s01e003e004.c.mkv',
+             'shows/show.one/s01/show.one.s01e03e04.c.mkv'),
+            (2, 'shows/show.one/s01/show.one.s01e0005.d-thumb.jpg',
+             'shows/show.one/s01/show.one.s01e05.d-thumb.jpg'),
+            (3, 'shows/show.one/s01/show.one.s01e0009.f.mkv',
+             'shows/show.one/s01/show.one.s01e009.f.mkv'),
+            (2, 'shows/show.one/s01/show.one.s01e000.g.mkv',
+             'shows/show.one/s01/show.one.s01e00.g.mkv'),
+        ):  # fmt: skip
+            with t.subTest(f'{digits} digits: {path}'):
+                width.reset_mock()
+                width.return_value = digits
+
+                ret = t.show.kept_path(path)
+
+                t.assertEqual(ret, expected)
+
     def test__touched_folders(t) -> None:
         t.show._regular_seasons = 2
         t.show._placements = [

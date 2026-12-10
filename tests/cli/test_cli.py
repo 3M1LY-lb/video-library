@@ -2933,6 +2933,57 @@ class PlanCommandTests(TestCase):
                 t.assertIn(row, rows)
         t.assertIn('rulings: 0', ret.stdout.splitlines())
 
+    def test_plan_renames_kept_files_back_to_2_digits_once(t) -> None:
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+            'regular_seasons = 2\n'
+        )
+        t.inputs['listing'].write_text(
+            'f\t10\tshows/x/s01/x.s01e007.a.mkv\n'
+            'f\t10\tshows/x/s01/x.s01e007.a.en.srt\n'
+            'f\t10\tshows/x/s01/x.s01e008.b.mkv\n'
+            'f\t10\tstaging/X.S01E12.mkv\n'
+        )
+
+        # The first plan writes the names that the second plan reads.
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertIn(
+            'shows/x/s01 takes 2 digits for episode 12: 3 files renamed',
+            ret.stdout.splitlines(),
+        )
+        written = sorted(
+            row.split('\t')[2]
+            for row in (t.out / 'plan.tsv').read_text().splitlines()
+                if row.startswith(('keep\t', 'move\t'))
+        )  # fmt: skip
+        t.assertEqual(
+            written,
+            [
+                'shows/x/s01/x.s01e07.a.en.srt',
+                'shows/x/s01/x.s01e07.a.mkv',
+                'shows/x/s01/x.s01e08.b.mkv',
+                'shows/x/s01/x.s01e12.mkv',
+            ],
+        )
+
+        t.inputs['listing'].write_text(
+            ''.join(f'f\t10\t{path}\n' for path in written)
+            + 'f\t10\tstaging/X.S01E13.mkv\n'
+        )
+        second = t.root / 'second'
+
+        ret = run(*t.plan_arguments[:-1], str(second))
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (second / 'plan.tsv').read_text().splitlines()
+        t.assertEqual(
+            [row for row in rows if row.startswith('move\tshows/')], []
+        )
+
     def test_plan_reads_back_a_file_of_3_episodes(t) -> None:
         t.inputs['damage'].write_text('')
         t.inputs['catalog'].write_text(
