@@ -703,8 +703,8 @@ def _object_problems(
     for name in value:
         if name not in rules:
             yield (
-                f'member {shown(_joined(where, name))}: unknown; an object '
-                f'with {", ".join(rules)}'
+                f'member {shown(dumps(_joined(where, name)))}: unknown; an '
+                f'object with {", ".join(rules)}'
             )
     for name, (required, rule) in rules.items():
         if name in value:

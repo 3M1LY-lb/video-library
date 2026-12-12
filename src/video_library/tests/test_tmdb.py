@@ -1160,7 +1160,23 @@ class ObjectProblemsTests(TestCase):
             ret = list(_object_problems({'a': 1, 'c': 2}, RULES, 'facts'))
 
             t.assertEqual(
-                ret, ['member facts.c: unknown; an object with a, b']
+                ret, ['member "facts.c": unknown; an object with a, b']
+            )
+
+        with t.subTest('yields an unknown member name in its JSON form'):
+            problems_of.return_value = iter([])
+
+            ret = list(
+                _object_problems({'x\u200b': 1, 'x\\u200b': 2}, RULES, '')
+            )
+
+            t.assertEqual(
+                ret,
+                [
+                    'member "x\\u200b": unknown; an object with a, b',
+                    'member "x\\\\u200b": unknown; an object with a, b',
+                    'member a: missing; the form',
+                ],
             )
 
         with t.subTest('yields a missing member that its rule requires'):

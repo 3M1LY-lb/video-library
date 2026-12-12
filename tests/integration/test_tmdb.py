@@ -34,12 +34,12 @@ CHANGES = (
     (
         'an unknown member',
         lambda d: d.update(plot='w'),
-        f'member plot: unknown; {ENTRY}',
+        f'member "plot": unknown; {ENTRY}',
     ),
     (
         'an unknown member of an episode',
         lambda d: d['facts']['seasons'][1]['episodes'][0].update(plot='w'),
-        f'member facts.seasons.2.episodes.1.plot: unknown; {EPISODE}',
+        f'member "facts.seasons.2.episodes.1.plot": unknown; {EPISODE}',
     ),
     (
         'a missing member',
