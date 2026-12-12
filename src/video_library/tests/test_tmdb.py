@@ -292,11 +292,22 @@ class CacheTests(TestCase):
                 "'lookup take'",
             )
 
+    @patch(f'{SRC}.record', autospec=True)
     @patch(f'{SRC}.slug', autospec=True, return_value='x')
+    @patch.object(Cache, '_stored', autospec=True)
+    @patch.object(Cache, '_pins', new_callable=PropertyMock)
     @patch.object(Cache, '_entries', autospec=True)
-    def test_find(t, entries: Mock, slug: Mock) -> None:
+    def test_find(
+        t,
+        entries: Mock,
+        pins: PropertyMock,
+        stored: Mock,
+        slug: Mock,
+        record: Mock,
+    ) -> None:
         old = datetime(2000, 8, 1, tzinfo=UTC)
         with t.subTest('returns the id of the one match of a name and year'):
+            pins.return_value = Mock(spec=Pins, ids={})
             entries.return_value = [
                 Mock(spec=Entry, id=7, names={'x'}, year=2001, fetched=NOW),
                 Mock(spec=Entry, id=8, names={'x'}, year=2002, fetched=NOW),
@@ -310,6 +321,7 @@ class CacheTests(TestCase):
             entries.assert_called_once_with(t.cache, 'tv')
 
         with t.subTest('raises a miss with a candidate record per match'):
+            pins.return_value = Mock(spec=Pins, ids={})
             entries.return_value = [
                 Mock(spec=Entry, names={'x'}, fetched=NOW, candidate='a'),
                 Mock(spec=Entry, names={'x'}, fetched=NOW, candidate='b'),
@@ -321,6 +333,7 @@ class CacheTests(TestCase):
             t.assertEqual(caught.exception.lines, ['a', 'b'])
 
         with t.subTest('leaves out an expired match'):
+            pins.return_value = Mock(spec=Pins, ids={})
             entries.return_value = [
                 Mock(spec=Entry, id=7, names={'x'}, fetched=NOW),
                 Mock(spec=Entry, id=8, names={'x'}, fetched=old),
@@ -331,6 +344,7 @@ class CacheTests(TestCase):
             t.assertEqual(ret, 7)
 
         with t.subTest('raises a miss that names the last expiry'):
+            pins.return_value = Mock(spec=Pins, ids={})
             entries.return_value = [
                 Mock(
                     spec=Entry,
@@ -360,6 +374,7 @@ class CacheTests(TestCase):
             )
 
         with t.subTest('raises a miss for a name without a match'):
+            pins.return_value = Mock(spec=Pins, ids={})
             entries.return_value = []
 
             with t.assertRaises(Miss) as caught:
@@ -371,6 +386,61 @@ class CacheTests(TestCase):
                     "miss: movie 'x'; hand over the website answer with 'lookup take'"
                 ],
             )
+
+        with t.subTest('returns the id of a pinned name, after its record'):
+            t.cache.pinned = []
+            pins.return_value = Mock(spec=Pins, ids={'tv:x': 9})
+            entries.reset_mock()
+            entries.return_value = [
+                Mock(spec=Entry, id=7, names={'x'}, year=None, fetched=NOW)
+            ]
+
+            ret = t.cache.find('tv', 'X', None)
+
+            t.assertEqual(ret, 9)
+            t.assertEqual(t.cache.pinned, [record.return_value])
+            record.assert_called_once_with('pin', kind='tv', name='x', id=9)
+            entries.assert_not_called()
+            stored.assert_not_called()
+
+        for label, effect, stated in (
+            ('of the year', None, 2001),
+            ('of an entry without a year', None, None),
+            ('without an entry', FileNotFoundError, None),
+        ):
+            with t.subTest(f'returns a pinned id {label} with --year'):
+                t.cache.pinned = []
+                pins.return_value = Mock(spec=Pins, ids={'tv:x': 9})
+                entries.return_value = [
+                    Mock(spec=Entry, names={'x'}, year=2001, fetched=NOW)
+                ]
+                stored.reset_mock()
+                stored.side_effect = effect
+                stored.return_value = Mock(spec=Entry, year=stated)
+
+                ret = t.cache.find('tv', 'X', 2001)
+
+                t.assertEqual(ret, 9)
+                stored.assert_called_once_with(t.cache, 'tv', 9)
+
+        with t.subTest('stops on a pinned entry of another year'):
+            t.cache.pinned = []
+            pins.return_value = Mock(spec=Pins, ids={'tv:x': 9})
+            entries.return_value = [
+                Mock(spec=Entry, names={'x'}, year=2001, fetched=NOW)
+            ]
+            stored.side_effect = None
+            stored.return_value = Mock(spec=Entry, year=2003)
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.find('tv', 'X', 2001)
+
+            t.assertEqual(
+                str(caught.exception),
+                'pin tv:x holds id 9 of year 2003, not 2001; remove the pin '
+                "with 'lookup pin --remove', or drop --year",
+            )
+            t.assertEqual(t.cache.pinned, [])
 
     def test__kind_folder(t) -> None:
         with t.subTest('returns the folder of a kind'):

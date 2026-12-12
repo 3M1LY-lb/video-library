@@ -1021,18 +1021,23 @@ class ReadTests(TestCase):
         )
         for label, arguments, kind, season in rows:
             with t.subTest(label):
+                cache.pinned = []
+                cache.read.return_value = ['title']
+
                 ret = cli._read(cache, arguments)
 
-                t.assertIs(ret, cache.read.return_value)
+                t.assertEqual(ret, ['title'])
                 cache.read.assert_called_with(kind, arguments.id, season)
 
     def test_finds_the_title_of_a_name(t) -> None:
         cache = Mock(spec=cli.Cache)
+        cache.pinned = ['pin']
+        cache.read.return_value = ['film']
         arguments = Namespace(action='film', id=None, name='f', year=2002)
 
         ret = cli._read(cache, arguments)
 
-        t.assertIs(ret, cache.read.return_value)
+        t.assertEqual(ret, ['pin', 'film'])
         cache.find.assert_called_once_with('movie', 'f', 2002)
         cache.read.assert_called_once_with(
             'movie', cache.find.return_value, None

@@ -648,6 +648,35 @@ class CacheTests(TestCase):
                 ],
             )
 
+        with t.subTest('returns the id of a pinned name'):
+            pinned = t.root / 'pinned'
+            store(pinned, tmdb_show(READ))
+            other = tmdb_show(READ)
+            other['id'] = 8
+            other['facts']['year'] = 2003
+            store(pinned, other)
+            (pinned / 'pins.json').write_text('{"tv:x":8}\n')
+            reader = Cache(pinned, NOW)
+
+            ret = reader.find('tv', 'X', None)
+
+            t.assertEqual(ret, 8)
+            t.assertEqual(reader.pinned, ['pin\tkind=tv\tname=x\tid=8'])
+
+        with t.subTest('stops on a pinned entry of another year'):
+            other_year = t.root / 'other year'
+            store(other_year, tmdb_show(READ))
+            (other_year / 'pins.json').write_text('{"tv:x":7}\n')
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(other_year, NOW).find('tv', 'X', 2003)
+
+            t.assertEqual(
+                str(caught.exception),
+                'pin tv:x holds id 7 of year 2001, not 2003; remove the pin '
+                "with 'lookup pin --remove', or drop --year",
+            )
+
         with t.subTest('misses a name of expired entries only'):
             store(cache, tmdb_film('2000-08-01T00:00:00Z'))
 

@@ -4205,6 +4205,75 @@ class LookupCommandTests(TestCase):
             )
             t.assertFalse(cache.exists())
 
+    def test_pinned_name(t) -> None:
+        fetched = recent()
+        other = tmdb_show(fetched)
+        other['id'] = 8
+        other['facts']['year'] = 2003
+        with t.subTest('prints the entry of a pinned name of 2 entries'):
+            cache = t.root / 'two'
+            store(cache, tmdb_show(fetched))
+            store(cache, other)
+            (cache / 'pins.json').write_text('{"tv:x":8}\n')
+
+            ret = run('lookup', 'show', '--name', 'x', '--cache', str(cache))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'pin\tkind=tv\tname=x\tid=8\n'
+                f'title\tid=8\ttitle=x\toriginal_title=w\tyear=2003\t'
+                f'fetched={fetched}\n'
+                'season\tnumber=0\tname=Specials\tepisodes=1\n'
+                'season\tnumber=1\tname=Season 1\tepisodes=2\n',
+            )
+
+        with t.subTest('misses a pinned id without an entry'):
+            cache = t.root / 'no entry'
+            store(cache, tmdb_show(fetched))
+            (cache / 'pins.json').write_text('{"tv:x":9}\n')
+
+            ret = run('lookup', 'show', '--name', 'x', '--cache', str(cache))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                "miss: tv 9; hand over the website answer with 'lookup take'\n",
+            )
+
+        with t.subTest('stops on a pinned entry of another year'):
+            cache = t.root / 'other year'
+            store(cache, tmdb_show(fetched))
+            (cache / 'pins.json').write_text('{"tv:x":7}\n')
+
+            ret = run(
+                'lookup', 'show', '--name', 'x', '--year', '2003',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'lookup stopped: pin tv:x holds id 7 of year 2001, not 2003; '
+                "remove the pin with 'lookup pin --remove', or drop --year\n",
+            )
+
+        with t.subTest('stops on a pin file that breaks its form'):
+            cache = t.root / 'bad pins'
+            store(cache, tmdb_show(fetched))
+            (cache / 'pins.json').write_text('not json')
+
+            ret = run('lookup', 'show', '--name', 'x', '--cache', str(cache))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'lookup stopped: bad pin file {cache.resolve() / "pins.json"}: '
+                'not JSON: Expecting value: line 1 column 1 (char 0); a JSON '
+                'object of keys tv:<name form> or movie:<name form>, each '
+                'with an id from 1 to 999999999\n',
+            )
+
 
 def recent() -> str:
     """Return the time of 1 day ago, in the form of `fetched`."""
