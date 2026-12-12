@@ -2476,6 +2476,30 @@ video-library lookup pin --kind tv --name x --remove --cache ~/tmdb-cache
   600. A `pins.json` that is a link, that holds more than 1 MiB, or that
   holds another key or value stops each command that reads it.
 
+### `lookup prune`
+
+`lookup prune` prints 1 record per entry past its date: an entry of a
+read more than 180 days ago, which the terms of TMDb do not allow to keep.
+It removes nothing without `--real`.
+
+```sh
+video-library lookup prune --cache ~/tmdb-cache
+video-library lookup prune --real --cache ~/tmdb-cache
+```
+
+- Arguments: `--real` and `--cache <folder>`.
+- Records: `expired`, or `removed` with `--real`, with `kind`, `id`,
+  `expiry` (the day from which the entry is a miss), and `pin` (the name
+  form of each pin of the id, joined by commas). A pin stays when its
+  entry goes, so that `--name` then gives the miss line of its id.
+- Exits: 0 with the records, also with none. 1 with 1 `lookup stopped:`
+  line when a folder or `pins.json` cannot be read or breaks its form.
+- `--real` builds each record first, then removes only each regular entry
+  file that it read as past its date. It never follows a link, never
+  removes a file that does not load, and never touches `pins.json`. A
+  file that does not load or cannot be removed gets its `skipped:` line
+  on the standard error in place of a record, and stays.
+
 This product uses TMDB data but is not endorsed or certified by TMDB.
 
 ## Tests

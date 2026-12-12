@@ -22,6 +22,7 @@ from os import (
     O_RDONLY,
     close,
     fchmod,
+    unlink,
 )
 from os import open as os_open
 from os.path import realpath
@@ -428,7 +429,30 @@ class Cache:
             A folder of a kind is a symbolic link, or the pin file cannot
             be read or breaks its form.
         """
-        raise NotImplementedError
+        expired = [
+            (kind, entry)
+            for kind in _FACTS
+            for entry in self._entries(kind)
+                if self._expired(entry)
+        ]  # fmt: skip
+        head = 'removed' if real else 'expired'
+        lines = [
+            self._pruned_record(head, kind, entry) for kind, entry in expired
+        ]
+        if not real:
+            return lines
+        removed = []
+        for line, (kind, entry) in zip(lines, expired, strict=True):
+            try:
+                self._remove(kind, entry.id)
+            except OSError as error:
+                self.skipped.append(
+                    f'skipped: {kind}/{entry.id}.json: {error.strerror}; a '
+                    'file that the tool can remove'
+                )
+            else:
+                removed.append(line)
+        return removed
 
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
@@ -485,13 +509,21 @@ class Cache:
     def _pruned_record(self, head: str, kind: str, entry: 'Entry') -> str:
         """Return the record `head` of the entry `entry` of `kind`, with the
         name form of each pin of its id. Raises as `prune` does."""
-        raise NotImplementedError
+        names = self._pins.names(kind, entry.id)
+        return record(
+            head,
+            kind=kind,
+            id=entry.id,
+            expiry=f'{entry.expiry:{_DAY}}',
+            pin=','.join(names) or None,
+        )
 
     def _remove(self, kind: str, ident: int) -> None:
         """Remove the entry file of `kind` and `ident` by a descriptor of
         its folder below the resolved cache folder, which refuses a
         symbolic link."""
-        raise NotImplementedError
+        with _opened(self._root / kind) as folder:
+            unlink(f'{ident}.json', dir_fd=folder)
 
     def _stored(self, kind: str, ident: int) -> 'Entry':
         """Return the stored entry of the title of `kind` and `ident`. The
@@ -861,7 +893,11 @@ class Pins:
     def names(self, kind: str, ident: int) -> list[str]:
         """Return the name form of each pin of `kind` to the id `ident`, in
         the order of the keys. Raises as `ids` does."""
-        raise NotImplementedError
+        return [
+            key.partition(':')[2]
+            for key, pinned in sorted(self.ids.items())
+                if key.startswith(f'{kind}:') and pinned == ident
+        ]  # fmt: skip
 
     @property
     def _parsed(self) -> Any:

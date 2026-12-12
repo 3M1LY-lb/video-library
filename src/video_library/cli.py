@@ -209,6 +209,13 @@ def _parser() -> ArgumentParser:
         help='pin the id in place of another id of the name',
     )
     pin.add_argument('--cache', type=Path, help=CACHE_HELP)
+    prune = asks.add_parser(
+        'prune', help='print or remove each entry past its date'
+    )
+    prune.add_argument(
+        '--real', action='store_true', help='remove the files of the entries'
+    )
+    prune.add_argument('--cache', type=Path, help=CACHE_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -408,6 +415,8 @@ def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
     prints."""
     if arguments.action in LOOKUP_KINDS:
         return _read(cache, arguments)
+    if arguments.action == 'prune':
+        return cache.prune(arguments.real)
     if arguments.action == 'pin':
         return _pin(cache, arguments)
     return cache.take(arguments.answer, arguments.replace)
