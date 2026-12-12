@@ -388,7 +388,7 @@ class PlanCheck:
             place = read_path(path)
             folder = path.rpartition('/')[0]
             top = '/'.join(path.split('/')[:3])
-            if path.startswith('shows/') and '/extras/' not in path:
+            if place.side == 'shows' and not place.in_extras:
                 problems.extend(_episode_problems(path))
             elif folder in self._collection_movies:
                 movie = self._collection_movies[folder]
@@ -1367,14 +1367,14 @@ def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
     episode number, by folder, for the episode videos of `paths`.
     Each episode number of the code after the show name counts, and case
     does not matter.
-    The folders ascend, and the widths of a folder ascend. A video under
-    `extras/` is not an episode video."""
+    The folders ascend, and the widths of a folder ascend. A video in the
+    `extras/` folder of a show is not an episode video."""
     numbers: list[tuple[str, int, int, str]] = []
     for path in paths:
         place = read_path(path)
         if (
             place.side == 'shows'
-            and '/extras/' not in path
+            and not place.in_extras
             and path.lower().endswith(VIDEO_EXTENSIONS)
         ):
             show = place.top

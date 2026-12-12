@@ -1,2 +1,3 @@
 note: no preview folder: INFO.yaml cover not tested
-check passed: 2 rows
+not an episode name: shows/x/s01/extras/x.pilot.mkv
+check failed: 1 problem

@@ -234,8 +234,9 @@ place at the paths that they have, and the videos that the other `keep`
 rows leave there. When only the other `keep` rows hold such videos,
 `check` passes them, because the plan does not change them. To clear the
 refusal, let a rule of the catalog place the copy, so that `plan` writes
-the key of that copy. A video under `extras/` or without an episode code
-is outside this rule. A video that no key covers gets only the line
+the key of that copy. A video in `shows/<x>/extras/` or
+`movies/<x>/extras/`, or a video without an episode code, is outside this
+rule. A video that no key covers gets only the line
 `video without an INFO.yaml entry`.
 
 `check` prints a note for each part of this test that it cannot run.
@@ -311,7 +312,8 @@ collection: a folder of `movies/` with a film folder in the plan or in
 the listing. `check` also skips a video in a folder `movies/<x>/extras/`
 with a kept or a new `.nomedia` file, when `movies/<x>` is a collection:
 a folder without a kept or a new video of its own. Kodi reads no video
-of such a folder.
+of such a folder. A collection named `extras` is an exception: `check`
+tests the name of a video in its `extras/` folder.
 
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
@@ -339,7 +341,7 @@ the show name, and it ignores case. It counts each kept episode video of
 the folder, and the old path of each row with an open ruling, because
 `apply` holds such a row back. It tests only a folder where the new path
 of a row without an open ruling holds an episode video, so that an old
-state of another folder does not stop the plan. A video under `extras/`,
+state of another folder does not stop the plan. A video in `shows/<x>/extras/`,
 a subtitle, an image and a text file do not count. To pass, give each
 rule of the show the same `episode_digits` (see Inputs). Then add a rule
 with the `show` and the `regular_seasons` of the show, whose `match`
