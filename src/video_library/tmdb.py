@@ -26,6 +26,9 @@ from video_library.controls import (
 from video_library.names import (
     slug,
 )
+from video_library.records import (
+    record,
+)
 from video_library.wholefile import (
     BadFile,
     BadMember,
@@ -551,7 +554,7 @@ class Entry:
     @property
     def _film_record(self) -> str:
         """The record of the film."""
-        return _record(
+        return record(
             'film',
             id=self.id,
             title=self._facts['title'],
@@ -564,7 +567,7 @@ class Entry:
     @property
     def _title_record(self) -> str:
         """The record of the title of the show."""
-        return _record(
+        return record(
             'title',
             id=self.id,
             title=self._facts['title'],
@@ -622,7 +625,7 @@ class Entry:
     @property
     def candidate(self) -> str:
         """The `candidate` record of the title. Raises as `kind` does."""
-        return _record(
+        return record(
             'candidate', id=self.id, title=self._facts['title'], year=self.year
         )
 
@@ -819,7 +822,7 @@ def _is_form(text: str, form: str) -> bool:
 def _season_record(season: dict[str, Any]) -> str:
     """Return the record of the season `season`, with the count of its
     episodes."""
-    return _record(
+    return record(
         'season',
         number=season['number'],
         name=season.get('name'),
@@ -827,22 +830,10 @@ def _season_record(season: dict[str, Any]) -> str:
     )
 
 
-def _record(head: str, /, **fields: Any) -> str:
-    """Return the record `head`: the word `head`, then a `key=value` field
-    of each item of `fields` that holds a value, in the order of `fields`,
-    joined by tabs."""
-    pairs = [
-        f'{key}={value}'
-        for key, value in fields.items()
-            if value is not None
-    ]  # fmt: skip
-    return '\t'.join([head, *pairs])
-
-
 def _episode_record(season: int, episode: dict[str, Any]) -> str:
     """Return the record of the episode `episode` of the season
     `season`."""
-    return _record(
+    return record(
         'episode',
         code=f's{season:02}e{episode["number"]:02}',
         title=episode.get('title'),

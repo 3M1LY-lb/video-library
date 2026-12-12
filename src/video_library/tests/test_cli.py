@@ -43,6 +43,7 @@ def plan_check(problems: list[str], notes: list[str]) -> Mock:
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
+    @patch(f'{SRC}.print_record', autospec=True)
     @patch(f'{SRC}._lookup_lines', autospec=True)
     # The double of counted marks each count, so each count site shows in
     # the expected output.
@@ -75,6 +76,7 @@ class MainTests(TestCase):
         escaped: Mock,
         counted: Mock,
         lookup_lines: Mock,
+        print_record: Mock,
     ) -> None:
         with t.subTest('default parameters'):
             check_plan.return_value = plan_check([], [])
@@ -97,7 +99,7 @@ class MainTests(TestCase):
             )
 
             t.assertEqual(ret, 0)
-            t.assertEqual(stdout.getvalue(), '<taken: tv 7>\n')
+            t.assertEqual(print_record.mock_calls, [call('taken: tv 7')])
 
         with t.subTest(
             'plan writes the plan, counts its rows, and prints its notes'
@@ -755,7 +757,7 @@ class LookupTests(TestCase):
         )
         lookup_lines.assert_not_called()
 
-    @patch(f'{SRC}._print_record', autospec=True)
+    @patch(f'{SRC}.print_record', autospec=True)
     @patch(f'{SRC}._lookup_lines', autospec=True)
     def test_prints_the_lines_of_a_miss(
         t, lookup_lines: Mock, print_record: Mock
@@ -840,19 +842,4 @@ class ReadTests(TestCase):
         cache.find.assert_called_once_with('movie', 'f', 2002)
         cache.read.assert_called_once_with(
             'movie', cache.find.return_value, None
-        )
-
-
-class PrintRecordTests(TestCase):
-    """Unit tests for video_library.cli._print_record."""
-
-    @patch('sys.stdout', new_callable=StringIO)
-    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda f: f'<{f}>')
-    def test__print_record(t, escaped: Mock, stdout: StringIO) -> None:
-        cli._print_record('title\tid=7\ttitle=a\\b')
-
-        t.assertEqual(stdout.getvalue(), '<title>\t<id=7>\t<title=a\\\\b>\n')
-        t.assertEqual(
-            escaped.mock_calls,
-            [call('title'), call('id=7'), call('title=a\\\\b')],
         )

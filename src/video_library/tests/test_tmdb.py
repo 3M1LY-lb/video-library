@@ -22,7 +22,6 @@ from video_library.tmdb import (
     _members,
     _object_problems,
     _problems_of,
-    _record,
     _renamed,
     _season_record,
     _shown_value,
@@ -896,7 +895,7 @@ class EntryTests(TestCase):
 
             t.assertEqual(ret, ['title', 'season 0', 'season 1'])
 
-    @patch(f'{SRC}._record', autospec=True)
+    @patch(f'{SRC}.record', autospec=True)
     def test__film_record(t, record: Mock) -> None:
         t.entry._document = {
             'id': 5,
@@ -917,7 +916,7 @@ class EntryTests(TestCase):
             fetched='2001-02-03T04:05:06Z',
         )
 
-    @patch(f'{SRC}._record', autospec=True)
+    @patch(f'{SRC}.record', autospec=True)
     def test__title_record(t, record: Mock) -> None:
         t.entry._document = {
             'id': 7,
@@ -1023,7 +1022,7 @@ class EntryTests(TestCase):
 
                 t.assertEqual(ret, year)
 
-    @patch(f'{SRC}._record', autospec=True)
+    @patch(f'{SRC}.record', autospec=True)
     def test_candidate(t, record: Mock) -> None:
         t.entry._document = {'id': 7, 'facts': {'title': 'x', 'year': 2001}}
 
@@ -1451,7 +1450,7 @@ class IsFormTests(TestCase):
 class SeasonRecordTests(TestCase):
     """Unit tests for video_library.tmdb._season_record."""
 
-    @patch(f'{SRC}._record', autospec=True)
+    @patch(f'{SRC}.record', autospec=True)
     def test_builds_the_record_of_a_season(t, record: Mock) -> None:
         with t.subTest('counts the episodes of the season'):
             season = {'number': 1, 'name': 'Season 1', 'episodes': [{}, {}]}
@@ -1474,18 +1473,10 @@ class SeasonRecordTests(TestCase):
             )
 
 
-class RecordTests(TestCase):
-    """Unit tests for video_library.tmdb._record."""
-
-    def test_joins_each_field_that_holds_a_value(t) -> None:
-        ret = _record('title', id=7, year=None, title='x one')
-        t.assertEqual(ret, 'title\tid=7\ttitle=x one')
-
-
 class EpisodeRecordTests(TestCase):
     """Unit tests for video_library.tmdb._episode_record."""
 
-    @patch(f'{SRC}._record', autospec=True)
+    @patch(f'{SRC}.record', autospec=True)
     def test_builds_the_record_of_an_episode(t, record: Mock) -> None:
         with t.subTest('names the episode by its season and number'):
             episode = {

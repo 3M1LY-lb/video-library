@@ -23,6 +23,9 @@ from video_library.lib import (
     read_guide,
     write_plan,
 )
+from video_library.records import (
+    print_record,
+)
 from video_library.tmdb import (
     Cache,
     Miss,
@@ -296,13 +299,13 @@ def _lookup(arguments: Namespace) -> int:
         lines = _lookup_lines(cache, arguments)
     except Miss as miss:
         for line in miss.lines:
-            _print_record(line)
+            print_record(line)
         return 1
     except CHECK_STOPS as stop:
         _print(f'lookup stopped: {stop}')
         return 1
     for line in lines:
-        _print_record(line)
+        print_record(line)
     return 0
 
 
@@ -321,16 +324,6 @@ def _read(cache: Cache, arguments: Namespace) -> list[str]:
     if arguments.name is not None:
         ident = cache.find(kind, arguments.name, arguments.year)
     return cache.read(kind, ident, getattr(arguments, 'season', None))
-
-
-def _print_record(line: str) -> None:
-    """Print one line of tab-separated fields as it comes, each field in
-    the form that `escaped` gives after a double of each backslash, so
-    that a backslash of the text reads apart from an escape."""
-    fields = [
-        escaped(field.replace('\\', '\\\\')) for field in line.split('\t')
-    ]
-    print('\t'.join(fields), flush=True)
 
 
 def _drive(arguments: Namespace) -> int:
