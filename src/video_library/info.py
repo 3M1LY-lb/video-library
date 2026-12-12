@@ -605,8 +605,8 @@ class InfoText:
 
     def _unreadable(self, number: int, line: str) -> ValueError:
         """Return the error of a line that `InfoFile` does not write."""
-        return ValueError(
-            f'cannot read line {number} of {self._path}: {line!r}'
+        return BadLine(
+            f'cannot read line {number} of {self._path}: {line!r}', number
         )
 
 
@@ -615,7 +615,8 @@ class BadLine(ValueError):
     place, with the number of that line."""
 
     def __init__(self, text: str, number: int) -> None:
-        raise NotImplementedError
+        super().__init__(text)
+        self.number = number
 
 
 def _readable(lines: list[str]) -> bool:

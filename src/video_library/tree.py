@@ -11,6 +11,7 @@ from video_library.catalog import (
 )
 from video_library.info import (
     EPISODE_NAME,
+    BadLine,
     Code,
     InfoText,
 )
@@ -424,12 +425,14 @@ class Folder:
     def _info(self) -> 'Info | None':
         """The `INFO.yaml` file of the folder (`_info_path`), or None when
         the listing lists none."""
-        raise NotImplementedError
+        if any(file.path == self._info_path for file in self._listed):
+            return Info(self._info_path, self._tree.texts)
+        return None
 
     @cached_property
     def _info_path(self) -> str:
         """The path of the `INFO.yaml` file of the folder."""
-        raise NotImplementedError
+        return f'{self.path}/INFO.yaml'
 
 
 class Copy(NamedTuple):
@@ -473,13 +476,22 @@ class Info:
         `unreadable` when the copy or its text does not read (`_problem`)
         or a value passes `_VALUE_LIMIT` characters (`_long`), else
         `read`."""
-        raise NotImplementedError
+        if self._texts is None or isinstance(self._problem, FileNotFoundError):
+            return 'absent'
+        if self._problem is not None or self._long:
+            return 'unreadable'
+        return 'read'
 
     @cached_property
     def _problem(self) -> Exception | None:
         """The error of the read of the copy or of its text (`_text`), or
         None."""
-        raise NotImplementedError
+        try:
+            # The read of the entries reads each line of the text.
+            self._text.entries  # noqa: B018
+        except (ValueError, OSError) as problem:
+            return problem
+        return None
 
     @cached_property
     def _text(self) -> InfoText:
@@ -490,17 +502,27 @@ class Info:
         OSError, ValueError
             The copy does not read.
         """
-        raise NotImplementedError
+        return InfoText(self._texts(self._path), self._path)
 
     @cached_property
     def _long(self) -> bool:
         """Whether a value of the text that `records` prints passes
         `_VALUE_LIMIT` characters: the show, the collection, the order, or
         a key of an entry."""
-        raise NotImplementedError
+        return any(
+            len(value) > _VALUE_LIMIT
+            for value in (
+                self._text.show,
+                self._text.collection,
+                self._text.order,
+                *self._text.entries,
+            )
+        )
 
     @cached_property
     def _line(self) -> int | None:
         """The number of the line of the text that `InfoText` does not read
         (the `number` of a `BadLine`), or None."""
-        raise NotImplementedError
+        if isinstance(self._problem, BadLine):
+            return self._problem.number
+        return None
