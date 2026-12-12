@@ -9,17 +9,17 @@ from pathlib import Path
 from types import NoneType
 from typing import Any
 
-from video_library.apply import counted
-from video_library.controls import escaped
-from video_library.files import (
+from .apply import counted
+from .controls import escaped
+from .files import (
     table_lines,
 )
-from video_library.listing import (
+from .listing import (
     ListedFile,
     Listing,
     path_problem,
 )
-from video_library.wholefile import (
+from .wholefile import (
     BadFile,
     BadMember,
     finite_number,

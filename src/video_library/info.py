@@ -6,9 +6,9 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import NamedTuple
 
-from video_library.catalog import LIBRARY_ROOTS, ORDER
-from video_library.controls import CONTROLS, controls_escaped
-from video_library.names import NAME
+from .catalog import LIBRARY_ROOTS, ORDER
+from .controls import CONTROLS, controls_escaped
+from .names import NAME
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
 NON_TEXT = re.compile(

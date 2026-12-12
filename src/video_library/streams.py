@@ -3,7 +3,7 @@
 from functools import cached_property
 from typing import NamedTuple
 
-from video_library.controls import CONTROLS
+from .controls import CONTROLS
 
 HDR_NAMES = {
     'Dolby Vision': 'Dolby Vision',

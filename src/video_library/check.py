@@ -5,13 +5,13 @@ from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
-from video_library.catalog import (
+from .catalog import (
     ORDER,
     ORDER_FORM,
     RULING_ID,
     Catalog,
 )
-from video_library.info import (
+from .info import (
     EPISODE_NAME,
     Code,
     InfoItem,
@@ -19,8 +19,8 @@ from video_library.info import (
     covers,
     key_owner,
 )
-from video_library.kodi import clean_title, episodes, stacks
-from video_library.library import (
+from .kodi import clean_title, episodes, stacks
+from .library import (
     Row,
     count_3d_parts,
     emptied_folders,
@@ -28,9 +28,9 @@ from video_library.library import (
     resolves_inside,
     stands_beside_plain,
 )
-from video_library.listing import DriveListing, path_problem
-from video_library.names import MOVIE_FOLDER, NAME
-from video_library.paths import (
+from .listing import DriveListing, path_problem
+from .names import MOVIE_FOLDER, NAME
+from .paths import (
     REMOVED,
     VIDEOS,
     collection_folders,
@@ -40,7 +40,7 @@ from video_library.paths import (
     read_path,
     single_film_folders,
 )
-from video_library.placement import (
+from .placement import (
     LABEL_NUMBER_TAGS,
     SUBTITLES,
     TOOL_TAGS,

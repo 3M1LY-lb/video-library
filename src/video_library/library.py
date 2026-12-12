@@ -7,7 +7,7 @@ from itertools import count
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
 
-from video_library.catalog import (
+from .catalog import (
     LABEL_3D_PART,
     LAYOUT_WORDS,
     OVER_UNDER_WORDS,
@@ -16,9 +16,9 @@ from video_library.catalog import (
     Rule,
     Ruling,
 )
-from video_library.controls import escaped
-from video_library.health import Crc32Table, DamageRecord
-from video_library.info import (
+from .controls import escaped
+from .health import Crc32Table, DamageRecord
+from .info import (
     InfoFile,
     InfoItem,
     InfoText,
@@ -26,18 +26,18 @@ from video_library.info import (
     key_owner,
     rekeyed,
 )
-from video_library.kodi import episodes
-from video_library.listing import DriveListing, ListedFile
-from video_library.names import slug
-from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
-from video_library.paths import (
+from .kodi import episodes
+from .listing import DriveListing, ListedFile
+from .names import slug
+from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
+from .paths import (
     REMOVED,
     VIDEOS,
     in_removed,
     is_video,
     read_path,
 )
-from video_library.placement import (
+from .placement import (
     ARTWORK,
     LANGUAGE_NAME,
     SHOW_NFO,
@@ -48,8 +48,8 @@ from video_library.placement import (
     extra_path,
     subtitle_tags,
 )
-from video_library.release_name import ReleaseName
-from video_library.streams import StreamTable
+from .release_name import ReleaseName
+from .streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,

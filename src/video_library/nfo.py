@@ -5,7 +5,7 @@ from functools import cached_property, partial
 from typing import NamedTuple, NoReturn
 from xml.parsers.expat import ExpatError, ParserCreate
 
-from video_library.catalog import CollectionTable, Rule
+from .catalog import CollectionTable, Rule
 
 # The most bytes that the plan reads of the text copy of a `.nfo` file.
 NFO_LIMIT = 1_048_576

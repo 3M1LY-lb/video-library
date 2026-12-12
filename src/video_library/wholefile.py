@@ -12,9 +12,9 @@ from secrets import token_hex
 from stat import S_ISREG
 from typing import Any
 
-from video_library.controls import escaped
-from video_library.files import FILE_MODE
-from video_library.noreplace import rename
+from .controls import escaped
+from .files import FILE_MODE
+from .noreplace import rename
 
 _SHOWN = 40
 _NOT_REGULAR = 'not a regular file; a regular file'

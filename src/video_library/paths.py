@@ -4,7 +4,7 @@ path below that folder."""
 from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
-from video_library.catalog import LIBRARY_ROOTS
+from .catalog import LIBRARY_ROOTS
 
 REMOVED = '_removed/'
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))

@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
-from video_library.names import NAME
+from .names import NAME
 
 ROLES = frozenset(
     ('forced', 'sdh', 'singalong', 'singalong.sdh', 'commentary')

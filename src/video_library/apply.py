@@ -12,9 +12,9 @@ from functools import cached_property
 from pathlib import Path
 from tempfile import mkstemp
 
-from video_library.journal import Entry, Journal
-from video_library.library import Row, folders_of, resolves_inside
-from video_library.noreplace import rename
+from .journal import Entry, Journal
+from .library import Row, folders_of, resolves_inside
+from .noreplace import rename
 
 MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))

@@ -5,10 +5,10 @@ from collections.abc import Mapping, Sequence
 from functools import cached_property
 from typing import Protocol
 
-from video_library.catalog import LANGUAGES, REGIONS, ROLES, Rule
-from video_library.names import padded, slug
-from video_library.paths import VIDEOS, LibraryPath, read_path
-from video_library.release_name import ReleaseName
+from .catalog import LANGUAGES, REGIONS, ROLES, Rule
+from .names import padded, slug
+from .paths import VIDEOS, LibraryPath, read_path
+from .release_name import ReleaseName
 
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
 IMAGES = frozenset(('jpg', 'png'))

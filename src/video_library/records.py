@@ -5,7 +5,7 @@ A record starts with its head word, and each other field is `key=value`.
 
 from typing import Any
 
-from video_library.controls import escaped
+from .controls import escaped
 
 # The most records of 1 part of `page`.
 _PAGE = 200

@@ -29,18 +29,18 @@ from os.path import realpath
 from pathlib import Path
 from typing import Any
 
-from video_library.apply import counted
-from video_library.controls import (
+from .apply import counted
+from .controls import (
     escaped,
 )
-from video_library.names import (
+from .names import (
     NAME,
     slug,
 )
-from video_library.records import (
+from .records import (
     record,
 )
-from video_library.wholefile import (
+from .wholefile import (
     BadFile,
     BadMember,
     read_whole,

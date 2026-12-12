@@ -6,24 +6,24 @@ from collections.abc import Callable
 from functools import cached_property
 from typing import NamedTuple
 
-from video_library.catalog import (
+from .catalog import (
     ORDER,
 )
-from video_library.info import (
+from .info import (
     EPISODE_NAME,
     BadLine,
     Code,
     InfoText,
 )
-from video_library.listing import (
+from .listing import (
     DriveListing,
     ListedFile,
 )
-from video_library.names import (
+from .names import (
     YEAR_WORD,
     slug,
 )
-from video_library.paths import (
+from .paths import (
     LibraryPath,
     collection_folders,
     collections_of,
@@ -32,10 +32,10 @@ from video_library.paths import (
     read_path,
     single_film_folders,
 )
-from video_library.placement import (
+from .placement import (
     ARTWORK_WORDS,
 )
-from video_library.records import (
+from .records import (
     record_fields,
 )
 

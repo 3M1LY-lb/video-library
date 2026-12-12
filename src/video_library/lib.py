@@ -3,24 +3,24 @@
 from importlib.resources import files
 from pathlib import Path
 
-from video_library.apply import DriveRun
-from video_library.batch import SaveFile
-from video_library.catalog import Catalog
-from video_library.check import PlanCheck, resolve_preview
-from video_library.files import PlanFolder, TextCopies, table_lines
-from video_library.health import Crc32Table, DamageRecord
-from video_library.library import Library
-from video_library.listing import DriveListing, Listing
-from video_library.records import page
-from video_library.report import (
+from .apply import DriveRun
+from .batch import SaveFile
+from .catalog import Catalog
+from .check import PlanCheck, resolve_preview
+from .files import PlanFolder, TextCopies, table_lines
+from .health import Crc32Table, DamageRecord
+from .library import Library
+from .listing import DriveListing, Listing
+from .records import page
+from .report import (
     disagreements_text,
     plan_table,
     plan_text,
     rows_of,
     rulings_text,
 )
-from video_library.streams import StreamTable
-from video_library.tree import (
+from .streams import StreamTable
+from .tree import (
     Holdings,
     LibraryTree,
 )

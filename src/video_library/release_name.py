@@ -3,12 +3,12 @@
 import re
 from itertools import pairwise
 
-from video_library.catalog import (
+from .catalog import (
     LANGUAGES,
     LAYOUT_WORDS,
     ROLES,
 )
-from video_library.names import slug
+from .names import slug
 
 Claims = tuple[tuple[str, re.Pattern[str]], ...]
 

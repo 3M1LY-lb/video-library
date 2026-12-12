@@ -44,7 +44,7 @@ from stat import (
 from typing import Any, Self
 from zlib import crc32
 
-from video_library.listing import path_problem
+from .listing import path_problem
 
 _CHUNK = 8 * 1024 * 1024
 """The count of bytes that one read call asks for: 8 MiB."""

@@ -3,14 +3,14 @@
 import re
 from textwrap import fill
 
-from video_library.controls import CONTROLS, escaped
-from video_library.library import (
+from .controls import CONTROLS, escaped
+from .library import (
     Disagreement,
     Row,
     Ruling,
     RulingEntry,
 )
-from video_library.paths import REMOVED
+from .paths import REMOVED
 
 WIDTH = 58
 PLAN_HEAD = (

@@ -3,7 +3,7 @@
 from functools import cached_property
 from typing import NamedTuple, Protocol
 
-from video_library.controls import CONTROLS, escaped
+from .controls import CONTROLS, escaped
 
 
 class ListedFile(NamedTuple):

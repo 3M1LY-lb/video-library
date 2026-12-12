@@ -12,12 +12,12 @@ from datetime import (
 from pathlib import Path
 from re import error as PatternError
 
-from video_library.apply import DriveRun, RunStopped, counted
-from video_library.batch import SaveFile
-from video_library.controls import escaped
-from video_library.files import table_lines
-from video_library.journal import JournalError
-from video_library.lib import (
+from .apply import DriveRun, RunStopped, counted
+from .batch import SaveFile
+from .controls import escaped
+from .files import table_lines
+from .journal import JournalError
+from .lib import (
     check_plan,
     drive_run,
     holdings,
@@ -26,11 +26,11 @@ from video_library.lib import (
     read_guide,
     write_plan,
 )
-from video_library.records import (
+from .records import (
     print_fields,
     print_record,
 )
-from video_library.tmdb import (
+from .tmdb import (
     Cache,
     Miss,
 )
