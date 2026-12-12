@@ -439,6 +439,10 @@ _FILM_RULE = (
     "[[rule]]\nmatch = '^in/f[.]2001[.]mkv$'\nmovie = 'f.2001'\n"
     "collection = 'c'\n"
 )
+_INFO_REWRITE = (
+    "[[rule]]\nmatch = '^movies/c/INFO[.]yaml$'\naction = 'remove'\n"
+    "kept_entries = ['c.x1.mkv', 'c.x2.mkv']\n\n"
+)
 
 
 def _write_films(inputs: dict[str, Path], listing: str, catalog: str) -> None:
@@ -455,6 +459,38 @@ def _write_films(inputs: dict[str, Path], listing: str, catalog: str) -> None:
     )
     inputs['damage'].write_text('')
     inputs['catalog'].write_text(catalog)
+
+
+def _write_kept_extras(
+    inputs: dict[str, Path], video: str, rules: str
+) -> None:
+    """Write into the drive of `inputs` a collection `c` that keeps its
+    `extras/` folder of 2 extras and rewrites its `INFO.yaml`, the video
+    `in/<video>`, and `rules` above the rules of `c`."""
+    _write_films(
+        inputs,
+        'd\t0\tin\nd\t0\tmovies\nd\t0\tmovies/c\nd\t0\tmovies/c/extras\n'
+        'f\t100\tmovies/c/INFO.yaml\nf\t0\tmovies/c/extras/.nomedia\n'
+        'f\t100\tmovies/c/extras/c.x1.mkv\n'
+        f'f\t100\tmovies/c/extras/c.x2.mkv\nf\t100\tin/{video}\n',
+        rules + _INFO_REWRITE + _KEPT_COLLECTION,
+    )
+    info = inputs['texts'] / 'movies/c/INFO.yaml'
+    info.parent.mkdir(parents=True)
+    info.write_text(
+        'files:\n'
+        '  c.x1.mkv:\n'
+        '    resolution: 1080p\n'
+        '    video: AVC\n'
+        '    audio: AAC 2.0\n'
+        '    languages: English\n'
+        '    group: OLD\n'
+        '  c.x2.mkv:\n'
+        '    resolution: 1080p\n'
+        '    video: AVC\n'
+        '    audio: AAC 2.0\n'
+        '    languages: English\n'
+    )
 
 
 class PlanCommandTests(TestCase):
@@ -3144,6 +3180,27 @@ class PlanCommandTests(TestCase):
             t.assertIn(f'keep\t{kept}\t{kept}\t', rows)
         t.assertEqual(
             (ret.returncode, ret.stdout), (0, 'check passed: 6 rows\n')
+        )
+
+    def test_check_collection_extra_with_kept_nomedia(t) -> None:
+        _write_kept_extras(
+            t.inputs,
+            'c.x3.mkv',
+            "[[rule]]\nmatch = '^in/c[.]x3'\ncollection = 'c'\n"
+            'extra = true\n\n',
+        )
+
+        planned = run(*t.plan_arguments)
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(
+            (ret.returncode, ret.stdout), (0, 'check passed: 7 rows\n')
         )
 
 
