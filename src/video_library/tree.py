@@ -14,8 +14,13 @@ from video_library.names import (
     YEAR_WORD,
 )
 from video_library.paths import (
+    VIDEOS,
     LibraryPath,
+    collection_folders,
+    collections_of,
+    nomedia_extras,
     read_path,
+    single_film_folders,
 )
 
 _SEASON_FOLDER = re.compile('s[0-9]{2,}')
@@ -132,51 +137,72 @@ class LibraryTree:
         above a film folder with a listed video and without a listed video
         of its own (`collection_folders`), and each folder with a listed
         `extras/.nomedia` file (`_nomedia`)."""
-        raise NotImplementedError
+        return frozenset(
+            read_path(folder).top
+            for folder in [
+                *collection_folders(self.video_folders),
+                *self._nomedia,
+            ]
+        )
 
     @cached_property
     def video_folders(self) -> set[str]:
         """The library folders of the listed videos outside `extras/`."""
-        raise NotImplementedError
+        return {
+            read_path(path, self._film_collections).folder
+            for path in self._plain_videos
+        }
 
     @cached_property
     def _film_collections(self) -> frozenset[str]:
         """The collections that place the listed videos outside `extras/`
         in their film folders."""
-        raise NotImplementedError
+        return collections_of(self._plain_videos)
 
     @cached_property
     def _plain_videos(self) -> list[str]:
         """The paths of the listed videos outside `extras/`."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._videos
+                if '/extras/' not in path
+        ]  # fmt: skip
 
     @cached_property
     def _videos(self) -> list[str]:
         """The paths of the listed videos."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._file_paths
+                if _is_video(path)
+        ]  # fmt: skip
 
     @cached_property
     def _file_paths(self) -> list[str]:
         """The paths of the listed files."""
-        raise NotImplementedError
+        return [file.path for file in self._listing.files]
 
     @cached_property
     def _nomedia(self) -> set[str]:
         """The `extras` folders with a listed `.nomedia` file of the
         folders of `movies/` without a listed video of their own."""
-        raise NotImplementedError
+        return nomedia_extras(self._file_paths, self._single_films)
 
     @cached_property
     def _single_films(self) -> set[str]:
         """The folders of `movies/` with a listed video of their own."""
-        raise NotImplementedError
+        return single_film_folders(self._videos)
 
     @cached_property
     def decided(self) -> frozenset[str]:
         """The names of the folders of `movies/` that the listing decides:
         each folder with a listed video outside `extras/` in it or below
         it, or with a listed `extras/.nomedia` file."""
-        raise NotImplementedError
+        return frozenset(
+            place.top
+            for path in [*self._plain_videos, *self._nomedia]
+                if (place := read_path(path)).side == 'movies'
+        )  # fmt: skip
 
 
 class Folder:
@@ -195,36 +221,58 @@ class Folder:
     def place(self) -> LibraryPath:
         """The place of the folder in the library. The path takes a closing
         slash, so that `read_path` reads it as a folder."""
-        raise NotImplementedError
+        return read_path(f'{self.path}/', self._tree.collections)
 
     @cached_property
     def kind(self) -> str:
         """The kind of the folder: the kind of its library folder (`_role`),
         an `extras` folder, a season, a sub folder of a film (`film-sub`),
         or `unknown`."""
-        raise NotImplementedError
+        if not self.place.sub:
+            return self._role
+        if self.place.sub == 'extras':
+            return _EXTRAS_KINDS.get(self._role, 'unknown')
+        if self._role == 'show' and _SEASON_FOLDER.fullmatch(self.place.sub):
+            return 'season'
+        if self._role in _FILM_KINDS and not self.place.in_extras:
+            return 'film-sub'
+        return 'unknown'
 
     @cached_property
     def _role(self) -> str:
         """The kind of the library folder of the folder: `show`, `film`,
         `collection`, `collection-film`, or `unknown` for a folder of
         `movies/` that the listing does not decide."""
-        raise NotImplementedError
+        if self.place.side == 'shows':
+            return 'show'
+        if self.place.in_film:
+            if self.place.folder in self._tree.video_folders:
+                return 'collection-film'
+            return 'unknown'
+        if self.place.top in self._tree.collections:
+            return 'collection'
+        if self.place.top in self._tree.decided:
+            return 'film'
+        return 'unknown'
 
     @cached_property
     def key(self) -> tuple[str, int | None] | None:
         """The name and the year of a library folder, or None for a folder
         below a library folder."""
-        raise NotImplementedError
+        if self.place.sub:
+            return None
+        if self._key_words[1] is None:
+            return self._key_words[0], None
+        return self._key_words[0], int(self._key_words[1])
 
     @cached_property
     def _key_words(self) -> tuple[str, str | None]:
         """The name and the year words of the folder name, without the
         order tag of a film of a collection."""
-        raise NotImplementedError
+        return _KEY.fullmatch(self.path.rpartition('/')[2]).groups()
 
 
 def _is_video(path: str) -> bool:
     """Return whether the extension of a path, in lower case, names a
     video."""
-    raise NotImplementedError
+    return path.rpartition('.')[2].lower() in VIDEOS
