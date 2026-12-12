@@ -308,13 +308,15 @@ def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
     """Run one lookup action on `cache` and return the lines that it
     prints."""
     if arguments.action in LOOKUP_KINDS:
-        raise NotImplementedError
+        return _read(cache, arguments)
     return cache.take(arguments.answer, arguments.replace)
 
 
 def _read(cache: Cache, arguments: Namespace) -> list[str]:
     """Return the records of the title that a read action names."""
-    raise NotImplementedError
+    kind = LOOKUP_KINDS[arguments.action]
+    ident = arguments.id
+    return cache.read(kind, ident, getattr(arguments, 'season', None))
 
 
 def _print_record(line: str) -> None:

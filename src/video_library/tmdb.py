@@ -212,7 +212,20 @@ class Cache:
             folder is a symbolic link, or the show holds no season
             `season`.
         """
-        raise NotImplementedError
+        try:
+            entry = self._stored(kind, ident)
+        except FileNotFoundError as error:
+            raise Miss(
+                f'miss: {kind} {ident}; hand over the website answer with '
+                "'lookup take'"
+            ) from error
+        except _BadEntry as bad:
+            raise ValueError(
+                f"{bad}; hand over a new website answer with 'lookup take'"
+            ) from bad
+        if season is None:
+            return entry.lines
+        return entry.episode_lines(season)
 
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
@@ -447,17 +460,37 @@ class Entry:
     def lines(self) -> list[str]:
         """The records of the title and of each of its seasons, or the
         record of the film. Raises as `kind` does."""
-        raise NotImplementedError
+        if self.kind == 'movie':
+            return [self._film_record]
+        return [
+            self._title_record,
+            *map(_season_record, self._facts['seasons']),
+        ]
 
     @property
     def _film_record(self) -> str:
         """The record of the film."""
-        raise NotImplementedError
+        return _record(
+            'film',
+            id=self.id,
+            title=self._facts['title'],
+            original_title=self._facts.get('original_title'),
+            year=self._facts.get('year'),
+            runtime=self._facts.get('runtime'),
+            fetched=self._document['fetched'],
+        )
 
     @property
     def _title_record(self) -> str:
         """The record of the title of the show."""
-        raise NotImplementedError
+        return _record(
+            'title',
+            id=self.id,
+            title=self._facts['title'],
+            original_title=self._facts.get('original_title'),
+            year=self._facts.get('year'),
+            fetched=self._document['fetched'],
+        )
 
     def episode_lines(self, season: int) -> list[str]:
         """Return the record of each episode of the season `season` of the
@@ -471,7 +504,16 @@ class Entry:
             The file breaks the entry form, or the show holds no season
             `season`.
         """
-        raise NotImplementedError
+        for each in self._facts['seasons']:
+            if each['number'] == season:
+                return [
+                    _episode_record(season, episode)
+                    for episode in each['episodes']
+                ]
+        raise ValueError(
+            f'{self.kind} {self.id} holds no season {season}; run lookup '
+            'show without --season for its seasons'
+        )
 
 
 class Miss(ValueError):
@@ -479,7 +521,8 @@ class Miss(ValueError):
     the lines that it prints."""
 
     def __init__(self, *lines: str) -> None:
-        raise NotImplementedError
+        super().__init__(lines[0])
+        self.lines = list(lines)
 
 
 class _BadEntry(ValueError):
@@ -665,17 +708,33 @@ def _is_form(text: str, form: str) -> bool:
 def _season_record(season: dict[str, Any]) -> str:
     """Return the record of the season `season`, with the count of its
     episodes."""
-    raise NotImplementedError
+    return _record(
+        'season',
+        number=season['number'],
+        name=season.get('name'),
+        episodes=len(season['episodes']),
+    )
 
 
 def _record(head: str, /, **fields: Any) -> str:
     """Return the record `head`: the word `head`, then a `key=value` field
     of each item of `fields` that holds a value, in the order of `fields`,
     joined by tabs."""
-    raise NotImplementedError
+    pairs = [
+        f'{key}={value}'
+        for key, value in fields.items()
+            if value is not None
+    ]  # fmt: skip
+    return '\t'.join([head, *pairs])
 
 
 def _episode_record(season: int, episode: dict[str, Any]) -> str:
     """Return the record of the episode `episode` of the season
     `season`."""
-    raise NotImplementedError
+    return _record(
+        'episode',
+        code=f's{season:02}e{episode["number"]:02}',
+        title=episode.get('title'),
+        air_date=episode.get('air_date'),
+        runtime=episode.get('runtime'),
+    )
