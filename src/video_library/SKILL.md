@@ -37,8 +37,8 @@ Its drive commands apply, verify, and undo that plan.
     names the result.
   - 2: the argument parser refused the command line. The usage text and
     the error go to stderr.
-- Output lines show each control or invisible character in an escape
-  form, such as `\x1b`. `plan.tsv` keeps the real character.
+- Output lines show a character that does not print as `\xHH`, `\uHHHH`
+  or `\UHHHHHHHH`; `plan.tsv` keeps it. A `lookup` field shows `\` as `\\`.
 - A count of one prints its word in the singular, such as `1 row`.
 
 ## The run in order
