@@ -4306,3 +4306,133 @@ class InspectNodeCommandTests(TestCase):
                     for n in range(198, 250)
                 ),
             )
+
+
+class InspectHasCommandTests(TestCase):
+    """CLI tests for the video-library inspect has command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.listing = t.root / 'listing.tsv'
+        t.listing.write_text(
+            'd\t10\t\n'
+            'f\t1\tmovies/f1.2001/f1.2001.mkv\n'
+            'f\t1\tmovies/f1.1999/f1.1999.mkv\n'
+            'f\t1\tmovies/c/010.0.g.2002/g.2002.mkv\n'
+            'f\t1\tshows/g/s01/g.s01e01.mkv\n'
+            'd\t0\tshows/g/s00.the.movie\n'
+            'd\t0\tshows/x.2005\n'
+            'd\t0\tmovies/e.2001\n'
+        )
+
+    def test_has(t) -> None:
+        for label, title, code, expected in (
+            (
+                'a match and a candidate of another year',
+                ['--film', 'F1', '--year', '2001'],
+                0,
+                (
+                    'match\tside=movies\tpath=movies/f1.2001\tkind=film\tname=f1\t'
+                    'year=2001\tcopies=1\n'
+                    'candidate\tside=movies\tpath=movies/f1.1999\tkind=film\t'
+                    'name=f1\tyear=1999\twhy=other-year\n'
+                ),
+            ),
+            (
+                'a film of a collection and a candidate of the other side',
+                ['--film', 'g'],
+                0,
+                (
+                    'match\tside=movies\tpath=movies/c/010.0.g.2002\t'
+                    'kind=collection-film\tname=g\tyear=2002\tcopies=1\n'
+                    'candidate\tside=shows\tpath=shows/g\tkind=show\tname=g\t'
+                    'why=other-side\n'
+                ),
+            ),
+            (
+                '2 matches without a year',
+                ['--film', 'f1'],
+                1,
+                (
+                    'match\tside=movies\tpath=movies/f1.1999\tkind=film\tname=f1\t'
+                    'year=1999\tcopies=1\n'
+                    'match\tside=movies\tpath=movies/f1.2001\tkind=film\tname=f1\t'
+                    'year=2001\tcopies=1\n'
+                ),
+            ),
+            (
+                'a folder below a show',
+                ['--film', 'The Movie'],
+                1,
+                (
+                    'candidate\tside=shows\tpath=shows/g/s00.the.movie\t'
+                    'kind=unknown\twhy=below-show\n'
+                ),
+            ),
+            (
+                'a folder without a video',
+                ['--film', 'e', '--year', '2001'],
+                1,
+                (
+                    'candidate\tside=movies\tpath=movies/e.2001\tkind=unknown\t'
+                    'name=e\tyear=2001\twhy=no-video\n'
+                ),
+            ),
+            (
+                'a year in the name',
+                ['--show', 'x 2005'],
+                0,
+                (
+                    'match\tside=shows\tpath=shows/x.2005\tkind=show\tname=x\t'
+                    'year=2005\tcopies=0\n'
+                ),
+            ),
+            (
+                'the same year in --year',
+                ['--show', 'x', '--year', '2005'],
+                0,
+                (
+                    'match\tside=shows\tpath=shows/x.2005\tkind=show\tname=x\t'
+                    'year=2005\tcopies=0\n'
+                ),
+            ),
+            (
+                'a name without a word',
+                ['--film', '!!!'],
+                1,
+                (
+                    'inspect stopped: no word in the name: give a name with a '
+                    'letter or a digit\n'
+                ),
+            ),
+            (
+                'none in this listing',
+                ['--show', 'h', '--year', '2001'],
+                1,
+                'none\tname=h\tyear=2001\tscope=listing.tsv\tfolders=6\n',
+            ),
+        ):
+            with t.subTest(label):
+                ret = run(
+                    'inspect', 'has', '--listing', str(t.listing), *title
+                )
+
+                t.assertEqual(ret.returncode, code, ret.stderr)
+                t.assertEqual(ret.stdout, expected)
+
+        with t.subTest('names a save file as the scope'):
+            batch = t.root / 'batch.json'
+            imported = run(
+                'inspect', 'import', '--listing', str(t.listing),
+                '--batch', str(batch),
+            )  # fmt: skip
+
+            ret = run('inspect', 'has', '--batch', str(batch), '--show', 'h')
+
+            t.assertEqual(imported.returncode, 0, imported.stderr)
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout, 'none\tname=h\tscope=batch.json\tfolders=6\n'
+            )

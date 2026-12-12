@@ -270,6 +270,25 @@ class LibraryTreeTests(TestCase):
 
         t.assertEqual(ret, frozenset({'f', 'd'}))
 
+    def test_titles(t) -> None:
+        show = Mock(spec=['key', 'kind'], key=('x', None), kind='show')
+        film = Mock(spec=['key', 'kind'], key=('f', 2001), kind='film')
+        t.library_tree.folders = {
+            'movies/c': Mock(
+                spec=['key', 'kind'], key=('c', None), kind='collection'
+            ),
+            'movies/f.2001': film,
+            'movies/e': Mock(
+                spec=['key', 'kind'], key=('e', None), kind='unknown'
+            ),
+            'shows/x': show,
+            'shows/x/s01': Mock(spec=['key', 'kind'], key=None, kind='season'),
+        }
+
+        ret = t.library_tree.titles
+
+        t.assertEqual(ret, [film, show])
+
     def test_listed_files(t) -> None:
         files = [
             listed('shows/x/s01/a.mkv'),
@@ -381,6 +400,31 @@ class FolderTests(TestCase):
                 t.library_tree.decided = frozenset({'c', 'f'})
 
                 ret = t.folder._role
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.slug', autospec=True, side_effect=str.upper)
+    def test_name_forms(t, slug: Mock) -> None:
+        for label, path, words, expected in (
+            (
+                'the whole name and the name without its year',
+                'shows/x.2005',
+                ('x', '2005'),
+                {'X.2005', 'X'},
+            ),
+            (
+                'the name without the season words of a film of a show',
+                'shows/x/s00.1.f',
+                ('s00.1.f', None),
+                {'S00.1.F', 'F'},
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('name_forms', None)
+                t.folder.path = path
+                t.folder._key_words = words
+
+                ret = t.folder.name_forms
 
                 t.assertEqual(ret, expected)
 
@@ -785,6 +829,250 @@ class FolderTests(TestCase):
         ret = t.folder._last_episodes
 
         t.assertEqual(ret, {0: 900, 1: 4, 2: 2})
+
+
+def title(side: str, year: int | None) -> Mock:
+    """Return a title folder double of `side` and `year`."""
+    folder = Mock(spec=['place', 'key'], key=('f1', year))
+    folder.place = Mock(spec=['side'], side=side)
+    return folder
+
+
+def named(kind: str, key: tuple[str, int | None] | None, side: str) -> Mock:
+    """Return a folder double of `kind`, `key` and `side` with the name
+    form `e`."""
+    folder = Mock(
+        spec=['kind', 'key', 'place', 'name_forms'],
+        kind=kind,
+        key=key,
+        name_forms={'e'},
+    )
+    folder.place = Mock(spec=['side'], side=side)
+    return folder
+
+
+class HoldingsTests(TestCase):
+    """Unit tests for video_library.tree.Holdings."""
+
+    def setUp(t) -> None:
+        t.library_tree = Mock(spec=tree.LibraryTree)
+        t.holdings = tree.Holdings(
+            t.library_tree, 'movies', 'F1', 2001, 'listing.tsv'
+        )
+
+    def test_records(t) -> None:
+        for label, found, expected in (
+            ('the found records', [['m'], ['c']], [['m'], ['c']]),
+            ('a none record without one', [], [['none']]),
+        ):
+            with t.subTest(label):
+                vars(t.holdings).pop('records', None)
+                t.holdings._slug = 'f1'
+                t.holdings._found_records = found
+                t.holdings._none_record = ['none']
+
+                ret = t.holdings.records
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises ValueError for a name without a word'):
+            vars(t.holdings).pop('records', None)
+            t.holdings._slug = ''
+
+            with t.assertRaises(ValueError) as caught:
+                t.holdings.records
+
+            t.assertEqual(
+                str(caught.exception),
+                'no word in the name: give a name with a letter or a digit',
+            )
+
+    def test_found(t) -> None:
+        for matches, expected in (([1], True), ([1, 2], False), ([], False)):
+            with t.subTest(len(matches)):
+                vars(t.holdings).pop('found', None)
+                t.holdings._matches = matches
+
+                ret = t.holdings.found
+
+                t.assertEqual(ret, expected)
+
+    def test__found_records(t) -> None:
+        t.holdings._match_records = [['m']]
+        t.holdings._candidate_records = [['c']]
+
+        ret = t.holdings._found_records
+
+        t.assertEqual(ret, [['m'], ['c']])
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test__match_records(t, record_fields: Mock) -> None:
+        folder = Mock(
+            spec=['place', 'path', 'kind', 'key_fields', 'copy_count'],
+            path='movies/f1.2001',
+            kind='film',
+            key_fields={'name': 'f1', 'year': 2001},
+            copy_count=2,
+        )
+        folder.place = Mock(spec=['side'], side='movies')
+        t.holdings._matches = [folder]
+
+        ret = t.holdings._match_records
+
+        t.assertEqual(ret, [record_fields.return_value])
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'match',
+                    side='movies',
+                    path='movies/f1.2001',
+                    kind='film',
+                    name='f1',
+                    year=2001,
+                    copies=2,
+                )
+            ],
+        )
+
+    def test__matches(t) -> None:
+        same = title('movies', 2001)
+        yearless = title('movies', None)
+        other = title('movies', 1999)
+        for label, year, expected in (
+            ('the same year or none', 2001, [same, yearless]),
+            ('each year without one', None, [same, yearless, other]),
+        ):
+            with t.subTest(label):
+                vars(t.holdings).pop('_matches', None)
+                t.holdings._year = year
+                t.holdings._namesakes = [
+                    same,
+                    yearless,
+                    other,
+                    title('shows', 2001),
+                ]
+
+                ret = t.holdings._matches
+
+                t.assertEqual(ret, expected)
+
+    def test__namesakes(t) -> None:
+        x = Mock(spec=['name_forms'], name_forms={'x.2005', 'x'})
+        g = Mock(spec=['name_forms'], name_forms={'g'})
+        t.library_tree.titles = [x, g]
+        for label, slug in (
+            ('the name without its year', 'x'),
+            ('the whole folder name', 'x.2005'),
+        ):
+            with t.subTest(label):
+                vars(t.holdings).pop('_namesakes', None)
+                t.holdings._slug = slug
+
+                ret = t.holdings._namesakes
+
+                t.assertEqual(ret, [x])
+
+    @patch(f'{SRC}.slug', autospec=True)
+    def test__slug(t, slug: Mock) -> None:
+        ret = t.holdings._slug
+
+        t.assertIs(ret, slug.return_value)
+        t.assertEqual(slug.mock_calls, [call('F1')])
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test__candidate_records(t, record_fields: Mock) -> None:
+        folder = Mock(
+            spec=['place', 'path', 'kind', 'key_fields'],
+            path='shows/f1',
+            kind='show',
+            key_fields={'name': 'f1', 'year': None},
+        )
+        folder.place = Mock(spec=['side'], side='shows')
+        t.holdings._candidates = [(folder, 'other-side')]
+
+        ret = t.holdings._candidate_records
+
+        t.assertEqual(ret, [record_fields.return_value])
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'candidate',
+                    side='shows',
+                    path='shows/f1',
+                    kind='show',
+                    name='f1',
+                    year=None,
+                    why='other-side',
+                )
+            ],
+        )
+
+    def test__candidates(t) -> None:
+        match = title('movies', 2001)
+        other_year = title('movies', 1999)
+        other_side = title('shows', None)
+        t.holdings._namesakes = [match, other_year, other_side]
+        t.holdings._matches = [match]
+        t.holdings._lookalikes = [(sentinel.e, 'no-video')]
+
+        ret = t.holdings._candidates
+
+        t.assertEqual(
+            ret,
+            [
+                (other_year, 'other-year'),
+                (other_side, 'other-side'),
+                (sentinel.e, 'no-video'),
+            ],
+        )
+
+    def test__lookalikes(t) -> None:
+        empty = named('unknown', ('e', 2001), 'movies')
+        below_show = named('unknown', None, 'shows')
+        other_name = named('unknown', ('g', None), 'movies')
+        other_name.name_forms = {'g'}
+        t.library_tree.folders = {
+            'movies/e.2001': empty,
+            'movies/e.2001/extras/e': named('unknown', None, 'movies'),
+            'movies/f/e': named('film-sub', None, 'movies'),
+            'movies/g': other_name,
+            'shows/x/s00.e': below_show,
+        }
+        t.holdings._slug = 'e'
+
+        ret = t.holdings._lookalikes
+
+        t.assertEqual(ret, [(empty, 'no-video'), (below_show, 'below-show')])
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test__none_record(t, record_fields: Mock) -> None:
+        t.holdings._top_count = 4
+
+        ret = t.holdings._none_record
+
+        t.assertIs(ret, record_fields.return_value)
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'none',
+                    name='F1',
+                    year=2001,
+                    scope='listing.tsv',
+                    folders=4,
+                )
+            ],
+        )
+
+    def test__top_count(t) -> None:
+        tops = {'shows': [sentinel.x], 'movies': [sentinel.c, sentinel.f]}
+        t.library_tree.tops.side_effect = tops.get
+
+        ret = t.holdings._top_count
+
+        t.assertEqual(ret, 3)
 
 
 class RunsTests(TestCase):

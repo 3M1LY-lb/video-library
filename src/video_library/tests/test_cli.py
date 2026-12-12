@@ -688,6 +688,60 @@ class InspectTests(TestCase):
         t.assertIs(ret, node.return_value)
         t.assertEqual(node.mock_calls, [call(arguments)])
 
+    @patch(f'{SRC}._inspect_lines', autospec=True, return_value=[])
+    @patch(f'{SRC}._has', autospec=True)
+    def test_finds_a_title_in_the_tree(
+        t, has: Mock, inspect_lines: Mock
+    ) -> None:
+        arguments = Namespace(action='has')
+
+        ret = cli._inspect(arguments)
+
+        t.assertIs(ret, has.return_value)
+        t.assertEqual(has.mock_calls, [call(arguments)])
+
+
+class HasTests(TestCase):
+    """Unit tests for video_library.cli._has."""
+
+    @patch(f'{SRC}.print_fields', autospec=True)
+    @patch(f'{SRC}.holdings', autospec=True)
+    def test_prints_the_records_of_a_title(
+        t, holdings: Mock, print_fields: Mock
+    ) -> None:
+        arguments = Namespace(
+            listing=sentinel.listing, show=None, film='f1', year=2001
+        )
+        for found, expected in ((True, 0), (False, 1)):
+            with t.subTest(found=found):
+                holdings.reset_mock()
+                print_fields.reset_mock()
+                holdings.return_value = Mock(
+                    spec=['records', 'found'], records=[['match']], found=found
+                )
+
+                ret = cli._has(arguments)
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    holdings.mock_calls,
+                    [call(sentinel.listing, None, 'f1', 2001)],
+                )
+                t.assertEqual(print_fields.mock_calls, [call(['match'])])
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.holdings', autospec=True)
+    def test_reports_a_stop(t, holdings: Mock, stdout: StringIO) -> None:
+        holdings.side_effect = ValueError('bad listing line')
+        arguments = Namespace(
+            listing=sentinel.listing, show='x', film=None, year=None
+        )
+
+        ret = cli._has(arguments)
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(stdout.getvalue(), 'inspect stopped: bad listing line\n')
+
 
 class NodeTests(TestCase):
     """Unit tests for video_library.cli._node."""

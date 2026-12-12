@@ -318,6 +318,12 @@ def _node(arguments: Namespace) -> int:
     return 0
 
 
+def _has(arguments: Namespace) -> int:
+    """Print the records of `inspect has`, or report a stop without a
+    traceback."""
+    raise NotImplementedError
+
+
 def _inspect_lines(arguments: Namespace) -> list[str]:
     """Run one inspect action and return the lines that it prints."""
     if arguments.action == 'status':

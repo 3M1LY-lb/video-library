@@ -8,6 +8,7 @@ from video_library.lib import (
     _listed,
     check_plan,
     drive_run,
+    holdings,
     import_listing,
     node_records,
     read_guide,
@@ -370,6 +371,42 @@ class NodeRecordsTests(TestCase):
 
                 t.assertEqual(str(caught.exception), expected)
                 library_tree.assert_not_called()
+
+
+class HoldingsTests(TestCase):
+    """Unit tests for video_library.lib.holdings."""
+
+    @patch(f'{SRC}.Holdings', autospec=True)
+    @patch(f'{SRC}._library_tree', autospec=True)
+    def test_finds_a_show_or_a_film(
+        t, library_tree: Mock, holdings_class: Mock
+    ) -> None:
+        listing = Mock(spec=['name'])
+        listing.name = 'listing.tsv'
+        for label, show, film, side, name in (
+            ('a show', 'x', None, 'shows', 'x'),
+            ('a film', None, 'f1', 'movies', 'f1'),
+        ):
+            with t.subTest(label):
+                library_tree.reset_mock()
+                holdings_class.reset_mock()
+
+                ret = holdings(listing, show, film, 2001)
+
+                t.assertIs(ret, holdings_class.return_value)
+                t.assertEqual(library_tree.mock_calls, [call(listing, None)])
+                t.assertEqual(
+                    holdings_class.mock_calls,
+                    [
+                        call(
+                            library_tree.return_value,
+                            side,
+                            name,
+                            2001,
+                            'listing.tsv',
+                        )
+                    ],
+                )
 
 
 class LibraryTreeTests(TestCase):

@@ -66,6 +66,10 @@ class SaveFileTests(TestCase):
     def setUp(t) -> None:
         t.save_file = SaveFile(Path('batch.json'))
 
+    def test_name(t) -> None:
+        ret = t.save_file.name
+        t.assertEqual(ret, 'batch.json')
+
     def test_files(t) -> None:
         t.save_file._document = document(
             entry('b.mkv', size=2),

@@ -53,6 +53,11 @@ class SaveFile:
         self._source: Path | None = None
 
     @property
+    def name(self) -> str:
+        """The file name of the save file."""
+        raise NotImplementedError
+
+    @property
     def files(self) -> list[ListedFile]:
         """The listed files, in document order.
 

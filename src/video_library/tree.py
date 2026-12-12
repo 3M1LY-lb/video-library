@@ -50,6 +50,9 @@ _EXTRAS_KINDS = {
 _FILM_KINDS = frozenset(('film', 'collection-film'))
 _KEY = re.compile(rf'(.+?)(?:\.({YEAR_WORD}))?')
 _FILM_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
+# A folder name after the season words of the folder of a film of a show,
+# `s<NN>.` or `s<NN>.<k>.`, as `catalog.FILM_FOLDER` gives them.
+_SHOW_FILM = re.compile(r'(?:s[0-9]{2}[.](?:[0-9]+[.])?)?(.+)')
 # The most characters of a value of an `INFO.yaml` text that `Info` prints.
 _VALUE_LIMIT = 300
 # The Kodi artwork word of a file of a video, before the extension.
@@ -232,6 +235,12 @@ class LibraryTree:
         )  # fmt: skip
 
     @cached_property
+    def titles(self) -> list['Folder']:
+        """The folders of a show or a film: each show, film and film of a
+        collection with a key, in path order."""
+        raise NotImplementedError
+
+    @cached_property
     def listed_files(self) -> dict[str, list[ListedFile]]:
         """The listed files by the path of their folder, each file once."""
         files: dict[str, list[ListedFile]] = {}
@@ -311,6 +320,12 @@ class Folder:
         """The form of the folder name: with the order tag of a film of a
         collection (`_FILM_KEY`), else without (`_KEY`)."""
         return _FILM_KEY if self.place.in_film else _KEY
+
+    @cached_property
+    def name_forms(self) -> set[str]:
+        """The slugs of the folder name: whole, and without its year, its
+        order tag, and the season words of a film of a show (`_SHOW_FILM`)."""
+        raise NotImplementedError
 
     @cached_property
     def copies(self) -> list['Copy']:
@@ -741,3 +756,100 @@ class Info:
             record_fields('entry', info=self._path, key=key)
             for key in self._text.entries
         ]
+
+
+class Holdings:
+    """The folders of a `LibraryTree` with the name of a show or a film:
+    each match, and each candidate of another year, of the other side,
+    without a video, or below a show.
+
+    `side` is the side of the title, `shows` or `movies`, and `scope`
+    names the listing of the tree.
+    """
+
+    def __init__(
+        self,
+        tree: LibraryTree,
+        side: str,
+        name: str,
+        year: int | None,
+        scope: str,
+    ) -> None:
+        self._tree = tree
+        self._side = side
+        self._name = name
+        self._year = year
+        self._scope = scope
+
+    @cached_property
+    def records(self) -> list[list[str]]:
+        """The `match` and the `candidate` records, or 1 `none` record.
+
+        Raises
+        ------
+        ValueError
+            The name has no letter or digit.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def found(self) -> bool:
+        """Whether exactly 1 folder matches."""
+        raise NotImplementedError
+
+    @cached_property
+    def _found_records(self) -> list[list[str]]:
+        """The `match` and the `candidate` records."""
+        raise NotImplementedError
+
+    @cached_property
+    def _match_records(self) -> list[list[str]]:
+        """The `match` record of each match."""
+        raise NotImplementedError
+
+    @cached_property
+    def _matches(self) -> list[Folder]:
+        """The namesakes on the side of the title, of the year where the
+        folder and the title both state one."""
+        raise NotImplementedError
+
+    @cached_property
+    def _namesakes(self) -> list[Folder]:
+        """The title folders of the tree with `_slug` in their name forms."""
+        raise NotImplementedError
+
+    @cached_property
+    def _slug(self) -> str:
+        """The slug of the name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _candidate_records(self) -> list[list[str]]:
+        """The `candidate` record of each candidate."""
+        raise NotImplementedError
+
+    @cached_property
+    def _candidates(self) -> list[tuple[Folder, str]]:
+        """Each namesake that does not match, with the reason:
+        `other-year` on the side of the title, else `other-side`, then each
+        of `_lookalikes`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _lookalikes(self) -> list[tuple[Folder, str]]:
+        """Each folder of kind `unknown` with `_slug` in its name forms,
+        with a key or below a show, and the reason: `no-video` for a folder
+        with a key, else `below-show`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _none_record(self) -> list[str]:
+        """The `none` record: the name, the year, the scope, and the count
+        of the folders directly below `shows/` and `movies/`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _top_count(self) -> int:
+        """The count of the folders directly below `shows/` and
+        `movies/`."""
+        raise NotImplementedError

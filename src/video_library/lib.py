@@ -21,6 +21,7 @@ from video_library.report import (
 )
 from video_library.streams import StreamTable
 from video_library.tree import (
+    Holdings,
     LibraryTree,
 )
 
@@ -273,3 +274,37 @@ def _library_tree(listing: Path | SaveFile, texts: Path | None) -> LibraryTree:
     text copies in `texts`, or without one."""
     reader = None if texts is None else TextCopies(texts).read
     return LibraryTree(_listed(listing), reader)
+
+
+def holdings(
+    listing: Path | SaveFile,
+    show: str | None,
+    film: str | None,
+    year: int | None,
+) -> Holdings:
+    """Return the folders of the listed library with the name of a show or
+    of a film.
+
+    Parameters
+    ----------
+    listing
+        The drive listing, or a save file in its place.
+    show
+        The name of a show, or None for a film.
+    film
+        The name of a film, or None for a show.
+    year
+        The year of the title, or None.
+
+    Returns
+    -------
+    Holdings
+        The matches and the candidates, with the file name of `listing` as
+        their scope.
+
+    Raises
+    ------
+    ValueError
+        The listing has a fault.
+    """
+    raise NotImplementedError
