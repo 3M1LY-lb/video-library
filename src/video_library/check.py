@@ -59,6 +59,7 @@ SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 _MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
 _FILM_INFO_PATH = re.compile(r'movies/[^/]+/[^/]+/INFO\.yaml')
+_EXTRAS_NOMEDIA = re.compile(r'movies/[^/]+/extras/\.nomedia')
 
 
 class PlanCheck:
@@ -435,6 +436,19 @@ class PlanCheck:
             for listed in self._listing.files
                 if '/extras/' not in listed.path
         )  # fmt: skip
+
+    @property
+    def _nomedia_extras(self) -> set[str]:
+        """The `extras` folders two levels below `movies/` with a kept or a
+        new `.nomedia` file, apart from the `extras` folder of a single
+        film."""
+        raise NotImplementedError
+
+    @property
+    def _single_film_folders(self) -> set[str]:
+        """The folders of `movies/` with a kept or a new video of their
+        own."""
+        raise NotImplementedError
 
     @cached_property
     def _movie_info_paths(self) -> list[str]:

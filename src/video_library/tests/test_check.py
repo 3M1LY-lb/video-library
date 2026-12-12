@@ -2854,17 +2854,70 @@ class PlanCheckTests(TestCase):
             ret, ['movies/x/010.0.film.one', 'movies/x/020.0.film.two']
         )
 
+    @patch.object(PlanCheck, '_nomedia_extras', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_collections', new_callable=PropertyMock)
     def test__collection_extras(
-        t, collections: PropertyMock, listed_collections: PropertyMock
+        t,
+        collections: PropertyMock,
+        listed_collections: PropertyMock,
+        nomedia_extras: PropertyMock,
     ) -> None:
         collections.return_value = {'movies/x'}
         listed_collections.return_value = {'movies/y'}
+        nomedia_extras.return_value = {'movies/z/extras'}
 
         ret = t.plan_check._collection_extras
 
-        t.assertEqual(ret, {'movies/x/extras', 'movies/y/extras'})
+        t.assertEqual(
+            ret, {'movies/x/extras', 'movies/y/extras', 'movies/z/extras'}
+        )
+
+    @patch.object(PlanCheck, '_single_film_folders', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    def test__nomedia_extras(
+        t,
+        library_paths: PropertyMock,
+        kept_paths: PropertyMock,
+        single_film_folders: PropertyMock,
+    ) -> None:
+        library_paths.return_value = [
+            'movies/x/extras/.nomedia',
+            'movies/x/extras/x.trailer.mkv',
+            'movies/w/010.0.f/extras/.nomedia',
+            'shows/y/extras/.nomedia',
+        ]
+        kept_paths.return_value = [
+            'movies/z/extras/.nomedia',
+            'movies/v/.nomedia',
+            'movies/f.2001/extras/.nomedia',
+        ]
+        single_film_folders.return_value = {'movies/f.2001'}
+
+        ret = t.plan_check._nomedia_extras
+
+        t.assertEqual(ret, {'movies/x/extras', 'movies/z/extras'})
+
+    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    def test__single_film_folders(
+        t, library_paths: PropertyMock, kept_paths: PropertyMock
+    ) -> None:
+        library_paths.return_value = [
+            'movies/f.2001/f.2001.mkv',
+            'movies/x/g.2002/g.2002.mkv',
+            'shows/s/s.s01e01.mkv',
+        ]
+        kept_paths.return_value = [
+            'movies/h.2003/h.2003.mkv',
+            'movies/x/INFO.yaml',
+            'movies/x/extras/x.trailer.mkv',
+        ]
+
+        ret = t.plan_check._single_film_folders
+
+        t.assertEqual(ret, {'movies/f.2001', 'movies/h.2003'})
 
     @patch.object(
         PlanCheck, '_listed_video_folders', new_callable=PropertyMock
