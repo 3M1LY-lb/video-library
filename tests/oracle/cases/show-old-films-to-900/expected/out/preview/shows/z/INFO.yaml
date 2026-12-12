@@ -1,0 +1,12 @@
+files:
+  s00e900-s00e901:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  s00e01:
+    group: OLD
+  s00e91-s00e92:
+    group: OLD
+  z.s01e01.b.mkv:
+    group: OLD

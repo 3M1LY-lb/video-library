@@ -1,0 +1,8 @@
+move	shows/x/s01/x.s01e01.a.mkv	shows/x/s01/x.s01e001.a.mkv	
+move	shows/x/s01/x.s01e02.b.mkv	shows/x/s01/x.s01e002.b.mkv	
+move	shows/x/s01/x.s01e98.c.mkv	shows/x/s01/x.s01e098.c.mkv	
+move	shows/x/s01/x.s01e99.d.mkv	shows/x/s01/x.s01e099.d.mkv	
+keep	shows/x/INFO.yaml	shows/x/INFO.yaml	
+keep	shows/x/s02/x.s02e01.e.mkv	shows/x/s02/x.s02e01.e.mkv	
+move	staging/X.S01E100.mkv	shows/x/s01/x.s01e100.mkv	
+rmdir	staging		

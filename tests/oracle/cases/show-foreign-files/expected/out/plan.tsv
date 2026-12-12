@@ -1,0 +1,10 @@
+remove	shows/x/INFO.yaml	_removed/shows/x/INFO.yaml	
+keep	shows/x/s01/x-notes.txt	shows/x/s01/x-notes.txt	
+move	shows/x/s01/x.s01e98.c.mkv	shows/x/s01/x.s01e098.c.mkv	
+move	shows/x/s01/x.s01e99.d.en.srt	shows/x/s01/x.s01e099.d.en.srt	
+move	shows/x/s01/x.s01e99.d.mkv	shows/x/s01/x.s01e099.d.mkv	
+keep	shows/x/s01/x.s02e07.misfiled.en.srt	shows/x/s01/x.s02e07.misfiled.en.srt	
+keep	shows/x/s01/y.s01e05.other-thumb.jpg	shows/x/s01/y.s01e05.other-thumb.jpg	
+move	staging/X.S01E100.mkv	shows/x/s01/x.s01e100.mkv	
+create		shows/x/INFO.yaml	
+rmdir	staging		

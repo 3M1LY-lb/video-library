@@ -1,0 +1,1 @@
+Hand rows: check passes a kept episode in place under a range key of INFO.yaml.

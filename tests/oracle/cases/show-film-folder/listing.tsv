@@ -1,0 +1,10 @@
+d	0	shows
+d	0	shows/u
+d	0	shows/u/s00
+d	0	shows/u/s01
+d	0	staging
+f	10	shows/u/INFO.yaml
+f	10	shows/u/s00/u.s00e01.a.mkv
+f	10	shows/u/s00/u.s00e02.b.mkv
+f	10	shows/u/s01/u.s01e01.c.mkv
+f	10	staging/U.The.Film.2001.1080p.mkv

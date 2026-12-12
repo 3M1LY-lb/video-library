@@ -1,0 +1,4 @@
+move	staging/W.S01E01.ja.mkv	shows/w/s01/w.s01e01.a.ja.mkv	copies-w.s01e01
+move	staging/W.S01E01.mkv	shows/w/s01/w.s01e01.copy1.mkv	copies-w.s01e01
+create		shows/w/INFO.yaml	copies-w.s01e01
+rmdir	staging		

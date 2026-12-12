@@ -1,0 +1,13 @@
+files:
+  s01e01-s01e02:
+    audio: aac
+    group: OLD
+    source: web
+  x.s01e98.c.mkv:
+    group: OLD
+    source: tv
+  x.s01e99.d.mkv:
+    group: OLD
+    source: tv
+  x.s02e01.e.mkv:
+    group: OLD

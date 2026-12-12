@@ -1,0 +1,17 @@
+[[rule]]
+match = '^shows/u/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['u.s00e01.a.mkv', 'u.s00e02.b.mkv', 'u.s01e01.c.mkv']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'u'
+regular_seasons = 2
+season = 0
+episode = 900
+title = 'the.film'
+film_folder = 's00.the.film.2001'

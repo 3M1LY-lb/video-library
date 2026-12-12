@@ -1,0 +1,35 @@
+PLAN
+
+Each entry shows the new name.
+The next line shows the old path after "was:".
+A line "ruling:" names an open case in RULINGS.txt.
+The apply step skips that entry until you rule.
+
+folder: shows/w
+
+w.s00e001.a.mkv
+was: shows/w/w.s00e01.a.mkv
+
+w.s01e001.b.mkv
+was: shows/w/w.s01e01.b.mkv
+
+w.s01e002.c.en.srt
+was: shows/w/w.s01e02.c.en.srt
+
+w.s01e002.c.mkv
+was: shows/w/w.s01e02.c.mkv
+
+w.s00e100.mkv
+was: staging/W.S00E100.mkv
+
+INFO.yaml
+was: nothing, this is a new file
+
+folder: _removed/shows/w
+
+INFO.yaml
+was: shows/w/INFO.yaml
+
+folder: none, these old folders go when they are empty
+
+was: staging

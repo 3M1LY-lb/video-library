@@ -1,0 +1,9 @@
+move	late/X.S01E99.en.srt	shows/x/s01/x.s01e099.d.en.2.srt	subtitles-x
+remove	shows/x/INFO.yaml	_removed/shows/x/INFO.yaml	
+move	shows/x/s01/x.s01e98.c.mkv	shows/x/s01/x.s01e098.c.mkv	
+move	shows/x/s01/x.s01e99.d.en.srt	shows/x/s01/x.s01e099.d.en.srt	
+move	shows/x/s01/x.s01e99.d.mkv	shows/x/s01/x.s01e099.d.mkv	
+move	staging/X.S01E100.mkv	shows/x/s01/x.s01e100.mkv	
+create		shows/x/INFO.yaml	
+rmdir	late		
+rmdir	staging		

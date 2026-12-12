@@ -1,0 +1,1 @@
+Kept file, follower: a kept episode of 3 digits and its subtitle go back to 2 digits when a new episode joins the folder.

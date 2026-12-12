@@ -1,0 +1,13 @@
+[[rule]]
+match = '^shows/x/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['x.s01e98.c.mkv', 'x.s01e99e100.d.mkv']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 2

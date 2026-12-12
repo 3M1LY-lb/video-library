@@ -1,0 +1,10 @@
+DISAGREEMENTS
+
+The old name and the stream data disagree on these facts.
+INFO.yaml takes the stream data.
+
+file: shows/x/s01/x.s01e001.a.copy2.mkv
+was: shows/x/s01/x.s01e01.a.720p.mkv
+fact: resolution
+old name says: 720p
+stream data says: 1080p

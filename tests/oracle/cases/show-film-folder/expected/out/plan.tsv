@@ -1,0 +1,7 @@
+remove	shows/u/INFO.yaml	_removed/shows/u/INFO.yaml	
+keep	shows/u/s00/u.s00e01.a.mkv	shows/u/s00/u.s00e01.a.mkv	
+keep	shows/u/s00/u.s00e02.b.mkv	shows/u/s00/u.s00e02.b.mkv	
+keep	shows/u/s01/u.s01e01.c.mkv	shows/u/s01/u.s01e01.c.mkv	
+move	staging/U.The.Film.2001.1080p.mkv	shows/u/s00.the.film.2001/u.s00e900.the.film.mkv	
+create		shows/u/INFO.yaml	
+rmdir	staging		

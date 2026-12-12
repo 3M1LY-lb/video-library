@@ -1,0 +1,5 @@
+move	staging/Y.S00E06.mkv	shows/y/y.s00e06.mkv	
+move	staging/Y.The.Film.2001.mkv	shows/y/s00.the.film.2001/y.s00e05.the.film.mkv	
+create		shows/y/INFO.yaml	
+rmdir	shows/y/s00		
+rmdir	staging		

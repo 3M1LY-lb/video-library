@@ -1,0 +1,1 @@
+Subtitle: a subtitle in the show folder moves beside its kept episode in s01 and loses its number 2.

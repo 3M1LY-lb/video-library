@@ -1,0 +1,4 @@
+move	staging/W.S01E01.mkv	shows/w/w.s01e01.mkv	
+move	staging/season01-poster.jpg	shows/w/season01-poster.jpg	
+create		shows/w/INFO.yaml	
+rmdir	staging		

@@ -1,0 +1,4 @@
+[[rule]]
+match = '^shows/x/'
+show = 'x'
+regular_seasons = 1

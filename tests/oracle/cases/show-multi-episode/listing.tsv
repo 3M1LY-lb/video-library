@@ -1,0 +1,8 @@
+d	0	shows
+d	0	shows/x
+d	0	shows/x/s01
+d	0	staging
+f	10	shows/x/INFO.yaml
+f	10	shows/x/s01/x.s01e98.c.mkv
+f	10	shows/x/s01/x.s01e99e100.d.mkv
+f	10	staging/X.S01E101.mkv

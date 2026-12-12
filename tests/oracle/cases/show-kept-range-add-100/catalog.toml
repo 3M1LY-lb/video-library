@@ -1,0 +1,14 @@
+
+[[rule]]
+match = '^shows/v/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['s00e02-s01e01']
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'v'
+regular_seasons = 2

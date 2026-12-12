@@ -1,0 +1,3 @@
+move	in/x.s01e01.a.mkv	shows/x/extras/x.s01e01.a.mkv	
+keep	shows/x/extras/x.s01e100.b.mkv	shows/x/extras/x.s01e100.b.mkv	
+rmdir	in		

@@ -1,0 +1,7 @@
+move	staging/V.S00E100.WEB-AAA.mkv	shows/v/s00/v.s00e100.mkv	
+move	staging/V.S00E101.WEB-AAA.mkv	shows/v/s00/v.s00e101.mkv	
+move	staging/V.S01E01.WEB-AAA.mkv	shows/v/s01/v.s01e01.mkv	
+move	staging/V.S01E02.WEB-AAA.mkv	shows/v/s01/v.s01e02.mkv	
+move	staging/V.S01E03.WEB-BBB.mkv	shows/v/s01/v.s01e03.mkv	
+create		shows/v/INFO.yaml	
+rmdir	staging		

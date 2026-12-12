@@ -1,0 +1,4 @@
+move	late/X.S01E01.en.srt	shows/x/s01/x.s01e01.en.srt	
+keep	shows/x/extras/x.s01e01.extra.mkv	shows/x/extras/x.s01e01.extra.mkv	
+keep	shows/x/s01/x.s01e01.mkv	shows/x/s01/x.s01e01.mkv	
+rmdir	late		

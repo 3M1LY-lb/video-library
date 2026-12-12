@@ -1,0 +1,8 @@
+files:
+  x.s01e98.c.mkv:
+    group: OLD
+  x.s01e99.d.mkv:
+    group: OLD
+crc32:
+  x.s01e99.d.mkv: 'ABCD1234'
+crc32_verified: 2001-01-01

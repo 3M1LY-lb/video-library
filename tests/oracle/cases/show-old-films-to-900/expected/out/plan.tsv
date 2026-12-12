@@ -1,0 +1,8 @@
+remove	shows/z/INFO.yaml	_removed/shows/z/INFO.yaml	
+move	shows/z/s00/z.s00e01.a.mkv	shows/z/s00/z.s00e001.a.mkv	
+move	shows/z/s00/z.s00e91.film.one-thumb.jpg	shows/z/s00/z.s00e900.film.one-thumb.jpg	
+move	shows/z/s00/z.s00e91.film.one.mkv	shows/z/s00/z.s00e900.film.one.mkv	
+move	shows/z/s00/z.s00e91.film.one.nfo	shows/z/s00/z.s00e900.film.one.nfo	
+move	shows/z/s00/z.s00e92.film.two.mkv	shows/z/s00/z.s00e901.film.two.mkv	
+keep	shows/z/s01/z.s01e01.b.mkv	shows/z/s01/z.s01e01.b.mkv	
+create		shows/z/INFO.yaml	

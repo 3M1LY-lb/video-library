@@ -1,0 +1,1 @@
+A film of a show (film_folder) and the next episode keep 2 keys of INFO.yaml apart.

@@ -1,0 +1,12 @@
+files:
+  u.s00e900.the.film.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  u.s00e01.a.mkv:
+    group: OLD
+  u.s00e02.b.mkv:
+    group: OLD
+  u.s01e01.c.mkv:
+    group: OLD

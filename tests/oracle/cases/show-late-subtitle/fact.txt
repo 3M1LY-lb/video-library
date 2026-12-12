@@ -1,0 +1,1 @@
+Follower: a late subtitle for a kept video, in a folder that grows to 3 digits: the kept subtitle becomes x.s01e099.d.en.srt, and the late one becomes x.s01e099.d.en.2.srt and opens the ruling subtitles-x.

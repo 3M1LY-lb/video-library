@@ -1,0 +1,6 @@
+move	staging/W.S01E01.mkv	shows/w/s01/w.s01e01.mkv	
+move	staging/W.S01E02.mkv	shows/w/s01/w.s01e02.mkv	
+move	staging/W.S02E01.mkv	shows/w/s02/w.s02e01.mkv	
+move	staging/W.S02E02.mkv	shows/w/s02/w.s02e02.mkv	
+create		shows/w/INFO.yaml	
+rmdir	staging		

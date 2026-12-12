@@ -1,0 +1,1 @@
+A show rule gives 3-digit episodes of a folder 2 digits again.

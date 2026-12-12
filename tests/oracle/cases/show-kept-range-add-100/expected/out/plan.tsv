@@ -1,0 +1,6 @@
+remove	shows/v/INFO.yaml	_removed/shows/v/INFO.yaml	
+move	shows/v/s00/v.s00e02.a.mkv	shows/v/s00/v.s00e002.a.mkv	
+keep	shows/v/s01/v.s01e01.b.mkv	shows/v/s01/v.s01e01.b.mkv	
+move	staging/V.S00E100.mkv	shows/v/s00/v.s00e100.mkv	
+create		shows/v/INFO.yaml	
+rmdir	staging		

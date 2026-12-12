@@ -1,0 +1,12 @@
+files:
+  w.s00e100.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  w.s00e001.a.mkv:
+    group: OLD
+  w.s01e001.b.mkv:
+    group: OLD
+  w.s01e002.c.mkv:
+    group: OLD

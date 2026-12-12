@@ -1,0 +1,3 @@
+keep	shows/x/extras/.nomedia	shows/x/extras/.nomedia	
+move	in/x.x9.mkv	shows/x/extras/x.x9.mkv	
+rmdir	in		

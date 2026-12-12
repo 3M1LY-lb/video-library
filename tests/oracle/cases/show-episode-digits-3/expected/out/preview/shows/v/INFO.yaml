@@ -1,0 +1,12 @@
+files:
+  v.s01e003.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  v.s01e001.a.mkv:
+    group: OLD
+  v.s01e002.b.mkv:
+    group: OLD
+  v.s02e01.c.mkv:
+    group: OLD

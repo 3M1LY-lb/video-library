@@ -1,0 +1,24 @@
+RULINGS
+
+Each entry is a case that the decisions do not settle.
+The plan holds the recommended option for now.
+The plan rows of the listed files carry the entry id.
+
+entries: 1
+
+id: subtitles-x
+case: These videos have more than one subtitle file with
+  the same language and no label. Files that the library
+  folder already holds with the same tags count too. Kodi
+  lists each file, so each needs its own name.
+option a: keep all files. Each new file takes the next
+  number of its group, after the language tag. Number 1 is
+  the name without a number.
+option b: keep the first file only, and move the others to
+  _removed.
+option c: open each file and set its role, such as forced
+  or sdh, or its region, in the catalog.
+recommendation: a, because it keeps every file and names
+  none of them by a guess.
+files: 1
+  late/X.S01E99.en.srt

@@ -1,0 +1,25 @@
+
+[[rule]]
+match = '^shows/z/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['s00e01', 's00e91-s00e92', 'z.s01e01.b.mkv']
+
+[[rule]]
+match = '^shows/z/s00/z\.s00e91\.'
+show = 'z'
+regular_seasons = 2
+season = 0
+episode = 900
+title = 'film.one'
+
+[[rule]]
+match = '^shows/z/s00/z\.s00e92\.'
+show = 'z'
+regular_seasons = 2
+season = 0
+episode = 901
+title = 'film.two'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'

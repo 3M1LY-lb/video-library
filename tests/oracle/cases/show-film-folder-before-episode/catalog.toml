@@ -1,0 +1,13 @@
+[[rule]]
+match = '^staging/Y\.The'
+show = 'y'
+regular_seasons = 1
+season = 0
+episode = 5
+title = 'the.film'
+film_folder = 's00.the.film.2001'
+
+[[rule]]
+match = '^staging/'
+show = 'y'
+regular_seasons = 1

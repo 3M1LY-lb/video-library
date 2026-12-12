@@ -1,0 +1,9 @@
+files:
+  v.s00e100.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  s00e02-s01e01:
+    group: OLD
+    source: tv

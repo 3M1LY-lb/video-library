@@ -1,0 +1,9 @@
+remove	shows/x/INFO.yaml	_removed/shows/x/INFO.yaml	
+move	shows/x/s01/x.s01e01.a.1080p.mkv	shows/x/s01/x.s01e001.a.copy1.mkv	copies-x.s01e001
+move	shows/x/s01/x.s01e01.a.720p.mkv	shows/x/s01/x.s01e001.a.copy2.mkv	copies-x.s01e001
+move	shows/x/s01/x.s01e03e04.c.mkv	shows/x/s01/x.s01e003e004.c.mkv	
+move	shows/x/s01/x.s01e99.d.mkv	shows/x/s01/x.s01e099.d.mkv	
+keep	shows/x/s02/x.s02e01.e.mkv	shows/x/s02/x.s02e01.e.mkv	
+move	staging/X.S01E100.mkv	shows/x/s01/x.s01e100.mkv	
+create		shows/x/INFO.yaml	
+rmdir	staging		

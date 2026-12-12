@@ -1,0 +1,12 @@
+d	0	shows
+d	0	shows/w
+d	0	shows/w/s00
+d	0	shows/w/s01
+d	0	shows/w/s02
+d	0	staging
+f	10	shows/w/INFO.yaml
+f	10	shows/w/s00/w.s00e208.a.mkv
+f	10	shows/w/s01/w.s01e001.b.mkv
+f	10	shows/w/s01/w.s01e002.c.mkv
+f	10	shows/w/s02/w.s02e001.d.mkv
+f	10	staging/W.S02E02.mkv

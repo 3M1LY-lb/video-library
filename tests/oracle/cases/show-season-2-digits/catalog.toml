@@ -1,0 +1,4 @@
+[[rule]]
+match = '^staging/'
+show = 'w'
+regular_seasons = 2

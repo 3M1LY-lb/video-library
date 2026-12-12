@@ -1,0 +1,8 @@
+remove	shows/w/INFO.yaml	_removed/shows/w/INFO.yaml	
+move	shows/w/w.s00e01.a.mkv	shows/w/w.s00e001.a.mkv	
+move	shows/w/w.s01e01.b.mkv	shows/w/w.s01e001.b.mkv	
+move	shows/w/w.s01e02.c.en.srt	shows/w/w.s01e002.c.en.srt	
+move	shows/w/w.s01e02.c.mkv	shows/w/w.s01e002.c.mkv	
+move	staging/W.S00E100.mkv	shows/w/w.s00e100.mkv	
+create		shows/w/INFO.yaml	
+rmdir	staging		

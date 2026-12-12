@@ -1,0 +1,15 @@
+files:
+  s00e100-s01e02:
+    resolution: 1080p
+    source: WEB
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+    group: AAA
+  v.s01e03.mkv:
+    resolution: 1080p
+    source: WEB
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+    group: BBB

@@ -1,0 +1,13 @@
+files:
+  x.s01e100.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  x.s01e098.c.mkv:
+    group: OLD
+  x.s01e099.d.mkv:
+    group: OLD
+crc32:
+  x.s01e099.d.mkv: 'ABCD1234'
+crc32_verified: 2001-01-01

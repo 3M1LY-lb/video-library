@@ -1,0 +1,1 @@
+Each season folder of a show takes its own width.
