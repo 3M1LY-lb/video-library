@@ -38,10 +38,10 @@ from .paths import (
     read_path,
 )
 from .placement import (
-    ARTWORK,
     LANGUAGE_NAME,
     SHOW_NFO,
     TOOL_TAGS,
+    Film,
     Placement,
     Show,
     episode_codes,
@@ -750,7 +750,7 @@ class Library:
     def _film_folders(self) -> set[str]:
         """The film folder of each placed film with an order."""
         return {
-            _movie_folder(self._rules[path])
+            Film(self._rules[path]).folder
             for path, placement in self._placements.items()
                 if placement.kind == 'movie'
                 and self._rules[path].order
@@ -1752,8 +1752,7 @@ class Library:
                 )
             return new
         if kind == 'movie':
-            stem = _labelled(rule.movie, rule.label)
-            return f'{_movie_folder(rule)}/{stem}.{placement.extension}'
+            return Film(rule).path(placement.extension)
         if kind == 'tvshow':
             return f'{_rule_folder(rule)}/{SHOW_NFO}'
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
@@ -2149,10 +2148,7 @@ class Library:
             PurePosixPath(self._video_targets[copy]).stem for copy in copies
         ]
         if rule.movie:
-            labels = [
-                stem.removeprefix(rule.movie).removeprefix('.')
-                for stem in stems
-            ]
+            labels = [Film(rule).label_of(stem) for stem in stems]
         else:
             labels = [self._rules[copy].label for copy in copies]
         plain_stems = [
@@ -2289,7 +2285,7 @@ def removed_files(files: list[ListedFile]) -> frozenset[str]:
 def _rule_folder(rule: Rule) -> str:
     """Return the library folder that a rule targets."""
     if rule.movie:
-        return _movie_folder(rule)
+        return Film(rule).folder
     if rule.show:
         return f'shows/{rule.show}'
     return rule.other
@@ -2341,10 +2337,7 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
         return f'{_rule_folder(rule)}/.actors/{name}'
-    old_stem = name.rsplit('.', 1)[0]
-    kind = ARTWORK.search(old_stem).group(1)
-    stem = _labelled(rule.movie, rule.label)
-    return f'{_movie_folder(rule)}/{stem}-{kind}.{extension}'
+    return Film(rule).picture_path(path, extension)
 
 
 def _other_target(path: str, rule: Rule, extension: str) -> str:

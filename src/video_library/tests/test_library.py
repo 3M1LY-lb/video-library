@@ -886,7 +886,11 @@ class LibraryTests(TestCase):
             ],
         )
 
-    def test__film_folders(t) -> None:
+    @patch(f'{SRC}.Film', autospec=True)
+    def test__film_folders(t, film_class: Mock) -> None:
+        film_class.side_effect = lambda film: Mock(
+            spec=['folder'], folder=f'{film.movie} folder'
+        )
         t.library._placements = {
             'a.mkv': placement('movie'),
             'b.mkv': placement('movie'),
@@ -908,7 +912,9 @@ class LibraryTests(TestCase):
 
         ret = t.library._film_folders
 
-        t.assertEqual(ret, {'movies/x/010.0.a', 'movies/x/020.0.b'})
+        t.assertEqual(ret, {'a folder', 'b folder'})
+        films = [t.library._rules['a.mkv'], t.library._rules['b.mkv']]
+        t.assertEqual(film_class.mock_calls, [call(film) for film in films])
 
     def test__nfo_folders(t) -> None:
         t.library._nfo_targets = {'f/f.nfo': 'movies/x/010.0.a/a.nfo'}
@@ -1726,12 +1732,16 @@ class LibraryTests(TestCase):
                 ret, {'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'}
             )
 
+    @patch(f'{SRC}.Film', autospec=True)
     @patch.object(Library, '_kept_target', autospec=True)
     @patch(f'{SRC}.extra_path', autospec=True)
-    def test__target(t, extra_path: Mock, kept_target: Mock) -> None:
+    def test__target(
+        t, extra_path: Mock, kept_target: Mock, film_class: Mock
+    ) -> None:
         t.library._rules = {
             'x/c.mkv': rule(collection='coll', extra=True),
             'shows/x/s01/x.kept.mkv': rule(action='keep'),
+            'x/f1.mkv': rule(movie='f1'),
         }
         t.library._mislabelled_copies = frozenset()
         t.library._reused_labels = frozenset()
@@ -1756,6 +1766,17 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 kept_target.mock_calls,
                 [call(t.library, 'shows/x/s01/x.kept.mkv')],
+            )
+
+        with t.subTest('places a video of a film'):
+            film = t.library._rules['x/f1.mkv']
+            film_class.return_value.path.return_value = 'film path'
+
+            ret = t.library._target('x/f1.mkv', placement('movie'))
+
+            t.assertEqual(ret, 'film path')
+            t.assertEqual(
+                film_class.mock_calls, [call(film), call().path('mkv')]
             )
 
     def test__library_shows(t) -> None:
@@ -5537,18 +5558,36 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, '')
 
-    def test__plain_copy(t) -> None:
+    @patch(f'{SRC}.Film', autospec=True)
+    def test__plain_copy(t, film_class: Mock) -> None:
+        film_class.return_value.label_of.side_effect = {
+            'one': '',
+            'one.extended': 'extended',
+            'one.3d.hsbs': '3d.hsbs',
+            'one.cut': 'cut',
+        }.get
+
         with t.subTest('takes the plain copy of a film'):
+            film = rule(movie='one')
             t.library._video_targets = {
                 'movies/one/one.mkv': 'movies/one/one.mkv',
                 'staging/one.mkv': 'movies/one/one.extended.mkv',
             }
 
             ret = t.library._plain_copy(
-                rule(movie='one'), ['staging/one.mkv', 'movies/one/one.mkv']
+                film, ['staging/one.mkv', 'movies/one/one.mkv']
             )
 
             t.assertEqual(ret, 'movies/one/one.mkv')
+            t.assertEqual(
+                film_class.mock_calls,
+                [
+                    call(film),
+                    call().label_of('one.extended'),
+                    call(film),
+                    call().label_of('one'),
+                ],
+            )
 
         with t.subTest('finds none of two labelled copies of a film'):
             t.library._video_targets = {
@@ -6107,16 +6146,26 @@ class OtherTargetTests(TestCase):
 class ArtworkTargetTests(TestCase):
     """Unit tests for video_library.library._artwork_target."""
 
-    def test__artwork_target(t) -> None:
+    @patch(f'{SRC}.Film', autospec=True)
+    def test__artwork_target(t, film_class: Mock) -> None:
+        film_class.return_value.folder = 'film folder'
+        film_class.return_value.picture_path.return_value = 'picture path'
+
         with t.subTest('places an actor image in the .actors folder'):
             film = rule(movie='m.2001')
             ret = library._artwork_target('f/.actors/A_B.jpg', film, 'jpg')
-            t.assertEqual(ret, 'movies/m.2001/.actors/A_B.jpg')
+            t.assertEqual(ret, 'film folder/.actors/A_B.jpg')
+            t.assertEqual(film_class.mock_calls, [call(film)])
 
-        with t.subTest('takes the kind from the suffix of the old stem'):
+        with t.subTest('takes the picture path of the film'):
+            film_class.reset_mock()
             film = rule(movie='m.2001', label='en')
             ret = library._artwork_target('l/m-clearlogo.png', film, 'png')
-            t.assertEqual(ret, 'movies/m.2001/m.2001.en-clearlogo.png')
+            t.assertEqual(ret, 'picture path')
+            t.assertEqual(
+                film_class.mock_calls,
+                [call(film), call().picture_path('l/m-clearlogo.png', 'png')],
+            )
 
 
 class HoldsLabelTests(TestCase):
