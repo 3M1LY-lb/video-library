@@ -1599,6 +1599,24 @@ class PlanCheckTests(TestCase):
                 [call('shows/show.one/show.one.s01e01.mkv')],
             )
 
+        with t.subTest('replays an episode of a folder named extras'):
+            episode_problems.reset_mock()
+            library_paths.return_value = [
+                'shows/extras/s01/extras.pilot.mkv',
+                'shows/x/s01/extras/x.pilot.mkv',
+            ]
+
+            ret = t.plan_check._kodi_problems
+
+            t.assertEqual(ret, ['episode', 'episode'])
+            t.assertEqual(
+                episode_problems.mock_calls,
+                [
+                    call('shows/extras/s01/extras.pilot.mkv'),
+                    call('shows/x/s01/extras/x.pilot.mkv'),
+                ],
+            )
+
         with t.subTest('replays a movie'):
             movie_problems.reset_mock()
             library_paths.return_value = ['movies/film.2001/film.2001.mkv']
@@ -3774,6 +3792,31 @@ class WidthsByFolderTests(TestCase):
         ret = _widths_by_folder(paths)
 
         t.assertEqual(ret, {})
+
+    def test_reads_a_folder_named_extras_by_its_place(t) -> None:
+        for case, paths, expected in (
+            (
+                'reads a show folder named extras',
+                [
+                    'shows/extras/s01/extras.s01e01.mkv',
+                    'shows/extras/s01/extras.s01e002.mkv',
+                ],
+                {
+                    'shows/extras/s01': {
+                        2: 'extras.s01e01.mkv',
+                        3: 'extras.s01e002.mkv',
+                    }
+                },
+            ),
+            (
+                'reads an extras folder below a season',
+                ['shows/x/s01/extras/x.s01e01.mkv'],
+                {'shows/x/s01/extras': {2: 'x.s01e01.mkv'}},
+            ),
+        ):
+            with t.subTest(case):
+                ret = _widths_by_folder(paths)
+                t.assertEqual(ret, expected)
 
     def test_reads_the_code_after_the_show_name(t) -> None:
         for case, path, folder, widths in (
