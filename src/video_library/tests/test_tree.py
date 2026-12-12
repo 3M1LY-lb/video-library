@@ -256,7 +256,7 @@ class LibraryTreeTests(TestCase):
     @patch(f'{SRC}.nomedia_extras', autospec=True)
     def test__nomedia(t, nomedia_extras: Mock) -> None:
         t.library_tree._file_paths = ['movies/c/extras/.nomedia']
-        t.library_tree._single_films = {'movies/f'}
+        t.library_tree.single_films = {'movies/f'}
 
         ret = t.library_tree._nomedia
 
@@ -269,7 +269,7 @@ class LibraryTreeTests(TestCase):
     def test__single_films(t, single_film_folders: Mock) -> None:
         t.library_tree._videos = ['movies/f/f.mkv']
 
-        ret = t.library_tree._single_films
+        ret = t.library_tree.single_films
 
         t.assertIs(ret, single_film_folders.return_value)
         single_film_folders.assert_called_once_with(['movies/f/f.mkv'])

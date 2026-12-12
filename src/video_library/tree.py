@@ -239,10 +239,10 @@ class LibraryTree:
     def _nomedia(self) -> set[str]:
         """The `extras` folders with a listed `.nomedia` file of the
         folders of `movies/` without a listed video of their own."""
-        return nomedia_extras(self._file_paths, self._single_films)
+        return nomedia_extras(self._file_paths, self.single_films)
 
     @cached_property
-    def _single_films(self) -> set[str]:
+    def single_films(self) -> set[str]:
         """The folders of `movies/` with a listed video of their own."""
         return single_film_folders(self._videos)
 
