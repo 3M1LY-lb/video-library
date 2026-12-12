@@ -1,0 +1,178 @@
+from collections import Counter
+from pathlib import Path
+from unittest import TestCase
+
+from video_library.check import PlanCheck
+from video_library.listing import Listing
+from video_library.tree import LibraryTree
+
+CASES = Path(__file__).parents[1] / 'oracle' / 'cases'
+# The kind of each node of selected cases, which together hold each kind.
+KINDS = {
+    'film-collection-extras-flip': {
+        'movies/c': 'unknown',
+        'movies/c/extras': 'unknown',
+    },
+    'film-collection-extras-new': {
+        'movies/c': 'collection',
+        'movies/c/f.2001': 'collection-film',
+        'movies/c/f.2001/extras': 'film-extras',
+    },
+    'film-kept-extras-new-extra': {
+        'movies/c': 'collection',
+        'movies/c/extras': 'collection-extras',
+    },
+    'film-kept-extras-new-film': {
+        'movies/c': 'collection',
+        'movies/c/extras': 'collection-extras',
+    },
+    'film-kept-extras-new-film-and-extra': {
+        'movies/c': 'collection',
+        'movies/c/extras': 'collection-extras',
+    },
+    'film-kept-extras-non-video': {
+        'movies/c': 'collection',
+        'movies/c/extras': 'collection-extras',
+    },
+    'hand-collection-extras': {
+        'movies/extras': 'unknown',
+        'movies/extras/g.2002': 'unknown',
+    },
+    'hand-collection-moved-extra': {
+        'movies/c': 'collection',
+        'movies/c/1.a.2001': 'collection-film',
+    },
+    'hand-film-subfolder-video': {
+        'movies/f.2001': 'film',
+        'movies/f.2001/sub': 'film-sub',
+    },
+    'hand-removed-folder-listed': {
+        'shows/x': 'show',
+        'shows/x/extras': 'show-extras',
+    },
+    'hand-row-removed-bare': {
+        'shows/x': 'show',
+        'shows/x/s01': 'season',
+    },
+    'hand-show-extras': {
+        'shows/x': 'show',
+        'shows/x/extras': 'show-extras',
+    },
+    'hand-show-extras-two-widths': {
+        'shows/x': 'show',
+        'shows/x/extras': 'show-extras',
+    },
+    'hand-single-film-extras': {
+        'movies/f.2001': 'film',
+        'movies/f.2001/extras': 'film-extras',
+    },
+    'show-kept-extra-with-code': {
+        'shows/x': 'show',
+        'shows/x/extras': 'show-extras',
+        'shows/x/s01': 'season',
+    },
+}
+
+
+def listing_of(case: str) -> Listing:
+    """Return the listing of an oracle case."""
+    return Listing((CASES / case / 'listing.tsv').read_text().splitlines())
+
+
+def below_side(folder: str) -> bool:
+    """Return whether a folder lies below `shows/` or `movies/`."""
+    return folder.split('/')[0] in ('shows', 'movies') and '/' in folder
+
+
+def side_paths(listing: Listing) -> Counter[str]:
+    """Return the listed paths that a folder below a side folder holds."""
+    return Counter([
+        *(path for path in listing.folders if below_side(path)),
+        *(
+            listed.path
+            for listed in listing.files
+                if below_side(listed.path.rpartition('/')[0])
+        ),
+    ])  # fmt: skip
+
+
+def held_paths(library_tree: LibraryTree) -> Counter[str]:
+    """Return the paths that the nodes of a tree hold: each node, each video
+    of a copy, each follower of a copy, and each other file."""
+    held = Counter(list(library_tree.folders))
+    for folder in library_tree.folders.values():
+        for copy in folder.copies:
+            held.update([copy.video.path, *(f.path for f in copy.followers)])
+        held.update(listed.path for listed in folder.files)
+    return held
+
+
+def walked(library_tree: LibraryTree) -> list[str]:
+    """Return the path of each node that a walk from the nodes directly
+    below `shows/` and `movies/` reaches."""
+    folders = [*library_tree.tops('shows'), *library_tree.tops('movies')]
+    paths: list[str] = []
+    while folders:
+        folder = folders.pop()
+        paths.append(folder.path)
+        folders.extend(folder.folders)
+    return paths
+
+
+class LibraryTreeTests(TestCase):
+    """Integration tests for video_library.tree.LibraryTree over the
+    listings of the oracle cases."""
+
+    def test_folders(t) -> None:
+        for case in sorted(CASES.iterdir()):
+            with t.subTest(case.name):
+                listing = listing_of(case.name)
+                expected = side_paths(listing)
+
+                library_tree = LibraryTree(listing)
+
+                ret = held_paths(library_tree)
+
+                t.assertEqual({p: ret[p] for p in expected}, dict(expected))
+                t.assertCountEqual(walked(library_tree), library_tree.folders)
+
+    def test_outside(t) -> None:
+        for case in sorted(CASES.iterdir()):
+            with t.subTest(case.name):
+                listing = listing_of(case.name)
+                others = Counter(
+                    [
+                        *listing.folders,
+                        *(listed.path for listed in listing.files),
+                    ]
+                ) - side_paths(listing)
+
+                ret = LibraryTree(listing).outside
+
+                t.assertEqual(Counter(ret), others)
+
+    def test_collections(t) -> None:
+        for case in sorted(CASES.iterdir()):
+            with t.subTest(case.name):
+                listing = listing_of(case.name)
+                checked = PlanCheck(listing, [], case)._listed_collections
+
+                ret = LibraryTree(listing).collections
+
+                t.assertEqual(
+                    checked - {f'movies/{name}' for name in ret}, set()
+                )
+
+
+class FolderTests(TestCase):
+    """Integration tests for video_library.tree.Folder over the listings
+    of the oracle cases."""
+
+    def test_kind(t) -> None:
+        for case, kinds in KINDS.items():
+            with t.subTest(case):
+                library_tree = LibraryTree(listing_of(case))
+
+                ret = {p: f.kind for p, f in library_tree.folders.items()}
+
+                t.assertEqual(ret, kinds)
