@@ -1,0 +1,1 @@
+F6: an actor picture of a film goes into the .actors folder of the film folder.

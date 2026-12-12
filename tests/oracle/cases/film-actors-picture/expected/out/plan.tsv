@@ -1,0 +1,5 @@
+move	in/.actors/a_b.jpg	movies/f.2001/.actors/a_b.jpg	
+move	in/f.2001.mkv	movies/f.2001/f.2001.mkv	
+create		movies/f.2001/INFO.yaml	
+rmdir	in/.actors		
+rmdir	in		
