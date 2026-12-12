@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 from io import StringIO
-from os import O_NOFOLLOW
+from os import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY
 from pathlib import Path
 from time import perf_counter
 from unittest import TestCase
@@ -21,6 +21,7 @@ from video_library.tmdb import (
     _list_problems,
     _members,
     _object_problems,
+    _opened,
     _problems_of,
     _renamed,
     _season_record,
@@ -55,6 +56,7 @@ class CacheTests(TestCase):
     def setUp(t) -> None:
         t.cache = Cache(Path('cache'), NOW)
 
+    @patch.object(Cache, '_make', autospec=True)
     @patch(f'{SRC}.write_whole', autospec=True)
     @patch(f'{SRC}.slug', autospec=True, side_effect=str.lower)
     @patch(f'{SRC}.Entry', autospec=True)
@@ -67,6 +69,7 @@ class CacheTests(TestCase):
         entry_class: Mock,
         slug: Mock,
         write_whole: Mock,
+        make: Mock,
     ) -> None:
         with t.subTest('stores the answer of a title without an entry'):
             t.cache._folder = MagicMock(spec=Path)
@@ -82,10 +85,7 @@ class CacheTests(TestCase):
             )
             kind_folder.assert_called_once_with(t.cache, 'tv')
             folder = kind_folder.return_value
-            t.cache._folder.mkdir.assert_called_once_with(0o700)
-            t.cache._folder.chmod.assert_called_once_with(0o700)
-            folder.mkdir.assert_called_once_with(0o700)
-            folder.chmod.assert_called_once_with(0o700)
+            make.assert_called_once_with(t.cache, t.cache._folder, folder)
             stored.assert_called_once_with(t.cache, 'tv', 7)
             folder.__truediv__.assert_called_once_with('7.json')
             write_whole.assert_called_once_with(
@@ -95,18 +95,6 @@ class CacheTests(TestCase):
                 mode=0o600,
                 flags=O_NOFOLLOW,
             )
-
-        with t.subTest('keeps the mode of a folder that exists'):
-            t.cache._folder = MagicMock(spec=Path)
-            t.cache._folder.mkdir.side_effect = FileExistsError
-            kind_folder.return_value = MagicMock(spec=Path)
-            entry_class.return_value = answer_entry(NOW)
-            stored.side_effect = FileNotFoundError
-
-            ret = t.cache.take(Path('answer.json'), False)
-
-            t.assertEqual(ret, ['taken: tv 7, 1 season, 1 episode'])
-            t.cache._folder.chmod.assert_not_called()
 
         with t.subTest('replaces the entry of a read at the same time'):
             t.cache._folder = MagicMock(spec=Path)
@@ -151,25 +139,6 @@ class CacheTests(TestCase):
 
             t.assertEqual(ret, ['taken: tv 7, 1 season, 1 episode'])
             write_whole.assert_called_once()
-
-        with t.subTest('refuses a cache folder without a parent folder'):
-            t.cache._folder = MagicMock(spec=Path)
-            t.cache._folder.__str__.return_value = 'gone/cache'
-            t.cache._folder.mkdir.side_effect = FileNotFoundError
-            kind_folder.return_value = MagicMock(spec=Path)
-            entry_class.return_value = answer_entry(NOW)
-            stored.side_effect = FileNotFoundError
-            write_whole.reset_mock()
-
-            with t.assertRaises(ValueError) as caught:
-                t.cache.take(Path('answer.json'), False)
-
-            t.assertEqual(
-                str(caught.exception),
-                'cache folder gone/cache has no parent folder; make its '
-                'parent folder first, or give another --cache',
-            )
-            write_whole.assert_not_called()
 
         big = answer_entry(NOW)
         big.data = b' ' * 4194305
@@ -221,6 +190,7 @@ class CacheTests(TestCase):
                 stored.side_effect = effect
                 stored.return_value = entry_stored
                 write_whole.reset_mock()
+                make.reset_mock()
 
                 with t.assertRaises(ValueError) as caught:
                     t.cache.take(Path('answer.json'), False)
@@ -230,7 +200,7 @@ class CacheTests(TestCase):
                     f'bad TMDb answer answer.json: {reason}',
                 )
                 write_whole.assert_not_called()
-                t.cache._folder.mkdir.assert_not_called()
+                make.assert_not_called()
 
         with t.subTest('refuses an answer of a read more than 180 days ago'):
             t.cache._folder = MagicMock(spec=Path)
@@ -524,6 +494,48 @@ class CacheTests(TestCase):
 
             t.assertEqual(ret, ['tv 7'])
             t.assertEqual(stderr.getvalue(), 'skipped: tv/8.json: not JSON\n')
+
+    @patch(f'{SRC}.fchmod', autospec=True)
+    @patch(f'{SRC}._opened', autospec=True)
+    def test__make(t, opened: Mock, fchmod: Mock) -> None:
+        descriptor = opened.return_value.__enter__.return_value
+        with t.subTest('makes each folder and sets mode 700 on it'):
+            folders = [MagicMock(spec=Path), MagicMock(spec=Path)]
+
+            t.cache._make(*folders)
+
+            for folder in folders:
+                folder.mkdir.assert_called_once_with(0o700)
+            t.assertEqual(
+                opened.call_args_list, [call(each) for each in folders]
+            )
+            t.assertEqual(fchmod.mock_calls, [call(descriptor, 0o700)] * 2)
+
+        with t.subTest('keeps the mode of a folder that exists'):
+            opened.reset_mock()
+            fchmod.reset_mock()
+            folder = MagicMock(spec=Path)
+            folder.mkdir.side_effect = FileExistsError
+
+            t.cache._make(folder)
+
+            opened.assert_not_called()
+            fchmod.assert_not_called()
+
+        with t.subTest('refuses a cache folder without a parent folder'):
+            t.cache._folder = MagicMock(spec=Path)
+            t.cache._folder.__str__.return_value = 'gone/cache'
+            folder = MagicMock(spec=Path)
+            folder.mkdir.side_effect = FileNotFoundError
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache._make(folder)
+
+            t.assertEqual(
+                str(caught.exception),
+                'cache folder gone/cache has no parent folder; make its '
+                'parent folder first, or give another --cache',
+            )
 
     def test__expired(t) -> None:
         rows = (
@@ -1072,6 +1084,35 @@ class RenamedTests(TestCase):
                 slug.side_effect = lambda text: slugs.get(text, '')
                 ret = _renamed(title, stored)
                 t.assertIs(ret, expected)
+
+
+class OpenedTests(TestCase):
+    """Unit tests for video_library.tmdb._opened."""
+
+    @patch(f'{SRC}.close', autospec=True)
+    @patch(f'{SRC}.os_open', autospec=True)
+    def test_yields_a_descriptor_that_refuses_a_link(
+        t, os_open: Mock, close: Mock
+    ) -> None:
+        with _opened(Path('cache')) as ret:
+            closed_inside = close.call_count
+
+        t.assertEqual(closed_inside, 0)
+        t.assertIs(ret, os_open.return_value)
+        os_open.assert_called_once_with(
+            Path('cache'), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        )
+        close.assert_called_once_with(os_open.return_value)
+
+    @patch(f'{SRC}.close', autospec=True)
+    @patch(f'{SRC}.os_open', autospec=True)
+    def test_closes_the_descriptor_after_a_stop(
+        t, os_open: Mock, close: Mock
+    ) -> None:
+        with t.assertRaises(OSError), _opened(Path('cache')):
+            raise OSError
+
+        close.assert_called_once_with(os_open.return_value)
 
 
 class DepthTests(TestCase):

@@ -3,7 +3,7 @@
 import re
 import sys
 from collections.abc import Iterator
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import (
     UTC,
     date,
@@ -15,7 +15,15 @@ from json import (
     dumps,
     loads,
 )
-from os import O_NOFOLLOW
+from os import (
+    O_CLOEXEC,
+    O_DIRECTORY,
+    O_NOFOLLOW,
+    O_RDONLY,
+    close,
+    fchmod,
+)
+from os import open as os_open
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +56,7 @@ _TEXTS = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"?', re.DOTALL)
 _BRACKETS = re.compile(r'[\[\]{}]')
 _FOLDER_MODE = 0o700
 _FILE_MODE = 0o600
+_FOLDER_FLAGS = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
 _FIRST_TIME = '2000-01-01T00:00:00Z'
 # The characters that a text of an entry never holds, by a fixed list that
 # no Unicode version changes: the C0 and C1 controls, the surrogates, the
@@ -189,17 +198,7 @@ class Cache:
                 f'{len(entry.data)} bytes; an entry of at most {_MOST_BYTES} '
                 'bytes'
             )
-        try:
-            for each in (self._folder, folder):
-                with suppress(FileExistsError):
-                    each.mkdir(_FOLDER_MODE)
-                    each.chmod(_FOLDER_MODE)
-        except FileNotFoundError as error:
-            raise ValueError(
-                f'cache folder {escaped(str(self._folder))} has no parent '
-                'folder; make its parent folder first, or give another '
-                '--cache'
-            ) from error
+        self._make(self._folder, folder)
         write_whole(
             folder / f'{entry.id}.json',
             entry.data,
@@ -304,6 +303,31 @@ class Cache:
                 'a folder that lookup take makes'
             )
         return folder
+
+    def _make(self, *folders: Path) -> None:
+        """Make each folder of `folders` that does not exist, and set mode
+        700 on each folder that it makes, by a descriptor that refuses a
+        symbolic link. A folder that exists keeps its mode.
+
+        Raises
+        ------
+        OSError
+            A folder is a symbolic link, or it cannot be made or changed.
+        ValueError
+            The cache folder has no parent folder.
+        """
+        try:
+            for folder in folders:
+                with suppress(FileExistsError):
+                    folder.mkdir(_FOLDER_MODE)
+                    with _opened(folder) as descriptor:
+                        fchmod(descriptor, _FOLDER_MODE)
+        except FileNotFoundError as error:
+            raise ValueError(
+                f'cache folder {escaped(str(self._folder))} has no parent '
+                'folder; make its parent folder first, or give another '
+                '--cache'
+            ) from error
 
     def _stored(self, kind: str, ident: int) -> 'Entry':
         """Return the stored entry of the title of `kind` and `ident`. The
@@ -656,6 +680,17 @@ def _renamed(title: str, stored: str) -> bool:
     if '' in slugs:
         return title.casefold() != stored.casefold()
     return slugs[0] != slugs[1]
+
+
+@contextmanager
+def _opened(folder: Path) -> Iterator[int]:
+    """Yield a descriptor of the folder `folder`, opened without a link,
+    and close it at the end."""
+    descriptor = os_open(folder, _FOLDER_FLAGS)
+    try:
+        yield descriptor
+    finally:
+        close(descriptor)
 
 
 def _depth(text: str) -> int:

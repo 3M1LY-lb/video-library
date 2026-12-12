@@ -355,6 +355,51 @@ class CacheTests(TestCase):
             ]
             t.assertEqual(modes, [0o700, 0o700, 0o600])
 
+        with t.subTest('keeps the mode of each folder that exists'):
+            cache, answer = place(t.root, 'tight', tmdb_show(READ))
+            (cache / 'tv').mkdir(parents=True)
+            for folder in (cache, cache / 'tv'):
+                folder.chmod(0o775)
+
+            Cache(cache, NOW).take(answer, False)
+
+            modes = [
+                stat.S_IMODE(path.stat().st_mode)
+                for path in (cache, cache / 'tv')
+            ]
+            t.assertEqual(modes, [0o775, 0o775])
+
+        with t.subTest(
+            'takes an answer through a cache folder that is a link'
+        ):
+            cache, answer = place(t.root, 'linked root', tmdb_show(READ))
+            real = cache.with_name('real')
+            real.mkdir()
+            real.chmod(0o775)
+            cache.symlink_to(real)
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
+            t.assertTrue((real / 'tv' / '7.json').is_file())
+            t.assertEqual(stat.S_IMODE(real.stat().st_mode), 0o775)
+
+        with t.subTest('stops on a cache folder that is a loop of links'):
+            cache, answer = place(t.root, 'loop', tmdb_show(READ))
+            cache.symlink_to(cache)
+
+            with t.assertRaises(OSError):
+                Cache(cache, NOW).take(answer, False)
+
+        with t.subTest('stops on a cache folder that is a dangling link'):
+            cache, answer = place(t.root, 'dangling', tmdb_show(READ))
+            cache.symlink_to(t.root / 'nowhere')
+
+            with t.assertRaises(ValueError):
+                Cache(cache, NOW).take(answer, False)
+
+            t.assertFalse((t.root / 'nowhere').exists())
+
         with t.subTest('replaces a stored entry that does not load'):
             cache, answer = place(t.root, 'bad entry', tmdb_show(READ))
             stored = cache / 'tv' / '7.json'
