@@ -6,7 +6,6 @@ from functools import cached_property
 from pathlib import Path
 
 from video_library.catalog import (
-    LIBRARY_ROOTS,
     ORDER,
     ORDER_FORM,
     RULING_ID,
@@ -535,7 +534,7 @@ class PlanCheck:
         return [
             path
             for path in self._kept_paths
-                if path.split('/')[0] in LIBRARY_ROOTS
+                if read_path(path).side
                 and (rule := self._catalog.rule(path))
                 and not rule.action
                 and not path_problem(path)
@@ -559,7 +558,7 @@ class PlanCheck:
             for row in self._rows
                 if row.action in ('remove', 'delete')
                 and row.old.endswith('/INFO.yaml')
-                and row.old.split('/')[0] in LIBRARY_ROOTS
+                and read_path(row.old).side
                 and row.old in self._created_paths
                 and (rule := self._catalog.rule(row.old))
                 and rule.kept_entries
@@ -1263,7 +1262,7 @@ def _broken_name(path: str) -> str | None:
 
 def _episode_problems(path: str) -> list[str]:
     """Return the problems of one episode path."""
-    show = path.split('/')[1]
+    show = read_path(path).top
     stem = path.rsplit('/', 1)[-1].rsplit('.', 1)[0]
     planned = re.match(rf'{re.escape(show)}\.s(\d+)((?:e\d+)+)(?:\.|$)', stem)
     if not planned:
@@ -1372,12 +1371,13 @@ def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:
     `extras/` is not an episode video."""
     numbers: list[tuple[str, int, int, str]] = []
     for path in paths:
+        place = read_path(path)
         if (
-            path.startswith('shows/')
+            place.side == 'shows'
             and '/extras/' not in path
             and path.lower().endswith(VIDEO_EXTENSIONS)
         ):
-            show = path.split('/')[1]
+            show = place.top
             folder, _, name = path.rpartition('/')
             code = re.match(
                 rf'{re.escape(show)}\.s\d+((?:e\d+)+)',
@@ -1421,8 +1421,9 @@ def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
     must read one film from both stems: the same title and the same
     year."""
     label = second[len(first) :]
-    if folder.startswith('shows/'):
-        if folder.split('/')[2:3] == ['extras']:
+    place = read_path(f'{folder}/{second}')
+    if place.side == 'shows' and place.inner:
+        if place.in_extras:
             return is_3d_label(label)
         return stands_beside_plain(label)
     return stands_beside_plain(label) and (

@@ -3480,6 +3480,14 @@ class LabelledBesidePlainTests(TestCase):
 
                 t.assertIs(ret, False)
 
+    def test_takes_the_film_rule_directly_in_shows(t) -> None:
+        t.stands_beside_plain.return_value = True
+        t.clean_title.side_effect = [('plain', ''), ('plain hsbs', '')]
+
+        ret = _labelled_beside_plain('shows', 'plain', 'plain.hsbs.3d')
+
+        t.assertIs(ret, False)
+
     def test_refuses_another_label_in_extras(t) -> None:
         t.is_3d_label.return_value = False
         t.stands_beside_plain.return_value = True
@@ -3757,6 +3765,10 @@ class WidthsByFolderTests(TestCase):
             'shows/show.one/s01/show.one.s01e001.txt',
             'shows/show.one/s01/show.one.pilot.mkv',
             'movies/film.s01e001.2001/film.s01e001.2001.mkv',
+            # The next 2 names meet the pattern of their show name: '' for
+            # a path outside the roots, and x for movies/x.
+            'clips/x/.s01e001.mkv',
+            'movies/x/x.s01e001.mkv',
         ]
 
         ret = _widths_by_folder(paths)
