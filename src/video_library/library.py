@@ -32,6 +32,7 @@ from video_library.names import slug
 from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from video_library.paths import (
     REMOVED,
+    VIDEOS,
     in_removed,
     read_path,
 )
@@ -40,7 +41,6 @@ from video_library.placement import (
     LANGUAGE_NAME,
     SHOW_NFO,
     TOOL_TAGS,
-    VIDEOS,
     Placement,
     Show,
     episode_codes,

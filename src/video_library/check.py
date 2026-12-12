@@ -30,12 +30,17 @@ from video_library.library import (
 )
 from video_library.listing import DriveListing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME
-from video_library.paths import REMOVED, collections_of, in_removed, read_path
+from video_library.paths import (
+    REMOVED,
+    VIDEOS,
+    collections_of,
+    in_removed,
+    read_path,
+)
 from video_library.placement import (
     LABEL_NUMBER_TAGS,
     SUBTITLES,
     TOOL_TAGS,
-    VIDEOS,
 )
 
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))

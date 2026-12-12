@@ -7,6 +7,7 @@ from typing import NamedTuple
 from video_library.catalog import LIBRARY_ROOTS
 
 REMOVED = '_removed/'
+VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))
 
 
 def collections_of(paths: Iterable[str]) -> frozenset[str]:
