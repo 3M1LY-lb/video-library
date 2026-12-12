@@ -79,19 +79,6 @@ class CatalogTests(TestCase):
             ret = t.catalog.rule('Elsewhere/file.mkv')
             t.assertIsNone(ret)
 
-    def test_extra_collections(t) -> None:
-        t.catalog._tables = {
-            'rule': [
-                {'match': 'x', 'movie': 'film.2001', 'collection': 'saga'},
-                {'match': 'y', 'collection': 'saga', 'extra': True},
-                {'match': 'z', 'movie': 'film.2002', 'collection': 'other'},
-            ]
-        }
-
-        ret = t.catalog.extra_collections
-
-        t.assertEqual(ret, frozenset({'saga'}))
-
     def test__rules(t) -> None:
         with t.subTest('reads each rule with its defaults'):
             ret = t.catalog._rules

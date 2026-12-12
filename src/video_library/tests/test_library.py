@@ -2783,7 +2783,6 @@ class LibraryTests(TestCase):
 
         with t.subTest('returns the collection folder of an extras path'):
             t.catalog.collections = dict.fromkeys(['x'])
-            t.catalog.extra_collections = frozenset()
 
             ret = t.library._library_folder('movies/x/extras/c.mkv')
 
