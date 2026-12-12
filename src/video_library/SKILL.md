@@ -378,6 +378,7 @@ with no default: keep it outside each repo, and delete it to empty it.
   season, as tab-separated `key=value` fields; `--season <n>` prints the
   `episode` records of 1 season. `lookup film --id <id>` prints a film.
 - A miss exits with 1 and names the next step.
+- An entry of a read more than 180 days ago is a miss.
 
 ```sh
 video-library lookup take --answer answer.json --cache cache

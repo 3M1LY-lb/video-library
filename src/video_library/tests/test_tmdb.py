@@ -232,6 +232,27 @@ class CacheTests(TestCase):
                 write_whole.assert_not_called()
                 t.cache._folder.mkdir.assert_not_called()
 
+        with t.subTest('refuses an answer of a read more than 180 days ago'):
+            t.cache._folder = MagicMock(spec=Path)
+            kind_folder.return_value = MagicMock(spec=Path)
+            entry_class.return_value = answer_entry(
+                datetime(2000, 8, 1, tzinfo=UTC)
+            )
+            entry_class.return_value.expiry = datetime(2001, 1, 28, tzinfo=UTC)
+            stored.side_effect = FileNotFoundError
+            write_whole.reset_mock()
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.take(Path('answer.json'), False)
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad TMDb answer answer.json: member fetched: '
+                '2000-08-01T00:00:00Z expired on 2001-01-28; an answer of a '
+                'read in the last 180 days',
+            )
+            write_whole.assert_not_called()
+
     @patch.object(Cache, '_stored', autospec=True)
     def test_read(t, stored: Mock) -> None:
         with t.subTest('returns the records of the title'):
@@ -252,6 +273,27 @@ class CacheTests(TestCase):
 
             t.assertIs(ret, entry.episode_lines.return_value)
             entry.episode_lines.assert_called_once_with(1)
+
+        with t.subTest('raises a miss for an expired entry'):
+            stored.side_effect = None
+            stored.return_value = Mock(
+                spec=Entry,
+                fetched=datetime(2000, 8, 1, tzinfo=UTC),
+                expiry=datetime(2001, 1, 28, tzinfo=UTC),
+            )
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.read('tv', 7, None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    (
+                        'miss: tv 7 expired on 2001-01-28; hand over a new website '
+                        "answer with 'lookup take'"
+                    )
+                ],
+            )
 
         with t.subTest('raises a miss for a title without an entry'):
             stored.side_effect = FileNotFoundError('no file')
@@ -357,6 +399,27 @@ class CacheTests(TestCase):
                 'member fetched: 2001-02-03T04:05:07Z lies after the clock; '
                 'the time of the read, in UTC',
             )
+
+    def test__expired(t) -> None:
+        rows = (
+            (
+                'keeps an entry of 180 days',
+                datetime(2000, 8, 7, 4, 5, 6, tzinfo=UTC),
+                False,
+            ),
+            (
+                'expires an entry of 180 days and 1 second',
+                datetime(2000, 8, 7, 4, 5, 5, tzinfo=UTC),
+                True,
+            ),
+        )
+        for label, fetched, expired in rows:
+            with t.subTest(label):
+                entry = Mock(spec=Entry, fetched=fetched)
+
+                ret = t.cache._expired(entry)
+
+                t.assertIs(ret, expired)
 
 
 class EntryTests(TestCase):
@@ -779,6 +842,11 @@ class EntryTests(TestCase):
                 'tv 7 holds no season 2; run lookup show without --season '
                 'for its seasons',
             )
+
+    def test_expiry(t) -> None:
+        t.entry._document = {'fetched': '2001-02-03T04:05:06Z'}
+        ret = t.entry.expiry
+        t.assertEqual(ret, datetime(2001, 8, 2, 4, 5, 6, tzinfo=UTC))
 
 
 class MissTests(TestCase):

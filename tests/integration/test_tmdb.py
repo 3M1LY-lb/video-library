@@ -418,6 +418,22 @@ class CacheTests(TestCase):
             t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
             t.assertEqual(json.loads(stored.read_text()), document)
 
+        with t.subTest('refuses an answer of a read more than 180 days ago'):
+            cache, answer = place(
+                t.root, 'expired', tmdb_show('2000-08-01T00:00:00Z')
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad TMDb answer {answer}: member fetched: '
+                '2000-08-01T00:00:00Z expired on 2001-01-28; an answer of a '
+                'read in the last 180 days',
+            )
+            t.assertFalse(cache.exists())
+
     def test_read(t) -> None:
         cache = t.root / 'cache'
         store(cache, tmdb_show(READ))
@@ -491,6 +507,22 @@ class CacheTests(TestCase):
                 '9999-12-31T23:59:59Z lies after the clock; the time of the '
                 "read, in UTC; hand over a new website answer with 'lookup "
                 "take'",
+            )
+
+        with t.subTest('misses an entry of a read more than 180 days ago'):
+            store(cache, {**tmdb_show('2000-08-01T00:00:00Z'), 'id': 9})
+
+            with t.assertRaises(Miss) as caught:
+                Cache(cache, NOW).read('tv', 9, None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    (
+                        'miss: tv 9 expired on 2001-01-28; hand over a new website '
+                        "answer with 'lookup take'"
+                    )
+                ],
             )
 
         with t.subTest('misses a title without an entry'):

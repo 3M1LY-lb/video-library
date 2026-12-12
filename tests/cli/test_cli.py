@@ -4066,6 +4066,21 @@ class LookupCommandTests(TestCase):
                 "miss: tv 9; hand over the website answer with 'lookup take'\n",
             )
 
+        with t.subTest('misses a show of a read more than 180 days ago'):
+            read = datetime.now(UTC) - timedelta(days=200)
+            fetched = read.strftime('%Y-%m-%dT%H:%M:%SZ')
+            store(t.cache, {**tmdb_show(fetched), 'id': 6})
+            expired = (read + timedelta(days=180)).strftime('%Y-%m-%d')
+
+            ret = run('lookup', 'show', '--id', '6', '--cache', str(t.cache))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'miss: tv 6 expired on {expired}; hand over a new website '
+                "answer with 'lookup take'\n",
+            )
+
     def test_film(t) -> None:
         fetched = recent()
         store(t.cache, tmdb_film(fetched))

@@ -52,6 +52,7 @@ _REFUSED = re.compile(
     r'[\x00-\x1f\x7f-\x9f\ud800-\udfff\u2028\u2029\u202a-\u202e'
     r'\u2066-\u2069\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]'
 )
+_MOST_DAYS = 180
 _DAY = '%Y-%m-%d'
 _TIME = '%Y-%m-%dT%H:%M:%SZ'
 # The rule of a member: whether the entry form requires the member, and the
@@ -205,6 +206,7 @@ class Cache:
         ------
         Miss
             The cache holds no entry of the title.
+            Or its entry is more than 180 days old.
         OSError
             The entry cannot be read.
         ValueError
@@ -273,6 +275,10 @@ class Cache:
                 'clock; the time of the read, in UTC',
             )
         return entry
+
+    def _expired(self, entry: 'Entry') -> bool:
+        """Return whether `entry` is more than 180 days old by the clock."""
+        raise NotImplementedError
 
 
 class Entry:
@@ -514,6 +520,12 @@ class Entry:
             f'{self.kind} {self.id} holds no season {season}; run lookup '
             'show without --season for its seasons'
         )
+
+    @property
+    def expiry(self) -> datetime:
+        """The time from which the entry is too old to print: 180 days after
+        its read. Raises as `kind` does."""
+        raise NotImplementedError
 
 
 class Miss(ValueError):
