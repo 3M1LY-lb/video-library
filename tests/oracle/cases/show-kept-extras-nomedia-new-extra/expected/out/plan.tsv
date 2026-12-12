@@ -1,0 +1,4 @@
+move	in/x.making.mkv	shows/x/extras/x.making.mkv	
+keep	shows/x/extras/.nomedia	shows/x/extras/.nomedia	
+create		shows/x/INFO.yaml	
+rmdir	in		

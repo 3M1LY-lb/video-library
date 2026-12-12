@@ -1,0 +1,3 @@
+[[rule]]
+match = '^in/'
+other = 'movies/c/f.2001'

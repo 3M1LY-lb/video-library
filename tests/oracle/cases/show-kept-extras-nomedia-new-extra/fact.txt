@@ -1,0 +1,1 @@
+Kept file: the .nomedia of the extras folder of a show stays without a rule beside a new extra.

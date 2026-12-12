@@ -1,0 +1,5 @@
+move	in/f.2001.en.2.srt	movies/c/f.2001/f.2001.en.2.srt	subtitles-c
+move	in/f.2001.en.srt	movies/c/f.2001/f.2001.en.srt	subtitles-c
+move	in/f.2001.mkv	movies/c/f.2001/f.2001.mkv	
+create		movies/c/INFO.yaml	
+rmdir	in		

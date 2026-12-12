@@ -1,0 +1,8 @@
+d	0	shows
+d	0	shows/x
+d	0	shows/x/extras
+d	0	staging
+f	0	shows/x/extras/.nomedia
+f	10	shows/x/extras/x.s01e02.making.mkv
+f	10	staging/X.S01E01.mkv
+f	10	staging/X.S01E03.mkv

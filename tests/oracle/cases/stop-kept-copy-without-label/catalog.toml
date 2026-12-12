@@ -1,0 +1,4 @@
+[[rule]]
+match = '^shows/'
+action = 'keep'
+label = 'ja'

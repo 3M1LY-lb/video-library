@@ -1,0 +1,6 @@
+keep	shows/x/extras/.nomedia	shows/x/extras/.nomedia	
+keep	shows/x/extras/x.s01e02.making.mkv	shows/x/extras/x.s01e02.making.mkv	
+move	staging/X.S01E01.mkv	shows/x/x.s01e01.mkv	
+move	staging/X.S01E03.mkv	shows/x/x.s01e03.mkv	
+create		shows/x/INFO.yaml	
+rmdir	staging		

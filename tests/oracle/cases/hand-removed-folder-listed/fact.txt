@@ -1,0 +1,1 @@
+Hand row: check takes a listed _removed folder as the folder of removed files and wants no rmdir row for it.

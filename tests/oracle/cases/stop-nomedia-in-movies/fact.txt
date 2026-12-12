@@ -1,0 +1,1 @@
+Stop: a .nomedia directly in movies/ is not the .nomedia of a library folder, so it needs a rule.
