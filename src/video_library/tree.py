@@ -1,5 +1,5 @@
 """The listed folders of `shows/` and `movies/`, read from a drive listing
-alone."""
+and, when the caller gives them, the names of the collections."""
 
 import re
 from collections.abc import Callable
@@ -66,16 +66,19 @@ class LibraryTree:
     Each listed path below a side folder belongs to 1 node: a listed
     folder to its own node, and a listed file to the node of its folder.
     `texts` returns the text copy of a listed file by its path, or is None
-    without text copies.
+    without text copies. `collections` names the collection folders of
+    `movies/`, or is None to read them from the listing.
     """
 
     def __init__(
         self,
         listing: DriveListing,
         texts: Callable[[str], str] | None = None,
+        collections: frozenset[str] | None = None,
     ) -> None:
         self._listing = listing
         self.texts = texts
+        self._raw_collections = collections
 
     @cached_property
     def folders(self) -> dict[str, 'Folder']:
@@ -164,10 +167,12 @@ class LibraryTree:
 
     @cached_property
     def collections(self) -> frozenset[str]:
-        """The names of the collection folders of `movies/`: each folder
-        above a film folder with a listed video and without a listed video
-        of its own (`collection_folders`), and each folder with a listed
-        `extras/.nomedia` file (`_nomedia`)."""
+        """The names of the collection folders of `movies/`: the given
+        names, or else each folder above a film folder with a listed video
+        and without a listed video of its own (`collection_folders`), and
+        each folder with a listed `extras/.nomedia` file (`_nomedia`)."""
+        if self._raw_collections is not None:
+            return self._raw_collections
         return frozenset(
             read_path(folder).top
             for folder in [

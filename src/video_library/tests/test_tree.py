@@ -155,18 +155,34 @@ class LibraryTreeTests(TestCase):
     @patch(f'{SRC}.read_path', autospec=True)
     @patch(f'{SRC}.collection_folders', autospec=True)
     def test_collections(t, collection_folders: Mock, read_path: Mock) -> None:
-        t.library_tree.video_folders = {'movies/c/f1'}
-        t.library_tree._nomedia = {'movies/d/extras'}
-        collection_folders.return_value = {'movies/c'}
-        read_path.side_effect = {
-            'movies/c': Mock(spec=['top'], top='c'),
-            'movies/d/extras': Mock(spec=['top'], top='d'),
-        }.get
+        with t.subTest('default parameters'):
+            t.library_tree.video_folders = {'movies/c/f1'}
+            t.library_tree._nomedia = {'movies/d/extras'}
+            collection_folders.return_value = {'movies/c'}
+            read_path.side_effect = {
+                'movies/c': Mock(spec=['top'], top='c'),
+                'movies/d/extras': Mock(spec=['top'], top='d'),
+            }.get
 
-        ret = t.library_tree.collections
+            ret = t.library_tree.collections
 
-        t.assertEqual(ret, frozenset({'c', 'd'}))
-        collection_folders.assert_called_once_with({'movies/c/f1'})
+            t.assertEqual(ret, frozenset({'c', 'd'}))
+            collection_folders.assert_called_once_with({'movies/c/f1'})
+
+        for label, given in (
+            ('returns the given names', frozenset({'c', 'x'})),
+            ('keeps an empty given set', frozenset()),
+        ):
+            with t.subTest(label):
+                collection_folders.reset_mock()
+                library_tree = tree.LibraryTree(t.listing, collections=given)
+                library_tree.video_folders = {'movies/c/f1'}
+                library_tree._nomedia = {'movies/d/extras'}
+
+                ret = library_tree.collections
+
+                t.assertIs(ret, given)
+                collection_folders.assert_not_called()
 
     @patch(f'{SRC}.read_path', autospec=True)
     def test_video_folders(t, read_path: Mock) -> None:
