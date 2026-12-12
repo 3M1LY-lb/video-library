@@ -191,6 +191,20 @@ class LibraryPathTests(TestCase):
                 t.assertIs(ret, expected)
 
 
+class IsVideoTests(TestCase):
+    """Unit tests for video_library.paths.is_video."""
+
+    def test_reads_the_extension_in_lower_case(t) -> None:
+        for path, expected in (
+            ('x/a.mkv', True),
+            ('x/a.MKV', True),
+            ('x/a.srt', False),
+        ):
+            with t.subTest(path):
+                ret = paths.is_video(path)
+                t.assertEqual(ret, expected)
+
+
 class InRemovedTests(TestCase):
     """Unit tests for video_library.paths.in_removed."""
 

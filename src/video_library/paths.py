@@ -186,6 +186,23 @@ class LibraryPath(NamedTuple):
         return self.folder.count('/') == 2
 
 
+def is_video(path: str) -> bool:
+    """Return whether the extension of a path, in lower case, names a
+    video.
+
+    Parameters
+    ----------
+    path
+        A relative path, such as `shows/x/s01/x.s01e01.mkv`.
+
+    Returns
+    -------
+    bool
+        Whether the extension is one of `VIDEOS`.
+    """
+    return path.rpartition('.')[2].lower() in VIDEOS
+
+
 def in_removed(path: str) -> bool:
     """Return whether a relative path is the `_removed` folder or lies in
     it."""

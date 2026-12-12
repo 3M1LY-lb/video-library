@@ -34,6 +34,7 @@ from video_library.paths import (
     REMOVED,
     VIDEOS,
     in_removed,
+    is_video,
     read_path,
 )
 from video_library.placement import (
@@ -549,7 +550,7 @@ class Library:
         return frozenset(
             listed.path.rpartition('.')[0]
             for listed in self._listing.files
-                if listed.path.rpartition('.')[2].lower() in VIDEOS
+                if is_video(listed.path)
         )  # fmt: skip
 
     @cached_property
@@ -571,7 +572,7 @@ class Library:
         return {
             place.top.casefold()
             for listed in self._listing.files
-                if listed.path.rpartition('.')[2].lower() in VIDEOS
+                if is_video(listed.path)
             for place in [read_path(listed.path)]
                 if place.side == 'movies'
                 and place.inner

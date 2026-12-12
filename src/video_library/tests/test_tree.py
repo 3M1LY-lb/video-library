@@ -194,7 +194,7 @@ class LibraryTreeTests(TestCase):
 
         t.assertEqual(ret, ['movies/c/f1/f1.mkv'])
 
-    @patch(f'{SRC}._is_video', autospec=True)
+    @patch(f'{SRC}.is_video', autospec=True)
     def test__videos(t, is_video: Mock) -> None:
         t.library_tree._file_paths = ['a.mkv', 'a.srt']
         is_video.side_effect = [True, False]
@@ -547,20 +547,6 @@ class FolderTests(TestCase):
         ret = t.folder._last_episodes
 
         t.assertEqual(ret, {0: 900, 1: 4, 2: 2})
-
-
-class IsVideoTests(TestCase):
-    """Unit tests for video_library.tree._is_video."""
-
-    def test_reads_the_extension_in_lower_case(t) -> None:
-        for path, expected in (
-            ('x/a.mkv', True),
-            ('x/a.MKV', True),
-            ('x/a.srt', False),
-        ):
-            with t.subTest(path):
-                ret = tree._is_video(path)
-                t.assertEqual(ret, expected)
 
 
 class CopyTests(TestCase):

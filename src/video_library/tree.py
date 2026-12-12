@@ -20,10 +20,10 @@ from video_library.names import (
     YEAR_WORD,
 )
 from video_library.paths import (
-    VIDEOS,
     LibraryPath,
     collection_folders,
     collections_of,
+    is_video,
     nomedia_extras,
     read_path,
     single_film_folders,
@@ -180,7 +180,7 @@ class LibraryTree:
         return [
             path
             for path in self._file_paths
-                if _is_video(path)
+                if is_video(path)
         ]  # fmt: skip
 
     @cached_property
@@ -297,7 +297,7 @@ class Folder:
         return [
             file
             for file in self._listed
-                if _is_video(file.path)
+                if is_video(file.path)
         ]  # fmt: skip
 
     @cached_property
@@ -323,7 +323,7 @@ class Folder:
         return {
             file: self._leader(file)
             for file in self._listed
-                if not _is_video(file.path)
+                if not is_video(file.path)
         }  # fmt: skip
 
     def _leader(self, file: ListedFile) -> ListedFile | None:
@@ -394,12 +394,6 @@ class Folder:
     def _last_episodes(self) -> dict[int, int]:
         """The last listed episode of each season of the copies."""
         return dict(self.codes)
-
-
-def _is_video(path: str) -> bool:
-    """Return whether the extension of a path, in lower case, names a
-    video."""
-    return path.rpartition('.')[2].lower() in VIDEOS
 
 
 class Copy(NamedTuple):
