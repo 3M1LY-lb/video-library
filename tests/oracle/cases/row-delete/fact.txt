@@ -1,0 +1,1 @@
+A delete rule gives a file a delete row.

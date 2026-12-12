@@ -1,0 +1,1 @@
+Stop of plan: 2 new files of one film take one name in INFO.yaml.

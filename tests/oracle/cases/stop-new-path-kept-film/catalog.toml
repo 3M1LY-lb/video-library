@@ -1,0 +1,7 @@
+[[rule]]
+match = '^movies/h[.]2003/'
+action = 'keep'
+
+[[rule]]
+match = '^in/h[.]mkv$'
+movie = 'h.2003'

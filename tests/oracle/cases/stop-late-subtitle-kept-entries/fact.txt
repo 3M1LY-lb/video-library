@@ -1,0 +1,1 @@
+Stop of plan, follower, key of an INFO.yaml entry: a late subtitle alone gives no new INFO.yaml for the kept entries.

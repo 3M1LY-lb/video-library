@@ -1,0 +1,5 @@
+path	size	container	duration_s	truncated	video_format	video_profile	width	height	bit_depth	hdr_format	transfer	audio	subtitles	error
+shows/x/s01/x.s01e05.a.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		
+shows/x/s01/x.s01e98.c.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		
+shows/x/s01/x.s01e99.d.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		
+staging/X.S01E100.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		

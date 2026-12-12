@@ -1,0 +1,1 @@
+Stop of plan, key of an INFO.yaml entry: kept entries of a collection INFO.yaml without a new file.

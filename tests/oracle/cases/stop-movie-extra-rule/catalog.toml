@@ -1,0 +1,8 @@
+[[rule]]
+match = '^in/m[.]featurette'
+movie = 'm.2004'
+extra = true
+
+[[rule]]
+match = '^in/m[.]mkv$'
+movie = 'm.2004'

@@ -1,0 +1,15 @@
+RULINGS
+
+Each entry is a case that the decisions do not settle.
+The plan holds the recommended option for now.
+The plan rows of the listed files carry the entry id.
+
+entries: 1
+
+id: r1
+case: the year of f
+option f.2001
+option f.2002
+recommendation: f.2001
+files: 1
+  in/f.2001.mkv

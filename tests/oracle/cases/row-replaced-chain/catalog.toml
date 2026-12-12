@@ -1,0 +1,11 @@
+[[rule]]
+match = '^a/'
+other = 'b'
+
+[[rule]]
+match = '^b/'
+other = 'c'
+
+[[rule]]
+match = '^c/'
+other = 'd'

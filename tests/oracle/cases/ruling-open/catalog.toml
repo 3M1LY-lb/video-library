@@ -1,0 +1,10 @@
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'
+ruling = 'r1'
+
+[[ruling]]
+id = 'r1'
+case = 'the year of f'
+options = ['f.2001', 'f.2002']
+recommendation = 'f.2001'

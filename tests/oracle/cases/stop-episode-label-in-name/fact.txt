@@ -1,0 +1,1 @@
+Stop of plan: the name of an episode copy holds the label of its rule, and the rule sets no title.

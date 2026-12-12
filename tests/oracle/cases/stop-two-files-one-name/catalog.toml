@@ -1,0 +1,3 @@
+[[rule]]
+match = '^in/h2?[.]mkv$'
+movie = 'h.2003'

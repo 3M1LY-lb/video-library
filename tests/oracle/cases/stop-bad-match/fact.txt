@@ -1,0 +1,1 @@
+Stop of plan: a match that is no regular expression.

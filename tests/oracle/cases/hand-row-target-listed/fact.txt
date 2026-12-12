@@ -1,0 +1,1 @@
+Hand row: a move onto a listed path; check reports that listed file as appearing 0 times, and the emptied folder in as appearing 0 times as rmdir.

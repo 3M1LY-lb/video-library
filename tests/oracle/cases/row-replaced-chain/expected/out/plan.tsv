@@ -1,0 +1,4 @@
+move	c/x.mkv	d/x.mkv	
+move	b/x.mkv	c/x.mkv	
+move	a/x.mkv	b/x.mkv	
+rmdir	a		

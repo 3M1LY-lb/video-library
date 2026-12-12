@@ -1,0 +1,7 @@
+[[rule]]
+match = '[.]url$'
+action = 'delete'
+
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'

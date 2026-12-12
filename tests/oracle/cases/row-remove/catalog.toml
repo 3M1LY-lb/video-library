@@ -1,0 +1,7 @@
+[[rule]]
+match = '^in/f[.]2001[.]sample'
+action = 'remove'
+
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'

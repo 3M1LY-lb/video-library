@@ -1,0 +1,4 @@
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'
+order = '001.0'

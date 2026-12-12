@@ -1,0 +1,1 @@
+A remove rule moves a file to _removed/.

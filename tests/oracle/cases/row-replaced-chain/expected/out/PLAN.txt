@@ -1,0 +1,25 @@
+PLAN
+
+Each entry shows the new name.
+The next line shows the old path after "was:".
+A line "ruling:" names an open case in RULINGS.txt.
+The apply step skips that entry until you rule.
+
+folder: b
+
+x.mkv
+was: a/x.mkv
+
+folder: c
+
+x.mkv
+was: b/x.mkv
+
+folder: d
+
+x.mkv
+was: c/x.mkv
+
+folder: none, these old folders go when they are empty
+
+was: a
