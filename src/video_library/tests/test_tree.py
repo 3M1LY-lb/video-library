@@ -153,6 +153,17 @@ class LibraryTreeTests(TestCase):
         t.assertEqual(ret, ['movies', 'movies/.nomedia'])
 
     @patch(f'{SRC}.read_path', autospec=True)
+    def test_place(t, read_path: Mock) -> None:
+        t.library_tree.collections = frozenset({'c'})
+
+        ret = t.library_tree.place('movies/c/g.2002/g.2002.mkv')
+
+        t.assertIs(ret, read_path.return_value)
+        read_path.assert_called_once_with(
+            'movies/c/g.2002/g.2002.mkv', frozenset({'c'})
+        )
+
+    @patch(f'{SRC}.read_path', autospec=True)
     @patch(f'{SRC}.collection_folders', autospec=True)
     def test_collections(t, collection_folders: Mock, read_path: Mock) -> None:
         with t.subTest('default parameters'):
@@ -344,14 +355,10 @@ class FolderTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    @patch(f'{SRC}.read_path', autospec=True)
-    def test_place(t, read_path: Mock) -> None:
-        t.library_tree.collections = frozenset({'c'})
-
+    def test_place(t) -> None:
         ret = t.folder.place
-
-        t.assertIs(ret, read_path.return_value)
-        read_path.assert_called_once_with('shows/x/', frozenset({'c'}))
+        t.assertIs(ret, t.library_tree.place.return_value)
+        t.library_tree.place.assert_called_once_with('shows/x/')
 
     def test_kind(t) -> None:
         for label, inner, role, expected in (

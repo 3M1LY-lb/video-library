@@ -165,6 +165,23 @@ class LibraryTree:
                 if not read_path(folder).top
         ]  # fmt: skip
 
+    def place(self, path: str) -> LibraryPath:
+        """Return the place of a path in the library, read with the
+        collections of the tree.
+
+        Parameters
+        ----------
+        path
+            A relative path, such as `movies/c/f1/f1.mkv`. A folder path
+            takes a closing slash.
+
+        Returns
+        -------
+        LibraryPath
+            The place of `path`.
+        """
+        return read_path(path, self.collections)
+
     @cached_property
     def collections(self) -> frozenset[str]:
         """The names of the collection folders of `movies/`: the given
@@ -276,7 +293,7 @@ class Folder:
     def place(self) -> LibraryPath:
         """The place of the folder in the library. The path takes a closing
         slash, so that `read_path` reads it as a folder."""
-        return read_path(f'{self.path}/', self._tree.collections)
+        return self._tree.place(f'{self.path}/')
 
     @cached_property
     def kind(self) -> str:
