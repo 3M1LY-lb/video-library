@@ -2237,7 +2237,9 @@ PYTHONPATH=src python3 -m unittest discover -s tests -t .
 ```
 
 The first command runs the unit tests beside the code. The second runs the
-integration tests and the command-line tests under `tests/`.
+integration tests, the command-line tests, and the oracle tests under
+`tests/`. The oracle tests pin the outputs of `plan` and `check`, and
+`tests/oracle/README.md` states how to record them again.
 
 ## Pixi environment
 
