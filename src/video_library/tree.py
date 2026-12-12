@@ -9,6 +9,7 @@ from video_library.catalog import (
     ORDER,
 )
 from video_library.info import (
+    EPISODE_NAME,
     Code,
 )
 from video_library.listing import (
@@ -212,7 +213,10 @@ class LibraryTree:
     @cached_property
     def listed_files(self) -> dict[str, list[ListedFile]]:
         """The listed files by the path of their folder, each file once."""
-        raise NotImplementedError
+        files: dict[str, list[ListedFile]] = {}
+        for file in dict.fromkeys(self._listing.files):
+            files.setdefault(file.path.rpartition('/')[0], []).append(file)
+        return files
 
 
 class Folder:
@@ -285,69 +289,111 @@ class Folder:
     def copies(self) -> list['Copy']:
         """Each listed video of the folder with the listed files that
         follow it, in path order."""
-        raise NotImplementedError
+        return [Copy(video, self._followers[video]) for video in self._videos]
 
     @cached_property
     def _videos(self) -> list[ListedFile]:
         """The listed videos of the folder, in path order."""
-        raise NotImplementedError
+        return [
+            file
+            for file in self._listed
+                if _is_video(file.path)
+        ]  # fmt: skip
 
     @cached_property
     def _listed(self) -> list[ListedFile]:
         """The listed files of the folder, in path order."""
-        raise NotImplementedError
+        return sorted(self._tree.listed_files.get(self.path, []))
 
     @cached_property
     def _followers(self) -> dict[ListedFile, tuple[ListedFile, ...]]:
         """The listed files that follow each video of the folder."""
-        raise NotImplementedError
+        followers: dict[ListedFile, list[ListedFile]] = {
+            video: [] for video in self._videos
+        }
+        for file, leader in self._leaders.items():
+            if leader is not None:
+                followers[leader].append(file)
+        return {video: tuple(files) for video, files in followers.items()}
 
     @cached_property
     def _leaders(self) -> dict[ListedFile, ListedFile | None]:
         """The video that each other listed file of the folder follows,
         or None."""
-        raise NotImplementedError
+        return {
+            file: self._leader(file)
+            for file in self._listed
+                if not _is_video(file.path)
+        }  # fmt: skip
 
     def _leader(self, file: ListedFile) -> ListedFile | None:
         """Return the video of the longest stem of `_stems` that starts
         the path of `file`, or None."""
-        raise NotImplementedError
+        starts = [
+            file.path[: at + 1]
+            for at, char in enumerate(file.path)
+                if char == '.' and file.path[: at + 1] in self._stems
+        ]  # fmt: skip
+        return self._stems[max(starts, key=len)] if starts else None
 
     @cached_property
     def _stems(self) -> dict[str, ListedFile]:
         """The listed videos of the folder, by their path without the
         extension and with a closing dot."""
-        raise NotImplementedError
+        return {
+            f'{video.path.rpartition(".")[0]}.': video
+            for video in self._videos
+        }
 
     @cached_property
     def files(self) -> list[ListedFile]:
         """The listed files of the folder that follow no video, in path
         order."""
-        raise NotImplementedError
+        return [
+            file
+            for file, leader in self._leaders.items()
+                if leader is None
+        ]  # fmt: skip
 
     @cached_property
     def codes(self) -> list[Code]:
         """The episode codes of the copies of the folder, each once, in
         order."""
-        raise NotImplementedError
+        return sorted({
+            code
+            for copy in self.copies
+            for code in copy.codes
+        })  # fmt: skip
 
     @cached_property
     def gaps(self) -> list[tuple[Code, Code]]:
         """The first and the last code of each run of codes that no copy
         holds (`_missing`)."""
-        raise NotImplementedError
+        gaps: list[tuple[Code, Code]] = []
+        for season, episode in self._missing:
+            if gaps and gaps[-1][1] == (season, episode - 1):
+                gaps[-1] = (gaps[-1][0], (season, episode))
+            else:
+                gaps.append(((season, episode), (season, episode)))
+        return gaps
 
     @cached_property
     def _missing(self) -> list[Code]:
         """The codes that no copy holds, from episode 1 to the last listed
         episode of each season 1 and up, in order. Season 0 holds
         sparse codes, so it has none."""
-        raise NotImplementedError
+        return [
+            (season, episode)
+            for season, last in self._last_episodes.items()
+                if season > 0
+            for episode in range(1, last)
+                if (season, episode) not in self.codes
+        ]  # fmt: skip
 
     @cached_property
     def _last_episodes(self) -> dict[int, int]:
         """The last listed episode of each season of the copies."""
-        raise NotImplementedError
+        return dict(self.codes)
 
 
 def _is_video(path: str) -> bool:
@@ -365,14 +411,19 @@ class Copy(NamedTuple):
     @property
     def codes(self) -> list[Code]:
         """The episode codes in the name of the video, or none."""
-        raise NotImplementedError
+        if self._episodes is None:
+            return []
+        return [
+            (self._season, int(episode))
+            for episode in self._episodes[2][1:].split('e')
+        ]
 
     @property
     def _episodes(self) -> re.Match[str] | None:
         """The season and the episode words of the name of the video."""
-        raise NotImplementedError
+        return EPISODE_NAME.search(self.video.path.rpartition('/')[2])
 
     @property
     def _season(self) -> int:
         """The season number in the name of the video."""
-        raise NotImplementedError
+        return int(self._episodes[1])
