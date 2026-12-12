@@ -1340,6 +1340,8 @@ class PlanCheckTests(TestCase):
                     'movies/film.2001/extras/film.2001.clip.mkv', ''),
                 Row('move', 'S/a.mkv', 'shows/x/x.s01e01.mkv', ''),
                 Row('move', 'O/a.mkv', 'other/x/a.mkv', ''),
+                Row('move', 'M/a.mkv', 'movies/a.mkv', ''),
+                Row('move', 'M/b.mkv', 'movies/b//b.mkv', ''),
                 Row('move', 'F/b.mkv', 'movies/film.2001/film.2001.mkv', ''),
                 Row('move', 'C/a.mkv',
                     'movies/x/010.0.film.one.2001/film.one.2001.mkv', ''),
@@ -1704,6 +1706,16 @@ class PlanCheckTests(TestCase):
             t.plan_check._rows = [
                 Row('create', '', 'movies/saga/README.md', ''),
                 Row('create', '', 'shows/show.one/INFO.yaml', ''),
+            ]
+
+            ret = t.plan_check._movie_info_paths
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves out an INFO.yaml below a folder of movies/'):
+            t.plan_check.__dict__.pop('_movie_info_paths', None)
+            t.plan_check._rows = [
+                Row('create', '', 'movies/saga/film.2001/INFO.yaml', ''),
             ]
 
             ret = t.plan_check._movie_info_paths
@@ -2896,12 +2908,14 @@ class PlanCheckTests(TestCase):
             'movies/x/extras/.nomedia',
             'movies/x/extras/x.trailer.mkv',
             'movies/w/010.0.f/extras/.nomedia',
+            'movies/c/extras/sub/.nomedia',
             'shows/y/extras/.nomedia',
         ]
         kept_paths.return_value = [
             'movies/z/extras/.nomedia',
             'movies/v/.nomedia',
             'movies/f.2001/extras/.nomedia',
+            'movies//extras/.nomedia',
         ]
         single_film_folders.return_value = {'movies/f.2001'}
 
@@ -2923,6 +2937,7 @@ class PlanCheckTests(TestCase):
             'movies/h.2003/h.2003.mkv',
             'movies/x/INFO.yaml',
             'movies/x/extras/x.trailer.mkv',
+            'movies/v.2004//v.2004.mkv',
         ]
 
         ret = t.plan_check._single_film_folders
@@ -3596,6 +3611,13 @@ class MovieProblemsTests(TestCase):
                 ),
             ],
         )
+
+        with t.subTest('finds a video below a folder with an empty name'):
+            ret = _movie_problems('movies/film.one//film.one.mkv')
+            t.assertEqual(
+                ret,
+                ['video below a movie folder: movies/film.one//film.one.mkv'],
+            )
 
 
 class ReadingProblemsTests(TestCase):

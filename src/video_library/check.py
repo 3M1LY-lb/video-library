@@ -54,9 +54,6 @@ VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
 type _FolderCode = tuple[str, Code, int]
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
-MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
-_MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
-_EXTRAS_NOMEDIA = re.compile(r'movies/[^/]+/extras/\.nomedia')
 
 
 class PlanCheck:
@@ -389,6 +386,7 @@ class PlanCheck:
         for path in self._library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
                 continue
+            place = read_path(path)
             folder = path.rpartition('/')[0]
             top = '/'.join(path.split('/')[:3])
             if path.startswith('shows/') and '/extras/' not in path:
@@ -397,7 +395,7 @@ class PlanCheck:
                 movie = self._collection_movies[folder]
                 problems.extend(_reading_problems(path, movie))
             elif (
-                path.startswith('movies/')
+                place.side == 'movies'
                 and top not in self._collection_movies
                 and top not in self._collection_extras
             ):
@@ -444,8 +442,10 @@ class PlanCheck:
         return {
             path.removesuffix('/.nomedia')
             for path in [*self._library_paths, *self._kept_paths]
-                if _EXTRAS_NOMEDIA.fullmatch(path)
-                and path.rsplit('/', 2)[0] not in self._single_film_folders
+                if (place := read_path(path)).side == 'movies'
+                and place.top
+                and place.inner == 'extras/.nomedia'
+                and place.folder not in self._single_film_folders
         }  # fmt: skip
 
     @property
@@ -453,11 +453,11 @@ class PlanCheck:
         """The folders of `movies/` with a kept or a new video of their
         own."""
         return {
-            path.rpartition('/')[0]
+            place.folder
             for path in [*self._library_paths, *self._kept_paths]
-                if path.count('/') == 2
-                and path.startswith('movies/')
-                and path.endswith(VIDEO_EXTENSIONS)
+                if (place := read_path(path)).side == 'movies'
+                and '/' not in place.inner
+                and place.name.endswith(VIDEO_EXTENSIONS)
         }  # fmt: skip
 
     @cached_property
@@ -469,7 +469,8 @@ class PlanCheck:
             row.new
             for row in self._rows
                 if row.action == 'create'
-                and _MOVIE_INFO_PATH.fullmatch(row.new)
+                and (place := read_path(row.new)).side == 'movies'
+                and place.inner == 'INFO.yaml'
                 and not path_problem(row.new)
         ]  # fmt: skip
 
@@ -1001,7 +1002,11 @@ class PlanCheck:
         return [
             f'Kodi stacks {" and ".join(stack)} in {folder}'
             for folder, names in self._video_names.items()
-                if MOVIE_FOLDER_PATH.fullmatch(folder)
+                if (
+                    (place := read_path(folder)).side == 'movies'
+                    and place.top
+                    and place.folder == folder
+                )
                 or folder in self._collection_movies
             for stack in stacks(names)
                 if set(stack) & self._new_names.get(folder, set())
@@ -1285,9 +1290,10 @@ def _movie_problems(path: str) -> list[str]:
     """Return the problems of one movie path: a video below a folder of
     `movies/` outside its `extras/`, or a reading of the file name
     otherwise than the folder name."""
-    if path.count('/') > 2 and path.split('/')[2] != 'extras':
+    place = read_path(path)
+    if '/' in place.inner and not place.in_extras:
         return [f'video below a movie folder: {path}']
-    return _reading_problems(path, path.split('/')[1])
+    return _reading_problems(path, place.top)
 
 
 def _reading_problems(path: str, movie: str) -> list[str]:
