@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from errno import EACCES, ELOOP, ENOENT, ENOTDIR
 from os import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY
 from pathlib import Path
 from time import perf_counter
@@ -10,6 +11,7 @@ from video_library.tmdb import (
     Cache,
     Entry,
     Miss,
+    Pins,
     _BadEntry,
     _depth,
     _episode_record,
@@ -19,6 +21,7 @@ from video_library.tmdb import (
     _joined,
     _list_problems,
     _members,
+    _name_form,
     _object_problems,
     _opened,
     _problems_of,
@@ -487,6 +490,127 @@ class CacheTests(TestCase):
 
             t.assertEqual(ret, ['tv 7'])
             t.assertEqual(t.cache.skipped, ['skipped: tv/8.json: not JSON'])
+
+    @patch(f'{SRC}.record', autospec=True)
+    @patch(f'{SRC}._name_form', autospec=True, return_value='x.y')
+    @patch.object(Cache, '_pins', new_callable=PropertyMock)
+    @patch.object(Cache, '_make', autospec=True)
+    def test_pin(
+        t, make: Mock, pins: PropertyMock, name_form: Mock, record: Mock
+    ) -> None:
+        rows = (
+            (
+                'pins a name',
+                {'tv:y': 3},
+                False,
+                None,
+                {'tv:y': 3, 'tv:x.y': 5},
+            ),
+            (
+                'pins the same id again',
+                {'tv:x.y': 5},
+                False,
+                None,
+                {'tv:x.y': 5},
+            ),
+            ('replaces another id', {'tv:x.y': 4}, True, 4, {'tv:x.y': 5}),
+        )
+        for label, ids, replace, replaced, written in rows:
+            with t.subTest(label):
+                make.reset_mock()
+                record.reset_mock()
+                name_form.reset_mock()
+                pins.return_value = Mock(spec=Pins, ids=ids)
+
+                ret = t.cache.pin('tv', 'X Y!', 5, replace)
+
+                t.assertEqual(ret, [record.return_value])
+                name_form.assert_called_once_with('X Y!')
+                record.assert_called_once_with(
+                    'pinned', kind='tv', name='x.y', id=5, replaced=replaced
+                )
+                make.assert_called_once_with(t.cache, Path('cache'))
+                pins.return_value.write.assert_called_once_with(written)
+
+        with t.subTest('refuses another id without replace'):
+            make.reset_mock()
+            pins.return_value = Mock(spec=Pins, ids={'tv:x.y': 4})
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.pin('tv', 'x', 5, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                'pin tv:x.y holds id 4, not 5; compare both ids, then give '
+                '--replace to pin the new id',
+            )
+            pins.return_value.write.assert_not_called()
+            make.assert_not_called()
+
+        with t.subTest('refuses an id out of range'):
+            pins.return_value = Mock(spec=Pins, ids={})
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.pin('tv', 'x', 1000000000, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                'id 1000000000; a whole number from 1 to 999999999',
+            )
+            pins.return_value.write.assert_not_called()
+
+    @patch(f'{SRC}.record', autospec=True)
+    @patch(f'{SRC}._name_form', autospec=True, return_value='x.y')
+    @patch.object(Cache, '_pins', new_callable=PropertyMock)
+    def test_unpin(
+        t, pins: PropertyMock, name_form: Mock, record: Mock
+    ) -> None:
+        with t.subTest('removes the pin of a name'):
+            pins.return_value = Mock(
+                spec=Pins, ids={'tv:x.y': 5, 'movie:x.y': 6}
+            )
+
+            ret = t.cache.unpin('tv', 'X Y!')
+
+            t.assertEqual(ret, [record.return_value])
+            name_form.assert_called_once_with('X Y!')
+            record.assert_called_once_with(
+                'unpinned', kind='tv', name='x.y', id=5
+            )
+            pins.return_value.write.assert_called_once_with({'movie:x.y': 6})
+
+        with t.subTest('refuses a name without a pin'):
+            name_form.reset_mock()
+            record.reset_mock()
+            pins.return_value = Mock(spec=Pins, ids={'movie:x.y': 6})
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.unpin('tv', 'x')
+
+            t.assertEqual(
+                str(caught.exception), 'no pin tv:x.y; the name of a pin'
+            )
+            pins.return_value.write.assert_not_called()
+
+    @patch(f'{SRC}.Pins', autospec=True)
+    def test__pins(t, pins_class: Mock) -> None:
+        t.cache._root = Path('root')
+
+        ret = t.cache._pins
+        again = t.cache._pins
+
+        t.assertIs(ret, pins_class.return_value)
+        t.assertIs(again, ret)
+        pins_class.assert_called_once_with(Path('root', 'pins.json'))
+
+    @patch(f'{SRC}.realpath', autospec=True, return_value='real/cache')
+    def test__root(t, realpath: Mock) -> None:
+        ret = t.cache._root
+        again = t.cache._root
+
+        t.assertEqual(ret, Path('real', 'cache'))
+        t.assertIs(again, ret)
+        realpath.assert_called_once_with(Path('cache'))
 
     @patch(f'{SRC}.fchmod', autospec=True)
     @patch(f'{SRC}._opened', autospec=True)
@@ -1037,6 +1161,171 @@ class EntryTests(TestCase):
         record.assert_called_once_with('candidate', id=7, title='x', year=2001)
 
 
+class PinsTests(TestCase):
+    """Unit tests for video_library.tmdb.Pins."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+        t.path.__str__.return_value = 'cache/pins.json'
+        t.pins = Pins(t.path)
+
+    @patch.object(Pins, '_parsed', new_callable=PropertyMock)
+    def test_ids(t, parsed: PropertyMock) -> None:
+        with t.subTest('returns the id of each key'):
+            parsed.return_value = {'tv:x.y': 5, 'movie:a-b.c': 999999999}
+
+            ret = t.pins.ids
+
+            t.assertEqual(ret, {'tv:x.y': 5, 'movie:a-b.c': 999999999})
+
+        for error in (
+            FileNotFoundError(ENOENT, 'x'),
+            NotADirectoryError(ENOTDIR, 'x'),
+            OSError(ELOOP, 'x'),
+        ):
+            with t.subTest('returns no key without a pin file', error=error):
+                parsed.side_effect = error
+
+                ret = t.pins.ids
+
+                t.assertEqual(ret, {})
+
+        with t.subTest('stops on a pin file that the tool cannot read'):
+            parsed.side_effect = PermissionError(EACCES, 'Permission denied')
+
+            with t.assertRaises(ValueError) as caught:
+                t.pins.ids
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad pin file cache/pins.json: Permission denied; a file that '
+                'the tool can read',
+            )
+
+        form = 'a JSON object of keys tv:<name form> or movie:<name form>, each with an id from 1 to 999999999'
+        rows = (
+            ('not an object', [1], f'a list of 1 item; {form}'),
+            (
+                'a key of a path form',
+                {'tv:../x': 1},
+                f'member "tv:../x": 1; {form}',
+            ),
+            (
+                'a key of another kind',
+                {'show:x': 1},
+                f'member "show:x": 1; {form}',
+            ),
+            (
+                'a key with a control character',
+                {'tv:x\x01': 1},
+                f'member "tv:x\\u0001": 1; {form}',
+            ),
+            ('an id as a text', {'tv:x': '5'}, f'member "tv:x": "5"; {form}'),
+            (
+                'an id as a list',
+                {'tv:x': [5]},
+                f'member "tv:x": a list of 1 item; {form}',
+            ),
+            ('an id of 0', {'tv:x': 0}, f'member "tv:x": 0; {form}'),
+            ('an id of true', {'tv:x': True}, f'member "tv:x": true; {form}'),
+        )
+        for label, value, reason in rows:
+            with t.subTest(label):
+                parsed.side_effect = None
+                parsed.return_value = value
+
+                with t.assertRaises(ValueError) as caught:
+                    t.pins.ids
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad pin file cache/pins.json: {reason}',
+                )
+
+    @patch(f'{SRC}.read_whole', autospec=True)
+    def test__parsed(t, read_whole: Mock) -> None:
+        with t.subTest('returns the JSON text of the file'):
+            t.path.is_symlink.return_value = False
+            read_whole.side_effect = [b'{"tv:x":5}']
+
+            ret = t.pins._parsed
+
+            t.assertEqual(ret, {'tv:x': 5})
+            read_whole.assert_called_once_with(
+                t.path, 1048576, 'pin file', flags=O_NOFOLLOW
+            )
+
+        with t.subTest('raises FileNotFoundError without the file'):
+            t.path.is_symlink.return_value = False
+            read_whole.side_effect = FileNotFoundError
+
+            with t.assertRaises(FileNotFoundError):
+                t.pins._parsed
+
+        rows = (
+            ('a symbolic link', True, b'', 'a symbolic link; a regular file'),
+            ('a refused file', False, tmdb.BadFile('a reason'), 'a reason'),
+            (
+                'a repeated key',
+                False,
+                b'{"tv:x":1,"tv:x":2}',
+                'member "tv:x" 2 times; one value per member',
+            ),
+            (
+                'not JSON',
+                False,
+                b'{',
+                (
+                    'not JSON: Expecting property name enclosed in double quotes: '
+                    'line 1 column 2 (char 1); a JSON object of keys tv:<name form> or movie:<name form>, each with an id from 1 to 999999999'
+                ),
+            ),
+        )
+        for label, link, effect, reason in rows:
+            with t.subTest(label):
+                t.path.is_symlink.return_value = link
+                read_whole.side_effect = [effect]
+
+                with t.assertRaises(ValueError) as caught:
+                    t.pins._parsed
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad pin file cache/pins.json: {reason}',
+                )
+
+    def test__head(t) -> None:
+        ret = t.pins._head
+
+        t.assertEqual(ret, 'bad pin file cache/pins.json')
+
+    @patch(f'{SRC}.write_whole', autospec=True)
+    def test_write(t, write_whole: Mock) -> None:
+        with t.subTest('writes the ids in the order of the keys'):
+            t.pins.write({'tv:x': 5, 'movie:a': 6})
+
+            write_whole.assert_called_once_with(
+                t.path,
+                b'{"movie:a":6,"tv:x":5}\n',
+                'pin file',
+                mode=0o600,
+                flags=O_NOFOLLOW,
+            )
+
+        with t.subTest('refuses a text of more than 1 MiB'):
+            write_whole.reset_mock()
+
+            with t.assertRaises(ValueError) as caught:
+                t.pins.write({'tv:' + 'x' * 1048576: 5})
+
+            t.assertEqual(
+                str(caught.exception),
+                'pin file cache/pins.json of 1048586 bytes; a pin file of at '
+                'most 1048576 bytes: remove a pin first',
+            )
+            write_whole.assert_not_called()
+
+
 class MissTests(TestCase):
     """Unit tests for video_library.tmdb.Miss."""
 
@@ -1077,6 +1366,28 @@ class RenamedTests(TestCase):
                 slug.side_effect = lambda text: slugs.get(text, '')
                 ret = _renamed(title, stored)
                 t.assertIs(ret, expected)
+
+
+class NameFormTests(TestCase):
+    """Unit tests for video_library.tmdb._name_form."""
+
+    @patch(f'{SRC}.slug', autospec=True, return_value='x.y')
+    def test_returns_the_name_form_of_a_name(t, slug: Mock) -> None:
+        ret = _name_form('X Y!')
+
+        t.assertEqual(ret, 'x.y')
+        slug.assert_called_once_with('X Y!')
+
+    @patch(f'{SRC}.slug', autospec=True, return_value='')
+    def test_refuses_a_name_with_an_empty_name_form(t, slug: Mock) -> None:
+        with t.assertRaises(ValueError) as caught:
+            _name_form('\t!')
+
+        t.assertEqual(
+            str(caught.exception),
+            'name "\\t!" has an empty name form; pin the name that the '
+            'library folder uses',
+        )
 
 
 class OpenedTests(TestCase):

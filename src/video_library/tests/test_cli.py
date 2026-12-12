@@ -955,6 +955,44 @@ class LookupLinesTests(TestCase):
                 t.assertIs(ret, read.return_value)
                 read.assert_called_with(cache, arguments)
 
+    @patch(f'{SRC}._pin', autospec=True)
+    def test_pins_a_name(t, pin: Mock) -> None:
+        cache = Mock(spec=cli.Cache)
+        arguments = Namespace(
+            action='pin', answer=Path('a.json'), replace=False
+        )
+
+        ret = cli._lookup_lines(cache, arguments)
+
+        t.assertIs(ret, pin.return_value)
+        pin.assert_called_once_with(cache, arguments)
+
+
+class PinTests(TestCase):
+    """Unit tests for video_library.cli._pin."""
+
+    def test_pins_the_name_that_an_action_names(t) -> None:
+        cache = Mock(spec=cli.Cache)
+        arguments = Namespace(
+            kind='film', name='f', id=5, remove=False, replace=True
+        )
+
+        ret = cli._pin(cache, arguments)
+
+        t.assertIs(ret, cache.pin.return_value)
+        cache.pin.assert_called_once_with('movie', 'f', 5, True)
+
+    def test_removes_the_pin_of_a_name(t) -> None:
+        cache = Mock(spec=cli.Cache)
+        arguments = Namespace(
+            kind='tv', name='x', id=None, remove=True, replace=False
+        )
+
+        ret = cli._pin(cache, arguments)
+
+        t.assertIs(ret, cache.unpin.return_value)
+        cache.unpin.assert_called_once_with('tv', 'x')
+
 
 class ReadTests(TestCase):
     """Unit tests for video_library.cli._read."""

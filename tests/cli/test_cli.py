@@ -4133,6 +4133,78 @@ class LookupCommandTests(TestCase):
                 "miss: movie 'y'; hand over the website answer with 'lookup take'\n",
             )
 
+    def test_pin(t) -> None:
+        with t.subTest('pins a name'):
+            cache = t.root / 'new'
+
+            ret = run(
+                'lookup', 'pin', '--kind', 'tv', '--name', 'X Y', '--id', '5',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, 'pinned\tkind=tv\tname=x.y\tid=5\n')
+            t.assertEqual((cache / 'pins.json').read_text(), '{"tv:x.y":5}\n')
+
+        with t.subTest('stops on another id without --replace'):
+            cache = t.root / 'other id'
+            cache.mkdir()
+            (cache / 'pins.json').write_text('{"tv:x.y":5}\n')
+
+            ret = run(
+                'lookup', 'pin', '--kind', 'tv', '--name', 'x y', '--id', '6',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'lookup stopped: pin tv:x.y holds id 5, not 6; compare both '
+                'ids, then give --replace to pin the new id\n',
+            )
+            t.assertEqual((cache / 'pins.json').read_text(), '{"tv:x.y":5}\n')
+
+        with t.subTest('removes a pin'):
+            cache = t.root / 'remove'
+            cache.mkdir()
+            (cache / 'pins.json').write_text('{"tv:x.y":5}\n')
+
+            ret = run(
+                'lookup', 'pin', '--kind', 'tv', '--name', 'x y', '--remove',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, 'unpinned\tkind=tv\tname=x.y\tid=5\n')
+            t.assertEqual((cache / 'pins.json').read_text(), '{}\n')
+
+        with t.subTest('prints the name form of a name with a tab'):
+            cache = t.root / 'tab'
+
+            ret = run(
+                'lookup', 'pin', '--kind', 'film', '--name', 'x\ty', '--id',
+                '5', '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, 'pinned\tkind=movie\tname=x.y\tid=5\n')
+
+        with t.subTest('stops on a name with an empty name form'):
+            cache = t.root / 'empty'
+
+            ret = run(
+                'lookup', 'pin', '--kind', 'tv', '--name', '!!', '--id', '5',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'lookup stopped: name "!!" has an empty name form; pin the '
+                'name that the library folder uses\n',
+            )
+            t.assertFalse(cache.exists())
+
 
 def recent() -> str:
     """Return the time of 1 day ago, in the form of `fetched`."""

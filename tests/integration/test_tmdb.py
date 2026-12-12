@@ -17,6 +17,7 @@ from tests.cli.test_cli import (
 from video_library.tmdb import (
     Cache,
     Miss,
+    Pins,
 )
 
 NOW = datetime(2001, 2, 3, 4, 5, 6, tzinfo=UTC)
@@ -662,6 +663,157 @@ class CacheTests(TestCase):
                     )
                 ],
             )
+
+    def test_pin(t) -> None:
+        with t.subTest('pins a name in a cache without an entry'):
+            cache = t.root / 'new'
+
+            ret = Cache(cache, NOW).pin('tv', 'X Y', 5, False)
+
+            t.assertEqual(ret, ['pinned\tkind=tv\tname=x.y\tid=5'])
+            t.assertEqual(
+                (cache / 'pins.json').read_bytes(), b'{"tv:x.y":5}\n'
+            )
+            modes = [
+                stat.S_IMODE(path.stat().st_mode)
+                for path in (cache, cache / 'pins.json')
+            ]
+            t.assertEqual(modes, [0o700, 0o600])
+
+        with t.subTest('refuses another id and keeps the file'):
+            cache = t.root / 'other id'
+            cache.mkdir()
+            (cache / 'pins.json').write_bytes(b'{"tv:x.y":5}\n')
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).pin('tv', 'x y', 6, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                'pin tv:x.y holds id 5, not 6; compare both ids, then give '
+                '--replace to pin the new id',
+            )
+            t.assertEqual(
+                (cache / 'pins.json').read_bytes(), b'{"tv:x.y":5}\n'
+            )
+
+        with t.subTest('replaces another id'):
+            cache = t.root / 'replace'
+            cache.mkdir()
+            (cache / 'pins.json').write_bytes(b'{"tv:x.y":5}\n')
+
+            ret = Cache(cache, NOW).pin('tv', 'x y', 6, True)
+
+            t.assertEqual(ret, ['pinned\tkind=tv\tname=x.y\tid=6\treplaced=5'])
+            t.assertEqual(
+                (cache / 'pins.json').read_bytes(), b'{"tv:x.y":6}\n'
+            )
+
+        with t.subTest('removes a pin'):
+            cache = t.root / 'remove'
+            cache.mkdir()
+            (cache / 'pins.json').write_bytes(b'{"movie:f":5,"tv:x.y":6}\n')
+
+            ret = Cache(cache, NOW).unpin('tv', 'X.Y')
+
+            t.assertEqual(ret, ['unpinned\tkind=tv\tname=x.y\tid=6'])
+            t.assertEqual(
+                (cache / 'pins.json').read_bytes(), b'{"movie:f":5}\n'
+            )
+
+        with t.subTest('keeps each pin of 2 pins on 1 cache'):
+            cache = t.root / 'two pins'
+            reader = Cache(cache, NOW)
+            reader.pin('tv', 'a', 1, False)
+
+            ret = reader.pin('tv', 'b', 2, False)
+
+            t.assertEqual(ret, ['pinned\tkind=tv\tname=b\tid=2'])
+            t.assertEqual(
+                (cache / 'pins.json').read_bytes(), b'{"tv:a":1,"tv:b":2}\n'
+            )
+
+        with t.subTest('pins through a cache folder that is a link'):
+            real = t.root / 'real'
+            real.mkdir()
+            linked = t.root / 'linked'
+            linked.symlink_to(real)
+
+            ret = Cache(linked, NOW).pin('movie', 'f', 5, False)
+
+            t.assertEqual(ret, ['pinned\tkind=movie\tname=f\tid=5'])
+            t.assertEqual(
+                (real / 'pins.json').read_bytes(), b'{"movie:f":5}\n'
+            )
+
+        with t.subTest('refuses a pin file that is a link'):
+            cache = t.root / 'pin link'
+            cache.mkdir()
+            target = t.root / 'target.json'
+            target.write_bytes(b'{}\n')
+            (cache / 'pins.json').symlink_to(target)
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).pin('movie', 'f', 5, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad pin file {cache.resolve() / "pins.json"}: a symbolic '
+                'link; a regular file',
+            )
+            t.assertEqual(target.read_bytes(), b'{}\n')
+
+
+class PinsTests(TestCase):
+    """Integration tests for video_library.tmdb.Pins."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+
+    def test_ids(t) -> None:
+        with t.subTest('returns the id of each key of the file'):
+            path = t.root / 'good.json'
+            path.write_bytes(b'{"movie:f":5,"tv:x.y":7}\n')
+
+            ret = Pins(path).ids
+
+            t.assertEqual(ret, {'movie:f': 5, 'tv:x.y': 7})
+
+        with t.subTest('returns no key without the file'):
+            ret = Pins(t.root / 'none.json').ids
+
+            t.assertEqual(ret, {})
+
+        rows = (
+            (
+                'a file over 1 MiB',
+                b' ' * 1048577,
+                'more than 1048576 bytes; a pin file of at most 1048576 bytes',
+            ),
+            (
+                'a repeated key',
+                b'{"tv:x":1,"tv:x":2}',
+                'member "tv:x" 2 times; one value per member',
+            ),
+            (
+                'a key of a path form',
+                b'{"tv:../x":1}',
+                'member "tv:../x": 1; a JSON object of keys tv:<name form> or movie:<name form>, each with an id from 1 to 999999999',
+            ),
+        )
+        for label, data, reason in rows:
+            with t.subTest(label):
+                path = t.root / f'{label}.json'
+                path.write_bytes(data)
+
+                with t.assertRaises(ValueError) as caught:
+                    Pins(path).ids
+
+                t.assertEqual(
+                    str(caught.exception), f'bad pin file {path}: {reason}'
+                )
 
 
 NEWER = '2001-02-02T00:00:00Z'

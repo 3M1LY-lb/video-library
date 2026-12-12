@@ -31,6 +31,7 @@ from video_library.controls import (
     escaped,
 )
 from video_library.names import (
+    NAME,
     slug,
 )
 from video_library.records import (
@@ -67,6 +68,15 @@ _REFUSED = re.compile(
 )
 _MOST_DAYS = 180
 _ENTRY_NAME = re.compile(r'[1-9][0-9]*\.json')
+_IDS = range(1, 1000000000)
+_PIN_FILE = 'pins.json'
+_PINS = 'pin file'
+_MOST_PIN_BYTES = 1024 * 1024
+_PIN_KEY = re.compile(rf'(?:tv|movie):{NAME.pattern}')
+_PIN_FORM = (
+    'a JSON object of keys tv:<name form> or movie:<name form>, each with '
+    'an id from 1 to 999999999'
+)
 _DAY = '%Y-%m-%d'
 _TIME = '%Y-%m-%dT%H:%M:%SZ'
 # The rule of a member: whether the entry form requires the member, and the
@@ -104,7 +114,7 @@ _ENTRY = {
     'format': (True, ('video-library-tmdb',)),
     'version': (True, (1,)),
     'kind': (True, ('tv', 'movie')),
-    'id': (True, range(1, 1000000000)),
+    'id': (True, _IDS),
     'language': (True, ('en-US',)),
     'fetched': (True, datetime),
     'feeder': (True, ('website',)),
@@ -289,6 +299,61 @@ class Cache:
             raise Miss(*(entry.candidate for entry in fresh))
         return fresh[0].id
 
+    def pin(
+        self, kind: str, name: str, ident: int, replace: bool
+    ) -> list[str]:
+        """Pin the name `name` of `kind` to the TMDb id `ident` in the pin
+        file, and make the cache folder with mode 700. A pin does not need
+        an entry of the title.
+
+        Parameters
+        ----------
+        kind
+            `tv` or `movie`.
+        name
+            A name of the show or the film, such as the name of its library
+            folder.
+        ident
+            The TMDb id of the title.
+        replace
+            Whether the pin may replace another id of the name.
+
+        Returns
+        -------
+        list[str]
+            The `pinned` record: the kind, the name form, the id, and the
+            replaced id when the name held another id.
+
+        Raises
+        ------
+        OSError
+            The pin file or the cache folder cannot be written.
+        ValueError
+            The name form of `name` is empty, `ident` lies outside 1 to
+            999999999, the pin file cannot be read, breaks its form, or
+            would hold more than 1 MiB, or the name holds another id and
+            `replace` is false.
+        """
+        raise NotImplementedError
+
+    def unpin(self, kind: str, name: str) -> list[str]:
+        """Remove the pin of the name `name` of `kind` from the pin file.
+
+        Returns
+        -------
+        list[str]
+            The `unpinned` record: the kind, the name form, and the id.
+
+        Raises
+        ------
+        OSError
+            The pin file cannot be written.
+        ValueError
+            The name form of `name` is empty, the pin file cannot be read
+            or breaks its form, or the name holds no pin.
+        """
+        raise NotImplementedError
+
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
 
@@ -329,6 +394,11 @@ class Cache:
                 'folder; make its parent folder first, or give another '
                 '--cache'
             ) from error
+
+    @cached_property
+    def _pins(self) -> 'Pins':
+        """The pin file of the cache, below the resolved cache folder."""
+        raise NotImplementedError
 
     def _stored(self, kind: str, ident: int) -> 'Entry':
         """Return the stored entry of the title of `kind` and `ident`. The
@@ -655,6 +725,54 @@ class Entry:
         )
 
 
+class Pins:
+    """The pin file of a cache: a JSON object of the key `<kind>:<name
+    form>` of each pinned name with its TMDb id, and no other text.
+
+    The file is untrusted text, so each key and each id passes a check.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    @property
+    def ids(self) -> dict[str, int]:
+        """The id of each key, or no key when the pin file or its folder
+        does not exist or loops.
+
+        Raises
+        ------
+        ValueError
+            The file cannot be read, is a symbolic link or not regular,
+            holds more than 1 MiB, or is not a JSON object of keys and ids.
+        """
+        raise NotImplementedError
+
+    @property
+    def _parsed(self) -> Any:
+        """The JSON text of the file. Raises as `ids` does, and
+        FileNotFoundError without the file."""
+        raise NotImplementedError
+
+    @property
+    def _head(self) -> str:
+        """The start of a stop line on the file."""
+        raise NotImplementedError
+
+    def write(self, ids: dict[str, int]) -> None:
+        """Write the id of each key of `ids` to the pin file, in the order
+        of the keys, with mode 600.
+
+        Raises
+        ------
+        OSError
+            The file cannot be written.
+        ValueError
+            The text holds more than 1 MiB, the most that a read takes.
+        """
+        raise NotImplementedError
+
+
 class Miss(ValueError):
     """A read that finds no valid entry of a title, or more than one, with
     the lines that it prints."""
@@ -681,6 +799,17 @@ def _renamed(title: str, stored: str) -> bool:
     if '' in slugs:
         return title.casefold() != stored.casefold()
     return slugs[0] != slugs[1]
+
+
+def _name_form(name: str) -> str:
+    """Return the name form of the name `name` of a pin.
+
+    Raises
+    ------
+    ValueError
+        The name form is empty, as for a name in a script that it drops.
+    """
+    raise NotImplementedError
 
 
 @contextmanager

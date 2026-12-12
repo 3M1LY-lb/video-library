@@ -80,6 +80,7 @@ CACHE_HELP = (
     'each repo.'
 )
 LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
+PIN_KINDS = {'tv': 'tv', 'film': 'movie'}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -401,6 +402,11 @@ def _read(cache: Cache, arguments: Namespace) -> list[str]:
     if arguments.name is not None:
         ident = cache.find(kind, arguments.name, arguments.year)
     return cache.read(kind, ident, getattr(arguments, 'season', None))
+
+
+def _pin(cache: Cache, arguments: Namespace) -> list[str]:
+    """Return the record of the pin that a pin action sets or removes."""
+    raise NotImplementedError
 
 
 def _drive(arguments: Namespace) -> int:
