@@ -204,6 +204,17 @@ def _scope(text: str) -> str:
     return folder
 
 
+def _skip(text: str) -> int:
+    """Return the count of records that `inspect node` skips.
+
+    Raises
+    ------
+    ArgumentTypeError
+        The text is no count of 0 or more.
+    """
+    raise NotImplementedError
+
+
 def _plan(arguments: Namespace) -> int:
     """Write the plan and print its counts, or report a stop without a
     traceback."""
@@ -271,6 +282,12 @@ def _inspect(arguments: Namespace) -> int:
     for line in lines:
         _print(line)
     return 0
+
+
+def _node(arguments: Namespace) -> int:
+    """Print the records of `inspect node`, or report a stop without a
+    traceback."""
+    raise NotImplementedError
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:

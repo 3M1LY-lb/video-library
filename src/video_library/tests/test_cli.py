@@ -654,12 +654,13 @@ class InspectTests(TestCase):
         t, inspect_lines: Mock, stdout: StringIO
     ) -> None:
         inspect_lines.return_value = ['one', 'two']
+        arguments = Namespace(action='status')
 
-        ret = cli._inspect(sentinel.arguments)
+        ret = cli._inspect(arguments)
 
         t.assertEqual(ret, 0)
         t.assertEqual(stdout.getvalue(), 'one\ntwo\n')
-        inspect_lines.assert_called_once_with(sentinel.arguments)
+        inspect_lines.assert_called_once_with(arguments)
 
     @patch('sys.stdout', new_callable=StringIO)
     @patch(f'{SRC}._inspect_lines', autospec=True)
@@ -670,10 +671,84 @@ class InspectTests(TestCase):
                 stdout.seek(0)
                 inspect_lines.side_effect = stop
 
-                ret = cli._inspect(sentinel.arguments)
+                ret = cli._inspect(Namespace(action='status'))
 
                 t.assertEqual(ret, 1)
                 t.assertEqual(stdout.getvalue(), f'inspect stopped: {stop}\n')
+
+    @patch(f'{SRC}._inspect_lines', autospec=True, return_value=[])
+    @patch(f'{SRC}._node', autospec=True)
+    def test_runs_a_query_of_the_tree(
+        t, node: Mock, inspect_lines: Mock
+    ) -> None:
+        arguments = Namespace(action='node')
+
+        ret = cli._inspect(arguments)
+
+        t.assertIs(ret, node.return_value)
+        t.assertEqual(node.mock_calls, [call(arguments)])
+
+
+class NodeTests(TestCase):
+    """Unit tests for video_library.cli._node."""
+
+    @patch(f'{SRC}.print_fields', autospec=True)
+    @patch(f'{SRC}.node_records', autospec=True)
+    def test_prints_the_records_of_a_folder(
+        t, node_records: Mock, print_fields: Mock
+    ) -> None:
+        node_records.return_value = [['node'], ['folder']]
+        arguments = Namespace(
+            listing=sentinel.listing, texts=sentinel.texts, path='x', skip=0
+        )
+
+        ret = cli._node(arguments)
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(
+            node_records.mock_calls,
+            [call(sentinel.listing, sentinel.texts, 'x', 0)],
+        )
+        t.assertEqual(
+            print_fields.mock_calls, [call(['node']), call(['folder'])]
+        )
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.node_records', autospec=True)
+    def test_reports_a_stop(t, node_records: Mock, stdout: StringIO) -> None:
+        for stop in (ValueError('no listed folder y'), OSError('no file')):
+            with t.subTest(str(stop)):
+                stdout.truncate(0)
+                stdout.seek(0)
+                node_records.side_effect = stop
+                arguments = Namespace(
+                    listing=sentinel.listing, texts=None, path='y', skip=0
+                )
+
+                ret = cli._node(arguments)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), f'inspect stopped: {stop}\n')
+
+
+class SkipTests(TestCase):
+    """Unit tests for video_library.cli._skip."""
+
+    def test_returns_a_count(t) -> None:
+        for text, expected in (('0', 0), ('200', 200)):
+            with t.subTest(text):
+                ret = cli._skip(text)
+                t.assertEqual(ret, expected)
+
+    def test_refuses_a_text_other_than_a_count(t) -> None:
+        for text in ('-1', 'x', '²'):
+            with t.subTest(text):
+                with t.assertRaises(ArgumentTypeError) as caught:
+                    cli._skip(text)
+                t.assertEqual(
+                    str(caught.exception),
+                    f'skip is no count of 0 or more: {text!r}',
+                )
 
 
 class InspectLinesTests(TestCase):

@@ -52,3 +52,20 @@ class PrintFieldsTests(TestCase):
             escaped.mock_calls,
             [call('title'), call('id=7'), call('title=a\\\\b')],
         )
+
+
+class PageTests(TestCase):
+    """Unit tests for video_library.records.page."""
+
+    @patch(f'{SRC}._PAGE', 2)
+    def test_returns_a_part_and_the_skip_of_the_next(t) -> None:
+        rows = [['a'], ['b'], ['c'], ['d'], ['e']]
+        for skip, expected in (
+            (0, [['a'], ['b'], ['more', 'lines=3', 'skip=2']]),
+            (2, [['c'], ['d'], ['more', 'lines=1', 'skip=4']]),
+            (4, [['e']]),
+            (6, []),
+        ):
+            with t.subTest(skip):
+                ret = records.page(rows, skip)
+                t.assertEqual(ret, expected)

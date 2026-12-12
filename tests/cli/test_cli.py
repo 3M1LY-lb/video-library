@@ -4201,3 +4201,108 @@ def store(cache: Path, document: dict[str, Any]) -> None:
     path = cache / document['kind'] / f'{document["id"]}.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(document))
+
+
+class InspectNodeCommandTests(TestCase):
+    """CLI tests for the video-library inspect node command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.listing = t.root / 'listing.tsv'
+        t.listing.write_text(
+            'd\t10\t\n'
+            'f\t10\tshows/x/INFO.yaml\n'
+            'f\t3\tshows/x/tvshow.nfo\n'
+            'f\t20\tshows/x/s01/x.s01e01.a.mkv\n'
+            'f\t5\tshows/x/s01/x.s01e01.a.en.srt\n'
+            'f\t20\tshows/x/s01/x.s01e03.mkv\n'
+        )
+        t.texts = t.root / 'texts'
+        (t.texts / 'shows' / 'x').mkdir(parents=True)
+        (t.texts / 'shows' / 'x' / 'INFO.yaml').write_text(
+            'show: x\nfiles:\n  s01e01:\n    group: g\n'
+        )
+
+    def test_node(t) -> None:
+        with t.subTest('prints the records of a folder and its sub folders'):
+            ret = run(
+                'inspect', 'node', '--listing', str(t.listing),
+                '--path', 'shows/x', '--texts', str(t.texts),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'node\tpath=shows/x\tkind=show\tname=x\tfolders=1\tcopies=2\n'
+                'folder\tpath=shows/x\tkind=show\tcopies=0\n'
+                'info\tpath=shows/x/INFO.yaml\tstate=read\tshow=x\tentries=1\n'
+                'entry\tinfo=shows/x/INFO.yaml\tkey=s01e01\n'
+                'file\tpath=shows/x/INFO.yaml\tsize=10\n'
+                'file\tpath=shows/x/tvshow.nfo\tsize=3\n'
+                'folder\tpath=shows/x/s01\tkind=season\tcopies=2\t'
+                'codes=s01e01,s01e03\tgaps=s01e02\n'
+                'copy\tpath=shows/x/s01/x.s01e01.a.mkv\tcode=s01e01\twords=a\t'
+                'size=20\tfollowers=1\n'
+                'copy\tpath=shows/x/s01/x.s01e03.mkv\tcode=s01e03\tsize=20\t'
+                'followers=0\n',
+            )
+
+        with t.subTest('reads a save file, and no copy without --texts'):
+            batch = t.root / 'batch.json'
+            imported = run(
+                'inspect', 'import', '--listing', str(t.listing),
+                '--batch', str(batch),
+            )  # fmt: skip
+
+            ret = run(
+                'inspect', 'node', '--batch', str(batch), '--path', 'shows/x'
+            )
+
+            t.assertEqual(imported.returncode, 0, imported.stderr)
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout.splitlines()[2],
+                'info\tpath=shows/x/INFO.yaml\tstate=absent',
+            )
+
+        with t.subTest('stops at a folder that the listing does not hold'):
+            ret = run(
+                'inspect', 'node', '--listing', str(t.listing),
+                '--path', 'shows/y',
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout, 'inspect stopped: no listed folder shows/y\n'
+            )
+
+        with t.subTest('prints 200 records, then the skip of the next part'):
+            films = t.root / 'films.tsv'
+            films.write_text(
+                ''.join(f'f\t1\tmovies/f/f.{n:03}.mkv\n' for n in range(250))
+            )
+
+            first = run(
+                'inspect', 'node', '--listing', str(films), '--path', 'movies/f',
+            )  # fmt: skip
+            ret = run(
+                'inspect', 'node', '--listing', str(films), '--path', 'movies/f',
+                '--skip', '200',
+            )  # fmt: skip
+
+            t.assertEqual(first.returncode, 0, first.stderr)
+            t.assertEqual(len(first.stdout.splitlines()), 201)
+            t.assertEqual(
+                first.stdout.splitlines()[-1], 'more\tlines=52\tskip=200'
+            )
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                ''.join(
+                    f'copy\tpath=movies/f/f.{n:03}.mkv\twords={n:03}\t'
+                    'size=1\tfollowers=0\n'
+                    for n in range(198, 250)
+                ),
+            )

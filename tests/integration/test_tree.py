@@ -5,6 +5,7 @@ from unittest import TestCase
 from video_library.check import PlanCheck
 from video_library.files import TextCopies
 from video_library.listing import Listing
+from video_library.records import page
 from video_library.tree import LibraryTree
 
 CASES = Path(__file__).parents[1] / 'oracle' / 'cases'
@@ -168,6 +169,22 @@ class LibraryTreeTests(TestCase):
 class FolderTests(TestCase):
     """Integration tests for video_library.tree.Folder over the listings
     of the oracle cases."""
+
+    def test_records(t) -> None:
+        listing = Listing(
+            [f'f\t1\tmovies/f/f.{number:04}.mkv' for number in range(5000)]
+        )
+        records = LibraryTree(listing).node('movies/f').records
+        joined: list[list[str]] = []
+        part = page(records, 0)
+        while part[-1][0] == 'more':
+            joined.extend(part[:-1])
+            part = page(records, int(part[-1][2].removeprefix('skip=')))
+
+        joined.extend(part)
+
+        t.assertEqual(len(records), 5002)
+        t.assertEqual(joined, records)
 
     def test__info(t) -> None:
         for case in sorted(CASES.iterdir()):

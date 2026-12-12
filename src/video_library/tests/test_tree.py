@@ -99,6 +99,11 @@ class LibraryTreeTests(TestCase):
             ret = t.library_tree.node('shows/x')
             t.assertIs(ret, sentinel.x)
 
+        with t.subTest('reads a path with a closing slash'):
+            t.library_tree.folders = {'shows/x': sentinel.x}
+            ret = t.library_tree.node('shows/x/')
+            t.assertIs(ret, sentinel.x)
+
         with t.subTest('raises KeyError for a path without a node'):
             t.library_tree.folders = {'shows/x': sentinel.x}
             with t.assertRaises(KeyError):
@@ -458,6 +463,177 @@ class FolderTests(TestCase):
         ret = t.folder._info_path
         t.assertEqual(ret, 'shows/x/INFO.yaml')
 
+    def test_records(t) -> None:
+        t.folder._node_record = ['node']
+        t.folder.subtree = [
+            Mock(spec=['own_records'], own_records=[['folder'], ['file']]),
+            Mock(spec=['own_records'], own_records=[['folder', 'path=s01']]),
+        ]
+
+        ret = t.folder.records
+
+        t.assertEqual(
+            ret, [['node'], ['folder'], ['file'], ['folder', 'path=s01']]
+        )
+
+    def test_subtree(t) -> None:
+        t.folder.folders = [
+            Mock(spec=['subtree'], subtree=[sentinel.s01, sentinel.below]),
+            Mock(spec=['subtree'], subtree=[sentinel.s02]),
+        ]
+
+        ret = t.folder.subtree
+
+        t.assertEqual(
+            ret, [t.folder, sentinel.s01, sentinel.below, sentinel.s02]
+        )
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test__node_record(t, record_fields: Mock) -> None:
+        t.folder.kind = 'show'
+        t.folder.key_fields = {'name': 'x', 'year': None}
+        t.folder.subtree = [t.folder, sentinel.s01]
+        t.folder.copy_count = 2
+
+        ret = t.folder._node_record
+
+        t.assertIs(ret, record_fields.return_value)
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'node',
+                    path='shows/x',
+                    kind='show',
+                    name='x',
+                    year=None,
+                    folders=1,
+                    copies=2,
+                )
+            ],
+        )
+
+    def test_key_fields(t) -> None:
+        for label, key, expected in (
+            ('a library folder', ('f1', 2001), {'name': 'f1', 'year': 2001}),
+            ('a folder below one', None, {'name': None, 'year': None}),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('key_fields', None)
+                t.folder.key = key
+
+                ret = t.folder.key_fields
+
+                t.assertEqual(ret, expected)
+
+    def test_copy_count(t) -> None:
+        show = Mock(spec=['path', 'copies'], path='shows/x', copies=[1])
+        s01 = Mock(spec=['path', 'copies'], path='shows/x/s01', copies=[1, 2])
+        extras = Mock(
+            spec=['path', 'copies'], path='shows/x/extras', copies=[1]
+        )
+        for label, path, subtree, expected in (
+            ('apart from the extras below', 'shows/x', [show, s01, extras], 3),
+            ('each copy of an extras node', 'shows/x/extras', [extras], 1),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('copy_count', None)
+                t.folder.path = path
+                t.folder.subtree = subtree
+
+                ret = t.folder.copy_count
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test_own_records(t, record_fields: Mock) -> None:
+        copy = Mock(spec=tree.Copy)
+        t.folder._folder_record = ['folder']
+        t.folder._info_records = [['info']]
+        t.folder.copies = [copy]
+        t.folder._prefix = 'x.'
+        t.folder.files = [tree.ListedFile('shows/x/a.nfo', 3)]
+
+        ret = t.folder.own_records
+
+        t.assertEqual(
+            ret,
+            [
+                ['folder'],
+                ['info'],
+                copy.record.return_value,
+                record_fields.return_value,
+            ],
+        )
+        t.assertEqual(copy.record.mock_calls, [call('x.')])
+        t.assertEqual(
+            record_fields.mock_calls,
+            [call('file', path='shows/x/a.nfo', size=3)],
+        )
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    @patch(f'{SRC}._runs_text', autospec=True)
+    @patch(f'{SRC}._runs', autospec=True)
+    def test__folder_record(
+        t, runs: Mock, runs_text: Mock, record_fields: Mock
+    ) -> None:
+        t.folder.kind = 'season'
+        t.folder.copies = [sentinel.a]
+        t.folder.codes = [(1, 1)]
+        t.folder.gaps = [((1, 2), (1, 2))]
+        runs_text.side_effect = ['s01e01', 's01e02']
+
+        ret = t.folder._folder_record
+
+        t.assertIs(ret, record_fields.return_value)
+        t.assertEqual(runs.mock_calls, [call([(1, 1)])])
+        t.assertEqual(
+            runs_text.mock_calls,
+            [call(runs.return_value), call([((1, 2), (1, 2))])],
+        )
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'folder',
+                    path='shows/x',
+                    kind='season',
+                    copies=1,
+                    codes='s01e01',
+                    gaps='s01e02',
+                )
+            ],
+        )
+
+    def test__info_records(t) -> None:
+        info = Mock(spec=tree.Info, records=[['info']])
+        for label, file, expected in (
+            ('the records of the file', info, [['info']]),
+            ('none without a file', None, []),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('_info_records', None)
+                t.folder._info = file
+
+                ret = t.folder._info_records
+
+                t.assertEqual(ret, expected)
+
+    def test__prefix(t) -> None:
+        for label, key, words, expected in (
+            ('a name and a year', ('f1', 2001), ('f1', '2001'), 'f1.2001.'),
+            ('a name alone', ('f', None), ('f', None), 'f.'),
+            ('a folder below a library folder', None, ('s01', None), ''),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('_prefix', None)
+                t.folder.key = key
+                t.folder._key_words = words
+
+                ret = t.folder._prefix
+
+                t.assertEqual(ret, expected)
+
     def test_copies(t) -> None:
         t.folder._videos = [sentinel.a, sentinel.b]
         t.folder._followers = {sentinel.a: (sentinel.f,), sentinel.b: ()}
@@ -611,6 +787,49 @@ class FolderTests(TestCase):
         t.assertEqual(ret, {0: 900, 1: 4, 2: 2})
 
 
+class RunsTests(TestCase):
+    """Unit tests for video_library.tree._runs."""
+
+    def test_joins_consecutive_codes_of_a_season(t) -> None:
+        ret = tree._runs([(1, 1), (1, 2), (1, 4), (2, 5)])
+        t.assertEqual(
+            ret,
+            [((1, 1), (1, 2)), ((1, 4), (1, 4)), ((2, 5), (2, 5))],
+        )
+
+
+class RunsTextTests(TestCase):
+    """Unit tests for video_library.tree._runs_text."""
+
+    @patch(f'{SRC}._run_text', autospec=True)
+    def test_joins_the_runs_by_commas(t, run_text: Mock) -> None:
+        for label, runs, texts, expected in (
+            ('2 runs', [sentinel.a, sentinel.b], ['a', 'b'], 'a,b'),
+            ('no run', [], [], None),
+        ):
+            with t.subTest(label):
+                run_text.reset_mock()
+                run_text.side_effect = texts
+
+                ret = tree._runs_text(runs)
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(run_text.mock_calls, [call(run) for run in runs])
+
+
+class RunTextTests(TestCase):
+    """Unit tests for video_library.tree._run_text."""
+
+    def test_writes_the_first_and_the_last_code(t) -> None:
+        for run, expected in (
+            (((1, 1), (1, 4)), 's01e01-s01e04'),
+            (((0, 900), (0, 900)), 's00e900'),
+        ):
+            with t.subTest(expected):
+                ret = tree._run_text(run)
+                t.assertEqual(ret, expected)
+
+
 class InfoTests(TestCase):
     """Unit tests for video_library.tree.Info."""
 
@@ -712,6 +931,88 @@ class InfoTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_records(t) -> None:
+        t.info._record = ['info']
+        t.info._entry_records = [['entry']]
+
+        ret = t.info.records
+
+        t.assertEqual(ret, [['info'], ['entry']])
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test__record(t, record_fields: Mock) -> None:
+        t.info._state = 'read'
+        t.info._facts = {'show': 'x', 'entries': 1}
+
+        ret = t.info._record
+
+        t.assertIs(ret, record_fields.return_value)
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'info',
+                    path='shows/x/INFO.yaml',
+                    state='read',
+                    show='x',
+                    entries=1,
+                )
+            ],
+        )
+
+    def test__facts(t) -> None:
+        text = Mock(
+            spec=['show', 'collection', 'order', 'entries'],
+            show='x',
+            collection='',
+            order='',
+            entries={'s01e01': '  s01e01:'},
+        )
+        for label, state, expected in (
+            (
+                'the facts of a text that reads',
+                'read',
+                {'show': 'x', 'collection': None, 'order': None, 'entries': 1},
+            ),
+            ('the bad line of an unreadable text', 'unreadable', {'line': 3}),
+            ('none without a copy', 'absent', {}),
+        ):
+            with t.subTest(label):
+                vars(t.info).pop('_facts', None)
+                t.info._state = state
+                t.info._text = text
+                t.info._line = 3
+
+                ret = t.info._facts
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    def test__entry_records(t, record_fields: Mock) -> None:
+        text = Mock(spec=['entries'], entries={'a': '  a:', 'b': '  b:'})
+        for label, state, expected, calls in (
+            (
+                'a record per key of a text that reads',
+                'read',
+                [record_fields.return_value] * 2,
+                [
+                    call('entry', info='shows/x/INFO.yaml', key='a'),
+                    call('entry', info='shows/x/INFO.yaml', key='b'),
+                ],
+            ),
+            ('none for an unreadable text', 'unreadable', [], []),
+        ):
+            with t.subTest(label):
+                vars(t.info).pop('_entry_records', None)
+                record_fields.reset_mock()
+                t.info._state = state
+                t.info._text = text
+
+                ret = t.info._entry_records
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(record_fields.mock_calls, calls)
+
 
 class CopyTests(TestCase):
     """Unit tests for video_library.tree.Copy."""
@@ -750,3 +1051,66 @@ class CopyTests(TestCase):
         copy = tree.Copy(tree.ListedFile('shows/x/x.s02e05.mkv', 1), ())
         ret = copy._season
         t.assertEqual(ret, 2)
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    @patch.object(tree.Copy, '_words', autospec=True, return_value='a')
+    @patch.object(
+        tree.Copy, '_code', new_callable=PropertyMock, return_value='s01e01'
+    )
+    def test_record(t, _code: Mock, words: Mock, record_fields: Mock) -> None:
+        video = tree.ListedFile('shows/x/s01/x.s01e01.a.mkv', 20)
+        copy = tree.Copy(video, (sentinel.srt,))
+
+        ret = copy.record('x.')
+
+        t.assertIs(ret, record_fields.return_value)
+        t.assertEqual(words.mock_calls, [call(copy, 'x.')])
+        t.assertEqual(
+            record_fields.mock_calls,
+            [
+                call(
+                    'copy',
+                    path='shows/x/s01/x.s01e01.a.mkv',
+                    code='s01e01',
+                    words='a',
+                    size=20,
+                    followers=1,
+                )
+            ],
+        )
+
+    def test__code(t) -> None:
+        for label, path, expected in (
+            ('a double episode', 'shows/x/s01/x.s01e02e03.a.mkv', 's01e02e03'),
+            ('none for a film', 'movies/f.2001/f.2001.mkv', None),
+        ):
+            with t.subTest(label):
+                copy = tree.Copy(tree.ListedFile(path, 1), ())
+                ret = copy._code
+                t.assertEqual(ret, expected)
+
+    def test__words(t) -> None:
+        for label, path, prefix, expected in (
+            ('after the code', 'shows/x/s01/x.s01e01.a.ja.mkv', '', 'a.ja'),
+            ('none after a bare code', 'shows/x/s01/x.s01e01.mkv', '', None),
+            (
+                'after the prefix',
+                'movies/f1.2001/f1.2001.a.mkv',
+                'f1.2001.',
+                'a',
+            ),
+            ('none after a bare prefix', 'movies/f/f.mkv', 'f.', None),
+            ('none without the prefix', 'movies/f/g.a.mkv', 'f.', None),
+            ('none without a prefix', 'movies/f/extras/a.mkv', '', None),
+        ):
+            with t.subTest(label):
+                copy = tree.Copy(tree.ListedFile(path, 1), ())
+                ret = copy._words(prefix)
+                t.assertEqual(ret, expected)
+
+    def test__name(t) -> None:
+        copy = tree.Copy(tree.ListedFile('shows/x/s01/x.s01e01.mkv', 1), ())
+
+        ret = copy._name
+
+        t.assertEqual(ret, 'x.s01e01.mkv')

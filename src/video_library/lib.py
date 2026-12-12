@@ -19,6 +19,9 @@ from video_library.report import (
     rulings_text,
 )
 from video_library.streams import StreamTable
+from video_library.tree import (
+    LibraryTree,
+)
 
 
 def write_plan(
@@ -226,3 +229,39 @@ def read_guide() -> str:
     guide = files('video_library').joinpath('SKILL.md')
     text = guide.read_text(encoding='utf-8')
     return text.partition('\n---\n')[2].strip()
+
+
+def node_records(
+    listing: Path | SaveFile, texts: Path | None, path: str, skip: int
+) -> list[list[str]]:
+    """Return 1 part of the records of `inspect node` on a listed folder.
+
+    Parameters
+    ----------
+    listing
+        The drive listing, or a save file in its place.
+    texts
+        The folder of the text copies, or None.
+    path
+        The path of the folder, such as `shows/x`.
+    skip
+        The count of records before the part.
+
+    Returns
+    -------
+    list[list[str]]
+        The fields of each record of the part (`page`).
+
+    Raises
+    ------
+    ValueError
+        `path` is a side folder, the listing holds no folder at `path`, or
+        the listing has a fault.
+    """
+    raise NotImplementedError
+
+
+def _library_tree(listing: Path | SaveFile, texts: Path | None) -> LibraryTree:
+    """Return the library tree of the listed paths, with the reader of the
+    text copies in `texts`, or without one."""
+    raise NotImplementedError

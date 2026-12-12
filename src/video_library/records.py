@@ -7,6 +7,9 @@ from typing import Any
 
 from video_library.controls import escaped
 
+# The most records of 1 part of `page`.
+_PAGE = 200
+
 
 def record(head: str, /, **values: Any) -> str:
     """Return the record `head` with its fields joined by tabs.
@@ -73,3 +76,23 @@ def print_fields(fields: list[str]) -> None:
     """
     shown = [escaped(field.replace('\\', '\\\\')) for field in fields]
     print('\t'.join(shown), flush=True)
+
+
+def page(records: list[list[str]], skip: int) -> list[list[str]]:
+    """Return 1 part of a list of records.
+
+    Parameters
+    ----------
+    records
+        The fields of each record.
+    skip
+        The count of records before the part.
+
+    Returns
+    -------
+    list[list[str]]
+        At most `_PAGE` records from `skip` on, then a `more` record with
+        the count of the records after them and the `skip` of the next
+        part when records remain.
+    """
+    raise NotImplementedError

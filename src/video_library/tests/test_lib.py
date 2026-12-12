@@ -4,10 +4,12 @@ from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from video_library.lib import (
     SaveFile,
+    _library_tree,
     _listed,
     check_plan,
     drive_run,
     import_listing,
+    node_records,
     read_guide,
     write_plan,
 )
@@ -321,3 +323,79 @@ class ReadGuideTests(TestCase):
         files.assert_called_once_with('video_library')
         package.joinpath.assert_called_once_with('SKILL.md')
         resource.read_text.assert_called_once_with(encoding='utf-8')
+
+
+class NodeRecordsTests(TestCase):
+    """Unit tests for video_library.lib.node_records."""
+
+    @patch(f'{SRC}.page', autospec=True)
+    @patch(f'{SRC}._library_tree', autospec=True)
+    def test_pages_the_records_of_a_listed_folder(
+        t, library_tree: Mock, page: Mock
+    ) -> None:
+        folder = library_tree.return_value.node.return_value
+
+        ret = node_records(sentinel.listing, sentinel.texts, 'shows/x', 200)
+
+        t.assertIs(ret, page.return_value)
+        t.assertEqual(
+            library_tree.mock_calls,
+            [
+                call(sentinel.listing, sentinel.texts),
+                call().node('shows/x'),
+            ],
+        )
+        t.assertEqual(page.mock_calls, [call(folder.records, 200)])
+
+    @patch(f'{SRC}._library_tree', autospec=True)
+    def test_stops_at_a_folder_that_the_listing_does_not_hold(
+        t, library_tree: Mock
+    ) -> None:
+        library_tree.return_value.node.side_effect = KeyError('shows/y')
+
+        with t.assertRaises(ValueError) as caught:
+            node_records(sentinel.listing, None, 'shows/y', 0)
+
+        t.assertEqual(str(caught.exception), 'no listed folder shows/y')
+
+    @patch(f'{SRC}._library_tree', autospec=True)
+    def test_stops_at_a_side_folder(t, library_tree: Mock) -> None:
+        for path, expected in (
+            ('shows', 'side folder shows: give a folder below it'),
+            ('movies/', 'side folder movies/: give a folder below it'),
+        ):
+            with t.subTest(path):
+                with t.assertRaises(ValueError) as caught:
+                    node_records(sentinel.listing, None, path, 0)
+
+                t.assertEqual(str(caught.exception), expected)
+                library_tree.assert_not_called()
+
+
+class LibraryTreeTests(TestCase):
+    """Unit tests for video_library.lib._library_tree."""
+
+    @patch(f'{SRC}.TextCopies', autospec=True)
+    @patch(f'{SRC}.LibraryTree', autospec=True)
+    @patch(f'{SRC}._listed', autospec=True)
+    def test_builds_the_tree_of_the_listed_paths(
+        t, listed: Mock, library_tree: Mock, text_copies: Mock
+    ) -> None:
+        for label, texts, reader in (
+            (
+                'reads the text copies of a folder',
+                Path('texts'),
+                text_copies.return_value.read,
+            ),
+            ('reads no text copy without a folder', None, None),
+        ):
+            with t.subTest(label):
+                library_tree.reset_mock()
+
+                ret = _library_tree(sentinel.listing, texts)
+
+                t.assertIs(ret, library_tree.return_value)
+                t.assertEqual(
+                    library_tree.mock_calls,
+                    [call(listed.return_value, reader)],
+                )
