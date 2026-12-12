@@ -846,6 +846,7 @@ class LookupTests(TestCase):
     def test_prints_the_lines_of_an_action(
         t, cache: Mock, datetime: Mock, lookup_lines: Mock, stdout: StringIO
     ) -> None:
+        cache.return_value.skipped = []
         lookup_lines.return_value = ['taken: tv 7', 'title\tid=7']
         arguments = Namespace(cache=Path('cache'))
 
@@ -900,6 +901,32 @@ class LookupTests(TestCase):
             print_record.mock_calls,
             [call('miss: tv 9'), call('candidate\tid=9')],
         )
+
+    @patch('sys.stderr', new_callable=StringIO)
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}._lookup_lines', autospec=True)
+    @patch(f'{SRC}.Cache', autospec=True)
+    def test_writes_the_skipped_lines(
+        t, cache: Mock, lookup_lines: Mock, stdout: StringIO, stderr: StringIO
+    ) -> None:
+        cache.return_value.skipped = ['skipped: tv/8.json: a', 'skipped: b']
+        rows = (
+            ('after the lines', ['taken: tv 7'], 0),
+            ('after a miss', cli.Miss('miss: tv 9'), 1),
+            ('after a stop', ValueError('bad value'), 1),
+        )
+        for label, outcome, code in rows:
+            with t.subTest(label):
+                stderr.truncate(0)
+                stderr.seek(0)
+                lookup_lines.side_effect = [outcome]
+
+                ret = cli._lookup(Namespace(cache=Path('cache')))
+
+                t.assertEqual(ret, code)
+                t.assertEqual(
+                    stderr.getvalue(), 'skipped: tv/8.json: a\nskipped: b\n'
+                )
 
 
 class LookupLinesTests(TestCase):

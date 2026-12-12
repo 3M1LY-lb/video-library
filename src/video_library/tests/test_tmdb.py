@@ -1,5 +1,4 @@
 from datetime import UTC, date, datetime
-from io import StringIO
 from os import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY
 from pathlib import Path
 from time import perf_counter
@@ -450,15 +449,9 @@ class CacheTests(TestCase):
                 'the time of the read, in UTC',
             )
 
-    @patch('sys.stderr', new_callable=StringIO)
     @patch.object(Cache, '_stored', autospec=True)
     @patch.object(Cache, '_kind_folder', autospec=True)
-    def test__entries(
-        t,
-        kind_folder: Mock,
-        stored: Mock,
-        stderr: StringIO,
-    ) -> None:
+    def test__entries(t, kind_folder: Mock, stored: Mock) -> None:
         folder = kind_folder.return_value
         stored.side_effect = lambda cache, kind, ident: f'{kind} {ident}'
 
@@ -493,7 +486,7 @@ class CacheTests(TestCase):
             ret = list(t.cache._entries('tv'))
 
             t.assertEqual(ret, ['tv 7'])
-            t.assertEqual(stderr.getvalue(), 'skipped: tv/8.json: not JSON\n')
+            t.assertEqual(t.cache.skipped, ['skipped: tv/8.json: not JSON'])
 
     @patch(f'{SRC}.fchmod', autospec=True)
     @patch(f'{SRC}._opened', autospec=True)

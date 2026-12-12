@@ -4,12 +4,10 @@ import json
 import os
 import stat
 from datetime import UTC, datetime
-from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
-from unittest.mock import patch
 
 from tests.cli.test_cli import (
     store,
@@ -584,8 +582,7 @@ class CacheTests(TestCase):
                 ],
             )
 
-    @patch('sys.stderr', new_callable=StringIO)
-    def test_find(t, stderr: StringIO) -> None:
+    def test_find(t) -> None:
         cache = t.root / 'cache'
         store(cache, tmdb_show(READ))
         other = tmdb_show(READ)
@@ -634,14 +631,20 @@ class CacheTests(TestCase):
         with t.subTest('skips an entry that does not load'):
             (cache / 'tv' / '13.json').write_text('{not json')
 
-            ret = Cache(cache, NOW).find('tv', 'X', 2001)
+            reader = Cache(cache, NOW)
+
+            ret = reader.find('tv', 'X', 2001)
 
             t.assertEqual(ret, 7)
             t.assertEqual(
-                stderr.getvalue(),
-                'skipped: tv/13.json: not JSON: Expecting property name '
-                'enclosed in double quotes: line 1 column 2 (char 1); a JSON '
-                'object of the entry form\n',
+                reader.skipped,
+                [
+                    (
+                        'skipped: tv/13.json: not JSON: Expecting property '
+                        'name enclosed in double quotes: line 1 column 2 '
+                        '(char 1); a JSON object of the entry form'
+                    )
+                ],
             )
 
         with t.subTest('misses a name of expired entries only'):

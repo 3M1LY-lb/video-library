@@ -1,7 +1,6 @@
 """The cache of TMDb facts: one checked JSON file per show or film."""
 
 import re
-import sys
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import (
@@ -118,12 +117,14 @@ class Cache:
     """The cache folder of TMDb facts: the entry of each show at
     `<folder>/tv/<id>.json`, and of each film at `<folder>/movie/<id>.json`.
 
-    The cache never follows a symbolic link inside its folder.
+    The cache never follows a symbolic link inside its folder. `skipped`
+    holds a `skipped:` line per file of an entry name that does not load.
     """
 
     def __init__(self, folder: Path, now: datetime) -> None:
         self._folder = folder
         self._now = now
+        self.skipped: list[str] = []
 
     def take(self, answer: Path, replace: bool) -> list[str]:
         """Store the answer file at `answer` as the entry of its title, in
@@ -362,9 +363,9 @@ class Cache:
 
     def _entries(self, kind: str) -> Iterator['Entry']:
         """Yield the entry of each file of `kind` that has the name
-        of an entry, in the order of the file names. Write a `skipped:`
-        line to the standard error for an entry that does not load. Raises
-        as `_stored` does."""
+        of an entry, in the order of the file names. Add a `skipped:`
+        line to `skipped` for an entry that does not load. Raises as
+        `_stored` does."""
         folder = self._kind_folder(kind)
         paths = sorted(folder.iterdir()) if folder.is_dir() else []
         for path in paths:
@@ -372,8 +373,8 @@ class Cache:
                 try:
                     entry = self._stored(kind, int(path.stem))
                 except _BadEntry as bad:
-                    sys.stderr.write(
-                        f'skipped: {kind}/{path.name}: {bad.reason}\n'
+                    self.skipped.append(
+                        f'skipped: {kind}/{path.name}: {bad.reason}'
                     )
                     continue
                 yield entry

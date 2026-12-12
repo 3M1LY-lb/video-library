@@ -1,6 +1,7 @@
 """The command line: `video-library plan`, `check`, the drive commands,
 `inspect`, `lookup` and `skill`."""
 
+import sys
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
 from collections.abc import Iterator
@@ -359,7 +360,8 @@ def _inspect_lines(arguments: Namespace) -> list[str]:
 
 def _lookup(arguments: Namespace) -> int:
     """Run one lookup action and print its lines, or report a stop without
-    a traceback."""
+    a traceback. Write each `skipped:` line of the cache to the standard
+    error."""
     if arguments.cache is None:
         _print(
             'lookup stopped: no --cache; give --cache <folder>, a folder '
@@ -376,6 +378,9 @@ def _lookup(arguments: Namespace) -> int:
     except CHECK_STOPS as stop:
         _print(f'lookup stopped: {stop}')
         return 1
+    finally:
+        for line in cache.skipped:
+            sys.stderr.write(f'{line}\n')
     for line in lines:
         print_record(line)
     return 0
