@@ -4274,6 +4274,37 @@ class LookupCommandTests(TestCase):
                 'with an id from 1 to 999999999\n',
             )
 
+    def test_prune(t) -> None:
+        read = datetime.now(UTC) - timedelta(days=200)
+        old = read.strftime('%Y-%m-%dT%H:%M:%SZ')
+        expiry = (read + timedelta(days=180)).strftime('%Y-%m-%d')
+        with t.subTest('lists each entry past its date'):
+            cache = t.root / 'list'
+            store(cache, tmdb_show(old))
+            store(cache, tmdb_film(recent()))
+
+            ret = run('lookup', 'prune', '--cache', str(cache))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout, f'expired\tkind=tv\tid=7\texpiry={expiry}\n'
+            )
+            t.assertTrue((cache / 'tv' / '7.json').exists())
+
+        with t.subTest('removes each entry past its date with --real'):
+            cache = t.root / 'real'
+            store(cache, tmdb_show(old))
+            store(cache, tmdb_film(recent()))
+
+            ret = run('lookup', 'prune', '--real', '--cache', str(cache))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout, f'removed\tkind=tv\tid=7\texpiry={expiry}\n'
+            )
+            t.assertFalse((cache / 'tv' / '7.json').exists())
+            t.assertTrue((cache / 'movie' / '5.json').exists())
+
 
 def recent() -> str:
     """Return the time of 1 day ago, in the form of `fetched`."""

@@ -792,6 +792,61 @@ class CacheTests(TestCase):
             )
             t.assertEqual(target.read_bytes(), b'{}\n')
 
+    def test_prune(t) -> None:
+        old = '2000-08-01T00:00:00Z'
+        with t.subTest('lists each entry past its date and removes nothing'):
+            cache = t.root / 'list'
+            store(cache, tmdb_show(old))
+            store(cache, tmdb_film(READ))
+            store(cache, {**tmdb_film(old), 'id': 6})
+
+            ret = Cache(cache, NOW).prune(False)
+
+            t.assertEqual(
+                ret,
+                [
+                    'expired\tkind=tv\tid=7\texpiry=2001-01-28',
+                    'expired\tkind=movie\tid=6\texpiry=2001-01-28',
+                ],
+            )
+            t.assertTrue((cache / 'tv' / '7.json').exists())
+            t.assertTrue((cache / 'movie' / '6.json').exists())
+
+        with t.subTest('removes each entry past its date and keeps its pin'):
+            cache = t.root / 'real'
+            store(cache, tmdb_show(old))
+            store(cache, tmdb_film(READ))
+            (cache / 'pins.json').write_text('{"tv:x":7}\n')
+            (cache / 'tv' / '9.json').write_text('{not json')
+            reader = Cache(cache, NOW)
+
+            ret = reader.prune(True)
+
+            t.assertEqual(
+                ret, ['removed\tkind=tv\tid=7\texpiry=2001-01-28\tpin=x']
+            )
+            t.assertEqual(
+                sorted(
+                    str(path.relative_to(cache)) for path in cache.rglob('*')
+                ),
+                ['movie', 'movie/5.json', 'pins.json', 'tv', 'tv/9.json'],
+            )
+            t.assertEqual((cache / 'pins.json').read_text(), '{"tv:x":7}\n')
+            t.assertEqual(len(reader.skipped), 1)
+
+        with t.subTest('keeps a link in place of an entry'):
+            cache = t.root / 'link'
+            target = t.root / 'outside.json'
+            target.write_text(json.dumps(tmdb_show(old)))
+            (cache / 'tv').mkdir(parents=True)
+            (cache / 'tv' / '7.json').symlink_to(target)
+
+            ret = Cache(cache, NOW).prune(True)
+
+            t.assertEqual(ret, [])
+            t.assertTrue((cache / 'tv' / '7.json').is_symlink())
+            t.assertTrue(target.exists())
+
 
 class PinsTests(TestCase):
     """Integration tests for video_library.tmdb.Pins."""

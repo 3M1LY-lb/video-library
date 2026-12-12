@@ -955,6 +955,17 @@ class LookupLinesTests(TestCase):
                 t.assertIs(ret, read.return_value)
                 read.assert_called_with(cache, arguments)
 
+    def test_prunes_the_cache(t) -> None:
+        cache = Mock(spec=cli.Cache)
+        arguments = Namespace(
+            action='prune', real=True, answer=Path('a.json'), replace=False
+        )
+
+        ret = cli._lookup_lines(cache, arguments)
+
+        t.assertIs(ret, cache.prune.return_value)
+        cache.prune.assert_called_once_with(True)
+
     @patch(f'{SRC}._pin', autospec=True)
     def test_pins_a_name(t, pin: Mock) -> None:
         cache = Mock(spec=cli.Cache)

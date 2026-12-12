@@ -402,6 +402,34 @@ class Cache:
         )
         return [record('unpinned', kind=kind, name=form, id=ids[key])]
 
+    def prune(self, real: bool) -> list[str]:
+        """Return the record of each entry past its date, and with `real`
+        remove the file of each such entry after each record is built. A
+        file that does not load or cannot be removed gets its `skipped:`
+        line and stays, without a record, and the pin file stays.
+
+        Parameters
+        ----------
+        real
+            Whether to remove the files.
+
+        Returns
+        -------
+        list[str]
+            An `expired` record per entry past its date, or a `removed`
+            record with `real`: the kind, the id, the expiry day, and the
+            name form of each pin of the id; each pin stays.
+
+        Raises
+        ------
+        OSError
+            A folder cannot be read.
+        ValueError
+            A folder of a kind is a symbolic link, or the pin file cannot
+            be read or breaks its form.
+        """
+        raise NotImplementedError
+
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
 
@@ -453,6 +481,17 @@ class Cache:
     def _pins(self) -> 'Pins':
         """The pin file of the cache, below the resolved cache folder."""
         return Pins(self._root / _PIN_FILE)
+
+    def _pruned_record(self, head: str, kind: str, entry: 'Entry') -> str:
+        """Return the record `head` of the entry `entry` of `kind`, with the
+        name form of each pin of its id. Raises as `prune` does."""
+        raise NotImplementedError
+
+    def _remove(self, kind: str, ident: int) -> None:
+        """Remove the entry file of `kind` and `ident` by a descriptor of
+        its folder below the resolved cache folder, which refuses a
+        symbolic link."""
+        raise NotImplementedError
 
     def _stored(self, kind: str, ident: int) -> 'Entry':
         """Return the stored entry of the title of `kind` and `ident`. The
@@ -818,6 +857,11 @@ class Pins:
                     f'{_shown_value(ident)}; {_PIN_FORM}'
                 )
         return ids
+
+    def names(self, kind: str, ident: int) -> list[str]:
+        """Return the name form of each pin of `kind` to the id `ident`, in
+        the order of the keys. Raises as `ids` does."""
+        raise NotImplementedError
 
     @property
     def _parsed(self) -> Any:

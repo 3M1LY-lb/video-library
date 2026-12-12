@@ -673,6 +673,112 @@ class CacheTests(TestCase):
         t.assertIs(again, ret)
         pins_class.assert_called_once_with(Path('root', 'pins.json'))
 
+    @patch.object(Cache, '_remove', autospec=True)
+    @patch.object(Cache, '_pruned_record', autospec=True)
+    @patch.object(Cache, '_entries', autospec=True)
+    def test_prune(
+        t, entries: Mock, pruned_record: Mock, remove: Mock
+    ) -> None:
+        old = datetime(2000, 8, 1, tzinfo=UTC)
+        tv = [
+            Mock(spec=Entry, id=7, fetched=old),
+            Mock(spec=Entry, id=8, fetched=NOW),
+        ]
+        movie = [Mock(spec=Entry, id=5, fetched=old)]
+        walk = {'tv': tv, 'movie': movie}
+        with t.subTest('returns an expired record per entry past its date'):
+            entries.side_effect = lambda cache, kind: iter(walk[kind])
+            pruned_record.side_effect = ['tv 7', 'movie 5']
+
+            ret = t.cache.prune(False)
+
+            t.assertEqual(ret, ['tv 7', 'movie 5'])
+            t.assertEqual(
+                pruned_record.mock_calls,
+                [
+                    call(t.cache, 'expired', 'tv', tv[0]),
+                    call(t.cache, 'expired', 'movie', movie[0]),
+                ],
+            )
+            remove.assert_not_called()
+
+        with t.subTest('removes each file after each record is built'):
+            entries.side_effect = lambda cache, kind: iter(walk[kind])
+            pruned_record.reset_mock()
+            pruned_record.side_effect = ['tv 7', 'movie 5']
+            calls = Mock(spec=['record', 'remove'])
+            calls.attach_mock(pruned_record, 'record')
+            calls.attach_mock(remove, 'remove')
+
+            ret = t.cache.prune(True)
+
+            t.assertEqual(ret, ['tv 7', 'movie 5'])
+            t.assertEqual(
+                calls.mock_calls,
+                [
+                    call.record(t.cache, 'removed', 'tv', tv[0]),
+                    call.record(t.cache, 'removed', 'movie', movie[0]),
+                    call.remove(t.cache, 'tv', 7),
+                    call.remove(t.cache, 'movie', 5),
+                ],
+            )
+
+        with t.subTest('keeps the record of each file that it removed'):
+            t.cache.skipped = []
+            entries.side_effect = lambda cache, kind: iter(walk[kind])
+            pruned_record.side_effect = ['tv 7', 'movie 5']
+            failure = PermissionError(EACCES, 'Permission denied')
+            remove.side_effect = [None, failure]
+
+            ret = t.cache.prune(True)
+
+            t.assertEqual(ret, ['tv 7'])
+            t.assertEqual(
+                t.cache.skipped,
+                [
+                    (
+                        'skipped: movie/5.json: Permission denied; a file '
+                        'that the tool can remove'
+                    )
+                ],
+            )
+
+    @patch(f'{SRC}.record', autospec=True)
+    @patch.object(Cache, '_pins', new_callable=PropertyMock)
+    def test__pruned_record(t, pins: PropertyMock, record: Mock) -> None:
+        entry = Mock(
+            spec=Entry, id=7, expiry=datetime(2001, 1, 28, tzinfo=UTC)
+        )
+        rows = (
+            ('names each pin of the id', 'removed', ['x', 'x.y'], 'x,x.y'),
+            ('leaves out the pin field without a pin', 'expired', [], None),
+        )
+        for label, head, names, pin in rows:
+            with t.subTest(label):
+                record.reset_mock()
+                pins.return_value = Mock(spec=Pins)
+                pins.return_value.names.return_value = names
+
+                ret = t.cache._pruned_record(head, 'tv', entry)
+
+                t.assertIs(ret, record.return_value)
+                record.assert_called_once_with(
+                    head, kind='tv', id=7, expiry='2001-01-28', pin=pin
+                )
+                pins.return_value.names.assert_called_once_with('tv', 7)
+
+    @patch(f'{SRC}.unlink', autospec=True)
+    @patch(f'{SRC}._opened', autospec=True)
+    def test__remove(t, opened: Mock, unlink: Mock) -> None:
+        t.cache._root = Path('root')
+
+        t.cache._remove('tv', 7)
+
+        opened.assert_called_once_with(Path('root', 'tv'))
+        unlink.assert_called_once_with(
+            '7.json', dir_fd=opened.return_value.__enter__.return_value
+        )
+
     @patch(f'{SRC}.realpath', autospec=True, return_value='real/cache')
     def test__root(t, realpath: Mock) -> None:
         ret = t.cache._root
@@ -1311,6 +1417,14 @@ class PinsTests(TestCase):
                     str(caught.exception),
                     f'bad pin file cache/pins.json: {reason}',
                 )
+
+    @patch.object(Pins, 'ids', new_callable=PropertyMock)
+    def test_names(t, ids: PropertyMock) -> None:
+        ids.return_value = {'tv:x.y': 7, 'tv:a': 7, 'movie:x': 7, 'tv:b': 8}
+
+        ret = t.pins.names('tv', 7)
+
+        t.assertEqual(ret, ['a', 'x.y'])
 
     @patch(f'{SRC}.read_whole', autospec=True)
     def test__parsed(t, read_whole: Mock) -> None:
