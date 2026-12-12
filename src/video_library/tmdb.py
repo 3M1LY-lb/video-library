@@ -196,6 +196,24 @@ class Cache:
         )
         return lines
 
+    def read(self, kind: str, ident: int, season: int | None) -> list[str]:
+        """Return the records of the entry of the title of `kind` and
+        `ident`: the title and its seasons, the episodes of the season
+        `season`, or the film.
+
+        Raises
+        ------
+        Miss
+            The cache holds no entry of the title.
+        OSError
+            The entry cannot be read.
+        ValueError
+            The entry breaks the entry form or names another title, its
+            folder is a symbolic link, or the show holds no season
+            `season`.
+        """
+        raise NotImplementedError
+
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
 
@@ -425,6 +443,44 @@ class Entry:
             len(season['episodes']) for season in self._facts['seasons']
         )
 
+    @property
+    def lines(self) -> list[str]:
+        """The records of the title and of each of its seasons, or the
+        record of the film. Raises as `kind` does."""
+        raise NotImplementedError
+
+    @property
+    def _film_record(self) -> str:
+        """The record of the film."""
+        raise NotImplementedError
+
+    @property
+    def _title_record(self) -> str:
+        """The record of the title of the show."""
+        raise NotImplementedError
+
+    def episode_lines(self, season: int) -> list[str]:
+        """Return the record of each episode of the season `season` of the
+        show.
+
+        Raises
+        ------
+        OSError
+            The file cannot be read.
+        ValueError
+            The file breaks the entry form, or the show holds no season
+            `season`.
+        """
+        raise NotImplementedError
+
+
+class Miss(ValueError):
+    """A read that finds no valid entry of a title, or more than one, with
+    the lines that it prints."""
+
+    def __init__(self, *lines: str) -> None:
+        raise NotImplementedError
+
 
 class _BadEntry(ValueError):
     """A stop on an entry or an answer file, and its reason: the stop text
@@ -604,3 +660,22 @@ def _is_form(text: str, form: str) -> bool:
         return datetime.strptime(text, form).strftime(form) == text
     except ValueError:
         return False
+
+
+def _season_record(season: dict[str, Any]) -> str:
+    """Return the record of the season `season`, with the count of its
+    episodes."""
+    raise NotImplementedError
+
+
+def _record(head: str, /, **fields: Any) -> str:
+    """Return the record `head`: the word `head`, then a `key=value` field
+    of each item of `fields` that holds a value, in the order of `fields`,
+    joined by tabs."""
+    raise NotImplementedError
+
+
+def _episode_record(season: int, episode: dict[str, Any]) -> str:
+    """Return the record of the episode `episode` of the season
+    `season`."""
+    raise NotImplementedError

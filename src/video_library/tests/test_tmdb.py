@@ -9,8 +9,10 @@ from video_library import tmdb
 from video_library.tmdb import (
     Cache,
     Entry,
+    Miss,
     _BadEntry,
     _depth,
+    _episode_record,
     _fits,
     _form,
     _is_form,
@@ -19,7 +21,9 @@ from video_library.tmdb import (
     _members,
     _object_problems,
     _problems_of,
+    _record,
     _renamed,
+    _season_record,
     _shown_value,
 )
 
@@ -227,6 +231,52 @@ class CacheTests(TestCase):
                 )
                 write_whole.assert_not_called()
                 t.cache._folder.mkdir.assert_not_called()
+
+    @patch.object(Cache, '_stored', autospec=True)
+    def test_read(t, stored: Mock) -> None:
+        with t.subTest('returns the records of the title'):
+            stored.side_effect = None
+            stored.return_value = Mock(spec=Entry, fetched=NOW)
+
+            ret = t.cache.read('tv', 7, None)
+
+            t.assertIs(ret, stored.return_value.lines)
+            stored.assert_called_once_with(t.cache, 'tv', 7)
+
+        with t.subTest('returns the records of the episodes of a season'):
+            stored.side_effect = None
+            stored.return_value = Mock(spec=Entry, fetched=NOW)
+            entry = stored.return_value
+
+            ret = t.cache.read('tv', 7, 1)
+
+            t.assertIs(ret, entry.episode_lines.return_value)
+            entry.episode_lines.assert_called_once_with(1)
+
+        with t.subTest('raises a miss for a title without an entry'):
+            stored.side_effect = FileNotFoundError('no file')
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.read('movie', 5, None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    "miss: movie 5; hand over the website answer with 'lookup take'"
+                ],
+            )
+
+        with t.subTest('refuses an entry that does not load'):
+            stored.side_effect = _BadEntry('bad head', 'not JSON')
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.read('tv', 7, None)
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad head: not JSON; hand over a new website answer with '
+                "'lookup take'",
+            )
 
     def test__kind_folder(t) -> None:
         with t.subTest('returns the folder of a kind'):
@@ -627,6 +677,119 @@ class EntryTests(TestCase):
         }
         ret = t.entry._episode_count
         t.assertEqual(ret, 3)
+
+    @patch.object(
+        Entry, '_film_record', new_callable=PropertyMock, return_value='film'
+    )
+    @patch.object(
+        Entry, '_title_record', new_callable=PropertyMock, return_value='title'
+    )
+    @patch(
+        f'{SRC}._season_record',
+        autospec=True,
+        side_effect=lambda season: f'season {season["number"]}',
+    )
+    def test_lines(t, season_record: Mock, *_: PropertyMock) -> None:
+        with t.subTest('holds the record of a film'):
+            t.entry._document = {'kind': 'movie'}
+
+            ret = t.entry.lines
+
+            t.assertEqual(ret, ['film'])
+
+        with t.subTest('holds the record of a show and of each season'):
+            t.entry._document = {
+                'kind': 'tv',
+                'facts': {'seasons': [{'number': 0}, {'number': 1}]},
+            }
+
+            ret = t.entry.lines
+
+            t.assertEqual(ret, ['title', 'season 0', 'season 1'])
+
+    @patch(f'{SRC}._record', autospec=True)
+    def test__film_record(t, record: Mock) -> None:
+        t.entry._document = {
+            'id': 5,
+            'fetched': '2001-02-03T04:05:06Z',
+            'facts': {'title': 'f', 'year': 2002, 'runtime': 90},
+        }
+
+        ret = t.entry._film_record
+
+        t.assertIs(ret, record.return_value)
+        record.assert_called_once_with(
+            'film',
+            id=5,
+            title='f',
+            original_title=None,
+            year=2002,
+            runtime=90,
+            fetched='2001-02-03T04:05:06Z',
+        )
+
+    @patch(f'{SRC}._record', autospec=True)
+    def test__title_record(t, record: Mock) -> None:
+        t.entry._document = {
+            'id': 7,
+            'fetched': '2001-02-03T04:05:06Z',
+            'facts': {'title': 'x', 'original_title': 'w'},
+        }
+
+        ret = t.entry._title_record
+
+        t.assertIs(ret, record.return_value)
+        record.assert_called_once_with(
+            'title',
+            id=7,
+            title='x',
+            original_title='w',
+            year=None,
+            fetched='2001-02-03T04:05:06Z',
+        )
+
+    @patch(
+        f'{SRC}._episode_record',
+        autospec=True,
+        side_effect=lambda season, episode: f'{season} {episode["number"]}',
+    )
+    def test_episode_lines(t, episode_record: Mock) -> None:
+        t.entry._document = {
+            'kind': 'tv',
+            'id': 7,
+            'facts': {
+                'seasons': [
+                    {'number': 0, 'episodes': [{'number': 1}]},
+                    {'number': 1, 'episodes': [{'number': 1}, {'number': 2}]},
+                ]
+            },
+        }
+
+        with t.subTest('returns the record of each episode of the season'):
+            ret = t.entry.episode_lines(1)
+
+            t.assertEqual(ret, ['1 1', '1 2'])
+
+        with t.subTest('refuses a season that the show lacks'):
+            with t.assertRaises(ValueError) as caught:
+                t.entry.episode_lines(2)
+
+            t.assertEqual(
+                str(caught.exception),
+                'tv 7 holds no season 2; run lookup show without --season '
+                'for its seasons',
+            )
+
+
+class MissTests(TestCase):
+    """Unit tests for video_library.tmdb.Miss."""
+
+    def test_holds_the_lines_that_it_prints(t) -> None:
+        ret = Miss('miss: tv 7', 'candidate\tid=7')
+
+        t.assertIsInstance(ret, ValueError)
+        t.assertEqual(str(ret), 'miss: tv 7')
+        t.assertEqual(ret.lines, ['miss: tv 7', 'candidate\tid=7'])
 
 
 class BadEntryTests(TestCase):
@@ -1031,3 +1194,76 @@ class IsFormTests(TestCase):
             with t.subTest(label):
                 ret = _is_form(text, form)
                 t.assertIs(ret, expected)
+
+
+class SeasonRecordTests(TestCase):
+    """Unit tests for video_library.tmdb._season_record."""
+
+    @patch(f'{SRC}._record', autospec=True)
+    def test_builds_the_record_of_a_season(t, record: Mock) -> None:
+        with t.subTest('counts the episodes of the season'):
+            season = {'number': 1, 'name': 'Season 1', 'episodes': [{}, {}]}
+
+            ret = _season_record(season)
+
+            t.assertIs(ret, record.return_value)
+            record.assert_called_once_with(
+                'season', number=1, name='Season 1', episodes=2
+            )
+
+        with t.subTest('passes None for a season without a name'):
+            record.reset_mock()
+
+            ret = _season_record({'number': 0, 'episodes': []})
+
+            t.assertIs(ret, record.return_value)
+            record.assert_called_once_with(
+                'season', number=0, name=None, episodes=0
+            )
+
+
+class RecordTests(TestCase):
+    """Unit tests for video_library.tmdb._record."""
+
+    def test_joins_each_field_that_holds_a_value(t) -> None:
+        ret = _record('title', id=7, year=None, title='x one')
+        t.assertEqual(ret, 'title\tid=7\ttitle=x one')
+
+
+class EpisodeRecordTests(TestCase):
+    """Unit tests for video_library.tmdb._episode_record."""
+
+    @patch(f'{SRC}._record', autospec=True)
+    def test_builds_the_record_of_an_episode(t, record: Mock) -> None:
+        with t.subTest('names the episode by its season and number'):
+            episode = {
+                'number': 2,
+                'title': 'x two',
+                'air_date': '2001-01-02',
+                'runtime': 24,
+            }
+
+            ret = _episode_record(1, episode)
+
+            t.assertIs(ret, record.return_value)
+            record.assert_called_once_with(
+                'episode',
+                code='s01e02',
+                title='x two',
+                air_date='2001-01-02',
+                runtime=24,
+            )
+
+        with t.subTest('passes None for each absent fact'):
+            record.reset_mock()
+
+            ret = _episode_record(0, {'number': 1})
+
+            t.assertIs(ret, record.return_value)
+            record.assert_called_once_with(
+                'episode',
+                code='s00e01',
+                title=None,
+                air_date=None,
+                runtime=None,
+            )

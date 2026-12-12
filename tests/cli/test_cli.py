@@ -4027,6 +4027,57 @@ class LookupCommandTests(TestCase):
             t.assertEqual(ret.stdout, 'taken: tv 7, 2 seasons, 3 episodes\n')
             t.assertEqual(json.loads(stored.read_text()), document)
 
+    def test_show(t) -> None:
+        fetched = recent()
+        store(t.cache, tmdb_show(fetched))
+
+        with t.subTest('prints the title and its seasons'):
+            ret = run('lookup', 'show', '--id', '7', '--cache', str(t.cache))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'title\tid=7\ttitle=x\toriginal_title=w\tyear=2001\t'
+                f'fetched={fetched}\n'
+                'season\tnumber=0\tname=Specials\tepisodes=1\n'
+                'season\tnumber=1\tname=Season 1\tepisodes=2\n',
+            )
+
+        with t.subTest('prints the episodes of a season'):
+            ret = run(
+                'lookup', 'show', '--id', '7', '--season', '1',
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'episode\tcode=s01e01\ttitle=x one\tair_date=2001-01-02\t'
+                'runtime=24\n'
+                'episode\tcode=s01e02\ttitle=x two\n',
+            )
+
+        with t.subTest('misses a show without an entry'):
+            ret = run('lookup', 'show', '--id', '9', '--cache', str(t.cache))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                "miss: tv 9; hand over the website answer with 'lookup take'\n",
+            )
+
+    def test_film(t) -> None:
+        fetched = recent()
+        store(t.cache, tmdb_film(fetched))
+
+        ret = run('lookup', 'film', '--id', '5', '--cache', str(t.cache))
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            f'film\tid=5\ttitle=f\tyear=2002\truntime=90\tfetched={fetched}\n',
+        )
+
 
 def recent() -> str:
     """Return the time of 1 day ago, in the form of `fetched`."""
@@ -4072,3 +4123,26 @@ def tmdb_show(fetched: str) -> dict[str, Any]:
             ],
         },
     }
+
+
+def tmdb_film(fetched: str) -> dict[str, Any]:
+    """Return the TMDb answer of the invented film `f`, id 5, read at
+    `fetched`, without an original title."""
+    return {
+        'format': 'video-library-tmdb',
+        'version': 1,
+        'kind': 'movie',
+        'id': 5,
+        'language': 'en-US',
+        'fetched': fetched,
+        'feeder': 'website',
+        'pages': ['https://www.themoviedb.org/movie/5'],
+        'facts': {'title': 'f', 'year': 2002, 'runtime': 90},
+    }
+
+
+def store(cache: Path, document: dict[str, Any]) -> None:
+    """Write `document` as the entry of its title in the cache `cache`."""
+    path = cache / document['kind'] / f'{document["id"]}.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document))

@@ -25,6 +25,7 @@ from video_library.lib import (
 )
 from video_library.tmdb import (
     Cache,
+    Miss,
 )
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
@@ -66,6 +67,7 @@ CACHE_HELP = (
     'folder: the cache holds the titles of a library, so it stays outside '
     'each repo.'
 )
+LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -151,6 +153,15 @@ def _parser() -> ArgumentParser:
         action='store_true',
         help='store the answer in place of the entry of another title',
     )
+    for name in LOOKUP_KINDS:
+        read = asks.add_parser(
+            name, help=f'print the TMDb facts of a {name} from the cache'
+        )
+        title = read.add_mutually_exclusive_group(required=True)
+        title.add_argument('--id', type=int)
+        if name == 'show':
+            read.add_argument('--season', type=int)
+        read.add_argument('--cache', type=Path, help=CACHE_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -281,6 +292,10 @@ def _lookup(arguments: Namespace) -> int:
     cache = Cache(arguments.cache, datetime.now(UTC))
     try:
         lines = _lookup_lines(cache, arguments)
+    except Miss as miss:
+        for line in miss.lines:
+            _print_record(line)
+        return 1
     except CHECK_STOPS as stop:
         _print(f'lookup stopped: {stop}')
         return 1
@@ -292,7 +307,14 @@ def _lookup(arguments: Namespace) -> int:
 def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
     """Run one lookup action on `cache` and return the lines that it
     prints."""
+    if arguments.action in LOOKUP_KINDS:
+        raise NotImplementedError
     return cache.take(arguments.answer, arguments.replace)
+
+
+def _read(cache: Cache, arguments: Namespace) -> list[str]:
+    """Return the records of the title that a read action names."""
+    raise NotImplementedError
 
 
 def _print_record(line: str) -> None:

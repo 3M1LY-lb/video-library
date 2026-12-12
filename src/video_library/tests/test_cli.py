@@ -755,6 +755,21 @@ class LookupTests(TestCase):
         )
         lookup_lines.assert_not_called()
 
+    @patch(f'{SRC}._print_record', autospec=True)
+    @patch(f'{SRC}._lookup_lines', autospec=True)
+    def test_prints_the_lines_of_a_miss(
+        t, lookup_lines: Mock, print_record: Mock
+    ) -> None:
+        lookup_lines.side_effect = cli.Miss('miss: tv 9', 'candidate\tid=9')
+
+        ret = cli._lookup(Namespace(cache=Path('cache')))
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(
+            print_record.mock_calls,
+            [call('miss: tv 9'), call('candidate\tid=9')],
+        )
+
 
 class LookupLinesTests(TestCase):
     """Unit tests for video_library.cli._lookup_lines."""
@@ -769,6 +784,51 @@ class LookupLinesTests(TestCase):
 
         t.assertIs(ret, cache.take.return_value)
         cache.take.assert_called_once_with(Path('answer.json'), True)
+
+    @patch(f'{SRC}._read', autospec=True)
+    def test_reads_a_title(t, read: Mock) -> None:
+        cache = Mock(spec=cli.Cache)
+        for action in ('show', 'film'):
+            with t.subTest(action):
+                arguments = Namespace(action=action, answer=Path('a.json'))
+
+                ret = cli._lookup_lines(cache, arguments)
+
+                t.assertIs(ret, read.return_value)
+                read.assert_called_with(cache, arguments)
+
+
+class ReadTests(TestCase):
+    """Unit tests for video_library.cli._read."""
+
+    def test_reads_the_title_that_an_action_names(t) -> None:
+        cache = Mock(spec=cli.Cache)
+        rows = (
+            (
+                'a season',
+                Namespace(action='show', id=7, name=None, season=1),
+                'tv',
+                1,
+            ),
+            (
+                'a show',
+                Namespace(action='show', id=7, name=None, season=None),
+                'tv',
+                None,
+            ),
+            (
+                'a film',
+                Namespace(action='film', id=5, name=None),
+                'movie',
+                None,
+            ),
+        )
+        for label, arguments, kind, season in rows:
+            with t.subTest(label):
+                ret = cli._read(cache, arguments)
+
+                t.assertIs(ret, cache.read.return_value)
+                cache.read.assert_called_with(kind, arguments.id, season)
 
 
 class PrintRecordTests(TestCase):

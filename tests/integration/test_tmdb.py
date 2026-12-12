@@ -10,10 +10,12 @@ from typing import Any
 from unittest import TestCase
 
 from tests.cli.test_cli import (
+    store,
     tmdb_show,
 )
 from video_library.tmdb import (
     Cache,
+    Miss,
 )
 
 NOW = datetime(2001, 2, 3, 4, 5, 6, tzinfo=UTC)
@@ -415,6 +417,92 @@ class CacheTests(TestCase):
 
             t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
             t.assertEqual(json.loads(stored.read_text()), document)
+
+    def test_read(t) -> None:
+        cache = t.root / 'cache'
+        store(cache, tmdb_show(READ))
+
+        with t.subTest('returns the records of a show and its seasons'):
+            ret = Cache(cache, NOW).read('tv', 7, None)
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        f'title\tid=7\ttitle=x\toriginal_title=w\tyear=2001\t'
+                        f'fetched={READ}'
+                    ),
+                    'season\tnumber=0\tname=Specials\tepisodes=1',
+                    'season\tnumber=1\tname=Season 1\tepisodes=2',
+                ],
+            )
+
+        with t.subTest('returns the records of the specials'):
+            ret = Cache(cache, NOW).read('tv', 7, 0)
+            t.assertEqual(ret, ['episode\tcode=s00e01\ttitle=f'])
+
+        with t.subTest('returns each episode of a season of 202 episodes'):
+            document = tmdb_show(READ)
+            document['id'] = 8
+            document['facts']['seasons'][1]['episodes'] = [
+                {'number': number} for number in range(1, 203)
+            ]
+            store(cache, document)
+
+            ret = Cache(cache, NOW).read('tv', 8, 1)
+
+            t.assertEqual(len(ret), 202)
+            t.assertEqual(ret[201], 'episode\tcode=s01e202')
+
+        with t.subTest('refuses a season that the show lacks'):
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).read('tv', 7, 2)
+
+            t.assertEqual(
+                str(caught.exception),
+                'tv 7 holds no season 2; run lookup show without --season '
+                'for its seasons',
+            )
+
+        with t.subTest('refuses an entry that does not load'):
+            bad = cache / 'tv' / '10.json'
+            bad.write_text('{not json')
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).read('tv', 10, None)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad TMDb entry {bad}: not JSON: Expecting property name '
+                'enclosed in double quotes: line 1 column 2 (char 1); a JSON '
+                'object of the entry form; hand over a new website answer '
+                "with 'lookup take'",
+            )
+
+        with t.subTest('refuses an entry of a read after the clock'):
+            store(cache, {**tmdb_show('9999-12-31T23:59:59Z'), 'id': 11})
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).read('tv', 11, None)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad TMDb entry {cache / "tv" / "11.json"}: member fetched: '
+                '9999-12-31T23:59:59Z lies after the clock; the time of the '
+                "read, in UTC; hand over a new website answer with 'lookup "
+                "take'",
+            )
+
+        with t.subTest('misses a title without an entry'):
+            with t.assertRaises(Miss) as caught:
+                Cache(cache, NOW).read('movie', 5, None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    "miss: movie 5; hand over the website answer with 'lookup take'"
+                ],
+            )
 
 
 NEWER = '2001-02-02T00:00:00Z'
