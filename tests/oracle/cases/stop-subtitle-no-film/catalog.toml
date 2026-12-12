@@ -1,0 +1,7 @@
+[[rule]]
+match = '^in/'
+movie = 'f.2001'
+
+[[rule]]
+match = '^late/'
+movie = 'g.2002'

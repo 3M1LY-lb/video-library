@@ -1,0 +1,8 @@
+d	0	late
+d	0	movies
+d	0	movies/f1.2001
+d	0	movies/f1.2001/extras
+f	100	movies/f1.2001/f1.2001.mkv
+f	0	movies/f1.2001/extras/.nomedia
+f	100	movies/f1.2001/extras/e1.mkv
+f	10	late/f1.2001.en.srt

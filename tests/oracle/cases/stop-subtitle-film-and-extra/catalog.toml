@@ -1,0 +1,7 @@
+[[rule]]
+match = '^movies/f1[.]2001/'
+action = 'keep'
+
+[[rule]]
+match = '^late/'
+movie = 'f1.2001'
