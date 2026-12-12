@@ -1,0 +1,3 @@
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'
