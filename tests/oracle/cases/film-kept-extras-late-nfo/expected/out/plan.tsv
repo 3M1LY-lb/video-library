@@ -1,0 +1,5 @@
+move	late/movie.nfo	movies/f.2001/f.2001.nfo	
+keep	movies/f.2001/extras/.nomedia	movies/f.2001/extras/.nomedia	
+keep	movies/f.2001/extras/e1.mkv	movies/f.2001/extras/e1.mkv	
+keep	movies/f.2001/f.2001.mkv	movies/f.2001/f.2001.mkv	
+rmdir	late		

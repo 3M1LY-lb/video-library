@@ -1,0 +1,1 @@
+F7: a movie.nfo file takes the one video in the film folder of its rule.

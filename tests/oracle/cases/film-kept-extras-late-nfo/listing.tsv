@@ -1,0 +1,8 @@
+d	0	late
+d	0	movies
+d	0	movies/f.2001
+d	0	movies/f.2001/extras
+f	100	movies/f.2001/f.2001.mkv
+f	0	movies/f.2001/extras/.nomedia
+f	100	movies/f.2001/extras/e1.mkv
+f	130	late/movie.nfo
