@@ -50,7 +50,7 @@ from .placement import (
 )
 from .release_name import ReleaseName
 from .streams import StreamTable
-from .tree import LibraryTree
+from .tree import Folder, LibraryTree
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,
@@ -2115,13 +2115,18 @@ class Library:
         show of the rule of a file: the candidates of `_rule_video`."""
         rule = self._rules[path]
         if rule and rule.movie:
-            stem = _labelled(rule.movie, rule.label)
-            videos = self._videos_by_folder.get(_movie_folder(rule), {})
+            stem = Film(rule).stem
+            node = self._film_node(rule)
+            videos = [
+                copy.video
+                for folder in (node.subtree if node else [])
+                for copy in folder.copies
+            ]  # fmt: skip
             return [
-                video
-                for video, target in videos.items()
-                    if (placed or self._placements[video].kind == 'keep')
-                    and (not rule.label or PurePosixPath(target).stem == stem)
+                video.source
+                for video in videos
+                    if placed or self._placements[video.source].kind == 'keep'
+                    if not rule.label or PurePosixPath(video.path).stem == stem
             ]  # fmt: skip
         if rule and rule.show:
             code = self._episode_code(path)
@@ -2167,16 +2172,17 @@ class Library:
         )  # fmt: skip
         return copies[stems.index(plain_stems[0])] if named and beside else ''
 
+    def _film_node(self, rule: Rule) -> Folder | None:
+        """Return the node of the film folder of a rule in `_planned`, or
+        None when the plan puts no video there."""
+        return self._planned.folders.get(Film(rule).folder)
+
     @cached_property
-    def _videos_by_folder(self) -> dict[str, dict[str, str]]:
-        """The old and the new path of each placed or kept video, by the
-        show or movie folder of the new path."""
-        videos: dict[str, dict[str, str]] = {}
-        for path, target in self._video_targets.items():
-            if self._placements[path].extension in VIDEOS:
-                folder = self._tree.place(target).folder
-                videos.setdefault(folder, {})[path] = target
-        return videos
+    def _planned(self) -> LibraryTree:
+        """The tree of the library after the plan: each planned file at its
+        new path, apart from the followers, which take their names from
+        their video. Its readers read the copies of its folders."""
+        return self._tree.with_targets(self._video_targets)
 
     @cached_property
     def _video_folders(self) -> frozenset[str]:
