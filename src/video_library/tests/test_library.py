@@ -946,10 +946,9 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'shows/x/s01': 2, 'shows/x/s02': 1})
 
-    @patch.object(
-        Library, '_library_folder', autospec=True, return_value='shows/x'
-    )
-    def test__reflow_note(t, library_folder: Mock) -> None:
+    @patch(f'{SRC}.read_path', autospec=True)
+    def test__reflow_note(t, read_path: Mock) -> None:
+        read_path.return_value = Mock(spec=['folder'], folder='shows/x')
         show = Mock(spec=library.Show)
         show.width.return_value = 3
         show.last_episode.return_value = 100
@@ -963,13 +962,14 @@ class LibraryTests(TestCase):
                 'shows/x/s01 takes 3 digits for episode 100: 7 files renamed',
             )
             t.assertEqual(
-                library_folder.mock_calls, [call(t.library, 'shows/x/s01')]
+                read_path.mock_calls,
+                [call('shows/x/s01', t.catalog.collections)],
             )
             t.assertEqual(show.width.mock_calls, [call('shows/x/s01')])
             t.assertEqual(show.last_episode.mock_calls, [call('shows/x/s01')])
 
         with t.subTest('names one file in the singular'):
-            library_folder.reset_mock()
+            read_path.reset_mock()
             show.reset_mock()
 
             ret = t.library._reflow_note('shows/x/s01', 1)
@@ -2775,34 +2775,6 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, {})
 
-    def test__library_folder(t) -> None:
-        with t.subTest('returns the folder below a library root'):
-            ret = t.library._library_folder('movies/f/f.mkv')
-            t.assertEqual(ret, 'movies/f')
-
-        with t.subTest('returns the film folder below a collection'):
-            t.catalog.collections = dict.fromkeys(['x'])
-
-            ret = t.library._library_folder('movies/x/010.0.f/extras/c.mkv')
-
-            t.assertEqual(ret, 'movies/x/010.0.f')
-
-        with t.subTest('returns the collection folder of a file in it'):
-            ret = t.library._library_folder('movies/x/INFO.yaml')
-            t.assertEqual(ret, 'movies/x')
-
-        with t.subTest('returns the collection folder of an extras path'):
-            t.catalog.collections = dict.fromkeys(['x'])
-
-            ret = t.library._library_folder('movies/x/extras/c.mkv')
-
-            t.assertEqual(ret, 'movies/x')
-
-        with t.subTest("returns '' for a path outside the roots"):
-            ret = t.library._library_folder('x/010.0.f/f.mkv')
-
-            t.assertEqual(ret, '')
-
     def test__subtitle_groups(t) -> None:
         with t.subTest(
             'groups by video, language, region, role and extension'
@@ -3032,10 +3004,10 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, frozenset({'new/kept.srt', 'new/follower.srt'}))
 
-    @patch.object(Library, '_library_folder', autospec=True)
-    def test__kept_target(t, library_folder: Mock) -> None:
+    @patch(f'{SRC}.read_path', autospec=True)
+    def test__kept_target(t, read_path: Mock) -> None:
         with t.subTest('takes the kept path that its show gives'):
-            library_folder.return_value = 'shows/x'
+            read_path.return_value = Mock(spec=['folder'], folder='shows/x')
             show = Mock(spec=library.Show)
             show.kept_path.return_value = 'shows/x/s01/x.s01e099.d.mkv'
             t.library._library_shows = {'shows/x': show}
@@ -3051,13 +3023,13 @@ class LibraryTests(TestCase):
                 [call('shows/x/s01/x.s01e99.d.mkv')],
             )
             t.assertEqual(
-                library_folder.mock_calls,
-                [call(t.library, 'shows/x/s01/x.s01e99.d.mkv')],
+                read_path.mock_calls,
+                [call('shows/x/s01/x.s01e99.d.mkv', t.catalog.collections)],
             )
 
         with t.subTest('keeps its path outside a show of the plan'):
-            library_folder.reset_mock()
-            library_folder.return_value = 'movies/m'
+            read_path.reset_mock()
+            read_path.return_value = Mock(spec=['folder'], folder='movies/m')
             t.library._library_shows = {}
             t.library._placements = {'movies/m/m.kept.mkv': placement('keep')}
 
@@ -3066,8 +3038,8 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'movies/m/m.kept.mkv')
 
         with t.subTest('renames a file that starts with a renamed stem'):
-            library_folder.reset_mock()
-            library_folder.return_value = 'shows/x'
+            read_path.reset_mock()
+            read_path.return_value = Mock(spec=['folder'], folder='shows/x')
             show = Mock(spec=library.Show)
             show.kept_path.return_value = 'shows/x/s01/x.s01e099.d.en.srt'
             t.library._library_shows = {'shows/x': show}
@@ -3086,8 +3058,8 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'shows/x/s01/x.s01e099.d.en.srt')
 
         with t.subTest('keeps a file that follows no renamed video'):
-            library_folder.reset_mock()
-            library_folder.return_value = 'shows/x'
+            read_path.reset_mock()
+            read_path.return_value = Mock(spec=['folder'], folder='shows/x')
             show = Mock(spec=library.Show)
             show.kept_path.return_value = 'shows/x/s01/x.s01e050.gone.en.srt'
             t.library._library_shows = {'shows/x': show}
@@ -3106,8 +3078,8 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'shows/x/s01/x.s01e50.gone.en.srt')
 
         with t.subTest('keeps a file of a longer episode code'):
-            library_folder.reset_mock()
-            library_folder.return_value = 'shows/x'
+            read_path.reset_mock()
+            read_path.return_value = Mock(spec=['folder'], folder='shows/x')
             show = Mock(spec=library.Show)
             show.kept_path.return_value = 'shows/x/s01/x.s01e010.en.srt'
             t.library._library_shows = {'shows/x': show}
@@ -3126,8 +3098,8 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'shows/x/s01/x.s01e10.en.srt')
 
         with t.subTest('keeps a file of a longer title'):
-            library_folder.reset_mock()
-            library_folder.return_value = 'shows/x'
+            read_path.reset_mock()
+            read_path.return_value = Mock(spec=['folder'], folder='shows/x')
             show = Mock(spec=library.Show)
             show.kept_path.return_value = 'shows/x/s01/x.s01e005.ab.en.srt'
             t.library._library_shows = {'shows/x': show}
