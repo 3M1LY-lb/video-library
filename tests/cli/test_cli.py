@@ -4305,6 +4305,46 @@ class LookupCommandTests(TestCase):
             t.assertFalse((cache / 'tv' / '7.json').exists())
             t.assertTrue((cache / 'movie' / '5.json').exists())
 
+    def test_season_of_a_name(t) -> None:
+        fetched = recent()
+        with t.subTest('stops on 1 match without the season'):
+            cache = t.root / 'one'
+            store(cache, tmdb_show(fetched))
+
+            ret = run(
+                'lookup', 'show', '--name', 'x', '--season', '2',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'lookup stopped: tv 7 holds no season 2; run lookup show '
+                'without --season for its seasons\n',
+            )
+
+        with t.subTest('prints the candidates of 2 matches'):
+            cache = t.root / 'two'
+            store(cache, tmdb_show(fetched))
+            other = tmdb_show(fetched)
+            other['id'] = 10
+            other['facts']['seasons'] = [
+                {'number': 2, 'episodes': [{'number': 1}]}
+            ]
+            store(cache, other)
+
+            ret = run(
+                'lookup', 'show', '--name', 'x', '--season', '2',
+                '--cache', str(cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'candidate\tid=10\ttitle=x\tyear=2001\n'
+                'candidate\tid=7\ttitle=x\tyear=2001\n',
+            )
+
 
 def recent() -> str:
     """Return the time of 1 day ago, in the form of `fetched`."""
