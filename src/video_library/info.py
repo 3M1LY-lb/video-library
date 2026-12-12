@@ -542,6 +542,21 @@ class InfoText:
         """The date under `crc32_verified`, or ''."""
         return self._value('crc32_verified')
 
+    @property
+    def show(self) -> str:
+        """The value of `show`, without its quotes, or ''."""
+        raise NotImplementedError
+
+    @property
+    def collection(self) -> str:
+        """The value of `collection`, without its quotes, or ''."""
+        raise NotImplementedError
+
+    @property
+    def order(self) -> str:
+        """The value of `order`, without its quotes, or ''."""
+        raise NotImplementedError
+
     @cached_property
     def _keyed_entries(self) -> list[tuple[str, str]]:
         """The key and the lines of each entry under `files`, in text

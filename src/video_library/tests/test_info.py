@@ -855,6 +855,48 @@ class InfoTextTests(TestCase):
 
             t.assertEqual(ret, '')
 
+    def test_show(t) -> None:
+        for label, text, expected in (
+            ('reads a plain value', 'show: x\n', 'x'),
+            ('reads a quoted value', "show: 'a: b'\n", 'a: b'),
+            ('returns an empty value for a file without one', 'files:\n', ''),
+        ):
+            with t.subTest(label):
+                t.info_text._text = text
+                t.info_text.__dict__.pop('_sections', None)
+
+                ret = t.info_text.show
+
+                t.assertEqual(ret, expected)
+
+    def test_collection(t) -> None:
+        for label, text, expected in (
+            ('reads a plain value', 'collection: c\n', 'c'),
+            ('reads a quoted value', "collection: 'c'\n", 'c'),
+            ('returns an empty value for a file without one', 'files:\n', ''),
+        ):
+            with t.subTest(label):
+                t.info_text._text = text
+                t.info_text.__dict__.pop('_sections', None)
+
+                ret = t.info_text.collection
+
+                t.assertEqual(ret, expected)
+
+    def test_order(t) -> None:
+        for label, text, expected in (
+            ('reads a plain value', 'order: 010.0\n', '010.0'),
+            ('reads a quoted value', "order: '010.0'\n", '010.0'),
+            ('returns an empty value for a file without one', 'files:\n', ''),
+        ):
+            with t.subTest(label):
+                t.info_text._text = text
+                t.info_text.__dict__.pop('_sections', None)
+
+                ret = t.info_text.order
+
+                t.assertEqual(ret, expected)
+
     def test__keyed_entries(t) -> None:
         with t.subTest('keeps each repeat of a key in text order'):
             t.info_text._text = (
