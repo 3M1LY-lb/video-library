@@ -429,6 +429,34 @@ def _cover_check(
     return planned, checked
 
 
+_FILM_STREAM_HEADER = (
+    'path\tcontainer\tvideo_format\twidth\theight\tbit_depth\thdr_format\t'
+    'audio\n'
+)
+_FILM_STREAM = '\tMatroska\tAVC\t1920\t1080\t8\t\tEnglish:AAC:2:\n'
+_KEPT_COLLECTION = "[[rule]]\nmatch = '^movies/c/'\naction = 'keep'\n\n"
+_FILM_RULE = (
+    "[[rule]]\nmatch = '^in/f[.]2001[.]mkv$'\nmovie = 'f.2001'\n"
+    "collection = 'c'\n"
+)
+
+
+def _write_films(inputs: dict[str, Path], listing: str, catalog: str) -> None:
+    """Write `listing` and `catalog` into the drive of `inputs`, with one
+    stream row per listed video and without a damage row."""
+    inputs['listing'].write_text(listing)
+    videos = [
+        line.rpartition('\t')[2]
+        for line in listing.splitlines()
+            if line.endswith('.mkv')
+    ]  # fmt: skip
+    inputs['streams'].write_text(
+        _FILM_STREAM_HEADER + ''.join(f'{v}{_FILM_STREAM}' for v in videos)
+    )
+    inputs['damage'].write_text('')
+    inputs['catalog'].write_text(catalog)
+
+
 class PlanCommandTests(TestCase):
     """CLI tests for the video-library plan and check commands."""
 
@@ -3040,6 +3068,53 @@ class PlanCommandTests(TestCase):
             with t.subTest(row):
                 t.assertIn(row, rows)
         t.assertEqual(checked.returncode, 0, checked.stdout)
+
+    def test_check_kept_film_folder_without_a_fitting_video(t) -> None:
+        _write_films(
+            t.inputs,
+            'd\t0\tmovies\nd\t0\tmovies/c\nd\t0\tmovies/c/e.1999\n'
+            'f\t10\tmovies/c/e.1999/x.mkv\nd\t0\tmovies/c/extras\n'
+            'f\t0\tmovies/c/extras/.nomedia\n'
+            'f\t10\tmovies/c/extras/c.making.of.mkv\nd\t0\tin\n'
+            'f\t10\tin/f.2001.mkv\n',
+            _KEPT_COLLECTION + _FILM_RULE,
+        )
+
+        planned = run(*t.plan_arguments)
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(
+            'no video fits the folder name: movies/c/e.1999; give the video '
+            'of the film the folder name, or give the folder the name of the '
+            'video\n',
+            ret.stdout,
+        )
+
+    def test_check_collection_extra_without_nomedia(t) -> None:
+        t.inputs['listing'].write_text('d\t0\tin\nf\t10\tin/c.trailer.mkv\n')
+        plan = t.root / 'plan.tsv'
+        plan.write_text(
+            'move\tin/c.trailer.mkv\tmovies/c/extras/c.trailer.mkv\t\n'
+            'rmdir\tin\t\t\n'
+        )
+
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(plan),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertIn(
+            "Kodi reads 'c trailer' from movies/c/extras/c.trailer.mkv\n",
+            ret.stdout,
+        )
 
 
 class ApplyCommandTests(TestCase):
