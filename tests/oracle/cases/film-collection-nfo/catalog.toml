@@ -1,0 +1,16 @@
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'
+collection = 'c'
+order = '001.0'
+
+[[rule]]
+match = '^in/g'
+movie = 'g.2002'
+collection = 'c'
+order = '002.0'
+
+[[collection]]
+name = 'c'
+set = 'c'
+sort_prefix = 'c '

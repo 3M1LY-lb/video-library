@@ -1,0 +1,13 @@
+[[rule]]
+match = '^movies/c/extras/'
+action = 'keep'
+
+[[rule]]
+match = '^in/f[.]2001[.]mkv$'
+movie = 'f.2001'
+collection = 'c'
+
+[[rule]]
+match = '^in/c[.]trailer'
+collection = 'c'
+extra = true

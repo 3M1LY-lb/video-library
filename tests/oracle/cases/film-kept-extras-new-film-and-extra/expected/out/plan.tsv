@@ -1,0 +1,9 @@
+move	in/c.x3.mkv	movies/c/extras/c.x3.mkv	
+move	in/f.2001.mkv	movies/c/f.2001/f.2001.mkv	
+remove	movies/c/INFO.yaml	_removed/movies/c/INFO.yaml	
+keep	movies/c/extras/.nomedia	movies/c/extras/.nomedia	
+keep	movies/c/extras/c.x1.mkv	movies/c/extras/c.x1.mkv	
+keep	movies/c/extras/c.x2.mkv	movies/c/extras/c.x2.mkv	
+create		movies/c/INFO.yaml	
+create		movies/c/f.2001/INFO.yaml	
+rmdir	in		

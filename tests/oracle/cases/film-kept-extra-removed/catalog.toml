@@ -1,0 +1,8 @@
+[[rule]]
+match = '^movies/c/extras/c[.]x1[.]mkv$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/c/'
+action = 'keep'
+

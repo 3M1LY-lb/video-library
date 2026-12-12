@@ -1,0 +1,1 @@
+F4, F8: order tags lead the film folders of a collection, and INFO.yaml holds the collection and the order.

@@ -1,0 +1,9 @@
+[[rule]]
+match = '^movies/c/'
+action = 'keep'
+
+[[rule]]
+match = '^in/g[.]2002[.]mkv$'
+movie = 'g.2002'
+collection = 'c'
+

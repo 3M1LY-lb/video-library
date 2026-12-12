@@ -1,0 +1,5 @@
+move	in/c.trailer.mkv	movies/c/extras/c.trailer.mkv	
+keep	movies/c/extras/c.making.of.mkv	movies/c/extras/c.making.of.mkv	
+create		movies/c/INFO.yaml	
+create		movies/c/extras/.nomedia	
+rmdir	in		

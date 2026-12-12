@@ -1,0 +1,8 @@
+[[rule]]
+match = '\.srt$'
+movie = 'f.2001'
+language = 'de'
+
+[[rule]]
+match = '^movies/'
+action = 'keep'

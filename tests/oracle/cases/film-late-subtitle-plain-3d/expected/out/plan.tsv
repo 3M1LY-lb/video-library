@@ -1,0 +1,4 @@
+move	late/Film.2001.en.srt	movies/film.2001/film.2001.en.srt	
+keep	movies/film.2001/film.2001.hsbs.3d.mkv	movies/film.2001/film.2001.hsbs.3d.mkv	
+keep	movies/film.2001/film.2001.mkv	movies/film.2001/film.2001.mkv	
+rmdir	late		

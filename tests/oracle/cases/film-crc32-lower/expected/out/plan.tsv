@@ -1,0 +1,3 @@
+move	in/f.2001.[abcd1234].mkv	movies/f.2001/f.2001.mkv	
+create		movies/f.2001/INFO.yaml	
+rmdir	in		

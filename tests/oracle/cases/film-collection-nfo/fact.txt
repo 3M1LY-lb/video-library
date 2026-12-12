@@ -1,0 +1,1 @@
+F4, F7: the .nfo file of an ordered film in a collection with a collection table.

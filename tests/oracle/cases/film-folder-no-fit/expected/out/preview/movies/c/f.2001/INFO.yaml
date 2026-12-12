@@ -1,0 +1,7 @@
+collection: c
+files:
+  f.2001.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: AAC 2.0
+    languages: English

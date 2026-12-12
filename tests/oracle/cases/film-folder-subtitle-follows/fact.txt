@@ -1,0 +1,1 @@
+Follower: a subtitle in a film folder follows its video to the new folder name.

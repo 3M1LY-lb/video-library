@@ -1,0 +1,1 @@
+F1, hand rows: a film folder with a video in a sub folder is no collection, so check fails on its new extra.

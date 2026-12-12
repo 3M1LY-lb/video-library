@@ -1,0 +1,10 @@
+d	0	in
+d	0	movies
+d	0	movies/c
+d	0	movies/c/extras
+f	100	movies/c/INFO.yaml
+f	0	movies/c/extras/.nomedia
+f	100	movies/c/extras/c.x1.mkv
+f	100	movies/c/extras/c.x2.mkv
+f	100	in/f.2001.mkv
+f	100	in/z.mkv

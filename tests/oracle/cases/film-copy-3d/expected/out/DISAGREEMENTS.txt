@@ -1,0 +1,4 @@
+DISAGREEMENTS
+
+The old name and the stream data disagree on these facts.
+INFO.yaml takes the stream data.

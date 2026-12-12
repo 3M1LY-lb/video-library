@@ -1,0 +1,7 @@
+d	0	movies
+d	0	movies/c
+d	0	movies/c/extras
+f	100	movies/c/extras/c.making.of.mkv
+d	0	in
+f	200	in/f.2001.mkv
+f	300	in/c.trailer.mkv

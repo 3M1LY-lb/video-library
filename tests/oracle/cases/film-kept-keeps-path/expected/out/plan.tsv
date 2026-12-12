@@ -1,0 +1,4 @@
+move	in/g.2002.mkv	movies/g.2002/g.2002.mkv	
+keep	movies/f.2001/f.2001.mkv	movies/f.2001/f.2001.mkv	
+create		movies/g.2002/INFO.yaml	
+rmdir	in		

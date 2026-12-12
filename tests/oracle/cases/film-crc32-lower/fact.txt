@@ -1,0 +1,1 @@
+CRC32 value: a CRC32 in lower case in the name of a film; INFO.yaml holds it in upper case.

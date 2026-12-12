@@ -1,0 +1,6 @@
+move	in/f.2001-fanart.jpg	movies/f.2001/f.2001-fanart.jpg	
+move	in/f.2001-poster.jpg	movies/f.2001/f.2001-poster.jpg	
+move	in/f.2001.mkv	movies/f.2001/f.2001.mkv	
+move	in/f.2001.nfo	movies/f.2001/f.2001.nfo	
+create		movies/f.2001/INFO.yaml	
+rmdir	in		

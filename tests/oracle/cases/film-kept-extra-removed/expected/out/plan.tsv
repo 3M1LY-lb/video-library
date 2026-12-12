@@ -1,0 +1,5 @@
+keep	movies/c/INFO.yaml	movies/c/INFO.yaml	
+keep	movies/c/extras/.nomedia	movies/c/extras/.nomedia	
+remove	movies/c/extras/c.x1.mkv	_removed/movies/c/extras/c.x1.mkv	
+keep	movies/c/extras/c.x2.mkv	movies/c/extras/c.x2.mkv	
+keep	movies/c/g.2002/g.2002.mkv	movies/c/g.2002/g.2002.mkv	

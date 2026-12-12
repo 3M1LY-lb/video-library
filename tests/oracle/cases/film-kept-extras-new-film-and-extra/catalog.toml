@@ -1,0 +1,19 @@
+[[rule]]
+match = '^movies/c/INFO[.]yaml$'
+action = 'remove'
+kept_entries = ['c.x1.mkv', 'c.x2.mkv']
+
+[[rule]]
+match = '^movies/c/'
+action = 'keep'
+
+[[rule]]
+match = '^in/f[.]2001[.]mkv$'
+movie = 'f.2001'
+collection = 'c'
+
+[[rule]]
+match = '^in/c[.]x3'
+collection = 'c'
+extra = true
+

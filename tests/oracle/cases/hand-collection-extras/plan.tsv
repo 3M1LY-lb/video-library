@@ -1,0 +1,3 @@
+keep	movies/extras/g.2002/g.2002.mkv	movies/extras/g.2002/g.2002.mkv	
+move	in/f.2001.mkv	movies/extras/f.2001/f.2001.mkv	
+rmdir	in		

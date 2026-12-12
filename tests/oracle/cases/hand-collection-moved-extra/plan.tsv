@@ -1,0 +1,3 @@
+move	in/c.trailer.mkv	movies/c/extras/c.trailer.mkv	
+keep	movies/c/1.a.2001/a.2001.mkv	movies/c/1.a.2001/a.2001.mkv	
+rmdir	in		

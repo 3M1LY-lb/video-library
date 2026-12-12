@@ -1,0 +1,1 @@
+Subtitle key: a rule with language = 'de' renames the subtitle beside a kept film from en to de, and plan prints a note.

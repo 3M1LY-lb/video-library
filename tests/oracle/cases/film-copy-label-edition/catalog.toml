@@ -1,0 +1,8 @@
+[[rule]]
+match = '^in/g[.]ext[.]mkv$'
+movie = 'g.2002'
+label = 'extended'
+
+[[rule]]
+match = '^in/g[.]mkv$'
+movie = 'g.2002'

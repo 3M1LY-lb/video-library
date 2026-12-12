@@ -1,0 +1,9 @@
+d	0	in
+d	0	movies
+d	0	movies/c
+d	0	movies/c/f.2001
+d	0	movies/c/f.2001/extras
+f	100	movies/c/f.2001/f.2001.mkv
+f	0	movies/c/f.2001/extras/.nomedia
+f	100	movies/c/f.2001/extras/f.x1.mkv
+f	100	in/g.2002.mkv

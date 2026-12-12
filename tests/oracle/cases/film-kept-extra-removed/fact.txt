@@ -1,0 +1,1 @@
+Kept file: a remove rule sends a kept extra of a collection to _removed/.

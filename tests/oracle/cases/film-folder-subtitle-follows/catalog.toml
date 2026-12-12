@@ -1,0 +1,3 @@
+[[rule]]
+match = '^movies/f/'
+movie = 'f.2001'

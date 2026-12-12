@@ -1,0 +1,7 @@
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^in/g'
+movie = 'g.2002'

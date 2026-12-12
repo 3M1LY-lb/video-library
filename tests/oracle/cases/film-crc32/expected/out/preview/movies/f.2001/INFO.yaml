@@ -1,0 +1,9 @@
+files:
+  f.2001.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: AAC 2.0
+    languages: English
+crc32:
+  f.2001.mkv: '0A1B2C3D'
+crc32_verified: 2001-02-03

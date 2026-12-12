@@ -1,0 +1,1 @@
+Kept file, F1: a new film and a new extra join a collection whose extras folder holds a kept extra.

@@ -1,0 +1,8 @@
+[[rule]]
+match = '^movies/c/extras/'
+action = 'keep'
+
+[[rule]]
+match = '^in/c[.]trailer'
+collection = 'c'
+extra = true
