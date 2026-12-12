@@ -3203,6 +3203,32 @@ class PlanCommandTests(TestCase):
             (ret.returncode, ret.stdout), (0, 'check passed: 7 rows\n')
         )
 
+    def test_plan_collection_extra_moved_to_a_film(t) -> None:
+        _write_kept_extras(
+            t.inputs,
+            'f.2001.mkv',
+            "[[rule]]\nmatch = '^movies/c/extras/c[.]x1[.]mkv$'\n"
+            "movie = 'g.2002'\ncollection = 'c'\n\n" + _FILM_RULE,
+        )
+
+        planned = run(*t.plan_arguments)
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        t.assertIn(
+            'move\tmovies/c/extras/c.x1.mkv\tmovies/c/g.2002/g.2002.mkv\t',
+            rows,
+        )
+        t.assertEqual(
+            (ret.returncode, ret.stdout), (0, 'check passed: 9 rows\n')
+        )
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo
