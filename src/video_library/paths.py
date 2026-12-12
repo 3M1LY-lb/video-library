@@ -33,6 +33,83 @@ def collections_of(paths: Iterable[str]) -> frozenset[str]:
     )  # fmt: skip
 
 
+def collection_folders(folders: Collection[str]) -> set[str]:
+    """Return the folders of `movies/` above a folder of `folders` that are
+    not in `folders` themselves.
+
+    Parameters
+    ----------
+    folders
+        Library folders with a video, such as the film folder
+        `movies/c/f1`.
+
+    Returns
+    -------
+    set[str]
+        The folders, such as `movies/c`.
+    """
+    return {
+        place.folder
+        for folder in folders
+            if (place := read_path(folder)).side == 'movies'
+            and place.folder != folder
+            and place.folder not in folders
+    }  # fmt: skip
+
+
+def single_film_folders(videos: Iterable[str]) -> set[str]:
+    """Return the folders of `movies/` that hold a video of `videos`
+    directly.
+
+    Parameters
+    ----------
+    videos
+        Relative paths of videos, such as `movies/f.2001/f.2001.mkv`.
+
+    Returns
+    -------
+    set[str]
+        The folders, such as `movies/f.2001`.
+    """
+    return {
+        place.folder
+        for path in videos
+            if (place := read_path(path)).side == 'movies'
+            and place.name
+            and '/' not in place.inner
+    }  # fmt: skip
+
+
+def nomedia_extras(
+    paths: Iterable[str], single_films: Collection[str]
+) -> set[str]:
+    """Return the `extras` folders 2 levels below `movies/` with a
+    `.nomedia` file of `paths`, apart from the `extras` folder of a folder
+    of `single_films`.
+
+    Parameters
+    ----------
+    paths
+        Relative paths, such as `movies/c/extras/.nomedia`.
+    single_films
+        The folders of `movies/` with a video of their own, such as
+        `single_film_folders` returns.
+
+    Returns
+    -------
+    set[str]
+        The folders, such as `movies/c/extras`.
+    """
+    return {
+        path.removesuffix('/.nomedia')
+        for path in paths
+            if (place := read_path(path)).side == 'movies'
+            and place.top
+            and place.inner == 'extras/.nomedia'
+            and place.folder not in single_films
+    }  # fmt: skip
+
+
 def read_path(path: str, collections: Collection[str] = ()) -> 'LibraryPath':
     """Return the place of a relative path in the library.
 

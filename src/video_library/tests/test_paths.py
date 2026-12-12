@@ -23,6 +23,63 @@ class CollectionsOfTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class CollectionFoldersTests(TestCase):
+    """Unit tests for video_library.paths.collection_folders."""
+
+    def test_names_each_folder_of_movies_above_a_given_folder(t) -> None:
+        for label, given, expected in (
+            ('a film folder of a collection', ['movies/c/f1'], {'movies/c'}),
+            ('a collection with a video', ['movies/c/f1', 'movies/c'], set()),
+            ('a film folder', ['movies/f1'], set()),
+            ('a season folder', ['shows/x/s01'], set()),
+        ):
+            with t.subTest(label):
+                ret = paths.collection_folders(given)
+                t.assertEqual(ret, expected)
+
+
+class SingleFilmFoldersTests(TestCase):
+    """Unit tests for video_library.paths.single_film_folders."""
+
+    def test_names_each_folder_of_movies_with_a_video_of_its_own(t) -> None:
+        for label, given, expected in (
+            ('a film folder', ['movies/f.2001/f.mkv'], {'movies/f.2001'}),
+            ('a film folder of a collection', ['movies/c/f/f.mkv'], set()),
+            ('a video directly in movies', ['movies/f.mkv'], set()),
+            ('a show folder', ['shows/x/x.s01e01.mkv'], set()),
+        ):
+            with t.subTest(label):
+                ret = paths.single_film_folders(given)
+                t.assertEqual(ret, expected)
+
+
+class NomediaExtrasTests(TestCase):
+    """Unit tests for video_library.paths.nomedia_extras."""
+
+    def test_names_each_extras_folder_with_a_nomedia_file(t) -> None:
+        for label, given, single_films, expected in (
+            (
+                'a collection',
+                ['movies/c/extras/.nomedia'],
+                (),
+                {'movies/c/extras'},
+            ),
+            (
+                'a single film',
+                ['movies/f/extras/.nomedia'],
+                ('movies/f',),
+                set(),
+            ),
+            ('an empty top part', ['movies//extras/.nomedia'], (), set()),
+            ('a film folder', ['movies/c/f/extras/.nomedia'], (), set()),
+            ('a show folder', ['shows/x/extras/.nomedia'], (), set()),
+            ('another file', ['movies/c/extras/c.a.mkv'], (), set()),
+        ):
+            with t.subTest(label):
+                ret = paths.nomedia_extras(given, single_films)
+                t.assertEqual(ret, expected)
+
+
 class ReadPathTests(TestCase):
     """Unit tests for video_library.paths.read_path."""
 

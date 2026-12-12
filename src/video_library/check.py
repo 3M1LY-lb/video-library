@@ -33,9 +33,12 @@ from video_library.names import MOVIE_FOLDER, NAME
 from video_library.paths import (
     REMOVED,
     VIDEOS,
+    collection_folders,
     collections_of,
     in_removed,
+    nomedia_extras,
     read_path,
+    single_film_folders,
 )
 from video_library.placement import (
     LABEL_NUMBER_TAGS,
@@ -421,13 +424,7 @@ class PlanCheck:
         """The collection folders of the listing: each folder of `movies/`
         above a film folder with a listed video, and without a listed video
         of its own."""
-        return {
-            place.folder
-            for folder in self._listed_video_folders
-                if (place := read_path(folder)).side == 'movies'
-                and place.folder != folder
-                and place.folder not in self._listed_video_folders
-        }  # fmt: skip
+        return collection_folders(self._listed_video_folders)
 
     @cached_property
     def _listed_video_folders(self) -> dict[str, list[str]]:
@@ -443,26 +440,20 @@ class PlanCheck:
         """The `extras` folders two levels below `movies/` with a kept or a
         new `.nomedia` file, apart from the `extras` folder of a single
         film."""
-        return {
-            path.removesuffix('/.nomedia')
-            for path in [*self._library_paths, *self._kept_paths]
-                if (place := read_path(path)).side == 'movies'
-                and place.top
-                and place.inner == 'extras/.nomedia'
-                and place.folder not in self._single_film_folders
-        }  # fmt: skip
+        return nomedia_extras(
+            [*self._library_paths, *self._kept_paths],
+            self._single_film_folders,
+        )
 
     @property
     def _single_film_folders(self) -> set[str]:
         """The folders of `movies/` with a kept or a new video of their
         own."""
-        return {
-            place.folder
+        return single_film_folders(
+            path
             for path in [*self._library_paths, *self._kept_paths]
-                if (place := read_path(path)).side == 'movies'
-                and '/' not in place.inner
-                and place.name.endswith(VIDEO_EXTENSIONS)
-        }  # fmt: skip
+                if path.endswith(VIDEO_EXTENSIONS)
+        )  # fmt: skip
 
     @cached_property
     def _movie_info_paths(self) -> list[str]:
