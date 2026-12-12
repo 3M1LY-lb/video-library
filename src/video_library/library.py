@@ -50,6 +50,7 @@ from .placement import (
 )
 from .release_name import ReleaseName
 from .streams import StreamTable
+from .tree import LibraryTree
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,
@@ -570,14 +571,16 @@ class Library:
         """The name of each folder of `movies/` with a listed video
         directly inside it, case-folded for a drive that ignores case."""
         return {
-            place.top.casefold()
-            for listed in self._listing.files
-                if is_video(listed.path)
-            for place in [read_path(listed.path)]
-                if place.side == 'movies'
-                and place.inner
-                and '/' not in place.inner
-        }  # fmt: skip
+            read_path(folder).top.casefold()
+            for folder in self._tree.single_films
+        }
+
+    @cached_property
+    def _tree(self) -> LibraryTree:
+        """The tree of the listing, with the collections of the catalog."""
+        return LibraryTree(
+            self._listing, collections=frozenset(self._catalog.collections)
+        )
 
     @cached_property
     def _rules(self) -> dict[str, Rule | None]:

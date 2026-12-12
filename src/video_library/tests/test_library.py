@@ -1171,11 +1171,34 @@ class LibraryTests(TestCase):
         ):
             with t.subTest(title):
                 t.library.__dict__.pop('_listed_movie_folders', None)
+                t.library.__dict__.pop('_tree', None)
                 t.listing.files = [Mock(spec=['path'], path=path)]
 
                 ret = t.library._listed_movie_folders
 
                 t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.LibraryTree', autospec=True)
+    def test__tree(t, library_tree_class: Mock) -> None:
+        for label, collections, expected in (
+            (
+                'gives the collections of the catalog',
+                {'c': sentinel.rule},
+                frozenset({'c'}),
+            ),
+            ('gives an empty set without collections', {}, frozenset()),
+        ):
+            with t.subTest(label):
+                library_tree_class.reset_mock()
+                t.library.__dict__.pop('_tree', None)
+                t.catalog.collections = collections
+
+                ret = t.library._tree
+
+                t.assertIs(ret, library_tree_class.return_value)
+                library_tree_class.assert_called_once_with(
+                    t.listing, collections=expected
+                )
 
     @patch(f'{SRC}.Show', autospec=True)
     def test__shows(t, show_class: Mock) -> None:
