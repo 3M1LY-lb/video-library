@@ -6,6 +6,9 @@ from functools import cached_property
 from video_library.listing import (
     DriveListing,
 )
+from video_library.paths import (
+    read_path,
+)
 
 
 class LibraryTree:
@@ -21,21 +24,32 @@ class LibraryTree:
     @cached_property
     def folders(self) -> dict[str, 'Folder']:
         """Each node of the tree, by its path, in path order."""
-        raise NotImplementedError
+        return {path: Folder(self, path) for path in self._folder_paths}
 
     @cached_property
     def _folder_paths(self) -> list[str]:
         """The folders of `_homes` below `shows/` and `movies/`, and each
         folder below the side folder that holds them, each once, in path
         order."""
-        raise NotImplementedError
+        return sorted({
+            '/'.join(folder.split('/')[:end])
+            for folder in self._homes.values()
+                if read_path(folder).top
+            for end in range(2, folder.count('/') + 2)
+        })  # fmt: skip
 
     @cached_property
     def _homes(self) -> dict[str, str]:
         """Each listed path with the path of the folder that holds it: a
         listed folder holds itself, and a listed file holds its parent
         folder, also when the listing has no line for that folder."""
-        raise NotImplementedError
+        return {
+            **{path: path for path in self._listing.folders},
+            **{
+                file.path: file.path.rpartition('/')[0]
+                for file in self._listing.files
+            },
+        }
 
     def node(self, path: str) -> 'Folder':
         """Return the node of a folder.
@@ -55,7 +69,7 @@ class LibraryTree:
         KeyError
             The tree holds no node at `path`.
         """
-        raise NotImplementedError
+        return self.folders[path]
 
     def tops(self, side: str) -> list['Folder']:
         """Return the nodes directly below a side folder.
@@ -70,20 +84,27 @@ class LibraryTree:
         list[Folder]
             The nodes, in path order.
         """
-        raise NotImplementedError
+        return self.sub_folders.get(side, [])
 
     @cached_property
     def sub_folders(self) -> dict[str, list['Folder']]:
         """The nodes directly below each folder, in path order, by the path
         of that folder."""
-        raise NotImplementedError
+        below: dict[str, list[Folder]] = {}
+        for path, folder in self.folders.items():
+            below.setdefault(path.rpartition('/')[0], []).append(folder)
+        return below
 
     @cached_property
     def outside(self) -> list[str]:
         """Each listed path that no node holds: a path off both sides, a
         side folder itself, and a file directly in a side folder. The listed
         folders come first, then the listed files."""
-        raise NotImplementedError
+        return [
+            path
+            for path, folder in self._homes.items()
+                if not read_path(folder).top
+        ]  # fmt: skip
 
 
 class Folder:
@@ -96,4 +117,4 @@ class Folder:
     @cached_property
     def folders(self) -> list['Folder']:
         """The nodes directly below the folder, in path order."""
-        raise NotImplementedError
+        return self._tree.sub_folders.get(self.path, [])
