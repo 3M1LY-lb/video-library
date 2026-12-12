@@ -1,0 +1,102 @@
+from unittest import TestCase
+
+from video_library import paths
+from video_library.paths import LibraryPath
+
+
+class ReadPathTests(TestCase):
+    """Unit tests for video_library.paths.read_path."""
+
+    def test_reads_no_collection_by_default(t) -> None:
+        ret = paths.read_path('movies/c/f/f.mkv')
+        t.assertEqual(ret, LibraryPath('movies/c', 'f/f.mkv', 'movies', 'c'))
+
+    def test_reads_the_top_folder_as_the_library_folder(t) -> None:
+        for path, expected in (
+            (
+                'shows/x/s01/x.s01e01.mkv',
+                ('shows/x', 's01/x.s01e01.mkv', 'shows', 'x'),
+            ),
+            (
+                'shows/c/s01/c.s01e01.mkv',
+                ('shows/c', 's01/c.s01e01.mkv', 'shows', 'c'),
+            ),
+            (
+                'movies/f/extras/f.t.mkv',
+                ('movies/f', 'extras/f.t.mkv', 'movies', 'f'),
+            ),
+            ('movies/c/INFO.yaml', ('movies/c', 'INFO.yaml', 'movies', 'c')),
+            ('movies/c/f', ('movies/c', 'f', 'movies', 'c')),
+            ('movies/.nomedia', ('movies/.nomedia', '', 'movies', '.nomedia')),
+            ('shows', ('shows', '', 'shows', '')),
+        ):
+            with t.subTest(path):
+                ret = paths.read_path(path, ('c',))
+                t.assertEqual(ret, LibraryPath(*expected))
+
+    def test_reads_a_film_folder_of_a_named_collection(t) -> None:
+        for path, expected in (
+            ('movies/c/f/f.mkv', ('movies/c/f', 'f.mkv', 'movies', 'c')),
+            (
+                'movies/c/f/extras/f.t.mkv',
+                ('movies/c/f', 'extras/f.t.mkv', 'movies', 'c'),
+            ),
+        ):
+            with t.subTest(path):
+                ret = paths.read_path(path, ('c',))
+                t.assertEqual(ret, LibraryPath(*expected))
+
+    def test_keeps_the_collection_folder_for_its_extras(t) -> None:
+        ret = paths.read_path('movies/c/extras/c.t.mkv', ('c',))
+        t.assertEqual(
+            ret, LibraryPath('movies/c', 'extras/c.t.mkv', 'movies', 'c')
+        )
+
+    def test_reads_a_path_outside_the_roots(t) -> None:
+        for path, expected in (
+            ('in/f.mkv', ('', 'in/f.mkv', '', '')),
+            ('f.mkv', ('', 'f.mkv', '', '')),
+            ('_removed.txt', ('', '_removed.txt', '', '')),
+        ):
+            with t.subTest(path):
+                ret = paths.read_path(path)
+                t.assertEqual(ret, LibraryPath(*expected))
+
+
+class LibraryPathTests(TestCase):
+    """Unit tests for video_library.paths.LibraryPath."""
+
+    def test_sub(t) -> None:
+        for inner, expected in (
+            ('s01/x.s01e01.mkv', 's01'),
+            ('extras/sub/x.a.mkv', 'extras/sub'),
+            ('x.s01e01.mkv', ''),
+        ):
+            with t.subTest(inner):
+                library_path = LibraryPath('shows/x', inner, 'shows', 'x')
+                ret = library_path.sub
+                t.assertEqual(ret, expected)
+
+    def test_name(t) -> None:
+        for inner, expected in (
+            ('s01/x.s01e01.mkv', 'x.s01e01.mkv'),
+            ('x.s01e01.mkv', 'x.s01e01.mkv'),
+            ('', ''),
+        ):
+            with t.subTest(inner):
+                library_path = LibraryPath('shows/x', inner, 'shows', 'x')
+                ret = library_path.name
+                t.assertEqual(ret, expected)
+
+    def test_in_extras(t) -> None:
+        for inner, expected in (
+            ('extras/x.a.mkv', True),
+            ('extras/sub/x.a.mkv', True),
+            ('s01/extras/x.a.mkv', False),
+            ('extras.d/x.a.mkv', False),
+            ('x.a.mkv', False),
+        ):
+            with t.subTest(inner):
+                library_path = LibraryPath('shows/x', inner, 'shows', 'x')
+                ret = library_path.in_extras
+                t.assertIs(ret, expected)
