@@ -545,17 +545,17 @@ class InfoText:
     @property
     def show(self) -> str:
         """The value of `show`, without its quotes, or ''."""
-        raise NotImplementedError
+        return _unquoted(self._value('show'))
 
     @property
     def collection(self) -> str:
         """The value of `collection`, without its quotes, or ''."""
-        raise NotImplementedError
+        return _unquoted(self._value('collection'))
 
     @property
     def order(self) -> str:
         """The value of `order`, without its quotes, or ''."""
-        raise NotImplementedError
+        return _unquoted(self._value('order'))
 
     @cached_property
     def _keyed_entries(self) -> list[tuple[str, str]]:
