@@ -1,0 +1,1 @@
+F1, collection stop: plan stops when a collection rule names a folder of movies/ with a video directly inside it, after a case fold.

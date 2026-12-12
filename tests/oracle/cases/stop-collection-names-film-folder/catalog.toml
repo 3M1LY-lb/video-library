@@ -1,0 +1,8 @@
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'
+collection = 'c'
