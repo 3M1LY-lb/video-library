@@ -11,6 +11,7 @@ from video_library.files import PlanFolder, TextCopies, table_lines
 from video_library.health import Crc32Table, DamageRecord
 from video_library.library import Library
 from video_library.listing import DriveListing, Listing
+from video_library.records import page
 from video_library.report import (
     disagreements_text,
     plan_table,
@@ -258,10 +259,17 @@ def node_records(
         `path` is a side folder, the listing holds no folder at `path`, or
         the listing has a fault.
     """
-    raise NotImplementedError
+    if path.removesuffix('/') in ('shows', 'movies'):
+        raise ValueError(f'side folder {path}: give a folder below it')
+    try:
+        folder = _library_tree(listing, texts).node(path)
+    except KeyError:
+        raise ValueError(f'no listed folder {path}') from None
+    return page(folder.records, skip)
 
 
 def _library_tree(listing: Path | SaveFile, texts: Path | None) -> LibraryTree:
     """Return the library tree of the listed paths, with the reader of the
     text copies in `texts`, or without one."""
-    raise NotImplementedError
+    reader = None if texts is None else TextCopies(texts).read
+    return LibraryTree(_listed(listing), reader)

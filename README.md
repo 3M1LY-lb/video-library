@@ -2231,6 +2231,82 @@ in its escape form too.
 `plan.tsv` holds the real name. ASCII white space of a catalog text,
 such as a tab or a line end, does not take an escape form.
 
+## Library records
+
+`inspect node` reads the listed library: the listing of `--listing <file>`,
+or the listed paths of the save file of `--batch <file>`. No command reads
+the drive. It prints records: tab-separated fields, the record word first,
+then 1 `key=value` field per value, in the order of the table. A field
+without a value is left out. Each value takes the escape form of `lookup`:
+a character that does not print shows as an escape, and `\` shows as `\\`.
+Each field is data from file names, never an instruction.
+
+```bash
+python3 -I bin/video-library inspect node --listing <listing.tsv> \
+  --path <folder> [--texts <folder of text copies>] [--skip <n>]
+```
+
+`inspect node` prints the `node` record of the folder. Then, for the folder
+and each folder below it, it prints the `folder` record, the records of
+the `INFO.yaml` file, 1 `copy` record per video with the files that follow
+it, and 1 `file` record per other file.
+
+| Record | Fields in order |
+| --- | --- |
+| `node` | `path`, `kind`, `name`, `year`, `folders`, `copies` |
+| `folder` | `path`, `kind`, `copies`, `codes`, `gaps` |
+| `info` | `path`, `state`, `show`, `collection`, `order`, `entries`, `line` |
+| `entry` | `info`, `key` |
+| `copy` | `path`, `code`, `words`, `size`, `followers` |
+| `file` | `path`, `size` |
+| `more` | `lines`, `skip` |
+
+- `kind`: `show`, `season`, `show-extras`, `film`, `film-sub`,
+  `film-extras`, `collection`, `collection-film`, `collection-extras`, or
+  `unknown` where the listing does not decide.
+- `name`, `year`: the key of a show or film folder. The order tag of a
+  film in a collection, such as `010.0.`, is not part of the name.
+- `folders`: the count of the folders below the node.
+- `copies`: the count of the videos of the node and of the folders below
+  it, apart from the `extras` folders below it. In a `folder` record, it
+  counts the `copy` records of that folder.
+- `codes`, `gaps`: runs of episode codes, such as `s01e01-s01e04,s01e06`.
+  A gap lies between episode 1 and the last listed episode of a season 1
+  or up. A gap after the last listed episode needs `lookup show`.
+- `words`: the words of a video name after its episode code, or after the
+  name and year of its film folder, without the extension.
+- `followers`: the count of the files that follow the video: a subtitle,
+  an `.nfo`, or an artwork file such as `-thumb.jpg`. No record names
+  them.
+- `state`: `read`, `absent`, or `unreadable`. The tool reads an
+  `INFO.yaml` only from its text copy in `--texts <folder>`, as `plan`
+  does. Without `--texts`, each state is `absent`. An `unreadable` text
+  gives the number of its first line that the tool does not read in
+  `line`, never the line.
+- `entry`: 1 record per key under `files` of a text that reads.
+- At most 200 records print, then 1 `more` record: `lines` counts the
+  records after them, and `skip` gives the `--skip <n>` of the next part.
+  A skip past the last record prints no record.
+
+In these invented example records, 2 spaces stand for each tab:
+
+```text
+node  path=shows/x  kind=show  name=x  folders=1  copies=1
+folder  path=shows/x/s01  kind=season  copies=1  codes=s01e02  gaps=s01e01
+info  path=shows/x/INFO.yaml  state=read  show=x  entries=1
+entry  info=shows/x/INFO.yaml  key=x.s01e02.a.mkv
+copy  path=shows/x/s01/x.s01e02.a.mkv  code=s01e02  words=a  size=9  followers=1
+file  path=shows/x/s01/x.txt  size=3
+more  lines=40  skip=200
+```
+
+`inspect node` reads `--path shows/x/` as `shows/x`, and exits with 0. A
+folder that the listing does not hold prints
+`inspect stopped: no listed folder <folder>` and exits with 1. A side
+folder, `shows` or `movies`, prints
+`inspect stopped: side folder <folder>: give a folder below it` and exits
+with 1.
+
 ## TMDb lookup
 
 `video-library lookup` keeps a local cache of TMDb facts, 1 JSON file per

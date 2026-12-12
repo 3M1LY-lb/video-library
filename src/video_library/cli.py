@@ -20,10 +20,12 @@ from video_library.lib import (
     check_plan,
     drive_run,
     import_listing,
+    node_records,
     read_guide,
     write_plan,
 )
 from video_library.records import (
+    print_fields,
     print_record,
 )
 from video_library.tmdb import (
@@ -65,6 +67,11 @@ BATCH_HELP = (
     'listed paths from it.'
 )
 
+TEXTS_HELP = (
+    'The folder of the text copies, as plan reads it. Without it, each '
+    'INFO.yaml record has state=absent: the command reads no drive.'
+)
+SKIP_HELP = 'The count of records to skip: the skip of a more record.'
 CACHE_HELP = (
     'The cache folder of the TMDb facts. No lookup action has a default '
     'folder: the cache holds the titles of a library, so it stays outside '
@@ -130,7 +137,8 @@ def _parser() -> ArgumentParser:
             command.add_argument('--preview', type=Path, help=PREVIEW_HELP)
             command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
     inspect = commands.add_parser(
-        'inspect', help='make or read the save file of a batch'
+        'inspect',
+        help='make or read the save file of a batch, or read a listing',
     )
     actions = inspect.add_subparsers(dest='action', required=True)
     listed = actions.add_parser(
@@ -142,6 +150,13 @@ def _parser() -> ArgumentParser:
         'status', help='print the state of the save file of a batch'
     )
     status.add_argument('--batch', type=_batch, required=True)
+    node = actions.add_parser(
+        'node', help='print the records of a listed folder and below it'
+    )
+    _add_listing(node)
+    node.add_argument('--path', required=True)
+    node.add_argument('--texts', type=Path, help=TEXTS_HELP)
+    node.add_argument('--skip', type=_skip, default=0, help=SKIP_HELP)
     lookup = commands.add_parser(
         'lookup', help='store or print the TMDb facts of a show or a film'
     )
@@ -212,7 +227,9 @@ def _skip(text: str) -> int:
     ArgumentTypeError
         The text is no count of 0 or more.
     """
-    raise NotImplementedError
+    if not (text.isascii() and text.isdigit()):
+        raise ArgumentTypeError(f'skip is no count of 0 or more: {text!r}')
+    return int(text)
 
 
 def _plan(arguments: Namespace) -> int:
@@ -274,6 +291,8 @@ def _check(arguments: Namespace) -> int:
 def _inspect(arguments: Namespace) -> int:
     """Run one inspect action and print its lines, or report a stop without
     a traceback."""
+    if arguments.action == 'node':
+        return _node(arguments)
     try:
         lines = _inspect_lines(arguments)
     except CHECK_STOPS as stop:
@@ -287,7 +306,16 @@ def _inspect(arguments: Namespace) -> int:
 def _node(arguments: Namespace) -> int:
     """Print the records of `inspect node`, or report a stop without a
     traceback."""
-    raise NotImplementedError
+    try:
+        records = node_records(
+            arguments.listing, arguments.texts, arguments.path, arguments.skip
+        )
+    except CHECK_STOPS as stop:
+        _print(f'inspect stopped: {stop}')
+        return 1
+    for fields in records:
+        print_fields(fields)
+    return 0
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:

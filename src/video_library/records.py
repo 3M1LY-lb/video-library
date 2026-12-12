@@ -95,4 +95,8 @@ def page(records: list[list[str]], skip: int) -> list[list[str]]:
         the count of the records after them and the `skip` of the next
         part when records remain.
     """
-    raise NotImplementedError
+    shown = records[skip : skip + _PAGE]
+    left = len(records) - skip - len(shown)
+    if left > 0:
+        return [*shown, record_fields('more', lines=left, skip=skip + _PAGE)]
+    return shown

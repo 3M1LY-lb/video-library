@@ -34,6 +34,9 @@ from video_library.paths import (
 from video_library.placement import (
     ARTWORK_WORDS,
 )
+from video_library.records import (
+    record_fields,
+)
 
 _SEASON_FOLDER = re.compile('s[0-9]{2,}')
 # The kind of the `extras` folder of each kind of library folder.
@@ -394,14 +397,8 @@ class Folder:
     @cached_property
     def gaps(self) -> list[tuple[Code, Code]]:
         """The first and the last code of each run of codes that no copy
-        holds (`_missing`)."""
-        gaps: list[tuple[Code, Code]] = []
-        for season, episode in self._missing:
-            if gaps and gaps[-1][1] == (season, episode - 1):
-                gaps[-1] = (gaps[-1][0], (season, episode))
-            else:
-                gaps.append(((season, episode), (season, episode)))
-        return gaps
+        holds (`_missing`), by `_runs`."""
+        return _runs(self._missing)
 
     @cached_property
     def _missing(self) -> list[Code]:
@@ -438,72 +435,131 @@ class Folder:
     def records(self) -> list[list[str]]:
         """The records of `inspect node` on the folder: its `node` record,
         then the records of each folder of `subtree` (`own_records`)."""
-        raise NotImplementedError
+        return [
+            self._node_record,
+            *(
+                fields
+                for folder in self.subtree
+                for fields in folder.own_records
+            ),
+        ]  # fmt: skip
 
     @cached_property
     def subtree(self) -> list['Folder']:
         """The folder and each folder below it, each before the folders
         below it, in path order."""
-        raise NotImplementedError
+        return [
+            self,
+            *(
+                folder
+                for below in self.folders
+                for folder in below.subtree
+            ),
+        ]  # fmt: skip
 
     @cached_property
     def _node_record(self) -> list[str]:
         """The `node` record: the path, the kind and the key of the folder,
         and the counts of the folders and the copies below it."""
-        raise NotImplementedError
+        return record_fields(
+            'node',
+            path=self.path,
+            kind=self.kind,
+            **self.key_fields,
+            folders=len(self.subtree) - 1,
+            copies=self.copy_count,
+        )
 
     @cached_property
     def key_fields(self) -> dict[str, str | int | None]:
         """The `name` and the `year` fields of `key`, both None for a folder
         below a library folder."""
-        raise NotImplementedError
+        return dict(
+            zip(('name', 'year'), self.key or (None, None), strict=True)
+        )
 
     @cached_property
     def copy_count(self) -> int:
         """The count of the copies of each folder of `subtree`, apart from
         the `extras` folders below the folder."""
-        raise NotImplementedError
+        return sum(
+            len(folder.copies)
+            for folder in self.subtree
+                if '/extras/' not in f'{folder.path}/'.removeprefix(self.path)
+        )  # fmt: skip
 
     @cached_property
     def own_records(self) -> list[list[str]]:
         """The `folder` record of the folder, then the records of its
         `INFO.yaml` file, of each copy, and of each file that follows no
         video."""
-        raise NotImplementedError
+        return [
+            self._folder_record,
+            *self._info_records,
+            *(copy.record(self._prefix) for copy in self.copies),
+            *(
+                record_fields('file', path=file.path, size=file.size)
+                for file in self.files
+            ),
+        ]
 
     @cached_property
     def _folder_record(self) -> list[str]:
         """The `folder` record: the path, the kind, the count of the copies,
         and the runs of the codes and of the gaps."""
-        raise NotImplementedError
+        return record_fields(
+            'folder',
+            path=self.path,
+            kind=self.kind,
+            copies=len(self.copies),
+            codes=_runs_text(_runs(self.codes)),
+            gaps=_runs_text(self.gaps),
+        )
 
     @cached_property
     def _info_records(self) -> list[list[str]]:
         """The records of the `INFO.yaml` file of the folder, or none."""
-        raise NotImplementedError
+        if self._info is None:
+            return []
+        return self._info.records
 
     @cached_property
     def _prefix(self) -> str:
         """The name and the year words of a library folder with a closing
         dot, such as `f1.2001.`, or '' for a folder below one."""
-        raise NotImplementedError
+        if self.key is None:
+            return ''
+        return ''.join(
+            f'{word}.'
+            for word in self._key_words
+                if word
+        )  # fmt: skip
 
 
 def _runs(codes: list[Code]) -> list[tuple[Code, Code]]:
     """Return the first and the last code of each run of consecutive codes
     of `codes`, in order."""
-    raise NotImplementedError
+    runs: list[tuple[Code, Code]] = []
+    for season, episode in codes:
+        if runs and runs[-1][1] == (season, episode - 1):
+            runs[-1] = (runs[-1][0], (season, episode))
+        else:
+            runs.append(((season, episode), (season, episode)))
+    return runs
 
 
 def _runs_text(runs: list[tuple[Code, Code]]) -> str | None:
     """Return the text of each run (`_run_text`), joined by commas, or None
     for no run."""
-    raise NotImplementedError
+    return ','.join(_run_text(run) for run in runs) or None
 
 
 def _run_text(run: tuple[Code, Code]) -> str:
     """Return a run as `s01e01-s01e04`, or as `s01e06` for 1 code."""
-    raise NotImplementedError
+    first, last = (f's{season:02}e{episode:02}' for season, episode in run)
+    if first == last:
+        return first
+    return f'{first}-{last}'
 
 
 class Copy(NamedTuple):
@@ -548,23 +604,38 @@ class Copy(NamedTuple):
             after the code or after `prefix`, the size, and the count of
             the followers.
         """
-        raise NotImplementedError
+        return record_fields(
+            'copy',
+            path=self.video.path,
+            code=self._code,
+            words=self._words(prefix),
+            size=self.video.size,
+            followers=len(self.followers),
+        )
 
     @property
     def _code(self) -> str | None:
         """The episode code of the name of the video, such as `s01e02e03`,
         or None."""
-        raise NotImplementedError
+        if self._episodes is None:
+            return None
+        return self._episodes[0][1:-1]
 
     def _words(self, prefix: str) -> str | None:
         """Return the words of the name of the video after its episode
         code, or else after `prefix`, without the extension, or None."""
-        raise NotImplementedError
+        if self._episodes is not None:
+            rest = self._name[self._episodes.end() :]
+        elif prefix and self._name.startswith(prefix):
+            rest = self._name.removeprefix(prefix)
+        else:
+            return None
+        return rest.rpartition('.')[0] or None
 
     @property
     def _name(self) -> str:
         """The name of the video."""
-        raise NotImplementedError
+        return self.video.path.rpartition('/')[2]
 
 
 class Info:
@@ -636,21 +707,37 @@ class Info:
     def records(self) -> list[list[str]]:
         """The `info` record of the file, then 1 `entry` record per key of
         a text that reads."""
-        raise NotImplementedError
+        return [self._record, *self._entry_records]
 
     @cached_property
     def _record(self) -> list[str]:
         """The `info` record: the path, the state, and `_facts`."""
-        raise NotImplementedError
+        return record_fields(
+            'info', path=self._path, state=self._state, **self._facts
+        )
 
     @cached_property
     def _facts(self) -> dict[str, str | int | None]:
         """The `show`, `collection`, `order` and `entries` fields of a text
         that reads, the `line` field of an unreadable text, or none."""
-        raise NotImplementedError
+        if self._state == 'read':
+            return {
+                'show': self._text.show or None,
+                'collection': self._text.collection or None,
+                'order': self._text.order or None,
+                'entries': len(self._text.entries),
+            }
+        if self._state == 'unreadable':
+            return {'line': self._line}
+        return {}
 
     @cached_property
     def _entry_records(self) -> list[list[str]]:
         """The `entry` record of each key of a text that reads, in text
         order."""
-        raise NotImplementedError
+        if self._state != 'read':
+            return []
+        return [
+            record_fields('entry', info=self._path, key=key)
+            for key in self._text.entries
+        ]
