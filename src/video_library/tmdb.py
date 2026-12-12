@@ -132,12 +132,14 @@ class Cache:
 
     The cache never follows a symbolic link inside its folder. `skipped`
     holds a `skipped:` line per file of an entry name that does not load.
+    `pinned` holds the `pin` record of a name that a pin answers.
     """
 
     def __init__(self, folder: Path, now: datetime) -> None:
         self._folder = folder
         self._now = now
         self.skipped: list[str] = []
+        self.pinned: list[str] = []
 
     def take(self, answer: Path, replace: bool) -> list[str]:
         """Store the answer file at `answer` as the entry of its title, in
@@ -261,9 +263,11 @@ class Cache:
         return entry.episode_lines(season)
 
     def find(self, kind: str, name: str, year: int | None) -> int:
-        """Return the id of the one entry of `kind` that is not expired and
-        whose title or original title has the slug of `name`, of the year
-        `year` when given. An entry that does not load is skipped.
+        """Return the id of the pin of `kind` and the slug of `name`, or
+        else of the one entry of `kind` that is not expired and whose title
+        or original title has the slug of `name`, of the year `year` when
+        given. An entry that does not load is skipped. A pin adds its `pin`
+        record to `pinned`.
 
         Raises
         ------
@@ -274,9 +278,26 @@ class Cache:
         OSError
             The folder of `kind` cannot be read.
         ValueError
-            The folder of `kind` is a symbolic link.
+            The folder of `kind` is a symbolic link, the pin file cannot be
+            read or breaks its form, or the pinned entry states another
+            year than `year`.
         """
         wanted = slug(name)
+        pinned = self._pins.ids.get(f'{kind}:{wanted}')
+        if pinned is not None:
+            if year is not None:
+                with suppress(OSError, _BadEntry):
+                    stated = self._stored(kind, pinned).year
+                    if stated not in (None, year):
+                        raise ValueError(
+                            f'pin {kind}:{wanted} holds id {pinned} of year '
+                            f'{stated}, not {year}; remove the pin with '
+                            "'lookup pin --remove', or drop --year"
+                        )
+            self.pinned.append(
+                record('pin', kind=kind, name=wanted, id=pinned)
+            )
+            return pinned
         found = [
             entry
             for entry in self._entries(kind)

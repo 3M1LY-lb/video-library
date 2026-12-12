@@ -2464,6 +2464,11 @@ video-library lookup pin --kind tv --name x --remove --cache ~/tmdb-cache
   `--remove` names a name without a pin, when the id lies outside 1 to
   999999999, or when `pins.json` breaks its form. Give `--replace` only
   after you compared both ids yourself.
+- `--name` of `lookup show` and `lookup film` reads the pin first: it
+  gives the pinned id, also when 2 entries share the name, and a miss
+  names that id when the cache holds no entry of it. The output then
+  starts with a `pin` record (`kind`, `name`, `id`), and with `--year` a
+  pinned entry of another year stops the command with exit 1.
 - A name in a script that the name form drops cannot be pinned: pin the
   name that the library folder uses.
 - `<cache>/pins.json` holds 1 JSON object of the keys `tv:<name form>`

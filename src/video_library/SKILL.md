@@ -378,8 +378,8 @@ Each stop exits with 1, apart from the argument parser.
 - `lookup show --id <id>` prints the title and 1 `season` record per
   season, as tab-separated `key=value` fields; `--season <n>` prints the
   `episode` records of 1 season. `lookup film --id <id>` prints a film.
-- `--name <text>` with `--year <n>` finds a title by its name; 2 or more
-  matches print 1 `candidate` record each and exit with 1.
+- `--name <text>` with `--year <n>` finds a title or lists each `candidate`
+  (exit 1). A pin answers first, with a `pin` record; a year clash stops.
 - An entry older than 180 days is a miss: exit 1, with the next step.
 - `lookup pin --kind tv|film --name <text> --id <id>` pins a name to an
   id; `--remove` drops the pin. Give `--replace` to `pin` only after you

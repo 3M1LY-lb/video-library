@@ -414,12 +414,14 @@ def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
 
 
 def _read(cache: Cache, arguments: Namespace) -> list[str]:
-    """Return the records of the title that a read action names."""
+    """Return the records of the title that a read action names, after
+    the `pin` record of a name that a pin answers."""
     kind = LOOKUP_KINDS[arguments.action]
     ident = arguments.id
     if arguments.name is not None:
         ident = cache.find(kind, arguments.name, arguments.year)
-    return cache.read(kind, ident, getattr(arguments, 'season', None))
+    lines = cache.read(kind, ident, getattr(arguments, 'season', None))
+    return [*cache.pinned, *lines]
 
 
 def _pin(cache: Cache, arguments: Namespace) -> list[str]:
