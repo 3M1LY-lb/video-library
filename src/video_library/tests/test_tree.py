@@ -163,6 +163,37 @@ class LibraryTreeTests(TestCase):
             'movies/c/g.2002/g.2002.mkv', frozenset({'c'})
         )
 
+    @patch(f'{SRC}.LibraryTree', autospec=True)
+    def test_with_targets(t, library_tree: Mock) -> None:
+        t.library_tree._sizes = {'in/f1.mkv': 100, 'in/f2.mkv': 200}
+        t.library_tree.collections = frozenset({'c'})
+
+        ret = t.library_tree.with_targets(
+            {'in/f1.mkv': 'movies/f/f.mkv', 'in/f2.mkv': 'movies/f/f.mkv'}
+        )
+
+        t.assertIs(ret, library_tree.return_value)
+        library_tree.assert_called_once_with(
+            tree._PlannedListing(
+                [
+                    tree.PlannedFile('movies/f/f.mkv', 100, 'in/f1.mkv'),
+                    tree.PlannedFile('movies/f/f.mkv', 200, 'in/f2.mkv'),
+                ],
+                [],
+            ),
+            collections=frozenset({'c'}),
+        )
+
+    def test__sizes(t) -> None:
+        t.listing.files = [
+            Mock(spec=['path', 'size'], path='in/f1.mkv', size=100),
+            Mock(spec=['path', 'size'], path='in/f1.srt', size=7),
+        ]
+
+        ret = t.library_tree._sizes
+
+        t.assertEqual(ret, {'in/f1.mkv': 100, 'in/f1.srt': 7})
+
     @patch(f'{SRC}.read_path', autospec=True)
     @patch(f'{SRC}.collection_folders', autospec=True)
     def test_collections(t, collection_folders: Mock, read_path: Mock) -> None:

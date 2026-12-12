@@ -2,7 +2,7 @@
 and, when the caller gives them, the names of the collections."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cached_property
 from typing import NamedTuple
 
@@ -181,6 +181,39 @@ class LibraryTree:
             The place of `path`.
         """
         return read_path(path, self.collections)
+
+    def with_targets(self, targets: Mapping[str, str]) -> 'LibraryTree':
+        """Return the tree of the files of a plan at their new paths.
+
+        Parameters
+        ----------
+        targets
+            The new path of each listed file of the plan, by its path.
+
+        Returns
+        -------
+        LibraryTree
+            The tree of a `PlannedFile` for each item of `targets`, with
+            the collections of this tree.
+
+        Raises
+        ------
+        KeyError
+            When `targets` holds a path that is not a file of the listing
+            of this tree.
+        """
+        files = [
+            PlannedFile(target, self._sizes[path], path)
+            for path, target in targets.items()
+        ]
+        return LibraryTree(
+            _PlannedListing(files, []), collections=self.collections
+        )
+
+    @cached_property
+    def _sizes(self) -> dict[str, int]:
+        """The size of each listed file, by its path."""
+        return {file.path: file.size for file in self._listing.files}
 
     @cached_property
     def collections(self) -> frozenset[str]:
@@ -611,7 +644,7 @@ def _run_text(run: tuple[Code, Code]) -> str:
 class Copy(NamedTuple):
     """A listed video and the listed files that follow it."""
 
-    video: ListedFile
+    video: 'ListedFile | PlannedFile'
     followers: tuple[ListedFile, ...]
 
     @property
@@ -787,6 +820,22 @@ class Info:
             record_fields('entry', info=self._path, key=key)
             for key in self._text.entries
         ]
+
+
+class PlannedFile(NamedTuple):
+    """A file after the plan: its new path, its size and its old path."""
+
+    path: str
+    size: int
+    source: str
+
+
+class _PlannedListing(NamedTuple):
+    """The files of a plan at their new paths, as a listing without
+    folder lines."""
+
+    files: list[PlannedFile]
+    folders: list[str]
 
 
 class Holdings:
