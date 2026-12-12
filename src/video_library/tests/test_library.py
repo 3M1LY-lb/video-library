@@ -1148,20 +1148,30 @@ class LibraryTests(TestCase):
         )
 
     def test__listed_movie_folders(t) -> None:
-        for title, stem, expected in (
-            ('takes a folder with a video', 'movies/saga/film', {'saga'}),
-            ('folds the case of the name', 'movies/Saga/film', {'saga'}),
+        for title, path, expected in (
+            ('takes a folder with a video', 'movies/saga/film.mkv', {'saga'}),
+            ('folds the case of the name', 'movies/Saga/film.mkv', {'saga'}),
+            ('takes a folder with a video named .mkv', 'movies/f/.mkv', {'f'}),
             (
-                'leaves out a video below a sub-folder',
-                'movies/film.2001/sub/clip',
+                'leaves out a file that is not a video',
+                'movies/saga/film.nfo',
                 set(),
             ),
-            ('leaves out a video directly in movies/', 'movies/top', set()),
-            ('leaves out a video outside movies/', 'staging/x/a', set()),
+            (
+                'leaves out a video below a sub-folder',
+                'movies/film.2001/sub/clip.mkv',
+                set(),
+            ),
+            (
+                'leaves out a video directly in movies/',
+                'movies/top.mkv',
+                set(),
+            ),
+            ('leaves out a video outside movies/', 'staging/x/a.mkv', set()),
         ):
             with t.subTest(title):
                 t.library.__dict__.pop('_listed_movie_folders', None)
-                t.library._listed_videos = frozenset((stem,))
+                t.listing.files = [Mock(spec=['path'], path=path)]
 
                 ret = t.library._listed_movie_folders
 
@@ -2981,6 +2991,14 @@ class LibraryTests(TestCase):
             ret = t.library._held_number(key)
 
             t.assertEqual(ret, 0)
+
+    def test__subtitle_ruling(t) -> None:
+        t.catalog.collections = {'c': sentinel.rule}
+        key = ('f.mkv', 'en', '', '', '')
+
+        ret = t.library._subtitle_ruling('movies/c/f/f.en.srt', key, 2)
+
+        t.assertEqual(ret, 'subtitles-f')
 
     def test__subtitle_path(t) -> None:
         t.library._video_targets = {

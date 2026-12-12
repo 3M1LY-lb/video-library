@@ -34,6 +34,7 @@ from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from video_library.paths import (
     REMOVED,
     in_removed,
+    read_path,
 )
 from video_library.placement import (
     ARTWORK,
@@ -569,9 +570,13 @@ class Library:
         """The name of each folder of `movies/` with a listed video
         directly inside it, case-folded for a drive that ignores case."""
         return {
-            stem.split('/')[1].casefold()
-            for stem in self._listed_videos
-                if stem.startswith('movies/') and stem.count('/') == 2
+            place.top.casefold()
+            for listed in self._listing.files
+                if listed.path.rpartition('.')[2].lower() in VIDEOS
+            for place in [read_path(listed.path)]
+                if place.side == 'movies'
+                and place.inner
+                and '/' not in place.inner
         }  # fmt: skip
 
     @cached_property
@@ -1023,7 +1028,8 @@ class Library:
         if language == 'und':
             return 'subtitle-language'
         if last > 1:
-            folder = self._library_folder(target) or target.rpartition('/')[0]
+            place = read_path(target, self._catalog.collections)
+            folder = place.folder or place.sub
             case = 'labels' if region or role else 'subtitles'
             return f'{case}-{folder.rsplit("/", 1)[-1]}'
         return ''
@@ -1468,17 +1474,16 @@ class Library:
 
         A video under `extras/` holds no episode code.
         """
-        inner = path[len(self._library_folder(path)) + 1 :]
-        directory, _, name = inner.rpartition('/')
+        place = read_path(path, self._catalog.collections)
         code = self._episode_code(path)
-        episodic = None not in code and not inner.startswith('extras/')
+        episodic = None not in code and not place.in_extras
         return InfoItem(
-            name,
+            place.name,
             code if episodic else None,
             {},
             '',
             False,
-            directory,
+            place.sub,
             self._placements[path].episode_count,
         )
 
@@ -1776,9 +1781,9 @@ class Library:
         return frozenset(
             video
             for folder, videos in self._kept_videos.items()
-                if folder.startswith('shows/')
+                if read_path(folder).side == 'shows'
             for video in videos
-                if not video.startswith(f'{folder}/extras/')
+                if not read_path(video, self._catalog.collections).in_extras
                 and None not in self._episode_code(video)
                 and self._rules[video].label
                 and not _holds_label(video, self._rules[video].label)
@@ -1946,14 +1951,14 @@ class Library:
             count = placement.episode_count
             show = self._shows[self._rules[path].show]
             width = show.width(target.rpartition('/')[0])
-        inner = target[len(self._library_folder(target)) + 1 :]
+        place = read_path(target, self._catalog.collections)
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
             self._attributes[path],
             placement.crc32,
             self._crc32.results.get(path) == 'ok',
-            inner.rpartition('/')[0],
+            place.sub,
             count,
             copy=path in self._copy_cases,
             unkeyed=path in self._unkeyed,
