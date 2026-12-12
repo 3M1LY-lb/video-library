@@ -825,9 +825,7 @@ class Library:
         """Return the note of one folder where the plan renames `count`
         kept files: the width of the folder and its largest episode
         number."""
-        show = self._library_shows[
-            read_path(folder, self._catalog.collections).folder
-        ]
+        show = self._library_shows[self._tree.place(folder).folder]
         files = 'file' if count == 1 else 'files'
         return (
             f'{folder} takes {show.width(folder)} digits for episode '
@@ -866,7 +864,7 @@ class Library:
             old_stem = PurePosixPath(video).stem
             tags = base.removeprefix(old_stem)
             if (
-                read_path(path, self._catalog.collections).folder
+                self._tree.place(path).folder
                 and video.rpartition('/')[0] == folder
                 and base.startswith(old_stem)
                 and TOOL_TAGS.fullmatch(tags)
@@ -1016,7 +1014,7 @@ class Library:
         if language == 'und':
             return 'subtitle-language'
         if last > 1:
-            place = read_path(target, self._catalog.collections)
+            place = self._tree.place(target)
             folder = place.folder or place.sub
             case = 'labels' if region or role else 'subtitles'
             return f'{case}-{folder.rsplit("/", 1)[-1]}'
@@ -1048,9 +1046,7 @@ class Library:
         video = self._placements[path].extension in VIDEOS
         if not video and not path.startswith(self._reflowed_stems):
             return path
-        show = self._library_shows.get(
-            read_path(path, self._catalog.collections).folder
-        )
+        show = self._library_shows.get(self._tree.place(path).folder)
         return show.kept_path(path) if show else path
 
     @cached_property
@@ -1243,7 +1239,7 @@ class Library:
         orders: dict[str, str] = {}
         for path in self._videos:
             target = self._targets[path]
-            folder = read_path(target, self._catalog.collections).folder
+            folder = self._tree.place(target).folder
             if not folder:
                 continue
             rule = self._rules[path]
@@ -1310,11 +1306,11 @@ class Library:
         leaving: list[tuple[str, str, str]] = []
         staying: set[tuple[str, str]] = set()
         for path, target in self._targets.items():
-            folder = read_path(path, self._catalog.collections).folder
+            folder = self._tree.place(path).folder
             name = path.rpartition('/')[2]
             if name not in self._kept_entries.get(folder, {}):
                 continue
-            new_folder = read_path(target, self._catalog.collections).folder
+            new_folder = self._tree.place(target).folder
             if new_folder == folder:
                 staying.add((folder, name))
             elif not new_folder:
@@ -1333,7 +1329,7 @@ class Library:
         groups: dict[tuple[str, str], list[str]] = {}
         for path in self._videos:
             target = self._targets[path]
-            folder = read_path(target, self._catalog.collections).folder
+            folder = self._tree.place(target).folder
             if folder:
                 key = (folder, target.rpartition('/')[2])
                 groups.setdefault(key, []).append(path)
@@ -1351,9 +1347,7 @@ class Library:
         folder."""
         carried = {}
         for path, target in self._retargeted.items():
-            kept = self._kept_entries.get(
-                read_path(path, self._catalog.collections).folder, {}
-            )
+            kept = self._kept_entries.get(self._tree.place(path).folder, {})
             if path.rpartition('/')[2] in kept and self._owns(path):
                 carried[path] = target
         return carried
@@ -1372,8 +1366,8 @@ class Library:
         for path in self._videos:
             target = self._targets[path]
             old, new = (
-                read_path(path, self._catalog.collections).folder,
-                read_path(target, self._catalog.collections).folder,
+                self._tree.place(path).folder,
+                self._tree.place(target).folder,
             )
             named = target.rpartition('/')[2] != path.rpartition('/')[2]
             if old and new and (new != old or named):
@@ -1384,7 +1378,7 @@ class Library:
         """Return whether a listed file owns the bare key of its file name
         in the INFO.yaml of its library folder (`key_owner`)."""
         folder, name = (
-            read_path(path, self._catalog.collections).folder,
+            self._tree.place(path).folder,
             path.rpartition('/')[2],
         )
         return key_owner(self._placements, folder, name) == path
@@ -1398,7 +1392,7 @@ class Library:
         left = set()
         for path in self._renamed:
             folder, name = (
-                read_path(path, self._catalog.collections).folder,
+                self._tree.place(path).folder,
                 path.rpartition('/')[2],
             )
             kept = self._kept_entries.get(folder, {})
@@ -1475,7 +1469,7 @@ class Library:
 
         A video under `extras/` holds no episode code.
         """
-        place = read_path(path, self._catalog.collections)
+        place = self._tree.place(path)
         code = self._episode_code(path)
         episodic = None not in code and not place.in_extras
         return InfoItem(
@@ -1508,10 +1502,10 @@ class Library:
         keys: dict[str, set[str]] = {}
         for path, target in self._carried.items():
             old, key = (
-                read_path(path, self._catalog.collections).folder,
+                self._tree.place(path).folder,
                 path.rpartition('/')[2],
             )
-            new = read_path(target, self._catalog.collections).folder
+            new = self._tree.place(target).folder
             name = target.rpartition('/')[2]
             taken = self._kept_entries.get(new, {}) | entries.get(new, {})
             if new == old:
@@ -1543,7 +1537,7 @@ class Library:
         keys: dict[str, set[str]] = {}
         for target in self._retargeted.values():
             name = target.rpartition('/')[2]
-            folder = read_path(target, self._catalog.collections).folder
+            folder = self._tree.place(target).folder
             if name in self._old_crc32.get(folder, {}):
                 covered.append(name)
                 keys.setdefault(folder, set()).add(name)
@@ -1596,11 +1590,9 @@ class Library:
         moved: dict[str, dict[str, tuple[str, str]]] = {}
         for path, target in self._retargeted.items():
             old = path.rpartition('/')[2]
-            info = self._kept_infos.get(
-                read_path(path, self._catalog.collections).folder
-            )
+            info = self._kept_infos.get(self._tree.place(path).folder)
             if info and old in info.crc32 and self._owns(path):
-                folder = read_path(target, self._catalog.collections).folder
+                folder = self._tree.place(target).folder
                 name = target.rpartition('/')[2]
                 value = (info.crc32[old], info.verified_on)
                 moved.setdefault(folder, {})[name] = value
@@ -1789,7 +1781,7 @@ class Library:
             for folder, videos in self._kept_videos.items()
                 if read_path(folder).side == 'shows'
             for video in videos
-                if not read_path(video, self._catalog.collections).in_extras
+                if not self._tree.place(video).in_extras
                 and None not in self._episode_code(video)
                 and self._rules[video].label
                 and not _holds_label(video, self._rules[video].label)
@@ -1957,7 +1949,7 @@ class Library:
             count = placement.episode_count
             show = self._shows[self._rules[path].show]
             width = show.width(target.rpartition('/')[0])
-        place = read_path(target, self._catalog.collections)
+        place = self._tree.place(target)
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
@@ -1981,14 +1973,9 @@ class Library:
         under no key of their own in its old INFO.yaml with kept entries."""
         unkeyed = set()
         for path in self._videos:
-            folder = read_path(path, self._catalog.collections).folder
+            folder = self._tree.place(path).folder
             info = self._kept_infos.get(folder)
-            stays = (
-                folder
-                == read_path(
-                    self._targets[path], self._catalog.collections
-                ).folder
-            )
+            stays = folder == self._tree.place(self._targets[path]).folder
             if stays and info and path.rpartition('/')[2] not in info.entries:
                 unkeyed.add(path)
         return frozenset(unkeyed)
@@ -2000,11 +1987,9 @@ class Library:
         moved = set()
         for path in self._videos:
             target = self._targets[path]
-            folder = read_path(path, self._catalog.collections).folder
+            folder = self._tree.place(path).folder
             in_folder = (
-                folder != ''
-                and read_path(target, self._catalog.collections).folder
-                == folder
+                folder != '' and self._tree.place(target).folder == folder
             )
             if in_folder and target != path:
                 moved.add(path)
@@ -2193,7 +2178,7 @@ class Library:
         videos: dict[str, dict[str, str]] = {}
         for path, target in self._video_targets.items():
             if self._placements[path].extension in VIDEOS:
-                folder = read_path(target, self._catalog.collections).folder
+                folder = self._tree.place(target).folder
                 videos.setdefault(folder, {})[path] = target
         return videos
 
@@ -2210,9 +2195,7 @@ class Library:
         kept: dict[str, list[str]] = {}
         for path, placement in self._placements.items():
             if placement.kind == 'keep' and placement.extension in VIDEOS:
-                kept.setdefault(
-                    read_path(path, self._catalog.collections).folder, []
-                ).append(path)
+                kept.setdefault(self._tree.place(path).folder, []).append(path)
         return kept
 
     def _episode_code(self, path: str) -> tuple[int | None, int | None]:
