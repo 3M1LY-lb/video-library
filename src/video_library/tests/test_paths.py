@@ -120,6 +120,19 @@ class LibraryPathTests(TestCase):
                 ret = library_path.in_extras
                 t.assertIs(ret, expected)
 
+    def test_in_film(t) -> None:
+        for folder, expected in (
+            ('movies/c/f1', True),
+            ('movies/c/', True),
+            ('movies/c', False),
+            ('shows/x', False),
+            ('', False),
+        ):
+            with t.subTest(folder):
+                library_path = LibraryPath(folder, 'a.mkv', 'movies', 'c')
+                ret = library_path.in_film
+                t.assertIs(ret, expected)
+
 
 class InRemovedTests(TestCase):
     """Unit tests for video_library.paths.in_removed."""

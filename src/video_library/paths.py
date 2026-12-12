@@ -102,6 +102,11 @@ class LibraryPath(NamedTuple):
         """Whether `inner` lies in the `extras/` folder of `folder`."""
         return self.inner.startswith('extras/')
 
+    @property
+    def in_film(self) -> bool:
+        """Whether `folder` is the film folder of a collection."""
+        return self.folder.count('/') == 2
+
 
 def in_removed(path: str) -> bool:
     """Return whether a relative path is the `_removed` folder or lies in

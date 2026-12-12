@@ -2813,6 +2813,7 @@ class PlanCheckTests(TestCase):
         library_rows.return_value = [
             Row('create', '', 'movies/saga/020.0.film.2001/INFO.yaml', ''),
             Row('create', '', 'saga/020.0.film.2001/INFO.yaml', ''),
+            Row('create', '', 'movies//020.0.film.2001/INFO.yaml', ''),
             Row('create', '', 'movies/film.2001/INFO.yaml', ''),
             Row('create', '', 'shows/x/INFO.yaml', ''),
             Row(
@@ -2841,6 +2842,9 @@ class PlanCheckTests(TestCase):
             'movies/x/010.0.film.one/film.one.mkv',
             'movies/x/010.0.film.one/INFO.yaml',
             'movies/x/020.0.film.two/extras/clip.mkv',
+            'movies/x/030.0.film.three/sub/clip.mkv',
+            'movies/x/040.0.film.five//clip.mkv',
+            'movies/w/010.0.film.four/film.four.mkv',
             'movies/x/a.mkv',
             'movies/x/extras/clip.mkv',
             'other/pack/INFO.yaml',
@@ -2853,6 +2857,12 @@ class PlanCheckTests(TestCase):
         t.assertEqual(
             ret, ['movies/x/010.0.film.one', 'movies/x/020.0.film.two']
         )
+
+    @patch.object(PlanCheck, '_collections', new_callable=PropertyMock)
+    def test__collection_names(t, collections: PropertyMock) -> None:
+        collections.return_value = {'movies/x', 'movies/y'}
+        ret = t.plan_check._collection_names
+        t.assertEqual(ret, {'x', 'y'})
 
     @patch.object(PlanCheck, '_nomedia_extras', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
@@ -2935,6 +2945,15 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._listed_collections
 
         t.assertEqual(ret, {'movies/x'})
+
+        with t.subTest('reads a film folder with an empty name'):
+            listed_video_folders.return_value = {
+                'movies/z/': ['movies/z//z.mkv'],
+            }
+
+            ret = t.plan_check._listed_collections
+
+            t.assertEqual(ret, {'movies/z'})
 
     def test__listed_video_folders(t) -> None:
         t.plan_check._listing = Mock(

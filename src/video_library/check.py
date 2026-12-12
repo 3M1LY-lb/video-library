@@ -56,7 +56,6 @@ type _FolderCode = tuple[str, Code, int]
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 MOVIE_FOLDER_PATH = re.compile(r'movies/[^/]+')
 _MOVIE_INFO_PATH = re.compile(r'movies/[^/]+/INFO\.yaml')
-_FILM_INFO_PATH = re.compile(r'movies/[^/]+/[^/]+/INFO\.yaml')
 _EXTRAS_NOMEDIA = re.compile(r'movies/[^/]+/extras/\.nomedia')
 
 
@@ -421,10 +420,11 @@ class PlanCheck:
         above a film folder with a listed video, and without a listed video
         of its own."""
         return {
-            folder.rpartition('/')[0]
+            place.folder
             for folder in self._listed_video_folders
-                if folder.count('/') == 2
-                and folder.rpartition('/')[0] not in self._listed_video_folders
+                if (place := read_path(folder)).side == 'movies'
+                and place.folder != folder
+                and place.folder not in self._listed_video_folders
         }  # fmt: skip
 
     @cached_property
@@ -877,7 +877,11 @@ class PlanCheck:
             row.new.removesuffix('/INFO.yaml')
             for row in self._library_rows
                 if row.action == 'create'
-                and _FILM_INFO_PATH.fullmatch(row.new)
+                and (place := read_path(row.new)).side == 'movies'
+                and place.top
+                and place.sub
+                and '/' not in place.sub
+                and place.name == 'INFO.yaml'
         ]  # fmt: skip
 
     @property
@@ -885,19 +889,23 @@ class PlanCheck:
         """The folders of the kept paths one level below a collection,
         apart from its `extras` folder."""
         return sorted({
-            path.rpartition('/')[0]
+            place.folder
             for path in self._kept_paths
-                if path.count('/') == 3
-                and path.rsplit('/', 2)[0] in self._collections
-                and path.split('/')[2] != 'extras'
+                if (place := read_path(path, self._collection_names)).in_film
+                and '/' not in place.inner
         })  # fmt: skip
+
+    @cached_property
+    def _collection_names(self) -> set[str]:
+        """The names of the folders of `_collections`."""
+        return {read_path(folder).top for folder in self._collections}
 
     @cached_property
     def _collections(self) -> set[str]:
         """The collection folders of the new film folders. The plan table
         does not show a collection without a new film folder."""
         return {
-            folder.rpartition('/')[0] for folder in self._collection_folders
+            read_path(folder).folder for folder in self._collection_folders
         }
 
     @property
