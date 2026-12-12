@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from video_library import tree
 
@@ -17,6 +17,18 @@ class LibraryTreeTests(TestCase):
     def setUp(t) -> None:
         t.listing = Mock(spec=['files', 'folders'])
         t.library_tree = tree.LibraryTree(t.listing)
+
+    def test_texts(t) -> None:
+        with t.subTest('default parameters'):
+            ret = t.library_tree.texts
+            t.assertIsNone(ret)
+
+        with t.subTest('keeps the reader of the text copies'):
+            library_tree = tree.LibraryTree(t.listing, sentinel.read)
+
+            ret = library_tree.texts
+
+            t.assertIs(ret, sentinel.read)
 
     @patch(f'{SRC}.Folder', autospec=True)
     def test_folders(t, folder: Mock) -> None:
@@ -419,6 +431,33 @@ class FolderTests(TestCase):
 
                 t.assertIs(ret, expected)
 
+    @patch(f'{SRC}.Info', autospec=True)
+    def test__info(t, info: Mock) -> None:
+        for label, path, expected, calls in (
+            (
+                'the file of a listed INFO.yaml',
+                'shows/x/INFO.yaml',
+                info.return_value,
+                [call('shows/x/INFO.yaml', sentinel.texts)],
+            ),
+            ('none without a listed INFO.yaml', 'shows/x/a.mkv', None, []),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('_info', None)
+                info.reset_mock()
+                t.folder._listed = [tree.ListedFile(path, 1)]
+                t.folder._info_path = 'shows/x/INFO.yaml'
+                t.library_tree.texts = sentinel.texts
+
+                ret = t.folder._info
+
+                t.assertIs(ret, expected)
+                t.assertEqual(info.mock_calls, calls)
+
+    def test__info_path(t) -> None:
+        ret = t.folder._info_path
+        t.assertEqual(ret, 'shows/x/INFO.yaml')
+
     def test_copies(t) -> None:
         t.folder._videos = [sentinel.a, sentinel.b]
         t.folder._followers = {sentinel.a: (sentinel.f,), sentinel.b: ()}
@@ -570,6 +609,108 @@ class FolderTests(TestCase):
         ret = t.folder._last_episodes
 
         t.assertEqual(ret, {0: 900, 1: 4, 2: 2})
+
+
+class InfoTests(TestCase):
+    """Unit tests for video_library.tree.Info."""
+
+    def setUp(t) -> None:
+        t.texts = Mock(spec=[])
+        t.info = tree.Info('shows/x/INFO.yaml', t.texts)
+
+    def test__state(t) -> None:
+        missing = FileNotFoundError('shows/x/INFO.yaml')
+        bad = ValueError('x')
+        for label, texts, problem, long, expected in (
+            ('absent without a reader', None, None, False, 'absent'),
+            ('absent without a copy', t.texts, missing, False, 'absent'),
+            ('unreadable on a fault', t.texts, bad, False, 'unreadable'),
+            ('unreadable on a long value', t.texts, None, True, 'unreadable'),
+            ('read without a fault', t.texts, None, False, 'read'),
+        ):
+            with t.subTest(label):
+                vars(t.info).pop('_state', None)
+                t.info._texts = texts
+                t.info._problem = problem
+                t.info._long = long
+
+                ret = t.info._state
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(tree.Info, '_text', new_callable=PropertyMock)
+    def test__problem(t, text: PropertyMock) -> None:
+        readable = Mock(spec=['entries'])
+        unreadable = Mock(spec=['entries'])
+        bad = ValueError('cannot read line 2')
+        type(unreadable).entries = PropertyMock(side_effect=bad)
+        missing = FileNotFoundError('shows/x/INFO.yaml')
+        for label, value, error, expected in (
+            ('none for a text that reads', readable, None, None),
+            ('the fault of a text', unreadable, None, bad),
+            ('the fault of a copy', None, missing, missing),
+        ):
+            with t.subTest(label):
+                vars(t.info).pop('_problem', None)
+                text.return_value = value
+                text.side_effect = error
+
+                ret = t.info._problem
+
+                t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test__text(t, info_text: Mock) -> None:
+        t.texts.return_value = 'show: x\n'
+
+        ret = t.info._text
+
+        t.assertIs(ret, info_text.return_value)
+        t.assertEqual(t.texts.mock_calls, [call('shows/x/INFO.yaml')])
+        t.assertEqual(
+            info_text.mock_calls, [call('show: x\n', 'shows/x/INFO.yaml')]
+        )
+
+    def test__long(t) -> None:
+        for label, long, expected in (
+            ('no value past 300 characters', None, False),
+            ('a show past 300 characters', 'show', True),
+            ('a collection past 300 characters', 'collection', True),
+            ('an order past 300 characters', 'order', True),
+            ('a key past 300 characters', 'key', True),
+        ):
+            with t.subTest(label):
+                vars(t.info).pop('_long', None)
+                values = {
+                    name: 'v' * 301 if name == long else 'v' * 300
+                    for name in ('show', 'collection', 'order', 'key')
+                }
+                t.info._text = Mock(
+                    spec=['show', 'collection', 'order', 'entries'],
+                    show=values['show'],
+                    collection=values['collection'],
+                    order=values['order'],
+                    entries={values['key']: 'e'},
+                )
+
+                ret = t.info._long
+
+                t.assertEqual(ret, expected)
+
+    def test__line(t) -> None:
+        for label, problem, expected in (
+            ('the number of a bad line', tree.BadLine('x', 3), 3),
+            ('none for another number', Mock(spec=['number'], number=3), None),
+            ('none for another fault', ValueError('x'), None),
+            ('none without a fault', None, None),
+        ):
+            with t.subTest(label):
+                vars(t.info).pop('_line', None)
+                t.info._problem = problem
+
+                ret = t.info._line
+
+                t.assertEqual(ret, expected)
 
 
 class CopyTests(TestCase):

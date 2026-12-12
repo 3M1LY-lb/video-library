@@ -2,6 +2,7 @@
 alone."""
 
 import re
+from collections.abc import Callable
 from functools import cached_property
 from typing import NamedTuple
 
@@ -11,6 +12,7 @@ from video_library.catalog import (
 from video_library.info import (
     EPISODE_NAME,
     Code,
+    InfoText,
 )
 from video_library.listing import (
     DriveListing,
@@ -44,6 +46,8 @@ _EXTRAS_KINDS = {
 _FILM_KINDS = frozenset(('film', 'collection-film'))
 _KEY = re.compile(rf'(.+?)(?:\.({YEAR_WORD}))?')
 _FILM_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
+# The most characters of a value of an `INFO.yaml` text that `Info` prints.
+_VALUE_LIMIT = 300
 # The Kodi artwork word of a file of a video, before the extension.
 _ARTWORK = re.compile(rf'-(?:{ARTWORK_WORDS})(?=\.[^./]*$)')
 
@@ -53,10 +57,17 @@ class LibraryTree:
 
     Each listed path below a side folder belongs to 1 node: a listed
     folder to its own node, and a listed file to the node of its folder.
+    `texts` returns the text copy of a listed file by its path, or is None
+    without text copies.
     """
 
-    def __init__(self, listing: DriveListing) -> None:
+    def __init__(
+        self,
+        listing: DriveListing,
+        texts: Callable[[str], str] | None = None,
+    ) -> None:
         self._listing = listing
+        self.texts = texts
 
     @cached_property
     def folders(self) -> dict[str, 'Folder']:
@@ -409,6 +420,17 @@ class Folder:
         """The last listed episode of each season of the copies."""
         return dict(self.codes)
 
+    @cached_property
+    def _info(self) -> 'Info | None':
+        """The `INFO.yaml` file of the folder (`_info_path`), or None when
+        the listing lists none."""
+        raise NotImplementedError
+
+    @cached_property
+    def _info_path(self) -> str:
+        """The path of the `INFO.yaml` file of the folder."""
+        raise NotImplementedError
+
 
 class Copy(NamedTuple):
     """A listed video and the listed files that follow it."""
@@ -435,3 +457,50 @@ class Copy(NamedTuple):
     def _season(self) -> int:
         """The season number in the name of the video."""
         return int(self._episodes[1])
+
+
+class Info:
+    """The `INFO.yaml` file of a folder, read through `InfoText` from its
+    text copy."""
+
+    def __init__(self, path: str, texts: Callable[[str], str] | None) -> None:
+        self._path = path
+        self._texts = texts
+
+    @cached_property
+    def _state(self) -> str:
+        """`absent` without a reader of the text copies or without a copy,
+        `unreadable` when the copy or its text does not read (`_problem`)
+        or a value passes `_VALUE_LIMIT` characters (`_long`), else
+        `read`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _problem(self) -> Exception | None:
+        """The error of the read of the copy or of its text (`_text`), or
+        None."""
+        raise NotImplementedError
+
+    @cached_property
+    def _text(self) -> InfoText:
+        """The text of the copy.
+
+        Raises
+        ------
+        OSError, ValueError
+            The copy does not read.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _long(self) -> bool:
+        """Whether a value of the text that `records` prints passes
+        `_VALUE_LIMIT` characters: the show, the collection, the order, or
+        a key of an entry."""
+        raise NotImplementedError
+
+    @cached_property
+    def _line(self) -> int | None:
+        """The number of the line of the text that `InfoText` does not read
+        (the `number` of a `BadLine`), or None."""
+        raise NotImplementedError

@@ -897,6 +897,15 @@ class InfoTextTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test__unreadable(t) -> None:
+        ret = t.info_text._unreadable(3, 'x: y')
+
+        t.assertIsInstance(ret, info.BadLine)
+        t.assertEqual(
+            str(ret), "cannot read line 3 of shows/x/INFO.yaml: 'x: y'"
+        )
+        t.assertEqual(ret.number, 3)
+
     def test__keyed_entries(t) -> None:
         with t.subTest('keeps each repeat of a key in text order'):
             t.info_text._text = (
@@ -987,6 +996,16 @@ class InfoTextTests(TestCase):
                     t.info_text._sections
 
                 t.assertEqual(str(caught.exception), expected)
+
+
+class BadLineTests(TestCase):
+    """Unit tests for video_library.info.BadLine."""
+
+    def test_number(t) -> None:
+        ret = info.BadLine('cannot read line 3', 3)
+
+        t.assertEqual(str(ret), 'cannot read line 3')
+        t.assertEqual(ret.number, 3)
 
 
 class ReadableTests(TestCase):

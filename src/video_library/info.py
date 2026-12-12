@@ -610,6 +610,14 @@ class InfoText:
         )
 
 
+class BadLine(ValueError):
+    """A line of an `INFO.yaml` text that `InfoFile` does not write in its
+    place, with the number of that line."""
+
+    def __init__(self, text: str, number: int) -> None:
+        raise NotImplementedError
+
+
 def _readable(lines: list[str]) -> bool:
     """Return whether the last of the lines of a section is a line that
     `InfoFile` writes in its place."""

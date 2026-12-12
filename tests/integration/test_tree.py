@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from video_library.check import PlanCheck
+from video_library.files import TextCopies
 from video_library.listing import Listing
 from video_library.tree import LibraryTree
 
@@ -167,6 +168,29 @@ class LibraryTreeTests(TestCase):
 class FolderTests(TestCase):
     """Integration tests for video_library.tree.Folder over the listings
     of the oracle cases."""
+
+    def test__info(t) -> None:
+        for case in sorted(CASES.iterdir()):
+            with t.subTest(case.name):
+                listing = listing_of(case.name)
+                texts = case / 'texts'
+                expected = {
+                    listed.path: (
+                        'read' if (texts / listed.path).is_file() else 'absent'
+                    )
+                    for listed in listing.files
+                        if listed.path.endswith('/INFO.yaml')
+                        and below_side(listed.path.rpartition('/')[0])
+                }  # fmt: skip
+                library_tree = LibraryTree(listing, TextCopies(texts).read)
+
+                ret = {
+                    folder._info._path: folder._info._state
+                    for folder in library_tree.folders.values()
+                        if folder._info
+                }  # fmt: skip
+
+                t.assertEqual(ret, expected)
 
     def test_kind(t) -> None:
         for case, kinds in KINDS.items():
