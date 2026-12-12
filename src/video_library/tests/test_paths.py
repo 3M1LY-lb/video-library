@@ -100,3 +100,18 @@ class LibraryPathTests(TestCase):
                 library_path = LibraryPath('shows/x', inner, 'shows', 'x')
                 ret = library_path.in_extras
                 t.assertIs(ret, expected)
+
+
+class InRemovedTests(TestCase):
+    """Unit tests for video_library.paths.in_removed."""
+
+    def test_in_removed(t) -> None:
+        for path, expected in (
+            ('_removed', True),
+            ('_removed/a/b.nfo', True),
+            ('_removed.txt', False),
+            ('a/_removed/b.nfo', False),
+        ):
+            with t.subTest(path):
+                ret = paths.in_removed(path)
+                t.assertEqual(ret, expected)

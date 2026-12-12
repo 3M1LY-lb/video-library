@@ -5954,21 +5954,6 @@ class ResolvesInsideTests(TestCase):
                 folder.__truediv__.assert_called_with('a/f')
 
 
-class InRemovedTests(TestCase):
-    """Unit tests for video_library.library.in_removed."""
-
-    def test_in_removed(t) -> None:
-        for path, expected in (
-            ('_removed', True),
-            ('_removed/a/b.nfo', True),
-            ('_removed.txt', False),
-            ('a/_removed/b.nfo', False),
-        ):
-            with t.subTest(path):
-                ret = library.in_removed(path)
-                t.assertEqual(ret, expected)
-
-
 class RemovedFilesTests(TestCase):
     """Unit tests for video_library.library.removed_files."""
 

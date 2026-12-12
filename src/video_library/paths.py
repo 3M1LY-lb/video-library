@@ -6,6 +6,8 @@ from typing import NamedTuple
 
 from video_library.catalog import LIBRARY_ROOTS
 
+REMOVED = '_removed/'
+
 
 def read_path(path: str, collections: Collection[str] = ()) -> 'LibraryPath':
     """Return the place of a relative path in the library.
@@ -76,3 +78,9 @@ class LibraryPath(NamedTuple):
     def in_extras(self) -> bool:
         """Whether `inner` lies in the `extras/` folder of `folder`."""
         return self.inner.startswith('extras/')
+
+
+def in_removed(path: str) -> bool:
+    """Return whether a relative path is the `_removed` folder or lies in
+    it."""
+    return f'{path}/'.startswith(REMOVED)

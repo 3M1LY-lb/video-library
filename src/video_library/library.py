@@ -31,6 +31,10 @@ from video_library.kodi import episodes
 from video_library.listing import DriveListing, ListedFile
 from video_library.names import slug
 from video_library.nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
+from video_library.paths import (
+    REMOVED,
+    in_removed,
+)
 from video_library.placement import (
     ARTWORK,
     LANGUAGE_NAME,
@@ -47,7 +51,6 @@ from video_library.release_name import ReleaseName
 from video_library.streams import StreamTable
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
-REMOVED = '_removed/'
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,
 # with the dot that joins it to a stem. `LABEL_3D_PART` reads the old
 # order with a layout word.
@@ -2266,12 +2269,6 @@ def resolves_inside(folder: Path, path: str) -> bool:
     """
     base = folder.resolve()
     return (folder / path).resolve().is_relative_to(base)
-
-
-def in_removed(path: str) -> bool:
-    """Return whether a relative path is the `_removed` folder or lies in
-    it."""
-    return f'{path}/'.startswith(REMOVED)
 
 
 def removed_files(files: list[ListedFile]) -> frozenset[str]:

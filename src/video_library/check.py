@@ -23,17 +23,16 @@ from video_library.info import (
 )
 from video_library.kodi import clean_title, episodes, stacks
 from video_library.library import (
-    REMOVED,
     Row,
     count_3d_parts,
     emptied_folders,
-    in_removed,
     is_3d_label,
     resolves_inside,
     stands_beside_plain,
 )
 from video_library.listing import DriveListing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME
+from video_library.paths import REMOVED, in_removed
 from video_library.placement import (
     LABEL_NUMBER_TAGS,
     SUBTITLES,

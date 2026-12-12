@@ -5,12 +5,12 @@ from textwrap import fill
 
 from video_library.controls import CONTROLS, escaped
 from video_library.library import (
-    REMOVED,
     Disagreement,
     Row,
     Ruling,
     RulingEntry,
 )
+from video_library.paths import REMOVED
 
 WIDTH = 58
 PLAN_HEAD = (
