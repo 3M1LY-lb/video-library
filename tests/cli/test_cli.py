@@ -3116,6 +3116,36 @@ class PlanCommandTests(TestCase):
             ret.stdout,
         )
 
+    def test_check_collection_with_kept_extras(t) -> None:
+        _write_films(
+            t.inputs,
+            'd\t0\tmovies\nd\t0\tmovies/c\nf\t10\tmovies/c/INFO.yaml\n'
+            'd\t0\tmovies/c/extras\nf\t0\tmovies/c/extras/.nomedia\n'
+            'f\t10\tmovies/c/extras/c.making.of.mkv\nd\t0\tin\n'
+            'f\t10\tin/f.2001.mkv\n',
+            _KEPT_COLLECTION + _FILM_RULE,
+        )
+
+        planned = run(*t.plan_arguments)
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        for kept in (
+            'movies/c/INFO.yaml',
+            'movies/c/extras/.nomedia',
+            'movies/c/extras/c.making.of.mkv',
+        ):
+            t.assertIn(f'keep\t{kept}\t{kept}\t', rows)
+        t.assertEqual(
+            (ret.returncode, ret.stdout), (0, 'check passed: 6 rows\n')
+        )
+
 
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo

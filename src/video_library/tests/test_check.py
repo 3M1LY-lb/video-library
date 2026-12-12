@@ -2842,6 +2842,7 @@ class PlanCheckTests(TestCase):
             'movies/x/010.0.film.one/INFO.yaml',
             'movies/x/020.0.film.two/extras/clip.mkv',
             'movies/x/a.mkv',
+            'movies/x/extras/clip.mkv',
             'other/pack/INFO.yaml',
             'movies/film.one/film.one.mkv',
             'movies/film.one/extras/clip.mkv',
