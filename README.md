@@ -2442,6 +2442,35 @@ expired, so write the time of your own read.
   No command has a default cache folder. To empty the cache, delete its
   folder.
 
+### `lookup pin`
+
+`lookup pin` pins a name of a show or a film to 1 TMDb id. A pin does not
+need an entry of the title.
+
+```sh
+video-library lookup pin --kind tv --name x --id 7 --cache ~/tmdb-cache
+video-library lookup pin --kind tv --name x --remove --cache ~/tmdb-cache
+```
+
+- Arguments: `--kind tv` or `--kind film`, `--name <text>`, and
+  `--id <n>` (1 to 999999999) or `--remove`; `--replace` and
+  `--cache <folder>`.
+- Records: `pinned` with `kind`, `name`, `id`, and `replaced` (the id of
+  before, after `--replace`), or `unpinned` with `kind`, `name` and `id`.
+  `name` is the name form of the name: lower-case words joined by dots,
+  so `X Y` and `x.y` name 1 pin.
+- Exits: 0 with the record. 1 with 1 `lookup stopped:` line, and no
+  change, when the name holds another id and `--replace` is absent, when
+  `--remove` names a name without a pin, when the id lies outside 1 to
+  999999999, or when `pins.json` breaks its form. Give `--replace` only
+  after you compared both ids yourself.
+- A name in a script that the name form drops cannot be pinned: pin the
+  name that the library folder uses.
+- `<cache>/pins.json` holds 1 JSON object of the keys `tv:<name form>`
+  and `movie:<name form>` with their ids, and no other text, with mode
+  600. A `pins.json` that is a link, that holds more than 1 MiB, or that
+  holds another key or value stops each command that reads it.
+
 This product uses TMDB data but is not endorsed or certified by TMDB.
 
 ## Tests

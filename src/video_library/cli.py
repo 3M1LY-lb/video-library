@@ -193,6 +193,22 @@ def _parser() -> ArgumentParser:
         if name == 'show':
             read.add_argument('--season', type=int)
         read.add_argument('--cache', type=Path, help=CACHE_HELP)
+    pin = asks.add_parser(
+        'pin', help='pin a name of a show or a film to its TMDb id'
+    )
+    pin.add_argument('--kind', choices=PIN_KINDS, required=True)
+    pin.add_argument('--name', required=True)
+    target = pin.add_mutually_exclusive_group(required=True)
+    target.add_argument('--id', type=int)
+    target.add_argument(
+        '--remove', action='store_true', help='remove the pin of the name'
+    )
+    pin.add_argument(
+        '--replace',
+        action='store_true',
+        help='pin the id in place of another id of the name',
+    )
+    pin.add_argument('--cache', type=Path, help=CACHE_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -392,6 +408,8 @@ def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
     prints."""
     if arguments.action in LOOKUP_KINDS:
         return _read(cache, arguments)
+    if arguments.action == 'pin':
+        return _pin(cache, arguments)
     return cache.take(arguments.answer, arguments.replace)
 
 
@@ -406,7 +424,10 @@ def _read(cache: Cache, arguments: Namespace) -> list[str]:
 
 def _pin(cache: Cache, arguments: Namespace) -> list[str]:
     """Return the record of the pin that a pin action sets or removes."""
-    raise NotImplementedError
+    kind = PIN_KINDS[arguments.kind]
+    if arguments.remove:
+        return cache.unpin(kind, arguments.name)
+    return cache.pin(kind, arguments.name, arguments.id, arguments.replace)
 
 
 def _drive(arguments: Namespace) -> int:

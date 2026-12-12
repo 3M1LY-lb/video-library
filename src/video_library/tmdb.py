@@ -9,6 +9,7 @@ from datetime import (
     datetime,
     timedelta,
 )
+from errno import ELOOP, ENOENT, ENOTDIR
 from functools import cached_property
 from json import (
     dumps,
@@ -23,6 +24,7 @@ from os import (
     fchmod,
 )
 from os import open as os_open
+from os.path import realpath
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +74,7 @@ _IDS = range(1, 1000000000)
 _PIN_FILE = 'pins.json'
 _PINS = 'pin file'
 _MOST_PIN_BYTES = 1024 * 1024
+_NO_FILE = (ENOENT, ENOTDIR, ELOOP)
 _PIN_KEY = re.compile(rf'(?:tv|movie):{NAME.pattern}')
 _PIN_FORM = (
     'a JSON object of keys tv:<name form> or movie:<name form>, each with '
@@ -334,7 +337,23 @@ class Cache:
             would hold more than 1 MiB, or the name holds another id and
             `replace` is false.
         """
-        raise NotImplementedError
+        form = _name_form(name)
+        key = f'{kind}:{form}'
+        if ident not in _IDS:
+            raise ValueError(f'id {ident}; {_form(_IDS)}')
+        ids = self._pins.ids
+        old = ids.get(key, ident)
+        if old != ident and not replace:
+            raise ValueError(
+                f'pin {key} holds id {old}, not {ident}; compare both ids, '
+                'then give --replace to pin the new id'
+            )
+        self._make(self._folder)
+        self._pins.write({**ids, key: ident})
+        replaced = None if old == ident else old
+        return [
+            record('pinned', kind=kind, name=form, id=ident, replaced=replaced)
+        ]
 
     def unpin(self, kind: str, name: str) -> list[str]:
         """Remove the pin of the name `name` of `kind` from the pin file.
@@ -352,7 +371,15 @@ class Cache:
             The name form of `name` is empty, the pin file cannot be read
             or breaks its form, or the name holds no pin.
         """
-        raise NotImplementedError
+        form = _name_form(name)
+        key = f'{kind}:{form}'
+        ids = self._pins.ids
+        if key not in ids:
+            raise ValueError(f'no pin {key}; the name of a pin')
+        self._pins.write(
+            {each: ident for each, ident in ids.items() if each != key}
+        )
+        return [record('unpinned', kind=kind, name=form, id=ids[key])]
 
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
@@ -369,6 +396,12 @@ class Cache:
                 'a folder that lookup take makes'
             )
         return folder
+
+    @cached_property
+    def _root(self) -> Path:
+        """The cache folder with each link of its path resolved, 1 time, so
+        that each rule against a link applies below it."""
+        return Path(realpath(self._folder))
 
     def _make(self, *folders: Path) -> None:
         """Make each folder of `folders` that does not exist, and set mode
@@ -398,7 +431,7 @@ class Cache:
     @cached_property
     def _pins(self) -> 'Pins':
         """The pin file of the cache, below the resolved cache folder."""
-        raise NotImplementedError
+        return Pins(self._root / _PIN_FILE)
 
     def _stored(self, kind: str, ident: int) -> 'Entry':
         """Return the stored entry of the title of `kind` and `ident`. The
@@ -746,18 +779,47 @@ class Pins:
             The file cannot be read, is a symbolic link or not regular,
             holds more than 1 MiB, or is not a JSON object of keys and ids.
         """
-        raise NotImplementedError
+        try:
+            ids = self._parsed
+        except OSError as error:
+            if error.errno in _NO_FILE:
+                return {}
+            raise ValueError(
+                f'{self._head}: {error.strerror}; a file that the tool can '
+                'read'
+            ) from error
+        if type(ids) is not dict:
+            raise ValueError(f'{self._head}: {_shown_value(ids)}; {_PIN_FORM}')
+        for key, ident in ids.items():
+            if not (_PIN_KEY.fullmatch(key) and _fits(ident, _IDS)):
+                raise ValueError(
+                    f'{self._head}: member {shown(dumps(key))}: '
+                    f'{_shown_value(ident)}; {_PIN_FORM}'
+                )
+        return ids
 
     @property
     def _parsed(self) -> Any:
         """The JSON text of the file. Raises as `ids` does, and
         FileNotFoundError without the file."""
-        raise NotImplementedError
+        if self._path.is_symlink():
+            raise ValueError(f'{self._head}: a symbolic link; a regular file')
+        try:
+            data = read_whole(
+                self._path, _MOST_PIN_BYTES, _PINS, flags=O_NOFOLLOW
+            )
+            return loads(data, object_pairs_hook=_members)
+        except (BadFile, BadMember) as error:
+            raise ValueError(f'{self._head}: {error}') from error
+        except (ValueError, RecursionError) as error:
+            raise ValueError(
+                f'{self._head}: not JSON: {error}; {_PIN_FORM}'
+            ) from error
 
     @property
     def _head(self) -> str:
         """The start of a stop line on the file."""
-        raise NotImplementedError
+        return f'bad {_PINS} {escaped(str(self._path))}'
 
     def write(self, ids: dict[str, int]) -> None:
         """Write the id of each key of `ids` to the pin file, in the order
@@ -770,7 +832,21 @@ class Pins:
         ValueError
             The text holds more than 1 MiB, the most that a read takes.
         """
-        raise NotImplementedError
+        text = dumps(ids, sort_keys=True, separators=(',', ':'))
+        data = f'{text}\n'.encode()
+        if len(data) > _MOST_PIN_BYTES:
+            raise ValueError(
+                f'{_PINS} {escaped(str(self._path))} of {len(data)} bytes; a '
+                f'{_PINS} of at most {_MOST_PIN_BYTES} bytes: remove a pin '
+                'first'
+            )
+        write_whole(
+            self._path,
+            data,
+            _PINS,
+            mode=_FILE_MODE,
+            flags=O_NOFOLLOW,
+        )
 
 
 class Miss(ValueError):
@@ -809,7 +885,13 @@ def _name_form(name: str) -> str:
     ValueError
         The name form is empty, as for a name in a script that it drops.
     """
-    raise NotImplementedError
+    form = slug(name)
+    if not form:
+        raise ValueError(
+            f'name {shown(dumps(name))} has an empty name form; pin the name '
+            'that the library folder uses'
+        )
+    return form
 
 
 @contextmanager
