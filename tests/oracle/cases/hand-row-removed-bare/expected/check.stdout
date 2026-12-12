@@ -1,0 +1,4 @@
+note: no preview folder: INFO.yaml cover not tested
+name breaks the rules: _removed; _removed: use words of a-z and 0-9, with a dot or a dash between two words
+episode numbers of 2 and 3 digits in shows/x/s01: x.s01e03.mkv, x.s01e002.mkv
+check failed: 2 problems

@@ -1,0 +1,3 @@
+move	shows/x/s01/x.s01e002.mkv	_removed	r1
+move	in/a.mkv	shows/x/s01/x.s01e03.mkv	
+rmdir	in		

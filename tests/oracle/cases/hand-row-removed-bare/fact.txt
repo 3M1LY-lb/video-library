@@ -1,0 +1,1 @@
+Hand rows: check on a move row to the bare _removed that holds an open ruling.

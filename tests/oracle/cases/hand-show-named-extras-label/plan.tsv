@@ -1,0 +1,3 @@
+move	in/a.mkv	shows/extras/s01/extras.s01e01.mkv	
+move	in/b.mkv	shows/extras/s01/extras.s01e01.extended.mkv	
+rmdir	in		
