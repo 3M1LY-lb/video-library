@@ -954,13 +954,10 @@ class Library:
             return self._video_of(path)
         else:
             rule = self._rules[path]
-            folder = _movie_folder(rule)
+            node = self._film_node(rule)
             videos = [
-                video
-                for video, target in self._video_targets.items()
-                    if target.rpartition('/')[0] == folder
-                    and self._placements[video].extension in VIDEOS
-            ]  # fmt: skip
+                copy.video.source for copy in (node.copies if node else [])
+            ]
         if len(videos) > 1:
             copies = ', '.join(sorted(videos))
             raise ValueError(
@@ -2295,17 +2292,6 @@ def _rule_folder(rule: Rule) -> str:
     if rule.show:
         return f'shows/{rule.show}'
     return rule.other
-
-
-def _movie_folder(rule: Rule) -> str:
-    """Return the folder of the movie of a rule: `movies/<movie>`,
-    `movies/<collection>/<order>.<movie>` for a film with an order in a
-    collection, or `movies/<collection>/<movie>` for a film without one."""
-    if rule.order:
-        return f'movies/{rule.collection}/{rule.order}.{rule.movie}'
-    if rule.collection:
-        return f'movies/{rule.collection}/{rule.movie}'
-    return f'movies/{rule.movie}'
 
 
 def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:

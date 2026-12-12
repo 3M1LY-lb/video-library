@@ -2643,21 +2643,26 @@ class LibraryTests(TestCase):
             t.assertEqual(video_of.mock_calls, [call(t.library, 'o/o.nfo')])
 
         with t.subTest('takes the one film of the film folder of its rule'):
-            t.library._video_targets = {
-                's/f.mkv': 'movies/x/010.0.f/f.mkv',
-                's/g.mkv': 'movies/x/020.0.g/g.mkv',
-                'movies/x/010.0.f/INFO.yaml': 'movies/x/010.0.f/INFO.yaml',
-            }
+            t.library._planned = planned(
+                {
+                    'movies/x/010.0.f': {'s/f.mkv': 'movies/x/010.0.f/f.mkv'},
+                    'movies/x/020.0.g': {'s/g.mkv': 'movies/x/020.0.g/g.mkv'},
+                }
+            )
 
             ret = t.library._nfo_video('s/Movie.nfo')
 
             t.assertEqual(ret, 's/f.mkv')
 
         with t.subTest('raises ValueError for two copies of the film'):
-            t.library._video_targets = {
-                's/f.mkv': 'movies/x/010.0.f/f.mkv',
-                'movies/x/010.0.f/k.mkv': 'movies/x/010.0.f/k.mkv',
-            }
+            t.library._planned = planned(
+                {
+                    'movies/x/010.0.f': {
+                        's/f.mkv': 'movies/x/010.0.f/f.mkv',
+                        'movies/x/010.0.f/k.mkv': 'movies/x/010.0.f/k.mkv',
+                    },
+                }
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.library._nfo_video('s/Movie.nfo')
@@ -2669,7 +2674,11 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for a film folder without a video'):
-            t.library._video_targets = {'s/g.mkv': 'movies/x/020.0.g/g.mkv'}
+            t.library._planned = planned(
+                {
+                    'movies/x/020.0.g': {'s/g.mkv': 'movies/x/020.0.g/g.mkv'},
+                }
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.library._nfo_video('s/Movie.nfo')
@@ -2684,7 +2693,11 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('takes the film of its rule for a ruled-out video'):
-            t.library._video_targets = {'s/f.mkv': 'movies/x/010.0.f/f.mkv'}
+            t.library._planned = planned(
+                {
+                    'movies/x/010.0.f': {'s/f.mkv': 'movies/x/010.0.f/f.mkv'},
+                }
+            )
             video_of.reset_mock()
             video_of.return_value = 's/g.mkv'
 
@@ -6106,25 +6119,6 @@ class LabelledTests(TestCase):
         with t.subTest('keeps the stem without a label'):
             ret = library._labelled('m.2001', '')
             t.assertEqual(ret, 'm.2001')
-
-
-class MovieFolderTests(TestCase):
-    """Unit tests for video_library.library._movie_folder."""
-
-    def test__movie_folder(t) -> None:
-        with t.subTest('returns the movie folder under movies'):
-            ret = library._movie_folder(rule(movie='m.2001'))
-            t.assertEqual(ret, 'movies/m.2001')
-
-        with t.subTest('puts the order tag before the movie in a collection'):
-            film = rule(movie='m.2001', collection='saga', order='030.5')
-            ret = library._movie_folder(film)
-            t.assertEqual(ret, 'movies/saga/030.5.m.2001')
-
-        with t.subTest('puts a film without an order below its collection'):
-            film = rule(movie='m.2001', collection='saga')
-            ret = library._movie_folder(film)
-            t.assertEqual(ret, 'movies/saga/m.2001')
 
 
 class OtherTargetTests(TestCase):
