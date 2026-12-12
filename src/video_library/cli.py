@@ -19,6 +19,7 @@ from video_library.journal import JournalError
 from video_library.lib import (
     check_plan,
     drive_run,
+    holdings,
     import_listing,
     node_records,
     read_guide,
@@ -157,6 +158,14 @@ def _parser() -> ArgumentParser:
     node.add_argument('--path', required=True)
     node.add_argument('--texts', type=Path, help=TEXTS_HELP)
     node.add_argument('--skip', type=_skip, default=0, help=SKIP_HELP)
+    has = actions.add_parser(
+        'has', help='find the folders of a show or a film by its name'
+    )
+    _add_listing(has)
+    title = has.add_mutually_exclusive_group(required=True)
+    title.add_argument('--show')
+    title.add_argument('--film')
+    has.add_argument('--year', type=int)
     lookup = commands.add_parser(
         'lookup', help='store or print the TMDb facts of a show or a film'
     )
@@ -293,6 +302,8 @@ def _inspect(arguments: Namespace) -> int:
     a traceback."""
     if arguments.action == 'node':
         return _node(arguments)
+    if arguments.action == 'has':
+        return _has(arguments)
     try:
         lines = _inspect_lines(arguments)
     except CHECK_STOPS as stop:
@@ -321,7 +332,17 @@ def _node(arguments: Namespace) -> int:
 def _has(arguments: Namespace) -> int:
     """Print the records of `inspect has`, or report a stop without a
     traceback."""
-    raise NotImplementedError
+    try:
+        held = holdings(
+            arguments.listing, arguments.show, arguments.film, arguments.year
+        )
+        records = held.records
+    except CHECK_STOPS as stop:
+        _print(f'inspect stopped: {stop}')
+        return 1
+    for fields in records:
+        print_fields(fields)
+    return 0 if held.found else 1
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:

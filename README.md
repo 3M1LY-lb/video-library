@@ -2307,6 +2307,46 @@ folder, `shows` or `movies`, prints
 `inspect stopped: side folder <folder>: give a folder below it` and exits
 with 1.
 
+### `inspect has`
+
+```bash
+python3 -I bin/video-library inspect has --listing <listing.tsv> \
+  (--show <name> | --film <name>) [--year <year>]
+```
+
+`inspect has` compares the slug of the name with the slug of each folder
+name of the listing: the whole name, and the name without its year, its
+order tag, or the season words of the folder of a film of a show. It
+prints records in the form of `inspect node`. It decides no duplicate and
+compares no copies. `--film` gives a `match` only in `movies/`; for a film
+of a show, ask `--show` for the show and read its node.
+
+| Record | Fields in order |
+| --- | --- |
+| `match` | `side`, `path`, `kind`, `name`, `year`, `copies` |
+| `candidate` | `side`, `path`, `kind`, `name`, `year`, `why` |
+| `none` | `name`, `year`, `scope`, `folders` |
+
+- `match`: the same name on the side of the title, and the same year
+  where the folder and `--year` both state one.
+- `candidate`: the same name, with `why=other-year` or `why=other-side`;
+  a folder of kind `unknown` where the listing shows no video, with
+  `why=no-video`; or a folder below a show, with `why=below-show`.
+- `none` means "not in this listing": `scope` names the listing file or
+  the save file, and `folders` counts its folders directly below `shows/`
+  and `movies/`.
+
+```text
+match  side=movies  path=movies/f.2001  kind=film  name=f  year=2001  copies=1
+candidate  side=shows  path=shows/x/s00.f  kind=unknown  why=below-show
+none  name=h  year=2001  scope=listing.tsv  folders=4
+```
+
+`inspect has` exits with 0 when exactly 1 `match` prints, else with 1. A
+name without a letter or a digit prints
+`inspect stopped: no word in the name: give a name with a letter or a digit`
+and exits with 1.
+
 ## TMDb lookup
 
 `video-library lookup` keeps a local cache of TMDb facts, 1 JSON file per

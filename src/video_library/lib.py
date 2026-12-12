@@ -307,4 +307,7 @@ def holdings(
     ValueError
         The listing has a fault.
     """
-    raise NotImplementedError
+    library_tree = _library_tree(listing, None)
+    if show is not None:
+        return Holdings(library_tree, 'shows', show, year, listing.name)
+    return Holdings(library_tree, 'movies', film, year, listing.name)

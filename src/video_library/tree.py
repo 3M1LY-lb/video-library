@@ -21,6 +21,7 @@ from video_library.listing import (
 )
 from video_library.names import (
     YEAR_WORD,
+    slug,
 )
 from video_library.paths import (
     LibraryPath,
@@ -238,7 +239,12 @@ class LibraryTree:
     def titles(self) -> list['Folder']:
         """The folders of a show or a film: each show, film and film of a
         collection with a key, in path order."""
-        raise NotImplementedError
+        return [
+            folder
+            for folder in self.folders.values()
+                if folder.key is not None
+                and folder.kind in ('show', 'film', 'collection-film')
+        ]  # fmt: skip
 
     @cached_property
     def listed_files(self) -> dict[str, list[ListedFile]]:
@@ -325,7 +331,10 @@ class Folder:
     def name_forms(self) -> set[str]:
         """The slugs of the folder name: whole, and without its year, its
         order tag, and the season words of a film of a show (`_SHOW_FILM`)."""
-        raise NotImplementedError
+        return {
+            slug(self.path.rpartition('/')[2]),
+            slug(_SHOW_FILM.fullmatch(self._key_words[0])[1]),
+        }
 
     @cached_property
     def copies(self) -> list['Copy']:
@@ -790,66 +799,117 @@ class Holdings:
         ValueError
             The name has no letter or digit.
         """
-        raise NotImplementedError
+        if not self._slug:
+            raise ValueError(
+                'no word in the name: give a name with a letter or a digit'
+            )
+        return self._found_records or [self._none_record]
 
     @cached_property
     def found(self) -> bool:
         """Whether exactly 1 folder matches."""
-        raise NotImplementedError
+        return len(self._matches) == 1
 
     @cached_property
     def _found_records(self) -> list[list[str]]:
         """The `match` and the `candidate` records."""
-        raise NotImplementedError
+        return [*self._match_records, *self._candidate_records]
 
     @cached_property
     def _match_records(self) -> list[list[str]]:
         """The `match` record of each match."""
-        raise NotImplementedError
+        return [
+            record_fields(
+                'match',
+                side=folder.place.side,
+                path=folder.path,
+                kind=folder.kind,
+                **folder.key_fields,
+                copies=folder.copy_count,
+            )
+            for folder in self._matches
+        ]
 
     @cached_property
     def _matches(self) -> list[Folder]:
         """The namesakes on the side of the title, of the year where the
         folder and the title both state one."""
-        raise NotImplementedError
+        return [
+            folder
+            for folder in self._namesakes
+                if folder.place.side == self._side
+                and (self._year is None or folder.key[1] in (None, self._year))
+        ]  # fmt: skip
 
     @cached_property
     def _namesakes(self) -> list[Folder]:
         """The title folders of the tree with `_slug` in their name forms."""
-        raise NotImplementedError
+        return [
+            folder
+            for folder in self._tree.titles
+                if self._slug in folder.name_forms
+        ]  # fmt: skip
 
     @cached_property
     def _slug(self) -> str:
         """The slug of the name."""
-        raise NotImplementedError
+        return slug(self._name)
 
     @cached_property
     def _candidate_records(self) -> list[list[str]]:
         """The `candidate` record of each candidate."""
-        raise NotImplementedError
+        return [
+            record_fields(
+                'candidate',
+                side=folder.place.side,
+                path=folder.path,
+                kind=folder.kind,
+                **folder.key_fields,
+                why=why,
+            )
+            for folder, why in self._candidates
+        ]
 
     @cached_property
     def _candidates(self) -> list[tuple[Folder, str]]:
         """Each namesake that does not match, with the reason:
         `other-year` on the side of the title, else `other-side`, then each
         of `_lookalikes`."""
-        raise NotImplementedError
+        return [
+            (folder, 'other-year')
+            if folder.place.side == self._side
+            else (folder, 'other-side')
+            for folder in self._namesakes
+                if folder not in self._matches
+        ] + self._lookalikes  # fmt: skip
 
     @cached_property
     def _lookalikes(self) -> list[tuple[Folder, str]]:
         """Each folder of kind `unknown` with `_slug` in its name forms,
         with a key or below a show, and the reason: `no-video` for a folder
         with a key, else `below-show`."""
-        raise NotImplementedError
+        return [
+            (folder, 'below-show' if folder.key is None else 'no-video')
+            for folder in self._tree.folders.values()
+                if self._slug in folder.name_forms
+                and folder.kind == 'unknown'
+                and (folder.key is not None or folder.place.side == 'shows')
+        ]  # fmt: skip
 
     @cached_property
     def _none_record(self) -> list[str]:
         """The `none` record: the name, the year, the scope, and the count
         of the folders directly below `shows/` and `movies/`."""
-        raise NotImplementedError
+        return record_fields(
+            'none',
+            name=self._name,
+            year=self._year,
+            scope=self._scope,
+            folders=self._top_count,
+        )
 
     @cached_property
     def _top_count(self) -> int:
         """The count of the folders directly below `shows/` and
         `movies/`."""
-        raise NotImplementedError
+        return len(self._tree.tops('shows')) + len(self._tree.tops('movies'))

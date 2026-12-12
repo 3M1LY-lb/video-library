@@ -55,7 +55,7 @@ class SaveFile:
     @property
     def name(self) -> str:
         """The file name of the save file."""
-        raise NotImplementedError
+        return self._path.name
 
     @property
     def files(self) -> list[ListedFile]:
