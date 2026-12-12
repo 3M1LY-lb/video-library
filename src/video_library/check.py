@@ -858,12 +858,14 @@ class PlanCheck:
 
     @property
     def _kept_film_folders(self) -> list[str]:
-        """The folders of the kept paths one level below a collection."""
+        """The folders of the kept paths one level below a collection,
+        apart from its `extras` folder."""
         return sorted({
             path.rpartition('/')[0]
             for path in self._kept_paths
                 if path.count('/') == 3
                 and path.rsplit('/', 2)[0] in self._collections
+                and path.split('/')[2] != 'extras'
         })  # fmt: skip
 
     @cached_property
