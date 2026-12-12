@@ -28,6 +28,9 @@ from video_library.paths import (
     read_path,
     single_film_folders,
 )
+from video_library.placement import (
+    ARTWORK_WORDS,
+)
 
 _SEASON_FOLDER = re.compile('s[0-9]{2,}')
 # The kind of the `extras` folder of each kind of library folder.
@@ -39,8 +42,10 @@ _EXTRAS_KINDS = {
 }
 # The kinds of library folder whose other sub folders are `film-sub`.
 _FILM_KINDS = frozenset(('film', 'collection-film'))
-_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
+_KEY = re.compile(rf'(.+?)(?:\.({YEAR_WORD}))?')
 _FILM_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
+# The Kodi artwork word of a file of a video, before the extension.
+_ARTWORK = re.compile(rf'-(?:{ARTWORK_WORDS})(?=\.[^./]*$)')
 
 
 class LibraryTree:
@@ -282,15 +287,15 @@ class Folder:
 
     @cached_property
     def _key_words(self) -> tuple[str, str | None]:
-        """The name and the year words of the folder name, without the
-        order tag of a film of a collection."""
-        return _KEY.fullmatch(self.path.rpartition('/')[2]).groups()
+        """The name and the year words of the folder name, in the form of
+        `_key_form`."""
+        return self._key_form.fullmatch(self.path.rpartition('/')[2]).groups()
 
     @cached_property
     def _key_form(self) -> re.Pattern[str]:
         """The form of the folder name: with the order tag of a film of a
         collection (`_FILM_KEY`), else without (`_KEY`)."""
-        raise NotImplementedError
+        return _FILM_KEY if self.place.in_film else _KEY
 
     @cached_property
     def copies(self) -> list['Copy']:
@@ -335,11 +340,13 @@ class Folder:
 
     def _leader(self, file: ListedFile) -> ListedFile | None:
         """Return the video of the longest stem of `_stems` that starts
-        the path of `file`, or None."""
+        the path of `file`, or that path without its artwork word
+        (`_ARTWORK`), or None."""
         starts = [
-            file.path[: at + 1]
-            for at, char in enumerate(file.path)
-                if char == '.' and file.path[: at + 1] in self._stems
+            path[: at + 1]
+            for path in (file.path, _ARTWORK.sub('', file.path))
+            for at, char in enumerate(path)
+                if char == '.' and path[: at + 1] in self._stems
         ]  # fmt: skip
         return self._stems[max(starts, key=len)] if starts else None
 
