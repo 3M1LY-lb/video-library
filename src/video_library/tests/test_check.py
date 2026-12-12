@@ -3812,6 +3812,11 @@ class VideosByFolderTests(TestCase):
                 ['staging/a.mkv'],
                 {},
             ),
+            (
+                'keys a video outside the roots by its first 2 parts',
+                ['other/x/sub/a.mkv'],
+                {'other/x': ['other/x/sub/a.mkv']},
+            ),
         ):
             with t.subTest(title):
                 ret = _videos_by_folder(paths)

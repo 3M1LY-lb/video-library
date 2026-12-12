@@ -2,7 +2,6 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
@@ -32,7 +31,7 @@ from video_library.library import (
 )
 from video_library.listing import DriveListing, path_problem
 from video_library.names import MOVIE_FOLDER, NAME
-from video_library.paths import REMOVED, in_removed
+from video_library.paths import REMOVED, collections_of, in_removed, read_path
 from video_library.placement import (
     LABEL_NUMBER_TAGS,
     SUBTITLES,
@@ -431,11 +430,11 @@ class PlanCheck:
     @cached_property
     def _listed_video_folders(self) -> dict[str, list[str]]:
         """The listed videos outside `extras/`, by their library folder."""
-        return _videos_by_folder(
+        return _videos_by_folder([
             listed.path
             for listed in self._listing.files
                 if '/extras/' not in listed.path
-        )  # fmt: skip
+        ])  # fmt: skip
 
     @property
     def _nomedia_extras(self) -> set[str]:
@@ -755,11 +754,11 @@ class PlanCheck:
     def _kept_videos(self) -> dict[str, list[str]]:
         """The paths of the videos that keep rows leave in a library
         folder, by the folder, without the paths of `_paths_in_place`."""
-        return _videos_by_folder(
+        return _videos_by_folder([
             path
             for path in self._kept_paths
                 if path not in self._paths_in_place
-        )  # fmt: skip
+        ])  # fmt: skip
 
     @property
     def _width_problems(self) -> list[str]:
@@ -1305,17 +1304,18 @@ def _reading_line(path: str, read: tuple[str, str]) -> str:
     return f'Kodi reads {reading} from {path}'
 
 
-def _videos_by_folder(paths: Iterable[str]) -> dict[str, list[str]]:
-    """Return the paths of `paths` that name a video in a library folder,
-    by the folder. A folder two levels below `movies/` other than `extras`
-    is the film folder of a collection."""
+def _videos_by_folder(paths: list[str]) -> dict[str, list[str]]:
+    """Return the paths of `paths` that name a video below a folder, by
+    their library folder in the collections of `paths` (`collections_of`).
+    Outside `shows/` and `movies/`, the first 2 parts of a path name its
+    folder."""
+    collections = collections_of(paths)
     videos: dict[str, list[str]] = {}
     for path in paths:
-        parts = path.split('/')
-        if len(parts) > 2 and path.endswith(VIDEO_EXTENSIONS):
-            film = parts[0] == 'movies' and len(parts) > 3
-            depth = 3 if film and parts[2] != 'extras' else 2
-            videos.setdefault('/'.join(parts[:depth]), []).append(path)
+        if path.count('/') > 1 and path.endswith(VIDEO_EXTENSIONS):
+            folder = read_path(path, collections).folder
+            key = folder or '/'.join(path.split('/')[:2])
+            videos.setdefault(key, []).append(path)
     return videos
 
 

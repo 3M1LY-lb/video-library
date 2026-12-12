@@ -4,6 +4,25 @@ from video_library import paths
 from video_library.paths import LibraryPath
 
 
+class CollectionsOfTests(TestCase):
+    """Unit tests for video_library.paths.collections_of."""
+
+    def test_names_each_folder_above_a_film_folder(t) -> None:
+        for given, expected in (
+            (['movies/c/f1/f1.mkv'], {'c'}),
+            (['movies/c/f1/extras/f1.a.mkv'], {'c'}),
+            (['movies/c//f1.mkv'], {'c'}),
+            (['movies/c/f1/f1.mkv', 'movies/d/f2/sub/f2.mkv'], {'c', 'd'}),
+            (['movies/c/extras/c.a.mkv'], set()),
+            (['movies/f1/f1.mkv'], set()),
+            (['shows/x/s01/x.s01e01.mkv'], set()),
+            (['other/x/y/a.mkv'], set()),
+        ):
+            with t.subTest(given[-1]):
+                ret = paths.collections_of(given)
+                t.assertEqual(ret, expected)
+
+
 class ReadPathTests(TestCase):
     """Unit tests for video_library.paths.read_path."""
 

@@ -1,12 +1,35 @@
 """The place of a relative path in the library: its library folder and the
 path below that folder."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
 from video_library.catalog import LIBRARY_ROOTS
 
 REMOVED = '_removed/'
+
+
+def collections_of(paths: Iterable[str]) -> frozenset[str]:
+    """Return the names of the folders of `movies/` with a path of `paths`
+    below one of their folders other than `extras/`.
+
+    Parameters
+    ----------
+    paths
+        Relative paths, such as `movies/c/f1/f1.mkv`.
+
+    Returns
+    -------
+    frozenset[str]
+        The names, such as `c` for `movies/c/f1/f1.mkv`.
+    """
+    return frozenset(
+        place.top
+        for place in map(read_path, paths)
+            if place.side == 'movies'
+            and '/' in place.inner
+            and not place.in_extras
+    )  # fmt: skip
 
 
 def read_path(path: str, collections: Collection[str] = ()) -> 'LibraryPath':
