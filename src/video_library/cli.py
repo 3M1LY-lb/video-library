@@ -318,6 +318,8 @@ def _read(cache: Cache, arguments: Namespace) -> list[str]:
     """Return the records of the title that a read action names."""
     kind = LOOKUP_KINDS[arguments.action]
     ident = arguments.id
+    if arguments.name is not None:
+        ident = cache.find(kind, arguments.name, arguments.year)
     return cache.read(kind, ident, getattr(arguments, 'season', None))
 
 

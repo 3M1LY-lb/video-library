@@ -1,6 +1,7 @@
 """The cache of TMDb facts: one checked JSON file per show or film."""
 
 import re
+import sys
 from collections.abc import Iterator
 from contextlib import suppress
 from datetime import (
@@ -259,7 +260,31 @@ class Cache:
         ValueError
             The folder of `kind` is a symbolic link.
         """
-        raise NotImplementedError
+        wanted = slug(name)
+        found = [
+            entry
+            for entry in self._entries(kind)
+            if wanted in entry.names and (year is None or entry.year == year)
+        ]
+        fresh = [
+            entry
+            for entry in found
+                if not self._expired(entry)
+        ]  # fmt: skip
+        if found and not fresh:
+            last = max(entry.expiry for entry in found)
+            raise Miss(
+                f'miss: {kind} {name!r} expired on {last:{_DAY}}; hand over '
+                "a new website answer with 'lookup take'"
+            )
+        if not fresh:
+            raise Miss(
+                f'miss: {kind} {name!r}; hand over the website answer with '
+                "'lookup take'"
+            )
+        if len(fresh) > 1:
+            raise Miss(*(entry.candidate for entry in fresh))
+        return fresh[0].id
 
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
@@ -313,7 +338,18 @@ class Cache:
         of an entry, in the order of the file names. Write a `skipped:`
         line to the standard error for an entry that does not load. Raises
         as `_stored` does."""
-        raise NotImplementedError
+        folder = self._kind_folder(kind)
+        paths = sorted(folder.iterdir()) if folder.is_dir() else []
+        for path in paths:
+            if _ENTRY_NAME.fullmatch(path.name):
+                try:
+                    entry = self._stored(kind, int(path.stem))
+                except _BadEntry as bad:
+                    sys.stderr.write(
+                        f'skipped: {kind}/{path.name}: {bad.reason}\n'
+                    )
+                    continue
+                yield entry
 
     def _expired(self, entry: 'Entry') -> bool:
         """Return whether `entry` is more than 180 days old by the clock."""
@@ -570,23 +606,25 @@ class Entry:
     def names(self) -> set[str]:
         """The slugs of the title and of the original title, without an
         empty slug. Raises as `kind` does."""
-        raise NotImplementedError
+        return {slug(title) for title in self._titles} - {''}
 
     @property
     def _titles(self) -> tuple[str, str]:
         """The title and the original title, or an empty text."""
-        raise NotImplementedError
+        return (self._facts['title'], self._facts.get('original_title', ''))
 
     @property
     def year(self) -> int | None:
         """The first-air year of the show or the release year of the film,
         or None. Raises as `kind` does."""
-        raise NotImplementedError
+        return self._facts.get('year')
 
     @property
     def candidate(self) -> str:
         """The `candidate` record of the title. Raises as `kind` does."""
-        raise NotImplementedError
+        return _record(
+            'candidate', id=self.id, title=self._facts['title'], year=self.year
+        )
 
 
 class Miss(ValueError):
