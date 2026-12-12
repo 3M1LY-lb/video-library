@@ -8,7 +8,7 @@ from io import StringIO
 from pathlib import Path
 from re import error as PatternError
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, patch, sentinel
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from video_library import cli
 from video_library.apply import RunStopped
@@ -43,6 +43,7 @@ def plan_check(problems: list[str], notes: list[str]) -> Mock:
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
+    @patch(f'{SRC}._lookup_lines', autospec=True)
     # The double of counted marks each count, so each count site shows in
     # the expected output.
     @patch(
@@ -73,6 +74,7 @@ class MainTests(TestCase):
         drive_run: Mock,
         escaped: Mock,
         counted: Mock,
+        lookup_lines: Mock,
     ) -> None:
         with t.subTest('default parameters'):
             check_plan.return_value = plan_check([], [])
@@ -84,6 +86,18 @@ class MainTests(TestCase):
             check_plan.assert_called_once_with(
                 Path('l.tsv'), Path('p.tsv'), None, None
             )
+
+        with t.subTest('lookup runs a lookup action'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            lookup_lines.return_value = ['taken: tv 7']
+
+            ret = main(
+                ['lookup', 'take', '--answer', 'a.json', '--cache', 'c']
+            )
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(stdout.getvalue(), '<taken: tv 7>\n')
 
         with t.subTest(
             'plan writes the plan, counts its rows, and prints its notes'
@@ -688,4 +702,85 @@ class InspectLinesTests(TestCase):
         )
         import_listing.assert_called_once_with(
             sentinel.listing, Path('b.json')
+        )
+
+
+class LookupTests(TestCase):
+    """Unit tests for video_library.cli._lookup."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}._lookup_lines', autospec=True)
+    @patch(f'{SRC}.datetime', autospec=True)
+    @patch(f'{SRC}.Cache', autospec=True)
+    def test_prints_the_lines_of_an_action(
+        t, cache: Mock, datetime: Mock, lookup_lines: Mock, stdout: StringIO
+    ) -> None:
+        lookup_lines.return_value = ['taken: tv 7', 'title\tid=7']
+        arguments = Namespace(cache=Path('cache'))
+
+        ret = cli._lookup(arguments)
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(stdout.getvalue(), 'taken: tv 7\ntitle\tid=7\n')
+        cache.assert_called_once_with(Path('cache'), datetime.now.return_value)
+        datetime.now.assert_called_once_with(cli.UTC)
+        lookup_lines.assert_called_once_with(cache.return_value, arguments)
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}._lookup_lines', autospec=True)
+    def test_reports_a_stop(t, lookup_lines: Mock, stdout: StringIO) -> None:
+        for stop in (ValueError('bad value'), OSError('no file')):
+            with t.subTest(str(stop)):
+                stdout.truncate(0)
+                stdout.seek(0)
+                lookup_lines.side_effect = stop
+
+                ret = cli._lookup(Namespace(cache=Path('cache')))
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), f'lookup stopped: {stop}\n')
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}._lookup_lines', autospec=True)
+    def test_stops_without_a_cache_folder(
+        t, lookup_lines: Mock, stdout: StringIO
+    ) -> None:
+        ret = cli._lookup(Namespace(cache=None))
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(
+            stdout.getvalue(),
+            'lookup stopped: no --cache; give --cache <folder>, a folder '
+            'outside the repo\n',
+        )
+        lookup_lines.assert_not_called()
+
+
+class LookupLinesTests(TestCase):
+    """Unit tests for video_library.cli._lookup_lines."""
+
+    def test_takes_an_answer(t) -> None:
+        cache = Mock(spec=cli.Cache)
+        arguments = Namespace(
+            action='take', answer=Path('answer.json'), replace=True
+        )
+
+        ret = cli._lookup_lines(cache, arguments)
+
+        t.assertIs(ret, cache.take.return_value)
+        cache.take.assert_called_once_with(Path('answer.json'), True)
+
+
+class PrintRecordTests(TestCase):
+    """Unit tests for video_library.cli._print_record."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda f: f'<{f}>')
+    def test__print_record(t, escaped: Mock, stdout: StringIO) -> None:
+        cli._print_record('title\tid=7\ttitle=a\\b')
+
+        t.assertEqual(stdout.getvalue(), '<title>\t<id=7>\t<title=a\\\\b>\n')
+        t.assertEqual(
+            escaped.mock_calls,
+            [call('title'), call('id=7'), call('title=a\\\\b')],
         )

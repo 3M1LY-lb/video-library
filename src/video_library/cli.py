@@ -1,5 +1,5 @@
 """The command line: `video-library plan`, `check`, the drive commands,
-`inspect` and `skill`."""
+`inspect`, `lookup` and `skill`."""
 
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
@@ -18,6 +18,9 @@ from video_library.lib import (
     import_listing,
     read_guide,
     write_plan,
+)
+from video_library.tmdb import (
+    Cache,
 )
 
 PLAN_INPUTS = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
@@ -54,6 +57,12 @@ BATCH_HELP = (
     'listed paths from it.'
 )
 
+CACHE_HELP = (
+    'The cache folder of the TMDb facts. No lookup action has a default '
+    'folder: the cache holds the titles of a library, so it stays outside '
+    'each repo.'
+)
+
 
 def main(argv: list[str] | None = None) -> int:
     """Run one command and return its exit code.
@@ -76,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         return _check(arguments)
     if arguments.command == 'inspect':
         return _inspect(arguments)
+    if arguments.command == 'lookup':
+        return _lookup(arguments)
     if arguments.command == 'skill':
         print(read_guide())
         return 0
@@ -122,6 +133,20 @@ def _parser() -> ArgumentParser:
         'status', help='print the state of the save file of a batch'
     )
     status.add_argument('--batch', type=_batch, required=True)
+    lookup = commands.add_parser(
+        'lookup', help='store or print the TMDb facts of a show or a film'
+    )
+    asks = lookup.add_subparsers(dest='action', required=True)
+    take = asks.add_parser(
+        'take', help='store a website answer of TMDb facts in the cache'
+    )
+    take.add_argument('--answer', type=Path, required=True)
+    take.add_argument('--cache', type=Path, help=CACHE_HELP)
+    take.add_argument(
+        '--replace',
+        action='store_true',
+        help='store the answer in place of the entry of another title',
+    )
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -238,6 +263,25 @@ def _inspect_lines(arguments: Namespace) -> list[str]:
         f'files: {len(save_file.files)}',
         f'folders: {len(save_file.folders)}',
     ]
+
+
+def _lookup(arguments: Namespace) -> int:
+    """Run one lookup action and print its lines, or report a stop without
+    a traceback."""
+    raise NotImplementedError
+
+
+def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
+    """Run one lookup action on `cache` and return the lines that it
+    prints."""
+    raise NotImplementedError
+
+
+def _print_record(line: str) -> None:
+    """Print one line of tab-separated fields as it comes, each field in
+    the form that `escaped` gives after a double of each backslash, so
+    that a backslash of the text reads apart from an escape."""
+    raise NotImplementedError
 
 
 def _drive(arguments: Namespace) -> int:

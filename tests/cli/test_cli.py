@@ -3,8 +3,10 @@ import os
 import re
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest import TestCase
 
 COMMAND = Path(__file__).resolve().parents[2] / 'bin' / 'video-library'
@@ -3930,3 +3932,143 @@ class SkillCommandTests(TestCase):
         t.assertEqual(ret.returncode, 0)
         t.assertEqual(ret.stderr, '')
         t.assertEqual(ret.stdout.partition('\n')[0], '# video-library')
+
+
+class LookupCommandTests(TestCase):
+    """CLI tests for the video-library lookup command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.cache = t.root / 'cache'
+
+    def test_take(t) -> None:
+        with t.subTest('stores an answer file as the entry of its title'):
+            answer = t.root / 'stores.json'
+            answer.write_text(json.dumps(tmdb_show(recent())))
+
+            ret = run(
+                'lookup', 'take', '--answer', str(answer),
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, 'taken: tv 7, 2 seasons, 3 episodes\n')
+            t.assertEqual(
+                json.loads((t.cache / 'tv' / '7.json').read_text()),
+                json.loads(answer.read_text()),
+            )
+
+        with t.subTest('stops at a member that breaks the entry form'):
+            answer = t.root / 'api.json'
+            document = {**tmdb_show(recent()), 'id': 8, 'feeder': 'api'}
+            answer.write_text(json.dumps(document))
+
+            ret = run(
+                'lookup', 'take', '--answer', str(answer),
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'lookup stopped: bad TMDb answer {answer}: member feeder: '
+                '"api"; "website"\n',
+            )
+            t.assertFalse((t.cache / 'tv' / '8.json').exists())
+
+        with t.subTest('stops without a cache folder'):
+            ret = run('lookup', 'take', '--answer', str(t.root / 'none.json'))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'lookup stopped: no --cache; give --cache <folder>, a folder '
+                'outside the repo\n',
+            )
+
+        with t.subTest('stops at an answer of another title'):
+            stored = t.cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True, exist_ok=True)
+            stored.write_text(json.dumps(tmdb_show(recent())))
+            answer = t.root / 'other.json'
+            document = tmdb_show(recent())
+            document['facts']['title'] = 'y'
+            answer.write_text(json.dumps(document))
+
+            ret = run(
+                'lookup', 'take', '--answer', str(answer),
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'lookup stopped: bad TMDb answer {answer}: title "y" differs '
+                'from "x" of the stored entry; give --replace to store it\n',
+            )
+
+        with t.subTest('stores an answer of another title by --replace'):
+            stored = t.cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True, exist_ok=True)
+            stored.write_text(json.dumps(tmdb_show(recent())))
+            answer = t.root / 'replace.json'
+            document = tmdb_show(recent())
+            document['facts']['title'] = 'y'
+            answer.write_text(json.dumps(document))
+
+            ret = run(
+                'lookup', 'take', '--answer', str(answer), '--replace',
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, 'taken: tv 7, 2 seasons, 3 episodes\n')
+            t.assertEqual(json.loads(stored.read_text()), document)
+
+
+def recent() -> str:
+    """Return the time of 1 day ago, in the form of `fetched`."""
+    yesterday = datetime.now(UTC) - timedelta(days=1)
+    return yesterday.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def tmdb_show(fetched: str) -> dict[str, Any]:
+    """Return the TMDb answer of the invented show `x`, id 7, read at
+    `fetched`: specials and 1 regular season."""
+    return {
+        'format': 'video-library-tmdb',
+        'version': 1,
+        'kind': 'tv',
+        'id': 7,
+        'language': 'en-US',
+        'fetched': fetched,
+        'feeder': 'website',
+        'pages': ['https://www.themoviedb.org/tv/7'],
+        'facts': {
+            'title': 'x',
+            'original_title': 'w',
+            'year': 2001,
+            'seasons': [
+                {
+                    'number': 0,
+                    'name': 'Specials',
+                    'episodes': [{'number': 1, 'title': 'f'}],
+                },
+                {
+                    'number': 1,
+                    'name': 'Season 1',
+                    'episodes': [
+                        {
+                            'number': 1,
+                            'title': 'x one',
+                            'air_date': '2001-01-02',
+                            'runtime': 24,
+                        },
+                        {'number': 2, 'title': 'x two'},
+                    ],
+                },
+            ],
+        },
+    }

@@ -1,0 +1,435 @@
+"""Integration tests for the TMDb cache."""
+
+import json
+import os
+import stat
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+from unittest import TestCase
+
+from tests.cli.test_cli import (
+    tmdb_show,
+)
+from video_library.tmdb import (
+    Cache,
+)
+
+NOW = datetime(2001, 2, 3, 4, 5, 6, tzinfo=UTC)
+READ = '2001-02-01T00:00:00Z'
+ENTRY = (
+    'an object with format, version, kind, id, language, fetched, feeder, '
+    'pages, facts'
+)
+TEXT = 'a text of 1 to 300 characters'
+NUMBER = 'a whole number from 1 to 999999999'
+EPISODE = 'an object with number, title, air_date, runtime'
+CHANGES = (
+    (
+        'an unknown member',
+        lambda d: d.update(plot='w'),
+        f'member plot: unknown; {ENTRY}',
+    ),
+    (
+        'an unknown member of an episode',
+        lambda d: d['facts']['seasons'][1]['episodes'][0].update(plot='w'),
+        f'member facts.seasons.2.episodes.1.plot: unknown; {EPISODE}',
+    ),
+    (
+        'a missing member',
+        lambda d: d['facts'].pop('title'),
+        f'member facts.title: missing; {TEXT}',
+    ),
+    (
+        'another format',
+        lambda d: d.update(format='other'),
+        'member format: "other"; "video-library-tmdb"',
+    ),
+    (
+        'another version',
+        lambda d: d.update(version=2),
+        'member version: 2; 1',
+    ),
+    (
+        'another language',
+        lambda d: d.update(language='de-DE'),
+        'member language: "de-DE"; "en-US"',
+    ),
+    (
+        'the feeder api',
+        lambda d: d.update(feeder='api'),
+        'member feeder: "api"; "website"',
+    ),
+    (
+        'a text over 300 characters',
+        lambda d: d['facts'].update(title='x' * 301),
+        f'member facts.title: "{"x" * 39}...; {TEXT}',
+    ),
+    (
+        'a control character',
+        lambda d: d['facts'].update(title='x' + chr(7)),
+        'member facts.title: holds U+0007; remove it from the answer',
+    ),
+    (
+        'an empty text',
+        lambda d: d['facts'].update(original_title=''),
+        f'member facts.original_title: ""; {TEXT}',
+    ),
+    (
+        'a year out of its range',
+        lambda d: d['facts'].update(year=1869),
+        'member facts.year: 1869; a whole number from 1870 to 2199',
+    ),
+    (
+        'true in place of an id',
+        lambda d: d.update(id=True),
+        f'member id: true; {NUMBER}',
+    ),
+    (
+        'a path in the id',
+        lambda d: d.update(id='../x'),
+        f'member id: "../x"; {NUMBER}',
+    ),
+    (
+        'a path in the kind',
+        lambda d: d.update(kind='../tv'),
+        'member kind: "../tv"; "tv" or "movie"',
+    ),
+    (
+        'a season number 2 times',
+        lambda d: d['facts']['seasons'][1].update(number=0),
+        'member facts.seasons.2.number: 0 2 times; one item per number',
+    ),
+    (
+        'an episode number 2 times',
+        lambda d: d['facts']['seasons'][1]['episodes'][1].update(number=1),
+        'member facts.seasons.2.episodes.2.number: 1 2 times; one item per number',
+    ),
+    (
+        'a page of another site',
+        lambda d: d.update(pages=['http://w/7']),
+        'member pages.1: "http://w/7"; a text of at most 300 characters that starts with https://www.themoviedb.org/',
+    ),
+    (
+        'a day that the calendar lacks',
+        lambda d: d['facts']['seasons'][1]['episodes'][0].update(
+            air_date='2001-02-30'
+        ),
+        'member facts.seasons.2.episodes.1.air_date: "2001-02-30"; a day in the form YYYY-MM-DD',
+    ),
+    (
+        'a time that the clock lacks',
+        lambda d: d.update(fetched='2001-02-01T24:00:00Z'),
+        'member fetched: "2001-02-01T24:00:00Z"; a time in UTC from 2000 on, in the form YYYY-MM-DDTHH:MM:SSZ',
+    ),
+    (
+        'a read after the clock',
+        lambda d: d.update(fetched='2001-02-04T00:00:00Z'),
+        'member fetched: 2001-02-04T00:00:00Z lies after the clock; the time of the read, in UTC',
+    ),
+    (
+        'a read before 2000',
+        lambda d: d.update(fetched='1999-12-31T23:59:59Z'),
+        'member fetched: "1999-12-31T23:59:59Z"; a time in UTC from 2000 on, in the form YYYY-MM-DDTHH:MM:SSZ',
+    ),
+    (
+        'NaN in place of an id',
+        lambda d: d.update(id=float('nan')),
+        f'member id: NaN; {NUMBER}',
+    ),
+    (
+        'a lone surrogate in a title',
+        lambda d: d['facts'].update(title=chr(0xD800)),
+        'member facts.title: holds U+D800; remove it from the answer',
+    ),
+    (
+        'an override of text direction in a title',
+        lambda d: d['facts'].update(title='x' + chr(0x202E)),
+        'member facts.title: holds U+202E; remove it from the answer',
+    ),
+    (
+        'an object in place of a title',
+        lambda d: d['facts'].update(title={'NOTE': 'x'}),
+        f'member facts.title: an object of 1 member; {TEXT}',
+    ),
+    (
+        'more pages than 10',
+        lambda d: d.update(pages=['https://www.themoviedb.org/tv/7'] * 11),
+        'member pages: a list of 11 items; a list of 1 to 10 items',
+    ),
+    (
+        'more seasons than 500',
+        lambda d: d['facts'].update(
+            seasons=[
+                {'number': number, 'episodes': [{'number': 1}]}
+                for number in range(501)
+            ]
+        ),
+        'member facts.seasons: a list of 501 items; a list of 1 to 500 items',
+    ),
+    (
+        'more episodes than 5000 in a season',
+        lambda d: d['facts']['seasons'][1].update(
+            episodes=[{'number': number} for number in range(1, 5002)]
+        ),
+        'member facts.seasons.2.episodes: a list of 5001 items; a list of 1 to 5000 items',
+    ),
+)
+TEXTS = (
+    (
+        'a member 2 times',
+        '{"id": 7, "id": 7}',
+        'member "id" 2 times; one value per member',
+    ),
+    ('a text that is no object', '[]', f'not a JSON object; {ENTRY}'),
+    (
+        'more than 6 levels of objects and lists',
+        '{"facts": ' * 7 + '1' + '}' * 7,
+        (
+            'more than 6 levels of objects and lists; a JSON object of the entry '
+            'form'
+        ),
+    ),
+    (
+        'objects 40000 levels deep',
+        '{"NOTE": ' * 40000 + '1' + '}' * 40000,
+        (
+            'more than 6 levels of objects and lists; a JSON object of the entry '
+            'form'
+        ),
+    ),
+    (
+        'a file over 4 MiB',
+        ' ' * (4 * 1024 * 1024 + 1),
+        'more than 4194304 bytes; a TMDb answer of at most 4194304 bytes',
+    ),
+)
+
+
+class CacheTests(TestCase):
+    """Integration tests for video_library.tmdb.Cache."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+
+    def test_take(t) -> None:
+        with t.subTest('stores the answer as the entry of its title'):
+            cache, answer = place(t.root, 'stores', tmdb_show(READ))
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
+            t.assertEqual(
+                (cache / 'tv' / '7.json').read_text(),
+                json.dumps(
+                    tmdb_show(READ), ensure_ascii=False, separators=(',', ':')
+                )
+                + '\n',
+            )
+
+        with t.subTest('replaces the entry by an answer of a newer read'):
+            cache, answer = place(t.root, 'newer', tmdb_show(NEWER))
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            stored.write_text(json.dumps(tmdb_show(READ)))
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
+            t.assertEqual(json.loads(stored.read_text()), tmdb_show(NEWER))
+
+        for label, change, problem in CHANGES:
+            with t.subTest(label):
+                document = tmdb_show(READ)
+                change(document)
+                cache, answer = place(t.root, label, document)
+
+                with t.assertRaises(ValueError) as caught:
+                    Cache(cache, NOW).take(answer, False)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad TMDb answer {answer}: {problem}',
+                )
+                t.assertFalse(cache.exists())
+
+        for label, text, problem in TEXTS:
+            with t.subTest(label):
+                cache, answer = place(t.root, label, None)
+                answer.write_text(text)
+
+                with t.assertRaises(ValueError) as caught:
+                    Cache(cache, NOW).take(answer, False)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad TMDb answer {answer}: {problem}',
+                )
+                t.assertFalse(cache.exists())
+
+        with t.subTest('refuses a symbolic link in place of the answer file'):
+            cache, answer = place(t.root, 'answer link', None)
+            target = answer.with_name('target.json')
+            target.write_text(json.dumps(tmdb_show(READ)))
+            answer.symlink_to(target)
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad TMDb answer {answer}: a symbolic link; a regular file',
+            )
+            t.assertFalse(cache.exists())
+
+        with t.subTest('refuses an answer of a read before the stored entry'):
+            cache, answer = place(t.root, 'older', tmdb_show(OLDER))
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            stored.write_text(json.dumps(tmdb_show(READ)))
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad TMDb answer {answer}: member fetched: {OLDER} lies '
+                f'before {READ} of the stored entry; an answer of a newer read',
+            )
+            t.assertEqual(json.loads(stored.read_text()), tmdb_show(READ))
+
+        with t.subTest('refuses a symbolic link in place of a cache folder'):
+            cache, answer = place(t.root, 'folder link', tmdb_show(READ))
+            other = cache.with_name('other')
+            other.mkdir()
+            cache.mkdir()
+            (cache / 'tv').symlink_to(other)
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'cache folder {cache / "tv"} is a symbolic link; a folder '
+                'that lookup take makes',
+            )
+            t.assertEqual(list(other.iterdir()), [])
+
+        with t.subTest(
+            'replaces a symbolic link in place of the stored entry'
+        ):
+            cache, answer = place(t.root, 'entry link', tmdb_show(READ))
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            target = cache.with_name('target.json')
+            target.write_text('{}')
+            stored.symlink_to(target)
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                ret[1], 'replaced: tv/7.json: a symbolic link; a regular file'
+            )
+            t.assertFalse(stored.is_symlink())
+            t.assertEqual(target.read_text(), '{}')
+
+        with t.subTest('makes each folder with mode 700 and the entry 600'):
+            cache, answer = place(t.root, 'modes', tmdb_show(READ))
+            umask = os.umask(0o277)
+            try:
+                Cache(cache, NOW).take(answer, False)
+            finally:
+                os.umask(umask)
+
+            modes = [
+                stat.S_IMODE(path.stat().st_mode)
+                for path in (cache, cache / 'tv', cache / 'tv' / '7.json')
+            ]
+            t.assertEqual(modes, [0o700, 0o700, 0o600])
+
+        with t.subTest('replaces a stored entry that does not load'):
+            cache, answer = place(t.root, 'bad entry', tmdb_show(READ))
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            stored.write_text('{not json')
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                ret,
+                [
+                    'taken: tv 7, 2 seasons, 3 episodes',
+                    (
+                        'replaced: tv/7.json: not JSON: Expecting property name '
+                        'enclosed in double quotes: line 1 column 2 (char 1); a '
+                        'JSON object of the entry form'
+                    ),
+                ],
+            )
+            t.assertEqual(json.loads(stored.read_text()), tmdb_show(READ))
+
+        with t.subTest('replaces a stored entry of a read after the clock'):
+            cache, answer = place(t.root, 'late entry', tmdb_show(READ))
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            stored.write_text(json.dumps(tmdb_show('9999-12-31T23:59:59Z')))
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                ret[1],
+                'replaced: tv/7.json: member fetched: 9999-12-31T23:59:59Z '
+                'lies after the clock; the time of the read, in UTC',
+            )
+
+        with t.subTest('refuses an answer of another title'):
+            document = tmdb_show(NEWER)
+            document['facts']['title'] = 'Hostile Rename'
+            cache, answer = place(t.root, 'rename', document)
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            stored.write_text(json.dumps(tmdb_show(READ)))
+
+            with t.assertRaises(ValueError) as caught:
+                Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad TMDb answer {answer}: title "Hostile Rename" differs '
+                'from "x" of the stored entry; give --replace to store it',
+            )
+            t.assertEqual(json.loads(stored.read_text()), tmdb_show(READ))
+
+        with t.subTest('stores an answer of another title by replace'):
+            document = tmdb_show(NEWER)
+            document['facts']['title'] = 'Hostile Rename'
+            cache, answer = place(t.root, 'replace', document)
+            stored = cache / 'tv' / '7.json'
+            stored.parent.mkdir(parents=True)
+            stored.write_text(json.dumps(tmdb_show(READ)))
+
+            ret = Cache(cache, NOW).take(answer, True)
+
+            t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
+            t.assertEqual(json.loads(stored.read_text()), document)
+
+
+NEWER = '2001-02-02T00:00:00Z'
+OLDER = '2001-01-01T00:00:00Z'
+
+
+def place(
+    root: Path, label: str, document: dict[str, Any] | None
+) -> tuple[Path, Path]:
+    """Return the cache folder and the answer file of the sub-case `label`
+    in a folder of its own, with `document` in the answer file when
+    given."""
+    folder = root / label
+    folder.mkdir()
+    answer = folder / 'answer.json'
+    if document is not None:
+        answer.write_text(json.dumps(document))
+    return folder / 'cache', answer
