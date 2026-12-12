@@ -410,11 +410,12 @@ class PlanCheck:
     @cached_property
     def _collection_extras(self) -> set[str]:
         """The `extras/` folder of each collection folder of the plan or of
-        the listing."""
+        the listing, and each `extras/` folder of a collection with a
+        `.nomedia` file. Kodi reads no video of a folder with that file."""
         return {
             f'{folder}/extras'
             for folder in self._collections | self._listed_collections
-        }
+        } | self._nomedia_extras
 
     @property
     def _listed_collections(self) -> set[str]:
@@ -442,13 +443,24 @@ class PlanCheck:
         """The `extras` folders two levels below `movies/` with a kept or a
         new `.nomedia` file, apart from the `extras` folder of a single
         film."""
-        raise NotImplementedError
+        return {
+            path.removesuffix('/.nomedia')
+            for path in [*self._library_paths, *self._kept_paths]
+                if _EXTRAS_NOMEDIA.fullmatch(path)
+                and path.rsplit('/', 2)[0] not in self._single_film_folders
+        }  # fmt: skip
 
     @property
     def _single_film_folders(self) -> set[str]:
         """The folders of `movies/` with a kept or a new video of their
         own."""
-        raise NotImplementedError
+        return {
+            path.rpartition('/')[0]
+            for path in [*self._library_paths, *self._kept_paths]
+                if path.count('/') == 2
+                and path.startswith('movies/')
+                and path.endswith(VIDEO_EXTENSIONS)
+        }  # fmt: skip
 
     @cached_property
     def _movie_info_paths(self) -> list[str]:

@@ -308,7 +308,10 @@ name from it. So `movies/film.2001/extras/making.of.mp4` gets
 `Kodi reads 'making of' from movies/film.2001/extras/making.of.mp4`.
 `check` does not test the name of a video in the `extras/` folder of a
 collection: a folder of `movies/` with a film folder in the plan or in
-the listing.
+the listing. `check` also skips a video in a folder `movies/<x>/extras/`
+with a kept or a new `.nomedia` file, when `movies/<x>` is a collection:
+a folder without a kept or a new video of its own. Kodi reads no video
+of such a folder.
 
 A `keep` row (see Plan files) needs two equal paths that are not empty,
 and `check` counts it as the one row of its listed file. `check` does not
