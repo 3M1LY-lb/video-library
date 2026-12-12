@@ -1,23 +1,9 @@
-from errno import ENXIO
-from os import (
-    O_CLOEXEC,
-    O_CREAT,
-    O_DIRECTORY,
-    O_EXCL,
-    O_NOCTTY,
-    O_NOFOLLOW,
-    O_NONBLOCK,
-    O_RDONLY,
-    O_WRONLY,
-)
 from pathlib import Path
-from stat import S_IFIFO, S_IFREG
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
     Mock,
     PropertyMock,
-    call,
     patch,
     sentinel,
 )
@@ -25,17 +11,15 @@ from unittest.mock import (
 from video_library.batch import (
     ListedFile,
     SaveFile,
-    _BadFile,
-    _BadMember,
     _entries_of,
-    _finite_number,
     _is_utc_time,
     _listing_state_of,
-    _members,
     _names_a_listing,
-    _read_whole,
-    _shown,
-    _write_whole,
+)
+from video_library.wholefile import (
+    BadFile,
+    BadMember,
+    members,
 )
 
 SRC = 'video_library.batch'
@@ -48,7 +32,6 @@ LONG_PATH = 'a' * 10000
 CUT_PATH = f'{"a" * 200}...'
 KNOWN_FORMAT = 'format "video-library-batch", version 1'
 READS = 'the tool reads format "video-library-batch", version 1'
-UTF8 = 'a text that encodes as UTF-8'
 
 
 def entry(
@@ -230,12 +213,12 @@ class SaveFileTests(TestCase):
                 )
 
     @patch(
-        f'{SRC}._finite_number',
+        f'{SRC}.finite_number',
         autospec=True,
-        side_effect=_BadMember('number detail'),
+        side_effect=BadMember('number detail'),
     )
-    @patch(f'{SRC}._read_whole', autospec=True)
-    @patch(f'{SRC}._members', autospec=True, side_effect=_members)
+    @patch(f'{SRC}.read_whole', autospec=True)
+    @patch(f'{SRC}.members', autospec=True, side_effect=members)
     def test__document(
         t, members: Mock, read_whole: Mock, finite_number: Mock
     ) -> None:
@@ -248,7 +231,9 @@ class SaveFileTests(TestCase):
             ret = t.save_file._document
 
             t.assertEqual(ret, {'files': [1]})
-            read_whole.assert_called_once_with(t.save_file._path)
+            read_whole.assert_called_once_with(
+                t.save_file._path, 256 * 1024 * 1024, 'save file'
+            )
             t.save_file._path.read_bytes.assert_not_called()
         for label, data, error in (
             (
@@ -291,8 +276,8 @@ class SaveFileTests(TestCase):
             )
 
         for label, text, argument in (
-            ('passes a constant to _finite_number', b'[NaN]', 'NaN'),
-            ('passes a number with an exponent to _finite_number',
+            ('passes a constant to finite_number', b'[NaN]', 'NaN'),
+            ('passes a number with an exponent to finite_number',
              b'[1e999]', '1e999'),
         ):  # fmt: skip
             with t.subTest(label):
@@ -309,11 +294,11 @@ class SaveFileTests(TestCase):
                 )
                 finite_number.assert_called_once_with(argument)
 
-        with t.subTest('refuses a member that _members refuses'):
+        with t.subTest('refuses a member that members refuses'):
             t.save_file.__dict__.pop('_document', None)
             read_whole.return_value = b'{"a": 1}'
             members.reset_mock()
-            members.side_effect = _BadMember('detail')
+            members.side_effect = BadMember('detail')
 
             with t.assertRaises(ValueError) as caught:
                 t.save_file._document
@@ -323,9 +308,9 @@ class SaveFileTests(TestCase):
             )
             members.assert_called_once_with([('a', 1)])
 
-        with t.subTest('refuses a save file that _read_whole refuses'):
+        with t.subTest('refuses a save file that read_whole refuses'):
             t.save_file.__dict__.pop('_document', None)
-            read_whole.side_effect = _BadFile('file detail')
+            read_whole.side_effect = BadFile('file detail')
 
             with t.assertRaises(ValueError) as caught:
                 t.save_file._document
@@ -707,7 +692,7 @@ class SaveFileTests(TestCase):
         autospec=True,
         return_value={'path': 'l.tsv', 'modified': 'when'},
     )
-    @patch(f'{SRC}._write_whole', autospec=True)
+    @patch(f'{SRC}.write_whole', autospec=True)
     def test_make(
         t,
         write_whole: Mock,
@@ -740,7 +725,7 @@ class SaveFileTests(TestCase):
             listing.assert_called_once_with(table_lines.return_value)
             entries_of.assert_called_once_with(listing.return_value)
             write_whole.assert_called_once_with(
-                t.save_file._path, t.save_file._data, new=True
+                t.save_file._path, t.save_file._data, 'save file', new=True
             )
         for label, entries, line in (
             (
@@ -894,385 +879,6 @@ class EntriesOfTests(TestCase):
         t.assertEqual(
             ret, [entry('a', kind='d', size=4096), entry('b.mkv', size=7)]
         )
-
-
-class WriteWholeTests(TestCase):
-    """Unit tests for video_library.batch._write_whole."""
-
-    def setUp(t) -> None:
-        t.path = MagicMock(spec=Path)
-        t.path.name = 'batch.json'
-        t.path.__str__.return_value = 'batch.json'
-        t.path.parent.__str__.return_value = 'films'
-
-    @patch(f'{SRC}.FILE_MODE', new=sentinel.mode)
-    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
-    @patch(f'{SRC}.os', autospec=True)
-    def test_writes_a_temporary_file_and_replaces_the_file(
-        t, os: Mock, token_hex: Mock
-    ) -> None:
-        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
-        file = call.fdopen().__enter__()
-
-        _write_whole(t.path, b'data')
-
-        token_hex.assert_called_once_with(8)
-        t.assertEqual(
-            os.mock_calls,
-            [
-                call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC),
-                call.open(
-                    '.batch.json.feed',
-                    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
-                    sentinel.mode,
-                    dir_fd=sentinel.folder,
-                ),
-                call.fdopen(sentinel.descriptor, 'wb'),
-                call.fdopen().__enter__(),
-                call.fchmod(sentinel.descriptor, sentinel.mode),
-                file.write(b'data'),
-                file.flush(),
-                call.fsync(sentinel.descriptor),
-                call.fdopen().__exit__(None, None, None),
-                call.replace(
-                    '.batch.json.feed',
-                    'batch.json',
-                    src_dir_fd=sentinel.folder,
-                    dst_dir_fd=sentinel.folder,
-                ),
-                call.fsync(sentinel.folder),
-                call.close(sentinel.folder),
-            ],
-        )
-
-    @patch(f'{SRC}.rename', autospec=True)
-    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
-    @patch(f'{SRC}.os', autospec=True)
-    def test_renames_a_new_file_without_a_replace(
-        t, os: Mock, token_hex: Mock, rename: Mock
-    ) -> None:
-        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
-        os.attach_mock(rename, 'noreplace_rename')
-
-        _write_whole(t.path, b'data', new=True)
-
-        os.replace.assert_not_called()
-        t.assertEqual(
-            os.mock_calls[-3:],
-            [
-                call.noreplace_rename(
-                    '.batch.json.feed', 'batch.json', sentinel.folder
-                ),
-                call.fsync(sentinel.folder),
-                call.close(sentinel.folder),
-            ],
-        )
-
-    @patch(f'{SRC}.rename', autospec=True)
-    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
-    @patch(f'{SRC}.os', autospec=True)
-    def test_cleans_up_at_a_stop(
-        t, os: Mock, token_hex: Mock, rename: Mock
-    ) -> None:
-        file = os.fdopen.return_value.__enter__.return_value
-        removal = call('.batch.json.feed', dir_fd=sentinel.folder)
-        flush = (
-            'save file written: batch.json; the flush of its folder failed: '
-            'flush'
-        )
-        for label, new, stop, effect, removals, text in (
-            ('stops at the create of the temporary file', False, os.open,
-             [sentinel.folder, OSError('stop')], [], 'stop'),
-            ('stops at the mode of the temporary file', False, os.fchmod,
-             OSError('stop'), [removal], 'stop'),
-            ('stops at the write', False, file.write, OSError('stop'),
-             [removal], 'stop'),
-            ('stops at the flush of the temporary file', False, os.fsync,
-             OSError('stop'), [removal], 'stop'),
-            ('stops at the replace', False, os.replace, OSError('stop'),
-             [removal], 'stop'),
-            ('stops at the rename', True, rename, FileExistsError('stop'),
-             [removal], 'stop'),
-            ('stops at the flush of the folder', False, os.fsync,
-             [None, OSError('flush')], [], flush),
-        ):  # fmt: skip
-            with t.subTest(label):
-                os.reset_mock(side_effect=True)
-                file.write.side_effect = rename.side_effect = None
-                os.open.side_effect = [sentinel.folder, sentinel.descriptor]
-                stop.side_effect = effect
-
-                with t.assertRaises(OSError) as caught:
-                    _write_whole(t.path, b'data', new=new)
-
-                t.assertEqual(str(caught.exception), text)
-                t.assertEqual(os.unlink.call_args_list, removals)
-                os.close.assert_called_once_with(sentinel.folder)
-
-    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
-    @patch(f'{SRC}.os', autospec=True)
-    def test_keeps_the_stop_when_the_temporary_file_is_gone(
-        t, os: Mock, token_hex: Mock
-    ) -> None:
-        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
-        os.replace.side_effect = OSError('stop')
-        os.unlink.side_effect = FileNotFoundError('gone')
-
-        with t.assertRaises(OSError) as caught:
-            _write_whole(t.path, b'data')
-
-        t.assertEqual(str(caught.exception), 'stop')
-        os.unlink.assert_called_once_with(
-            '.batch.json.feed', dir_fd=sentinel.folder
-        )
-        os.close.assert_called_once_with(sentinel.folder)
-
-    @patch(f'{SRC}.rename', autospec=True)
-    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
-    @patch(f'{SRC}.os', autospec=True)
-    def test_names_the_temporary_file_in_its_folder_at_a_stop(
-        t, os: Mock, token_hex: Mock, rename: Mock
-    ) -> None:
-        t.path.parent.__truediv__.side_effect = 'films/{}'.format
-        name = '.batch.json.feed'
-        denied = "[Errno 13] Permission denied: 'films/.batch.json.feed'"
-        for label, new, stop, effect, text in (
-            ('stops at the create of the temporary file', False, os.open,
-             [sentinel.folder, PermissionError(13, 'Permission denied', name)],
-             denied),
-            ('stops at the replace', False, os.replace,
-             PermissionError(13, 'Permission denied', name, None,
-                             'batch.json'),
-             f"{denied} -> 'films/batch.json'"),
-            ('stops at the rename', True, rename,
-             FileExistsError(17, 'File exists', name, None, 'batch.json'),
-             ("[Errno 17] File exists: 'films/.batch.json.feed' -> "
-              "'films/batch.json'")),
-            ('stops at the removal of the temporary file', False, os.unlink,
-             PermissionError(13, 'Permission denied', name), denied),
-        ):  # fmt: skip
-            with t.subTest(label):
-                os.reset_mock(side_effect=True)
-                rename.side_effect = None
-                os.open.side_effect = [sentinel.folder, sentinel.descriptor]
-                os.replace.side_effect = OSError('stop')
-                stop.side_effect = effect
-
-                with t.assertRaises(OSError) as caught:
-                    _write_whole(t.path, b'data', new=new)
-
-                t.assertEqual(str(caught.exception), text)
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_names_the_save_file_and_a_missing_folder(t, os: Mock) -> None:
-        os.open.side_effect = FileNotFoundError('folder')
-
-        with t.assertRaises(OSError) as caught:
-            _write_whole(t.path, b'data')
-
-        t.assertEqual(
-            str(caught.exception), 'no folder films for save file batch.json'
-        )
-        t.assertIsInstance(caught.exception, FileNotFoundError)
-        t.assertEqual(
-            os.mock_calls,
-            [call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC)],
-        )
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_keeps_a_stop_at_the_open_of_the_folder(t, os: Mock) -> None:
-        stop = PermissionError(13, 'Permission denied', 'films')
-        os.open.side_effect = stop
-
-        with t.assertRaises(OSError) as caught:
-            _write_whole(t.path, b'data')
-
-        t.assertIs(caught.exception, stop)
-        t.assertEqual(
-            str(caught.exception), "[Errno 13] Permission denied: 'films'"
-        )
-        t.assertEqual(
-            os.mock_calls,
-            [call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC)],
-        )
-
-
-class ShownTests(TestCase):
-    """Unit tests for video_library.batch._shown."""
-
-    def test_escapes_a_text(t) -> None:
-        ret = _shown('a\x1b')
-        t.assertEqual(ret, 'a\\x1b')
-
-    def test_cuts_a_long_text(t) -> None:
-        with t.subTest('default parameters'):
-            ret = _shown('a' * 50)
-            t.assertEqual(ret, f'{"a" * 40}...')
-
-        with t.subTest('keeps a text of the cut length'):
-            ret = _shown('a' * 200, 200)
-            t.assertEqual(ret, 'a' * 200)
-
-        with t.subTest('cuts at the given length'):
-            ret = _shown('a' * 201, 200)
-            t.assertEqual(ret, f'{"a" * 200}...')
-
-        with t.subTest('cuts the escaped text'):
-            ret = _shown('\x1b' * 20)
-            t.assertEqual(ret, '\\x1b' * 10 + '...')
-
-
-class ReadWholeTests(TestCase):
-    """Unit tests for video_library.batch._read_whole."""
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_reads_the_regular_file_without_a_block(t, os: Mock) -> None:
-        os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
-        os.O_NONBLOCK = O_NONBLOCK
-        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
-        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
-        file = os.fdopen.return_value.__enter__.return_value
-        file.read.return_value = b'data'
-
-        ret = _read_whole(Path('batch.json'))
-
-        t.assertEqual(ret, b'data')
-        os.stat.assert_called_once_with(Path('batch.json'))
-        os.open.assert_called_once_with(
-            Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK
-        )
-        os.fdopen.assert_called_once_with(
-            os.open.return_value, 'rb', closefd=False
-        )
-        os.fstat.assert_called_once_with(os.open.return_value)
-        file.read.assert_called_once_with(268435457)
-        os.close.assert_called_once_with(os.open.return_value)
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_refuses_a_file_that_is_not_regular(t, os: Mock) -> None:
-        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFIFO)
-        for label, mode, open_error, opens, closes in (
-            ('refuses a FIFO by the stat, before the open', S_IFIFO, None,
-             0, []),
-            ('refuses a FIFO that replaces the file after the stat',
-             S_IFREG, None, 1, [call(os.open.return_value)]),
-            ('refuses a socket after the stat, by the ENXIO of its open',
-             S_IFREG, OSError(ENXIO, 'No such device or address'), 1, []),
-        ):  # fmt: skip
-            with t.subTest(label):
-                os.reset_mock()
-                os.stat.return_value = Mock(spec=['st_mode'], st_mode=mode)
-                os.open.side_effect = open_error
-
-                with t.assertRaises(_BadFile) as caught:
-                    _read_whole(Path('batch.json'))
-
-                t.assertEqual(
-                    str(caught.exception), 'not a regular file; a regular file'
-                )
-                t.assertEqual(os.open.call_count, opens)
-                os.fdopen.assert_not_called()
-                t.assertEqual(os.close.call_args_list, closes)
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_keeps_another_error_of_the_open(t, os: Mock) -> None:
-        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
-        os.open.side_effect = FileNotFoundError(
-            2, 'No such file or directory', 'batch.json'
-        )
-
-        with t.assertRaises(FileNotFoundError) as caught:
-            _read_whole(Path('batch.json'))
-
-        t.assertEqual(
-            str(caught.exception),
-            "[Errno 2] No such file or directory: 'batch.json'",
-        )
-
-    @patch(f'{SRC}.os', autospec=True)
-    def test_refuses_a_file_above_256_mib(t, os: Mock) -> None:
-        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
-        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
-        data = MagicMock(spec=bytes)
-        os.fdopen.return_value.__enter__.return_value.read.return_value = data
-        with t.subTest('keeps a file of 256 MiB'):
-            data.__len__.return_value = 268435456
-            ret = _read_whole(Path('batch.json'))
-            t.assertIs(ret, data)
-
-        with t.subTest('refuses a file of 256 MiB and 1 byte'):
-            data.__len__.return_value = 268435457
-
-            with t.assertRaises(_BadFile) as caught:
-                _read_whole(Path('batch.json'))
-
-            t.assertEqual(
-                str(caught.exception),
-                'more than 268435456 bytes; a save file of at most '
-                '268435456 bytes',
-            )
-
-
-class MembersTests(TestCase):
-    """Unit tests for video_library.batch._members."""
-
-    def test_returns_the_object_of_the_members(t) -> None:
-        ret = _members([('a', 1), ('b', ['c'])])
-        t.assertEqual(ret, {'a': 1, 'b': ['c']})
-
-    def test_refuses_a_member(t) -> None:
-        for label, pairs, line in (
-            (
-                'refuses a member listed 2 times',
-                [('a', 1), ('a', 2)],
-                'member "a" 2 times; one value per member',
-            ),
-            (
-                'refuses a key that does not encode as UTF-8',
-                [('\udc80', 1)],
-                f'member "\\udc80": "\\udc80"; {UTF8}',
-            ),
-            (
-                'refuses a text that does not encode as UTF-8',
-                [('a', 'b\udc80')],
-                f'member "a": "b\\udc80"; {UTF8}',
-            ),
-            (
-                'refuses a text in a list',
-                [('a', ['b', ['\udc80']])],
-                f'member "a": "\\udc80"; {UTF8}',
-            ),
-        ):
-            with t.subTest(label):
-                with t.assertRaises(_BadMember) as caught:
-                    _members(pairs)
-
-                t.assertEqual(str(caught.exception), line)
-
-
-class FiniteNumberTests(TestCase):
-    """Unit tests for video_library.batch._finite_number."""
-
-    def test_returns_a_finite_number(t) -> None:
-        ret = _finite_number('-1.5e3')
-        t.assertEqual(ret, -1500.0)
-
-    def test_refuses_a_number_that_is_not_finite(t) -> None:
-        for text, shown in (
-            ('NaN', 'NaN'),
-            ('Infinity', 'Infinity'),
-            ('-Infinity', '-Infinity'),
-            ('1e999', '1e999'),
-            ('-1e999', '-1e999'),
-            (f'{"1" * 50}e999', f'{"1" * 40}...'),
-        ):
-            with t.subTest(f'refuses {shown}'):
-                with t.assertRaises(_BadMember) as caught:
-                    _finite_number(text)
-
-                t.assertEqual(
-                    str(caught.exception), f'value {shown}; a finite number'
-                )
 
 
 class NamesAListingTests(TestCase):

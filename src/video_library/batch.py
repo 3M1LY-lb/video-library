@@ -1,25 +1,17 @@
 """The save file of a batch: one JSON document of its listed paths."""
 
-import os
 import re
-from collections.abc import Iterator
-from contextlib import suppress
 from datetime import UTC, datetime
-from errno import ENXIO
 from functools import cached_property
 from json import dumps, loads
-from math import isfinite
 from operator import itemgetter
 from pathlib import Path
-from secrets import token_hex
-from stat import S_ISREG
 from types import NoneType
 from typing import Any
 
 from video_library.apply import counted
 from video_library.controls import escaped
 from video_library.files import (
-    FILE_MODE,
     table_lines,
 )
 from video_library.listing import (
@@ -27,22 +19,23 @@ from video_library.listing import (
     Listing,
     path_problem,
 )
-from video_library.noreplace import rename
+from video_library.wholefile import (
+    BadFile,
+    BadMember,
+    finite_number,
+    members,
+    read_whole,
+    shown,
+    write_whole,
+)
 
 _FORMAT = 'video-library-batch'
 _VERSION = 1
 _MEMBERS = ('format', 'version', 'root', 'state', 'files')
 _ENTRY = ('path', 'kind', 'size', 'mtime_ns', 'facts')
-_SHOWN = 40
 _PATH_SHOWN = 200
 _MOST_BYTES = 256 * 1024 * 1024
 _LARGEST = 2**63 - 1
-_NOT_REGULAR = 'not a regular file; a regular file'
-_PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
-_TEMPORARY_FLAGS = (
-    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
-)
-_SURROGATE = re.compile('[\ud800-\udfff]')
 _UTC_TIME = re.compile(
     r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 )
@@ -150,7 +143,7 @@ class SaveFile:
             'files': _entries_of(listing),
         }
         try:
-            _write_whole(self._path, self._data, new=True)
+            write_whole(self._path, self._data, 'save file', new=True)
         except FileExistsError as error:
             raise FileExistsError(self._exists_line) from error
 
@@ -170,7 +163,7 @@ class SaveFile:
             if path in entries:
                 raise ValueError(
                     f'{self._stop_head}: files entry {number}: path listed 2 '
-                    f'times: {_shown(path, _PATH_SHOWN)}; one entry per path'
+                    f'times: {shown(path, _PATH_SHOWN)}; one entry per path'
                 )
             entries[path] = entry
         return entries
@@ -200,7 +193,7 @@ class SaveFile:
         if self._unknown_members:
             raise ValueError(
                 f'{self._stop_head}: unknown member '
-                f'{_shown(dumps(self._unknown_members[0]))}; a JSON object '
+                f'{shown(dumps(self._unknown_members[0]))}; a JSON object '
                 'with format, version, root, state and files'
             )
         if self._format != f'format {dumps(_FORMAT)}, version {_VERSION}':
@@ -231,12 +224,12 @@ class SaveFile:
         """
         try:
             return loads(
-                _read_whole(self._path).decode(),
-                object_pairs_hook=_members,
-                parse_constant=_finite_number,
-                parse_float=_finite_number,
+                read_whole(self._path, _MOST_BYTES, 'save file').decode(),
+                object_pairs_hook=members,
+                parse_constant=finite_number,
+                parse_float=finite_number,
             )
-        except (_BadMember, _BadFile) as error:
+        except (BadMember, BadFile) as error:
             raise ValueError(f'{self._stop_head}: {error}') from error
         except (ValueError, RecursionError) as error:
             raise ValueError(
@@ -279,8 +272,8 @@ class SaveFile:
         """The format and the version of the document, as a stop line
         shows them."""
         return (
-            f'format {_shown(dumps(self._document["format"]))}, version '
-            f'{_shown(dumps(self._document["version"]))}'
+            f'format {shown(dumps(self._document["format"]))}, version '
+            f'{shown(dumps(self._document["version"]))}'
         )
 
     def _entry(self, number: int, value: Any) -> dict[str, Any]:
@@ -301,52 +294,52 @@ class SaveFile:
         if not isinstance(path, str) or not path:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: path '
-                f'{_shown(dumps(path))}; a non-empty text'
+                f'{shown(dumps(path))}; a non-empty text'
             )
         problem = path_problem(path)
         if problem:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: '
-                f'{_shown(problem, _PATH_SHOWN)}; a path inside the root'
+                f'{shown(problem, _PATH_SHOWN)}; a path inside the root'
             )
         if value['kind'] not in ('f', 'd'):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: kind of '
-                f'{_shown(path, _PATH_SHOWN)}: '
-                f'{_shown(dumps(value["kind"]))}; f for a file or d for a '
+                f'{shown(path, _PATH_SHOWN)}: '
+                f'{shown(dumps(value["kind"]))}; f for a file or d for a '
                 'folder'
             )
         size = value['size']
         if type(size) is not int or size < 0:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: size of '
-                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(size))}; a '
+                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(size))}; a '
                 'whole number of bytes, 0 or more'
             )
         if size > _LARGEST:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: size of '
-                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(size))}; a '
+                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(size))}; a '
                 f'whole number of bytes, at most {_LARGEST}'
             )
         mtime = value['mtime_ns']
         if mtime is not None and (type(mtime) is not int or mtime < 0):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
-                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(mtime))}; a '
+                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(mtime))}; a '
                 'whole number of nanoseconds, 0 or more, or null'
             )
         if mtime is not None and mtime > _LARGEST:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
-                f'{_shown(path, _PATH_SHOWN)}: {_shown(dumps(mtime))}; a '
+                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(mtime))}; a '
                 f'whole number of nanoseconds, at most {_LARGEST}'
             )
         if type(value['facts']) is not dict:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: facts of '
-                f'{_shown(path, _PATH_SHOWN)}: '
-                f'{_shown(dumps(value["facts"]))}; an object'
+                f'{shown(path, _PATH_SHOWN)}: '
+                f'{shown(dumps(value["facts"]))}; an object'
             )
         return value
 
@@ -404,7 +397,7 @@ class SaveFile:
         """The line of `inspect status` that names the listing and its
         change time."""
         return (
-            f'listing: {_shown(self._listing_state["path"], _PATH_SHOWN)}, '
+            f'listing: {shown(self._listing_state["path"], _PATH_SHOWN)}, '
             f'modified {self._listing_state["modified"]}'
         )
 
@@ -508,185 +501,6 @@ def _entries_of(listing: Listing) -> list[dict[str, Any]]:
         for kind, size, path in sorted(listing.rows, key=itemgetter(2))
             if path
     ]  # fmt: skip
-
-
-def _write_whole(path: Path, data: bytes, new: bool = False) -> None:
-    """Write `data` to the file at `path` by a temporary file in its folder
-    and a rename, so that a stop leaves the old or the new file whole.
-    The new file takes the shared file mode. Each step after the open of
-    the folder works by its descriptor, so that a link that replaces a
-    part of the path after that open cannot redirect a step.
-
-    Parameters
-    ----------
-    path
-        The file to write.
-    data
-        The bytes of the new file.
-    new
-        Whether no file may exist at `path`: the rename then refuses a
-        file at `path` in the same step. By default the rename replaces
-        the file.
-
-    Raises
-    ------
-    FileExistsError
-        `new` is true, and a file exists at `path`.
-    FileNotFoundError
-        The folder of `path` does not exist.
-    OSError
-        The open of the folder, a write, the rename or a flush fails. A
-        failure before the rename removes the temporary file and keeps
-        the old file. A failure to flush the folder comes after the
-        rename, and the new file stands.
-    """
-    temporary = f'.{path.name}.{token_hex(8)}'
-    try:
-        folder = os.open(path.parent, _PARENT_FLAGS)
-    except FileNotFoundError as error:
-        raise FileNotFoundError(
-            f'no folder {escaped(str(path.parent))} for save file '
-            f'{escaped(str(path))}'
-        ) from error
-    try:
-        descriptor = os.open(
-            temporary, _TEMPORARY_FLAGS, FILE_MODE, dir_fd=folder
-        )
-        try:
-            with os.fdopen(descriptor, 'wb') as file:
-                os.fchmod(descriptor, FILE_MODE)
-                file.write(data)
-                file.flush()
-                os.fsync(descriptor)
-            if new:
-                rename(temporary, path.name, folder)
-            else:
-                os.replace(
-                    temporary, path.name, src_dir_fd=folder, dst_dir_fd=folder
-                )
-        except BaseException:
-            with suppress(FileNotFoundError):
-                os.unlink(temporary, dir_fd=folder)
-            raise
-        try:
-            os.fsync(folder)
-        except OSError as error:
-            raise OSError(
-                f'save file written: {escaped(str(path))}; the flush of its '
-                f'folder failed: {error}'
-            ) from error
-    except OSError as error:
-        # A call by the folder descriptor names the file without its folder.
-        if error.filename is not None:
-            error.filename = str(path.parent / error.filename)
-        if error.filename2 is not None:
-            error.filename2 = str(path.parent / error.filename2)
-        raise
-    finally:
-        os.close(folder)
-
-
-def _shown(text: str, cut: int = _SHOWN) -> str:
-    """Return `text` for a stop line: in the form that `escaped` gives,
-    and cut to `cut` characters with `...` at the cut."""
-    shown = escaped(text)
-    if len(shown) <= cut:
-        return shown
-    return f'{shown[:cut]}...'
-
-
-def _read_whole(path: Path) -> bytes:
-    """Return the bytes of the regular file at `path`, read without a
-    block. A stat refuses a file that is not regular before the open,
-    and a check after the open refuses a file that changes in between.
-
-    Raises
-    ------
-    OSError
-        The stat, the open or the read of the file fails.
-    _BadFile
-        `path` is not a regular file, or the file holds more than
-        `_MOST_BYTES` bytes.
-    """
-    if not S_ISREG(os.stat(path).st_mode):
-        raise _BadFile(_NOT_REGULAR)
-    try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
-    except OSError as error:
-        # After the stat, a socket in its place fails the open with ENXIO.
-        if error.errno != ENXIO:
-            raise
-        raise _BadFile(_NOT_REGULAR) from error
-    try:
-        if not S_ISREG(os.fstat(descriptor).st_mode):
-            raise _BadFile(_NOT_REGULAR)
-        with os.fdopen(descriptor, 'rb', closefd=False) as file:
-            data = file.read(_MOST_BYTES + 1)
-    finally:
-        os.close(descriptor)
-    if len(data) > _MOST_BYTES:
-        raise _BadFile(
-            f'more than {_MOST_BYTES} bytes; a save file of at most '
-            f'{_MOST_BYTES} bytes'
-        )
-    return data
-
-
-def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    """Return the JSON object of the members `pairs`.
-
-    Raises
-    ------
-    _BadMember
-        A key comes 2 times, or a key or a text of its value does not
-        encode as UTF-8.
-    """
-    members: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in members:
-            raise _BadMember(
-                f'member {_shown(dumps(key))} 2 times; one value per member'
-            )
-        for text in (key, *_texts(value)):
-            if _SURROGATE.search(text):
-                raise _BadMember(
-                    f'member {_shown(dumps(key))}: '
-                    f'{_shown(dumps(text))}; a text that encodes as UTF-8'
-                )
-        members[key] = value
-    return members
-
-
-def _finite_number(text: str) -> float:
-    """Return the number of the JSON number text `text`.
-
-    Raises
-    ------
-    _BadMember
-        The number is not finite: NaN, Infinity, -Infinity, or a number
-        that reads as an infinity, such as 1e999.
-    """
-    number = float(text)
-    if not isfinite(number):
-        raise _BadMember(f'value {_shown(text)}; a finite number')
-    return number
-
-
-class _BadMember(ValueError):
-    """A member or a value of the save file that the load refuses."""
-
-
-class _BadFile(ValueError):
-    """A save file that the load refuses as a file."""
-
-
-def _texts(value: Any) -> Iterator[str]:
-    """Yield `value` when it is a text, and each text in a list `value`."""
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, list):
-        for item in value:
-            yield from _texts(item)
 
 
 def _names_a_listing(state: Any) -> bool:

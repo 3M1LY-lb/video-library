@@ -17,12 +17,12 @@ from tests.cli.test_cli import (
 )
 from video_library.batch import (
     SaveFile,
-    _write_whole,
 )
 from video_library.lib import check_plan, write_plan
 from video_library.listing import (
     ListedFile,
 )
+from video_library.wholefile import write_whole
 
 UTF8 = 'a text that encodes as UTF-8'
 
@@ -387,7 +387,7 @@ class SaveFileTests(TestCase):
 
 
 class WriteWholeTests(TestCase):
-    """Integration tests for video_library.batch._write_whole."""
+    """Integration tests for video_library.wholefile.write_whole."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -397,13 +397,13 @@ class WriteWholeTests(TestCase):
 
     def test_writes_the_file(t) -> None:
         with t.subTest('writes a new file'):
-            _write_whole(t.path, b'new\n')
+            write_whole(t.path, b'new\n', 'save file')
 
             t.assertEqual(t.path.read_bytes(), b'new\n')
             t.assertEqual(sorted(t.folder.iterdir()), [t.path])
 
         with t.subTest('replaces an old file'):
-            _write_whole(t.path, b'newer\n')
+            write_whole(t.path, b'newer\n', 'save file')
 
             t.assertEqual(t.path.read_bytes(), b'newer\n')
             t.assertEqual(sorted(t.folder.iterdir()), [t.path])
@@ -412,7 +412,9 @@ class WriteWholeTests(TestCase):
             (t.folder / 'films').mkdir()
             (t.folder / 'link').symlink_to('films')
 
-            _write_whole(t.folder / 'link' / 'batch.json', b'linked\n')
+            write_whole(
+                t.folder / 'link' / 'batch.json', b'linked\n', 'save file'
+            )
 
             t.assertEqual(
                 sorted((t.folder / 'films').iterdir()),
@@ -426,7 +428,7 @@ class WriteWholeTests(TestCase):
         t.path.write_bytes(b'old\n')
 
         with t.assertRaises(FileExistsError):
-            _write_whole(t.path, b'new\n', new=True)
+            write_whole(t.path, b'new\n', 'save file', new=True)
 
         t.assertEqual(t.path.read_bytes(), b'old\n')
         t.assertEqual(sorted(t.folder.iterdir()), [t.path])
@@ -436,7 +438,7 @@ class WriteWholeTests(TestCase):
             (
                 'stops at the write of the temporary file',
                 patch(
-                    'video_library.batch.os.fdopen',
+                    'video_library.wholefile.os.fdopen',
                     autospec=True,
                     side_effect=lambda fd, mode: FullFile(fd, 'w'),
                 ),
@@ -444,7 +446,7 @@ class WriteWholeTests(TestCase):
             (
                 'stops at the flush of the temporary file',
                 patch(
-                    'video_library.batch.os.fsync',
+                    'video_library.wholefile.os.fsync',
                     autospec=True,
                     side_effect=OSError('stop'),
                 ),
@@ -452,7 +454,7 @@ class WriteWholeTests(TestCase):
             (
                 'stops at the replace',
                 patch(
-                    'video_library.batch.os.replace',
+                    'video_library.wholefile.os.replace',
                     autospec=True,
                     side_effect=OSError('stop'),
                 ),
@@ -462,13 +464,13 @@ class WriteWholeTests(TestCase):
                 t.path.write_bytes(b'old\n')
 
                 with stop, t.assertRaises(OSError):
-                    _write_whole(t.path, b'new\n')
+                    write_whole(t.path, b'new\n', 'save file')
 
                 t.assertEqual(t.path.read_bytes(), b'old\n')
                 t.assertEqual(sorted(t.folder.iterdir()), [t.path])
 
     @patch(
-        'video_library.batch.os.fsync',
+        'video_library.wholefile.os.fsync',
         autospec=True,
         side_effect=[None, OSError('flush')],
     )
@@ -478,7 +480,7 @@ class WriteWholeTests(TestCase):
         t.path.write_bytes(b'old\n')
 
         with t.assertRaises(OSError) as caught:
-            _write_whole(t.path, b'new\n')
+            write_whole(t.path, b'new\n', 'save file')
 
         t.assertEqual(
             str(caught.exception),
@@ -493,7 +495,7 @@ class WriteWholeTests(TestCase):
         path = t.folder / 'films' / 'batch.json'
 
         with t.assertRaises(FileNotFoundError) as caught:
-            _write_whole(path, b'new\n')
+            write_whole(path, b'new\n', 'save file')
 
         t.assertEqual(
             str(caught.exception),
