@@ -7,6 +7,7 @@ from typing import Protocol
 
 from video_library.catalog import LANGUAGES, REGIONS, ROLES, Rule
 from video_library.names import padded, slug
+from video_library.paths import LibraryPath, read_path
 from video_library.release_name import ReleaseName
 
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))
@@ -541,12 +542,17 @@ class Placement:
     @property
     def _library_nomedia(self) -> bool:
         """Whether the file is the `.nomedia` of a folder under `shows/` or
-        `movies/`."""
+        `movies/`. `read_path` reads a `.nomedia` directly in `shows/` or
+        `movies/` as a library folder, with no name below it."""
         return (
-            self._file_name == '.nomedia'
-            and self._path.startswith(('shows/', 'movies/'))
-            and self._path.count('/') > 1
+            self._library_path.folder != ''
+            and self._library_path.name == '.nomedia'
         )
+
+    @property
+    def _library_path(self) -> LibraryPath:
+        """The place of the file in the library."""
+        return read_path(self._path)
 
     @property
     def _pattern_groups(self) -> dict[str, str]:

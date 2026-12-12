@@ -794,6 +794,15 @@ class PlacementTests(TestCase):
                 ret = t.placement._library_nomedia
                 t.assertIs(ret, expected)
 
+    @patch('video_library.placement.read_path', autospec=True)
+    def test__library_path(t, read_path: Mock) -> None:
+        t.placement._path = 'shows/x/extras/.nomedia'
+
+        ret = t.placement._library_path
+
+        t.assertIs(ret, read_path.return_value)
+        t.assertEqual(read_path.mock_calls, [call('shows/x/extras/.nomedia')])
+
 
 class ShowTests(TestCase):
     """Unit tests for video_library.placement.Show."""
