@@ -4,6 +4,8 @@ path below that folder."""
 from collections.abc import Collection
 from typing import NamedTuple
 
+from video_library.catalog import LIBRARY_ROOTS
+
 
 def read_path(path: str, collections: Collection[str] = ()) -> 'LibraryPath':
     """Return the place of a relative path in the library.
@@ -23,7 +25,18 @@ def read_path(path: str, collections: Collection[str] = ()) -> 'LibraryPath':
     LibraryPath
         The place of `path`.
     """
-    raise NotImplementedError
+    parts = path.split('/')
+    if parts[0] not in LIBRARY_ROOTS:
+        return LibraryPath('', path, '', '')
+    film = (
+        len(parts) > 3
+        and parts[0] == 'movies'
+        and parts[1] in collections
+        and parts[2] != 'extras'
+    )
+    folder = '/'.join(parts[: 3 if film else 2])
+    top = parts[1] if len(parts) > 1 else ''
+    return LibraryPath(folder, path[len(folder) + 1 :], parts[0], top)
 
 
 class LibraryPath(NamedTuple):
@@ -52,14 +65,14 @@ class LibraryPath(NamedTuple):
     @property
     def sub(self) -> str:
         """The folder of `inner`, or '' for a file directly in `folder`."""
-        raise NotImplementedError
+        return self.inner.rpartition('/')[0]
 
     @property
     def name(self) -> str:
         """The last part of `inner`."""
-        raise NotImplementedError
+        return self.inner.rpartition('/')[2]
 
     @property
     def in_extras(self) -> bool:
         """Whether `inner` lies in the `extras/` folder of `folder`."""
-        raise NotImplementedError
+        return self.inner.startswith('extras/')
