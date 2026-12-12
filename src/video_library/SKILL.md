@@ -377,6 +377,8 @@ with no default: keep it outside each repo, and delete it to empty it.
 - `lookup show --id <id>` prints the title and 1 `season` record per
   season, as tab-separated `key=value` fields; `--season <n>` prints the
   `episode` records of 1 season. `lookup film --id <id>` prints a film.
+- `--name <text>` with `--year <n>` finds a title by its name; 2 or more
+  matches print 1 `candidate` record each and exit with 1.
 - A miss exits with 1 and names the next step.
 - An entry of a read more than 180 days ago is a miss.
 
@@ -384,6 +386,7 @@ with no default: keep it outside each repo, and delete it to empty it.
 video-library lookup take --answer answer.json --cache cache
 video-library lookup show --id 7 --season 1 --cache cache
 video-library lookup film --id 5 --cache cache
+video-library lookup show --name x --year 2001 --cache cache
 ```
 
 ## Limits

@@ -4081,6 +4081,25 @@ class LookupCommandTests(TestCase):
                 "answer with 'lookup take'\n",
             )
 
+        with t.subTest('leaves out an expired show of a name'):
+            ret = run('lookup', 'show', '--name', 'x', '--cache', str(t.cache))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertRegex(ret.stdout, r'^title\tid=7\t')
+
+        with t.subTest('skips an entry that does not load'):
+            (t.cache / 'tv' / '13.json').write_text('{not json')
+
+            ret = run('lookup', 'show', '--name', 'x', '--cache', str(t.cache))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stderr,
+                'skipped: tv/13.json: not JSON: Expecting property name '
+                'enclosed in double quotes: line 1 column 2 (char 1); a JSON '
+                'object of the entry form\n',
+            )
+
     def test_film(t) -> None:
         fetched = recent()
         store(t.cache, tmdb_film(fetched))
@@ -4092,6 +4111,27 @@ class LookupCommandTests(TestCase):
             ret.stdout,
             f'film\tid=5\ttitle=f\tyear=2002\truntime=90\tfetched={fetched}\n',
         )
+
+        with t.subTest('prints the film of a name and year'):
+            ret = run(
+                'lookup', 'film', '--name', 'F', '--year', '2002',
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'film\tid=5\ttitle=f\tyear=2002\truntime=90\tfetched={fetched}\n',
+            )
+
+        with t.subTest('misses a name without a film'):
+            ret = run('lookup', 'film', '--name', 'y', '--cache', str(t.cache))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                "miss: movie 'y'; hand over the website answer with 'lookup take'\n",
+            )
 
 
 def recent() -> str:

@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from io import StringIO
 from os import O_NOFOLLOW
 from pathlib import Path
 from time import perf_counter
@@ -320,6 +321,86 @@ class CacheTests(TestCase):
                 "'lookup take'",
             )
 
+    @patch(f'{SRC}.slug', autospec=True, return_value='x')
+    @patch.object(Cache, '_entries', autospec=True)
+    def test_find(t, entries: Mock, slug: Mock) -> None:
+        old = datetime(2000, 8, 1, tzinfo=UTC)
+        with t.subTest('returns the id of the one match of a name and year'):
+            entries.return_value = [
+                Mock(spec=Entry, id=7, names={'x'}, year=2001, fetched=NOW),
+                Mock(spec=Entry, id=8, names={'x'}, year=2002, fetched=NOW),
+                Mock(spec=Entry, id=9, names={'y'}, year=2002, fetched=NOW),
+            ]
+
+            ret = t.cache.find('tv', 'X!', 2002)
+
+            t.assertEqual(ret, 8)
+            slug.assert_called_once_with('X!')
+            entries.assert_called_once_with(t.cache, 'tv')
+
+        with t.subTest('raises a miss with a candidate record per match'):
+            entries.return_value = [
+                Mock(spec=Entry, names={'x'}, fetched=NOW, candidate='a'),
+                Mock(spec=Entry, names={'x'}, fetched=NOW, candidate='b'),
+            ]
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.find('tv', 'x', None)
+
+            t.assertEqual(caught.exception.lines, ['a', 'b'])
+
+        with t.subTest('leaves out an expired match'):
+            entries.return_value = [
+                Mock(spec=Entry, id=7, names={'x'}, fetched=NOW),
+                Mock(spec=Entry, id=8, names={'x'}, fetched=old),
+            ]
+
+            ret = t.cache.find('tv', 'x', None)
+
+            t.assertEqual(ret, 7)
+
+        with t.subTest('raises a miss that names the last expiry'):
+            entries.return_value = [
+                Mock(
+                    spec=Entry,
+                    names={'x'},
+                    fetched=old,
+                    expiry=datetime(2001, 1, 28, tzinfo=UTC),
+                ),
+                Mock(
+                    spec=Entry,
+                    names={'x'},
+                    fetched=old,
+                    expiry=datetime(2001, 1, 20, tzinfo=UTC),
+                ),
+            ]
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.find('tv', 'x', None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    (
+                        "miss: tv 'x' expired on 2001-01-28; hand over a new "
+                        "website answer with 'lookup take'"
+                    )
+                ],
+            )
+
+        with t.subTest('raises a miss for a name without a match'):
+            entries.return_value = []
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.find('movie', 'x', 2003)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    "miss: movie 'x'; hand over the website answer with 'lookup take'"
+                ],
+            )
+
     def test__kind_folder(t) -> None:
         with t.subTest('returns the folder of a kind'):
             t.cache._folder = MagicMock(spec=Path)
@@ -399,6 +480,51 @@ class CacheTests(TestCase):
                 'member fetched: 2001-02-03T04:05:07Z lies after the clock; '
                 'the time of the read, in UTC',
             )
+
+    @patch('sys.stderr', new_callable=StringIO)
+    @patch.object(Cache, '_stored', autospec=True)
+    @patch.object(Cache, '_kind_folder', autospec=True)
+    def test__entries(
+        t,
+        kind_folder: Mock,
+        stored: Mock,
+        stderr: StringIO,
+    ) -> None:
+        folder = kind_folder.return_value
+        stored.side_effect = lambda cache, kind, ident: f'{kind} {ident}'
+
+        with t.subTest('yields nothing without a folder'):
+            folder.is_dir.return_value = False
+
+            ret = list(t.cache._entries('tv'))
+
+            t.assertEqual(ret, [])
+            kind_folder.assert_called_once_with(t.cache, 'tv')
+
+        with t.subTest('yields the entry of each file of an entry name'):
+            folder.is_dir.return_value = True
+            names = ('7.json', '12.json', '07.json', '0.json', 'x.json')
+            others = ('8.txt',)
+            folder.iterdir.return_value = [
+                Path('tv', name) for name in (*names, *others)
+            ]
+
+            ret = list(t.cache._entries('tv'))
+
+            t.assertEqual(ret, ['tv 12', 'tv 7'])
+
+        with t.subTest('skips an entry that does not load'):
+            folder.is_dir.return_value = True
+            folder.iterdir.return_value = [
+                Path('tv', '8.json'),
+                Path('tv', '7.json'),
+            ]
+            stored.side_effect = ['tv 7', _BadEntry('bad head', 'not JSON')]
+
+            ret = list(t.cache._entries('tv'))
+
+            t.assertEqual(ret, ['tv 7'])
+            t.assertEqual(stderr.getvalue(), 'skipped: tv/8.json: not JSON\n')
 
     def test__expired(t) -> None:
         rows = (
@@ -847,6 +973,64 @@ class EntryTests(TestCase):
         t.entry._document = {'fetched': '2001-02-03T04:05:06Z'}
         ret = t.entry.expiry
         t.assertEqual(ret, datetime(2001, 8, 2, 4, 5, 6, tzinfo=UTC))
+
+    @patch(
+        f'{SRC}.slug',
+        autospec=True,
+        side_effect=lambda text: text.lower().strip('!'),
+    )
+    @patch.object(Entry, '_titles', new_callable=PropertyMock)
+    def test_names(t, titles: PropertyMock, slug: Mock) -> None:
+        rows = (
+            ('holds the slug of each title', ('X', 'W'), {'x', 'w'}),
+            ('leaves out an empty slug', ('!!', ''), set()),
+        )
+        for label, both, names in rows:
+            with t.subTest(label):
+                titles.return_value = both
+
+                ret = t.entry.names
+
+                t.assertEqual(ret, names)
+
+    def test__titles(t) -> None:
+        rows = (
+            (
+                'holds the title and the original title',
+                {'title': 'x', 'original_title': 'w'},
+                ('x', 'w'),
+            ),
+            (
+                'holds an empty text without an original title',
+                {'title': 'x'},
+                ('x', ''),
+            ),
+        )
+        for label, facts, titles in rows:
+            with t.subTest(label):
+                t.entry._document = {'facts': facts}
+
+                ret = t.entry._titles
+
+                t.assertEqual(ret, titles)
+
+    def test_year(t) -> None:
+        for facts, year in (({'year': 2001}, 2001), ({}, None)):
+            with t.subTest(year):
+                t.entry._document = {'facts': facts}
+
+                ret = t.entry.year
+
+                t.assertEqual(ret, year)
+
+    @patch(f'{SRC}._record', autospec=True)
+    def test_candidate(t, record: Mock) -> None:
+        t.entry._document = {'id': 7, 'facts': {'title': 'x', 'year': 2001}}
+
+        ret = t.entry.candidate
+
+        t.assertIs(ret, record.return_value)
+        record.assert_called_once_with('candidate', id=7, title='x', year=2001)
 
 
 class MissTests(TestCase):

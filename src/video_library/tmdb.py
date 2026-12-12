@@ -54,6 +54,7 @@ _REFUSED = re.compile(
     r'\u2066-\u2069\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]'
 )
 _MOST_DAYS = 180
+_ENTRY_NAME = re.compile(r'[1-9][0-9]*\.json')
 _DAY = '%Y-%m-%d'
 _TIME = '%Y-%m-%dT%H:%M:%SZ'
 # The rule of a member: whether the entry form requires the member, and the
@@ -242,6 +243,24 @@ class Cache:
             return entry.lines
         return entry.episode_lines(season)
 
+    def find(self, kind: str, name: str, year: int | None) -> int:
+        """Return the id of the one entry of `kind` that is not expired and
+        whose title or original title has the slug of `name`, of the year
+        `year` when given. An entry that does not load is skipped.
+
+        Raises
+        ------
+        Miss
+            No entry matches, or more than one: then the miss holds 1
+            `candidate` record per match. A miss on expired matches only
+            names the last expiry.
+        OSError
+            The folder of `kind` cannot be read.
+        ValueError
+            The folder of `kind` is a symbolic link.
+        """
+        raise NotImplementedError
+
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
 
@@ -288,6 +307,13 @@ class Cache:
                 'clock; the time of the read, in UTC',
             )
         return entry
+
+    def _entries(self, kind: str) -> Iterator['Entry']:
+        """Yield the entry of each file of `kind` that has the name
+        of an entry, in the order of the file names. Write a `skipped:`
+        line to the standard error for an entry that does not load. Raises
+        as `_stored` does."""
+        raise NotImplementedError
 
     def _expired(self, entry: 'Entry') -> bool:
         """Return whether `entry` is more than 180 days old by the clock."""
@@ -539,6 +565,28 @@ class Entry:
         """The time from which the entry is too old to print: 180 days after
         its read. Raises as `kind` does."""
         return self.fetched + timedelta(days=_MOST_DAYS)
+
+    @property
+    def names(self) -> set[str]:
+        """The slugs of the title and of the original title, without an
+        empty slug. Raises as `kind` does."""
+        raise NotImplementedError
+
+    @property
+    def _titles(self) -> tuple[str, str]:
+        """The title and the original title, or an empty text."""
+        raise NotImplementedError
+
+    @property
+    def year(self) -> int | None:
+        """The first-air year of the show or the release year of the film,
+        or None. Raises as `kind` does."""
+        raise NotImplementedError
+
+    @property
+    def candidate(self) -> str:
+        """The `candidate` record of the title. Raises as `kind` does."""
+        raise NotImplementedError
 
 
 class Miss(ValueError):

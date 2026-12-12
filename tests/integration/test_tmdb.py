@@ -4,13 +4,16 @@ import json
 import os
 import stat
 from datetime import UTC, datetime
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
+from unittest.mock import patch
 
 from tests.cli.test_cli import (
     store,
+    tmdb_film,
     tmdb_show,
 )
 from video_library.tmdb import (
@@ -533,6 +536,82 @@ class CacheTests(TestCase):
                 caught.exception.lines,
                 [
                     "miss: movie 5; hand over the website answer with 'lookup take'"
+                ],
+            )
+
+    @patch('sys.stderr', new_callable=StringIO)
+    def test_find(t, stderr: StringIO) -> None:
+        cache = t.root / 'cache'
+        store(cache, tmdb_show(READ))
+        other = tmdb_show(READ)
+        other['id'] = 8
+        other['facts']['year'] = 2003
+        store(cache, other)
+
+        with t.subTest('returns the id of the title of a name and year'):
+            ret = Cache(cache, NOW).find('tv', 'X', 2001)
+            t.assertEqual(ret, 7)
+
+        with t.subTest('finds a title by its original title'):
+            ret = Cache(cache, NOW).find('tv', 'W', 2003)
+            t.assertEqual(ret, 8)
+
+        with t.subTest('raises a miss with a candidate record per match'):
+            with t.assertRaises(Miss) as caught:
+                Cache(cache, NOW).find('tv', 'x', None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    'candidate\tid=7\ttitle=x\tyear=2001',
+                    'candidate\tid=8\ttitle=x\tyear=2003',
+                ],
+            )
+
+        with t.subTest('raises a miss for a name without a title'):
+            with t.assertRaises(Miss) as caught:
+                Cache(cache, NOW).find('movie', 'x', None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    "miss: movie 'x'; hand over the website answer with 'lookup take'"
+                ],
+            )
+
+        with t.subTest('leaves out an expired entry of a name'):
+            store(cache, {**tmdb_show('2000-08-01T00:00:00Z'), 'id': 9})
+
+            ret = Cache(cache, NOW).find('tv', 'X', 2001)
+
+            t.assertEqual(ret, 7)
+
+        with t.subTest('skips an entry that does not load'):
+            (cache / 'tv' / '13.json').write_text('{not json')
+
+            ret = Cache(cache, NOW).find('tv', 'X', 2001)
+
+            t.assertEqual(ret, 7)
+            t.assertEqual(
+                stderr.getvalue(),
+                'skipped: tv/13.json: not JSON: Expecting property name '
+                'enclosed in double quotes: line 1 column 2 (char 1); a JSON '
+                'object of the entry form\n',
+            )
+
+        with t.subTest('misses a name of expired entries only'):
+            store(cache, tmdb_film('2000-08-01T00:00:00Z'))
+
+            with t.assertRaises(Miss) as caught:
+                Cache(cache, NOW).find('movie', 'F', None)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    (
+                        "miss: movie 'F' expired on 2001-01-28; hand over a new "
+                        "website answer with 'lookup take'"
+                    )
                 ],
             )
 

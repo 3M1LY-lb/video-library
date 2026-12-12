@@ -159,6 +159,8 @@ def _parser() -> ArgumentParser:
         )
         title = read.add_mutually_exclusive_group(required=True)
         title.add_argument('--id', type=int)
+        title.add_argument('--name')
+        read.add_argument('--year', type=int)
         if name == 'show':
             read.add_argument('--season', type=int)
         read.add_argument('--cache', type=Path, help=CACHE_HELP)
