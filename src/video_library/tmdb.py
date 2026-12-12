@@ -7,6 +7,7 @@ from datetime import (
     UTC,
     date,
     datetime,
+    timedelta,
 )
 from functools import cached_property
 from json import (
@@ -146,6 +147,12 @@ class Cache:
                 f'{entry.fetched:{_TIME}} lies after the clock; the time of '
                 'the read, in UTC'
             )
+        if self._expired(entry):
+            raise ValueError(
+                f'bad {_ANSWER} {escaped(str(answer))}: member fetched: '
+                f'{entry.fetched:{_TIME}} expired on {entry.expiry:{_DAY}}; '
+                'an answer of a read in the last 180 days'
+            )
         folder = self._kind_folder(entry.kind)
         lines = [f'taken: {entry.summary}']
         try:
@@ -225,6 +232,12 @@ class Cache:
             raise ValueError(
                 f"{bad}; hand over a new website answer with 'lookup take'"
             ) from bad
+        if self._expired(entry):
+            raise Miss(
+                f'miss: {kind} {ident} expired on '
+                f'{entry.expiry.strftime(_DAY)}; hand over a new website '
+                "answer with 'lookup take'"
+            )
         if season is None:
             return entry.lines
         return entry.episode_lines(season)
@@ -278,7 +291,7 @@ class Cache:
 
     def _expired(self, entry: 'Entry') -> bool:
         """Return whether `entry` is more than 180 days old by the clock."""
-        raise NotImplementedError
+        return self._now - entry.fetched > timedelta(days=_MOST_DAYS)
 
 
 class Entry:
@@ -525,7 +538,7 @@ class Entry:
     def expiry(self) -> datetime:
         """The time from which the entry is too old to print: 180 days after
         its read. Raises as `kind` does."""
-        raise NotImplementedError
+        return self.fetched + timedelta(days=_MOST_DAYS)
 
 
 class Miss(ValueError):
