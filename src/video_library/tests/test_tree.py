@@ -253,6 +253,20 @@ class LibraryTreeTests(TestCase):
 
         t.assertEqual(ret, frozenset({'f', 'd'}))
 
+    def test_listed_files(t) -> None:
+        files = [
+            listed('shows/x/s01/a.mkv'),
+            listed('shows/x/b.nfo'),
+            listed('shows/x/s01/a.srt'),
+        ]
+        t.listing.files = [*files, files[0]]
+
+        ret = t.library_tree.listed_files
+
+        t.assertEqual(
+            ret, {'shows/x/s01': [files[0], files[2]], 'shows/x': [files[1]]}
+        )
+
 
 class FolderTests(TestCase):
     """Unit tests for video_library.tree.Folder."""
@@ -385,6 +399,155 @@ class FolderTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_copies(t) -> None:
+        t.folder._videos = [sentinel.a, sentinel.b]
+        t.folder._followers = {sentinel.a: (sentinel.f,), sentinel.b: ()}
+
+        ret = t.folder.copies
+
+        t.assertEqual(
+            ret,
+            [tree.Copy(sentinel.a, (sentinel.f,)), tree.Copy(sentinel.b, ())],
+        )
+
+    def test__videos(t) -> None:
+        video = tree.ListedFile('shows/x/a.mkv', 1)
+        t.folder._listed = [video, tree.ListedFile('shows/x/a.srt', 2)]
+
+        ret = t.folder._videos
+
+        t.assertEqual(ret, [video])
+
+    def test__listed(t) -> None:
+        a = tree.ListedFile('shows/x/a.mkv', 1)
+        b = tree.ListedFile('shows/x/b.mkv', 2)
+        for label, listed_files, expected in (
+            ('sorts the files of the folder', {'shows/x': [b, a]}, [a, b]),
+            ('returns no file for a folder without one', {'shows/y': [a]}, []),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('_listed', None)
+                t.library_tree.listed_files = listed_files
+
+                ret = t.folder._listed
+
+                t.assertEqual(ret, expected)
+
+    def test__followers(t) -> None:
+        video = tree.ListedFile('shows/x/a.mkv', 1)
+        other = tree.ListedFile('shows/x/b.mkv', 2)
+        srt = tree.ListedFile('shows/x/a.en.srt', 3)
+        nfo = tree.ListedFile('shows/x/tvshow.nfo', 4)
+        t.folder._videos = [video, other]
+        t.folder._leaders = {srt: video, nfo: None}
+
+        ret = t.folder._followers
+
+        t.assertEqual(ret, {video: (srt,), other: ()})
+
+    def test__leaders(t) -> None:
+        video = tree.ListedFile('shows/x/a.mkv', 1)
+        srt = tree.ListedFile('shows/x/a.en.srt', 2)
+        nfo = tree.ListedFile('shows/x/tvshow.nfo', 3)
+        t.folder._listed = [video, srt, nfo]
+        t.folder._stems = {'shows/x/a.': video}
+
+        ret = t.folder._leaders
+
+        t.assertEqual(ret, {srt: video, nfo: None})
+
+    def test__leader(t) -> None:
+        short = tree.ListedFile('shows/x/a.mkv', 1)
+        longer = tree.ListedFile('shows/x/a.b.mkv', 2)
+        for label, path, expected in (
+            ('the video of the longest stem', 'shows/x/a.b.en.srt', longer),
+            ('the video of a shorter stem', 'shows/x/a.en.srt', short),
+            ('no video without a dot after a stem', 'shows/x/ab.srt', None),
+        ):
+            with t.subTest(label):
+                t.folder._stems = {'shows/x/a.': short, 'shows/x/a.b.': longer}
+                ret = t.folder._leader(tree.ListedFile(path, 3))
+                t.assertEqual(ret, expected)
+
+    def test__stems(t) -> None:
+        video = tree.ListedFile('shows/x/x.s01e01.a.mkv', 1)
+        t.folder._videos = [video]
+
+        ret = t.folder._stems
+
+        t.assertEqual(ret, {'shows/x/x.s01e01.a.': video})
+
+    def test_files(t) -> None:
+        video = tree.ListedFile('shows/x/a.mkv', 1)
+        srt = tree.ListedFile('shows/x/a.en.srt', 2)
+        nfo = tree.ListedFile('shows/x/tvshow.nfo', 3)
+        t.folder._leaders = {srt: video, nfo: None}
+
+        ret = t.folder.files
+
+        t.assertEqual(ret, [nfo])
+
+    def test_codes(t) -> None:
+        t.folder.copies = [
+            Mock(spec=['codes'], codes=[(1, 2), (1, 1)]),
+            Mock(spec=['codes'], codes=[(1, 2)]),
+        ]
+
+        ret = t.folder.codes
+
+        t.assertEqual(ret, [(1, 1), (1, 2)])
+
+    def test_gaps(t) -> None:
+        for label, missing, expected in (
+            ('no missing code', [], []),
+            ('a missing code', [(1, 2)], [((1, 2), (1, 2))]),
+            (
+                'a run of missing codes',
+                [(1, 2), (1, 3), (1, 5)],
+                [((1, 2), (1, 3)), ((1, 5), (1, 5))],
+            ),
+            (
+                'runs in 2 seasons',
+                [(1, 9), (2, 1)],
+                [((1, 9), (1, 9)), ((2, 1), (2, 1))],
+            ),
+            (
+                'no run across 2 seasons',
+                [(1, 3), (2, 4)],
+                [((1, 3), (1, 3)), ((2, 4), (2, 4))],
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('gaps', None)
+                t.folder._missing = missing
+
+                ret = t.folder.gaps
+
+                t.assertEqual(ret, expected)
+
+    def test__missing(t) -> None:
+        for label, codes, last_episodes, expected in (
+            ('an episode before the last', [(1, 1), (1, 3)], {1: 3}, [(1, 2)]),
+            ('episodes from episode 1', [(1, 3)], {1: 3}, [(1, 1), (1, 2)]),
+            ('no gap after the last episode', [(1, 1), (1, 2)], {1: 2}, []),
+            ('no gap in season 0', [(0, 3)], {0: 3}, []),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('_missing', None)
+                t.folder.codes = codes
+                t.folder._last_episodes = last_episodes
+
+                ret = t.folder._missing
+
+                t.assertEqual(ret, expected)
+
+    def test__last_episodes(t) -> None:
+        t.folder.codes = [(0, 900), (1, 1), (1, 4), (2, 2)]
+
+        ret = t.folder._last_episodes
+
+        t.assertEqual(ret, {0: 900, 1: 4, 2: 2})
+
 
 class IsVideoTests(TestCase):
     """Unit tests for video_library.tree._is_video."""
@@ -398,3 +561,42 @@ class IsVideoTests(TestCase):
             with t.subTest(path):
                 ret = tree._is_video(path)
                 t.assertEqual(ret, expected)
+
+
+class CopyTests(TestCase):
+    """Unit tests for video_library.tree.Copy."""
+
+    def test_codes(t) -> None:
+        for label, path, expected in (
+            ('an episode', 'shows/x/s01/x.s01e02.a.mkv', [(1, 2)]),
+            (
+                'a double episode',
+                'shows/x/s01/x.s01e02e03.mkv',
+                [(1, 2), (1, 3)],
+            ),
+            ('a film', 'movies/f.2001/f.2001.mkv', []),
+        ):
+            with t.subTest(label):
+                copy = tree.Copy(tree.ListedFile(path, 1), ())
+                ret = copy.codes
+                t.assertEqual(ret, expected)
+
+    def test__episodes(t) -> None:
+        with t.subTest('reads the code words of the name'):
+            copy = tree.Copy(
+                tree.ListedFile('shows/x/x.s01e02e03.a.mkv', 1), ()
+            )
+
+            ret = copy._episodes
+
+            t.assertEqual(ret.groups(), ('01', 'e02e03'))
+
+        with t.subTest('reads no code of a folder name'):
+            copy = tree.Copy(tree.ListedFile('shows/x.s01e02.a/x.mkv', 1), ())
+            ret = copy._episodes
+            t.assertIsNone(ret)
+
+    def test__season(t) -> None:
+        copy = tree.Copy(tree.ListedFile('shows/x/x.s02e05.mkv', 1), ())
+        ret = copy._season
+        t.assertEqual(ret, 2)

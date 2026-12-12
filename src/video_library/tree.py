@@ -3,12 +3,17 @@ alone."""
 
 import re
 from functools import cached_property
+from typing import NamedTuple
 
 from video_library.catalog import (
     ORDER,
 )
+from video_library.info import (
+    Code,
+)
 from video_library.listing import (
     DriveListing,
+    ListedFile,
 )
 from video_library.names import (
     YEAR_WORD,
@@ -204,6 +209,11 @@ class LibraryTree:
                 if (place := read_path(path)).side == 'movies'
         )  # fmt: skip
 
+    @cached_property
+    def listed_files(self) -> dict[str, list[ListedFile]]:
+        """The listed files by the path of their folder, each file once."""
+        raise NotImplementedError
+
 
 class Folder:
     """A node of a `LibraryTree`: 1 folder below `shows/` or `movies/`."""
@@ -271,8 +281,98 @@ class Folder:
         order tag of a film of a collection."""
         return _KEY.fullmatch(self.path.rpartition('/')[2]).groups()
 
+    @cached_property
+    def copies(self) -> list['Copy']:
+        """Each listed video of the folder with the listed files that
+        follow it, in path order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _videos(self) -> list[ListedFile]:
+        """The listed videos of the folder, in path order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _listed(self) -> list[ListedFile]:
+        """The listed files of the folder, in path order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _followers(self) -> dict[ListedFile, tuple[ListedFile, ...]]:
+        """The listed files that follow each video of the folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _leaders(self) -> dict[ListedFile, ListedFile | None]:
+        """The video that each other listed file of the folder follows,
+        or None."""
+        raise NotImplementedError
+
+    def _leader(self, file: ListedFile) -> ListedFile | None:
+        """Return the video of the longest stem of `_stems` that starts
+        the path of `file`, or None."""
+        raise NotImplementedError
+
+    @cached_property
+    def _stems(self) -> dict[str, ListedFile]:
+        """The listed videos of the folder, by their path without the
+        extension and with a closing dot."""
+        raise NotImplementedError
+
+    @cached_property
+    def files(self) -> list[ListedFile]:
+        """The listed files of the folder that follow no video, in path
+        order."""
+        raise NotImplementedError
+
+    @cached_property
+    def codes(self) -> list[Code]:
+        """The episode codes of the copies of the folder, each once, in
+        order."""
+        raise NotImplementedError
+
+    @cached_property
+    def gaps(self) -> list[tuple[Code, Code]]:
+        """The first and the last code of each run of codes that no copy
+        holds (`_missing`)."""
+        raise NotImplementedError
+
+    @cached_property
+    def _missing(self) -> list[Code]:
+        """The codes that no copy holds, from episode 1 to the last listed
+        episode of each season 1 and up, in order. Season 0 holds
+        sparse codes, so it has none."""
+        raise NotImplementedError
+
+    @cached_property
+    def _last_episodes(self) -> dict[int, int]:
+        """The last listed episode of each season of the copies."""
+        raise NotImplementedError
+
 
 def _is_video(path: str) -> bool:
     """Return whether the extension of a path, in lower case, names a
     video."""
     return path.rpartition('.')[2].lower() in VIDEOS
+
+
+class Copy(NamedTuple):
+    """A listed video and the listed files that follow it."""
+
+    video: ListedFile
+    followers: tuple[ListedFile, ...]
+
+    @property
+    def codes(self) -> list[Code]:
+        """The episode codes in the name of the video, or none."""
+        raise NotImplementedError
+
+    @property
+    def _episodes(self) -> re.Match[str] | None:
+        """The season and the episode words of the name of the video."""
+        raise NotImplementedError
+
+    @property
+    def _season(self) -> int:
+        """The season number in the name of the video."""
+        raise NotImplementedError
