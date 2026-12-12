@@ -385,19 +385,39 @@ class FolderTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__key_words(t) -> None:
-        for path, expected in (
-            ('movies/c/010.0.g.2002', ('g', '2002')),
-            ('movies/f1.2001', ('f1', '2001')),
-            ('movies/f', ('f', None)),
-            ('shows/x.y', ('x.y', None)),
+        for path, key_form, expected in (
+            ('movies/c/010.0.g.2002', tree._FILM_KEY, ('g', '2002')),
+            ('movies/f1.2001', tree._KEY, ('f1', '2001')),
+            ('movies/f', tree._KEY, ('f', None)),
+            ('movies/010.0.f', tree._KEY, ('010.0.f', None)),
+            ('shows/010.0.x', tree._KEY, ('010.0.x', None)),
+            ('shows/x.y', tree._KEY, ('x.y', None)),
         ):
             with t.subTest(path):
                 vars(t.folder).pop('_key_words', None)
                 t.folder.path = path
+                t.folder._key_form = key_form
 
                 ret = t.folder._key_words
 
                 t.assertEqual(ret, expected)
+
+    def test__key_form(t) -> None:
+        for label, folder, expected in (
+            (
+                'the order tag in a film of a collection',
+                'movies/c/f1',
+                tree._FILM_KEY,
+            ),
+            ('no order tag in a folder of a side', 'movies/f1', tree._KEY),
+        ):
+            with t.subTest(label):
+                vars(t.folder).pop('_key_form', None)
+                t.folder.place = tree.LibraryPath(folder, '', 'movies', 'c')
+
+                ret = t.folder._key_form
+
+                t.assertIs(ret, expected)
 
     def test_copies(t) -> None:
         t.folder._videos = [sentinel.a, sentinel.b]
@@ -463,6 +483,9 @@ class FolderTests(TestCase):
             ('the video of the longest stem', 'shows/x/a.b.en.srt', longer),
             ('the video of a shorter stem', 'shows/x/a.en.srt', short),
             ('no video without a dot after a stem', 'shows/x/ab.srt', None),
+            ('the video of a thumb', 'shows/x/a.b-thumb.jpg', longer),
+            ('the video of a poster', 'shows/x/a-poster.jpg', short),
+            ('no video of another word', 'shows/x/a-cover.jpg', None),
         ):
             with t.subTest(label):
                 t.folder._stems = {'shows/x/a.': short, 'shows/x/a.b.': longer}

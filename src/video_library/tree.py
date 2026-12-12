@@ -40,6 +40,7 @@ _EXTRAS_KINDS = {
 # The kinds of library folder whose other sub folders are `film-sub`.
 _FILM_KINDS = frozenset(('film', 'collection-film'))
 _KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
+_FILM_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
 
 
 class LibraryTree:
@@ -284,6 +285,12 @@ class Folder:
         """The name and the year words of the folder name, without the
         order tag of a film of a collection."""
         return _KEY.fullmatch(self.path.rpartition('/')[2]).groups()
+
+    @cached_property
+    def _key_form(self) -> re.Pattern[str]:
+        """The form of the folder name: with the order tag of a film of a
+        collection (`_FILM_KEY`), else without (`_KEY`)."""
+        raise NotImplementedError
 
     @cached_property
     def copies(self) -> list['Copy']:
