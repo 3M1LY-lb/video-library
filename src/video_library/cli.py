@@ -4,6 +4,10 @@
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
 from collections.abc import Iterator
+from datetime import (
+    UTC,
+    datetime,
+)
 from pathlib import Path
 from re import error as PatternError
 
@@ -268,20 +272,37 @@ def _inspect_lines(arguments: Namespace) -> list[str]:
 def _lookup(arguments: Namespace) -> int:
     """Run one lookup action and print its lines, or report a stop without
     a traceback."""
-    raise NotImplementedError
+    if arguments.cache is None:
+        _print(
+            'lookup stopped: no --cache; give --cache <folder>, a folder '
+            'outside the repo'
+        )
+        return 1
+    cache = Cache(arguments.cache, datetime.now(UTC))
+    try:
+        lines = _lookup_lines(cache, arguments)
+    except CHECK_STOPS as stop:
+        _print(f'lookup stopped: {stop}')
+        return 1
+    for line in lines:
+        _print_record(line)
+    return 0
 
 
 def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:
     """Run one lookup action on `cache` and return the lines that it
     prints."""
-    raise NotImplementedError
+    return cache.take(arguments.answer, arguments.replace)
 
 
 def _print_record(line: str) -> None:
     """Print one line of tab-separated fields as it comes, each field in
     the form that `escaped` gives after a double of each backslash, so
     that a backslash of the text reads apart from an escape."""
-    raise NotImplementedError
+    fields = [
+        escaped(field.replace('\\', '\\\\')) for field in line.split('\t')
+    ]
+    print('\t'.join(fields), flush=True)
 
 
 def _drive(arguments: Namespace) -> int:

@@ -2,13 +2,35 @@
 
 import re
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import (
+    UTC,
     date,
     datetime,
 )
 from functools import cached_property
+from json import (
+    dumps,
+    loads,
+)
+from os import O_NOFOLLOW
 from pathlib import Path
 from typing import Any
+
+from video_library.apply import counted
+from video_library.controls import (
+    escaped,
+)
+from video_library.names import (
+    slug,
+)
+from video_library.wholefile import (
+    BadFile,
+    BadMember,
+    read_whole,
+    shown,
+    write_whole,
+)
 
 _ANSWER = 'TMDb answer'
 _STORED = 'TMDb entry'
@@ -116,7 +138,63 @@ class Cache:
             symbolic link at the place of a folder, or the cache folder has
             no parent folder.
         """
-        raise NotImplementedError
+        entry = Entry(answer, _ANSWER)
+        if entry.fetched > self._now:
+            raise ValueError(
+                f'bad {_ANSWER} {escaped(str(answer))}: member fetched: '
+                f'{entry.fetched:{_TIME}} lies after the clock; the time of '
+                'the read, in UTC'
+            )
+        folder = self._kind_folder(entry.kind)
+        lines = [f'taken: {entry.summary}']
+        try:
+            stored = self._stored(entry.kind, entry.id)
+        except FileNotFoundError:
+            pass
+        except _BadEntry as bad:
+            lines.append(
+                f'replaced: {entry.kind}/{entry.id}.json: {bad.reason}'
+            )
+        else:
+            if entry.fetched < stored.fetched:
+                raise ValueError(
+                    f'bad {_ANSWER} {escaped(str(answer))}: member fetched: '
+                    f'{entry.fetched:{_TIME}} lies before '
+                    f'{stored.fetched:{_TIME}} of the stored entry; an '
+                    'answer of a newer read'
+                )
+            if not replace and _renamed(entry.title, stored.title):
+                raise ValueError(
+                    f'bad {_ANSWER} {escaped(str(answer))}: title '
+                    f'{shown(dumps(entry.title))} differs from '
+                    f'{shown(dumps(stored.title))} of the stored entry; give '
+                    '--replace to store it'
+                )
+        if len(entry.data) > _MOST_BYTES:
+            raise ValueError(
+                f'bad {_ANSWER} {escaped(str(answer))}: entry of '
+                f'{len(entry.data)} bytes; an entry of at most {_MOST_BYTES} '
+                'bytes'
+            )
+        try:
+            for each in (self._folder, folder):
+                with suppress(FileExistsError):
+                    each.mkdir(_FOLDER_MODE)
+                    each.chmod(_FOLDER_MODE)
+        except FileNotFoundError as error:
+            raise ValueError(
+                f'cache folder {escaped(str(self._folder))} has no parent '
+                'folder; make its parent folder first, or give another '
+                '--cache'
+            ) from error
+        write_whole(
+            folder / f'{entry.id}.json',
+            entry.data,
+            _STORED,
+            mode=_FILE_MODE,
+            flags=O_NOFOLLOW,
+        )
+        return lines
 
     def _kind_folder(self, kind: str) -> Path:
         """Return the folder of the entries of `kind`.
@@ -126,7 +204,13 @@ class Cache:
         ValueError
             The folder is a symbolic link.
         """
-        raise NotImplementedError
+        folder = self._folder / kind
+        if folder.is_symlink():
+            raise ValueError(
+                f'cache folder {escaped(str(folder))} is a symbolic link; '
+                'a folder that lookup take makes'
+            )
+        return folder
 
     def _stored(self, kind: str, ident: int) -> 'Entry':
         """Return the stored entry of the title of `kind` and `ident`. The
@@ -142,7 +226,22 @@ class Cache:
             The entry breaks the entry form, names another title or holds
             a read after the clock, or its folder is a symbolic link.
         """
-        raise NotImplementedError
+        path = self._kind_folder(kind) / f'{ident}.json'
+        entry = Entry(path, _STORED)
+        head = f'bad {_STORED} {escaped(str(path))}'
+        if (entry.kind, entry.id) != (kind, ident):
+            raise _BadEntry(
+                head,
+                f'holds {entry.kind} {entry.id}; the entry of {kind} {ident} '
+                'only',
+            )
+        if entry.fetched > self._now:
+            raise _BadEntry(
+                head,
+                f'member fetched: {entry.fetched:{_TIME}} lies after the '
+                'clock; the time of the read, in UTC',
+            )
+        return entry
 
 
 class Entry:
@@ -168,20 +267,27 @@ class Entry:
         ValueError
             The file breaks the entry form.
         """
-        raise NotImplementedError
+        return self._document['kind']
 
     @cached_property
     def _document(self) -> dict[str, Any]:
         """The parsed document when it meets the entry form. Raises as
         `kind` does."""
-        raise NotImplementedError
+        if self._problem is not None:
+            raise _BadEntry(self._head, self._problem)
+        return self._parsed
 
     @property
     def _problem(self) -> str | None:
         """The stop text of the first part of the document that breaks the
         entry form, or None: the members first, then the facts of its kind.
         Raises as `_parsed` does."""
-        raise NotImplementedError
+        if type(self._parsed) is not dict:
+            return f'not a JSON object; an object with {", ".join(_ENTRY)}'
+        return (
+            next(_object_problems(self._parsed, _ENTRY, ''), None)
+            or self._facts_problem
+        )
 
     @cached_property
     def _parsed(self) -> Any:
@@ -195,7 +301,21 @@ class Entry:
             The text breaks a rule of `_text`, or holds no JSON text, more
             than 6 levels of objects and lists, or a repeated member.
         """
-        raise NotImplementedError
+        if _depth(self._text) > _MOST_DEPTH:
+            raise _BadEntry(
+                self._head,
+                f'more than {_MOST_DEPTH} levels of objects and lists; a JSON '
+                'object of the entry form',
+            )
+        try:
+            return loads(self._text, object_pairs_hook=_members)
+        except BadMember as error:
+            raise _BadEntry(self._head, str(error)) from error
+        except (ValueError, RecursionError) as error:
+            raise _BadEntry(
+                self._head,
+                f'not JSON: {error}; a JSON object of the entry form',
+            ) from error
 
     @cached_property
     def _text(self) -> str:
@@ -209,66 +329,101 @@ class Entry:
             The path is a symbolic link, or the file cannot be read, is not
             regular, or holds more than 4 MiB or no text in UTF-8.
         """
-        raise NotImplementedError
+        if self._path.is_symlink():
+            raise _BadEntry(self._head, 'a symbolic link; a regular file')
+        try:
+            return read_whole(
+                self._path, _MOST_BYTES, self._noun, flags=O_NOFOLLOW
+            ).decode()
+        except BadFile as error:
+            raise _BadEntry(self._head, str(error)) from error
+        except FileNotFoundError:
+            raise
+        except OSError as error:
+            raise _BadEntry(
+                self._head, f'{error.strerror}; a file that the tool can read'
+            ) from error
+        except UnicodeError as error:
+            raise _BadEntry(
+                self._head,
+                f'not UTF-8: {error}; a JSON object of the entry form',
+            ) from error
 
     @property
     def _head(self) -> str:
         """The start of a stop line on the file."""
-        raise NotImplementedError
+        return f'bad {self._noun} {escaped(str(self._path))}'
 
     @property
     def _facts_problem(self) -> str | None:
         """The stop text of the first part of the facts that breaks the
         rules of the facts of its kind, or None."""
-        raise NotImplementedError
+        return next(
+            _object_problems(
+                self._parsed['facts'], self._facts_rules, 'facts'
+            ),
+            None,
+        )
 
     @property
     def _facts_rules(self) -> dict[str, Any]:
         """The member rules of the facts of the kind of the document."""
-        raise NotImplementedError
+        return _FACTS[self._parsed['kind']]
 
     @property
     def id(self) -> int:
         """The TMDb id of the title. Raises as `kind` does."""
-        raise NotImplementedError
+        return self._document['id']
 
     @property
     def title(self) -> str:
         """The title of the show or the film. Raises as `kind` does."""
-        raise NotImplementedError
+        return self._facts['title']
 
     @property
     def fetched(self) -> datetime:
         """The time of the read of the TMDb pages. Raises as `kind` does."""
-        raise NotImplementedError
+        return datetime.strptime(self._document['fetched'], _TIME).replace(
+            tzinfo=UTC
+        )
 
     @property
     def data(self) -> bytes:
         """The bytes of the entry as the cache stores it: compact JSON text
         in UTF-8, the members in document order, and one line feed at the
         end. Raises as `kind` does."""
-        raise NotImplementedError
+        return (
+            dumps(self._document, ensure_ascii=False, separators=(',', ':'))
+            + '\n'
+        ).encode()
 
     @property
     def summary(self) -> str:
         """The kind and the id of the title, and for a show the counts of
         its seasons and episodes. Raises as `kind` does."""
-        raise NotImplementedError
+        if self.kind == 'movie':
+            return f'movie {self.id}'
+        return (
+            f'tv {self.id}, {counted(self._season_count, "season")}, '
+            f'{counted(self._episode_count, "episode")}'
+        )
 
     @property
     def _season_count(self) -> int:
         """The count of the seasons of a show, season 0 included."""
-        raise NotImplementedError
+        return len(self._facts['seasons'])
 
     @property
     def _facts(self) -> dict[str, Any]:
         """The facts of the title. Raises as `kind` does."""
-        raise NotImplementedError
+        return self._document['facts']
 
     @property
     def _episode_count(self) -> int:
         """The count of the episodes of a show, in all its seasons."""
-        raise NotImplementedError
+        return sum(
+            len(season['episodes']) for season in self._facts['seasons']
+        )
 
 
 class _BadEntry(ValueError):
@@ -276,21 +431,29 @@ class _BadEntry(ValueError):
     without the file."""
 
     def __init__(self, head: str, reason: str) -> None:
-        raise NotImplementedError
+        super().__init__(f'{head}: {reason}')
+        self.reason = reason
 
 
 def _renamed(title: str, stored: str) -> bool:
     """Return whether the title `title` of an answer names another title
     than the title `stored` of the stored entry: by their slugs, or by the
     titles without regard to case when a slug is empty."""
-    raise NotImplementedError
+    slugs = (slug(title), slug(stored))
+    if '' in slugs:
+        return title.casefold() != stored.casefold()
+    return slugs[0] != slugs[1]
 
 
 def _depth(text: str) -> int:
     """Return the most levels of objects and lists in the JSON text `text`,
     by its brackets outside its texts. A loop counts them, so that a text
     of any depth gives a number."""
-    raise NotImplementedError
+    depth = deepest = 0
+    for bracket in _BRACKETS.findall(_TEXTS.sub('""', text)):
+        depth += 1 if bracket in '[{' else -1
+        deepest = max(deepest, depth)
+    return deepest
 
 
 def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -302,7 +465,14 @@ def _members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     BadMember
         A key comes 2 times.
     """
-    raise NotImplementedError
+    members: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in members:
+            raise BadMember(
+                f'member {shown(dumps(key))} 2 times; one value per member'
+            )
+        members[key] = value
+    return members
 
 
 def _object_problems(
@@ -311,47 +481,126 @@ def _object_problems(
     """Yield the stop text of each part of the object `value` at the member
     path `where` that breaks the member rules `rules`. The member path of
     the document is empty."""
-    raise NotImplementedError
+    if type(value) is not dict:
+        yield (
+            f'member {where}: {_shown_value(value)}; an object with '
+            f'{", ".join(rules)}'
+        )
+        return
+    for name in value:
+        if name not in rules:
+            yield (
+                f'member {shown(_joined(where, name))}: unknown; an object '
+                f'with {", ".join(rules)}'
+            )
+    for name, (required, rule) in rules.items():
+        if name in value:
+            yield from _problems_of(value[name], rule, _joined(where, name))
+        elif required:
+            yield f'member {_joined(where, name)}: missing; {_form(rule)}'
 
 
 def _shown_value(value: Any) -> str:
     """Return `value` for a stop line: an object or a list by its size, so
     that the line shows no member of it, and another value in its JSON
     form, escaped and cut."""
-    raise NotImplementedError
+    if type(value) is dict:
+        return f'an object of {counted(len(value), "member")}'
+    if type(value) is list:
+        return f'a list of {counted(len(value), "item")}'
+    return shown(dumps(value))
 
 
 def _joined(where: str, name: str) -> str:
     """Return the member path of the member `name` of the object at the
     member path `where`."""
-    raise NotImplementedError
+    return f'{where}.{name}' if where else name
 
 
 def _problems_of(value: Any, rule: Any, where: str) -> Iterator[str]:
     """Yield the stop text of each part of `value` at the member path
     `where` that breaks the rule `rule`."""
-    raise NotImplementedError
+    if isinstance(rule, dict):
+        yield from _object_problems(value, rule, where)
+    elif isinstance(rule, list):
+        yield from _list_problems(value, rule, where)
+    elif type(value) is str and (refused := _REFUSED.search(value)):
+        yield (
+            f'member {where}: holds U+{ord(refused[0]):04X}; remove it from '
+            'the answer'
+        )
+    elif not _fits(value, rule):
+        yield f'member {where}: {_shown_value(value)}; {_form(rule)}'
 
 
 def _list_problems(value: Any, rule: Any, where: str) -> Iterator[str]:
     """Yield the stop text of each part of the list `value` at the member
     path `where` that breaks the list rule `rule`: the rule of each item
     and the most items. No 2 items of the list hold one number."""
-    raise NotImplementedError
+    item_rule, most = rule
+    if type(value) is not list or not 0 < len(value) <= most:
+        yield f'member {where}: {_shown_value(value)}; {_form(rule)}'
+        return
+    numbers: set[int] = set()
+    for position, item in enumerate(value, start=1):
+        yield from _problems_of(item, item_rule, f'{where}.{position}')
+        number = item.get('number') if type(item) is dict else None
+        if type(number) is not int:
+            continue
+        if number in numbers:
+            yield (
+                f'member {where}.{position}.number: {number} 2 times; one '
+                'item per number'
+            )
+        numbers.add(number)
 
 
 def _form(rule: Any) -> str:
     """Return the form that the rule `rule` asks for, as a stop line names
     it."""
-    raise NotImplementedError
+    if isinstance(rule, range):
+        return f'a whole number from {rule.start} to {rule.stop - 1}'
+    if isinstance(rule, tuple):
+        return ' or '.join(dumps(each) for each in rule)
+    if isinstance(rule, list):
+        return f'a list of 1 to {rule[1]} items'
+    if rule is dict:
+        return 'an object'
+    if rule is date:
+        return 'a day in the form YYYY-MM-DD'
+    if rule is datetime:
+        return 'a time in UTC from 2000 on, in the form YYYY-MM-DDTHH:MM:SSZ'
+    if rule:
+        return (
+            f'a text of at most {_MOST_CHARS} characters that starts with '
+            f'{rule}'
+        )
+    return f'a text of 1 to {_MOST_CHARS} characters'
 
 
 def _fits(value: Any, rule: Any) -> bool:
     """Return whether `value` meets the value rule `rule`."""
-    raise NotImplementedError
+    if isinstance(rule, range):
+        return type(value) is int and value in rule
+    if isinstance(rule, tuple):
+        return any(
+            type(value) is type(each) and value == each for each in rule
+        )
+    if rule is dict:
+        return type(value) is dict
+    if type(value) is not str or not 0 < len(value) <= _MOST_CHARS:
+        return False
+    if rule is date:
+        return _is_form(value, _DAY)
+    if rule is datetime:
+        return _is_form(value, _TIME) and value >= _FIRST_TIME
+    return value.startswith(rule)
 
 
 def _is_form(text: str, form: str) -> bool:
     """Return whether `text` is a day or a time in the `strptime` form
     `form`, written as that form writes it."""
-    raise NotImplementedError
+    try:
+        return datetime.strptime(text, form).strftime(form) == text
+    except ValueError:
+        return False
