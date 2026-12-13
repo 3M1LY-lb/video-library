@@ -9,6 +9,7 @@ from .catalog import LIBRARY_ROOTS
 
 REMOVED = '_removed/'
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))
+SHOW_NFO = 'tvshow.nfo'
 
 
 def collections_of(paths: Iterable[str]) -> frozenset[str]:
@@ -237,6 +238,16 @@ class Layout(NamedTuple):
     def extras(self) -> str:
         """The path of the `extras` folder of the library folder."""
         return f'{self.folder}/extras'
+
+    @property
+    def info(self) -> str:
+        """The path of the `INFO.yaml` file of the library folder."""
+        return f'{self.folder}/INFO.yaml'
+
+    @property
+    def show_nfo(self) -> str:
+        """The path of the `tvshow.nfo` file of a show folder."""
+        return f'{self.folder}/{SHOW_NFO}'
 
     def season(self, season: int) -> str:
         """Return the path of a season folder of a show folder.

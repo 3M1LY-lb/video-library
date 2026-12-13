@@ -33,14 +33,15 @@ from .names import slug
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from .paths import (
     REMOVED,
+    SHOW_NFO,
     VIDEOS,
+    Layout,
     in_removed,
     is_video,
     read_path,
 )
 from .placement import (
     LANGUAGE_NAME,
-    SHOW_NFO,
     TOOL_TAGS,
     Film,
     Media,
@@ -652,7 +653,7 @@ class Library:
         """Return the new episode videos with a season and the kept videos
         of one show folder, before their new names."""
         staged = list(self._new_copies.get(show, []))
-        for video in self._kept_videos.get(f'shows/{show}', []):
+        for video in self._kept_videos.get(Layout('shows', show).folder, []):
             rule = self._rules[video]
             label = rule.label if rule else ''
             staged.append(
@@ -1346,7 +1347,7 @@ class Library:
             else:
                 orphans.append(folder)
         if orphans:
-            names = ', '.join(f'{folder}/INFO.yaml' for folder in orphans)
+            names = ', '.join(Layout.of(folder).info for folder in orphans)
             raise ValueError(
                 f'kept entries without a new file: {names}; '
                 'no new INFO.yaml there'
@@ -1368,13 +1369,13 @@ class Library:
                 if not reached & items.keys()
         ]  # fmt: skip
         if lost:
-            path = f'{lost[0]}/INFO.yaml'
+            path = Layout.of(lost[0]).info
             raise ValueError(
                 f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
                 'no new INFO.yaml; keep the old file'
             )
         return {
-            f'{folder}/INFO.yaml': InfoFile(
+            Layout.of(folder).info: InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
                 show=shows.get(folder, ''),
                 verified_on=self._verified_on,
@@ -1427,7 +1428,7 @@ class Library:
                 key = (folder, target.rpartition('/')[2])
                 groups.setdefault(key, []).append(path)
         return [
-            (f'{folder}/INFO.yaml', paths)
+            (Layout.of(folder).info, paths)
             for (folder, _), paths in sorted(groups.items())
                 if len(paths) > 1
         ]  # fmt: skip
@@ -1538,7 +1539,7 @@ class Library:
         kept entry covers it, or when the kept entries leave out the old
         key of its file name, also under a kept range key.
         """
-        path = f'{folder}/INFO.yaml'
+        path = Layout.of(folder).info
         videos = self._kept_videos.get(folder, [])
         old = self._placements.get(path)
         if not (videos and old and old.kind != 'keep'):
@@ -1577,8 +1578,9 @@ class Library:
             if folder in self._collection_folders:
                 raise ValueError(
                     f'TMDb id {self._old_infos[folder].tmdb} of '
-                    f'{folder}/INFO.yaml: a collection folder holds no id; '
-                    'take the tmdb line out of the old file and its copy'
+                    f'{Layout.of(folder).info}: a collection folder '
+                    'holds no id; take the tmdb line out of the old file '
+                    'and its copy'
                 )
         for path, (old, new) in self._retargeted_folders.items():
             if (
@@ -1591,13 +1593,14 @@ class Library:
                 folders[old].add(new)
         for old, reached in sorted(folders.items()):
             files = [
-                f'{folder}/INFO.yaml'
+                Layout.of(folder).info
                 for folder in sorted(reached & self._info_folders)
             ]
             if len(files) > 1:
                 names = ', '.join(files)
                 raise ValueError(
-                    f'TMDb id {self._old_infos[old].tmdb} of {old}/INFO.yaml '
+                    f'TMDb id {self._old_infos[old].tmdb} of '
+                    f'{Layout.of(old).info} '
                     f'reaches {len(files)} new files: {names}; take the tmdb '
                     'line out of the old file and its copy, and give each '
                     'rule its tmdb'
@@ -1612,7 +1615,7 @@ class Library:
         whole."""
         infos = dict(self._kept_infos)
         for folder in sorted(self._read_folders):
-            info_path = f'{folder}/INFO.yaml'
+            info_path = Layout.of(folder).info
             old = self._placements.get(info_path)
             if folder not in infos and old and old.kind != 'keep':
                 infos[folder] = InfoText(self._read_text(info_path), info_path)
@@ -1659,7 +1662,9 @@ class Library:
     @cached_property
     def _collection_folders(self) -> frozenset[str]:
         """The library folder of each collection of the catalog."""
-        return frozenset(f'movies/{name}' for name in self._tree.collections)
+        return frozenset(
+            Layout('movies', name).folder for name in self._tree.collections
+        )
 
     @cached_property
     def _info_folders(self) -> frozenset[str]:
@@ -1695,7 +1700,7 @@ class Library:
                 known = ids.setdefault(folder, ident)
                 if known != ident:
                     raise ValueError(
-                        f'two old TMDb ids for {folder}/INFO.yaml: '
+                        f'two old TMDb ids for {Layout.of(folder).info}: '
                         f'{min(known, ident)}, {max(known, ident)}; '
                         'correct the old files'
                     )
@@ -1722,15 +1727,15 @@ class Library:
             known = ids.setdefault(folder, ident)
             if known != ident:
                 raise ValueError(
-                    f'two TMDb ids for {folder}/INFO.yaml: '
+                    f'two TMDb ids for {Layout.of(folder).info}: '
                     f'{min(known, ident)}, {max(known, ident)}; '
                     'give each rule of the folder the same tmdb'
                 )
             old = self._old_ids.get(folder, ident)
             if old != ident:
                 raise ValueError(
-                    f'other TMDb id for {folder}/INFO.yaml: the old file '
-                    f'holds {old}, the rule gives {ident}; give the rule '
+                    f'other TMDb id for {Layout.of(folder).info}: the old '
+                    f'file holds {old}, the rule gives {ident}; give the rule '
                     f'tmdb = {old}, or correct the old file'
                 )
         return ids
@@ -2004,7 +2009,9 @@ class Library:
                 "action = 'keep' or 'remove', above each rule that fits it"
             )
         if kind == 'extra' and not rule.show:
-            return extra_path(f'movies/{rule.collection}', placement)
+            return extra_path(
+                Layout('movies', rule.collection).folder, placement
+            )
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
             lead, part_3d = _split_3d(label)
@@ -2036,7 +2043,7 @@ class Library:
         if kind == 'movie':
             return Film(rule).path(placement.extension)
         if kind == 'tvshow':
-            return f'{_rule_folder(rule)}/{SHOW_NFO}'
+            return Layout.of(_rule_folder(rule)).show_nfo
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
             return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
@@ -2046,7 +2053,10 @@ class Library:
     @cached_property
     def _library_shows(self) -> dict[str, Show]:
         """The layout of each show folder, by its library folder."""
-        return {f'shows/{name}': show for name, show in self._shows.items()}
+        return {
+            Layout('shows', name).folder: show
+            for name, show in self._shows.items()
+        }
 
     @cached_property
     def _mislabelled_copies(self) -> frozenset[str]:
@@ -2522,7 +2532,7 @@ def _rule_folder(rule: Rule) -> str:
     if rule.movie:
         return Film(rule).folder
     if rule.show:
-        return f'shows/{rule.show}'
+        return Layout('shows', rule.show).folder
     return rule.other
 
 

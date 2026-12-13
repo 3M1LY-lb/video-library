@@ -232,6 +232,21 @@ class LayoutTests(TestCase):
                 ret = layout.extras
                 t.assertEqual(ret, expected)
 
+    def test_info(t) -> None:
+        for layout, expected in (
+            (Layout('shows', 'x'), 'shows/x/INFO.yaml'),
+            (Layout('movies', 'c', 'f1'), 'movies/c/f1/INFO.yaml'),
+            (Layout('movies', ''), 'movies//INFO.yaml'),
+        ):
+            with t.subTest(expected):
+                ret = layout.info
+                t.assertEqual(ret, expected)
+
+    def test_show_nfo(t) -> None:
+        layout = Layout('shows', 'x')
+        ret = layout.show_nfo
+        t.assertEqual(ret, 'shows/x/tvshow.nfo')
+
     def test_season(t) -> None:
         for season, expected in (
             (0, 'shows/x/s00'),

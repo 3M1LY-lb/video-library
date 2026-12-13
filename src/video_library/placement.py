@@ -9,6 +9,7 @@ from .catalog import LANGUAGES, REGIONS, ROLES, Rule
 from .episode_name import CODE, EpisodeName, episode_words
 from .names import padded, slug
 from .paths import (
+    SHOW_NFO,
     VIDEOS,
     Layout,
     LibraryPath,
@@ -19,7 +20,6 @@ from .release_name import ReleaseName
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
 IMAGES = frozenset(('jpg', 'png'))
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
-SHOW_NFO = 'tvshow.nfo'
 ADVERT_KINDS = frozenset(('txt', *IMAGES))
 ADVERT = re.compile(
     r'^www\.|rekako|fuzuri|laradu linezo|kevene|dinile|darani|'
