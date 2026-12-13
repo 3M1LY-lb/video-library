@@ -1712,6 +1712,17 @@ class Library:
             return self._kept_target(path)
         if kind in ('remove', 'readme'):
             return self._removed_path(path)
+        if (
+            kind == 'episode'
+            and placement.season is None
+            and placement.episode is not None
+        ):
+            raise ValueError(
+                f'episode {placement.episode} without a season: {path}; '
+                f"rule '{rule.match.pattern}'; give it a copy of that rule "
+                'that matches it alone and sets season, or a rule with '
+                "action = 'keep' or 'remove', above each rule that fits it"
+            )
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(
                 f'episode without a number: {path}; rule '

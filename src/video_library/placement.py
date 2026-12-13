@@ -754,6 +754,8 @@ class Show:
         plan."""
         numbers: dict[str, list[int]] = {}
         for placement in self._placements:
+            if placement.season is None:
+                continue
             if placement.kind == 'episode' and placement.episode:
                 folder = self._folder_of(placement)
                 numbers.setdefault(folder, []).extend(
