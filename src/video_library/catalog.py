@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
-from .names import NAME
+from .names import NAME, TMDB_IDS
 
 ROLES = frozenset(
     ('forced', 'sdh', 'singalong', 'singalong.sdh', 'commentary')
@@ -132,6 +132,7 @@ class Rule(NamedTuple):
     kept_entries: Sequence[str] = ()
     ruling: str = ''
     film_folder: str = ''
+    tmdb: int | None = None
 
 
 class Ruling(NamedTuple):
@@ -197,6 +198,9 @@ class Catalog:
             A rule holds a film_folder that `FILM_FOLDER` does not match in
             full, or a film_folder without a show, without season 0, or
             with extra.
+            A rule holds a tmdb that is not a whole number from 1 to
+            999999999, a tmdb without a show or a movie, or a tmdb with a
+            film_folder.
             A rule holds a key of `VALUE_TYPES` with a value of another
             type, also a false value, or a boolean in place of an
             integer.
@@ -492,6 +496,19 @@ class Catalog:
             )
         if folder and table.get('extra'):
             raise ValueError(f'film_folder with extra in the rule {match!r}')
+        tmdb = table.get('tmdb')
+        fits = type(tmdb) is int and tmdb in TMDB_IDS
+        if tmdb is not None and not fits:
+            raise ValueError(
+                f'bad tmdb in the rule {match!r}: {tmdb!r}; '
+                'a whole number from 1 to 999999999'
+            )
+        if tmdb is not None and not (table.get('show') or table.get('movie')):
+            raise ValueError(
+                f'tmdb without show or movie in the rule {match!r}'
+            )
+        if tmdb is not None and folder:
+            raise ValueError(f'tmdb with film_folder in the rule {match!r}')
         kept = table.get('kept_entries', [])
         fits = isinstance(kept, list) and all(
             isinstance(key, str) for key in kept

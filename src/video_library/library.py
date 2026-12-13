@@ -1225,6 +1225,8 @@ class Library:
             The TMDb id of an old file reaches no new file.
             The TMDb id of an old file reaches two new files.
             The old INFO.yaml of a collection folder holds a TMDb id.
+            Two rules give two TMDb ids to one new file.
+            A rule gives another TMDb id than the old file.
         """
         if self._leaving_entry_files:
             names = ', '.join(self._leaving_entry_files)
@@ -1596,6 +1598,7 @@ class Library:
     def _folder_ids(self) -> dict[str, int]:
         """The TMDb id of each new INFO.yaml, by its folder."""
         ids = dict(self._old_ids)
+        ids.update(self._rule_ids)
         return ids
 
     @cached_property
@@ -1632,7 +1635,28 @@ class Library:
             Two rules give two ids to one folder.
             A rule gives another id than the old files of its folder.
         """
-        raise NotImplementedError
+        ids: dict[str, int] = {}
+        for path in self._videos:
+            rule = self._rules[path]
+            folder = self._tree.place(self._targets[path]).folder
+            if not (rule and rule.tmdb and folder):
+                continue
+            ident = rule.tmdb
+            known = ids.setdefault(folder, ident)
+            if known != ident:
+                raise ValueError(
+                    f'two TMDb ids for {folder}/INFO.yaml: '
+                    f'{min(known, ident)}, {max(known, ident)}; '
+                    'give each rule of the folder the same tmdb'
+                )
+            old = self._old_ids.get(folder, ident)
+            if old != ident:
+                raise ValueError(
+                    f'other TMDb id for {folder}/INFO.yaml: the old file '
+                    f'holds {old}, the rule gives {ident}; give the rule '
+                    f'tmdb = {old}, or correct the old file'
+                )
+        return ids
 
     def _kept_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one kept video, without attributes.

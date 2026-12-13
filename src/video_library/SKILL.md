@@ -170,8 +170,7 @@ Rule keys:
 - `region`: `spain`, `latam`, `portugal`, `brazil`, `simplified`, or
   `traditional`.
 - `subtitle_folder`: `true` makes the folder of each subtitle of the rule
-  a subtitle folder of the folder above. It has an effect only with `show`
-  or `movie`.
+  a subtitle folder of the folder above, only with `show` or `movie`.
 - `source`, `group`, `edition`: the field of that name in the
   `INFO.yaml` entry. Without the key, `plan` reads it from the old name.
 - `readme`: `true` makes the file the release-notes file of its new folder.
@@ -180,8 +179,9 @@ Rule keys:
 - `ruling`: the `id` of a `[[ruling]]` table. Each row of the rule
   carries this id.
 - `film_folder`: the folder of a film of a show, `s<NN>.<name>` or
-  `s<NN>.<k>.<name>`. It needs `show` and `season = 0`, and it does not
-  go with `extra`.
+  `s<NN>.<k>.<name>`, with `show` and `season = 0`, without `extra`.
+- `tmdb`: the TMDb id of the show or film, for its `INFO.yaml`. It needs
+  `show` or `movie`, and it does not go with `film_folder`.
 
 `plan` gives each episode folder of a show its own width: 3 digits when
 an episode number of that folder is 100 or more after the plan, and 2
