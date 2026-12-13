@@ -1,0 +1,1 @@
+F8, TMDb id: a film rule of a collection gives the id of the film folder.

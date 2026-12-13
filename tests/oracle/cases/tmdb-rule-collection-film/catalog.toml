@@ -1,0 +1,6 @@
+[[rule]]
+match = '^in/'
+movie = 'f1.2001'
+collection = 'c'
+order = '010.0'
+tmdb = 7

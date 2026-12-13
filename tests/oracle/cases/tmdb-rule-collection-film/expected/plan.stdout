@@ -1,0 +1,7 @@
+plan written to <work>/out
+rows: 3
+move: 1
+create: 1
+rmdir: 1
+rulings: 0
+no Kodi .nfo file in movies/c/010.0.f1.2001: Kodi reads the folder name, with the order tag

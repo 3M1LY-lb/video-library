@@ -1621,6 +1621,19 @@ class Library:
                     )
         return ids
 
+    @cached_property
+    def _rule_ids(self) -> dict[str, int]:
+        """The TMDb id that the rules give each new INFO.yaml, by its
+        folder.
+
+        Raises
+        ------
+        ValueError
+            Two rules give two ids to one folder.
+            A rule gives another id than the old files of its folder.
+        """
+        raise NotImplementedError
+
     def _kept_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one kept video, without attributes.
 

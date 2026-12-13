@@ -1,0 +1,11 @@
+[[rule]]
+match = 'E01'
+show = 'x'
+regular_seasons = 1
+tmdb = 7
+
+[[rule]]
+match = 'E02'
+show = 'x'
+regular_seasons = 1
+tmdb = 8

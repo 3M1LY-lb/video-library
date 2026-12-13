@@ -680,6 +680,63 @@ class CatalogTests(TestCase):
                     'a list of entry keys',
                 )
 
+        for value, shown in (
+            (0, '0'),
+            (-7, '-7'),
+            (1000000000, '1000000000'),
+            (7.0, '7.0'),
+            ('7; x', "'7; x'"),
+            (True, 'True'),
+        ):
+            with t.subTest('raises ValueError on bad tmdb', value=value):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'show': 'x', 'tmdb': value}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"bad tmdb in the rule 'x': {shown}; "
+                    'a whole number from 1 to 999999999',
+                )
+
+        for table, message in (
+            (
+                {'collection': 'c', 'extra': True},
+                "tmdb without show or movie in the rule 'x'",
+            ),
+            (
+                {'show': 'x', 'season': 0, 'film_folder': 's01.film.one'},
+                "tmdb with film_folder in the rule 'x'",
+            ),
+        ):
+            with t.subTest('raises ValueError on tmdb', message=message):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'tmdb': 7, **table}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
+        for table, expected in (
+            ({'show': 'x', 'tmdb': 1}, 1),
+            ({'movie': 'f1.2001', 'tmdb': 999999999}, 999999999),
+            ({'show': 'x'}, None),
+        ):
+            with t.subTest('reads tmdb', table=table):
+                t.catalog._tables = {'rule': [{'match': 'x', **table}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(ret[0].tmdb, expected)
+
         for value in (2, 4):
             with t.subTest('reads episode_digits', value=value):
                 t.catalog._tables = {

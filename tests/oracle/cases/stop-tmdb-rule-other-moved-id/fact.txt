@@ -1,0 +1,1 @@
+F8, stop of plan, TMDb id: a rule gives another id than the old file of a renamed film folder.

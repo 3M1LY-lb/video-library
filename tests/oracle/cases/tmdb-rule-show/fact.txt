@@ -1,0 +1,1 @@
+TMDb id: a show rule gives the id of the new INFO.yaml.
