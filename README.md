@@ -981,6 +981,26 @@ changes no mode and no owner.
   `season = 0`, such as with `film_folder without season 0 in the rule
   '^staging/one/'`, and on a rule with `extra`, such as with
   `film_folder with extra in the rule '^staging/one/'`.
+- A rule of a show or of a film can set `tmdb`, the TMDb id of the show
+  or the film: a whole number from 1 to 999999999. `plan` writes it in the
+  line `tmdb: <id>` of the new `INFO.yaml` of the folder that the videos
+  of the rule go to. `plan` reads no lookup cache, so the writer of the
+  rule copies the id from the lookup answer. A rule without `tmdb` keeps
+  the id of the old `INFO.yaml` of the folder, and so does a rule with the
+  same id. `plan` stops at another value, also at `true`, a fraction or a
+  text, such as with `bad tmdb in the rule '^staging/one/': 0; a whole
+  number from 1 to 999999999`. It stops at the key on a rule without
+  `show` or `movie`, such as with `tmdb without show or movie in the rule
+  '^staging/one/'`, because a collection folder holds no id, and on a rule
+  with `film_folder`, such as with `tmdb with film_folder in the rule
+  '^staging/one/'`, because the entry of a film of a show goes into the
+  `INFO.yaml` of the show. `plan` stops when two rules give two ids to one
+  folder, such as with `two TMDb ids for shows/x/INFO.yaml: 7, 8; give
+  each rule of the folder the same tmdb`, and when a rule gives another id
+  than the old file of its folder, such as with `other TMDb id for
+  shows/x/INFO.yaml: the old file holds 7, the rule gives 8; give the rule
+  tmdb = 7, or correct the old file`. The old file on the drive holds the
+  id, so correct a wrong id there and in its text copy.
 - A file name states two or more episodes when each episode number is
   one more than the number before it, such as `S01E01E02`,
   `S01E01E02E03` or `s01e01-002`. A form with a hyphen states two
@@ -1268,6 +1288,17 @@ changes no mode and no owner.
   episode" leaves out `kept_entries`, `plan` stops
   with `kept videos without kept entries: shows/x/x.s01e02.second.mkv;
   kept_entries leaves out an entry of each`.
+  `plan` also reads the text copy of each old `INFO.yaml` without a `keep`
+  row, a `remove` rule without `kept_entries` included, because the old
+  file can hold a TMDb id. A folder that leaves the library whole is the
+  exception: no video stays in it, no video or renamed kept file moves to
+  another folder, and it gets no new file, so its old file goes with it.
+  A missing copy stops `plan`,
+  such as with
+  `[Errno 2] No such file or directory: '<copy path>'`, and so does an
+  unreadable one, such as with `cannot read line 1 of shows/x/INFO.yaml:
+  'tmdb: 07'`. Add the copy, or correct the old file on the drive and its
+  copy, and run `plan` again.
 - `plan` stops with `files of one name in <INFO.yaml path>: <old paths>`
   when two new videos of one library folder take one file name, such as
   an episode and an extra under `extras/`, because the new `INFO.yaml`
@@ -1326,6 +1357,33 @@ changes no mode and no owner.
   The new `INFO.yaml` takes `show`, `collection` and `order` from the rule
   of its folder, because each old value is part of the old path that the
   plan row shows.
+  The line `tmdb: <id>` holds the TMDb id of a show folder or a film
+  folder: 1 to 999999999 in ASCII digits, without a leading zero, after
+  `order` and before `files`. The new `INFO.yaml` takes the id from the
+  rule of its folder (see `tmdb` above), or else from the old `INFO.yaml`
+  of the folder. When the whole old folder goes, with no new `INFO.yaml`
+  and no video left, the id goes with each renamed or moved video that
+  owns its old file name to the new folder of that video: a renamed film
+  folder keeps its id, also under a `remove` rule of its old file. When
+  the old folder gets a new `INFO.yaml`, the id stays there, and the new
+  folder of a video that leaves takes no id from that video. When the
+  old folder keeps a video and loses its `INFO.yaml`, the id reaches no
+  new file. `plan` stops when two old files
+  give two ids to one folder, such as with `two old TMDb ids for
+  movies/f1/INFO.yaml: 7, 8; correct the old files`, when the id of an old
+  file reaches no new `INFO.yaml`, such as with `TMDb id 7 of
+  shows/x/INFO.yaml reaches no new INFO.yaml; keep the old file`, and when
+  it reaches two or more new files, such as with `TMDb id 7 of
+  shows/x/INFO.yaml reaches 2 new files: shows/y/INFO.yaml,
+  shows/z/INFO.yaml; take the tmdb line out of the old file and its copy,
+  and give each rule its tmdb`. A collection folder holds no id: `plan`
+  gives none to its `INFO.yaml`, and it stops when it reads an old
+  `INFO.yaml` of a collection folder with the line, such as with `TMDb id
+  7 of movies/c/INFO.yaml: a collection folder holds no id; take the tmdb
+  line out of the old file and its copy`. An id that only an extra takes
+  to the `extras` folder of a collection reaches no new file. `plan` stops
+  at a line of another form, and `check` tests the same form in a planned
+  `INFO.yaml`.
 - The entry of a video that stays in its folder stays there. When an entry
   leaves a folder that keeps a video, that folder gets a new `INFO.yaml`
   with the entries that stay. When each video leaves the old folder, the
@@ -1500,6 +1558,7 @@ match = '^staging/one/'
 movie = 'film.one.2001'
 collection = 'x'
 order = '010.0'
+tmdb = 7
 
 [[rule]]
 match = '^staging/two/'
@@ -1527,13 +1586,15 @@ staging/two/movie.nfo            movies/x/020.0.film.two.2002/film.two.2002.nfo
 
 The two `.nfo` files of the films are Kodi `.nfo` files, and `info.nfo`
 is a file of plain text (see "Kodi .nfo files"). Each film folder gets a
-new `INFO.yaml`. Its first lines name the collection and the order tag.
+new `INFO.yaml`. Its first lines name the collection, the order tag, and
+the TMDb id of a rule with `tmdb`.
 The file of a film without `order` holds no line `order:`. The tag stays
 in quotes, so that YAML reads it as a text:
 
 ```yaml
 collection: x
 order: '010.0'
+tmdb: 7
 files:
 ```
 
@@ -2255,11 +2316,14 @@ it, and 1 `file` record per other file.
 | --- | --- |
 | `node` | `path`, `kind`, `name`, `year`, `folders`, `copies` |
 | `folder` | `path`, `kind`, `copies`, `codes`, `gaps` |
-| `info` | `path`, `state`, `show`, `collection`, `order`, `entries`, `line` |
+| `info` | `path`, `state`, `show`, `collection`, `order`, `entries`, `tmdb` |
 | `entry` | `info`, `key` |
 | `copy` | `path`, `code`, `words`, `size`, `followers` |
 | `file` | `path`, `size` |
 | `more` | `lines`, `skip` |
+
+An `info` record of an `unreadable` text holds `path`, `state` and
+`line` only.
 
 - `kind`: `show`, `season`, `show-extras`, `film`, `film-sub`,
   `film-extras`, `collection`, `collection-film`, `collection-extras`, or
@@ -2281,8 +2345,11 @@ it, and 1 `file` record per other file.
 - `state`: `read`, `absent`, or `unreadable`. The tool reads an
   `INFO.yaml` only from its text copy in `--texts <folder>`, as `plan`
   does. Without `--texts`, each state is `absent`. An `unreadable` text
-  gives the number of its first line that the tool does not read in
-  `line`, never the line.
+  gives the field `line` after `state`: the number of its first line that
+  the tool does not read, never the line.
+- `tmdb`: the TMDb id of the line `tmdb: <id>` of a text that reads.
+  `plan` stops at that line in an old `INFO.yaml` of a collection
+  folder that it reads.
 - `entry`: 1 record per key under `files` of a text that reads.
 - At most 200 records print, then 1 `more` record: `lines` counts the
   records after them, and `skip` gives the `--skip <n>` of the next part.
@@ -2293,7 +2360,7 @@ In these invented example records, 2 spaces stand for each tab:
 ```text
 node  path=shows/x  kind=show  name=x  folders=1  copies=1
 folder  path=shows/x/s01  kind=season  copies=1  codes=s01e02  gaps=s01e01
-info  path=shows/x/INFO.yaml  state=read  show=x  entries=1
+info  path=shows/x/INFO.yaml  state=read  show=x  entries=1  tmdb=7
 entry  info=shows/x/INFO.yaml  key=x.s01e02.a.mkv
 copy  path=shows/x/s01/x.s01e02.a.mkv  code=s01e02  words=a  size=9  followers=1
 file  path=shows/x/s01/x.txt  size=3
