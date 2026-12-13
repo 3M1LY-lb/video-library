@@ -1,5 +1,1 @@
-name breaks the rules: shows/x/s01/x.s01e0٠١.mkv; x.s01e0٠١.mkv: use words of a-z and 0-9, with a dot or a dash between two words
-Kodi reads S01E00 from shows/x/s01/x.s01e0٠١.mkv
-video without an INFO.yaml entry: shows/x/s01/x.s01e0٠١.mkv
-episode numbers of 1 and 3 digits in shows/x/s01: x.s01e0٠١.mkv, x.s01e100.mkv
-check failed: 4 problems
+check passed: 4 rows

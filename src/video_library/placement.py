@@ -101,7 +101,7 @@ SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
 # The form of an episode code: the season, then the episode words in
 # group 1.
-_CODE = r's\d+((?:e\d+)+)'
+_CODE = r's[0-9]+((?:e[0-9]+)+)'
 
 
 class Placement:
