@@ -1242,6 +1242,8 @@ class ShowTests(TestCase):
             ('show.one.s01e099.en.srt', 'e099'),
             ('show.one.s01.d.mkv', None),
             ('show.one.s01e99x.mkv', None),
+            ('show.one.s01e٠١.d.mkv', None),
+            ('show.one.s٠١e01.d.mkv', None),
             ('showXone.s01e99.d.mkv', None),
             ('other.show.one.s01e99.d.mkv', None),
         ):
