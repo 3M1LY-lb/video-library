@@ -65,6 +65,34 @@ def planned(videos: dict[str, dict[str, str]]) -> Mock:
     return Mock(spec=['folders'], folders=folders)
 
 
+def staged(
+    source: str, show: str, codes: list[object], **fields: object
+) -> Mock:
+    """Return a staged copy double of one show with its episode codes."""
+    values = {'label': '', 'kept': False} | fields
+    return Mock(
+        spec=library.StagedCopy,
+        source=source,
+        show=show,
+        codes=codes,
+        **values,
+    )
+
+
+def staged_media(copies: dict[str, Mock]) -> dict[str, Mock]:
+    """Return a media double for each show of the staged copy doubles
+    `copies`, with the copies of each episode code."""
+    by_show: dict[str, dict[object, list[Mock]]] = {}
+    for copy in copies.values():
+        by_code = by_show.setdefault(copy.show, {})
+        for code in copy.codes:
+            by_code.setdefault(code, []).append(copy)
+    return {
+        show: Mock(spec=['by_code'], by_code=by_code)
+        for show, by_code in by_show.items()
+    }
+
+
 class LibraryTests(TestCase):
     """Unit tests for video_library.library.Library."""
 
@@ -1339,6 +1367,10 @@ class LibraryTests(TestCase):
             'shows/x/s01/x.s01e01.mkv': sentinel.first,
             'shows/x/x.mkv': sentinel.second,
         }
+        t.library._rules = {
+            'shows/x/s01/x.s01e01.mkv': rule(action='keep', label='en'),
+            'shows/x/x.mkv': None,
+        }
 
         with t.subTest('stages the new videos, then each kept video'):
             ret = t.library._staged('x')
@@ -1348,13 +1380,17 @@ class LibraryTests(TestCase):
                 [
                     sentinel.new,
                     library.StagedCopy(
+                        source='shows/x/s01/x.s01e01.mkv',
                         show='x',
                         folder='shows/x/s01',
+                        label='en',
                         placement=sentinel.first,
                     ),
                     library.StagedCopy(
+                        source='shows/x/x.mkv',
                         show='x',
                         folder='shows/x',
+                        label='',
                         placement=sentinel.second,
                     ),
                 ],
@@ -1400,8 +1436,10 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 ret,
                 library.StagedCopy(
+                    source='a.mkv',
                     show='x',
                     folder=episode_folder.return_value,
+                    label='',
                     placement=episode,
                 ),
             )
@@ -2124,14 +2162,9 @@ class LibraryTests(TestCase):
             'other-show.mkv': ('y', ['s01e01'], rule(show='y')),
             'plain.mkv': ('x', ['s01e05'], rule(show='x')),
         }
-        t.library._episode_shows = {
-            path: show for path, (show, _, _) in files.items()
-        }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _) in files.items()
-        }
-        t.library._rules = {
-            path: file_rule for path, (_, _, file_rule) in files.items()
+        t.library._copies = {
+            path: staged(path, show, codes, label=file_rule.label)
+            for path, (show, codes, file_rule) in files.items()
         }
         t.library._ruled_episodes = frozenset({
             ('x', 's01e01'), ('x', 's01e03'), ('x', 's01e05'),
@@ -2168,15 +2201,11 @@ class LibraryTests(TestCase):
             'kept-cut.mkv': ('x', ['s01e07'], rule(action='keep')),
             'cut.mkv': ('x', ['s01e07'], rule(show='x', label='cut')),
         }
-        t.library._episode_shows = {
-            path: show for path, (show, _, _) in files.items()
+        t.library._copies = {
+            path: staged(path, show, codes, label=file_rule.label)
+            for path, (show, codes, file_rule) in files.items()
         }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _) in files.items()
-        }
-        t.library._rules = {
-            path: file_rule for path, (_, _, file_rule) in files.items()
-        }
+        t.library._media = staged_media(t.library._copies)
 
         for name, path, expected in (
             ('true when each other copy has a 3D label', 'plain.mkv', True),
@@ -2244,11 +2273,9 @@ class LibraryTests(TestCase):
         t.library._copy_cases = {
             path: case for path, (_, _, case) in files.items()
         }
-        t.library._episode_shows = {
-            path: show for path, (show, _, _) in files.items()
-        }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _) in files.items()
+        t.library._copies = {
+            path: staged(path, show, codes)
+            for path, (show, codes, _) in files.items()
         }
         t.library._ruled_ids = frozenset({
             'copies-x.s01e01', 'copies-x.s01e03', 'copies-y.s01e01',
@@ -3469,27 +3496,26 @@ class LibraryTests(TestCase):
             'j.mkv': ('x', [(1, 4)], ['s01e004']),
             'y.mkv': ('y', [(1, 1)], ['s01e01']),
         }
-        t.library._episode_shows = {
-            path: show for path, (show, _, _) in files.items()
+        t.library._copies = {
+            path: staged(
+                path,
+                show,
+                codes,
+                kept=path in {'j.mkv', 'k.mkv'},
+                placement=placement('episode'),
+            )
+            for path, (show, codes, _) in files.items()
         }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _) in files.items()
-        }
-        t.library._placements = {path: placement('episode') for path in files}
         t.library._shows = {}
         for name in ('x', 'y'):
             texts = {
-                t.library._placements[path]: codes
+                t.library._copies[path].placement: codes
                 for path, (show, _, codes) in files.items()
                     if show == name
             }  # fmt: skip
             t.library._shows[name] = Mock(spec=['codes'])
             t.library._shows[name].codes.side_effect = texts.__getitem__
-        t.library._code_counts = library.Counter({
-            ('x', (1, 1)): 4, ('x', (1, 2)): 1, ('x', (1, 3)): 2,
-            ('x', (1, 4)): 2, ('y', (1, 1)): 1,
-        })  # fmt: skip
-        t.library._kept_paths = frozenset({'j.mkv', 'k.mkv'})
+        t.library._media = staged_media(t.library._copies)
 
         ret = t.library._copy_cases
 
@@ -3503,6 +3529,49 @@ class LibraryTests(TestCase):
                 'f.mkv': 'copies-x.s01e001',
                 'o.mkv': 'copies-x.s01e04',
             },
+        )
+
+    def test__copies(t) -> None:
+        copies = {
+            path: staged(path, show, [], kept=kept)
+            for path, show, kept in (
+                ('b.mkv', 'x', False),
+                ('shows/x/x.s01e01.mkv', 'x', True),
+                ('d.mkv', 'x', False),
+                ('a.mkv', 'y', False),
+                ('shows/y/y.s01e01.mkv', 'y', True),
+                ('c.mkv', 'y', False),
+                ('shows/z/z.s01e01.mkv', 'z', True),
+            )
+        }
+        t.library._show_members = {'x': [], 'y': []}
+        t.library._media = {
+            show: Mock(
+                spec=['copies'],
+                copies=[
+                    copy
+                    for copy in copies.values()
+                        if copy.show == show
+                ],
+            )
+            for show in ('x', 'y', 'z')
+        }  # fmt: skip
+
+        ret = t.library._copies
+
+        t.assertEqual(
+            list(ret.items()),
+            [
+                (path, copies[path])
+                for path in (
+                    'a.mkv',
+                    'b.mkv',
+                    'c.mkv',
+                    'd.mkv',
+                    'shows/x/x.s01e01.mkv',
+                    'shows/y/y.s01e01.mkv',
+                )
+            ],
         )
 
     def test__episode_shows(t) -> None:
@@ -3545,21 +3614,6 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'a.mkv': episode_codes.return_value})
         episode_codes.assert_called_once_with(sentinel.a)
-
-    def test__code_counts(t) -> None:
-        t.library._episode_shows = {'a.mkv': 'x', 'b.mkv': 'x', 'c.mkv': 'y'}
-        t.library._episode_codes = {
-            'a.mkv': [(1, 1), (1, 2)],
-            'b.mkv': [(1, 1)],
-            'c.mkv': [(1, 1)],
-        }
-
-        ret = t.library._code_counts
-
-        t.assertEqual(
-            ret,
-            {('x', (1, 1)): 2, ('x', (1, 2)): 1, ('y', (1, 1)): 1},
-        )
 
     @patch.object(Library, '_dropped_videos', autospec=True, return_value=[])
     @patch(f'{SRC}.InfoFile', autospec=True)

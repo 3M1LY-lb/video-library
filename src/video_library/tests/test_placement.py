@@ -1264,6 +1264,46 @@ class MediaTests(TestCase):
             ret, frozenset({'shows/show.one/s01', 'shows/show.one/s03'})
         )
 
+    def test_copies(t) -> None:
+        t.media._staged = [
+            Mock(
+                spec=['source', 'show', 'kept', 'placement'],
+                source=source,
+                show='show.one',
+                kept=kept,
+                placement=Mock(
+                    spec=PLACEMENT_FACTS, season=season, episode=episode
+                ),
+            )
+            for source, kept, season, episode in (
+                ('a.mkv', False, 1, 1),
+                ('b.mkv', False, 1, None),
+                ('shows/show.one/c.mkv', True, None, 1),
+                ('shows/show.one/e00.mkv', True, 1, 0),
+                ('shows/show.one/extras/e02.mkv', True, 1, 2),
+                ('shows/show.one/extras/clips/e03.mkv', True, 1, 3),
+                ('shows/show.one/extras.old/e04.mkv', True, 1, 4),
+                ('shows/show.one/extras/e05.mkv', False, 1, 5),
+            )
+        ]
+
+        ret = t.media.copies
+
+        t.assertEqual(ret, [t.media._staged[index] for index in (0, 3, 6, 7)])
+
+    def test_by_code(t) -> None:
+        t.media.copies = [
+            Mock(spec=['codes'], codes=codes)
+            for codes in ([(1, 1)], [(1, 1), (1, 2)], [(2, 1)])
+        ]
+
+        ret = t.media.by_code
+
+        first, pair, second = t.media.copies
+        t.assertEqual(
+            ret, {(1, 1): [first, pair], (1, 2): [pair], (2, 1): [second]}
+        )
+
 
 class StagedCopyTests(TestCase):
     """Unit tests for video_library.placement.StagedCopy."""
@@ -1272,14 +1312,31 @@ class StagedCopyTests(TestCase):
         for kind, expected in (('keep', True), ('episode', False)):
             with t.subTest(kind):
                 copy = StagedCopy(
+                    source='a.mkv',
                     show='show.one',
                     folder='shows/show.one/s01',
+                    label='',
                     placement=Mock(spec=['kind'], kind=kind),
                 )
 
                 ret = copy.kept
 
                 t.assertIs(ret, expected)
+
+    @patch('video_library.placement.episode_codes', autospec=True)
+    def test_codes(t, episode_codes: Mock) -> None:
+        copy = StagedCopy(
+            source='a.mkv',
+            show='show.one',
+            folder='shows/show.one/s01',
+            label='',
+            placement=Mock(spec=[]),
+        )
+
+        ret = copy.codes
+
+        t.assertIs(ret, episode_codes.return_value)
+        episode_codes.assert_called_once_with(copy.placement)
 
 
 class EpisodeFolderTests(TestCase):

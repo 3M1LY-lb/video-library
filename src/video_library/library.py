@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from functools import cached_property
 from itertools import count
+from operator import attrgetter
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
 
@@ -649,10 +650,14 @@ class Library:
         of one show folder, before their new names."""
         staged = list(self._new_copies.get(show, []))
         for video in self._kept_videos.get(f'shows/{show}', []):
+            rule = self._rules[video]
+            label = rule.label if rule else ''
             staged.append(
                 StagedCopy(
+                    source=video,
                     show=show,
                     folder=video.rpartition('/')[0],
+                    label=label,
                     placement=self._placements[video],
                 )
             )
@@ -676,8 +681,10 @@ class Library:
             return None
         show = self._rules[path].show
         return StagedCopy(
+            source=path,
             show=show,
             folder=episode_folder(show, placement, placement.regular_seasons),
+            label=self._rules[path].label,
             placement=placement,
         )
 
@@ -1191,15 +1198,16 @@ class Library:
         """
         keys = {}
         widest = {}
-        for path, show in self._episode_shows.items():
-            if path in self._kept_paths:
+        for path, copy in self._copies.items():
+            if copy.kept:
                 continue
-            codes = self._episode_codes[path]
-            texts = self._shows[show].codes(self._placements[path])
+            show = copy.show
+            by_code = self._media[show].by_code
+            texts = self._shows[show].codes(copy.placement)
             shared = [
                 (code, text)
-                for code, text in zip(codes, texts, strict=True)
-                    if self._code_counts[show, code] > 1
+                for code, text in zip(copy.codes, texts, strict=True)
+                    if len(by_code[code]) > 1
             ]  # fmt: skip
             if shared:
                 code, text = shared[0]
@@ -1211,6 +1219,29 @@ class Library:
             path: f'copies-{show}.{widest[show, code]}'
             for path, (show, code) in keys.items()
         }
+
+    @cached_property
+    def _copies(self) -> dict[str, StagedCopy]:
+        """The copies of an episode of each show that the plan places files
+        in, by old path: the new copies in path order, then the kept
+        copies."""
+        copies = [
+            copy
+            for show in self._show_members
+            for copy in self._media[show].copies
+        ]  # fmt: skip
+        new = [
+            copy
+            for copy in copies
+                if not copy.kept
+        ]  # fmt: skip
+        kept = [
+            copy
+            for copy in copies
+                if copy.kept
+        ]  # fmt: skip
+        ordered = [*sorted(new, key=attrgetter('source')), *kept]
+        return {copy.source: copy for copy in ordered}
 
     @cached_property
     def _episode_shows(self) -> dict[str, str]:
@@ -1240,16 +1271,6 @@ class Library:
             path: episode_codes(self._placements[path])
             for path in self._episode_shows
         }
-
-    @cached_property
-    def _code_counts(self) -> Counter[tuple[str, tuple[int | None, int]]]:
-        """The number of episode files of each show that hold each episode
-        code."""
-        return Counter(
-            (show, code)
-            for path, show in self._episode_shows.items()
-            for code in self._episode_codes[path]
-        )  # fmt: skip
 
     @cached_property
     def _info_files(self) -> dict[str, str]:
@@ -2103,12 +2124,12 @@ class Library:
         """
         return frozenset(
             path
-            for path, show in self._episode_shows.items()
+            for path, copy in self._copies.items()
                 if not self._ruled_episodes.isdisjoint(
-                    (show, code) for code in self._episode_codes[path]
+                    (copy.show, code) for code in copy.codes
                 )
                 and path not in self._open_copies
-                and not self._rules[path].label
+                and not copy.label
                 and not self._beside_labelled_copies(path)
         )  # fmt: skip
 
@@ -2116,15 +2137,13 @@ class Library:
         """Return whether each other copy of the episodes of an episode
         file has a label that `stands_beside_plain` passes. The caller
         passes a copy of a ruled case, so another copy exists."""
-        show = self._episode_shows[path]
-        episodes = {(show, code) for code in self._episode_codes[path]}
+        copy = self._copies[path]
+        by_code = self._media[copy.show].by_code
         labels = [
-            self._rules[other].label
-            for other, other_show in self._episode_shows.items()
-                if other != path
-                and not episodes.isdisjoint(
-                    (other_show, code) for code in self._episode_codes[other]
-                )
+            other.label
+            for code in copy.codes
+            for other in by_code[code]
+                if other.source != path
         ]  # fmt: skip
         return all(stands_beside_plain(f'.{label}') for label in labels)
 
@@ -2162,10 +2181,10 @@ class Library:
         """The show folder and the code of each episode of each placed copy
         of a ruled case."""
         return frozenset(
-            (self._episode_shows[path], code)
+            (self._copies[path].show, code)
             for path, case in self._copy_cases.items()
                 if case in self._ruled_ids
-            for code in self._episode_codes[path]
+            for code in self._copies[path].codes
         )  # fmt: skip
 
     @cached_property

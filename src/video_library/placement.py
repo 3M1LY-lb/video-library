@@ -840,22 +840,57 @@ class Media:
                 if not copy.kept
         )  # fmt: skip
 
+    @cached_property
+    def copies(self) -> list['StagedCopy']:
+        """The videos with a season and an episode number, apart from the
+        kept videos in the extras folder of the show: the copies of an
+        episode."""
+        return [
+            copy
+            for copy in self._staged
+                if copy.placement.season is not None
+                and copy.placement.episode is not None
+                and not (
+                    copy.kept
+                    and copy.source.startswith(f'shows/{copy.show}/extras/')
+                )
+        ]  # fmt: skip
+
+    @cached_property
+    def by_code(self) -> dict[tuple[int | None, int], list['StagedCopy']]:
+        """The copies of each episode code, new and kept."""
+        by_code: dict[tuple[int | None, int], list[StagedCopy]] = {}
+        for copy in self.copies:
+            for code in copy.codes:
+                by_code.setdefault(code, []).append(copy)
+        return by_code
+
 
 class StagedCopy(NamedTuple):
     """One episode video of a show, new or kept, before its new name.
 
     Its folder is the new folder of a new video and the old folder of a
     kept video.
+
+    Its source is the old path of the video, and its label is the label
+    that its rule declares, or ''.
     """
 
+    source: str
     show: str
     folder: str
+    label: str
     placement: ShowFile
 
     @property
     def kept(self) -> bool:
         """Whether the plan keeps the video at its old path."""
         return self.placement.kind == 'keep'
+
+    @property
+    def codes(self) -> list[tuple[int | None, int]]:
+        """The season and the number of each episode of the video."""
+        return episode_codes(self.placement)
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:

@@ -27,6 +27,10 @@ class StagedMediaTests(TestCase):
                         for folder in {copy.folder for copy in media._staged}:
                             ret = media.numbers(folder)
                             t.assertIsInstance(ret, list)
+                        ret = media.copies
+                        t.assertIsInstance(ret, list)
+                        ret = media.by_code
+                        t.assertIsInstance(ret, dict)
 
 
 @contextmanager
