@@ -786,8 +786,7 @@ class Show:
 
 
 class Media:
-    """The episode videos of one show folder, new and kept, before their
-    new names."""
+    """The videos of one show folder or one film folder, new and kept."""
 
     def __init__(self, staged: Sequence['StagedCopy']) -> None:
         self._staged = staged
@@ -845,6 +844,11 @@ class Media:
                     and copy.source.startswith(f'shows/{copy.show}/extras/')
                 )
         ]  # fmt: skip
+
+    @cached_property
+    def videos(self) -> list['StagedCopy']:
+        """Each video, in the order of its new path."""
+        return sorted(self._staged, key=lambda copy: copy.new)
 
     @cached_property
     def by_code(self) -> dict[tuple[int | None, int], list['StagedCopy']]:
@@ -915,16 +919,16 @@ class Media:
 
 
 class StagedCopy(NamedTuple):
-    """One episode video of a show, new or kept, before its new name.
+    """One video of a show or a film, new or kept.
 
-    Its folder is the new folder of a new video and the old folder of a
-    kept video.
+    Its source is the old path of the video. Its folder is the new folder
+    of a new video and the old folder of a kept video.
 
-    Its source is the old path of the video, and its label is the label
-    that its rule declares, or ''.
+    An episode video holds its show and the label that its rule declares,
+    or ''. It does not hold its new path. Its labelled flag holds for a
+    kept video whose old name holds its label, and never for a new video.
 
-    Its labelled flag holds for a kept video whose old name holds its
-    label, and never for a new video.
+    A film video holds its new path. It does not hold a show or a label.
     """
 
     source: str
@@ -933,6 +937,7 @@ class StagedCopy(NamedTuple):
     label: str
     labelled: bool
     placement: ShowFile
+    new: str = ''
 
     @property
     def kept(self) -> bool:

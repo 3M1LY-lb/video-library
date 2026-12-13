@@ -1273,6 +1273,16 @@ class MediaTests(TestCase):
 
         t.assertEqual(ret, [t.media._staged[index] for index in (0, 3, 6, 7)])
 
+    def test_videos(t) -> None:
+        t.media._staged = [
+            Mock(spec=['new'], new='b.mkv'),
+            Mock(spec=['new'], new='a.mkv'),
+        ]
+
+        ret = t.media.videos
+
+        t.assertEqual(ret, [t.media._staged[1], t.media._staged[0]])
+
     def test_by_code(t) -> None:
         t.media.copies = [
             Mock(spec=['codes'], codes=codes)
@@ -1397,6 +1407,20 @@ class StagedCopyTests(TestCase):
 
         t.assertIs(ret, episode_codes.return_value)
         episode_codes.assert_called_once_with(copy.placement)
+
+    def test_new(t) -> None:
+        copy = StagedCopy(
+            source='a.mkv',
+            show='show.one',
+            folder='shows/show.one/s01',
+            label='',
+            labelled=False,
+            placement=Mock(spec=[]),
+        )
+
+        ret = copy.new
+
+        t.assertEqual(ret, '')
 
 
 class EpisodeFolderTests(TestCase):
