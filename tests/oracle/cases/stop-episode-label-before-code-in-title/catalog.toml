@@ -1,0 +1,10 @@
+[[rule]]
+match = '^staging/W[.]S01E01[.]ja'
+show = 'w'
+regular_seasons = 2
+label = 'ja'
+
+[[rule]]
+match = '^staging/'
+show = 'w'
+regular_seasons = 2

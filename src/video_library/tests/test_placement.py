@@ -302,6 +302,51 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_title_holds_code(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E01E03.Pilot.mkv', {}, True),
+            ('Show/Show.S01E1E2.Pilot.mkv', {}, True),
+            ('Show/Show.S01E01E03E04.Pilot.mkv', {}, True),
+            ('Show/Show.S01E01E03.Some.Title.1080p.WEB-DL.x264-GRP.mkv', {},
+             True),
+            ('Show/Show.S01E01.S01E02.Pilot.mkv', {}, True),
+            ('Show/Show.S01E01.Pilot.S02E01.More.mkv', {}, True),
+            ('Show/Show.S01E01.E2.mkv', {}, True),
+            ('Show/Show.S01E01E02.Pilot.mkv', {}, False),
+            ('Show/Show.S00E01E02E03.Pilot.mkv', {}, False),
+            ('Show/Show.S01E01.Ep2.Pilot.mkv', {}, False),
+            ('Show/Show.S01E01.The2e3.mkv', {}, False),
+            ('Show/Show.S01E01.S01E02x.mkv', {}, False),
+            ('Show/Show.S01E01.2e3.mkv', {}, False),
+            ('Show/Show.S01E01.E03-Title.mkv', {}, False),
+            ('Show/Show.S01E01.Pilot-S01E02.More.mkv', {}, False),
+            ('Show/Show.S01E01E03.Pilot.mkv',
+             {'pattern': re.compile(r'Show\.S01E01E03\.(?P<title>.+)')},
+             False),
+            ('Show/Show.S01E01E03.Pilot.mkv', {'title': 'Pilot'}, False),
+        ):  # fmt: skip
+            with t.subTest(path, **fields):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.title_holds_code
+
+                t.assertEqual(ret, expected)
+
+    def test__code_text(t) -> None:
+        for path, expected in (
+            ('Show/Show.S01E01E03.Pilot.mkv', 's0e03.pilot'),
+            ('Show/Show.S01E01.Pilot.mkv', 'pilot'),
+            ('Show/Show.S01E01.2e3.mkv', '2e3'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x')
+
+                ret = t.placement._code_text
+
+                t.assertEqual(ret, expected)
+
     def test_extra_name(t) -> None:
         for path, fields, expected in (
             ('Show/Show - Clean Opening 1 (Ver.2) [ABCDEF12].mkv',
