@@ -2438,9 +2438,18 @@ expired, so write the time of your own read.
 - Age rule: an entry of a read more than 180 days ago is a miss. TMDb adds
   seasons and corrects air dates, so an old entry asks for a new website
   answer.
-- The cache holds the titles of your library, so keep it outside the repo.
-  No command has a default cache folder. To empty the cache, delete its
-  folder.
+- The cache folder is `~/.cache/video-library/tmdb` in the home folder of
+  the user who runs the tool. `--cache <folder>` is the 1 way to choose
+  another folder. No environment variable and no config file names the
+  folder, and the tool does not read `XDG_CACHE_HOME`. `lookup take` and
+  `lookup pin` make each missing folder of the default path with mode 700;
+  a folder that exists keeps its mode.
+- The cache holds the titles of your library, so keep it outside each
+  repo. A cache folder inside a library shows in each listing of that
+  library: `plan` stops with `plan stopped: unplanned files: <paths>`, and
+  `check` reports `file appears 0 times: <path>` for each file. A trial
+  run or a test gives `--cache <scratch folder>`, so that the real cache
+  holds only real answers. To empty the cache, delete its folder.
 
 ### `lookup pin`
 

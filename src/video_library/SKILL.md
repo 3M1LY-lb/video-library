@@ -367,7 +367,7 @@ Each stop exits with 1, apart from the argument parser.
 
 ## TMDb lookup
 
-`lookup` keeps TMDb facts in `--cache <folder>`, outside each repo.
+Cache: `~/.cache/video-library/tmdb`, or `--cache <folder>` outside each repo.
 
 - `lookup take --answer <file>` stores the facts that you read on the
   website, in the entry form of the README. Good: `taken: tv <id>, <n>
