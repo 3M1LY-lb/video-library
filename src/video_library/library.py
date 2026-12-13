@@ -694,6 +694,31 @@ class Library:
         )
 
     @cached_property
+    def _film_media(self) -> dict[str, Media]:
+        """The staged videos of each film folder, by folder: each video, new
+        or kept, whose new path lies in the folder or below it.
+
+        A stop of a new path comes before a stop of a film follower,
+        because the media reads the new path of each video first.
+        """
+        staged: dict[str, list[StagedCopy]] = {}
+        for path, target in self._video_targets.items():
+            place = self._tree.place(target)
+            if place.side == 'movies' and is_video(target):
+                staged.setdefault(place.folder, []).append(
+                    StagedCopy(
+                        source=path,
+                        show='',
+                        folder=target.rpartition('/')[0],
+                        label='',
+                        labelled=False,
+                        placement=self._placements[path],
+                        new=target,
+                    )
+                )
+        return {folder: Media(copies) for folder, copies in staged.items()}
+
+    @cached_property
     def _kept_media(self) -> dict[str, Media]:
         """The staged kept videos of each show folder that holds a kept
         video and no file of the plan, by show."""

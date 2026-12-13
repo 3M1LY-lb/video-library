@@ -1477,6 +1477,64 @@ class LibraryTests(TestCase):
 
                 t.assertIsNone(ret)
 
+    @patch(f'{SRC}.is_video', autospec=True)
+    @patch(f'{SRC}.Media', autospec=True)
+    def test__film_media(t, media_class: Mock, is_video: Mock) -> None:
+        files = (
+            ('in/f.mkv', 'movies/f/f.mkv', 'movies', 'movies/f'),
+            ('in/x.mkv', 'movies/f/extras/x.mkv', 'movies', 'movies/f'),
+            ('movies/f/k.mkv', 'movies/f/k.mkv', 'movies', 'movies/f'),
+            ('in/g.mkv', 'movies/g/g.mkv', 'movies', 'movies/g'),
+            ('in/p.jpg', 'movies/f/p.jpg', 'movies', 'movies/f'),
+            ('in/e.mkv', 'shows/s/e.mkv', 'shows', 'shows/s'),
+        )
+        t.library._video_targets = {old: new for old, new, _, _ in files}
+        kinds = {'in/x.mkv': 'other', 'movies/f/k.mkv': 'keep'}
+        t.library._placements = {
+            old: placement(kinds.get(old, 'movie')) for old, *_ in files
+        }
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.side_effect = {
+            new: Mock(spec=['side', 'folder'], side=side, folder=folder)
+            for _, new, side, folder in files
+        }.get
+        is_video.side_effect = lambda path: path.endswith('.mkv')
+        media_class.side_effect = [sentinel.f, sentinel.g]
+        copies = {
+            old: library.StagedCopy(
+                source=old,
+                show='',
+                folder=folder,
+                label='',
+                labelled=False,
+                placement=t.library._placements[old],
+                new=new,
+            )
+            for old, new, folder in (
+                ('in/f.mkv', 'movies/f/f.mkv', 'movies/f'),
+                ('in/x.mkv', 'movies/f/extras/x.mkv', 'movies/f/extras'),
+                ('movies/f/k.mkv', 'movies/f/k.mkv', 'movies/f'),
+                ('in/g.mkv', 'movies/g/g.mkv', 'movies/g'),
+            )
+        }
+
+        ret = t.library._film_media
+
+        t.assertEqual(ret, {'movies/f': sentinel.f, 'movies/g': sentinel.g})
+        t.assertEqual(
+            media_class.mock_calls,
+            [
+                call(
+                    [
+                        copies['in/f.mkv'],
+                        copies['in/x.mkv'],
+                        copies['movies/f/k.mkv'],
+                    ]
+                ),
+                call([copies['in/g.mkv']]),
+            ],
+        )
+
     @patch.object(Library, '_staged', autospec=True)
     @patch(f'{SRC}.Media', autospec=True)
     def test__kept_media(t, media_class: Mock, staged: Mock) -> None:
