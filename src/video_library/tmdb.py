@@ -35,6 +35,7 @@ from .controls import (
 )
 from .names import (
     NAME,
+    TMDB_IDS,
     slug,
 )
 from .records import (
@@ -71,7 +72,6 @@ _REFUSED = re.compile(
 )
 _MOST_DAYS = 180
 _ENTRY_NAME = re.compile(r'[1-9][0-9]*\.json')
-_IDS = range(1, 1000000000)
 _PIN_FILE = 'pins.json'
 _PINS = 'pin file'
 _MOST_PIN_BYTES = 1024 * 1024
@@ -118,7 +118,7 @@ _ENTRY = {
     'format': (True, ('video-library-tmdb',)),
     'version': (True, (1,)),
     'kind': (True, ('tv', 'movie')),
-    'id': (True, _IDS),
+    'id': (True, TMDB_IDS),
     'language': (True, ('en-US',)),
     'fetched': (True, datetime),
     'feeder': (True, ('website',)),
@@ -392,8 +392,8 @@ class Cache:
         """
         form = _name_form(name)
         key = f'{kind}:{form}'
-        if ident not in _IDS:
-            raise ValueError(f'id {ident}; {_form(_IDS)}')
+        if ident not in TMDB_IDS:
+            raise ValueError(f'id {ident}; {_form(TMDB_IDS)}')
         ids = self._pins.ids
         old = ids.get(key, ident)
         if old != ident and not replace:
@@ -915,7 +915,7 @@ class Pins:
         if type(ids) is not dict:
             raise ValueError(f'{self._head}: {_shown_value(ids)}; {_PIN_FORM}')
         for key, ident in ids.items():
-            if not (_PIN_KEY.fullmatch(key) and _fits(ident, _IDS)):
+            if not (_PIN_KEY.fullmatch(key) and _fits(ident, TMDB_IDS)):
                 raise ValueError(
                     f'{self._head}: member {shown(dumps(key))}: '
                     f'{_shown_value(ident)}; {_PIN_FORM}'

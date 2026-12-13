@@ -1,4 +1,5 @@
-"""Name rules of the library: lower case words joined by dots."""
+"""Name rules of the library: lower case words joined by dots. It also
+holds the range of a TMDb id."""
 
 import re
 from unicodedata import combining, normalize
@@ -10,6 +11,7 @@ NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
+TMDB_IDS = range(1, 1000000000)
 
 
 def slug(text: str) -> str:
