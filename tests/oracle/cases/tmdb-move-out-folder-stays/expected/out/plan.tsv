@@ -1,0 +1,6 @@
+remove	shows/x/INFO.yaml	_removed/shows/x/INFO.yaml	
+move	shows/x/s01/x.s01e01.a.mkv	shows/x/x.s01e01.a.mkv	
+move	shows/x/s01/x.s01e02.a.mkv	shows/y/y.s01e02.a.mkv	
+create		shows/x/INFO.yaml	
+create		shows/y/INFO.yaml	
+rmdir	shows/x/s01		

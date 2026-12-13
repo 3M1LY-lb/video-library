@@ -1,0 +1,1 @@
+Stop of plan: an old INFO.yaml that a new file replaces holds a line that does not read.

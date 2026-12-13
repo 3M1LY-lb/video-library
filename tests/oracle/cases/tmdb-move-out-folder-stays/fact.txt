@@ -1,0 +1,1 @@
+TMDb id: a video that leaves a folder with a new INFO.yaml leaves the id there.

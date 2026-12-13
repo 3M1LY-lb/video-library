@@ -1,0 +1,16 @@
+[[rule]]
+match = '^movies/f1\.2001/INFO\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/f1\.2001/f1'
+action = 'remove'
+
+[[rule]]
+match = '^movies/f1\.2001/extras/'
+collection = 'c'
+extra = true
+
+[[rule]]
+match = '^movies/c/'
+action = 'keep'

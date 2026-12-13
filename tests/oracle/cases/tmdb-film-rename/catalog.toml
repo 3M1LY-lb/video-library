@@ -1,0 +1,8 @@
+[[rule]]
+match = '^movies/f1\.2001/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['f1.2001.mkv']
+
+[[rule]]
+match = '^movies/f1\.2001/'
+movie = 'f1'

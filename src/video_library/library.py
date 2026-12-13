@@ -1462,6 +1462,85 @@ class Library:
                 or item.name in left_out
         ]  # fmt: skip
 
+    @cached_property
+    def _id_folders(self) -> dict[str, set[str]]:
+        """The library folders that take the TMDb id of each old INFO.yaml
+        with an id, by the folder of that file: that folder, and the new
+        folder of each renamed or moved video that owns its old file name
+        when its old folder gets no new INFO.yaml and keeps no video. No
+        collection folder takes an id.
+
+        Raises
+        ------
+        ValueError
+            The old INFO.yaml of a collection folder holds a TMDb id.
+            The TMDb id of an old file reaches two new files.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _old_infos(self) -> dict[str, InfoText]:
+        """The text of each old INFO.yaml that `plan` reads, by the folder
+        of that file: each file whose rule keeps entries, and each file
+        without a keep row in a folder that does not leave the library
+        whole."""
+        raise NotImplementedError
+
+    @cached_property
+    def _read_folders(self) -> frozenset[str]:
+        """The library folders that do not leave the library whole: each
+        folder that gets a new INFO.yaml, that keeps a video, or that a video
+        or a renamed kept file leaves for another library folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _new_folders(self) -> list[str]:
+        """The new library folder of each video, in the order of the
+        videos: an empty name for a video that leaves the library."""
+        raise NotImplementedError
+
+    @cached_property
+    def _left_folders(self) -> list[str]:
+        """The old library folder of each renamed or moved video, and of
+        each renamed kept file, that leaves that folder for another one."""
+        raise NotImplementedError
+
+    @cached_property
+    def _retargeted_folders(self) -> dict[str, tuple[str, str]]:
+        """The old and the new library folder of each renamed or moved
+        video and of each renamed kept file, by old path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _collection_folders(self) -> frozenset[str]:
+        """The library folder of each collection of the catalog."""
+        raise NotImplementedError
+
+    @cached_property
+    def _info_folders(self) -> frozenset[str]:
+        """The library folders that get a new INFO.yaml: the new folder of
+        each video, and each folder with kept entries and a kept video.
+        The second term is wider than `_info_files`, which stops on such
+        a folder unless an entry leaves it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _folder_ids(self) -> dict[str, int]:
+        """The TMDb id of each new INFO.yaml, by its folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _old_ids(self) -> dict[str, int]:
+        """The TMDb id that each new INFO.yaml takes from the old files, by
+        its folder.
+
+        Raises
+        ------
+        ValueError
+            Two old files give two ids to one folder.
+        """
+        raise NotImplementedError
+
     def _kept_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one kept video, without attributes.
 

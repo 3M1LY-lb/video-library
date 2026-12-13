@@ -1,0 +1,12 @@
+[[rule]]
+match = '^movies/c/INFO\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/c/010'
+action = 'keep'
+
+[[rule]]
+match = '^in/'
+collection = 'c'
+extra = true

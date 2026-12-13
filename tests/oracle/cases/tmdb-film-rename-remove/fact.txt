@@ -1,0 +1,1 @@
+F8, TMDb id: a renamed film folder keeps the id of its old INFO.yaml under a remove rule.

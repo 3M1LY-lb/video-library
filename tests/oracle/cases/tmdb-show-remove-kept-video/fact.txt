@@ -1,0 +1,1 @@
+Stop of plan, TMDb id: an old INFO.yaml with an id goes without kept_entries, and its video stays.

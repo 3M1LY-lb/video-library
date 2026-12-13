@@ -1,0 +1,1 @@
+F1, stop of plan, TMDb id: an extra that leaves a film folder for the extras of a collection takes no id.

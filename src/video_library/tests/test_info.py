@@ -116,6 +116,7 @@ class InfoFileTests(TestCase):
             library_folder='',
             # Default: collection='',
             # Default: order='',
+            # Default: tmdb=None,
         )
 
     def test_text(t) -> None:
@@ -207,6 +208,23 @@ class InfoFileTests(TestCase):
                 'files:\n'
                 '  film.2001.mkv:\n'
                 '    audio: AAC 2.0\n',
+            )
+
+        with t.subTest('writes the TMDb id after the order tag'):
+            t.info_file._show = ''
+            t.info_file._collection = 'saga'
+            t.info_file._order = '010.0'
+            t.info_file._tmdb = 999999999
+            t.info_file._entries = []
+            t.info_file._kept_entries = {}
+            t.info_file._crc32 = {}
+            t.info_file._crc32_verified = ''
+
+            ret = t.info_file.text
+
+            t.assertEqual(
+                ret,
+                "collection: saga\norder: '010.0'\ntmdb: 999999999\nfiles:\n",
             )
 
     def test__entries(t) -> None:
@@ -897,6 +915,20 @@ class InfoTextTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_tmdb(t) -> None:
+        for label, text, expected in (
+            ('reads the id', 'tmdb: 7\n', 7),
+            ('reads the largest id', 'tmdb: 999999999\n', 999999999),
+            ('returns None for a file without one', 'files:\n', None),
+        ):
+            with t.subTest(label):
+                t.info_text._text = text
+                t.info_text.__dict__.pop('_sections', None)
+
+                ret = t.info_text.tmdb
+
+                t.assertEqual(ret, expected)
+
     def test__unreadable(t) -> None:
         ret = t.info_text._unreadable(3, 'x: y')
 
@@ -1032,6 +1064,19 @@ class ReadableTests(TestCase):
             (['collection: movies'], False),
             (["collection: 'shows'"], False),
             (["order: '10.0'"], False),
+            (['tmdb: 7'], True),
+            (['tmdb: 999999999'], True),
+            (['tmdb: 0'], False),
+            (['tmdb: 07'], False),
+            (["tmdb: '7'"], False),
+            (['tmdb: -7'], False),
+            (['tmdb: +7'], False),
+            (['tmdb: 7.0'], False),
+            (['tmdb: 1234567890'], False),
+            (['tmdb: 7 # x'], False),
+            (['tmdb: tv/7'], False),
+            (['tmdb: \u0667'], False),
+            (['tmdb:'], False),
             ([''], False),
         ):
             with t.subTest(lines=lines):

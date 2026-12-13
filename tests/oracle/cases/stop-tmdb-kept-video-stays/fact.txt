@@ -1,0 +1,1 @@
+Stop of plan, TMDb id: a video leaves a folder that keeps a video and loses its INFO.yaml.

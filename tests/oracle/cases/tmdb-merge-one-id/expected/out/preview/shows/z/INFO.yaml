@@ -1,0 +1,17 @@
+tmdb: 7
+files:
+  z.s01e01.a.copy1.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  z.s01e01.a.copy2.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  z.s01e02.a.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en

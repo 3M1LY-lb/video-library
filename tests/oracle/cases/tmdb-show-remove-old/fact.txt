@@ -1,0 +1,1 @@
+TMDb id: a new file that replaces an old INFO.yaml without kept entries keeps its id.

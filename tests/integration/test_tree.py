@@ -9,6 +9,8 @@ from video_library.records import page
 from video_library.tree import LibraryTree
 
 CASES = Path(__file__).parents[1] / 'oracle' / 'cases'
+# The cases whose text copy of an INFO.yaml does not read.
+UNREADABLE = {'stop-replaced-info-bad-line'}
 # The kind of each node of selected cases, which together hold each kind.
 KINDS = {
     'film-collection-extras-flip': {
@@ -191,9 +193,10 @@ class FolderTests(TestCase):
             with t.subTest(case.name):
                 listing = listing_of(case.name)
                 texts = case / 'texts'
+                state = 'unreadable' if case.name in UNREADABLE else 'read'
                 expected = {
                     listed.path: (
-                        'read' if (texts / listed.path).is_file() else 'absent'
+                        state if (texts / listed.path).is_file() else 'absent'
                     )
                     for listed in listing.files
                         if listed.path.endswith('/INFO.yaml')

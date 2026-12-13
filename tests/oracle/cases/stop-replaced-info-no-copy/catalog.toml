@@ -1,0 +1,8 @@
+[[rule]]
+match = '^shows/x/'
+action = 'remove'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1

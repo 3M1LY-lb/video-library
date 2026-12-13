@@ -1,0 +1,10 @@
+d	0	shows
+d	0	shows/x
+d	0	shows/x/s01
+d	0	shows/y
+d	0	shows/y/s01
+f	10	shows/x/INFO.yaml
+f	10	shows/x/s01/x.s01e01.a.mkv
+f	10	shows/x/s01/x.s01e02.a.mkv
+f	10	shows/y/INFO.yaml
+f	10	shows/y/s01/y.s01e01.a.mkv

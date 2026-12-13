@@ -1,0 +1,1 @@
+F8, stop of plan, TMDb id: the old INFO.yaml of a collection folder holds an id.

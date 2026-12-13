@@ -71,7 +71,8 @@ class InfoItem(NamedTuple):
 
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder,
-    and the collection and the order tag of a film.
+    the collection and the order tag of a film, and the TMDb id of the
+    show or the film.
 
     One entry covers each run of episodes with the same attributes, and no
     range key covers an episode of a kept file. The kept entries of an
@@ -91,11 +92,13 @@ class InfoFile:
         library_folder: str,
         collection: str = '',
         order: str = '',
+        tmdb: int | None = None,
     ) -> None:
         self._items = items
         self._show = show
         self._collection = collection
         self._order = order
+        self._tmdb = tmdb
         self._verified_on = verified_on
         self._kept_entries = kept_entries
         self._kept_crc32 = kept_crc32
@@ -556,6 +559,11 @@ class InfoText:
     def order(self) -> str:
         """The value of `order`, without its quotes, or ''."""
         return _unquoted(self._value('order'))
+
+    @property
+    def tmdb(self) -> int | None:
+        """The TMDb id on the line `tmdb`, or None."""
+        raise NotImplementedError
 
     @cached_property
     def _keyed_entries(self) -> list[tuple[str, str]]:

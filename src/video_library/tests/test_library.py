@@ -3495,6 +3495,8 @@ class LibraryTests(TestCase):
         t.library._unkeyed = frozenset()
         t.library._moved = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
+        t.library._folder_ids = {'shows/x': 7}
+        t.library._id_folders = {}
 
         with t.subTest('writes the info file of each folder'):
             ret = t.library._info_files
@@ -3528,6 +3530,7 @@ class LibraryTests(TestCase):
                         kept_files=[],
                         collection='',
                         order='',
+                        tmdb=None,
                     ),
                     call(
                         [
@@ -3558,6 +3561,7 @@ class LibraryTests(TestCase):
                         kept_files=sentinel.kept_files,
                         collection='',
                         order='',
+                        tmdb=7,
                     ),
                 ],
             )
@@ -3677,6 +3681,7 @@ class LibraryTests(TestCase):
                 kept_files=sentinel.files,
                 collection='',
                 order='',
+                tmdb=None,
             )
 
         with t.subTest('writes a file for a kept video that a video leaves'):
@@ -3744,6 +3749,7 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='',
                 order='',
+                tmdb=None,
             )
 
         with t.subTest('marks the item of a copy'):
@@ -3920,6 +3926,7 @@ class LibraryTests(TestCase):
                 kept_files=[],
                 collection='saga',
                 order='020.0',
+                tmdb=None,
             )
 
         with t.subTest('raises ValueError for kept videos that lose entries'):
@@ -3990,6 +3997,23 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'files of one name in shows/y/INFO.yaml: a.mkv, b.mkv',
+            )
+
+        with t.subTest('raises ValueError on an old id without a new file'):
+            vars(t.library).pop('_info_files', None)
+            t.library._new_namesakes = []
+            dropped_videos.return_value = []
+            dropped_videos.side_effect = None
+            t.library._id_folders = {'movies/old': {'movies/old'}}
+            t.library._old_infos = {'movies/old': Mock(spec=['tmdb'], tmdb=7)}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._info_files
+
+            t.assertEqual(
+                str(caught.exception),
+                'TMDb id 7 of movies/old/INFO.yaml reaches no new INFO.yaml; '
+                'keep the old file',
             )
 
     def test__unkeyed(t) -> None:
@@ -4544,6 +4568,307 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, [])
                 t.read_text.assert_not_called()
+
+    @patch.object(Library, '_owns', autospec=True)
+    def test__id_folders(t, owns: Mock) -> None:
+        owns.side_effect = lambda library, path: path != 'shows/x/x.s01e02.mkv'
+        old_infos = {
+            'movies/f1.2001': Mock(spec=['tmdb'], tmdb=7),
+            'shows/x': Mock(spec=['tmdb'], tmdb=8),
+            'shows/y': Mock(spec=['tmdb'], tmdb=None),
+        }
+        moves = {
+            'movies/f1.2001/f1.2001.mkv': ('movies/f1.2001', 'movies/f1'),
+            'shows/x/x.s01e01.mkv': ('shows/x', 'shows/z'),
+            'shows/x/x.s01e02.mkv': ('shows/x', 'shows/w'),
+            'shows/y/y.s01e01.mkv': ('shows/y', 'shows/v'),
+        }
+        news = frozenset({'movies/f1', 'shows/z', 'shows/w', 'shows/v'})
+
+        with t.subTest('carries each id with a video of a folder that goes'):
+            t.library._old_infos = old_infos
+            t.library._retargeted_folders = moves
+            t.library._info_folders = news
+            t.library._kept_videos = {}
+            t.library._collection_folders = frozenset()
+
+            ret = t.library._id_folders
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
+                    'shows/x': {'shows/x', 'shows/z'},
+                },
+            )
+
+        with t.subTest('keeps each id in a folder that gets a new file'):
+            vars(t.library).pop('_id_folders', None)
+            t.library._old_infos = old_infos
+            t.library._retargeted_folders = moves
+            t.library._info_folders = frozenset(
+                {'movies/f1.2001', 'movies/f1', 'shows/z'}
+            )
+            t.library._kept_videos = {}
+            t.library._collection_folders = frozenset()
+
+            ret = t.library._id_folders
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001'},
+                    'shows/x': {'shows/x', 'shows/z'},
+                },
+            )
+
+        with t.subTest('keeps each id in a folder that keeps a video'):
+            vars(t.library).pop('_id_folders', None)
+            t.library._old_infos = old_infos
+            t.library._retargeted_folders = moves
+            t.library._info_folders = news
+            t.library._kept_videos = {'shows/x': ['shows/x/x.s01e03.mkv']}
+            t.library._collection_folders = frozenset()
+
+            ret = t.library._id_folders
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
+                    'shows/x': {'shows/x'},
+                },
+            )
+
+        with t.subTest('carries no id to a collection folder'):
+            vars(t.library).pop('_id_folders', None)
+            t.library._old_infos = old_infos
+            t.library._retargeted_folders = {
+                'movies/f1.2001/extras/b.mkv': ('movies/f1.2001', 'movies/c'),
+            }
+            t.library._info_folders = frozenset({'movies/c'})
+            t.library._kept_videos = {}
+            t.library._collection_folders = frozenset({'movies/c'})
+
+            ret = t.library._id_folders
+
+            t.assertEqual(
+                ret,
+                {'movies/f1.2001': {'movies/f1.2001'}, 'shows/x': {'shows/x'}},
+            )
+
+        with t.subTest('raises ValueError on one old id for two new files'):
+            vars(t.library).pop('_id_folders', None)
+            t.library._old_infos = {'shows/x': Mock(spec=['tmdb'], tmdb=8)}
+            t.library._retargeted_folders = {
+                'shows/x/x.s01e01.mkv': ('shows/x', 'shows/z'),
+                'shows/x/x.s01e03.mkv': ('shows/x', 'shows/w'),
+            }
+            t.library._info_folders = frozenset({'shows/z', 'shows/w'})
+            t.library._kept_videos = {}
+            t.library._collection_folders = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._id_folders
+
+            t.assertEqual(
+                str(caught.exception),
+                'TMDb id 8 of shows/x/INFO.yaml reaches 2 new files: '
+                'shows/w/INFO.yaml, shows/z/INFO.yaml; take the tmdb line '
+                'out of the old file and its copy, and give each rule its '
+                'tmdb',
+            )
+
+        with t.subTest('raises ValueError on an id of a collection folder'):
+            vars(t.library).pop('_id_folders', None)
+            t.library._old_infos = {'movies/c': Mock(spec=['tmdb'], tmdb=7)}
+            t.library._retargeted_folders = {}
+            t.library._info_folders = frozenset()
+            t.library._kept_videos = {}
+            t.library._collection_folders = frozenset({'movies/c'})
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._id_folders
+
+            t.assertEqual(
+                str(caught.exception),
+                'TMDb id 7 of movies/c/INFO.yaml: a collection folder holds '
+                'no id; take the tmdb line out of the old file and its copy',
+            )
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test__old_infos(t, info_text_class: Mock) -> None:
+        t.library._kept_infos = {'shows/k': sentinel.kept}
+        t.library._placements = {
+            'shows/x/INFO.yaml': placement('remove'),
+            'shows/k/INFO.yaml': placement('remove'),
+            'shows/y/INFO.yaml': placement('keep'),
+            'shows/w/INFO.yaml': placement('remove'),
+        }
+        t.read_text.return_value = sentinel.text
+
+        with t.subTest('reads the old file of each folder that it names'):
+            t.library._read_folders = frozenset(
+                {'shows/x', 'shows/k', 'shows/y', 'shows/z'}
+            )
+
+            ret = t.library._old_infos
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/k': sentinel.kept,
+                    'shows/x': info_text_class.return_value,
+                },
+            )
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml')
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/x/INFO.yaml'
+            )
+
+        with t.subTest('reads no file with a keep row or kept entries'):
+            vars(t.library).pop('_old_infos', None)
+            t.read_text.reset_mock()
+            info_text_class.reset_mock()
+            t.library._read_folders = frozenset(
+                {'shows/w', 'shows/y', 'shows/k'}
+            )
+
+            ret = t.library._old_infos
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/k': sentinel.kept,
+                    'shows/w': info_text_class.return_value,
+                },
+            )
+            t.read_text.assert_called_once_with('shows/w/INFO.yaml')
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/w/INFO.yaml'
+            )
+
+    def test__read_folders(t) -> None:
+        t.library._info_folders = frozenset({'shows/x', 'shows/k'})
+        t.library._left_folders = ['shows/w', 'shows/w']
+        t.library._kept_videos = {'shows/v': ['shows/v/v.s01e01.mkv']}
+
+        ret = t.library._read_folders
+
+        t.assertEqual(
+            ret, frozenset({'shows/x', 'shows/k', 'shows/w', 'shows/v'})
+        )
+
+    def test__new_folders(t) -> None:
+        t.library._targets = {
+            'a.mkv': 'shows/x/x.s01e01.mkv',
+            'b.mkv': 'movies/f1/f1.mkv',
+            'c.mkv': '_removed/staging/c.mkv',
+        }
+        t.library._placements = {
+            'a.mkv': placement('movie'),
+            'b.mkv': placement('movie'),
+            'c.mkv': placement('movie'),
+        }
+
+        ret = t.library._new_folders
+
+        t.assertEqual(ret, ['shows/x', 'movies/f1', ''])
+
+    def test__left_folders(t) -> None:
+        t.library._retargeted_folders = {
+            'shows/x/x.s01e01.mkv': ('shows/x', 'shows/y'),
+            'shows/z/z.s01e01.mkv': ('shows/z', 'shows/z'),
+            'movies/f1.2001/f1.2001.en.srt': ('movies/f1.2001', 'movies/f1'),
+        }
+
+        ret = t.library._left_folders
+
+        t.assertEqual(ret, ['shows/x', 'movies/f1.2001'])
+
+    def test__retargeted_folders(t) -> None:
+        t.library._renamed = {
+            'shows/x/x.s01e01.mkv': 'shows/y/y.s01e01.mkv',
+        }
+        t.library._reflowed = {
+            'movies/f1.2001/f1.2001.en.srt': 'movies/f1/f1.en.srt',
+        }
+
+        ret = t.library._retargeted_folders
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/x.s01e01.mkv': ('shows/x', 'shows/y'),
+                'movies/f1.2001/f1.2001.en.srt': (
+                    'movies/f1.2001',
+                    'movies/f1',
+                ),
+            },
+        )
+
+    def test__collection_folders(t) -> None:
+        t.library._tree = Mock(
+            spec=['collections'], collections=frozenset({'c', 'd'})
+        )
+
+        ret = t.library._collection_folders
+
+        t.assertEqual(ret, frozenset({'movies/c', 'movies/d'}))
+
+    def test__info_folders(t) -> None:
+        t.library._new_folders = ['shows/x', '', 'shows/x', 'movies/f1']
+        t.library._kept_entries = {'shows/k': {}, 'shows/e': {}}
+        t.library._kept_videos = {
+            'shows/k': ['shows/k/k.s01e01.mkv'],
+            'shows/v': ['shows/v/v.s01e01.mkv'],
+        }
+
+        ret = t.library._info_folders
+
+        t.assertEqual(ret, frozenset({'shows/x', 'movies/f1', 'shows/k'}))
+
+    def test__folder_ids(t) -> None:
+        t.library._old_ids = {'shows/x': 7}
+
+        with t.subTest('gives each folder its old id'):
+            ret = t.library._folder_ids
+
+            t.assertEqual(ret, {'shows/x': 7})
+
+    def test__old_ids(t) -> None:
+        t.library._old_infos = {
+            'movies/a': Mock(spec=['tmdb'], tmdb=8),
+            'movies/b': Mock(spec=['tmdb'], tmdb=7),
+            'movies/d': Mock(spec=['tmdb'], tmdb=8),
+        }
+
+        with t.subTest('gives each folder the id of the old files'):
+            t.library._id_folders = {
+                'movies/a': {'movies/a', 'movies/c'},
+                'movies/b': {'movies/b'},
+                'movies/d': {'movies/c'},
+            }
+
+            ret = t.library._old_ids
+
+            t.assertEqual(ret, {'movies/a': 8, 'movies/b': 7, 'movies/c': 8})
+
+        with t.subTest('raises ValueError on two old ids for one folder'):
+            vars(t.library).pop('_old_ids', None)
+            t.library._id_folders = {
+                'movies/a': {'movies/c'},
+                'movies/b': {'movies/c'},
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_ids
+
+            t.assertEqual(
+                str(caught.exception),
+                'two old TMDb ids for movies/c/INFO.yaml: 7, 8; '
+                'correct the old files',
+            )
 
     def test__kept_item(t) -> None:
         t.library._placements = {

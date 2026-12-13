@@ -1304,17 +1304,24 @@ class InfoTests(TestCase):
 
     def test__facts(t) -> None:
         text = Mock(
-            spec=['show', 'collection', 'order', 'entries'],
+            spec=['show', 'collection', 'order', 'entries', 'tmdb'],
             show='x',
             collection='',
             order='',
             entries={'s01e01': '  s01e01:'},
+            tmdb=7,
         )
         for label, state, expected in (
             (
                 'the facts of a text that reads',
                 'read',
-                {'show': 'x', 'collection': None, 'order': None, 'entries': 1},
+                {
+                    'show': 'x',
+                    'collection': None,
+                    'order': None,
+                    'entries': 1,
+                    'tmdb': 7,
+                },
             ),
             ('the bad line of an unreadable text', 'unreadable', {'line': 3}),
             ('none without a copy', 'absent', {}),
