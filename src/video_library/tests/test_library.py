@@ -5962,21 +5962,26 @@ class LibraryTests(TestCase):
             t.library._rules = {'d.srt': rule(show='x')}
             t.library._placements = {
                 'd.srt': placement('subtitle', season=1, episode=2),
-                'shows/x/a.mkv': placement('keep', season=1, episode=2),
-                'shows/x/c.mkv': placement('keep', season=1, episode=3),
-                'shows/x/extras/b.mkv': placement('keep', season=1, episode=2),
             }
-            t.library._kept_videos = {
-                'shows/x': [
-                    'shows/x/a.mkv',
-                    'shows/x/c.mkv',
-                    'shows/x/extras/b.mkv',
-                ],
-            }
+            show_media = Mock(spec=['kept_episode'])
+            show_media.kept_episode.return_value = ['shows/x/a.mkv']
+            t.library._media = {'x': show_media}
 
             ret = t.library._rule_videos('d.srt', False)
 
             t.assertEqual(ret, ['shows/x/a.mkv'])
+            show_media.kept_episode.assert_called_once_with((1, 2))
+
+        with t.subTest('returns no video for a show without staged media'):
+            t.library._media = {}
+            t.library._rules = {'e.srt': rule(show='w')}
+            t.library._placements = {
+                'e.srt': placement('subtitle', season=1, episode=2),
+            }
+
+            ret = t.library._rule_videos('e.srt', False)
+
+            t.assertEqual(ret, [])
 
         with t.subTest('returns no video for a file without an episode'):
             t.library._rules = {'b.srt': rule(show='x')}

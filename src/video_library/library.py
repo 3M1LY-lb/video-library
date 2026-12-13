@@ -2347,12 +2347,8 @@ class Library:
             code = self._episode_code(path)
             if None in code:
                 return []
-            return [
-                video
-                for video in self._kept_videos.get(f'shows/{rule.show}', [])
-                    if self._episode_code(video) == code
-                    and not video.startswith(f'shows/{rule.show}/extras/')
-            ]  # fmt: skip
+            media = self._media.get(rule.show)
+            return media.kept_episode(code) if media else []
         return []
 
     def _plain_copy(self, rule: Rule, copies: list[str]) -> str:

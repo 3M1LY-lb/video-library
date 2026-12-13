@@ -1359,6 +1359,27 @@ class MediaTests(TestCase):
             }),
         )  # fmt: skip
 
+    def test_kept_episode(t) -> None:
+        t.media.copies = [
+            Mock(
+                spec=['source', 'kept', 'codes'],
+                source=source,
+                kept=kept,
+                codes=codes,
+            )
+            for source, kept, codes in (
+                ('shows/x/a.mkv', True, [(1, 2)]),
+                ('shows/x/c.mkv', True, [(1, 3)]),
+                ('shows/x/d.mkv', True, [(1, 1), (1, 2)]),
+                ('e.mkv', False, [(1, 2)]),
+                ('shows/x/f.mkv', True, [(1, 2), (1, 3)]),
+            )
+        ]
+
+        ret = t.media.kept_episode((1, 2))
+
+        t.assertEqual(ret, ['shows/x/a.mkv', 'shows/x/f.mkv'])
+
 
 class StagedCopyTests(TestCase):
     """Unit tests for video_library.placement.StagedCopy."""

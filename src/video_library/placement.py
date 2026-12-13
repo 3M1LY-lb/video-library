@@ -903,6 +903,26 @@ class Media:
                 and not copy.labelled
         )  # fmt: skip
 
+    def kept_episode(self, code: tuple[int | None, int]) -> list[str]:
+        """Return the kept copies whose first episode is `code`.
+
+        Parameters
+        ----------
+        code
+            The season and the number of an episode.
+
+        Returns
+        -------
+        list[str]
+            The old paths of the kept copies, in the order of the copies.
+        """
+        return [
+            copy.source
+            for copy in self.copies
+                if copy.kept
+                and copy.codes[0] == code
+        ]  # fmt: skip
+
 
 class StagedCopy(NamedTuple):
     """One episode video of a show, new or kept, before its new name.

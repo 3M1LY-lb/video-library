@@ -1,0 +1,1 @@
+Stop: a plan that trips the rule check of show z and the stop for a late subtitle stops at the rule check, "show rule without regular_seasons: z", and not at the subtitle stop, "subtitle without a video: late/X.S01E02.en.srt; no video matches it".
