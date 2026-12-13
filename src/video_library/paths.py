@@ -233,6 +233,26 @@ class Layout(NamedTuple):
                 if part is not None
         )  # fmt: skip
 
+    @property
+    def extras(self) -> str:
+        """The path of the `extras` folder of the library folder."""
+        return f'{self.folder}/extras'
+
+    def season(self, season: int) -> str:
+        """Return the path of a season folder of a show folder.
+
+        Parameters
+        ----------
+        season
+            The number of the season.
+
+        Returns
+        -------
+        str
+            The path `<folder>/s<nn>`, with at least 2 digits.
+        """
+        return f'{self.folder}/s{season:02d}'
+
 
 def is_video(path: str) -> bool:
     """Return whether the extension of a path, in lower case, names a

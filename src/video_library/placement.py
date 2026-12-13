@@ -8,7 +8,12 @@ from typing import NamedTuple, Protocol
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
 from .episode_name import CODE, EpisodeName, episode_words
 from .names import padded, slug
-from .paths import VIDEOS, LibraryPath, read_path
+from .paths import (
+    VIDEOS,
+    Layout,
+    LibraryPath,
+    read_path,
+)
 from .release_name import ReleaseName
 
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
@@ -709,7 +714,7 @@ class Show:
         a label. An episode with a film folder goes into that folder of the
         show.
         """
-        base = f'shows/{self._folder}'
+        base = Layout('shows', self._folder).folder
         if placement.kind == 'extra':
             return extra_path(base, placement)
         folder = self._folder_of(placement)
@@ -841,7 +846,9 @@ class Media:
                 and copy.placement.episode is not None
                 and not (
                     copy.kept
-                    and copy.source.startswith(f'shows/{copy.show}/extras/')
+                    and copy.source.startswith(
+                        Layout('shows', copy.show).extras + '/'
+                    )
                 )
         ]  # fmt: skip
 
@@ -956,7 +963,7 @@ def extra_path(folder: str, placement: ShowFile) -> str:
     starts with that name and a dot does not take it again."""
     title = folder.rpartition('/')[2]
     name = placement.extra_name.removeprefix(f'{title}.')
-    return f'{folder}/extras/{title}.{name}.{placement.extension}'
+    return f'{Layout.of(folder).extras}/{title}.{name}.{placement.extension}'
 
 
 def episode_folder(show: str, placement: ShowFile, seasons: int) -> str:
@@ -978,11 +985,11 @@ def episode_folder(show: str, placement: ShowFile, seasons: int) -> str:
     str
         A library folder, such as `shows/<show>/s01`.
     """
-    base = f'shows/{show}'
-    season = f's{placement.season:02d}'
-    folder = f'{base}/{season}' if seasons > 1 else base
+    layout = Layout('shows', show)
+    season = layout.season(placement.season)
+    folder = season if seasons > 1 else layout.folder
     if placement.film_folder:
-        folder = f'{base}/{placement.film_folder}'
+        folder = Layout('shows', show, placement.film_folder).folder
     return folder
 
 
@@ -1035,13 +1042,16 @@ class Film:
         collection, or `movies/<collection>/<movie>` for a film without
         one."""
         if self._rule.order:
-            return (
-                f'movies/{self._rule.collection}/'
-                f'{self._rule.order}.{self._rule.movie}'
-            )
+            return Layout(
+                'movies',
+                self._rule.collection,
+                f'{self._rule.order}.{self._rule.movie}',
+            ).folder
         if self._rule.collection:
-            return f'movies/{self._rule.collection}/{self._rule.movie}'
-        return f'movies/{self._rule.movie}'
+            return Layout(
+                'movies', self._rule.collection, self._rule.movie
+            ).folder
+        return Layout('movies', self._rule.movie).folder
 
     def path(self, extension: str) -> str:
         """Return the library path of a video of the film.

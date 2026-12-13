@@ -223,6 +223,26 @@ class LayoutTests(TestCase):
                 ret = layout.folder
                 t.assertEqual(ret, expected)
 
+    def test_extras(t) -> None:
+        for layout, expected in (
+            (Layout('movies', 'c'), 'movies/c/extras'),
+            (Layout('movies', 'c', 'f1'), 'movies/c/f1/extras'),
+        ):
+            with t.subTest(expected):
+                ret = layout.extras
+                t.assertEqual(ret, expected)
+
+    def test_season(t) -> None:
+        for season, expected in (
+            (0, 'shows/x/s00'),
+            (1, 'shows/x/s01'),
+            (100, 'shows/x/s100'),
+        ):
+            with t.subTest(season):
+                layout = Layout('shows', 'x')
+                ret = layout.season(season)
+                t.assertEqual(ret, expected)
+
 
 class IsVideoTests(TestCase):
     """Unit tests for video_library.paths.is_video."""
