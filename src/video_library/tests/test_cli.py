@@ -874,18 +874,38 @@ class LookupTests(TestCase):
 
     @patch('sys.stdout', new_callable=StringIO)
     @patch(f'{SRC}._lookup_lines', autospec=True)
-    def test_stops_without_a_cache_folder(
-        t, lookup_lines: Mock, stdout: StringIO
+    @patch(f'{SRC}.datetime', autospec=True)
+    @patch(f'{SRC}.Cache', autospec=True)
+    def test_opens_the_default_cache_without_a_cache_folder(
+        t, cache: Mock, datetime: Mock, lookup_lines: Mock, stdout: StringIO
     ) -> None:
+        cache.default.return_value.skipped = []
+        lookup_lines.return_value = ['taken: tv 7']
+        arguments = Namespace(cache=None)
+
+        ret = cli._lookup(arguments)
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(stdout.getvalue(), 'taken: tv 7\n')
+        cache.default.assert_called_once_with(datetime.now.return_value)
+        lookup_lines.assert_called_once_with(
+            cache.default.return_value, arguments
+        )
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.Cache', autospec=True)
+    def test_stops_without_a_home_folder(
+        t, cache: Mock, stdout: StringIO
+    ) -> None:
+        cache.default.side_effect = RuntimeError('no home')
+
         ret = cli._lookup(Namespace(cache=None))
 
         t.assertEqual(ret, 1)
         t.assertEqual(
             stdout.getvalue(),
-            'lookup stopped: no --cache; give --cache <folder>, a folder '
-            'outside the repo\n',
+            'lookup stopped: no home folder; give --cache <folder>\n',
         )
-        lookup_lines.assert_not_called()
 
     @patch(f'{SRC}.print_record', autospec=True)
     @patch(f'{SRC}._lookup_lines', autospec=True)

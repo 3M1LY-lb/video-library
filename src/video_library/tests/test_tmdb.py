@@ -58,6 +58,21 @@ class CacheTests(TestCase):
     def setUp(t) -> None:
         t.cache = Cache(Path('cache'), NOW)
 
+    @patch(f'{SRC}.Path', autospec=True)
+    def test_default(t, path: Mock) -> None:
+        path.home.return_value = Path('home')
+
+        ret = Cache.default(NOW)
+
+        t.assertEqual(
+            ret._folder, Path('home', '.cache', 'video-library', 'tmdb')
+        )
+        t.assertIs(ret._now, NOW)
+        t.assertEqual(
+            ret._parents,
+            (Path('home', '.cache'), Path('home', '.cache', 'video-library')),
+        )
+
     @patch.object(Cache, '_make', autospec=True)
     @patch(f'{SRC}.write_whole', autospec=True)
     @patch(f'{SRC}.slug', autospec=True, side_effect=str.lower)
@@ -829,6 +844,18 @@ class CacheTests(TestCase):
                 'cache folder gone/cache has no parent folder; make its '
                 'parent folder first, or give another --cache',
             )
+
+        with t.subTest('makes each parent folder of the default path first'):
+            opened.reset_mock()
+            parent = MagicMock(spec=Path)
+            folder = MagicMock(spec=Path)
+            t.cache._parents = (parent,)
+
+            t.cache._make(folder)
+
+            parent.mkdir.assert_called_once_with(0o700)
+            folder.mkdir.assert_called_once_with(0o700)
+            t.assertEqual(opened.call_args_list, [call(parent), call(folder)])
 
     def test__expired(t) -> None:
         rows = (

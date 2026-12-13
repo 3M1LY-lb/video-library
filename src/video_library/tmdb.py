@@ -136,11 +136,37 @@ class Cache:
     `pinned` holds the `pin` record of a name that a pin answers.
     """
 
-    def __init__(self, folder: Path, now: datetime) -> None:
+    def __init__(
+        self, folder: Path, now: datetime, parents: tuple[Path, ...] = ()
+    ) -> None:
         self._folder = folder
         self._now = now
+        self._parents = parents
         self.skipped: list[str] = []
         self.pinned: list[str] = []
+
+    @classmethod
+    def default(cls, now: datetime) -> 'Cache':
+        """Open the cache folder `~/.cache/video-library/tmdb` in the home
+        folder of the user who runs the tool. A write makes each folder of
+        that path that does not exist with mode 700.
+
+        Parameters
+        ----------
+        now
+            The current time, for the age rule of an entry.
+
+        Returns
+        -------
+        Cache
+            The cache of the default folder.
+
+        Raises
+        ------
+        RuntimeError
+            No home folder resolves.
+        """
+        raise NotImplementedError
 
     def take(self, answer: Path, replace: bool) -> list[str]:
         """Store the answer file at `answer` as the entry of its title, in

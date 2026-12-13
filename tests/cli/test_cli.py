@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
+from unittest.mock import patch
 
 COMMAND = Path(__file__).resolve().parents[2] / 'bin' / 'video-library'
 STREAM_HEADER = (
@@ -3978,16 +3979,6 @@ class LookupCommandTests(TestCase):
             )
             t.assertFalse((t.cache / 'tv' / '8.json').exists())
 
-        with t.subTest('stops without a cache folder'):
-            ret = run('lookup', 'take', '--answer', str(t.root / 'none.json'))
-
-            t.assertEqual(ret.returncode, 1, ret.stderr)
-            t.assertEqual(
-                ret.stdout,
-                'lookup stopped: no --cache; give --cache <folder>, a folder '
-                'outside the repo\n',
-            )
-
         with t.subTest('stops at an answer of another title'):
             stored = t.cache / 'tv' / '7.json'
             stored.parent.mkdir(parents=True, exist_ok=True)
@@ -4343,6 +4334,62 @@ class LookupCommandTests(TestCase):
                 ret.stdout,
                 'candidate\tid=10\ttitle=x\tyear=2001\n'
                 'candidate\tid=7\ttitle=x\tyear=2001\n',
+            )
+
+    @patch.dict(os.environ)
+    def test_default_cache_folder(t) -> None:
+        home = t.root / 'home'
+        home.mkdir()
+        os.environ['HOME'] = str(home)
+        os.environ['COLUMNS'] = '1000'
+        for action in ('take', 'show', 'film', 'pin', 'prune'):
+            with t.subTest(f'names the default folder in {action} --help'):
+                ret = run('lookup', action, '--help')
+
+                t.assertEqual(ret.returncode, 0, ret.stderr)
+                t.assertIn(
+                    'The cache folder of the TMDb facts, instead of the '
+                    'default folder ~/.cache/video-library/tmdb. The cache '
+                    'holds the titles of a library, so it stays outside each '
+                    'repo.',
+                    ret.stdout,
+                )
+
+        reads = (
+            ('show', '--name', 'x', "miss: tv 'x'"),
+            ('film', '--id', '5', 'miss: movie 5'),
+        )
+        for action, option, value, miss in reads:
+            with t.subTest(f'{action} misses in a default folder not made'):
+                ret = run('lookup', action, option, value)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    f"{miss}; hand over the website answer with 'lookup "
+                    "take'\n",
+                )
+                t.assertFalse((home / '.cache').exists())
+
+        with t.subTest('prune lists nothing in a default folder not made'):
+            ret = run('lookup', 'prune')
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, '')
+            t.assertFalse((home / '.cache').exists())
+
+        with t.subTest('take stores an answer in the default folder'):
+            answer = t.root / 'stores.json'
+            answer.write_text(json.dumps(tmdb_show(recent())))
+
+            ret = run('lookup', 'take', '--answer', str(answer))
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(ret.stdout, 'taken: tv 7, 2 seasons, 3 episodes\n')
+            cache = home / '.cache' / 'video-library' / 'tmdb'
+            t.assertEqual(
+                json.loads((cache / 'tv' / '7.json').read_text()),
+                json.loads(answer.read_text()),
             )
 
 

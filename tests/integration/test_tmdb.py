@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
+from unittest.mock import patch
 
 from tests.cli.test_cli import (
     store,
@@ -218,6 +219,44 @@ class CacheTests(TestCase):
         folder = TemporaryDirectory()
         t.addCleanup(folder.cleanup)
         t.root = Path(folder.name)
+
+    @patch.dict(os.environ)
+    def test_default(t) -> None:
+        with t.subTest('makes each folder of the path with mode 700'):
+            home = t.root / 'new'
+            home.mkdir()
+            os.environ['HOME'] = str(home)
+
+            ret = Cache.default(NOW).pin('tv', 'X Y', 5, False)
+
+            t.assertEqual(ret, ['pinned\tkind=tv\tname=x.y\tid=5'])
+            cache = home / '.cache' / 'video-library' / 'tmdb'
+            modes = [
+                stat.S_IMODE(path.stat().st_mode)
+                for path in (
+                    cache.parents[1],
+                    cache.parent,
+                    cache,
+                    cache / 'pins.json',
+                )
+            ]
+            t.assertEqual(modes, [0o700, 0o700, 0o700, 0o600])
+
+        with t.subTest('keeps the mode of a folder that exists'):
+            home = t.root / 'kept'
+            (home / '.cache').mkdir(parents=True)
+            (home / '.cache').chmod(0o755)
+            os.environ['HOME'] = str(home)
+
+            ret = Cache.default(NOW).pin('tv', 'X Y', 5, False)
+
+            t.assertEqual(ret, ['pinned\tkind=tv\tname=x.y\tid=5'])
+            cache = home / '.cache' / 'video-library' / 'tmdb'
+            modes = [
+                stat.S_IMODE(path.stat().st_mode)
+                for path in (cache.parents[1], cache.parent, cache)
+            ]
+            t.assertEqual(modes, [0o755, 0o700, 0o700])
 
     def test_take(t) -> None:
         with t.subTest('stores the answer as the entry of its title'):
