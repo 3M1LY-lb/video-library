@@ -1,0 +1,1 @@
+Image: a tail with an empty word, such as `__art`, stays unplanned.

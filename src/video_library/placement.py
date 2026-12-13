@@ -142,8 +142,8 @@ class Placement:
     @property
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`,
-        `subtitle`, `nfo`, `tvshow`, `thumb`, `artwork`, `readme`, `remove`,
-        `delete`, `keep`, or `unplanned`."""
+        `subtitle`, `nfo`, `tvshow`, `thumb`, `artwork`, `image`, `readme`,
+        `remove`, `delete`, `keep`, or `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
@@ -159,6 +159,8 @@ class Placement:
             return 'thumb'
         if self._artwork:
             return 'artwork'
+        if self.follows_video:
+            return 'image'
         if self.extension in VIDEOS and rule:
             return self._video_kind
         if not rule and self._library_nomedia:
@@ -469,7 +471,7 @@ class Placement:
             self.extension in IMAGES
             and not self._in_actors
             and bool(ARTWORK.search(self._stem))
-            and self.artwork_owner in self._listed_videos
+            and self._artwork_owner in self._listed_videos
         )
 
     @property
@@ -478,9 +480,9 @@ class Placement:
         return '/.actors/' in f'/{self._path}'
 
     @property
-    def artwork_owner(self) -> str:
+    def _artwork_owner(self) -> str:
         """The path without its extension and its artwork word."""
-        return ARTWORK.sub('', self._path.rpartition('.')[0])
+        return ARTWORK.sub('', self._path_stem)
 
     @property
     def _artwork(self) -> bool:
@@ -540,7 +542,7 @@ class Placement:
             and not self._in_actors
             and self._stem.endswith('-thumb')
             and not self.show_artwork_path
-            and self.artwork_owner not in self._listed_videos
+            and self._artwork_owner not in self._listed_videos
         )
 
     @property
@@ -548,7 +550,13 @@ class Placement:
         """Whether the file is an image that follows a listed video of its
         folder (`image_owner`) under a rule. Its tail (`_raw_tail`) holds
         words of `_IMAGE_TAIL`, and no artwork word or tag."""
-        raise NotImplementedError
+        return (
+            bool(self._rule)
+            and self.extension in IMAGES
+            and self.image_owner in self._listed_videos
+            and bool(_IMAGE_TAIL.fullmatch(self._raw_tail))
+            and not self._tagged_tail
+        )
 
     @property
     def image_owner(self) -> str:
@@ -556,41 +564,53 @@ class Placement:
         follows: the longest of `_image_owners`. An image with an artwork
         word, such as a thumb, and an image without such a video take the
         path without extension and artwork word."""
-        raise NotImplementedError
+        if ARTWORK.search(self._stem):
+            return self._artwork_owner
+        return max(self._image_owners, key=len, default=self._artwork_owner)
 
     @property
     def _image_owners(self) -> list[str]:
         """The paths without extension of the listed videos that are
         `_path_stem`, or that start it before a `.`, `-` or `_`."""
-        raise NotImplementedError
+        return [
+            self._path_stem[:at]
+            for at, char in enumerate(f'{self._path_stem}.')
+                if char in '.-_'
+                and self._path_stem[:at] in self._listed_videos
+        ]  # fmt: skip
 
     @property
     def _path_stem(self) -> str:
         """The path without its extension."""
-        raise NotImplementedError
+        return self._path.rpartition('.')[0]
 
     @property
     def _raw_tail(self) -> str:
         """The rest of `_path_stem` after `image_owner`, in lower case."""
-        raise NotImplementedError
+        return self._path_stem.removeprefix(self.image_owner).lower()
 
     @property
     def _tagged_tail(self) -> bool:
         """Whether a word of `_raw_tail` fits `_TAG_WORD`, or Kodi reads a
         part of a stack in the tail (`_PART_STACKS`), such as `cd2`."""
-        raise NotImplementedError
+        return any(
+            _TAG_WORD.fullmatch(f'.{word}') for word in self._tail_words
+        ) or any(
+            expression.match(f'{self._raw_tail}.{self.extension}')
+            for expression in _PART_STACKS
+        )
 
     @property
     def _tail_words(self) -> list[str]:
         """The words of `_raw_tail`, without the `.`, `-` or `_` before
         each."""
-        raise NotImplementedError
+        return re.split('[._-]', self._raw_tail)[1:]
 
     @property
     def image_tail(self) -> str:
         """`_raw_tail` with each `_` as `.`: the part of the name that an
         image keeps after the new stem of its video."""
-        raise NotImplementedError
+        return self._raw_tail.replace('_', '.')
 
     @property
     def _video_kind(self) -> str:

@@ -721,7 +721,7 @@ class PlacementTests(TestCase):
             with t.subTest(path):
                 t.placement._path = path
 
-                ret = t.placement.artwork_owner
+                ret = t.placement._artwork_owner
 
                 t.assertEqual(ret, expected)
 

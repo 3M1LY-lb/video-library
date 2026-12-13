@@ -58,6 +58,8 @@ from .streams import StreamTable
 from .tree import LibraryTree
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
+# The kinds of an image that takes the new stem of its video.
+IMAGE_FOLLOWERS = frozenset(('thumb', 'image'))
 # The stop of the listed files that no rule plans, with their paths.
 _UNPLANNED_STOP = (
     'unplanned files: {}; give each an action rule above each rule that '
@@ -518,10 +520,8 @@ class Library:
                 if placement.kind == 'unplanned'
         ]  # fmt: skip
         if unplanned:
-            raise ValueError(
-                f'unplanned files: {", ".join(unplanned)}; '
-                'give each an action rule above each rule that fits it'
-            )
+            paths = ', '.join(unplanned)
+            raise ValueError(_UNPLANNED_STOP.format(paths))
         if self._collection_problems:
             raise ValueError(self._collection_problems[0])
         return placements
@@ -737,26 +737,38 @@ class Library:
 
     @cached_property
     def _targets(self) -> dict[str, str]:
-        """The new path of each listed file, empty for a deleted file."""
+        """The new path of each listed file, empty for a deleted file. A
+        kept image of `_kept_follows` takes the new path there only when no
+        other file takes that path, case ignored."""
         subtitles = {
             path: target for path, (target, _) in self._subtitles.items()
         }
-        return (
+        targets = (
             self._video_targets
             | subtitles
             | self._nfo_targets
             | self._thumb_targets
             | self._actor_namesake_targets
         )
+        taken = Counter(
+            target.casefold()
+            for target in [*targets.values(), *self._kept_follows.values()]
+        )
+        return targets | {
+            path: new
+            for path, new in self._kept_follows.items()
+                if taken[new.casefold()] == 1
+        }  # fmt: skip
 
     @cached_property
     def _video_targets(self) -> dict[str, str]:
         """The new path of each file that is not a subtitle, a Kodi `.nfo`
-        file of a video or an episode thumb."""
+        file of a video, an episode thumb or an image that follows its
+        video."""
         return {
             path: self._target(path, placement)
             for path, placement in self._placements.items()
-                if placement.kind not in ('subtitle', 'nfo', 'thumb')
+                if placement.kind not in ('subtitle', 'nfo', *IMAGE_FOLLOWERS)
         }  # fmt: skip
 
     @cached_property
@@ -771,42 +783,63 @@ class Library:
 
     @cached_property
     def _thumb_targets(self) -> dict[str, str]:
-        """The new path of each episode thumb: the new stem of its video,
-        `-thumb`, and the extension of the thumb."""
-        targets = {}
-        for path, video in self._thumb_videos.items():
-            stem = self._video_targets[video].rsplit('.', 1)[0]
-            extension = self._placements[path].extension
-            targets[path] = f'{stem}-thumb.{extension}'
-        return targets
-
-    @cached_property
-    def _thumb_videos(self) -> dict[str, str]:
-        """The video of each episode thumb. The thumb has the path of its
-        placed video without the extension, then `-thumb`, or it is a late
-        thumb and takes the kept video of its episode.
+        """The new path of each episode thumb and of each image that
+        follows its video: the new stem of its video, the tail of the old
+        name (`Placement.image_tail`), such as `-thumb`, and the extension
+        of the image.
 
         Raises
         ------
         ValueError
-            A thumb finds neither a placed video nor a kept video, or it
+            An image that follows its video has its new path already, case
+            ignored: it stops as an unplanned file.
+        """
+        targets = {}
+        unmoved = []
+        for path, video in self._thumb_videos.items():
+            placement = self._placements[path]
+            stem = self._video_targets[video].rsplit('.', 1)[0]
+            target = f'{stem}{placement.image_tail}.{placement.extension}'
+            targets[path] = target
+            if (
+                placement.kind == 'image'
+                and target.casefold() == path.casefold()
+            ):
+                unmoved.append(path)
+        if unmoved:
+            paths = ', '.join(unmoved)
+            raise ValueError(_UNPLANNED_STOP.format(paths))
+        return targets
+
+    @cached_property
+    def _thumb_videos(self) -> dict[str, str]:
+        """The video of each episode thumb and of each image that follows
+        its video. The image has the path of its placed video without the
+        extension (`Placement.image_owner`), then a tail such as `-thumb`,
+        or it is a late thumb and takes the kept video of its episode.
+
+        Raises
+        ------
+        ValueError
+            An image finds neither a placed video nor a kept video, or it
             finds two placed videos of its stem.
         """
         videos = {}
         for path, placement in self._placements.items():
-            if placement.kind != 'thumb':
+            if placement.kind not in IMAGE_FOLLOWERS:
                 continue
-            owner = placement.artwork_owner
+            owner = placement.image_owner
             found = self._episode_videos(owner, path)
             if len(found) > 1:
                 copies = ', '.join(found)
                 raise ValueError(
-                    f'cannot choose a copy for the thumb: {path}; {copies}'
+                    f'cannot choose a copy for the {placement.kind}: {path}; '
+                    f'{copies}'
                 )
             if not found:
                 raise ValueError(
-                    f'thumb without a video: {path}; give it an action rule '
-                    'above each rule that fits it'
+                    f'{placement.kind} without a video: {path}; give it an '
+                    'action rule above each rule that fits it'
                 )
             videos[path] = found[0]
         return videos
@@ -1150,18 +1183,21 @@ class Library:
         """The old path of each kept video that the plan renames, once
         with `.` and once with `-` in place of its extension."""
         return tuple(
-            path.rsplit('.', 1)[0] + separator
-            for videos in self._kept_videos.values()
-            for path in videos
-                if self._kept_target(path) != path
+            f'{stem}{separator}'
+            for stem in self._reflowed_videos
             for separator in '.-'
-        )  # fmt: skip
+        )
 
     @cached_property
     def _reflowed_videos(self) -> dict[str, str]:
         """The new path without extension of each kept video that the plan
         renames, by its old path without extension."""
-        raise NotImplementedError
+        return {
+            path.rsplit('.', 1)[0]: new.rsplit('.', 1)[0]
+            for videos in self._kept_videos.values()
+            for path in videos
+                if (new := self._kept_target(path)) != path
+        }  # fmt: skip
 
     @cached_property
     def _kept_follows(self) -> dict[str, str]:
@@ -1170,7 +1206,13 @@ class Library:
         stem of the video (`_reflowed_videos`), then `Placement.image_tail`
         and its extension. A file of `_reflowed_stems` takes the kept path
         of its show instead."""
-        raise NotImplementedError
+        return {
+            path: f'{stem}{placement.image_tail}.{placement.extension}'
+            for path in self._kept_paths
+                if not path.startswith(self._reflowed_stems)
+                and (placement := self._placements[path]).follows_video
+                and (stem := self._reflowed_videos.get(placement.image_owner))
+        }  # fmt: skip
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:
@@ -1195,8 +1237,8 @@ class Library:
         """The case of each file that a ruling decides, open or ruled.
 
         A kept file has no case. An open copies case outranks each other
-        case of a copy, of its subtitles and of its thumb. A subtitle takes
-        its own open case before the case of its video.
+        case of a copy, of its subtitles, of its thumb and of its image. A
+        subtitle takes its own open case before the case of its video.
         """
         rulings = {}
         for path in self._videos:
@@ -1223,7 +1265,7 @@ class Library:
                 case_id = open_own or rulings.get(video) or own
                 if case_id:
                     rulings[path] = case_id
-            elif placement.kind == 'thumb' and video in rulings:
+            elif placement.kind in IMAGE_FOLLOWERS and video in rulings:
                 rulings[path] = rulings[video]
             elif placement.kind == 'nfo':
                 inherited = rulings.get(self._nfo_videos[path])
@@ -1233,7 +1275,8 @@ class Library:
 
     @cached_property
     def _followed_videos(self) -> dict[str, str]:
-        """The video of each subtitle and of each episode thumb."""
+        """The video of each subtitle, of each episode thumb and of each
+        image that follows its video."""
         return self._subtitle_videos | self._thumb_videos
 
     @cached_property

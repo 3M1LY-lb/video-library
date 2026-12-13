@@ -1,0 +1,1 @@
+Image: a tail with the word `sample`, which `check` refuses, keeps the result of main.
