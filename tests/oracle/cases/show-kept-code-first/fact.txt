@@ -1,0 +1,1 @@
+Kept file: a kept name that opens with its episode code, without a show part, keeps its path.

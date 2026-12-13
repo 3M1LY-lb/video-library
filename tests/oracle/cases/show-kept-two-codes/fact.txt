@@ -1,0 +1,1 @@
+Kept file: only the first code of a kept name with 2 codes takes the 3 digits of its folder, and check reports the 2 codes that Kodi reads.

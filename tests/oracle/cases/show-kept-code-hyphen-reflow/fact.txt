@@ -1,0 +1,1 @@
+Kept file: a kept episode whose code ends at a hyphen takes the 3 digits of its folder, and check reports the new name as not an episode name.

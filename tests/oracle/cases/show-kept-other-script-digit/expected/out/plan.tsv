@@ -1,0 +1,4 @@
+move	new/x.mkv	shows/x/s01/x.s01e150.mkv	
+keep	shows/x/s01/x.s01e0٢.mkv	shows/x/s01/x.s01e0٢.mkv	
+create		shows/x/INFO.yaml	
+rmdir	new		

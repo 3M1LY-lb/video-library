@@ -1,0 +1,1 @@
+Kept file: each episode number of a kept 2-episode name takes the 3 digits of its folder.
