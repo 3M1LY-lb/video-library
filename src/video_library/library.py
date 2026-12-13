@@ -1044,11 +1044,13 @@ class Library:
         elif name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
             return self._video_of(path)
         else:
-            rule = self._rules[path]
-            node = self._film_node(rule)
+            folder = Film(self._rules[path]).folder
+            media = self._film_media.get(folder)
             videos = [
-                copy.video.source for copy in (node.copies if node else [])
-            ]
+                copy.source
+                for copy in (media.videos if media else [])
+                    if copy.folder == folder
+            ]  # fmt: skip
         if len(videos) > 1:
             copies = ', '.join(sorted(videos))
             raise ValueError(

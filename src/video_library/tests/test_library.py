@@ -65,6 +65,28 @@ def planned(videos: dict[str, dict[str, str]]) -> Mock:
     return Mock(spec=['folders'], folders=folders)
 
 
+def film_media(videos: dict[str, dict[str, str]]) -> dict[str, Mock]:
+    """Return a media double of each film folder of `videos`: a staged copy
+    of each video of the folder, by its old path, at its new path. A video
+    that stays at its path is kept."""
+    return {
+        folder: Mock(
+            spec=['videos'],
+            videos=[
+                Mock(
+                    spec=['source', 'new', 'folder', 'kept'],
+                    source=source,
+                    new=new,
+                    folder=new.rpartition('/')[0],
+                    kept=source == new,
+                )
+                for source, new in targets.items()
+            ],
+        )
+        for folder, targets in videos.items()
+    }
+
+
 def staged(
     source: str, show: str, codes: list[object], **fields: object
 ) -> Mock:
@@ -2792,9 +2814,12 @@ class LibraryTests(TestCase):
             t.assertEqual(video_of.mock_calls, [call(t.library, 'o/o.nfo')])
 
         with t.subTest('takes the one film of the film folder of its rule'):
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {
-                    'movies/x/010.0.f': {'s/f.mkv': 'movies/x/010.0.f/f.mkv'},
+                    'movies/x/010.0.f': {
+                        's/f.mkv': 'movies/x/010.0.f/f.mkv',
+                        's/x.mkv': 'movies/x/010.0.f/extras/x.mkv',
+                    },
                     'movies/x/020.0.g': {'s/g.mkv': 'movies/x/020.0.g/g.mkv'},
                 }
             )
@@ -2804,7 +2829,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 's/f.mkv')
 
         with t.subTest('raises ValueError for two copies of the film'):
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {
                     'movies/x/010.0.f': {
                         's/f.mkv': 'movies/x/010.0.f/f.mkv',
@@ -2823,7 +2848,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for a film folder without a video'):
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {
                     'movies/x/020.0.g': {'s/g.mkv': 'movies/x/020.0.g/g.mkv'},
                 }
@@ -2842,7 +2867,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('takes the film of its rule for a ruled-out video'):
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {
                     'movies/x/010.0.f': {'s/f.mkv': 'movies/x/010.0.f/f.mkv'},
                 }
