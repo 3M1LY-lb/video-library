@@ -31,6 +31,8 @@ from .wholefile import (
 
 _FORMAT = 'video-library-batch'
 _VERSION = 1
+# Only the owner reads a save file: it lists the titles of the library.
+_FILE_MODE = 0o600
 _MEMBERS = ('format', 'version', 'root', 'state', 'files')
 _ENTRY = ('path', 'kind', 'size', 'mtime_ns', 'facts')
 _PATH_SHOWN = 200
@@ -149,7 +151,9 @@ class SaveFile:
             'files': _entries_of(listing),
         }
         try:
-            write_whole(self._path, self._data, 'save file', new=True)
+            write_whole(
+                self._path, self._data, 'save file', new=True, mode=_FILE_MODE
+            )
         except FileExistsError as error:
             raise FileExistsError(self._exists_line) from error
 

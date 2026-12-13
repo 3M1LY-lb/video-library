@@ -51,6 +51,9 @@ no file written, such as `inspect stopped: bad listing listing.tsv:
 files entry 2: path listed 2 times: Film/film.mkv; one entry per path`.
 The entry number counts the listed paths in path order.
 
+The tool writes each save file with mode 600, whatever the umask, so that
+only its owner reads the titles that it lists.
+
 `inspect scan --root <folder> --batch <batch.json>` writes the save file
 of a batch from a walk of the folder, in place of a listing. It prints
 `save file written to batch.json`, `files: 10`, `folders: 4` and
