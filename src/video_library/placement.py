@@ -6,6 +6,7 @@ from functools import cached_property
 from typing import NamedTuple, Protocol
 
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
+from .episode_name import CODE, EpisodeName, episode_words
 from .names import padded, slug
 from .paths import VIDEOS, LibraryPath, read_path
 from .release_name import ReleaseName
@@ -99,9 +100,6 @@ LABEL_NUMBER_TAGS = re.compile(
 )
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
-# The form of an episode code: the season, then the episode words in
-# group 1.
-_CODE = r's[0-9]+((?:e[0-9]+)+)'
 
 
 class Placement:
@@ -732,7 +730,7 @@ class Show:
         """Return the code of `numbers`: the season of `placement`, then
         each number at the width of its folder."""
         width = self.width(self._folder_of(placement))
-        words = _episode_words(map(str, numbers), width)
+        words = episode_words(map(str, numbers), width)
         return f's{placement.season:02d}{words}'
 
     def codes(self, placement: ShowFile) -> list[str]:
@@ -764,19 +762,11 @@ class Show:
         folder, _, name = path.rpartition('/')
         if folder not in self._media.touched:
             return path
-        code = self._code_pattern.match(name)
-        if code is None:
+        rest = name.removeprefix(self._folder)
+        episode = EpisodeName(rest)
+        if rest == name or episode.show or not episode.numbers:
             return path
-        numbers = code[1].split('e')[1:]
-        words = _episode_words(numbers, self.width(folder))
-        start, end = code.span(1)
-        return f'{folder}/{name[:start]}{words}{name[end:]}'
-
-    @cached_property
-    def _code_pattern(self) -> re.Pattern[str]:
-        """The start of the file name of an episode file of the show, with
-        its episode numbers in group 1."""
-        return re.compile(rf'{re.escape(self._folder)}\.{_CODE}(?=[.-])')
+        return f'{folder}/{self._folder}{episode.padded(self.width(folder))}'
 
     def last_episode(self, folder: str) -> int:
         """Return the largest episode number of one folder of the show
@@ -991,13 +981,6 @@ def episode_folder(show: str, placement: ShowFile, seasons: int) -> str:
     return folder
 
 
-def _episode_words(numbers: Iterable[str], width: int) -> str:
-    """Return the episode words of `numbers`, joined. Each word is `e`
-    and a digit text without its leading zeros, padded with zeros to
-    `width` digits."""
-    return ''.join('e' + number.lstrip('0').zfill(width) for number in numbers)
-
-
 def follows_code(stem: str, words: str) -> bool:
     """Return whether `words` directly follow an episode code of `stem`.
 
@@ -1015,7 +998,7 @@ def follows_code(stem: str, words: str) -> bool:
         at the ends of `stem`.
     """
     joined = f'.{words}' if words else ''
-    pattern = rf'(?<![^.]){_CODE}{re.escape(joined)}(?![^.])'
+    pattern = rf'(?<![^.]){CODE}{re.escape(joined)}(?![^.])'
     return re.search(pattern, stem) is not None
 
 

@@ -10,7 +10,6 @@ from video_library.placement import (
     Show,
     StagedCopy,
     _episode_numbers,
-    _episode_words,
     episode_codes,
     episode_folder,
     extra_path,
@@ -1106,9 +1105,6 @@ class ShowTests(TestCase):
     @patch.object(Show, 'width', autospec=True, return_value=3)
     def test_kept_path(t, width: Mock) -> None:
         t.show._media.touched = frozenset({'shows/show.one/s01'})
-        t.show._code_pattern = re.compile(
-            r'show\.one\.s\d+((?:e\d+)+)(?=[.-])'
-        )
         for path, expected in (
             ('shows/show.one/s01/show.one.s01e99.d.mkv',
              'shows/show.one/s01/show.one.s01e099.d.mkv'),
@@ -1124,6 +1120,10 @@ class ShowTests(TestCase):
              'shows/show.one/s01/show.one.s01.notes.txt'),
             ('shows/show.one/s02/show.one.s02e01.e.mkv',
              'shows/show.one/s02/show.one.s02e01.e.mkv'),
+            ('shows/show.one/s01/showXone.s01e99.d.mkv',
+             'shows/show.one/s01/showXone.s01e99.d.mkv'),
+            ('shows/show.one/s01/other.show.one.s01e99.d.mkv',
+             'shows/show.one/s01/other.show.one.s01e99.d.mkv'),
         ):  # fmt: skip
             with t.subTest(path):
                 ret = t.show.kept_path(path)
@@ -1158,24 +1158,6 @@ class ShowTests(TestCase):
                 ret = t.show.kept_path(path)
 
                 t.assertEqual(ret, expected)
-
-    def test__code_pattern(t) -> None:
-        ret = t.show._code_pattern
-
-        for name, expected in (
-            ('show.one.s01e99.d.mkv', 'e99'),
-            ('show.one.s01e03e04-thumb.jpg', 'e03e04'),
-            ('show.one.s01e099.en.srt', 'e099'),
-            ('show.one.s01.d.mkv', None),
-            ('show.one.s01e99x.mkv', None),
-            ('show.one.s01e٠١.d.mkv', None),
-            ('show.one.s٠١e01.d.mkv', None),
-            ('showXone.s01e99.d.mkv', None),
-            ('other.show.one.s01e99.d.mkv', None),
-        ):
-            with t.subTest(name):
-                found = ret.match(name)
-                t.assertEqual(found and found[1], expected)
 
     def test_last_episode(t) -> None:
         numbers = {
@@ -1478,23 +1460,6 @@ class ExtraPathTests(TestCase):
         ret = extra_path('movies/coll', placement)
 
         t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
-
-
-class EpisodeWordsTests(TestCase):
-    """Unit tests for video_library.placement._episode_words."""
-
-    def test_pads_each_number_to_the_width(t) -> None:
-        for case, numbers, width, expected in (
-            ('gains leading zeros', ['5', '6'], 2, 'e05e06'),
-            ('loses leading zeros', ['0009'], 3, 'e009'),
-            ('keeps each digit that a value needs', ['1234'], 3, 'e1234'),
-            ('writes 0 at the width', ['000'], 2, 'e00'),
-            ('keeps a digit outside 0 to 9', ['\u0660\u0661'], 3,
-             'e0\u0660\u0661'),
-        ):  # fmt: skip
-            with t.subTest(case):
-                ret = _episode_words(numbers, width)
-                t.assertEqual(ret, expected)
 
 
 class FollowsCodeTests(TestCase):
