@@ -1,0 +1,5 @@
+path	container	video_format	width	height	bit_depth	hdr_format	audio
+in/f1.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+movies/f1.2001/f1.2001.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+shows/x/s01/x.s01e01.hd.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+staging/X.S01E01.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:

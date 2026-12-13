@@ -1,0 +1,1 @@
+Stop: a plan that trips the stop of a subtitle without a video and the path stop of a film stops at the subtitle stop.

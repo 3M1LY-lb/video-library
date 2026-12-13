@@ -1,0 +1,1 @@
+Stop: a plan that trips the stop of a copy with the label of a kept copy and the path stop of a film stops at the label stop.

@@ -1,0 +1,10 @@
+d	0	in
+d	0	movies
+d	0	movies/f1.2001
+d	0	shows
+d	0	shows/y
+d	0	shows/y/s01
+f	1	in/movie.nfo
+f	210	movies/f1.2001/f1.2001.cut.mkv
+f	200	movies/f1.2001/f1.2001.mkv
+f	10	shows/y/s01/y.s01e01.mkv

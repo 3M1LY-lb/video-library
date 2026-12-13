@@ -1,0 +1,1 @@
+plan stopped: episode without a number: staging/X.E05.mkv; rule '^staging/'; give it a copy of that rule that matches it alone and sets season and episode, or a rule with action = 'keep' or 'remove', above each rule that fits it

@@ -1,0 +1,22 @@
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+label = 'hd'
+
+[[rule]]
+match = '^in/'
+movie = 'f1.2001'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 2
+label = 'hd'
+
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'

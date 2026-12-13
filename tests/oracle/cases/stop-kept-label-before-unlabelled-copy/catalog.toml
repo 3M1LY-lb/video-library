@@ -1,0 +1,18 @@
+[[rule]]
+match = '^shows/w/'
+action = 'keep'
+label = 'ja'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+label = 'hd'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 2
+
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'

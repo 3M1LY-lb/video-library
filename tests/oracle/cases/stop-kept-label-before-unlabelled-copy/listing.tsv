@@ -1,0 +1,9 @@
+d	0	shows
+d	0	shows/w
+d	0	shows/w/s01
+d	0	shows/x
+d	0	shows/x/s01
+d	0	staging
+f	10	shows/w/s01/w.s01e01.mkv
+f	10	shows/x/s01/x.s01e01.hd.mkv
+f	12	staging/X.S01E01.mkv

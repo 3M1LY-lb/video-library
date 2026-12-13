@@ -1,0 +1,12 @@
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^in/'
+movie = 'f1.2001'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 2

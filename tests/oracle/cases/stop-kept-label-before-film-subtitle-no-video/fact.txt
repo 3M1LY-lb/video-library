@@ -1,0 +1,1 @@
+Stop: a plan that trips the label stop of a kept copy and the stop of a film subtitle without a video stops at the label stop.
