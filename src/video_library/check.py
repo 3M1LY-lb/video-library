@@ -32,6 +32,7 @@ from .names import MOVIE_FOLDER, NAME
 from .paths import (
     REMOVED,
     VIDEOS,
+    Layout,
     collection_folders,
     collections_of,
     in_removed,
@@ -417,7 +418,7 @@ class PlanCheck:
         the listing, and each `extras/` folder of a collection with a
         `.nomedia` file. Kodi reads no video of a folder with that file."""
         return {
-            f'{folder}/extras'
+            Layout.of(folder).extras
             for folder in self._collections | self._listed_collections
         } | self._nomedia_extras
 
@@ -501,7 +502,7 @@ class PlanCheck:
         return list(
             dict.fromkeys(
                 self._movie_info_paths
-                + [f'{folder}/INFO.yaml' for folder in self._placed_videos]
+                + [Layout.of(folder).info for folder in self._placed_videos]
                 + [*self._kept_keys]
                 + self._created_info_paths
             )
@@ -628,7 +629,7 @@ class PlanCheck:
         return [
             f'video without an INFO.yaml entry: {path}'
             for folder, paths in self._placed_videos.items()
-                if (info := self._cover_infos.get(f'{folder}/INFO.yaml'))
+                if (info := self._cover_infos.get(Layout.of(folder).info))
             for path in paths
                 if not covers(info.entries, _info_item(path))
         ]  # fmt: skip
@@ -676,7 +677,7 @@ class PlanCheck:
             return []
         return list(
             dict.fromkeys(
-                [f'{folder}/INFO.yaml' for folder in self._placed_videos]
+                [Layout.of(folder).info for folder in self._placed_videos]
                 + [*self._kept_keys]
             )
         )
@@ -733,7 +734,7 @@ class PlanCheck:
         only a group that holds a video of `_placed_videos`."""
         groups: dict[_FolderCode, list[str]] = {}
         for folder, placed in self._placed_videos.items():
-            info = self._planned_infos.get(f'{folder}/INFO.yaml')
+            info = self._planned_infos.get(Layout.of(folder).info)
             if not info:
                 continue
             for path in placed + self._kept_videos.get(folder, []):
@@ -1164,7 +1165,7 @@ class PlanCheck:
         return sorted(
             folder
             for folder in self._placed_videos.keys() | self._kept_key_folders
-                if f'{folder}/INFO.yaml' not in self._cover_infos
+                if Layout.of(folder).info not in self._cover_infos
         )  # fmt: skip
 
     @property

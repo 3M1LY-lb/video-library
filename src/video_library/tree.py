@@ -24,6 +24,7 @@ from .names import (
     slug,
 )
 from .paths import (
+    Layout,
     LibraryPath,
     collection_folders,
     collections_of,
@@ -508,7 +509,7 @@ class Folder:
     @cached_property
     def _info_path(self) -> str:
         """The path of the `INFO.yaml` file of the folder."""
-        return f'{self.path}/INFO.yaml'
+        return Layout.of(self.path).info
 
     @cached_property
     def records(self) -> list[list[str]]:
