@@ -1,0 +1,1328 @@
+import re
+import tomllib
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
+
+from video_library import identity
+
+SRC = 'video_library.identity'
+NO_ENTRY = 'question: no cache entry: lookup take --answer <file> or --id <id>'
+FILM = identity._Kind('movie', 'movies', 'movie')
+SERIES = identity._Kind('tv', 'shows', 'show')
+
+
+class IdentityTests(TestCase):
+    """Unit tests for video_library.identity.Identity."""
+
+    def setUp(t) -> None:
+        t.tree = Mock(spec=identity.LibraryTree)
+        t.cache = Mock(spec=identity.Cache)
+        t.cache.pinned = []
+        t.identity = identity.Identity(
+            Path('in/F1.2001-GRP'), t.tree, 'lib.json', t.cache, {}, None, []
+        )
+
+    def test_records(t) -> None:
+        t.identity._parts = ([['folder']], [['question: q']])
+        t.identity.questions = [['question: q', 'path=p']]
+
+        ret = t.identity.records
+
+        t.assertEqual(ret, [['folder'], ['question: q', 'path=p']])
+
+    @patch.object(
+        identity.Identity, '_found_records', new_callable=PropertyMock
+    )
+    def test__parts(t, found_records: PropertyMock) -> None:
+        t.identity._found_questions = [['question: q']]
+        t.identity._folder_record = ['folder']
+        t.identity._skip_records = [['skip: link: s']]
+        t.identity._walk_questions = [['question: w']]
+        with t.subTest('returns the records and the questions'):
+            found_records.return_value = [['folder'], ['none']]
+
+            ret = t.identity._parts
+
+            t.assertEqual(ret, ([['folder'], ['none']], [['question: q']]))
+
+        with t.subTest('returns a stop as a question'):
+            vars(t.identity).pop('_parts', None)
+            found_records.side_effect = ValueError('no word: give a word')
+
+            ret = t.identity._parts
+
+            t.assertEqual(
+                ret,
+                (
+                    [['folder'], ['skip: link: s']],
+                    [
+                        ['question: w'],
+                        [
+                            (
+                                'question: the name or the cache stops: '
+                                'fix what the stop names'
+                            ),
+                            'stop=no word: give a word',
+                        ],
+                    ],
+                ),
+            )
+
+    def test__found_records(t) -> None:
+        t.identity._folder_record = ['folder']
+        t.identity._skip_records = [['skip']]
+        t.identity._holdings = Mock(spec=identity.Holdings, records=[['none']])
+        t.identity._node_records = [['node']]
+        t.identity._answer = identity._Answer([['film']], None, '')
+        t.identity._new_records = [['new']]
+
+        ret = t.identity._found_records
+
+        t.assertEqual(
+            ret, [['folder'], ['skip'], ['none'], ['node'], ['film'], ['new']]
+        )
+
+    def test__folder_record(t) -> None:
+        t.identity._title = 'F1'
+        t.identity._year = 2001
+        t.identity._videos = ['F1.mkv']
+        for label, stop, expected in (
+            (
+                'counts the videos of the walk',
+                '',
+                [
+                    'folder',
+                    'path=in/F1.2001-GRP',
+                    'title=F1',
+                    'year=2001',
+                    'videos=1',
+                ],
+            ),
+            (
+                'leaves out the count after a stop',
+                'no folder',
+                ['folder', 'path=in/F1.2001-GRP', 'title=F1', 'year=2001'],
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_folder_record', None)
+                t.identity._walk = identity._Walk([], [], stop)
+
+                ret = t.identity._folder_record
+
+                t.assertEqual(ret, expected)
+
+    def test__title(t) -> None:
+        t.identity._name_read = ('F1', '2001')
+
+        ret = t.identity._title
+
+        t.assertEqual(ret, 'F1')
+
+    def test__name_read(t) -> None:
+        ret = t.identity._name_read
+
+        t.assertEqual(ret, ('F1', '2001'))
+
+    def test__year(t) -> None:
+        for text, expected in (('2001', 2001), ('', None)):
+            with t.subTest(text=text):
+                vars(t.identity).pop('_year', None)
+                t.identity._name_read = ('F1', text)
+
+                ret = t.identity._year
+
+                t.assertEqual(ret, expected)
+
+    def test__walk(t) -> None:
+        scan = Mock(spec=['lines', 'skipped'])
+        t.identity._scan = scan
+        t.identity.folder = Mock(spec=Path)
+        t.identity.folder.is_symlink.return_value = False
+        with t.subTest('returns the files and the skip lines'):
+            scan.lines = ['f\t2\tF1.mkv', 'd\t0\tsub', 'f\t1\tsub/n.txt']
+            scan.skipped = ['skip: link: x']
+
+            ret = t.identity._walk
+
+            t.assertEqual(
+                ret,
+                identity._Walk(['F1.mkv', 'sub/n.txt'], ['skip: link: x'], ''),
+            )
+
+        with t.subTest('returns the stop of the walk'):
+            vars(t.identity).pop('_walk', None)
+            type(scan).lines = PropertyMock(side_effect=OSError('no folder'))
+
+            ret = t.identity._walk
+
+            t.assertEqual(ret, identity._Walk([], [], 'no folder'))
+
+        with t.subTest('stops at a link before the walk'):
+            vars(t.identity).pop('_walk', None)
+            lines = PropertyMock(return_value=[])
+            type(scan).lines = lines
+            t.identity.folder.is_symlink.return_value = True
+
+            ret = t.identity._walk
+
+            t.assertEqual(ret, identity._Walk([], [], 'the arrival is a link'))
+            lines.assert_not_called()
+
+        with t.subTest('returns the stop of the link test'):
+            vars(t.identity).pop('_walk', None)
+            t.identity.folder.is_symlink.side_effect = OSError('no access')
+
+            ret = t.identity._walk
+
+            t.assertEqual(ret, identity._Walk([], [], 'no access'))
+
+    @patch(f'{SRC}.DriveScan', autospec=True)
+    def test__scan(t, drive_scan: Mock) -> None:
+        ret = t.identity._scan
+
+        t.assertIs(ret, drive_scan.return_value)
+        drive_scan.assert_called_once_with('in/F1.2001-GRP')
+
+    def test__videos(t) -> None:
+        t.identity._walk = identity._Walk(
+            ['a.MKV', 'n.txt', 's/b.mp4'], [], ''
+        )
+
+        ret = t.identity._videos
+
+        t.assertEqual(ret, ['a.MKV', 's/b.mp4'])
+
+    def test__skip_records(t) -> None:
+        t.identity._walk = identity._Walk([], ['skip: link: x'], '')
+
+        ret = t.identity._skip_records
+
+        t.assertEqual(ret, [['skip: link: x']])
+
+    @patch(f'{SRC}.Holdings', autospec=True)
+    def test__holdings(t, holdings: Mock) -> None:
+        t.identity._title = 'F1'
+        t.identity._year = 2001
+        t.identity._kind = FILM
+
+        ret = t.identity._holdings
+
+        t.assertIs(ret, holdings.return_value)
+        holdings.assert_called_once_with(
+            t.tree, 'movies', 'F1', 2001, 'lib.json'
+        )
+
+    def test__kind(t) -> None:
+        for kind, expected in (
+            (None, ('movie', 'movies', 'movie')),
+            ('series', ('tv', 'shows', 'show')),
+        ):
+            with t.subTest(kind=kind):
+                vars(t.identity).pop('_kind', None)
+                t.identity._raw_kind = kind
+
+                ret = t.identity._kind
+
+                t.assertEqual(ret, expected)
+
+    def test__node_records(t) -> None:
+        folder = Mock(spec=identity.Folder, records=[['node'], ['copy']])
+        t.identity._held = [folder]
+        for kind, expected in ((FILM, [['node'], ['copy']]), (SERIES, [])):
+            with t.subTest(kind=kind.key):
+                vars(t.identity).pop('_node_records', None)
+                t.identity._kind = kind
+
+                ret = t.identity._node_records
+
+                t.assertEqual(ret, expected)
+
+    def test__held(t) -> None:
+        match = Mock(spec=identity.Folder)
+        cached = Mock(spec=identity.Folder)
+        own = Mock(spec=identity.Folder)
+        t.identity._holdings = Mock(spec=identity.Holdings, matches=[match])
+        t.identity._film_folder = 'movies/f1.2001'
+        for label, entry_matches, folders, expected in (
+            ('returns the matches', [], {}, [match]),
+            ('adds the matches of the cache entry', [cached], {}, [match, cached]),
+            ('adds the film folder', [], {'movies/f1.2001': own}, [match, own]),
+            ('adds a folder once', [match], {'movies/f1.2001': match}, [match]),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_held', None)
+                t.identity._entry_matches = entry_matches
+                t.tree.folders = folders
+
+                ret = t.identity._held
+
+                t.assertEqual(ret, expected)
+
+    def test__film_folder(t) -> None:
+        rule = identity.Rule(re.compile('F1'), movie='f1.2001')
+        for label, ruled, kind, expected in (
+            ('returns the folder of the film', rule, FILM, 'movies/f1.2001'),
+            ('returns no folder without a rule', None, FILM, ''),
+            ('returns no folder of a series', rule, SERIES, ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_film_folder', None)
+                t.identity._rule = ruled
+                t.identity._kind = kind
+
+                ret = t.identity._film_folder
+
+                t.assertEqual(ret, expected)
+
+    def test__rule(t) -> None:
+        rule = identity.Rule(re.compile('F1'), movie='f1.2001')
+        for label, ruled, expected in (
+            ('returns the rule', rule, rule),
+            ('returns no rule after a refusal', 'bad label', None),
+            ('returns no rule without its facts', None, None),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_rule', None)
+                t.identity._ruled = ruled
+
+                ret = t.identity._rule
+
+                t.assertIs(ret, expected)
+
+    def test__refusal(t) -> None:
+        rule = identity.Rule(re.compile('F1'), movie='f1.2001')
+        for label, ruled, expected in (
+            ('returns the refusal', 'bad label', 'bad label'),
+            ('returns no refusal of a rule', rule, ''),
+            ('returns no refusal without the facts of a rule', None, ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_refusal', None)
+                t.identity._ruled = ruled
+
+                ret = t.identity._refusal
+
+                t.assertEqual(ret, expected)
+
+    def test__ruled(t) -> None:
+        for label, form, stop, name_questions in (
+            ('returns no rule without a name form', '', '', []),
+            ('returns no rule after a stop of the walk', 'f1.2001', 'no folder', []),
+            ('returns no rule of a name that is not UTF-8', 'f1.2001', '', [['question: n']]),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_ruled', None)
+                t.identity._name_form = form
+                t.identity._walk = identity._Walk([], [], stop)
+                t.identity._name_questions = name_questions
+
+                ret = t.identity._ruled
+
+                t.assertIsNone(ret)
+
+        with t.subTest('returns the rule that the catalog reads'):
+            vars(t.identity).pop('_ruled', None)
+            t.identity._name_form = 'f1.2001'
+            t.identity._walk = identity._Walk([], [], '')
+            t.identity._name_questions = []
+            t.identity._table = (
+                '[[rule]]\nmatch = "F1"\nmovie = "f1.2001"\ntmdb = 1001\n'
+            )
+
+            ret = t.identity._ruled
+
+            t.assertEqual((ret.movie, ret.tmdb), ('f1.2001', 1001))
+
+        with t.subTest('returns the refusal of the catalog'):
+            vars(t.identity).pop('_ruled', None)
+            t.identity._table = '[[rule]]\nmatch = "F1"\ncolour = "x"\n'
+
+            ret = t.identity._ruled
+
+            t.assertEqual(ret, "unknown rule key: 'colour'")
+
+        with t.subTest('passes the value of a flag to the catalog'):
+            for name in ('_ruled', '_table', '_table_keys'):
+                vars(t.identity).pop(name, None)
+            entry = Mock(spec=identity.Entry, id=1001)
+            t.identity._answer = identity._Answer([], entry, '')
+            t.identity._kind = FILM
+            t.identity._match = '(?:^|/)F1/'
+            t.identity._keys = {'label': 'Bad Label'}
+
+            ret = t.identity._ruled
+
+            t.assertRegex(ret, "^bad label: 'Bad Label'")
+
+    @patch.object(identity.Identity, '_answer_of', autospec=True)
+    @patch.object(identity.Identity, '_lookup', autospec=True)
+    def test__answer(t, lookup: Mock, answer_of: Mock) -> None:
+        entry = Mock(spec=identity.Entry, year=2002, id=1001)
+        hit = identity._Answer([['film']], entry, '')
+        dated = identity._Answer([['miss: d']], None, NO_ENTRY)
+        undated = identity._Answer([['miss: u']], None, NO_ENTRY)
+        two = identity._Answer(
+            [['candidate'], ['candidate']],
+            None,
+            'question: 2 cache entries: --id <id>',
+        )
+        later = identity._Answer(
+            [['film']],
+            entry,
+            'question: the name gives 2001 and the cache gives 2002: --id 1001',
+        )
+        for label, keys, year, answers, expected, years in (
+            ('returns a hit', {}, 2001, [hit], hit, [2001]),
+            ('returns candidates', {}, 2001, [two], two, [2001]),
+            ('returns a miss without a year', {}, None, [dated], dated, [None]),
+            ('asks of another year', {}, 2001, [dated, hit], later, [2001, None]),
+            ('returns candidates of any year', {}, 2001, [dated, two], two, [2001, None]),
+            ('returns the miss of the year', {}, 2001, [dated, undated], dated, [2001, None]),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_answer', None)
+                lookup.reset_mock()
+                t.identity._keys = keys
+                t.identity._year = year
+                lookup.side_effect = answers
+
+                ret = t.identity._answer
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    lookup.mock_calls, [call(t.identity, y) for y in years]
+                )
+
+        with t.subTest('reads the entry of --id'):
+            vars(t.identity).pop('_answer', None)
+            lookup.reset_mock()
+            t.identity._keys = {'tmdb': 1001}
+
+            ret = t.identity._answer
+
+            t.assertIs(ret, answer_of.return_value)
+            answer_of.assert_called_once_with(t.identity, 1001, [])
+            lookup.assert_not_called()
+
+    @patch.object(identity.Identity, '_answer_of', autospec=True)
+    def test__lookup(t, answer_of: Mock) -> None:
+        t.identity._kind = FILM
+        t.identity._title = 'F1'
+        with t.subTest('returns the entry after the pins of the title'):
+            t.cache.pinned = ['pin\tkind=movie\tname=f0\tid=1000']
+
+            def pinned(kind: str, name: str, year: int | None) -> int:
+                t.cache.pinned.append('pin\tkind=movie\tname=f1\tid=1001')
+                return 1001
+
+            t.cache.find.side_effect = pinned
+
+            ret = t.identity._lookup(2001)
+
+            t.assertIs(ret, answer_of.return_value)
+            t.cache.find.assert_called_once_with('movie', 'F1', 2001)
+            answer_of.assert_called_once_with(
+                t.identity, 1001, ['pin\tkind=movie\tname=f1\tid=1001']
+            )
+
+        for label, lines, question in (
+            (
+                'returns the candidates',
+                ['candidate\tid=1\ttitle=f1', 'candidate\tid=2\ttitle=f1'],
+                'question: 2 cache entries: --id <id>',
+            ),
+            (
+                'returns a miss',
+                ["miss: movie 'F1'; hand over the website answer"],
+                NO_ENTRY,
+            ),
+        ):
+            with t.subTest(label):
+                t.cache.find.side_effect = identity.Miss(*lines)
+
+                ret = t.identity._lookup(None)
+
+                t.assertEqual(
+                    ret,
+                    identity._Answer(
+                        [line.split('\t') for line in lines], None, question
+                    ),
+                )
+
+    def test__answer_of(t) -> None:
+        t.identity._kind = FILM
+        entry = Mock(
+            spec=identity.Entry,
+            lines=[
+                'film\tid=1001\ttitle=f1\tfetched=2026-12-12T00:00:00Z',
+                'skip\tid=1001',
+            ],
+        )
+        t.cache.entry.return_value = entry
+
+        ret = t.identity._answer_of(1001, ['pin\tkind=movie'])
+
+        t.assertEqual(
+            ret,
+            identity._Answer(
+                [
+                    ['pin', 'kind=movie'],
+                    [
+                        'film',
+                        'id=1001',
+                        'title=f1',
+                        'fetched=2026-12-12T00:00:00Z',
+                    ],
+                    ['skip', 'id=1001'],
+                ],
+                entry,
+                '',
+            ),
+        )
+        t.cache.entry.assert_called_once_with('movie', 1001)
+
+    def test__year_question(t) -> None:
+        t.identity._year = 2001
+        for stated, expected in (
+            (
+                2002,
+                (
+                    'question: the name gives 2001 and the cache gives 2002: '
+                    '--id 1001'
+                ),
+            ),
+            (
+                None,
+                (
+                    'question: the name gives 2001 and the cache gives none: '
+                    '--id 1001'
+                ),
+            ),
+        ):
+            with t.subTest(stated=stated):
+                entry = Mock(spec=identity.Entry, year=stated, id=1001)
+
+                ret = t.identity._year_question(entry)
+
+                t.assertEqual(ret, expected)
+
+    def test__name_form(t) -> None:
+        for label, title, stated, year, expected in (
+            ('the cache year', 'F1: Part/2', 2002, 2001, 'f1.part.2.2002'),
+            ('the year of the name', 'f1', None, 2001, 'f1.2001'),
+            ('no year', 'f1', None, None, 'f1'),
+            ('no letter or digit', 'あ', 2002, 2001, ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_name_form', None)
+                entry = Mock(spec=identity.Entry, title=title, year=stated)
+                t.identity._answer = identity._Answer([], entry, '')
+                t.identity._year = year
+
+                ret = t.identity._name_form
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('no cache entry'):
+            vars(t.identity).pop('_name_form', None)
+            t.identity._answer = identity._Answer([], None, NO_ENTRY)
+
+            ret = t.identity._name_form
+
+            t.assertEqual(ret, '')
+
+    def test__table(t) -> None:
+        with t.subTest('returns the table of the keys'):
+            t.identity._table_keys = {
+                'match': '(?:^|/)F1/',
+                'movie': 'f1.2001',
+                'tmdb': 1001,
+            }
+
+            ret = t.identity._table
+
+            t.assertEqual(
+                ret,
+                '[[rule]]\nmatch = "(?:^|/)F1/"\nmovie = "f1.2001"\n'
+                'tmdb = 1001\n',
+            )
+
+        for label, name in (
+            ('a quote', 'a"b'),
+            ('a backslash', 'a\\b'),
+            ('a table in a name', 'a"\n[[rule]]\nb'),
+            ('a carriage return and a tab', 'a\r\tb'),
+            ('an escape and a delete', 'a\x1b\x7fb'),
+            ('a next line and a line separator', 'a\x85\u2028b'),
+            ('controls of text direction', 'a\u202e\u2066b'),
+            ('a zero width space and a tag', 'a\u200b\U000e0041b'),
+            ('a letter outside the first plane', 'a\U0001d538b'),
+            ('a comment sign and signs of a pattern', 'a#b.*(c)'),
+        ):
+            with t.subTest(f'reads back {label}'):
+                vars(t.identity).pop('_table', None)
+                keys = {
+                    'match': f'(?:^|/){re.escape(name)}/',
+                    'movie': 'f1.2001',
+                    'tmdb': 1001,
+                }
+                t.identity._table_keys = keys
+
+                ret = t.identity._table
+
+                lines = ret.splitlines()
+                t.assertEqual(
+                    [identity.escaped(line) for line in lines], lines
+                )
+                t.assertEqual(len(lines), len(keys) + 1)
+                t.assertEqual(tomllib.loads(ret)['rule'], [keys])
+                rule = identity.Catalog(ret).rule(f'{name}/')
+                t.assertEqual(rule.match.pattern, keys['match'])
+
+    def test__table_keys(t) -> None:
+        t.identity._kind = FILM
+        t.identity._match = '(?:^|/)F1/'
+        t.identity._name_form = 'f1.2001'
+        entry = Mock(spec=identity.Entry, id=1001)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._keys = {'label': 'x'}
+
+        ret = t.identity._table_keys
+
+        t.assertEqual(
+            list(ret.items()),
+            [
+                ('match', '(?:^|/)F1/'),
+                ('movie', 'f1.2001'),
+                ('tmdb', 1001),
+                ('label', 'x'),
+            ],
+        )
+
+    def test__match(t) -> None:
+        ret = t.identity._match
+
+        t.assertEqual(ret, '(?:^|/)F1\\.2001\\-GRP/')
+
+    @patch(f'{SRC}.Holdings', autospec=True)
+    def test__entry_matches(t, holdings: Mock) -> None:
+        t.identity._kind = FILM
+        entry = Mock(spec=identity.Entry, title='f1 x', year=2001)
+        t.identity._answer = identity._Answer([], entry, '')
+        with t.subTest('returns the folders of the cache title'):
+            t.identity._name_form = 'f1.x.2001'
+
+            ret = t.identity._entry_matches
+
+            t.assertIs(ret, holdings.return_value.matches)
+            holdings.assert_called_once_with(
+                t.tree, 'movies', 'f1 x', 2001, 'lib.json'
+            )
+
+        with t.subTest('returns no folder without a name form'):
+            vars(t.identity).pop('_entry_matches', None)
+            holdings.reset_mock()
+            t.identity._name_form = ''
+
+            ret = t.identity._entry_matches
+
+            t.assertEqual(ret, [])
+            holdings.assert_not_called()
+
+    def test__new_records(t) -> None:
+        for label, path, free, expected in (
+            ('returns no record without a new path', '', True, []),
+            (
+                'returns a free path',
+                'movies/f1.2001/f1.2001.mkv',
+                True,
+                [['new', 'path=movies/f1.2001/f1.2001.mkv', 'free=yes']],
+            ),
+            (
+                'returns a taken path',
+                'movies/f1.2001/f1.2001.mkv',
+                False,
+                [['new', 'path=movies/f1.2001/f1.2001.mkv', 'free=no']],
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_new_records', None)
+                t.identity.new_path = path
+                t.identity._free = free
+
+                ret = t.identity._new_records
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(identity.Identity, '_new_path', new_callable=PropertyMock)
+    def test_new_path(t, new_path: PropertyMock) -> None:
+        with t.subTest('returns the new path'):
+            new_path.return_value = 'movies/f1/f1.mkv'
+
+            ret = t.identity.new_path
+
+            t.assertEqual(ret, 'movies/f1/f1.mkv')
+
+        with t.subTest('returns no path after a stop'):
+            vars(t.identity).pop('new_path', None)
+            new_path.side_effect = ValueError('bad entry')
+
+            ret = t.identity.new_path
+
+            t.assertEqual(ret, '')
+
+    def test__new_path(t) -> None:
+        film = identity.Rule(re.compile('F1'), movie='f1.2001')
+        show = identity.Rule(re.compile('G'), show='g.2001')
+        for label, kind, rule, videos, expected in (
+            ('returns the path of the film', FILM, film, ['v'], 'movies/f1.2001/f1.2001.mkv'),
+            ('returns the folder of the show', SERIES, show, ['v', 'w'], 'shows/g.2001'),
+            ('returns no path without a rule', FILM, None, ['v'], ''),
+            ('returns no path of a film without 1 video', FILM, film, ['v', 'w'], ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_new_path', None)
+                t.identity._kind = kind
+                t.identity._rule = rule
+                t.identity._videos = videos
+                t.identity._extension = 'mkv'
+
+                ret = t.identity._new_path
+
+                t.assertEqual(ret, expected)
+
+    def test__extension(t) -> None:
+        t.identity._videos = ['sub/F1.MKV']
+
+        ret = t.identity._extension
+
+        t.assertEqual(ret, 'mkv')
+
+    def test__free(t) -> None:
+        t.identity.new_path = 'movies/f1/f1.mkv'
+        for taken, expected in (({'movies/f1/f1.mkv'}, False), (set(), True)):
+            with t.subTest(taken=taken):
+                vars(t.identity).pop('_free', None)
+                t.identity._taken_paths = taken
+
+                ret = t.identity._free
+
+                t.assertEqual(ret, expected)
+
+    def test__taken_paths(t) -> None:
+        with t.subTest('returns the files of the film folder'):
+            t.identity._kind = FILM
+            t.identity._film_folder = 'movies/f1'
+            listed = Mock(spec=['path'], path='movies/f1/f1.mkv')
+            t.tree.listed_files = {'movies/f1': [listed], 'movies/g': []}
+
+            ret = t.identity._taken_paths
+
+            t.assertEqual(ret, {'movies/f1/f1.mkv'})
+
+        with t.subTest('returns each folder for a series'):
+            vars(t.identity).pop('_taken_paths', None)
+            t.identity._kind = SERIES
+            t.tree.folders = {'shows/g': sentinel.folder}
+
+            ret = t.identity._taken_paths
+
+            t.assertEqual(ret, {'shows/g'})
+
+    def test__found_questions(t) -> None:
+        names = (
+            'walk',
+            'name',
+            'side',
+            'video',
+            'held',
+            'namesake',
+            'answer',
+            'rule',
+            'path',
+            'fit',
+            'clash',
+        )
+        for name in names:
+            setattr(t.identity, f'_{name}_questions', [[f'question: {name}']])
+
+        ret = t.identity._found_questions
+
+        t.assertEqual(ret, [[f'question: {name}'] for name in names])
+
+    def test__walk_questions(t) -> None:
+        for stop, expected in (
+            (
+                'no folder',
+                [
+                    [
+                        (
+                            'question: the walk of the folder stops: give an '
+                            'arrival folder'
+                        ),
+                        'stop=no folder',
+                    ]
+                ],
+            ),
+            ('', []),
+        ):
+            with t.subTest(stop=stop):
+                vars(t.identity).pop('_walk_questions', None)
+                t.identity._walk = identity._Walk([], [], stop)
+
+                ret = t.identity._walk_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__name_questions(t) -> None:
+        for label, name, expected in (
+            (
+                'asks for a name in UTF-8',
+                'F1\udc80',
+                [
+                    [
+                        'question: the folder name is not UTF-8: rename the folder'
+                    ]
+                ],
+            ),
+            ('asks nothing of a name in UTF-8', 'F1é', []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_name_questions', None)
+                t.identity.folder = Path('in', name)
+
+                ret = t.identity._name_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__side_questions(t) -> None:
+        for label, sides, expected in (
+            (
+                'asks to move an arrival below a side',
+                ['movies', 'shows'],
+                [
+                    [
+                        (
+                            'question: the arrival lies below movies/: move it '
+                            'out of the library folders'
+                        )
+                    ]
+                ],
+            ),
+            ('asks nothing of an arrival outside the sides', [], []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_side_questions', None)
+                t.identity._sides_above = sides
+
+                ret = t.identity._side_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__sides_above(t) -> None:
+        for label, folder, expected in (
+            ('returns the sides above the arrival', Path('/d/movies/x/shows/F1'), ['movies', 'shows']),
+            ('returns no side of the arrival itself', Path('/d/in/movies'), []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_sides_above', None)
+                t.identity.folder = folder
+
+                ret = t.identity._sides_above
+
+                t.assertEqual(ret, expected)
+
+    def test__video_questions(t) -> None:
+        for label, kind, stop, videos, expected in (
+            ('asks nothing of 1 video', FILM, '', ['v'], []),
+            (
+                'asks for a video',
+                FILM,
+                '',
+                [],
+                [
+                    [
+                        (
+                            'question: no video in the folder: give a folder '
+                            'with 1 video'
+                        )
+                    ]
+                ],
+            ),
+            (
+                'asks for 1 video of several',
+                FILM,
+                '',
+                ['v', 'w'],
+                [
+                    [
+                        (
+                            'question: 2 videos in the folder: give a folder '
+                            'with 1 video'
+                        )
+                    ]
+                ],
+            ),
+            ('asks nothing of a series', SERIES, '', [], []),
+            ('asks nothing after a stop', FILM, 'no folder', [], []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_video_questions', None)
+                t.identity._kind = kind
+                t.identity._walk = identity._Walk([], [], stop)
+                t.identity._videos = videos
+
+                ret = t.identity._video_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__held_questions(t) -> None:
+        folder = Mock(
+            spec=identity.Folder, path='movies/f1.2001', key=('f1', 2001)
+        )
+        t.identity._held = [folder]
+        for label, kind, keys, expected in (
+            (
+                'asks for a label',
+                FILM,
+                {},
+                [
+                    [
+                        'question: the library holds the title: --label <word>',
+                        'path=movies/f1.2001',
+                        'holds=f1 2001',
+                    ]
+                ],
+            ),
+            ('asks nothing with a label', FILM, {'label': 'x'}, []),
+            ('asks nothing of a series', SERIES, {}, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_held_questions', None)
+                t.identity._kind = kind
+                t.identity._keys = keys
+
+                ret = t.identity._held_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__namesake_questions(t) -> None:
+        below = Mock(spec=identity.Folder, path='shows/g/s00.m5')
+        t.identity._namesakes = [(below, 'a namesake below a show')]
+        for kind, expected in (
+            (
+                None,
+                [
+                    [
+                        'question: a namesake below a show: --type film or --type series',
+                        'path=shows/g/s00.m5',
+                    ]
+                ],
+            ),
+            ('film', []),
+        ):
+            with t.subTest(kind=kind):
+                vars(t.identity).pop('_namesake_questions', None)
+                t.identity._raw_kind = kind
+
+                ret = t.identity._namesake_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__namesakes(t) -> None:
+        below = Mock(spec=identity.Folder, kind='unknown')
+        show = Mock(spec=identity.Folder, kind='show')
+        film = Mock(spec=identity.Folder, kind='film')
+        t.identity._holdings = Mock(
+            spec=identity.Holdings,
+            candidates=[
+                (below, 'below-show'),
+                (show, 'other-side'),
+                (film, 'other-year'),
+                (film, 'other-side'),
+            ],
+        )
+
+        ret = t.identity._namesakes
+
+        t.assertEqual(
+            ret,
+            [
+                (below, 'a namesake below a show'),
+                (show, 'a show of this title'),
+            ],
+        )
+
+    def test__answer_questions(t) -> None:
+        for label, question, namesakes, expected in (
+            ('returns the question of the answer', 'question: a', [], [['question: a']]),
+            ('returns no question of a hit', '', [], []),
+            ('leaves no entry to a namesake question', NO_ENTRY, [['question: n']], []),
+            ('keeps another question beside a namesake', 'question: a', [['question: n']], [['question: a']]),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_answer_questions', None)
+                t.identity._answer = identity._Answer([], None, question)
+                t.identity._namesake_questions = namesakes
+
+                ret = t.identity._answer_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__rule_questions(t) -> None:
+        entry = Mock(spec=identity.Entry)
+        for label, found, form, refusal, expected in (
+            (
+                'asks for a rule by hand',
+                entry, '', '',
+                [
+                    [('question: no letter or digit in the cache title: write '
+                    'the rule by hand')]
+                ],
+            ),
+            (
+                'asks to change a refused flag',
+                entry, 'f1', "bad label: 'X'",
+                [
+                    [
+                        'question: the catalog refuses the rule: change the flag',
+                        "refusal=bad label: 'X'",
+                    ]
+                ],
+            ),
+            ('asks nothing of a rule', entry, 'f1', '', []),
+            ('asks nothing without an entry', None, '', '', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_rule_questions', None)
+                t.identity._answer = identity._Answer([], found, '')
+                t.identity._name_form = form
+                t.identity._refusal = refusal
+
+                ret = t.identity._rule_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__path_questions(t) -> None:
+        path = 'movies/f1/f1.mkv'
+        taken = [
+            ['question: the new path is taken: --label <word>', f'path={path}']
+        ]
+        for label, kind, long_names, new_path, free, held, expected in (
+            (
+                'asks for a rule by hand of a long name',
+                FILM, ['x' * 256], path, True, [],
+                [
+                    [('question: a name of the new path passes 255 bytes: '
+                    'write the rule by hand')]
+                ],
+            ),
+            ('asks for a label of a taken path', FILM, [], path, False, [], taken),
+            ('leaves a taken path to the held question', FILM, [], path, False, [['question: h']], []),
+            ('asks nothing of a held show', SERIES, [], 'shows/g.2001', False, [], []),
+            ('asks nothing of a free path', FILM, [], path, True, [], []),
+            ('asks nothing without a new path', FILM, [], '', False, [], []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_path_questions', None)
+                t.identity._kind = kind
+                t.identity._long_names = long_names
+                t.identity.new_path = new_path
+                t.identity._free = free
+                t.identity._held_questions = held
+
+                ret = t.identity._path_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__long_names(t) -> None:
+        for label, path, expected in (
+            ('returns a name past 255 bytes', f'movies/{"é" * 128}/f.mkv', ['é' * 128]),
+            ('returns no name of 255 bytes', f'movies/{"x" * 255}', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_long_names', None)
+                t.identity.new_path = path
+
+                ret = t.identity._long_names
+
+                t.assertEqual(ret, expected)
+
+    def test__fit_questions(t) -> None:
+        for label, fits, expected in (
+            (
+                'asks to rename the arrival',
+                ['movies/f1/', 'movies/f1/f1.mkv'],
+                [
+                    [
+                        (
+                            'question: the match fits a path outside the '
+                            'arrival: rename the arrival folder'
+                        ),
+                        'fits=2',
+                        'path=movies/f1/',
+                    ]
+                ],
+            ),
+            ('asks nothing without a fit', [], []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_fit_questions', None)
+                t.identity._fits = fits
+
+                ret = t.identity._fit_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__fits(t) -> None:
+        t.identity._pattern = re.compile('(?:^|/)f1\\.2001/')
+        for label, paths, expected in (
+            ('fits a folder of the library', ['movies/f1.2001/', 'movies/h.1999/'], ['movies/f1.2001/']),
+            ('fits a file of the library', ['movies/c/f1.2001/x.mkv'], ['movies/c/f1.2001/x.mkv']),
+            ('fits another arrival', ['/d/in/f1.2001/'], ['/d/in/f1.2001/']),
+            (
+                'fits a folder above another arrival',
+                ['/d/f1.2001/in/f2/'],
+                ['/d/f1.2001/in/f2/'],
+            ),
+            (
+                'fits a folder inside another arrival',
+                ['/d/in/f2/f1.2001/a.srt'],
+                ['/d/in/f2/f1.2001/a.srt'],
+            ),
+            ('fits no other name', ['movies/xf1.2001/', 'movies/f1.20011/'], []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_fits', None)
+                t.identity._outside_paths = paths
+
+                ret = t.identity._fits
+
+                t.assertEqual(ret, expected)
+
+    def test__pattern(t) -> None:
+        t.identity._match = '(?:^|/)F1/'
+
+        ret = t.identity._pattern
+
+        t.assertEqual(ret, re.compile('(?:^|/)F1/'))
+
+    def test__outside_paths(t) -> None:
+        t.tree.folders = {'movies/f1.2001': sentinel.folder}
+        listed = Mock(spec=['path'], path='movies/f1.2001/f1.2001.mkv')
+        t.tree.listed_files = {'movies/f1.2001': [listed]}
+        peer = Mock(spec=identity.Identity)
+        peer.paths = ['/d/in/F1/', '/d/in/F1/Subs/a.srt']
+        t.identity._peers = [peer]
+
+        ret = t.identity._outside_paths
+
+        t.assertEqual(
+            ret,
+            [
+                'movies/f1.2001/',
+                'movies/f1.2001/f1.2001.mkv',
+                '/d/in/F1/',
+                '/d/in/F1/Subs/a.srt',
+            ],
+        )
+
+    def test__peers(t) -> None:
+        peer = Mock(spec=identity.Identity)
+        t.identity._call = [peer, t.identity]
+
+        ret = t.identity._peers
+
+        t.assertEqual(ret, [peer])
+
+    def test_paths(t) -> None:
+        t.identity._root = '/d/in/F1/'
+        t.identity._walk = identity._Walk(['F1.mkv', 'Subs/a.srt'], [], '')
+
+        ret = t.identity.paths
+
+        t.assertEqual(
+            ret, ['/d/in/F1/', '/d/in/F1/F1.mkv', '/d/in/F1/Subs/a.srt']
+        )
+
+    def test__root(t) -> None:
+        for label, folder, expected in (
+            ('returns an absolute path', Path('/d/in/F1'), '/d/in/F1/'),
+            (
+                'makes a relative path absolute',
+                Path('in/F1'),
+                f'{Path.cwd().as_posix()}/in/F1/',
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_root', None)
+                t.identity.folder = folder
+
+                ret = t.identity._root
+
+                t.assertEqual(ret, expected)
+
+    def test__clash_questions(t) -> None:
+        path = 'movies/f1/f1.mkv'
+        for label, new_path, peer_paths, expected in (
+            (
+                'asks for a label of a shared path',
+                path,
+                ['', path],
+                [
+                    [
+                        'question: another arrival gets the path: identify 1 folder with --label <word>',
+                        'path=movies/f1/f1.mkv',
+                    ]
+                ],
+            ),
+            ('asks nothing of a path of its own', path, ['movies/f2'], []),
+            ('asks nothing without a new path', '', [''], []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_clash_questions', None)
+                t.identity.new_path = new_path
+                t.identity._peer_paths = peer_paths
+
+                ret = t.identity._clash_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__peer_paths(t) -> None:
+        peer = Mock(spec=['new_path'], new_path='movies/f1/f1.mkv')
+        t.identity._peers = [peer]
+
+        ret = t.identity._peer_paths
+
+        t.assertEqual(ret, ['movies/f1/f1.mkv'])
+
+    def test_questions(t) -> None:
+        t.identity._parts = ([['folder']], [['question: q']])
+
+        ret = t.identity.questions
+
+        t.assertEqual(ret, [['question: q']])
+
+    def test_table(t) -> None:
+        t.identity._table = '[[rule]]\n'
+        for label, questions, expected in (
+            ('returns the table without a question', [], '[[rule]]\n'),
+            ('returns no table with a question', [['question: q']], ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('table', None)
+                t.identity.questions = questions
+
+                ret = t.identity.table
+
+                t.assertEqual(ret, expected)
+
+
+class IdentitiesTests(TestCase):
+    """Unit tests for video_library.identity.identities."""
+
+    @patch(f'{SRC}.Identity', autospec=True)
+    @patch(f'{SRC}.LibraryTree', autospec=True)
+    def test_identities(t, library_tree: Mock, identity_class: Mock) -> None:
+        save_file = Mock(spec=identity.SaveFile)
+        save_file.name = 'lib.json'
+        folders = [Path('in/a'), Path('in/b')]
+
+        ret = identity.identities(
+            save_file, folders, sentinel.cache, {'label': 'x'}, 'film'
+        )
+
+        t.assertEqual(ret, [identity_class.return_value] * 2)
+        library_tree.assert_called_once_with(save_file)
+        t.assertEqual(
+            identity_class.mock_calls,
+            [
+                call(
+                    folder,
+                    library_tree.return_value,
+                    'lib.json',
+                    sentinel.cache,
+                    {'label': 'x'},
+                    'film',
+                    ret,
+                )
+                for folder in folders
+            ],
+        )
+        t.assertIs(identity_class.call_args.args[6], ret)
+
+
+class FieldsTests(TestCase):
+    """Unit tests for video_library.identity._fields."""
+
+    def test__fields(t) -> None:
+        ret = identity._fields(['film\tid=1', 'miss: m'])
+
+        t.assertEqual(ret, [['film', 'id=1'], ['miss: m']])
+
+
+class MissQuestionTests(TestCase):
+    """Unit tests for video_library.identity._miss_question."""
+
+    def test__miss_question(t) -> None:
+        for label, lines, expected in (
+            ('asks for an entry', ["miss: movie 'f1'"], NO_ENTRY),
+            (
+                'asks for an id',
+                ['candidate\tid=1', 'candidate\tid=2', 'candidate\tid=3'],
+                'question: 3 cache entries: --id <id>',
+            ),
+        ):
+            with t.subTest(label):
+                ret = identity._miss_question(lines)
+
+                t.assertEqual(ret, expected)
+
+
+class KeyTextTests(TestCase):
+    """Unit tests for video_library.identity._key_text."""
+
+    def test__key_text(t) -> None:
+        for key, expected in ((('f1', 2001), 'f1 2001'), (('f1', None), 'f1')):
+            with t.subTest(key=key):
+                folder = Mock(spec=identity.Folder, key=key)
+
+                ret = identity._key_text(folder)
+
+                t.assertEqual(ret, expected)
+
+
+class TomlTests(TestCase):
+    """Unit tests for video_library.identity._toml."""
+
+    def test__toml(t) -> None:
+        for label, value, expected in (
+            ('an integer', 1001, '1001'),
+            ('a plain text', 'f1.2001', '"f1.2001"'),
+            ('a quote and a backslash', 'a"b\\c', '"a\\"b\\\\c"'),
+            ('a control character', 'a\x1bb', '"a\\U0000001Bb"'),
+            ('a control of text direction', 'a\u202eb', '"a\\U0000202Eb"'),
+            ('a letter outside ASCII', 'é', '"é"'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = identity._toml(value)
+
+                t.assertEqual(ret, expected)
+
+
+class TomlCharTests(TestCase):
+    """Unit tests for video_library.identity._toml_char."""
+
+    def test__toml_char(t) -> None:
+        for label, char, expected in (
+            ('a quote', '"', '\\"'),
+            ('a backslash', '\\', '\\\\'),
+            ('a character that escaped changes', '\x85', '\\U00000085'),
+            ('a letter', 'é', 'é'),
+        ):
+            with t.subTest(label):
+                ret = identity._toml_char(char)
+
+                t.assertEqual(ret, expected)
