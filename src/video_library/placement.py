@@ -99,6 +99,9 @@ LABEL_NUMBER_TAGS = re.compile(
 )
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
+# The form of an episode code: the season, then the episode words in
+# group 1.
+_CODE = r's\d+((?:e\d+)+)'
 
 
 class Placement:
@@ -807,9 +810,7 @@ class Show:
     def _code_pattern(self) -> re.Pattern[str]:
         """The start of the file name of an episode file of the show, with
         its episode numbers in group 1."""
-        return re.compile(
-            rf'{re.escape(self._folder)}\.s\d+((?:e\d+)+)(?=[.-])'
-        )
+        return re.compile(rf'{re.escape(self._folder)}\.{_CODE}(?=[.-])')
 
     def last_episode(self, folder: str) -> int:
         """Return the largest episode number of one folder of the show
@@ -842,6 +843,27 @@ def _episode_words(numbers: Iterable[str], width: int) -> str:
     and a digit text without its leading zeros, padded with zeros to
     `width` digits."""
     return ''.join('e' + number.lstrip('0').zfill(width) for number in numbers)
+
+
+def follows_code(stem: str, words: str) -> bool:
+    """Return whether `words` directly follow an episode code of `stem`.
+
+    Parameters
+    ----------
+    stem
+        A file name without its extension.
+    words
+        Words joined by dots. Empty `words` follow each code.
+
+    Returns
+    -------
+    bool
+        True when a code of `stem`, then `words`, stand between dots or
+        at the ends of `stem`.
+    """
+    joined = f'.{words}' if words else ''
+    pattern = rf'(?<![^.]){_CODE}{re.escape(joined)}(?![^.])'
+    return re.search(pattern, stem) is not None
 
 
 def episode_codes(placement: ShowFile) -> list[tuple[int | None, int]]:

@@ -46,6 +46,7 @@ from .placement import (
     Show,
     episode_codes,
     extra_path,
+    follows_code,
     subtitle_tags,
 )
 from .release_name import ReleaseName
@@ -2368,9 +2369,9 @@ def _holds_label(path: str, label: str) -> bool:
     lead, part_3d = _split_3d(label)
     head = stem.removesuffix(f'.{part_3d}')
     return (
-        (stem.endswith(f'.{label}') and _follows_code(stem, ''))
-        or _follows_code(stem, label)
-        or (part_3d != '' and head != stem and _follows_code(head, lead))
+        (stem.endswith(f'.{label}') and follows_code(stem, ''))
+        or follows_code(stem, label)
+        or (part_3d != '' and head != stem and follows_code(head, lead))
     )
 
 
@@ -2403,14 +2404,6 @@ def count_3d_parts(name: str) -> int:
         word == '3d' and (before in LAYOUT_WORDS or after in LAYOUT_WORDS)
         for before, word, after in zip(words, words[1:], words[2:])
     )
-
-
-def _follows_code(stem: str, words: str) -> bool:
-    """Return whether `words` directly follow an episode code of `stem`.
-    Empty `words` follow each code."""
-    joined = f'.{words}' if words else ''
-    pattern = rf'(?<![^.])s\d+(?:e\d+)+{re.escape(joined)}(?![^.])'
-    return re.search(pattern, stem) is not None
 
 
 def stands_beside_plain(label: str) -> bool:

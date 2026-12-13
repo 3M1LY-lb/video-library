@@ -11,6 +11,7 @@ from video_library.placement import (
     _episode_words,
     episode_codes,
     extra_path,
+    follows_code,
     subtitle_tags,
 )
 
@@ -1309,6 +1310,36 @@ class EpisodeWordsTests(TestCase):
             with t.subTest(case):
                 ret = _episode_words(numbers, width)
                 t.assertEqual(ret, expected)
+
+
+class FollowsCodeTests(TestCase):
+    """Unit tests for video_library.placement.follows_code."""
+
+    def test_empty_words_follow_each_code(t) -> None:
+        for stem in ('x.s01e01', 'x.s01e01.pilot', 'x.s01e01e02.two.parts'):
+            with t.subTest(stem):
+                ret = follows_code(stem, '')
+                t.assertIs(ret, True)
+
+    def test_a_lead_follows_the_code(t) -> None:
+        for stem, words in (
+            ('x.s01e01.ja', 'ja'),
+            ('x.s01e01.ja.pilot', 'ja'),
+            ('x.s01e01e02.ja.en.two.parts', 'ja.en'),
+        ):
+            with t.subTest(stem):
+                ret = follows_code(stem, words)
+                t.assertIs(ret, True)
+
+    def test_a_lead_elsewhere_does_not_follow_the_code(t) -> None:
+        for stem in (
+            'x.s01e01.pilot.ja',
+            'x.s01e01.japan.pilot',
+            'x.S01E01.ja.pilot',
+        ):
+            with t.subTest(stem):
+                ret = follows_code(stem, 'ja')
+                t.assertIs(ret, False)
 
 
 class EpisodeNumbersTests(TestCase):
