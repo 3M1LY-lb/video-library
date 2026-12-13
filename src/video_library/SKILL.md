@@ -335,7 +335,7 @@ Each stop exits with 1, apart from the argument parser.
     a rule, or an `action` rule above each rule that matches them.
   - `new path used <n> times: <path>; <sources>`: two rows take one
     path. Rename one source by its rule, or remove it.
-  - Another line states its own fix. Follow that fix.
+  - Follow the fix of each other line, such as `episode <n> without a season`.
 - `check stopped: <reason>`: `check` cannot read an input, such as a
   plan folder in place of `plan.tsv`, a missing `--preview` folder, or a
   catalog fault. Correct that input.
