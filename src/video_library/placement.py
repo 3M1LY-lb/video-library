@@ -865,6 +865,32 @@ class Media:
                 by_code.setdefault(code, []).append(copy)
         return by_code
 
+    def kept_holders(
+        self, code: tuple[int | None, int], label: str
+    ) -> list[str]:
+        """Return the kept copies of an episode whose old names hold a
+        label.
+
+        Parameters
+        ----------
+        code
+            The season and the number of the episode.
+        label
+            The label that the rule of a copy declares.
+
+        Returns
+        -------
+        list[str]
+            The old paths of the kept copies, in the order of the copies.
+        """
+        return [
+            copy.source
+            for copy in self.by_code.get(code, [])
+                if copy.kept
+                and copy.labelled
+                and copy.label == label
+        ]  # fmt: skip
+
 
 class StagedCopy(NamedTuple):
     """One episode video of a show, new or kept, before its new name.
@@ -874,12 +900,16 @@ class StagedCopy(NamedTuple):
 
     Its source is the old path of the video, and its label is the label
     that its rule declares, or ''.
+
+    Its labelled flag holds for a kept video whose old name holds its
+    label, and never for a new video.
     """
 
     source: str
     show: str
     folder: str
     label: str
+    labelled: bool
     placement: ShowFile
 
     @property

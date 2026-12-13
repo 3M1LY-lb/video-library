@@ -1304,6 +1304,34 @@ class MediaTests(TestCase):
             ret, {(1, 1): [first, pair], (1, 2): [pair], (2, 1): [second]}
         )
 
+    def test_kept_holders(t) -> None:
+        t.media.by_code = {
+            (1, 1): [
+                Mock(
+                    spec=['source', 'kept', 'label', 'labelled'],
+                    source=source,
+                    kept=kept,
+                    label=label,
+                    labelled=labelled,
+                )
+                for source, kept, label, labelled in (
+                    ('b.en.mkv', True, 'en', True),
+                    ('a.en.mkv', True, 'en', True),
+                    ('c.mkv', True, 'en', False),
+                    ('d.ja.mkv', True, 'ja', True),
+                    ('e.en.mkv', False, 'en', True),
+                )
+            ],
+        }
+
+        for code, expected in (
+            ((1, 1), ['b.en.mkv', 'a.en.mkv']),
+            ((1, 2), []),
+        ):
+            with t.subTest(code=code):
+                ret = t.media.kept_holders(code, 'en')
+                t.assertEqual(ret, expected)
+
 
 class StagedCopyTests(TestCase):
     """Unit tests for video_library.placement.StagedCopy."""
@@ -1316,6 +1344,7 @@ class StagedCopyTests(TestCase):
                     show='show.one',
                     folder='shows/show.one/s01',
                     label='',
+                    labelled=False,
                     placement=Mock(spec=['kind'], kind=kind),
                 )
 
@@ -1330,6 +1359,7 @@ class StagedCopyTests(TestCase):
             show='show.one',
             folder='shows/show.one/s01',
             label='',
+            labelled=False,
             placement=Mock(spec=[]),
         )
 

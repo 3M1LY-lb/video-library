@@ -47,7 +47,6 @@ from .placement import (
     Placement,
     Show,
     StagedCopy,
-    episode_codes,
     episode_folder,
     extra_path,
     follows_code,
@@ -658,6 +657,7 @@ class Library:
                     show=show,
                     folder=video.rpartition('/')[0],
                     label=label,
+                    labelled=bool(label) and _holds_label(video, label),
                     placement=self._placements[video],
                 )
             )
@@ -685,6 +685,7 @@ class Library:
             show=show,
             folder=episode_folder(show, placement, placement.regular_seasons),
             label=self._rules[path].label,
+            labelled=False,
             placement=placement,
         )
 
@@ -1242,35 +1243,6 @@ class Library:
         ]  # fmt: skip
         ordered = [*sorted(new, key=attrgetter('source')), *kept]
         return {copy.source: copy for copy in ordered}
-
-    @cached_property
-    def _episode_shows(self) -> dict[str, str]:
-        """The show folder of each placed or kept episode file with a
-        number, in each show that the plan places files in."""
-        shows = {
-            path: self._rules[path].show
-            for path in self._videos
-                if self._placements[path].kind == 'episode'
-                and None not in self._episode_code(path)
-        }  # fmt: skip
-        for show in self._shows:
-            folder = f'shows/{show}'
-            shows.update(
-                (video, show)
-                for video in self._kept_videos.get(folder, [])
-                    if not video.startswith(f'{folder}/extras/')
-                    and None not in self._episode_code(video)
-            )  # fmt: skip
-        return shows
-
-    @cached_property
-    def _episode_codes(self) -> dict[str, list[tuple[int | None, int]]]:
-        """The season and the number of each episode of each placed or
-        kept episode file."""
-        return {
-            path: episode_codes(self._placements[path])
-            for path in self._episode_shows
-        }
 
     @cached_property
     def _info_files(self) -> dict[str, str]:
@@ -2062,54 +2034,21 @@ class Library:
             path
             for path, case in self._copy_cases.items()
                 if case in self._ruled_ids
-            for code in self._episode_codes[path]
-                if (self._episode_shows[path], code, self._rules[path].label)
-                in self._kept_labels
-        )  # fmt: skip
-
-    @cached_property
-    def _kept_labels(self) -> frozenset[tuple[str, str, str]]:
-        """The show folder, the code and the label of each episode of each
-        kept episode file whose name holds the label that its rule
-        declares."""
-        return frozenset(
-            (show, code, self._rules[path].label)
-            for path, show in self._episode_shows.items()
-                if path in self._kept_paths
-                and self._rules[path].label
-                and _holds_label(path, self._rules[path].label)
-            for code in self._episode_codes[path]
+                and self._label_holders(path)
         )  # fmt: skip
 
     def _label_holders(self, path: str) -> str:
         """Return the kept copies that hold the label of the placed copy at
         `path` for one of its episodes, in sorted order and joined by a
         comma."""
-        show = self._episode_shows[path]
-        label = self._rules[path].label
+        copy = self._copies[path]
+        media = self._media[copy.show]
         holders = {
             holder
-            for code in self._episode_codes[path]
-            for holder in self._kept_label_holders.get((show, code, label), [])
+            for code in copy.codes
+            for holder in media.kept_holders(code, copy.label)
         }  # fmt: skip
         return ', '.join(sorted(holders))
-
-    @cached_property
-    def _kept_label_holders(self) -> dict[tuple[str, str, str], list[str]]:
-        """The kept episode files whose names hold the label that their
-        rules declare, by episode. Each key holds the show folder, the code
-        and the label, and each list is in sorted order."""
-        holders: dict[tuple[str, str, str], list[str]] = {}
-        for path, show in sorted(self._episode_shows.items()):
-            label = self._rules[path].label
-            if (
-                path in self._kept_paths
-                and label
-                and _holds_label(path, label)
-            ):
-                for code in self._episode_codes[path]:
-                    holders.setdefault((show, code, label), []).append(path)
-        return holders
 
     @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:

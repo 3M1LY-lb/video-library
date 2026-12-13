@@ -1384,6 +1384,7 @@ class LibraryTests(TestCase):
                         show='x',
                         folder='shows/x/s01',
                         label='en',
+                        labelled=False,
                         placement=sentinel.first,
                     ),
                     library.StagedCopy(
@@ -1391,6 +1392,7 @@ class LibraryTests(TestCase):
                         show='x',
                         folder='shows/x',
                         label='',
+                        labelled=False,
                         placement=sentinel.second,
                     ),
                 ],
@@ -1401,6 +1403,16 @@ class LibraryTests(TestCase):
             ret = t.library._staged('z')
 
             t.assertEqual(ret, [])
+
+        with t.subTest('marks a kept video whose name holds its label'):
+            video = 'shows/x/x.s01e02.en.mkv'
+            t.library._kept_videos = {'shows/x': [video]}
+            t.library._placements = {video: sentinel.labelled}
+            t.library._rules = {video: rule(action='keep', label='en')}
+
+            ret = t.library._staged('x')
+
+            t.assertIs(ret[-1].labelled, True)
 
     @patch.object(Library, '_new_copy', autospec=True)
     @patch.object(Library, '_videos', new=['a.mkv', 'b.mkv', 'c.mkv', 'd.mkv'])
@@ -1440,6 +1452,7 @@ class LibraryTests(TestCase):
                     show='x',
                     folder=episode_folder.return_value,
                     label='',
+                    labelled=False,
                     placement=episode,
                 ),
             )
@@ -1648,11 +1661,11 @@ class LibraryTests(TestCase):
             t.library._unlabelled_copies = frozenset()
             t.library._mislabelled_copies = frozenset()
             t.library._reused_labels = frozenset({'placed.mkv'})
-            t.library._episode_shows = {'placed.mkv': 'x'}
-            t.library._episode_codes = {'placed.mkv': ['s01e01']}
-            t.library._kept_label_holders = {
-                ('x', 's01e01', 'en'): ['kept.mkv'],
-            }
+            placed_copy = staged('placed.mkv', 'x', ['s01e01'], label='en')
+            t.library._copies = {'placed.mkv': placed_copy}
+            holders_media = Mock(spec=['kept_holders'])
+            holders_media.kept_holders.return_value = ['kept.mkv']
+            t.library._media = {'x': holders_media}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
@@ -2020,130 +2033,48 @@ class LibraryTests(TestCase):
             }),
         )  # fmt: skip
 
-    def test__reused_labels(t) -> None:
+    @patch.object(Library, '_label_holders', autospec=True)
+    def test__reused_labels(t, label_holders: Mock) -> None:
         files = {
-            'reused.mkv': ('x', ['s01e01'], 'en', 'copies-x.s01e01'),
-            'pair.mkv': ('x', ['s01e01', 's01e02'], 'ja', 'copies-x.s01e01'),
-            'own.mkv': ('x', ['s01e01'], 'fr', 'copies-x.s01e01'),
-            'open.mkv': ('x', ['s01e03'], 'en', 'copies-x.s01e03'),
-            'other-show.mkv': ('y', ['s01e01'], 'en', 'copies-y.s01e01'),
+            'reused.mkv': ('kept.en.mkv', 'copies-x.s01e01'),
+            'pair.mkv': ('kept.ja.mkv', 'copies-x.s01e01'),
+            'own.mkv': ('', 'copies-x.s01e01'),
+            'open.mkv': ('kept.en.mkv', 'copies-x.s01e03'),
+            'other-show.mkv': ('', 'copies-y.s01e01'),
         }
+        label_holders.side_effect = lambda _, path: files[path][0]
         t.library._copy_cases = {
-            path: case for path, (_, _, _, case) in files.items()
+            path: case for path, (_, case) in files.items()
         }
         t.library._ruled_ids = frozenset({
             'copies-x.s01e01', 'copies-y.s01e01',
-        })  # fmt: skip
-        t.library._episode_shows = {
-            path: show for path, (show, _, _, _) in files.items()
-        }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _, _) in files.items()
-        }
-        t.library._rules = {
-            path: rule(show=show, label=label)
-            for path, (show, _, label, _) in files.items()
-        }
-        t.library._kept_labels = frozenset({
-            ('x', 's01e01', 'en'), ('x', 's01e02', 'ja'),
-            ('x', 's01e03', 'en'),
         })  # fmt: skip
 
         ret = t.library._reused_labels
 
         t.assertEqual(ret, frozenset({'reused.mkv', 'pair.mkv'}))
 
-    def test__kept_labels(t) -> None:
-        files = {
-            'shows/x/x.s01e01.en.pilot.mkv':
-                ('x', ['s01e01'], rule(action='keep', label='en')),
-            'shows/x/x.s01e02e03.ja.two.mkv':
-                ('x', ['s01e02', 's01e03'], rule(action='keep', label='ja')),
-            'shows/x/x.s01e04.pilot.mkv':
-                ('x', ['s01e04'], rule(action='keep', label='en')),
-            'shows/x/x.s01e05.pilot.mkv':
-                ('x', ['s01e05'], rule(action='keep')),
-            'staging/x.s01e06.en.mkv':
-                ('x', ['s01e06'], rule(show='x', label='en')),
-        }  # fmt: skip
-        t.library._episode_shows = {
-            path: show for path, (show, _, _) in files.items()
-        }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _) in files.items()
-        }
-        t.library._rules = {
-            path: file_rule for path, (_, _, file_rule) in files.items()
-        }
-        t.library._kept_paths = frozenset(files) - {'staging/x.s01e06.en.mkv'}
-
-        ret = t.library._kept_labels
-
-        t.assertEqual(
-            ret,
-            frozenset({
-                ('x', 's01e01', 'en'), ('x', 's01e02', 'ja'),
-                ('x', 's01e03', 'ja'),
-            }),
-        )  # fmt: skip
-
-    def test__kept_label_holders(t) -> None:
-        files = {
-            'shows/x/x.s01e01.en.pilot.mp4':
-                ('x', ['s01e01'], rule(action='keep', label='en')),
-            'shows/x/x.s01e01.en.pilot.mkv':
-                ('x', ['s01e01'], rule(action='keep', label='en')),
-            'shows/x/x.s01e02e03.ja.two.mkv':
-                ('x', ['s01e02', 's01e03'], rule(action='keep', label='ja')),
-            'shows/x/x.s01e04.pilot.mkv':
-                ('x', ['s01e04'], rule(action='keep', label='en')),
-            'shows/x/x.s01e05.pilot.mkv':
-                ('x', ['s01e05'], rule(action='keep')),
-            'staging/x.s01e06.en.mkv':
-                ('x', ['s01e06'], rule(show='x', label='en')),
-        }  # fmt: skip
-        t.library._episode_shows = {
-            path: show for path, (show, _, _) in files.items()
-        }
-        t.library._episode_codes = {
-            path: codes for path, (_, codes, _) in files.items()
-        }
-        t.library._rules = {
-            path: file_rule for path, (_, _, file_rule) in files.items()
-        }
-        t.library._kept_paths = frozenset(files) - {'staging/x.s01e06.en.mkv'}
-
-        ret = t.library._kept_label_holders
-
-        t.assertEqual(
-            ret,
-            {
-                ('x', 's01e01', 'en'): [
-                    'shows/x/x.s01e01.en.pilot.mkv',
-                    'shows/x/x.s01e01.en.pilot.mp4',
-                ],
-                ('x', 's01e02', 'ja'):
-                    ['shows/x/x.s01e02e03.ja.two.mkv'],
-                ('x', 's01e03', 'ja'):
-                    ['shows/x/x.s01e02e03.ja.two.mkv'],
-            },
-        )  # fmt: skip
-
     def test__label_holders(t) -> None:
-        t.library._episode_shows = {'placed.mkv': 'x'}
-        t.library._episode_codes = {
-            'placed.mkv': ['s01e01', 's01e02', 's01e03'],
+        codes = ['s01e01', 's01e02', 's01e03']
+        t.library._copies = {
+            'placed.mkv': staged('placed.mkv', 'x', codes, label='en'),
         }
-        t.library._rules = {'placed.mkv': rule(show='x', label='en')}
-        t.library._kept_label_holders = {
-            ('x', 's01e01', 'en'): ['kept-b.mkv'],
-            ('x', 's01e02', 'en'): ['kept-a.mkv', 'kept-b.mkv'],
-            ('x', 's01e03', 'ja'): ['kept-ja.mkv'],
+        holders = {
+            's01e01': ['kept-b.mkv'],
+            's01e02': ['kept-a.mkv', 'kept-b.mkv'],
+            's01e03': [],
         }
+        media = Mock(spec=['kept_holders'])
+        media.kept_holders.side_effect = lambda code, _: holders[code]
+        t.library._media = {'x': media}
 
         ret = t.library._label_holders('placed.mkv')
 
         t.assertEqual(ret, 'kept-a.mkv, kept-b.mkv')
+        t.assertEqual(
+            media.kept_holders.mock_calls,
+            [call(code, 'en') for code in codes],
+        )
 
     @patch.object(Library, '_beside_labelled_copies', autospec=True)
     def test__unlabelled_copies(t, beside_labelled_copies: Mock) -> None:
@@ -3573,47 +3504,6 @@ class LibraryTests(TestCase):
                 )
             ],
         )
-
-    def test__episode_shows(t) -> None:
-        t.library._placements = {
-            'e.mkv': placement('episode', season=1, episode=1),
-            'n.mkv': placement('episode', season=1),
-            'm.mkv': placement('movie'),
-            'shows/x/x.s01e01.mkv': placement('keep', season=1, episode=1),
-            'shows/x/notes.mkv': placement('keep'),
-            'shows/x/extras/x.s01e01.clip.mkv': placement(
-                'keep', season=1, episode=1
-            ),
-            'shows/y/y.s01e01.mkv': placement('keep', season=1, episode=1),
-        }
-        t.library._rules = {
-            'e.mkv': rule(show='x'),
-            'n.mkv': rule(show='x'),
-            'm.mkv': rule(movie='m.2001'),
-        }
-        t.library._shows = {'x': sentinel.show}
-        t.library._kept_videos = {
-            'shows/x': [
-                'shows/x/x.s01e01.mkv',
-                'shows/x/notes.mkv',
-                'shows/x/extras/x.s01e01.clip.mkv',
-            ],
-            'shows/y': ['shows/y/y.s01e01.mkv'],
-        }
-
-        ret = t.library._episode_shows
-
-        t.assertEqual(ret, {'e.mkv': 'x', 'shows/x/x.s01e01.mkv': 'x'})
-
-    @patch(f'{SRC}.episode_codes', autospec=True)
-    def test__episode_codes(t, episode_codes: Mock) -> None:
-        t.library._episode_shows = {'a.mkv': 'x'}
-        t.library._placements = {'a.mkv': sentinel.a}
-
-        ret = t.library._episode_codes
-
-        t.assertEqual(ret, {'a.mkv': episode_codes.return_value})
-        episode_codes.assert_called_once_with(sentinel.a)
 
     @patch.object(Library, '_dropped_videos', autospec=True, return_value=[])
     @patch(f'{SRC}.InfoFile', autospec=True)

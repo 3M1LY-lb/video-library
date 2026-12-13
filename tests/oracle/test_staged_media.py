@@ -31,6 +31,10 @@ class StagedMediaTests(TestCase):
                         t.assertIsInstance(ret, list)
                         ret = media.by_code
                         t.assertIsInstance(ret, dict)
+                        for copy in media.copies:
+                            for code in copy.codes:
+                                ret = media.kept_holders(code, copy.label)
+                                t.assertIsInstance(ret, list)
 
 
 @contextmanager
