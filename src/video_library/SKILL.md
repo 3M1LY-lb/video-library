@@ -54,9 +54,11 @@ Each step gives the line that marks a good result. Go to the next step
 only after the step before it exits with 0.
 
 1. Make the inputs (see "Inputs").
-2. Optional: `inspect import` writes the save file of the batch. Good:
-   `save file written to <file>`. `inspect status` prints the counts and
-   the open steps of a save file.
+2. Optional: `inspect scan` or `inspect import` writes the save file. Good:
+   `save file written to <file>`; each `skip:` line names a left-out entry
+   in its escape form and does not stop the scan. A folder that does not
+   open is left out with each entry below it.
+   `inspect status` prints the counts and the open steps of a save file.
 3. `plan` writes the plan folder. Good: `plan written to <folder>`.
 4. Read `RULINGS.txt`. For each open case, add a rule or the `outcome`
    of its ruling to the catalog, then run `plan` again. A drive run
@@ -76,6 +78,7 @@ only after the step before it exits with 0.
 
 ```sh
 video-library skill
+video-library inspect scan --root drive --batch batch.json
 video-library inspect import --listing listing.tsv --batch batch.json
 video-library inspect status --batch batch.json
 video-library inspect node --listing listing.tsv --path shows/x
@@ -89,8 +92,8 @@ video-library inspect has --listing listing.tsv --film f1 --year 2001
 - `--listing <file>`: one line per file and per folder, with no header
   line: the kind, `f` or `d`, the size in bytes, and the path below the
   listed folder. `find <folder> -printf '%y\t%s\t%P\n'` writes it.
-- `--batch <file>`: a save file of `inspect import`, in place of
-  `--listing` for `plan` and `check`.
+- `--batch <file>`: a save file of `inspect scan` or `inspect import`, in
+  place of `--listing` for `plan` and `check`.
 - `--streams <file>`: a header line, then one row per video. The tool
   reads these columns by name and skips the others:
   - `path`: the path as the listing gives it.

@@ -51,6 +51,54 @@ no file written, such as `inspect stopped: bad listing listing.tsv:
 files entry 2: path listed 2 times: Film/film.mkv; one entry per path`.
 The entry number counts the listed paths in path order.
 
+`inspect scan --root <folder> --batch <batch.json>` writes the save file
+of a batch from a walk of the folder, in place of a listing. It prints
+`save file written to batch.json`, `files: 10`, `folders: 4` and
+`skipped: 1`, then one line per entry that the walk leaves out, such as
+`skip: link: movies/f1.2001/f1.mkv`. The walk gives the lines of a
+listing to the code of `inspect import`. So the save file of a folder
+equals the save file of a correct listing of it, apart from `state`,
+which names the folder and its change time, and apart from a folder
+that does not open (see below). `inspect scan` stops where
+`inspect import` stops, also at a save file that exists, before the walk.
+
+The walk reads the names in each folder, the `lstat` facts of each
+entry (the kind, the size, the device and the inode), and the device and
+inode of each folder that it opens. It opens no file, follows no symbolic
+link, does not leave the device of the folder, and writes nothing below
+the folder. A `--root` that is a symbolic link opens,
+because the caller names it. The walk leaves out an entry for one of
+these reasons:
+
+- `link`: a symbolic link, also one that points nowhere.
+- `not a regular file`: a FIFO, a socket or a device.
+- `other device`: an entry on another device, with each entry below it.
+- `missing`: an entry that disappears during the walk.
+- `changed`: a folder that is not the folder of its `lstat` when the walk
+  opens it, such as a folder that a link or a file replaces.
+- `not readable`: an entry that the process cannot read.
+
+A folder that does not open, for any of these reasons, gives its `skip:`
+line and no row, so `skipped:` counts it and `folders:` does not. Nothing
+below it is listed. A listing that `find` writes holds the row of such a
+folder, so there the two save files differ.
+
+`inspect scan` writes the save file where `--batch` names it. A save file
+below the folder is a file of the next scan, and a save file directly in
+the folder changes the change time that `state.listing` holds. So give
+`--batch` a path outside the folder.
+
+The walk stops at a name that is not UTF-8, whatever the locale, such as
+`inspect stopped: scan path is not UTF-8: movies/f\udcff`. A listed
+entry with a control character in its name stops it too, such as
+`inspect stopped: listing path holds a control character: movies/f\x1b`.
+A skipped entry does not stop the walk: its `skip:` line prints the name
+in its escape form, such as `skip: link: movies/l\x1b`. Another failed
+call names its path below the folder, such as `inspect stopped: [Errno 5]
+Input/output error: 'movies/f1.2001'`. A failed open of the folder itself
+names the folder, such as `inspect stopped: [Errno 2] No such file or
+directory: 'drive'`.
+
 `inspect status --batch <batch.json>` prints the state of a save file in
 a few lines, such as:
 
@@ -2360,7 +2408,7 @@ such as a tab or a line end, does not take an escape form.
 ## Library records
 
 `inspect node` reads the listed library: the listing of `--listing <file>`,
-or the listed paths of the save file of `--batch <file>`. No command reads
+or the listed paths of the save file of `--batch <file>`. It does not read
 the drive. It prints records: tab-separated fields, the record word first,
 then 1 `key=value` field per value, in the order of the table. A field
 without a value is left out. Each value takes the escape form of `lookup`:

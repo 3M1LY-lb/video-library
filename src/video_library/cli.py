@@ -24,6 +24,7 @@ from .lib import (
     import_listing,
     node_records,
     read_guide,
+    scan_root,
     write_plan,
 )
 from .records import (
@@ -149,6 +150,11 @@ def _parser() -> ArgumentParser:
     )
     listed.add_argument('--listing', type=Path, required=True)
     listed.add_argument('--batch', type=Path, required=True)
+    scanned = actions.add_parser(
+        'scan', help='make the save file of a batch from a walk of a folder'
+    )
+    scanned.add_argument('--root', type=Path, required=True)
+    scanned.add_argument('--batch', type=Path, required=True)
     status = actions.add_parser(
         'status', help='print the state of the save file of a batch'
     )
@@ -374,11 +380,17 @@ def _inspect_lines(arguments: Namespace) -> list[str]:
     """Run one inspect action and return the lines that it prints."""
     if arguments.action == 'status':
         return arguments.batch.status
-    save_file = import_listing(arguments.listing, arguments.batch)
+    if arguments.action == 'scan':
+        save_file, skipped = scan_root(arguments.root, arguments.batch)
+        skips = [f'skipped: {len(skipped)}', *skipped]
+    else:
+        save_file = import_listing(arguments.listing, arguments.batch)
+        skips = []
     return [
         f'save file written to {arguments.batch}',
         f'files: {len(save_file.files)}',
         f'folders: {len(save_file.folders)}',
+        *skips,
     ]
 
 

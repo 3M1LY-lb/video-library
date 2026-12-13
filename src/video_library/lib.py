@@ -11,6 +11,7 @@ from .files import PlanFolder, TextCopies, table_lines
 from .health import Crc32Table, DamageRecord
 from .library import Library
 from .listing import DriveListing, Listing
+from .reading import DriveScan
 from .records import page
 from .report import (
     disagreements_text,
@@ -212,7 +213,10 @@ def scan_root(root: Path, batch: Path) -> tuple[SaveFile, list[str]]:
         The save path is a symbolic link, or a name is not UTF-8 or holds
         a control character.
     """
-    raise NotImplementedError
+    scan = DriveScan(str(root))
+    save_file = SaveFile(batch)
+    save_file.make(scan)
+    return save_file, scan.skipped
 
 
 def drive_run(
