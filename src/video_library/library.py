@@ -589,8 +589,8 @@ class Library:
         return {path: self._catalog.rule(path) for path in self._placements}
 
     @cached_property
-    def _shows(self) -> dict[str, Show]:
-        """The layout of each show folder.
+    def _show_members(self) -> dict[str, list[Placement]]:
+        """The episodes and the extras of each show folder.
 
         Raises
         ------
@@ -620,11 +620,16 @@ class Library:
                             f'{rule.match.pattern!r}: {path}'
                         )
                 members.setdefault(rule.show, []).append(placement)
+        return members
+
+    @cached_property
+    def _shows(self) -> dict[str, Show]:
+        """The layout of each show folder."""
         return {
             folder: Show(
                 folder, files, self._kept_folders.get(f'shows/{folder}', {})
             )
-            for folder, files in members.items()
+            for folder, files in self._show_members.items()
         }
 
     @cached_property

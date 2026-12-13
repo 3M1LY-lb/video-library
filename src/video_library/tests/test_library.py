@@ -1253,22 +1253,39 @@ class LibraryTests(TestCase):
                 'x', [episode, extra], {'shows/x/s01': [sentinel.kept]}
             )
 
+    def test__show_members(t) -> None:
+        with t.subTest('groups the episodes and the extras of each show'):
+            episode = placement('episode')
+            extra = placement('extra')
+            t.library._placements = {
+                'a.mkv': episode,
+                'b.mkv': extra,
+                'c.mkv': placement('movie'),
+            }
+            t.library._rules = {
+                'a.mkv': rule(show='x', regular_seasons=1),
+                'b.mkv': rule(show='x', regular_seasons=1),
+                'c.mkv': rule(movie='m.2001', show='x'),
+            }
+
+            ret = t.library._show_members
+
+            t.assertEqual(ret, {'x': [episode, extra]})
+
         with t.subTest('raises ValueError for a rule without the number'):
-            t.library.__dict__.pop('_shows', None)
+            t.library.__dict__.pop('_show_members', None)
             t.library._placements = {'b.mkv': placement('extra')}
             t.library._rules = {'b.mkv': rule(show='x', extra=True)}
 
             with t.assertRaises(ValueError) as caught:
-                t.library._shows
+                t.library._show_members
 
             t.assertEqual(
                 str(caught.exception), 'show rule without regular_seasons: x'
             )
 
         with t.subTest('groups episodes whose numbers fit the digits'):
-            t.library.__dict__.pop('_shows', None)
-            show_class.reset_mock()
-            t.library._kept_folders = {}
+            t.library.__dict__.pop('_show_members', None)
             episode = placement('episode', episode=98, episode_count=2)
             extra = placement('extra', episode=150, episode_count=1)
             t.library._placements = {'a.mkv': episode, 'b.mkv': extra}
@@ -1277,10 +1294,9 @@ class LibraryTests(TestCase):
                 'b.mkv': rule(show='x', regular_seasons=1, episode_digits=2),
             }
 
-            ret = t.library._shows
+            ret = t.library._show_members
 
-            t.assertEqual(ret, {'x': show_class.return_value})
-            show_class.assert_called_once_with('x', [episode, extra], {})
+            t.assertEqual(ret, {'x': [episode, extra]})
 
         for episode_number, count in ((99, 2), (100, 1)):
             with t.subTest(
@@ -1288,7 +1304,7 @@ class LibraryTests(TestCase):
                 episode=episode_number,
                 count=count,
             ):
-                t.library.__dict__.pop('_shows', None)
+                t.library.__dict__.pop('_show_members', None)
                 t.library._placements = {
                     'a.mkv': placement(
                         'episode', episode=episode_number, episode_count=count
@@ -1301,7 +1317,7 @@ class LibraryTests(TestCase):
                 }
 
                 with t.assertRaises(ValueError) as caught:
-                    t.library._shows
+                    t.library._show_members
 
                 t.assertEqual(
                     str(caught.exception),
