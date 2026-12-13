@@ -12,7 +12,6 @@ from .catalog import (
     Catalog,
 )
 from .info import (
-    EPISODE_NAME,
     Code,
     InfoItem,
     InfoText,
@@ -46,6 +45,9 @@ from .placement import (
     TOOL_TAGS,
 )
 
+# The episode code of a video name. `check` reads it apart from `plan`,
+# so that it verifies what `plan` wrote.
+_EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.')
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 # The paths that a row of each action takes.
 _ROW_RULES = {
@@ -1349,7 +1351,7 @@ def _info_item(path: str) -> InfoItem:
     holds no episode code, as in `Library._kept_item`."""
     inner = path.split('/', 2)[2]
     folder, _, name = inner.rpartition('/')
-    found = EPISODE_NAME.search(name)
+    found = _EPISODE_NAME.search(name)
     if not found or inner.startswith('extras/'):
         return InfoItem(name, None, {}, '', False, folder)
     season, codes = found.groups()
