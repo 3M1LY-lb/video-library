@@ -1,0 +1,6 @@
+path has an empty part: movies//a.mkv
+path has an empty part: movies//INFO.yaml
+name breaks the rules: movies//a.mkv; : use words of a-z and 0-9, with a dot or a dash between two words
+name breaks the rules: movies//INFO.yaml; : use words of a-z and 0-9, with a dot or a dash between two words
+Kodi reads 'a' from movies//a.mkv
+check failed: 5 problems

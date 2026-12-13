@@ -1,0 +1,5 @@
+move	in/a.mkv	movies/c/f1/extras/f1.s01e01.a.mkv	
+move	in/b.mkv	movies/c/f1/extras/f1.s01e01.b.mkv	
+move	in/f1.mkv	movies/c/f1/f1.mkv	
+create		movies/c/f1/INFO.yaml	
+rmdir	in		

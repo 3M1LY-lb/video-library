@@ -1,0 +1,4 @@
+move	in/tvshow.nfo	shows/x/tvshow.nfo	
+move	in/x.s01e01.mkv	shows/x/x.s01e01.mkv	
+create		shows/x/INFO.yaml	
+rmdir	in		

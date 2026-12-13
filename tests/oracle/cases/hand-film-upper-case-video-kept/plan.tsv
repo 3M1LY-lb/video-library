@@ -1,0 +1,3 @@
+move	in/f.2001.mkv	movies/f.2001/f.2001.mkv	
+keep	movies/f.2001/f.2001.ja.MKV	movies/f.2001/f.2001.ja.MKV	
+rmdir	in		

@@ -1,0 +1,7 @@
+[[rule]]
+match = '^in/clips/'
+other = 'movies/'
+
+[[rule]]
+match = '^in/f'
+movie = 'f.2001'

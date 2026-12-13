@@ -1,0 +1,6 @@
+files:
+  a.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: AAC 2.0
+    languages: English

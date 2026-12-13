@@ -1,0 +1,1 @@
+Show: plan moves a tvshow.nfo into the show folder.
