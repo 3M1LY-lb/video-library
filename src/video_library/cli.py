@@ -75,9 +75,9 @@ TEXTS_HELP = (
 )
 SKIP_HELP = 'The count of records to skip: the skip of a more record.'
 CACHE_HELP = (
-    'The cache folder of the TMDb facts. No lookup action has a default '
-    'folder: the cache holds the titles of a library, so it stays outside '
-    'each repo.'
+    'The cache folder of the TMDb facts, instead of the default folder '
+    '~/.cache/video-library/tmdb. The cache holds the titles of a library, '
+    'so it stays outside each repo.'
 )
 LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
 PIN_KINDS = {'tv': 'tv', 'film': 'movie'}
@@ -386,13 +386,15 @@ def _lookup(arguments: Namespace) -> int:
     """Run one lookup action and print its lines, or report a stop without
     a traceback. Write each `skipped:` line of the cache to the standard
     error."""
+    now = datetime.now(UTC)
     if arguments.cache is None:
-        _print(
-            'lookup stopped: no --cache; give --cache <folder>, a folder '
-            'outside the repo'
-        )
-        return 1
-    cache = Cache(arguments.cache, datetime.now(UTC))
+        try:
+            cache = Cache.default(now)
+        except RuntimeError:
+            _print('lookup stopped: no home folder; give --cache <folder>')
+            return 1
+    else:
+        cache = Cache(arguments.cache, now)
     try:
         lines = _lookup_lines(cache, arguments)
     except Miss as miss:

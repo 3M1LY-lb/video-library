@@ -166,7 +166,12 @@ class Cache:
         RuntimeError
             No home folder resolves.
         """
-        raise NotImplementedError
+        tool_folder = Path.home() / '.cache' / 'video-library'
+        return cls(
+            tool_folder / 'tmdb',
+            now,
+            parents=(tool_folder.parent, tool_folder),
+        )
 
     def take(self, answer: Path, replace: bool) -> list[str]:
         """Store the answer file at `answer` as the entry of its title, in
@@ -503,9 +508,10 @@ class Cache:
         return Path(realpath(self._folder))
 
     def _make(self, *folders: Path) -> None:
-        """Make each folder of `folders` that does not exist, and set mode
-        700 on each folder that it makes, by a descriptor that refuses a
-        symbolic link. A folder that exists keeps its mode.
+        """Make each parent folder of the default path, then each folder of
+        `folders`, that does not exist, and set mode 700 on each folder that
+        it makes, by a descriptor that refuses a symbolic link. A folder that
+        exists keeps its mode.
 
         Raises
         ------
@@ -515,7 +521,7 @@ class Cache:
             The cache folder has no parent folder.
         """
         try:
-            for folder in folders:
+            for folder in (*self._parents, *folders):
                 with suppress(FileExistsError):
                     folder.mkdir(_FOLDER_MODE)
                     with _opened(folder) as descriptor:
