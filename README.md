@@ -2530,6 +2530,63 @@ name without a letter or a digit prints
 `inspect stopped: no word in the name: give a name with a letter or a digit`
 and exits with 1.
 
+### `identify`
+
+`identify` reads each arrival folder against the save file and the TMDb
+cache in 1 call. It reads the names and the sizes in the folder, the save
+file, and the cache. It writes no file and uses no network.
+
+```sh
+video-library identify in/f1 in/f2 --batch batch.json --cache cache
+```
+
+For each folder it prints a `folder` record with the title and the year
+that Kodi reads from the name, then the records that `inspect has`
+prints for that title, the records of `inspect node` on each folder that
+holds the film, the records that `lookup film` prints, and a `new` record
+with the library path of the film and `free=yes` or `free=no`. A miss of
+the year looks again without the year. Each open question follows as 1
+line, with the flag or the command that settles it:
+
+```text
+question: no cache entry: lookup take --answer <file> or --id <id>
+question: <n> cache entries: --id <id>
+question: the name gives <year> and the cache gives <year>: --id <id>
+question: the library holds the title: --label <word>
+question: the new path is taken: --label <word>
+question: a namesake below a show: --type film or --type series
+question: a show of this title: --type film or --type series
+question: no video in the folder: give a folder with 1 video
+question: <n> videos in the folder: give a folder with 1 video
+question: no letter or digit in the cache title: write the rule by hand
+question: the walk of the folder stops: give an arrival folder
+question: the catalog refuses the rule: change the flag
+question: the name or the cache stops: fix what the stop names
+question: the folder name is not UTF-8: rename the folder
+question: the arrival lies below movies/: move it out of the library folders
+question: a name of the new path passes 255 bytes: write the rule by hand
+question: the match fits a path outside the arrival: rename the arrival folder
+question: another arrival gets the path: identify 1 folder with --label <word>
+```
+
+A field after a tab holds data, such as `stop=`, `refusal=`, `path=` and
+`holds=`; the remedy ends the first field. The `match` of a rule fits the
+arrival only: a match that also fits a folder or a file of the save file,
+or another arrival of the call, gives a question, and so does an arrival
+below a `movies` or `shows` folder. With `--type series`, a show that the
+library holds gets its table: its `new` record says `free=no`.
+
+After the records, each folder without a question gets 1 `[[rule]]`
+table, after a blank line: `match`, `movie`, or `show` with
+`--type series`, then `tmdb` and the key of each flag. The catalog reads
+the table as it is. A text of the table is a TOML basic string: a quote
+and a backslash take a backslash before them, and each character that
+does not print takes its `\U` form. `--id`, `--label`,
+`--custom-collection`, `--order` and `--type` (`film` or `series`) set 1
+key each, and take 1 folder: for several folders, edit the rule table. An
+empty flag value is a usage error. The exit code is 0 when no question is
+open, else 1.
+
 ## TMDb lookup
 
 `video-library lookup` keeps a local cache of TMDb facts, 1 JSON file per

@@ -16,7 +16,7 @@ from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
 from .files import table_lines
-from .identity import KINDS
+from .identity import KINDS, identities
 from .journal import JournalError
 from .lib import (
     check_plan,
@@ -309,7 +309,9 @@ def _value(text: str) -> str:
     ArgumentTypeError
         The value is empty.
     """
-    raise NotImplementedError
+    if not text:
+        raise ArgumentTypeError('the value is empty')
+    return text
 
 
 def _plan(arguments: Namespace) -> int:
@@ -510,7 +512,39 @@ def _identify(arguments: Namespace) -> int:
     the rule table of each folder without a question, or report a stop
     without a traceback. Write each `skipped:` line of the cache to the
     standard error."""
-    raise NotImplementedError
+    keys = {
+        key: getattr(arguments, key)
+        for key in FLAG_KEYS
+            if getattr(arguments, key) is not None
+    }  # fmt: skip
+    if len(arguments.folders) > 1 and (keys or arguments.kind):
+        _print(
+            'identify stopped: a flag needs 1 folder; edit the rule table '
+            'for several'
+        )
+        return 1
+    try:
+        cache = _cache(arguments.cache)
+        found = identities(
+            arguments.batch, arguments.folders, cache, keys, arguments.kind
+        )
+    except RuntimeError:
+        _print('identify stopped: no home folder; give --cache <folder>')
+        return 1
+    except CHECK_STOPS as stop:
+        _print(f'identify stopped: {stop}')
+        return 1
+    for identity in found:
+        for fields in identity.records:
+            print_fields(fields)
+    tables = [identity.table for identity in found if identity.table]
+    for table in tables:
+        _print('')
+        for line in table.splitlines():
+            _print(line)
+    for line in dict.fromkeys(cache.skipped):
+        sys.stderr.write(f'{line}\n')
+    return 1 if any(identity.questions for identity in found) else 0
 
 
 def _drive(arguments: Namespace) -> int:
