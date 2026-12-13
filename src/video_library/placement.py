@@ -629,6 +629,27 @@ class Placement:
         return 'extra' if rule.extra else 'episode'
 
     @property
+    def _other_file(self) -> bool:
+        """Whether `plan` places the file, which is not a video, under a
+        rule with `other`. The value is False when `check` refuses the new
+        path (a part outside `NAME`, or a part `sample`), when the new path
+        is the old path with case ignored, and when the new path lies in
+        `movies/` or `shows/`, where the player reads extensions such as
+        `iso` as videos."""
+        raise NotImplementedError
+
+    @property
+    def _other_parts(self) -> list[str]:
+        """The parts of `other_path`."""
+        raise NotImplementedError
+
+    @property
+    def other_path(self) -> str:
+        """The new path that `other_target` gives the file, or an empty
+        text when it refuses the name."""
+        raise NotImplementedError
+
+    @property
     def _library_nomedia(self) -> bool:
         """Whether the file is the `.nomedia` of a folder under `shows/` or
         `movies/`. `read_path` reads a `.nomedia` directly in `shows/` or

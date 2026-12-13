@@ -23,6 +23,7 @@ PLACEMENT_FACTS = [
     'follows_video', 'image_owner', 'image_tail',
     'title_holds_label',
     'film_folder',
+    'other_path',
 ]  # fmt: skip
 
 
@@ -718,6 +719,48 @@ class LibraryTests(TestCase):
                         listed_videos=sentinel.videos,
                     )
                 ],
+            )
+
+        with t.subTest('raises ValueError for a file at a held path'):
+            placement_class.reset_mock()
+            t.catalog.rule.reset_mock()
+            t.library.__dict__.pop('_placements', None)
+            t.library._collection_problems = []
+            t.library._movie_nfos = {}
+            t.library._listed_videos = sentinel.videos
+            names = (
+                'k/A.pdf', 'm/B.pdf', 'n/NOTES.txt', 'x/a.pdf', 'x/b.pdf',
+                'x/c.pdf', 'x/d.mkv', 'x/e.pdf', 'm/C.pdf', 'x/f.pdf',
+            )  # fmt: skip
+            t.listing.files = [
+                Mock(spec=['path'], path=name) for name in names
+            ]
+            notes_rule = rule(readme=True, other='r')
+            t.catalog.rule.side_effect = [
+                sentinel.rule, sentinel.rule, notes_rule, *[sentinel.rule] * 7,
+            ]  # fmt: skip
+            made = [
+                placement('keep'), placement('remove'), placement('readme'),
+                placement('file'), placement('file'), placement('file'),
+                placement('other'), placement('file'), placement('file'),
+                placement('file'),
+            ]  # fmt: skip
+            made[3].other_path = 'K/a.PDF'
+            made[4].other_path = 'm/b.pdf'
+            made[5].other_path = 'o/c.pdf'
+            made[6].other_path = 'k/a.pdf'
+            made[7].other_path = 'r/readme.md'
+            made[8].other_path = 'q/c.pdf'
+            made[9].other_path = 'M/c.pdf'
+            placement_class.side_effect = made
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._placements
+
+            t.assertEqual(
+                str(caught.exception),
+                'unplanned files: x/a.pdf, x/b.pdf, x/e.pdf, x/f.pdf; give '
+                'each an action rule above each rule that fits it',
             )
 
         with t.subTest('raises ValueError for an unplanned file'):

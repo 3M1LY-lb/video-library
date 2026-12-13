@@ -1,0 +1,6 @@
+move	staging/kit/Book One.pdf	other/kit/book.one.pdf	
+move	staging/kit/Disc.iso	other/kit/disc.iso	
+move	staging/kit/Talk Part 1.mp3	other/kit/talk.part.1.mp3	
+move	staging/kit/Talk.avi	other/kit/talk.avi	
+rmdir	staging/kit		
+rmdir	staging		

@@ -1,0 +1,1 @@
+A file that is not a video stays unplanned under a rule whose other folder lies in movies/, which the player scans.

@@ -1,0 +1,1 @@
+Under a rule with other, an image that follows its video takes the new stem of the video, and another image takes the path form of other.

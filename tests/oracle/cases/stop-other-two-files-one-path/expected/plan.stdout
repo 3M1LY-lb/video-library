@@ -1,0 +1,1 @@
+plan stopped: new path used 2 times: other/kit/book.one.pdf; staging/kit/Book One.pdf by rule '^staging/kit/' and staging/kit/book.one.pdf by rule '^staging/kit/'

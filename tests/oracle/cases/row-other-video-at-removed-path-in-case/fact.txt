@@ -1,0 +1,1 @@
+A video under a rule with other whose new path is the old path of a later remove row in another case gets a plan that check refuses; the guard for files does not cover videos.

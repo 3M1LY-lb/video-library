@@ -1,0 +1,4 @@
+move	staging/kit/Read Me.TXT	other/kit/read.me.txt	
+move	staging/kit/notes.txt	other/kit/notes.txt	
+rmdir	staging/kit		
+rmdir	staging		

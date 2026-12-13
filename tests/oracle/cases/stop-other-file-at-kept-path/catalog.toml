@@ -1,0 +1,7 @@
+[[rule]]
+match = '^other/kit/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/kit/'
+other = 'other/kit'

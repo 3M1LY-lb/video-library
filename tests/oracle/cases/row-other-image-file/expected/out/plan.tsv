@@ -1,0 +1,5 @@
+move	staging/kit/Talk.avi	other/kit/talk.avi	
+move	staging/kit/Talk.jpg	other/kit/talk.jpg	
+move	staging/kit/cover.jpg	other/kit/cover.jpg	
+rmdir	staging/kit		
+rmdir	staging		

@@ -1,0 +1,7 @@
+[[rule]]
+match = '^other/kit/book'
+action = 'delete'
+
+[[rule]]
+match = '^staging/kit/'
+other = 'other/kit'

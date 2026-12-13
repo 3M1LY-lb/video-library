@@ -1,0 +1,4 @@
+move	staging/kit/Book.pdf	other/kit/book.pdf	
+remove	staging/kit/REKAKO.txt	_removed/staging/kit/REKAKO.txt	
+rmdir	staging/kit		
+rmdir	staging		

@@ -1,0 +1,26 @@
+PLAN
+
+Each entry shows the new name.
+The next line shows the old path after "was:".
+A line "ruling:" names an open case in RULINGS.txt.
+The apply step skips that entry until you rule.
+
+folder: other/kit
+
+book.one.pdf
+was: staging/kit/Book One.pdf
+
+disc.iso
+was: staging/kit/Disc.iso
+
+talk.part.1.mp3
+was: staging/kit/Talk Part 1.mp3
+
+talk.avi
+was: staging/kit/Talk.avi
+
+folder: none, these old folders go when they are empty
+
+was: staging/kit
+
+was: staging

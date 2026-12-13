@@ -1,0 +1,4 @@
+move	staging/kit/Talk.avi	zz/kit/talk.avi	
+remove	zz/kit/TALK.avi	_removed/zz/kit/TALK.avi	
+rmdir	staging/kit		
+rmdir	staging		

@@ -1,0 +1,7 @@
+[[rule]]
+match = '^staging/kit/'
+other = 'zz/kit'
+
+[[rule]]
+match = '^zz/'
+action = 'remove'

@@ -1,0 +1,1 @@
+A file that is not a video stays unplanned under a rule with other when its new path is the old path of a later remove row in another case.

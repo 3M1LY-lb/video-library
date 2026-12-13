@@ -1,0 +1,4 @@
+move	staging/kit/New.pdf	other/kit/new.pdf	
+remove	staging/kit/Old.pdf	_removed/staging/kit/Old.pdf	
+rmdir	staging/kit		
+rmdir	staging		

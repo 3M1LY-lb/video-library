@@ -1,0 +1,1 @@
+A file that is not a video stays unplanned under a rule with other when check refuses its new path: no extension, a dot file, a part sample, an extension outside a-z and 0-9.

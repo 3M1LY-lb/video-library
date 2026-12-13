@@ -1,0 +1,5 @@
+move	staging/kit/Part One/Week 2/Slides.pdf	other/kit/part.one/week.2/slides.pdf	
+rmdir	staging/kit/Part One/Week 2		
+rmdir	staging/kit/Part One		
+rmdir	staging/kit		
+rmdir	staging		

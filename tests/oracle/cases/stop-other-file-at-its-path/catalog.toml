@@ -1,0 +1,3 @@
+[[rule]]
+match = '^other/kit/'
+other = 'other/kit'

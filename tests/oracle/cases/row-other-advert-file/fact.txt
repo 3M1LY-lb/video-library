@@ -1,0 +1,1 @@
+Under a rule with other, a text file with an advert word moves to _removed, and another file takes the path form of other.

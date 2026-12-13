@@ -1,0 +1,1 @@
+A rule with other places each file that it matches, also a file that is not a video, by the path form of its videos.

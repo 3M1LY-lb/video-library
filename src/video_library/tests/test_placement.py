@@ -1,6 +1,6 @@
 import re
 from unittest import TestCase
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, PropertyMock, call, patch
 
 from video_library.placement import (
     Film,
@@ -71,6 +71,20 @@ class PlacementTests(TestCase):
             ('Show/.actors/Some_Name.jpg', {'show': 'x'}, 'artwork'),
             ('Show/S1/.actors/Some_Name.png', {'show': 'x'}, 'artwork'),
             ('Pack/a.mp4', {'other': 'other/pack'}, 'other'),
+            ('Pack/Book One.pdf', {'other': 'other/pack'}, 'file'),
+            ('Pack/Sample.pdf', {'other': 'other/pack'}, 'unplanned'),
+            ('Pack/REKAKO.txt', {'other': 'other/pack'}, 'remove'),
+            ('Pack/a.en.srt', {'other': 'other/pack'}, 'subtitle'),
+            (
+                'Pack/NOTES.txt',
+                {'readme': True, 'other': 'other/pack'},
+                'readme',
+            ),
+            (
+                'late/show.s01e02-thumb.jpg',
+                {'show': 'x', 'other': 'o'},
+                'thumb',
+            ),
             ('Show/Clip.mkv', {'show': 'x', 'extra': True}, 'extra'),
             ('New/empty.show.mkv', {'show': ''}, 'unplanned'),
             ('New/extra.mkv', {'extra': True}, 'unplanned'),
@@ -95,6 +109,15 @@ class PlacementTests(TestCase):
                 ret = t.placement.kind
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('returns image for a follower under other'):
+            t.placement._path = 'Pack/a.jpg'
+            t.placement._rule = rule(other='other/pack')
+            t.placement._listed_videos = frozenset({'Pack/a'})
+
+            ret = t.placement.kind
+
+            t.assertEqual(ret, 'image')
 
         with t.subTest('returns nfo for a movie .nfo file'):
             t.placement._path = 'Film/film.one.nfo'
@@ -958,6 +981,74 @@ class PlacementTests(TestCase):
                 ret = t.placement.show_artwork_path
 
                 t.assertEqual(ret, expected)
+
+    @patch.object(Placement, 'other_path', new_callable=PropertyMock)
+    def test__other_file(t, other_path: Mock) -> None:
+        pack = rule(other='other/pack')
+        for case, old, catalog_rule, new, expected in (
+            ('places a file at a new path', 'Pack/Book.pdf', pack,
+             'other/pack/book.pdf', True),
+            ('places a word that starts with sample', 'Pack/Samples.pdf',
+             pack, 'other/pack/samples.pdf', True),
+            ('skips a file without a rule', 'Pack/Book.pdf', None,
+             'other/pack/book.pdf', False),
+            ('skips a rule without other', 'Pack/Book.pdf', rule(show='x'),
+             'other/pack/book.pdf', False),
+            ('skips a name that other_target refuses', 'Pack/.hidden', pack,
+             '', False),
+            ('skips a part outside NAME', 'Pack/x.ds_store', pack,
+             'other/pack/x.ds_store', False),
+            ('skips a name that ends in a dot', 'Pack/README', pack,
+             'other/pack/readme.', False),
+            ('skips an empty part', 'Pack/Book.pdf', pack,
+             'other/pack//book.pdf', False),
+            ('skips a name part sample', 'Pack/Sample Notes.pdf', pack,
+             'other/pack/sample.notes.pdf', False),
+            ('skips a folder sample', 'Pack/Sample/x.pdf', pack,
+             'other/pack/sample/x.pdf', False),
+            ('skips the old path', 'other/pack/book.pdf', pack,
+             'other/pack/book.pdf', False),
+            ('skips the old path in another case', 'other/pack/Book.pdf',
+             pack, 'other/pack/book.pdf', False),
+            ('skips a new path in movies/', 'Pack/Disc.iso', pack,
+             'movies/pack/disc.iso', False),
+            ('skips a new path in shows/', 'Pack/Book.pdf', pack,
+             'shows/pack/book.pdf', False),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.placement._path = old
+                t.placement._rule = catalog_rule
+                other_path.return_value = new
+
+                ret = t.placement._other_file
+
+                t.assertIs(ret, expected)
+
+    @patch.object(Placement, 'other_path', new_callable=PropertyMock)
+    def test__other_parts(t, other_path: Mock) -> None:
+        other_path.return_value = 'other/pack/week.2/book.pdf'
+
+        ret = t.placement._other_parts
+
+        t.assertEqual(ret, ['other', 'pack', 'week.2', 'book.pdf'])
+
+    @patch('video_library.placement.other_target', autospec=True)
+    def test_other_path(t, target: Mock) -> None:
+        with t.subTest('gives the path of other_target'):
+            ret = t.placement.other_path
+
+            t.assertIs(ret, target.return_value)
+            t.assertEqual(
+                target.mock_calls,
+                [call('Show/Show.S01E02.1080p.mkv', t.placement._rule, 'mkv')],
+            )
+
+        with t.subTest('gives an empty text when other_target raises'):
+            target.side_effect = ValueError('new name without a stem')
+
+            ret = t.placement.other_path
+
+            t.assertEqual(ret, '')
 
     def test__library_nomedia(t) -> None:
         for path, expected in (

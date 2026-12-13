@@ -1,0 +1,1 @@
+A rule with other places a text file without an advert word, with its extension in lower case.

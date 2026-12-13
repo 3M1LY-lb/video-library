@@ -1,0 +1,1 @@
+A file that is not a video stays unplanned under a rule with other when its new path is the README.md that a readme rule with other creates, case ignored.

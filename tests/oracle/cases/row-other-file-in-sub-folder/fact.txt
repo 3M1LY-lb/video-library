@@ -1,0 +1,1 @@
+A rule with other places a file two folders below its match, with each folder in the form of slug.
