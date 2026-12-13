@@ -273,6 +273,25 @@ class Cache:
             folder is a symbolic link, or the show holds no season
             `season`.
         """
+        entry = self.entry(kind, ident)
+        if season is None:
+            return entry.lines
+        return entry.episode_lines(season)
+
+    def entry(self, kind: str, ident: int) -> 'Entry':
+        """Return the entry of the title of `kind` and `ident`.
+
+        Raises
+        ------
+        Miss
+            The cache holds no entry of the title.
+            Or its entry is more than 180 days old.
+        OSError
+            The entry cannot be read.
+        ValueError
+            The entry breaks the entry form or names another title, or
+            its folder is a symbolic link.
+        """
         try:
             entry = self._stored(kind, ident)
         except FileNotFoundError as error:
@@ -290,9 +309,7 @@ class Cache:
                 f'{entry.expiry.strftime(_DAY)}; hand over a new website '
                 "answer with 'lookup take'"
             )
-        if season is None:
-            return entry.lines
-        return entry.episode_lines(season)
+        return entry
 
     def find(self, kind: str, name: str, year: int | None) -> int:
         """Return the id of the pin of `kind` and the slug of `name`, or

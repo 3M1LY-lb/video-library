@@ -869,7 +869,7 @@ class Holdings:
     @cached_property
     def found(self) -> bool:
         """Whether exactly 1 folder matches."""
-        return len(self._matches) == 1
+        return len(self.matches) == 1
 
     @cached_property
     def _found_records(self) -> list[list[str]]:
@@ -888,11 +888,11 @@ class Holdings:
                 **folder.key_fields,
                 copies=folder.copy_count,
             )
-            for folder in self._matches
+            for folder in self.matches
         ]
 
     @cached_property
-    def _matches(self) -> list[Folder]:
+    def matches(self) -> list[Folder]:
         """The namesakes on the side of the title, of the year where the
         folder and the title both state one."""
         return [
@@ -928,11 +928,11 @@ class Holdings:
                 **folder.key_fields,
                 why=why,
             )
-            for folder, why in self._candidates
+            for folder, why in self.candidates
         ]
 
     @cached_property
-    def _candidates(self) -> list[tuple[Folder, str]]:
+    def candidates(self) -> list[tuple[Folder, str]]:
         """Each namesake that does not match, with the reason:
         `other-year` on the side of the title, else `other-side`, then each
         of `_lookalikes`."""
@@ -941,7 +941,7 @@ class Holdings:
             if folder.place.side == self._side
             else (folder, 'other-side')
             for folder in self._namesakes
-                if folder not in self._matches
+                if folder not in self.matches
         ] + self._lookalikes  # fmt: skip
 
     @cached_property

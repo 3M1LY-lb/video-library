@@ -398,15 +398,11 @@ def _lookup(arguments: Namespace) -> int:
     """Run one lookup action and print its lines, or report a stop without
     a traceback. Write each `skipped:` line of the cache to the standard
     error."""
-    now = datetime.now(UTC)
-    if arguments.cache is None:
-        try:
-            cache = Cache.default(now)
-        except RuntimeError:
-            _print('lookup stopped: no home folder; give --cache <folder>')
-            return 1
-    else:
-        cache = Cache(arguments.cache, now)
+    try:
+        cache = _cache(arguments.cache)
+    except RuntimeError:
+        _print('lookup stopped: no home folder; give --cache <folder>')
+        return 1
     try:
         lines = _lookup_lines(cache, arguments)
     except Miss as miss:
@@ -422,6 +418,20 @@ def _lookup(arguments: Namespace) -> int:
     for line in lines:
         print_record(line)
     return 0
+
+
+def _cache(folder: Path | None) -> Cache:
+    """Return the cache in `folder`, or the default cache without one.
+
+    Raises
+    ------
+    RuntimeError
+        The home folder of the default cache is unknown.
+    """
+    now = datetime.now(UTC)
+    if folder is None:
+        return Cache.default(now)
+    return Cache(folder, now)
 
 
 def _lookup_lines(cache: Cache, arguments: Namespace) -> list[str]:

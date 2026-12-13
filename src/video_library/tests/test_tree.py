@@ -945,7 +945,7 @@ class HoldingsTests(TestCase):
         for matches, expected in (([1], True), ([1, 2], False), ([], False)):
             with t.subTest(len(matches)):
                 vars(t.holdings).pop('found', None)
-                t.holdings._matches = matches
+                t.holdings.matches = matches
 
                 ret = t.holdings.found
 
@@ -969,7 +969,7 @@ class HoldingsTests(TestCase):
             copy_count=2,
         )
         folder.place = Mock(spec=['side'], side='movies')
-        t.holdings._matches = [folder]
+        t.holdings.matches = [folder]
 
         ret = t.holdings._match_records
 
@@ -998,7 +998,7 @@ class HoldingsTests(TestCase):
             ('each year without one', None, [same, yearless, other]),
         ):
             with t.subTest(label):
-                vars(t.holdings).pop('_matches', None)
+                vars(t.holdings).pop('matches', None)
                 t.holdings._year = year
                 t.holdings._namesakes = [
                     same,
@@ -1007,7 +1007,7 @@ class HoldingsTests(TestCase):
                     title('shows', 2001),
                 ]
 
-                ret = t.holdings._matches
+                ret = t.holdings.matches
 
                 t.assertEqual(ret, expected)
 
@@ -1043,7 +1043,7 @@ class HoldingsTests(TestCase):
             key_fields={'name': 'f1', 'year': None},
         )
         folder.place = Mock(spec=['side'], side='shows')
-        t.holdings._candidates = [(folder, 'other-side')]
+        t.holdings.candidates = [(folder, 'other-side')]
 
         ret = t.holdings._candidate_records
 
@@ -1068,10 +1068,10 @@ class HoldingsTests(TestCase):
         other_year = title('movies', 1999)
         other_side = title('shows', None)
         t.holdings._namesakes = [match, other_year, other_side]
-        t.holdings._matches = [match]
+        t.holdings.matches = [match]
         t.holdings._lookalikes = [(sentinel.e, 'no-video')]
 
-        ret = t.holdings._candidates
+        ret = t.holdings.candidates
 
         t.assertEqual(
             ret,

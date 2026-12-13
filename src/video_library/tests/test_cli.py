@@ -1115,3 +1115,24 @@ class ReadTests(TestCase):
         cache.read.assert_called_once_with(
             'movie', cache.find.return_value, None
         )
+
+
+class CacheTests(TestCase):
+    """Unit tests for video_library.cli._cache."""
+
+    @patch(f'{SRC}.datetime', autospec=True)
+    @patch(f'{SRC}.Cache', autospec=True)
+    def test__cache(t, cache: Mock, clock: Mock) -> None:
+        with t.subTest('returns the cache in the folder'):
+            ret = cli._cache(sentinel.folder)
+
+            t.assertIs(ret, cache.return_value)
+            cache.assert_called_once_with(
+                sentinel.folder, clock.now.return_value
+            )
+
+        with t.subTest('returns the default cache'):
+            ret = cli._cache(None)
+
+            t.assertIs(ret, cache.default.return_value)
+            cache.default.assert_called_once_with(clock.now.return_value)

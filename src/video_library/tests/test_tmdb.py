@@ -241,6 +241,61 @@ class CacheTests(TestCase):
             write_whole.assert_not_called()
 
     @patch.object(Cache, '_stored', autospec=True)
+    def test_entry(t, stored: Mock) -> None:
+        with t.subTest('returns the entry of the title'):
+            stored.return_value = Mock(spec=Entry, fetched=NOW)
+
+            ret = t.cache.entry('movie', 5)
+
+            t.assertIs(ret, stored.return_value)
+            stored.assert_called_once_with(t.cache, 'movie', 5)
+
+        with t.subTest('raises a miss for an expired entry'):
+            stored.return_value = Mock(
+                spec=Entry,
+                fetched=datetime(2000, 8, 1, tzinfo=UTC),
+                expiry=datetime(2001, 1, 28, tzinfo=UTC),
+            )
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.entry('movie', 5)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    (
+                        'miss: movie 5 expired on 2001-01-28; hand over a '
+                        "new website answer with 'lookup take'"
+                    )
+                ],
+            )
+
+        with t.subTest('raises a miss for a title without an entry'):
+            stored.side_effect = FileNotFoundError('no file')
+
+            with t.assertRaises(Miss) as caught:
+                t.cache.entry('movie', 5)
+
+            t.assertEqual(
+                caught.exception.lines,
+                [
+                    "miss: movie 5; hand over the website answer with 'lookup take'"
+                ],
+            )
+
+        with t.subTest('refuses an entry that does not load'):
+            stored.side_effect = _BadEntry('bad head', 'not JSON')
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.entry('movie', 5)
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad head: not JSON; hand over a new website answer with '
+                "'lookup take'",
+            )
+
+    @patch.object(Cache, '_stored', autospec=True)
     def test_read(t, stored: Mock) -> None:
         with t.subTest('returns the records of the title'):
             stored.side_effect = None
