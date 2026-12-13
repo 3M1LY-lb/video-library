@@ -46,25 +46,6 @@ def rule(**fields: object) -> library.Rule:
     return library.Rule(**({'match': re.compile('^')} | fields))
 
 
-def planned(videos: dict[str, dict[str, str]]) -> Mock:
-    """Return a planned tree with a node for each film folder of
-    `videos`: a copy of each video of the folder, by its old path, at its
-    new path."""
-    folders = {}
-    for folder, targets in videos.items():
-        node = Mock(spec=['subtree', 'copies'])
-        node.copies = [
-            Mock(
-                spec=['video'],
-                video=Mock(spec=['path', 'source'], path=path, source=source),
-            )
-            for source, path in targets.items()
-        ]
-        node.subtree = [node]
-        folders[folder] = node
-    return Mock(spec=['folders'], folders=folders)
-
-
 def film_media(videos: dict[str, dict[str, str]]) -> dict[str, Mock]:
     """Return a media double of each film folder of `videos`: a staged copy
     of each video of the folder, by its old path, at its new path. A video
@@ -5901,7 +5882,7 @@ class LibraryTests(TestCase):
             t.library._placements = {'movies/m/m.mkv': placement('keep')}
             t.library._rules = {'S/Subs/2_English.srt': rule(movie='m')}
             t.library._video_folders = frozenset(('S',))
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {'movies/m': {'movies/m/m.mkv': 'movies/m/m.mkv'}}
             )
 
@@ -5935,7 +5916,7 @@ class LibraryTests(TestCase):
             t.library._placements = {'S/p.mkv': placement('movie')}
             t.library._rules = {'L/a.srt': rule(movie='p')}
             t.library._video_folders = frozenset(('S',))
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {'movies/p': {'S/p.mkv': 'movies/p/p.mkv'}}
             )
 
@@ -5947,7 +5928,7 @@ class LibraryTests(TestCase):
             t.library._placements = {'S/p.mkv': placement('movie')}
             t.library._rules = {'L/a.srt': rule(movie='p')}
             t.library._video_folders = frozenset(('L',))
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {'movies/p': {'S/p.mkv': 'movies/p/p.mkv'}}
             )
 
@@ -5966,7 +5947,7 @@ class LibraryTests(TestCase):
             }
             t.library._rules = {'L/b.srt': rule(movie='p', label='en')}
             t.library._video_folders = frozenset(('S',))
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {
                     'movies/p': {
                         'S/p.en.mp4': 'movies/p/p.en.mp4',
@@ -5991,11 +5972,7 @@ class LibraryTests(TestCase):
         ):
             with t.subTest('returns the videos of the film', placed=placed):
                 t.library._rules = {'a.srt': rule(movie='one')}
-                t.library._placements = {
-                    'staging/one.mp4': placement('movie'),
-                    'movies/one/one.mkv': placement('keep'),
-                }
-                t.library._planned = planned(
+                t.library._film_media = film_media(
                     {
                         'movies/one': {
                             'staging/one.mp4': 'movies/one/one.mp4',
@@ -6010,7 +5987,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('returns only the videos with the label of the rule'):
             t.library._rules = {'a.srt': rule(movie='one', label='en')}
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {
                     'movies/one': {
                         'staging/en.mkv': 'movies/one/one.en.mkv',
@@ -6025,17 +6002,14 @@ class LibraryTests(TestCase):
 
         with t.subTest('returns the videos of the extras folder of the film'):
             t.library._rules = {'a.srt': rule(movie='one')}
-            tree = planned(
+            t.library._film_media = film_media(
                 {
-                    'movies/one': {'staging/one.mkv': 'movies/one/one.mkv'},
-                    'movies/one/extras': {
-                        'staging/x.mkv': 'movies/one/extras/x.mkv'
+                    'movies/one': {
+                        'staging/one.mkv': 'movies/one/one.mkv',
+                        'staging/x.mkv': 'movies/one/extras/x.mkv',
                     },
                 }
             )
-            film = tree.folders['movies/one']
-            film.subtree = [film, tree.folders['movies/one/extras']]
-            t.library._planned = tree
 
             ret = t.library._rule_videos('a.srt', True)
 
@@ -6085,7 +6059,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('returns the film videos of a rule with a show'):
             t.library._rules = {'a.srt': rule(movie='one', show='x')}
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}}
             )
             t.library._kept_videos = {'shows/x': ['shows/x/x.s01e01.mkv']}
@@ -6101,7 +6075,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('returns no video for a film folder without a video'):
             t.library._rules = {'a.srt': rule(movie='two')}
-            t.library._planned = planned(
+            t.library._film_media = film_media(
                 {'movies/one': {'movies/one/one.mkv': 'movies/one/one.mkv'}}
             )
 

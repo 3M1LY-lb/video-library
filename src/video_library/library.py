@@ -2357,18 +2357,14 @@ class Library:
         show of the rule of a file: the candidates of `_rule_video`."""
         rule = self._rules[path]
         if rule and rule.movie:
-            stem = Film(rule).stem
-            node = self._film_node(rule)
-            videos = [
-                copy.video
-                for folder in (node.subtree if node else [])
-                for copy in folder.copies
-            ]  # fmt: skip
+            film = Film(rule)
+            stem = film.stem
+            media = self._film_media.get(film.folder)
             return [
-                video.source
-                for video in videos
-                    if placed or self._placements[video.source].kind == 'keep'
-                    if not rule.label or PurePosixPath(video.path).stem == stem
+                copy.source
+                for copy in (media.videos if media else [])
+                    if placed or copy.kept
+                    if not rule.label or PurePosixPath(copy.new).stem == stem
             ]  # fmt: skip
         if rule and rule.show:
             code = self._episode_code(path)
