@@ -537,6 +537,20 @@ class MainTests(TestCase):
             )
         )
 
+    @patch(f'{SRC}._inspect', autospec=True)
+    def test_runs_an_inspect_scan(t, inspect: Mock) -> None:
+        ret = main(['inspect', 'scan', '--root', 'r', '--batch', 'b.json'])
+
+        t.assertIs(ret, inspect.return_value)
+        inspect.assert_called_once_with(
+            Namespace(
+                command='inspect',
+                action='scan',
+                root=Path('r'),
+                batch=Path('b.json'),
+            )
+        )
+
     @patch('sys.stderr', new_callable=StringIO)
     @patch('sys.stdout', new_callable=StringIO)
     @patch(
@@ -834,6 +848,34 @@ class InspectLinesTests(TestCase):
         import_listing.assert_called_once_with(
             sentinel.listing, Path('b.json')
         )
+
+    @patch(f'{SRC}.scan_root', autospec=True)
+    def test_scans_a_root_folder(t, scan_root: Mock) -> None:
+        scan_root.return_value = (
+            Mock(
+                spec=cli.SaveFile,
+                files=[sentinel.file],
+                folders=[sentinel.first, sentinel.second],
+            ),
+            ['skip: link: a'],
+        )
+        arguments = Namespace(
+            action='scan', root=sentinel.root, batch=Path('b.json')
+        )
+
+        ret = cli._inspect_lines(arguments)
+
+        t.assertEqual(
+            ret,
+            [
+                'save file written to b.json',
+                'files: 1',
+                'folders: 2',
+                'skipped: 1',
+                'skip: link: a',
+            ],
+        )
+        scan_root.assert_called_once_with(sentinel.root, Path('b.json'))
 
 
 class LookupTests(TestCase):

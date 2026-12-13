@@ -12,6 +12,7 @@ from video_library.lib import (
     import_listing,
     node_records,
     read_guide,
+    scan_root,
     write_plan,
 )
 
@@ -440,3 +441,23 @@ class LibraryTreeTests(TestCase):
                     library_tree.mock_calls,
                     [call(listed.return_value, reader)],
                 )
+
+
+class ScanRootTests(TestCase):
+    """Unit tests for video_library.lib.scan_root."""
+
+    @patch(f'{SRC}.DriveScan', autospec=True)
+    @patch(f'{SRC}.SaveFile', autospec=True)
+    def test_writes_the_save_file_of_a_walk(
+        t, save_file: Mock, drive_scan: Mock
+    ) -> None:
+        drive_scan.return_value.skipped = ['skip: link: a']
+
+        ret = scan_root(Path('root'), sentinel.batch)
+
+        t.assertEqual(ret, (save_file.return_value, ['skip: link: a']))
+        drive_scan.assert_called_once_with('root')
+        save_file.assert_called_once_with(sentinel.batch)
+        save_file.return_value.make.assert_called_once_with(
+            drive_scan.return_value
+        )

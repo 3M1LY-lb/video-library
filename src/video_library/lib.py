@@ -185,6 +185,36 @@ def import_listing(listing: Path, batch: Path) -> SaveFile:
     return save_file
 
 
+def scan_root(root: Path, batch: Path) -> tuple[SaveFile, list[str]]:
+    """Write a new save file of a walk of a root folder.
+
+    Parameters
+    ----------
+    root
+        The root folder of the walk.
+    batch
+        The save file of the batch, which does not exist yet.
+
+    Returns
+    -------
+    tuple
+        The save file, which holds the listed paths, and the line of each
+        entry that the walk leaves out.
+
+    Raises
+    ------
+    FileExistsError
+        The save file exists.
+    OSError
+        A call of the system fails on the root folder or below it, or the
+        write fails.
+    ValueError
+        The save path is a symbolic link, or a name is not UTF-8 or holds
+        a control character.
+    """
+    raise NotImplementedError
+
+
 def drive_run(
     listing: Path, plan: Path, root: Path, journal: Path, scope: str = ''
 ) -> DriveRun:

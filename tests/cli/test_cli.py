@@ -357,6 +357,16 @@ def tree_bytes(folder: Path) -> dict[str, bytes]:
     }  # fmt: skip
 
 
+def listing_of(folder: Path) -> str:
+    """Return a listing of `folder` from the `lstat` facts of each path
+    under it: the kind, the size and the path per line."""
+    return ''.join(
+        f'{"d" if path.is_dir() else "f"}\t{path.lstat().st_size}\t'
+        f'{path.relative_to(folder)}\n'
+        for path in sorted(folder.rglob('*'))
+    )
+
+
 def run(
     *arguments: str, timeout: float | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -3922,6 +3932,115 @@ class InspectCommandTests(TestCase):
                 f'inspect stopped: bad save file {fifo}: not a regular file; '
                 'a regular file\n',
             )
+
+    def test_scan(t) -> None:
+        library = t.root / 'library'
+        film = library / 'movies' / 'f1.2001'
+        season = library / 'shows' / 'x' / 'season 01'
+        film.mkdir(parents=True)
+        season.mkdir(parents=True)
+        (film / 'f1.2001.mkv').write_bytes(b'0123456789')
+        (season / 'x s01e01.mkv').write_bytes(b'01234')
+        (season / 'INFO.yaml').write_bytes(b'')
+        listing = t.root / 'library.tsv'
+        listing.write_text(listing_of(library))
+        imported = t.root / 'imported.json'
+        with t.subTest('writes the save file of import, apart from state'):
+            modified = datetime.fromtimestamp(library.stat().st_mtime, UTC)
+            listed = run(
+                'inspect', 'import', '--listing', str(listing),
+                '--batch', str(imported),
+            )  # fmt: skip
+
+            ret = run(
+                'inspect', 'scan', '--root', str(library),
+                '--batch', str(t.batch),
+            )  # fmt: skip
+
+            t.assertEqual(listed.returncode, 0, listed.stderr)
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'save file written to {t.batch}\nfiles: 3\nfolders: 5\n'
+                'skipped: 0\n',
+            )
+            scanned = json.loads(t.batch.read_text())
+            expected = json.loads(imported.read_text())
+            t.assertEqual(
+                scanned['state'],
+                {
+                    'listing': {
+                        'path': str(library),
+                        'modified': modified.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                    }
+                },
+            )
+            t.assertEqual({**scanned, 'state': {}}, {**expected, 'state': {}})
+
+        with t.subTest('prints a line per skipped entry, in name order'):
+            (library / 'movies' / 'link').symlink_to('f1.2001')
+            (library / 'dangling').symlink_to('nowhere')
+            os.mkfifo(library / 'fifo')
+            batch = t.root / 'skips.json'
+
+            ret = run(
+                'inspect', 'scan', '--root', str(library),
+                '--batch', str(batch),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'save file written to {batch}\nfiles: 3\nfolders: 5\n'
+                'skipped: 3\nskip: link: dangling\n'
+                'skip: not a regular file: fifo\nskip: link: movies/link\n',
+            )
+
+        with t.subTest('stops at a save file that exists'):
+            ret = run(
+                'inspect', 'scan', '--root', str(library),
+                '--batch', str(t.batch),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'inspect stopped: save file exists: {t.batch}; import '
+                'writes a new save file only\n',
+            )
+
+        with t.subTest('stops at a root folder that does not exist'):
+            root = t.root / 'none'
+            batch = t.root / 'none.json'
+
+            ret = run(
+                'inspect', 'scan', '--root', str(root), '--batch', str(batch)
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'inspect stopped: [Errno 2] No such file or directory: '
+                f"'{root}'\n",
+            )
+            t.assertFalse(batch.exists())
+
+        with t.subTest('stops at a name that import refuses, with its line'):
+            (library / 'f\x1b').write_bytes(b'')
+            batch = t.root / 'control.json'
+
+            ret = run(
+                'inspect', 'scan', '--root', str(library),
+                '--batch', str(batch),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'inspect stopped: listing path holds a control character: '
+                'f\\x1b\n',
+            )
+            t.assertFalse(batch.exists())
 
 
 class SkillCommandTests(TestCase):
