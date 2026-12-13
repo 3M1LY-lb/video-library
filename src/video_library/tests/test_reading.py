@@ -7,8 +7,10 @@ from os import (
     O_NOFOLLOW,
     O_NONBLOCK,
     O_RDONLY,
+    stat_result,
 )
 from stat import (
+    S_IFDIR,
     S_IFIFO,
     S_IFLNK,
     S_IFREG,
@@ -18,16 +20,23 @@ from unittest import TestCase
 from unittest.mock import ANY, MagicMock, Mock, call, patch, sentinel
 
 from video_library.reading import (
+    DriveScan,
     RootFolder,
     _close,
+    _entry_in,
     _entry_of,
     _error_of,
     _Fault,
+    _Folder,
     _fstat,
     _mode_of,
+    _names,
     _now,
+    _opened,
     _Refusal,
     _state_of,
+    _step,
+    _Walk,
     _with_fault,
 )
 
@@ -813,3 +822,405 @@ class CloseTests(TestCase):
 
             t.assertEqual(caught.exception.call, 'close')
             t.assertIs(caught.exception.error, os_module.close.side_effect)
+
+
+def status(
+    mode: int, size: int = 0, device: int = 1, inode: int = 0
+) -> stat_result:
+    """Return the `lstat` facts of an entry of `mode` and `size` on
+    `device` with the inode number `inode`, changed at the time `AT`."""
+    return stat_result((mode, inode, device, 1, 0, 0, size, 0, 981173106, 0))
+
+
+class DriveScanTests(TestCase):
+    """Unit tests for video_library.reading.DriveScan."""
+
+    os: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.drive_scan = DriveScan('<root>')
+
+    def test___init__(t) -> None:
+        t.assertEqual(t.drive_scan._raw_root, '<root>')
+
+    def test_lines(t) -> None:
+        t.drive_scan._walk = _Walk(
+            AT, [('f', 5, 'a.mkv'), ('d', 4096, 'b')], []
+        )
+
+        ret = t.drive_scan.lines
+
+        t.assertEqual(ret, ['f\t5\ta.mkv', 'd\t4096\tb'])
+
+    def test_state(t) -> None:
+        t.drive_scan._walk = _Walk(AT, [], [])
+
+        ret = t.drive_scan.state
+
+        t.assertEqual(ret, {'path': '<root>', 'modified': AT})
+
+    def test_skipped(t) -> None:
+        t.drive_scan._walk = _Walk(
+            AT, [], [('link', 'a'), ('missing', 'b\x1b')]
+        )
+
+        ret = t.drive_scan.skipped
+
+        t.assertEqual(ret, ['skip: link: a', 'skip: missing: b\\x1b'])
+
+    @patch(f'{SRC}._step', autospec=True)
+    @patch(f'{SRC}._names', autospec=True)
+    def test__walk(t, names: MagicMock, step: MagicMock) -> None:
+        t.os.open.return_value = sentinel.root
+        t.os.fstat.return_value = status(S_IFDIR, 4096)
+        names.return_value = ['b', 'a']
+        with t.subTest('steps until no folder is left open'):
+            root = _Folder(sentinel.root, '', ['b', 'a'])
+            taken: list[_Folder] = []
+            step.side_effect = lambda folders, *_: taken.append(folders.pop())
+
+            ret = t.drive_scan._walk
+
+            t.assertEqual(ret, _Walk(AT, [], []))
+            t.assertEqual(taken, [root])
+            # The call holds the list that the step side effect empties.
+            step.assert_called_once_with([], 1, ret)
+            names.assert_called_once_with(sentinel.root)
+            t.assertEqual(
+                t.os.mock_calls,
+                [
+                    call.open('<root>', O_RDONLY | O_DIRECTORY | O_CLOEXEC),
+                    call.fstat(sentinel.root),
+                ],
+            )
+        with t.subTest('closes each open folder at a stop'):
+            vars(t.drive_scan).pop('_walk', None)
+            t.os.reset_mock()
+
+            def fail_below(folders: list[_Folder], *_: object) -> NoReturn:
+                folders.append(_Folder(sentinel.below, 'b/', []))
+                raise OSError(EIO, 'Input/output error')
+
+            step.side_effect = fail_below
+
+            with t.assertRaises(OSError) as caught:
+                t.drive_scan._walk
+
+            t.assertEqual(
+                str(caught.exception), '[Errno 5] Input/output error'
+            )
+            t.assertEqual(
+                t.os.close.call_args_list,
+                [call(sentinel.below), call(sentinel.root)],
+            )
+        with t.subTest('raises a failed open of the root folder'):
+            t.os.reset_mock()
+            t.os.open.side_effect = FileNotFoundError(2, 'No such file')
+
+            with t.assertRaises(OSError) as caught:
+                t.drive_scan._walk
+
+            t.assertIs(caught.exception, t.os.open.side_effect)
+            t.os.close.assert_not_called()
+
+
+class NamesTests(TestCase):
+    """Unit tests for video_library.reading._names."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_takes_the_names_in_order(t, os: MagicMock) -> None:
+        os.listdir.return_value = ['b', 'c', 'a']
+
+        ret = _names(sentinel.folder)
+
+        t.assertEqual(ret, ['c', 'b', 'a'])
+        os.listdir.assert_called_once_with(sentinel.folder)
+
+
+class StepTests(TestCase):
+    """Unit tests for video_library.reading._step."""
+
+    os: MagicMock
+    entry_in: MagicMock
+    opened: MagicMock
+    names: MagicMock
+
+    def setUp(t) -> None:
+        for target in ('os', 'entry_in', 'opened', 'names'):
+            name = target if target == 'os' else f'_{target}'
+            patcher = patch(f'{SRC}.{name}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+
+    def test__step(t) -> None:
+        with t.subTest('closes and drops a folder with no name left'):
+            folders = [
+                _Folder(sentinel.root, '', []),
+                _Folder(sentinel.folder, 'a/', []),
+            ]
+
+            _step(folders, sentinel.device, _Walk(AT, [], []))
+
+            t.assertEqual(folders, [_Folder(sentinel.root, '', [])])
+            t.os.close.assert_called_once_with(sentinel.folder)
+        with t.subTest('lists a file'):
+            walk = _Walk(AT, [], [])
+            folders = [_Folder(sentinel.folder, 'a/', ['y', 'x'])]
+            t.entry_in.return_value = ('f', 5, sentinel.inode)
+
+            _step(folders, sentinel.device, walk)
+
+            t.assertEqual(walk, _Walk(AT, [('f', 5, 'a/x')], []))
+            t.assertEqual(folders, [_Folder(sentinel.folder, 'a/', ['y'])])
+            t.entry_in.assert_called_once_with(
+                sentinel.folder, 'x', sentinel.device
+            )
+            t.opened.assert_not_called()
+        with t.subTest('lists a folder and walks below it next'):
+            walk = _Walk(AT, [], [])
+            folders = [_Folder(sentinel.folder, 'a/', ['x'])]
+            t.entry_in.return_value = ('d', 4096, sentinel.inode)
+            t.opened.return_value = sentinel.below
+            t.names.return_value = ['n']
+
+            _step(folders, sentinel.device, walk)
+
+            t.assertEqual(walk, _Walk(AT, [('d', 4096, 'a/x')], []))
+            t.assertEqual(
+                folders,
+                [
+                    _Folder(sentinel.folder, 'a/', []),
+                    _Folder(sentinel.below, 'a/x/', ['n']),
+                ],
+            )
+            t.opened.assert_called_once_with(
+                'x', sentinel.folder, (sentinel.device, sentinel.inode)
+            )
+            t.names.assert_called_once_with(sentinel.below)
+        with t.subTest('skips a folder that does not open, with no row'):
+            walk = _Walk(AT, [], [])
+            t.entry_in.return_value = ('d', 4096, sentinel.inode)
+            t.opened.side_effect = _Refusal('not readable')
+
+            _step([_Folder(sentinel.folder, 'a/', ['x'])], 1, walk)
+
+            t.assertEqual(walk, _Walk(AT, [], [('not readable', 'a/x')]))
+        with t.subTest('skips a refused entry'):
+            walk = _Walk(AT, [], [])
+            t.entry_in.side_effect = _Refusal('link')
+
+            _step([_Folder(sentinel.folder, 'a/', ['x'])], 1, walk)
+
+            t.assertEqual(walk, _Walk(AT, [], [('link', 'a/x')]))
+        with t.subTest('names the path of a failed call'):
+            t.entry_in.side_effect = OSError(EIO, 'Input/output error')
+
+            with t.assertRaises(OSError) as caught:
+                _step(
+                    [_Folder(sentinel.folder, 'a/', ['x'])],
+                    1,
+                    _Walk(AT, [], []),
+                )
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 5] Input/output error: 'a/x'"
+            )
+        for label, encoded, name, shown in (
+            (
+                'stops at a name that is not UTF-8',
+                lambda path: path.encode('utf-8', 'surrogateescape'),
+                '\udcff',
+                'a/\\udcff',
+            ),
+            (
+                'stops at a name that is not UTF-8 in a latin-1 locale',
+                lambda path: path.encode('latin-1'),
+                '\xff',
+                'a/\xff',
+            ),
+        ):
+            with t.subTest(label):
+                t.entry_in.reset_mock()
+                t.os.fsencode.side_effect = encoded
+
+                with t.assertRaises(ValueError) as caught:
+                    _step(
+                        [_Folder(sentinel.folder, 'a/', [name])],
+                        1,
+                        _Walk(AT, [], []),
+                    )
+
+                t.assertEqual(
+                    str(caught.exception), f'scan path is not UTF-8: {shown}'
+                )
+                t.entry_in.assert_not_called()
+
+
+class EntryInTests(TestCase):
+    """Unit tests for video_library.reading._entry_in."""
+
+    os: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test__entry_in(t) -> None:
+        for label, found, expected in (
+            (
+                'returns a file, its size and its inode',
+                status(S_IFREG, 5, 1, 7),
+                ('f', 5, 7),
+            ),
+            (
+                'returns a folder, its size and its inode',
+                status(S_IFDIR, 9, 1, 7),
+                ('d', 9, 7),
+            ),
+        ):
+            with t.subTest(label):
+                t.os.stat.return_value = found
+
+                ret = _entry_in(sentinel.folder, 'x', 1)
+
+                t.assertEqual(ret, expected)
+                t.os.stat.assert_called_with(
+                    'x', dir_fd=sentinel.folder, follow_symlinks=False
+                )
+        for label, found, why in (
+            ('refuses a link', status(S_IFLNK), 'link'),
+            (
+                'refuses a link to another device',
+                status(S_IFLNK, 0, 2),
+                'link',
+            ),
+            (
+                'refuses an entry on another device',
+                status(S_IFDIR, 0, 2),
+                'other device',
+            ),
+            ('refuses a special file', status(S_IFIFO), 'not a regular file'),
+        ):
+            with t.subTest(label):
+                t.os.stat.return_value = found
+
+                with t.assertRaises(_Refusal) as caught:
+                    _entry_in(sentinel.folder, 'x', 1)
+
+                t.assertEqual(str(caught.exception), why)
+        for label, error, why in (
+            ('refuses an entry that vanishes', FileNotFoundError(), 'missing'),
+            (
+                'refuses an entry that the process cannot read',
+                PermissionError(),
+                'not readable',
+            ),
+        ):
+            with t.subTest(label):
+                t.os.stat.side_effect = error
+
+                with t.assertRaises(_Refusal) as caught:
+                    _entry_in(sentinel.folder, 'x', 1)
+
+                t.assertEqual(str(caught.exception), why)
+        with t.subTest('raises another failed stat'):
+            t.os.stat.side_effect = OSError(EIO, 'Input/output error')
+
+            with t.assertRaises(OSError) as caught:
+                _entry_in(sentinel.folder, 'x', 1)
+
+            t.assertIs(caught.exception, t.os.stat.side_effect)
+
+
+class OpenedTests(TestCase):
+    """Unit tests for video_library.reading._opened."""
+
+    os: MagicMock
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test__opened(t) -> None:
+        with t.subTest('opens the folder of the stat, with no link followed'):
+            t.os.open.return_value = sentinel.below
+            t.os.fstat.return_value = status(S_IFDIR, 0, 1, 7)
+
+            ret = _opened('x', sentinel.folder, (1, 7))
+
+            t.assertIs(ret, sentinel.below)
+            t.assertEqual(
+                t.os.mock_calls,
+                [
+                    call.open('x', FOLDER_FLAGS, dir_fd=sentinel.folder),
+                    call.fstat(sentinel.below),
+                ],
+            )
+        for label, error, why in (
+            ('refuses a folder that vanishes', FileNotFoundError(), 'missing'),
+            (
+                'refuses a folder that is a link now',
+                NotADirectoryError(),
+                'changed',
+            ),
+            (
+                'refuses a folder that the process cannot read',
+                PermissionError(),
+                'not readable',
+            ),
+            (
+                'refuses a link where the kernel gives ELOOP',
+                OSError(ELOOP, 'Too many levels of symbolic links'),
+                'link',
+            ),
+        ):
+            with t.subTest(label):
+                t.os.open.side_effect = error
+
+                with t.assertRaises(_Refusal) as caught:
+                    _opened('x', sentinel.folder, (1, 7))
+
+                t.assertEqual(str(caught.exception), why)
+        for label, found in (
+            (
+                'refuses a folder on another device now',
+                status(S_IFDIR, 0, 2, 7),
+            ),
+            (
+                'refuses another folder in its place',
+                status(S_IFDIR, 0, 1, 8),
+            ),
+        ):
+            with t.subTest(label):
+                t.os.reset_mock()
+                t.os.open.side_effect = None
+                t.os.fstat.return_value = found
+
+                with t.assertRaises(_Refusal) as caught:
+                    _opened('x', sentinel.folder, (1, 7))
+
+                t.assertEqual(str(caught.exception), 'changed')
+                t.os.close.assert_called_once_with(sentinel.below)
+        with t.subTest('closes the folder at a failed fstat'):
+            t.os.reset_mock()
+            t.os.fstat.side_effect = OSError(EIO, 'Input/output error')
+
+            with t.assertRaises(OSError) as caught:
+                _opened('x', sentinel.folder, (1, 7))
+
+            t.assertIs(caught.exception, t.os.fstat.side_effect)
+            t.os.close.assert_called_once_with(sentinel.below)
+        with t.subTest('raises another failed open'):
+            t.os.reset_mock()
+            t.os.open.side_effect = OSError(EIO, 'Input/output error')
+
+            with t.assertRaises(OSError) as caught:
+                _opened('x', sentinel.folder, (1, 7))
+
+            t.assertIs(caught.exception, t.os.open.side_effect)
+            t.os.close.assert_not_called()

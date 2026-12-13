@@ -37,11 +37,12 @@ from datetime import (
     datetime,
 )
 from errno import ELOOP
+from functools import cached_property
 from stat import (
     S_ISLNK,
     S_ISREG,
 )
-from typing import Any, Self
+from typing import Any, NamedTuple, Self
 from zlib import crc32
 
 from .listing import path_problem
@@ -296,3 +297,138 @@ def _mode_of(name: str, folder: int) -> int:
     if S_ISLNK(mode):
         raise _Refusal('link')
     return mode
+
+
+class DriveScan:
+    """The listing of the files and folders below a root folder, by one
+    walk that reads names and `lstat` facts only.
+
+    The walk opens each folder by its name in the folder above it, with no
+    link followed, and does not leave the device of the root folder. It
+    opens no file and writes nothing.
+
+    Parameters
+    ----------
+    root
+        The root folder. Only the caller names it. A root folder that is a
+        symbolic link opens: the caller chose it.
+    """
+
+    def __init__(self, root: str) -> None:
+        self._raw_root = root
+
+    @property
+    def lines(self) -> list[str]:
+        """The listing line of each file, and of each folder that opens,
+        below the root folder: the kind, the size in bytes and the path,
+        separated by tabs.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails on the root folder, or on a path
+            below it for a reason other than a skip.
+        ValueError
+            A name is not UTF-8.
+        """
+        raise NotImplementedError
+
+    @property
+    def state(self) -> dict[str, str]:
+        """The root folder as the caller names it, and the change time of
+        the root folder in UTC.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails, as for `lines`.
+        ValueError
+            A name is not UTF-8.
+        """
+        raise NotImplementedError
+
+    @property
+    def skipped(self) -> list[str]:
+        """The line of each entry that the listing leaves out, in the order
+        of the walk: why the walk skips it, and its path.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails, as for `lines`.
+        ValueError
+            A name is not UTF-8.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _walk(self) -> '_Walk':
+        """The rows and the skips of one walk, and the change time of the
+        root folder. The public members read this one walk, so that they
+        agree when the drive changes.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails on the root folder, or on a path
+            below it for a reason other than a skip.
+        ValueError
+            A name is not UTF-8.
+        """
+        raise NotImplementedError
+
+
+class _Walk(NamedTuple):
+    """The change time of the root folder, the kind, size and path of each
+    listed entry, and the reason and path of each skipped entry."""
+
+    modified: str
+    rows: list[tuple[str, int, str]]
+    skips: list[tuple[str, str]]
+
+
+class _Folder(NamedTuple):
+    """A folder that the walk holds open: its descriptor, the start of the
+    paths below it, and the names that the walk has yet to take."""
+
+    descriptor: int
+    prefix: str
+    names: list[str]
+
+
+def _names(folder: int) -> list[str]:
+    """Return the names in the folder `folder`, the first name last, so
+    that `pop` takes the names in order."""
+    raise NotImplementedError
+
+
+def _step(folders: list[_Folder], device: int, walk: _Walk) -> None:
+    """Take the next name of the last folder of `folders` into `walk`.
+
+    Append a listed folder to `folders`, so that the walk goes below it
+    next. Close and drop the last folder when it holds no name left.
+
+    Raises
+    ------
+    OSError
+        A call of the system fails for a reason other than a skip. The
+        error names the path below the root folder.
+    ValueError
+        The name is not UTF-8.
+    """
+    raise NotImplementedError
+
+
+def _entry_in(folder: int, name: str, device: int) -> tuple[str, int, int]:
+    """Return the kind of `name` in the folder `folder`, `f` or `d`, its
+    size in bytes and its inode number, by a stat that follows no link.
+    Refuse an entry that the listing leaves out."""
+    raise NotImplementedError
+
+
+def _opened(name: str, folder: int, identity: tuple[int, int]) -> int:
+    """Return a descriptor of the folder `name` in the folder `folder`,
+    open for the walk, with no link followed. Refuse a folder that is gone,
+    that is no folder now, that the process cannot read, or whose device
+    and inode differ from `identity`, the device and inode of its stat."""
+    raise NotImplementedError

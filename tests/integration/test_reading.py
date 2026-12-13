@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from signal import SIGALRM, alarm, signal
 from socket import AF_UNIX, socket
@@ -7,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import ANY
 
-from video_library.reading import RootFolder
+from video_library.reading import DriveScan, RootFolder
 
 TIME = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 
@@ -141,3 +142,121 @@ class RootFolderTests(TestCase):
                 with RootFolder(str(t.root)) as root_folder:
                     ret = root_folder.read(path)
                 t.assertEqual(ret, {'at': ANY, 'refused': refused})
+
+
+class DriveScanTests(TestCase):
+    """Integration tests for video_library.reading.DriveScan."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.film = t.root / 'movies' / 'f1.2001'
+        t.film.mkdir(parents=True)
+        (t.film / 'f1.2001.mkv').write_bytes(b'0123456789')
+        (t.root / 'empty').mkdir()
+        (t.root / 'movies' / 'link').symlink_to('f1.2001')
+        (t.root / 'dangling').symlink_to('nowhere')
+        os.mkfifo(t.root / 'fifo')
+        t.drive_scan = DriveScan(str(t.root))
+
+    def test_lines(t) -> None:
+        with t.subTest('lists each file and folder below the root folder'):
+            folders = ('empty', 'movies', 'movies/f1.2001')
+            sizes = [(t.root / path).lstat().st_size for path in folders]
+            before = tree_of(t.root)
+            descriptor = lowest_free_descriptor()
+
+            ret = t.drive_scan.lines
+
+            t.assertEqual(
+                ret,
+                [
+                    f'd\t{sizes[0]}\tempty',
+                    f'd\t{sizes[1]}\tmovies',
+                    f'd\t{sizes[2]}\tmovies/f1.2001',
+                    'f\t10\tmovies/f1.2001/f1.2001.mkv',
+                ],
+            )
+            t.assertEqual(tree_of(t.root), before)
+            t.assertEqual(lowest_free_descriptor(), descriptor)
+        with t.subTest('leaves out a folder that does not open'):
+            vars(t.drive_scan).pop('_walk', None)
+            (t.root / 'empty').chmod(0)
+            t.addCleanup((t.root / 'empty').chmod, 0o700)
+
+            ret = t.drive_scan.lines
+
+            t.assertEqual(
+                ret,
+                [
+                    f'd\t{sizes[1]}\tmovies',
+                    f'd\t{sizes[2]}\tmovies/f1.2001',
+                    'f\t10\tmovies/f1.2001/f1.2001.mkv',
+                ],
+            )
+        with t.subTest('opens a root folder that is a symbolic link'):
+            ret = DriveScan(str(t.root / 'movies' / 'link')).lines
+
+            t.assertEqual(ret, ['f\t10\tf1.2001.mkv'])
+        with t.subTest('stops at a root folder that is a file'):
+            root = t.film / 'f1.2001.mkv'
+
+            with t.assertRaises(NotADirectoryError) as caught:
+                DriveScan(str(root)).lines
+
+            t.assertEqual(
+                str(caught.exception), f"[Errno 20] Not a directory: '{root}'"
+            )
+        with t.subTest('stops at a name that is not UTF-8'):
+            vars(t.drive_scan).pop('_walk', None)
+            (t.root / os.fsdecode(b'f\xff')).write_bytes(b'')
+
+            with t.assertRaises(ValueError) as caught:
+                t.drive_scan.lines
+
+            t.assertEqual(
+                str(caught.exception), 'scan path is not UTF-8: f\\udcff'
+            )
+
+    def test_state(t) -> None:
+        modified = datetime.fromtimestamp(t.root.stat().st_mtime, UTC)
+
+        ret = t.drive_scan.state
+
+        t.assertEqual(
+            ret,
+            {
+                'path': str(t.root),
+                'modified': modified.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            },
+        )
+
+    def test_skipped(t) -> None:
+        with t.subTest('skips each link and each special file'):
+            ret = t.drive_scan.skipped
+
+            t.assertEqual(
+                ret,
+                [
+                    'skip: link: dangling',
+                    'skip: not a regular file: fifo',
+                    'skip: link: movies/link',
+                ],
+            )
+        with t.subTest('skips a folder that does not open'):
+            vars(t.drive_scan).pop('_walk', None)
+            (t.root / 'empty').chmod(0)
+            t.addCleanup((t.root / 'empty').chmod, 0o700)
+
+            ret = t.drive_scan.skipped
+
+            t.assertEqual(
+                ret,
+                [
+                    'skip: link: dangling',
+                    'skip: not readable: empty',
+                    'skip: not a regular file: fifo',
+                    'skip: link: movies/link',
+                ],
+            )
