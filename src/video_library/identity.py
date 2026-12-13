@@ -13,9 +13,16 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .batch import SaveFile
-from .catalog import Rule
+from .catalog import Catalog, Rule
+from .controls import escaped
+from .kodi import clean_title
+from .listing import Listing
+from .names import slug
+from .paths import Layout, is_video
+from .placement import Film
 from .reading import DriveScan
-from .tmdb import Cache, Entry
+from .records import record_fields
+from .tmdb import Cache, Entry, Miss
 from .tree import Folder, Holdings, LibraryTree
 
 _STOPS = (OSError, ValueError)
@@ -81,7 +88,18 @@ def identities(
     ValueError
         The save file has a fault.
     """
-    raise NotImplementedError
+    tree = LibraryTree(save_file)
+    # The save file loads here, so that its stop ends the command and does
+    # not become a question of each folder.
+    _ = tree.folders
+    # Each identity reads the other identities of the call from this list,
+    # which is full before the first read.
+    call: list[Identity] = []
+    call.extend(
+        Identity(folder, tree, save_file.name, cache, keys, kind, call)
+        for folder in folders
+    )
+    return call
 
 
 class Identity:
@@ -117,103 +135,145 @@ class Identity:
     def records(self) -> list[list[str]]:
         """The fields of each record of the folder, then of each
         question."""
-        raise NotImplementedError
+        return [*self._parts[0], *self.questions]
 
     @cached_property
     def _parts(self) -> tuple[list[list[str]], list[list[str]]]:
         """The records and the questions of the folder; after a stop of the
         library or the cache, the records of the name and the walk, with
         the stop as a question."""
-        raise NotImplementedError
+        try:
+            return self._found_records, self._found_questions
+        except _STOPS as stop:
+            records = [self._folder_record, *self._skip_records]
+            question = record_fields(
+                'question: the name or the cache stops: fix what the stop '
+                'names',
+                stop=str(stop),
+            )
+            return records, [*self._walk_questions, question]
 
     @cached_property
     def _found_records(self) -> list[list[str]]:
         """The records of the name, the walk, `inspect has`, `inspect node`,
         the cache, and the new path."""
-        raise NotImplementedError
+        return [
+            self._folder_record,
+            *self._skip_records,
+            *self._holdings.records,
+            *self._node_records,
+            *self._answer.records,
+            *self._new_records,
+        ]
 
     @cached_property
     def _folder_record(self) -> list[str]:
         """The `folder` record: the path as given, the title and the year
         of the name, and the count of the videos of a walk that does not
         stop."""
-        raise NotImplementedError
+        return record_fields(
+            'folder',
+            path=self.folder,
+            title=self._title,
+            year=self._year,
+            videos=None if self._walk.stop else len(self._videos),
+        )
 
     @cached_property
     def _title(self) -> str:
         """The title that Kodi reads from the folder name."""
-        raise NotImplementedError
+        return self._name_read[0]
 
     @cached_property
     def _name_read(self) -> tuple[str, str]:
         """The title and the year text that Kodi reads from the folder
         name."""
-        raise NotImplementedError
+        return clean_title(self.folder.name)
 
     @cached_property
     def _year(self) -> int | None:
         """The year of the folder name, or None."""
-        raise NotImplementedError
+        return int(self._name_read[1]) if self._name_read[1] else None
 
     @cached_property
     def _walk(self) -> '_Walk':
         """The files and the skip lines of the walk of the folder, or its
         stop; an arrival that is a link stops the walk before it opens."""
-        raise NotImplementedError
+        try:
+            if self.folder.is_symlink():
+                return _Walk([], [], _LINK)
+            files = Listing(self._scan.lines).files
+            return _Walk([file.path for file in files], self._scan.skipped, '')
+        except _STOPS as stop:
+            return _Walk([], [], str(stop))
 
     @cached_property
     def _scan(self) -> DriveScan:
         """The walk of the folder: names and sizes only."""
-        raise NotImplementedError
+        return DriveScan(str(self.folder))
 
     @cached_property
     def _videos(self) -> list[str]:
         """The listed videos of the folder."""
-        raise NotImplementedError
+        return [path for path in self._walk.files if is_video(path)]
 
     @cached_property
     def _skip_records(self) -> list[list[str]]:
         """The `skip` line of each entry that the walk leaves out."""
-        raise NotImplementedError
+        return [[line] for line in self._walk.skipped]
 
     @cached_property
     def _holdings(self) -> Holdings:
         """The folders of the library with the title and the year of the
         name, as `inspect has` finds them."""
-        raise NotImplementedError
+        return Holdings(
+            self._tree, self._kind.side, self._title, self._year, self._scope
+        )
 
     @cached_property
     def _kind(self) -> _Kind:
         """The names of the kind of the folder: a film without `--type`."""
-        raise NotImplementedError
+        return KINDS[self._raw_kind or 'film']
 
     @cached_property
     def _node_records(self) -> list[list[str]]:
         """The records of `inspect node` on each folder that holds the
         film."""
-        raise NotImplementedError
+        if self._kind.key != 'movie':
+            return []
+        return [fields for folder in self._held for fields in folder.records]
 
     @cached_property
     def _held(self) -> list[Folder]:
         """The folders that hold the title, each once: each match of the
         name, each match of the cache entry, then the film folder of the
         rule when the library lists it."""
-        raise NotImplementedError
+        folders = [*self._holdings.matches, *self._entry_matches]
+        own = self._tree.folders.get(self._film_folder)
+        if own is not None:
+            folders.append(own)
+        return [
+            folder
+            for index, folder in enumerate(folders)
+                if folder not in folders[:index]
+        ]  # fmt: skip
 
     @cached_property
     def _film_folder(self) -> str:
         """The folder of the film of the rule, or an empty text."""
-        raise NotImplementedError
+        if self._rule is None or self._kind.key != 'movie':
+            return ''
+        return Film(self._rule).folder
 
     @cached_property
     def _rule(self) -> Rule | None:
         """The rule of the folder, or None."""
-        raise NotImplementedError
+        return self._ruled if isinstance(self._ruled, Rule) else None
 
     @cached_property
     def _refusal(self) -> str:
         """The refusal of the catalog, or an empty text."""
-        raise NotImplementedError
+        return self._ruled if isinstance(self._ruled, str) else ''
 
     @cached_property
     def _ruled(self) -> Rule | str | None:
@@ -221,231 +281,454 @@ class Identity:
         the catalog; None without the facts of a rule: a name form of a
         cache entry, a walk that does not stop, and a folder name in
         UTF-8."""
-        raise NotImplementedError
+        if not self._name_form or self._walk.stop or self._name_questions:
+            return None
+        try:
+            return Catalog(self._table).rule(f'{self.folder.name}/')
+        except ValueError as refusal:
+            return str(refusal)
 
     @cached_property
     def _answer(self) -> '_Answer':
         """The answer of the cache: by the id of `--id`; else by the title
         and the year of the name; after a miss of the year, by the title
         alone, with a question when that finds the title."""
-        raise NotImplementedError
+        if 'tmdb' in self._keys:
+            return self._answer_of(self._keys['tmdb'], [])
+        dated = self._lookup(self._year)
+        if dated.question != _NO_ENTRY or self._year is None:
+            return dated
+        undated = self._lookup(None)
+        if undated.question == _NO_ENTRY:
+            return dated
+        if undated.entry is None:
+            return undated
+        return undated._replace(question=self._year_question(undated.entry))
 
     def _lookup(self, year: int | None) -> '_Answer':
         """Return the answer of the cache on the title of the name and
         `year`, as `lookup film --name` gives it."""
-        raise NotImplementedError
+        start = len(self._cache.pinned)
+        try:
+            ident = self._cache.find(self._kind.cache, self._title, year)
+        except Miss as miss:
+            return _Answer(
+                _fields(miss.lines), None, _miss_question(miss.lines)
+            )
+        # `pinned` of a cache that several folders share also holds the
+        # pins of the folders before this one.
+        return self._answer_of(ident, self._cache.pinned[start:])
 
     def _answer_of(self, ident: int, pins: list[str]) -> '_Answer':
         """Return the answer of the entry `ident`, after the `pin` records
         `pins`."""
-        raise NotImplementedError
+        entry = self._cache.entry(self._kind.cache, ident)
+        return _Answer(_fields([*pins, *entry.lines]), entry, '')
 
     def _year_question(self, entry: Entry) -> str:
         """Return the question of an entry of another year than the name."""
-        raise NotImplementedError
+        stated = entry.year or 'none'
+        return (
+            f'question: the name gives {self._year} and the cache gives '
+            f'{stated}: --id {entry.id}'
+        )
 
     @cached_property
     def _name_form(self) -> str:
         """The library name of the title: the slug of the cache title, with
         the year of the cache, or else of the name, after a dot; an empty
         text without a cache entry."""
-        raise NotImplementedError
+        if self._answer.entry is None:
+            return ''
+        words = slug(self._answer.entry.title)
+        year = self._answer.entry.year or self._year
+        if words and year:
+            return f'{words}.{year}'
+        return words
 
     @cached_property
     def _table(self) -> str:
         """The `[[rule]]` table of the folder as TOML text."""
-        raise NotImplementedError
+        lines = [
+            f'{key} = {_toml(value)}'
+            for key, value in self._table_keys.items()
+        ]
+        return '\n'.join(['[[rule]]', *lines]) + '\n'
 
     @cached_property
     def _table_keys(self) -> dict[str, str | int]:
         """The keys of the rule: the match of the folder name, the name of
         the title, the TMDb id, then the keys of the flags."""
-        raise NotImplementedError
+        return {
+            'match': self._match,
+            self._kind.key: self._name_form,
+            'tmdb': self._answer.entry.id,
+            **self._keys,
+        }
 
     @cached_property
     def _match(self) -> str:
         """The match of the rule: the folder name as a path part."""
-        raise NotImplementedError
+        return f'(?:^|/){re.escape(self.folder.name)}/'
 
     @cached_property
     def _entry_matches(self) -> list[Folder]:
         """The folders of the library with the title and the year of the
         cache entry, as `inspect has` finds them; none without a name
         form."""
-        raise NotImplementedError
+        if not self._name_form:
+            return []
+        return Holdings(
+            self._tree,
+            self._kind.side,
+            self._answer.entry.title,
+            self._answer.entry.year,
+            self._scope,
+        ).matches
 
     @cached_property
     def _new_records(self) -> list[list[str]]:
         """The `new` record of the rule: the new path, and whether the
         library leaves it free."""
-        raise NotImplementedError
+        if not self.new_path:
+            return []
+        free = 'yes' if self._free else 'no'
+        return [record_fields('new', path=self.new_path, free=free)]
 
     @cached_property
     def new_path(self) -> str:
         """The library path that the rule gives, or an empty text without
         a rule, without 1 video of a film, or after a stop."""
-        raise NotImplementedError
+        try:
+            return self._new_path
+        except _STOPS:
+            return ''
 
     @cached_property
     def _new_path(self) -> str:
         """The library path that the rule gives: the film path with the
         extension of its 1 video, or the folder of the show; or an empty
         text."""
-        raise NotImplementedError
+        if self._rule is None:
+            return ''
+        if self._kind.key != 'movie':
+            return Layout('shows', self._rule.show).folder
+        if len(self._videos) != 1:
+            return ''
+        return Film(self._rule).path(self._extension)
 
     @cached_property
     def _extension(self) -> str:
         """The extension of the video, in lower case."""
-        raise NotImplementedError
+        return self._videos[0].rpartition('.')[2].lower()
 
     @cached_property
     def _free(self) -> bool:
         """Whether the library lists nothing at the new path."""
-        raise NotImplementedError
+        return self.new_path not in self._taken_paths
 
     @cached_property
     def _taken_paths(self) -> set[str]:
         """The listed paths that the new path can meet: the files of the
         film folder, or each folder for a series."""
-        raise NotImplementedError
+        if self._kind.key != 'movie':
+            return set(self._tree.folders)
+        listed = self._tree.listed_files.get(self._film_folder, [])
+        return {file.path for file in listed}
 
     @cached_property
     def _found_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
         library, the cache, the rule, the new path, the match, and the
         other arrivals."""
-        raise NotImplementedError
+        return [
+            *self._walk_questions,
+            *self._name_questions,
+            *self._side_questions,
+            *self._video_questions,
+            *self._held_questions,
+            *self._namesake_questions,
+            *self._answer_questions,
+            *self._rule_questions,
+            *self._path_questions,
+            *self._fit_questions,
+            *self._clash_questions,
+        ]
 
     @cached_property
     def _walk_questions(self) -> list[list[str]]:
         """The question of a walk that stops."""
-        raise NotImplementedError
+        if self._walk.stop:
+            return [
+                record_fields(
+                    'question: the walk of the folder stops: give an arrival '
+                    'folder',
+                    stop=self._walk.stop,
+                )
+            ]
+        return []
 
     @cached_property
     def _name_questions(self) -> list[list[str]]:
         """The question of a folder name that is not UTF-8."""
-        raise NotImplementedError
+        if _SURROGATE.search(self.folder.name):
+            return [
+                ['question: the folder name is not UTF-8: rename the folder']
+            ]
+        return []
 
     @cached_property
     def _side_questions(self) -> list[list[str]]:
         """The question of an arrival below a side folder of a library."""
-        raise NotImplementedError
+        return [
+            [
+                (
+                    f'question: the arrival lies below {side}/: move it '
+                    'out of the library folders'
+                )
+            ]
+            for side in self._sides_above[:1]
+        ]
 
     @cached_property
     def _sides_above(self) -> list[str]:
         """The names of library sides, such as `movies`, among the folders
         above the arrival."""
-        raise NotImplementedError
+        return [
+            part
+            for part in self.folder.absolute().parent.parts
+                if part in _SIDES
+        ]  # fmt: skip
 
     @cached_property
     def _video_questions(self) -> list[list[str]]:
         """The question of a film folder without exactly 1 video."""
-        raise NotImplementedError
+        if self._kind.key != 'movie' or self._walk.stop:
+            return []
+        if not self._videos:
+            return [
+                [
+                    (
+                        'question: no video in the folder: give a folder '
+                        'with 1 video'
+                    )
+                ]
+            ]
+        if len(self._videos) > 1:
+            return [
+                [
+                    (
+                        f'question: {len(self._videos)} videos in the '
+                        'folder: give a folder with 1 video'
+                    )
+                ]
+            ]
+        return []
 
     @cached_property
     def _held_questions(self) -> list[list[str]]:
         """The question of each folder that holds the film, without
         `--label`."""
-        raise NotImplementedError
+        if self._kind.key != 'movie' or 'label' in self._keys:
+            return []
+        return [
+            record_fields(
+                'question: the library holds the title: --label <word>',
+                path=folder.path,
+                holds=_key_text(folder),
+            )
+            for folder in self._held
+        ]
 
     @cached_property
     def _namesake_questions(self) -> list[list[str]]:
         """The question of each namesake that another `--type` files,
         without `--type`."""
-        raise NotImplementedError
+        if self._raw_kind is not None:
+            return []
+        return [
+            record_fields(
+                f'question: {text}: --type film or --type series',
+                path=folder.path,
+            )
+            for folder, text in self._namesakes
+        ]
 
     @cached_property
     def _namesakes(self) -> list[tuple[Folder, str]]:
         """Each candidate of `_holdings` that another `--type` files, with
         the words of its question: a namesake below a show, and a show on
         the other side."""
-        raise NotImplementedError
+        return [
+            (folder, _NAMESAKES[why, folder.kind])
+            for folder, why in self._holdings.candidates
+                if (why, folder.kind) in _NAMESAKES
+        ]  # fmt: skip
 
     @cached_property
     def _answer_questions(self) -> list[list[str]]:
         """The question of the answer of the cache; a namesake question
         takes the place of the question of no entry."""
-        raise NotImplementedError
+        question = self._answer.question
+        if not question or (
+            question == _NO_ENTRY and self._namesake_questions
+        ):
+            return []
+        return [[question]]
 
     @cached_property
     def _rule_questions(self) -> list[list[str]]:
         """The question of a cache title without a name form, and of a rule
         that the catalog refuses."""
-        raise NotImplementedError
+        if self._answer.entry is not None and not self._name_form:
+            return [
+                [
+                    (
+                        'question: no letter or digit in the cache title: '
+                        'write the rule by hand'
+                    )
+                ]
+            ]
+        if self._refusal:
+            return [
+                record_fields(
+                    'question: the catalog refuses the rule: change the flag',
+                    refusal=self._refusal,
+                )
+            ]
+        return []
 
     @cached_property
     def _path_questions(self) -> list[list[str]]:
         """The question of a new path with a name past 255 bytes, and of a
         film path that the library lists outside a held folder."""
-        raise NotImplementedError
+        if self._long_names:
+            return [
+                [
+                    (
+                        'question: a name of the new path passes 255 bytes: '
+                        'write the rule by hand'
+                    )
+                ]
+            ]
+        if (
+            self._kind.key == 'movie'
+            and self.new_path
+            and not (self._free or self._held_questions)
+        ):
+            return [
+                record_fields(
+                    'question: the new path is taken: --label <word>',
+                    path=self.new_path,
+                )
+            ]
+        return []
 
     @cached_property
     def _long_names(self) -> list[str]:
         """The names of the new path past 255 bytes."""
-        raise NotImplementedError
+        return [
+            name
+            for name in self.new_path.split('/')
+                if len(name.encode()) > 255
+        ]  # fmt: skip
 
     @cached_property
     def _fit_questions(self) -> list[list[str]]:
         """The question of a match that fits a path outside the arrival."""
-        raise NotImplementedError
+        if not self._fits:
+            return []
+        return [
+            record_fields(
+                'question: the match fits a path outside the arrival: rename '
+                'the arrival folder',
+                fits=len(self._fits),
+                path=self._fits[0],
+            )
+        ]
 
     @cached_property
     def _fits(self) -> list[str]:
         """The paths outside the arrival that the match fits, as the
         catalog searches each path."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._outside_paths
+                if self._pattern.search(path)
+        ]  # fmt: skip
 
     @cached_property
     def _pattern(self) -> re.Pattern[str]:
         """The match of the rule, compiled as the catalog compiles it."""
-        raise NotImplementedError
+        return re.compile(self._match)
 
     @cached_property
     def _outside_paths(self) -> list[str]:
         """Each folder and each listed file of the library, then the paths
         of each other arrival of the call, as a match meets them."""
-        raise NotImplementedError
+        return [
+            *(f'{path}/' for path in self._tree.folders),
+            *(
+                file.path
+                for files in self._tree.listed_files.values()
+                for file in files
+            ),
+            *(path for peer in self._peers for path in peer.paths),
+        ]  # fmt: skip
 
     @cached_property
     def _peers(self) -> list['Identity']:
         """The identities of the other arrival folders of the call."""
-        raise NotImplementedError
+        return [peer for peer in self._call if peer is not self]
 
     @cached_property
     def paths(self) -> list[str]:
         """The absolute path of the folder with a closing slash, then the
         path of each file of its walk, as the match of another arrival meets
         them."""
-        raise NotImplementedError
+        return [
+            self._root,
+            *(f'{self._root}{file}' for file in self._walk.files),
+        ]
 
     @cached_property
     def _root(self) -> str:
         """The absolute path of the folder with a closing slash."""
-        raise NotImplementedError
+        return f'{self.folder.absolute().as_posix()}/'
 
     @cached_property
     def _clash_questions(self) -> list[list[str]]:
         """The question of a new path that another arrival of the call
         gets too."""
-        raise NotImplementedError
+        if not self.new_path or self.new_path not in self._peer_paths:
+            return []
+        return [
+            record_fields(
+                'question: another arrival gets the path: identify 1 folder '
+                'with --label <word>',
+                path=self.new_path,
+            )
+        ]
 
     @cached_property
     def _peer_paths(self) -> list[str]:
         """The new path of each other arrival folder of the call."""
-        raise NotImplementedError
+        return [peer.new_path for peer in self._peers]
 
     @cached_property
     def questions(self) -> list[list[str]]:
         """The fields of each open question of the folder. The first field
         ends with the flag or the command that settles the question; a
         field after it holds data."""
-        raise NotImplementedError
+        return self._parts[1]
 
     @cached_property
     def table(self) -> str:
         """The `[[rule]]` table of the folder as TOML text, or an empty text
         while a question is open."""
-        raise NotImplementedError
+        if self.questions:
+            return ''
+        return self._table
 
 
 class _Walk(NamedTuple):
@@ -468,29 +751,37 @@ class _Answer(NamedTuple):
 
 def _fields(lines: list[str]) -> list[list[str]]:
     """Return the fields of each tab-separated record of `lines`."""
-    raise NotImplementedError
+    return [line.split('\t') for line in lines]
 
 
 def _miss_question(lines: list[str]) -> str:
     """Return the question of the lines of a miss: no entry, or 2 or more
     candidates."""
-    raise NotImplementedError
+    if lines[0].startswith('miss:'):
+        return _NO_ENTRY
+    return f'question: {len(lines)} cache entries: --id <id>'
 
 
 def _key_text(folder: Folder) -> str:
     """Return the name and the year of a library folder, joined by a
     space."""
-    raise NotImplementedError
+    return ' '.join(str(part) for part in folder.key if part is not None)
 
 
 def _toml(value: str | int) -> str:
     """Return `value` as a TOML value: an integer as it is, and a text as a
     basic string, so that the escape form of the table is the table."""
-    raise NotImplementedError
+    if isinstance(value, int):
+        return str(value)
+    return '"' + ''.join(_toml_char(char) for char in value) + '"'
 
 
 def _toml_char(char: str) -> str:
     """Return 1 character of a TOML basic string: a quote and a backslash
     with a backslash before it, each character that `escaped` changes in
     its `\\U` form, and each other character as it is."""
-    raise NotImplementedError
+    if char in _TOML_ESCAPES:
+        return _TOML_ESCAPES[char]
+    if escaped(char) != char:
+        return f'\\U{ord(char):08X}'
+    return char
