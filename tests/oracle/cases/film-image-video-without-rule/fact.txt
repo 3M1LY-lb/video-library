@@ -1,0 +1,1 @@
+Image: beside a video without a rule, the stop lists the video alone.

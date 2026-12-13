@@ -7,6 +7,7 @@ from typing import NamedTuple, Protocol
 
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
 from .episode_name import CODE, EpisodeName, episode_words
+from .kodi import STACK_EXPRESSIONS
 from .names import padded, slug
 from .paths import (
     SHOW_NFO,
@@ -95,6 +96,20 @@ TOOL_TAGS = re.compile(
     rf'(?:{REGION_TAG}?{ROLE_TAG}?|{NUMBER_TAG})'
     rf'|{NUMBER_TAG}?'
 )
+# The tail of an image name after the stem of its video, in lower case:
+# words of ASCII letters and digits, each after one `.`, `-` or `_`. A
+# `/` fails it, so the tail stays in the file name.
+_IMAGE_TAIL = re.compile(r'(?:[._-][a-z0-9]+)*')
+# A word of an image tail, after a dot, that keeps the image off the
+# route of its video: a tag that the tool reads (a number, a region, a
+# role, a language, or a copy label), `sample`, which `check` refuses in
+# a new path, or an artwork word.
+_TAG_WORD = re.compile(
+    rf'{NUMBER_TAG}|{REGION_TAG}|{ROLE_TAG}'
+    rf'|\.(?:{"|".join(LANGUAGES)}|copy[0-9]+|sample|{ARTWORK_WORDS})'
+)
+# The stack expressions of Kodi that read a part word, such as `cd2`.
+_PART_STACKS = STACK_EXPRESSIONS[:2]
 # The tags of a subtitle name with a number beside a label, a region or a
 # role. A label takes the place of a number, so `check` refuses such a
 # settled name.
@@ -527,6 +542,55 @@ class Placement:
             and not self.show_artwork_path
             and self.artwork_owner not in self._listed_videos
         )
+
+    @property
+    def follows_video(self) -> bool:
+        """Whether the file is an image that follows a listed video of its
+        folder (`image_owner`) under a rule. Its tail (`_raw_tail`) holds
+        words of `_IMAGE_TAIL`, and no artwork word or tag."""
+        raise NotImplementedError
+
+    @property
+    def image_owner(self) -> str:
+        """The path without extension of the listed video that an image
+        follows: the longest of `_image_owners`. An image with an artwork
+        word, such as a thumb, and an image without such a video take the
+        path without extension and artwork word."""
+        raise NotImplementedError
+
+    @property
+    def _image_owners(self) -> list[str]:
+        """The paths without extension of the listed videos that are
+        `_path_stem`, or that start it before a `.`, `-` or `_`."""
+        raise NotImplementedError
+
+    @property
+    def _path_stem(self) -> str:
+        """The path without its extension."""
+        raise NotImplementedError
+
+    @property
+    def _raw_tail(self) -> str:
+        """The rest of `_path_stem` after `image_owner`, in lower case."""
+        raise NotImplementedError
+
+    @property
+    def _tagged_tail(self) -> bool:
+        """Whether a word of `_raw_tail` fits `_TAG_WORD`, or Kodi reads a
+        part of a stack in the tail (`_PART_STACKS`), such as `cd2`."""
+        raise NotImplementedError
+
+    @property
+    def _tail_words(self) -> list[str]:
+        """The words of `_raw_tail`, without the `.`, `-` or `_` before
+        each."""
+        raise NotImplementedError
+
+    @property
+    def image_tail(self) -> str:
+        """`_raw_tail` with each `_` as `.`: the part of the name that an
+        image keeps after the new stem of its video."""
+        raise NotImplementedError
 
     @property
     def _video_kind(self) -> str:

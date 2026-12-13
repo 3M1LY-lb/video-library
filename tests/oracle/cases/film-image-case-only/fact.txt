@@ -1,0 +1,1 @@
+Image: an image whose new path differs from its path only in case stops plan as an unplanned file.

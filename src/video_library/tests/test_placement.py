@@ -147,6 +147,27 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        for path, fields, expected in (
+            ('x/f.one.jpg', {'movie': 'f.2001'}, 'image'),
+            ('x/f.one_art.jpg', {'show': 'x'}, 'image'),
+            ('x/f.one-rekako.jpg', {'movie': 'f.2001'}, 'remove'),
+            ('x/f.one-thumb.jpg', {'show': 'x'}, 'thumb'),
+            ('x/f.one-poster.jpg', {'movie': 'f.2001'}, 'artwork'),
+            ('x/f.one-poster.jpg', {'show': 'x'}, 'unplanned'),
+            ('x/f.jpg', {'movie': 'f.2001'}, 'unplanned'),
+            ('x/f.one.extras/a.jpg', {'movie': 'f.2001'}, 'unplanned'),
+            ('x/f.one-Thumb.jpg', {'show': 'x'}, 'unplanned'),
+        ):
+            with t.subTest(f'{path} {fields} beside the video f.one'):
+                t.placement._path = path
+                t.placement._rule = rule(**fields)
+                t.placement._movie_nfo = False
+                t.placement._listed_videos = frozenset({'x/f.one'})
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, expected)
+
     def test_season(t) -> None:
         for path, fields, expected in (
             ('Show/Show.S01E02.1080p.mkv', {}, 1),
@@ -755,6 +776,157 @@ class PlacementTests(TestCase):
                 ret = t.placement._late_thumb
 
                 t.assertIs(ret, expected)
+
+    def test_follows_video(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f.one'})
+        for path, fields, expected in (
+            ('x/f.one.jpg', {'movie': 'f.2001'}, True),
+            ('x/f.one_art.png', {'show': 'x'}, True),
+            ('x/f.one.JPG', {'other': 'o'}, True),
+            ('x/f.one.jpg', None, False),
+            ('x/f.one.txt', {'movie': 'f.2001'}, False),
+            ('x/f.one-poster.jpg', {'show': 'x'}, False),
+            ('x/f.one_art-poster.jpg', {'show': 'x'}, False),
+            ('x/f.onex.jpg', {'movie': 'f.2001'}, False),
+            ('y/f.one.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one.extras/cover.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one_Cover.PNG', {'movie': 'f.2001'}, True),
+            ('x/f.one__art.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one-Poster.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one_thumb.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one.grp.Poster.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one.cd2.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one.en.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one.a b.jpg', {'movie': 'f.2001'}, False),
+            ('x/f.one.é.jpg', {'movie': 'f.2001'}, False),
+        ):
+            with t.subTest(path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement.follows_video
+
+                t.assertIs(ret, expected)
+
+    def test_image_owner(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f', 'x/f.3d'})
+        for path, expected in (
+            ('x/f.jpg', 'x/f'),
+            ('x/f_art.jpg', 'x/f'),
+            ('x/f-art.jpg', 'x/f'),
+            ('x/f.art.jpg', 'x/f'),
+            ('x/f.3d.jpg', 'x/f.3d'),
+            ('x/f.3d_a_b.jpg', 'x/f.3d'),
+            ('x/f-thumb.jpg', 'x/f'),
+            ('x/fa.jpg', 'x/fa'),
+            ('late/g-thumb.jpg', 'late/g'),
+            ('x/f.3d.extras/cover.jpg', 'x/f.3d'),
+            ('x/f.s01e02-thumb.jpg', 'x/f.s01e02'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement.image_owner
+
+                t.assertEqual(ret, expected)
+
+    def test__path_stem(t) -> None:
+        for path, expected in (
+            ('x/f.jpg', 'x/f'),
+            ('x/f.a.JPG', 'x/f.a'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._path_stem
+
+                t.assertEqual(ret, expected)
+
+    def test__image_owners(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f', 'x/f.3d', 'x/f.a'})
+        for path, expected in (
+            ('x/f.3d_art.jpg', ['x/f', 'x/f.3d']),
+            ('x/f.jpg', ['x/f']),
+            ('x/f.a/cover.jpg', ['x/f']),
+            ('x/fa.jpg', []),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._image_owners
+
+                t.assertEqual(ret, expected)
+
+    def test__raw_tail(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f'})
+        for path, expected in (
+            ('x/f.jpg', ''),
+            ('x/f_Art-B.jpg', '_art-b'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._raw_tail
+
+                t.assertEqual(ret, expected)
+
+    def test__tagged_tail(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f'})
+        for path, expected in (
+            ('x/f.art.jpg', False),
+            ('x/f_a_b.jpg', False),
+            ('x/f.jpg', False),
+            ('x/f_en.jpg', True),
+            ('x/f.art.Forced.jpg', True),
+            ('x/f-latam.jpg', True),
+            ('x/f.2.jpg', True),
+            ('x/f_copy1.jpg', True),
+            ('x/f.cd2.jpg', True),
+            ('x/f-Part2.jpg', True),
+            ('x/f.parta.jpg', True),
+            ('x/f.sample.jpg', True),
+            ('x/f_thumb.jpg', True),
+            ('x/f.art.Poster.jpg', True),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._tagged_tail
+
+                t.assertIs(ret, expected)
+
+    def test__tail_words(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f'})
+        for path, expected in (
+            ('x/f.jpg', []),
+            ('x/f.a_b-c.jpg', ['a', 'b', 'c']),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._tail_words
+
+                t.assertEqual(ret, expected)
+
+    def test_image_tail(t) -> None:
+        t.placement._listed_videos = frozenset({'x/f'})
+        for path, expected in (
+            ('x/f.jpg', ''),
+            ('x/f_art.jpg', '.art'),
+            ('x/f_a_b.jpg', '.a.b'),
+            ('x/f-art.jpg', '-art'),
+            ('x/f.art.jpg', '.art'),
+            ('x/f-thumb.jpg', '-thumb'),
+            ('late/g-thumb.jpg', '-thumb'),
+            ('x/f_Cover.jpg', '.cover'),
+            ('x/f.s01e02-thumb.jpg', '-thumb'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement.image_tail
+
+                t.assertEqual(ret, expected)
 
     def test_show_artwork_path(t) -> None:
         for path, expected in (

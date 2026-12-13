@@ -1,0 +1,3 @@
+[[rule]]
+match = '[.]jpg$'
+movie = 'f1.2001'

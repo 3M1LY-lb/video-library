@@ -1,0 +1,7 @@
+remove	shows/x/INFO.yaml	_removed/shows/x/INFO.yaml	
+move	shows/x/s01/x.s01e01.art.jpg	shows/x/s01/x.s01e001.art.jpg	
+move	shows/x/s01/x.s01e01.mkv	shows/x/s01/x.s01e001.mkv	
+keep	shows/x/s01/x.s01e01_art.jpg	shows/x/s01/x.s01e01_art.jpg	
+move	staging/X.S01E100.mkv	shows/x/s01/x.s01e100.mkv	
+create		shows/x/INFO.yaml	
+rmdir	staging		

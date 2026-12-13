@@ -1,0 +1,21 @@
+RULINGS
+
+Each entry is a case that the decisions do not settle.
+The plan holds the recommended option for now.
+The plan rows of the listed files carry the entry id.
+
+entries: 1
+
+id: stream-unreadable
+case: mediainfo read no container from these videos, so
+  they may hold no readable stream.
+option a: keep them under the planned names.
+option b: move them to _removed.
+option c: delete them.
+recommendation: b, because a file without a readable
+  stream does not play.
+files: 4
+  staging/x.s01e01-thumb.jpg
+  staging/x.s01e01.en.srt
+  staging/x.s01e01.jpg
+  staging/x.s01e01.mkv

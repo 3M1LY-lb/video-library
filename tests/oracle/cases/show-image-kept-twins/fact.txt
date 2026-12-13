@@ -1,0 +1,1 @@
+Image: a kept image after `_` keeps its path when a kept image after `.` takes its new path.

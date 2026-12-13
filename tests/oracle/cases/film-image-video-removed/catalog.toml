@@ -1,0 +1,7 @@
+[[rule]]
+match = '[.]mkv$'
+action = 'remove'
+
+[[rule]]
+match = '^staging/'
+movie = 'f1.2001'

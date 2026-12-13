@@ -1,0 +1,1 @@
+Image: a copy without a label stops plan before 2 images that take 1 new path.

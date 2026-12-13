@@ -20,7 +20,7 @@ PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
     'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
     'number', 'show_artwork_path', 'replaced_language',
-    'artwork_owner',
+    'follows_video', 'image_owner', 'image_tail',
     'title_holds_label',
     'film_folder',
 ]  # fmt: skip
@@ -1558,6 +1558,7 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.episodes', autospec=True)
     def test__targets(t, episodes: Mock, is_3d_label: Mock) -> None:
         t.library._actor_namesake_targets = {}
+        t.library._kept_follows = {}
         is_3d_label.return_value = False
 
         with t.subTest('places each kind of file'):
@@ -2013,6 +2014,60 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 ret, {'a/.actors/A_B.jpg': '_removed/a/.actors/A_B.jpg'}
+            )
+
+        with t.subTest('gives a kept image its follow path when it is free'):
+            t.library.__dict__.pop('_targets', None)
+            t.library._subtitles = {}
+            t.library._actor_namesake_targets = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            t.library._video_targets = {'k/a_art.jpg': 'k/a_art.jpg'}
+            t.library._kept_follows = {'k/a_art.jpg': 'k/b.art.jpg'}
+
+            ret = t.library._targets
+
+            t.assertEqual(ret, {'k/a_art.jpg': 'k/b.art.jpg'})
+
+        with t.subTest('keeps a kept image whose follow path is taken'):
+            t.library.__dict__.pop('_targets', None)
+            t.library._subtitles = {}
+            t.library._actor_namesake_targets = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            t.library._video_targets = {
+                'k/c_art.jpg': 'k/c_art.jpg',
+                'k/c.Art.jpg': 'k/d.Art.jpg',
+            }
+            t.library._kept_follows = {'k/c_art.jpg': 'k/d.art.jpg'}
+
+            ret = t.library._targets
+
+            t.assertEqual(
+                ret,
+                {'k/c_art.jpg': 'k/c_art.jpg', 'k/c.Art.jpg': 'k/d.Art.jpg'},
+            )
+
+        with t.subTest('keeps 2 kept images of 1 follow path'):
+            t.library.__dict__.pop('_targets', None)
+            t.library._subtitles = {}
+            t.library._actor_namesake_targets = {}
+            t.library._nfo_targets = {}
+            t.library._thumb_targets = {}
+            t.library._video_targets = {
+                'k/e_art.jpg': 'k/e_art.jpg',
+                'k/e_Art.jpg': 'k/e_Art.jpg',
+            }
+            t.library._kept_follows = {
+                'k/e_art.jpg': 'k/f.art.jpg',
+                'k/e_Art.jpg': 'k/f.art.jpg',
+            }
+
+            ret = t.library._targets
+
+            t.assertEqual(
+                ret,
+                {'k/e_art.jpg': 'k/e_art.jpg', 'k/e_Art.jpg': 'k/e_Art.jpg'},
             )
 
     @patch(f'{SRC}.Film', autospec=True)
@@ -2527,28 +2582,65 @@ class LibraryTests(TestCase):
         )
 
     def test__thumb_targets(t) -> None:
-        t.library._thumb_videos = {
-            's/a-thumb.jpg': 's/a.mkv',
-            'c/a-thumb.PNG': 'c/a.mkv',
-        }
-        t.library._video_targets = {
-            's/a.mkv': 'shows/x/x.s01e01.mkv',
-            'c/a.mkv': 'shows/x/x.s01e01.copy1.mkv',
-        }
-        t.library._placements = {
-            's/a-thumb.jpg': placement('thumb', extension='jpg'),
-            'c/a-thumb.PNG': placement('thumb', extension='png'),
-        }
+        with t.subTest('gives the new path of each thumb and image'):
+            t.library._thumb_videos = {
+                's/a-thumb.jpg': 's/a.mkv',
+                'c/a-thumb.PNG': 'c/a.mkv',
+                's/a_art.jpg': 's/a.mkv',
+            }
+            t.library._video_targets = {
+                's/a.mkv': 'shows/x/x.s01e01.mkv',
+                'c/a.mkv': 'shows/x/x.s01e01.copy1.mkv',
+            }
+            t.library._placements = {
+                's/a-thumb.jpg': placement(
+                    'thumb', extension='jpg', image_tail='-thumb'
+                ),
+                'c/a-thumb.PNG': placement(
+                    'thumb', extension='png', image_tail='-thumb'
+                ),
+                's/a_art.jpg': placement(
+                    'image', extension='jpg', image_tail='.art'
+                ),
+            }
 
-        ret = t.library._thumb_targets
+            ret = t.library._thumb_targets
 
-        t.assertEqual(
-            ret,
-            {
-                's/a-thumb.jpg': 'shows/x/x.s01e01-thumb.jpg',
-                'c/a-thumb.PNG': 'shows/x/x.s01e01.copy1-thumb.png',
-            },
-        )
+            t.assertEqual(
+                ret,
+                {
+                    's/a-thumb.jpg': 'shows/x/x.s01e01-thumb.jpg',
+                    'c/a-thumb.PNG': 'shows/x/x.s01e01.copy1-thumb.png',
+                    's/a_art.jpg': 'shows/x/x.s01e01.art.jpg',
+                },
+            )
+
+        with t.subTest('stops an image at its new path, case ignored'):
+            t.library.__dict__.pop('_thumb_targets', None)
+            t.library._thumb_videos = {
+                'm/f.jpg': 'm/f.mkv',
+                'm/f.Art.jpg': 'm/f.mkv',
+                'm/f-thumb.jpg': 'm/f.mkv',
+            }
+            t.library._video_targets = {'m/f.mkv': 'm/f.mkv'}
+            t.library._placements = {
+                'm/f.jpg': placement('image', extension='jpg', image_tail=''),
+                'm/f.Art.jpg': placement(
+                    'image', extension='jpg', image_tail='.art'
+                ),
+                'm/f-thumb.jpg': placement(
+                    'thumb', extension='jpg', image_tail='-thumb'
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._thumb_targets
+
+            t.assertEqual(
+                str(caught.exception),
+                'unplanned files: m/f.jpg, m/f.Art.jpg; give each an action '
+                'rule above each rule that fits it',
+            )
 
     @patch.object(Library, '_rule_video', autospec=True)
     def test__thumb_videos(t, rule_video: Mock) -> None:
@@ -2562,21 +2654,57 @@ class LibraryTests(TestCase):
         with t.subTest('finds the video of each episode thumb'):
             t.library._placements = {
                 's/a.mkv': placement('episode'),
-                's/a-thumb.jpg': placement('thumb', artwork_owner='s/a'),
-                's/b-thumb.png': placement('thumb', artwork_owner='s/b'),
+                's/a-thumb.jpg': placement('thumb', image_owner='s/a'),
+                's/b-thumb.png': placement('thumb', image_owner='s/b'),
                 's/b-poster.jpg': placement('artwork', extension='jpg'),
+                's/b_art.jpg': placement('image', image_owner='s/b'),
             }
 
             ret = t.library._thumb_videos
 
             t.assertEqual(
-                ret, {'s/a-thumb.jpg': 's/a.mkv', 's/b-thumb.png': 's/b.mp4'}
+                ret,
+                {
+                    's/a-thumb.jpg': 's/a.mkv',
+                    's/b-thumb.png': 's/b.mp4',
+                    's/b_art.jpg': 's/b.mp4',
+                },
+            )
+
+        with t.subTest('raises ValueError for an image without a video'):
+            t.library.__dict__.pop('_thumb_videos', None)
+            t.library._placements = {
+                's/c.jpg': placement('image', image_owner='s/c'),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._thumb_videos
+
+            t.assertEqual(
+                str(caught.exception),
+                'image without a video: s/c.jpg; '
+                'give it an action rule above each rule that fits it',
+            )
+
+        with t.subTest('raises ValueError for an image of two videos'):
+            t.library.__dict__.pop('_thumb_videos', None)
+            t.library._placements = {
+                's/e.jpg': placement('image', image_owner='s/e'),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._thumb_videos
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot choose a copy for the image: s/e.jpg; '
+                's/e.mkv, s/e.mp4',
             )
 
         with t.subTest('raises ValueError for a thumb without a video'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
-                's/c-thumb.jpg': placement('thumb', artwork_owner='s/c'),
+                's/c-thumb.jpg': placement('thumb', image_owner='s/c'),
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -2591,7 +2719,7 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for two videos of its stem'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
-                's/e-thumb.jpg': placement('thumb', artwork_owner='s/e'),
+                's/e-thumb.jpg': placement('thumb', image_owner='s/e'),
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -2606,7 +2734,7 @@ class LibraryTests(TestCase):
         with t.subTest('takes the kept video of a late thumb'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
-                'late/d-thumb.jpg': placement('thumb', artwork_owner='late/d'),
+                'late/d-thumb.jpg': placement('thumb', image_owner='late/d'),
             }
 
             ret = t.library._thumb_videos
@@ -2618,7 +2746,7 @@ class LibraryTests(TestCase):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
                 'late/none-thumb.jpg': placement(
-                    'thumb', artwork_owner='late/none'
+                    'thumb', image_owner='late/none'
                 ),
             }
             rule_video.return_value = ''
@@ -3379,6 +3507,72 @@ class LibraryTests(TestCase):
             ),
         )
 
+    @patch.object(Library, '_kept_target', autospec=True)
+    def test__reflowed_videos(t, kept_target: Mock) -> None:
+        targets = {
+            'shows/x/s01/x.s01e99.d.mkv': 'shows/x/s01/x.s01e099.d.mkv',
+            'shows/x/s01/x.s01e100.e.mkv': 'shows/x/s01/x.s01e100.e.mkv',
+        }
+        kept_target.side_effect = lambda _, path: targets[path]
+        t.library._kept_videos = {'shows/x': list(targets)}
+
+        ret = t.library._reflowed_videos
+
+        t.assertEqual(
+            ret, {'shows/x/s01/x.s01e99.d': 'shows/x/s01/x.s01e099.d'}
+        )
+
+    def test__kept_follows(t) -> None:
+        t.library._reflowed_videos = {
+            'shows/x/s01/x.s01e99.d': 'shows/x/s01/x.s01e099.d'
+        }
+        t.library._reflowed_stems = (
+            'shows/x/s01/x.s01e99.d.',
+            'shows/x/s01/x.s01e99.d-',
+        )
+        t.library._placements = {
+            'shows/x/s01/x.s01e99.d_art.jpg': placement(
+                'keep',
+                extension='jpg',
+                follows_video=True,
+                image_owner='shows/x/s01/x.s01e99.d',
+                image_tail='.art',
+            ),
+            'shows/x/s01/x.s01e99.d.art.jpg': placement(
+                'keep',
+                extension='jpg',
+                follows_video=True,
+                image_owner='shows/x/s01/x.s01e99.d',
+                image_tail='.art',
+            ),
+            'shows/x/s01/x.s01e99.d_cover.jpg': placement(
+                'keep',
+                extension='jpg',
+                follows_video=False,
+                image_owner='shows/x/s01/x.s01e99.d',
+                image_tail='.cover',
+            ),
+            'shows/x/s01/x.s01e05_art.jpg': placement(
+                'keep',
+                extension='jpg',
+                follows_video=True,
+                image_owner='shows/x/s01/x.s01e05',
+                image_tail='.art',
+            ),
+        }
+        t.library._kept_paths = frozenset(t.library._placements)
+
+        ret = t.library._kept_follows
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/s01/x.s01e99.d_art.jpg': (
+                    'shows/x/s01/x.s01e099.d.art.jpg'
+                )
+            },
+        )
+
     def test__kept_paths(t) -> None:
         t.library._placements = {
             'kept/kept.en.srt': placement('keep', extension='srt'),
@@ -3423,6 +3617,7 @@ class LibraryTests(TestCase):
             'a.srt': 'a.mkv', 'b.srt': 'b.mkv', 'c.srt': 'd.mkv',
         }  # fmt: skip
         t.library._nfo_videos = {'b.nfo': 'b.mkv', 'd.nfo': 'd.mkv'}
+        t.library._thumb_videos = {'d.jpg': 'd.mkv'}
         t.streams.row.side_effect = {
             'a.mkv': Mock(spec=['container'], container='MKV'),
             'b.mkv': Mock(spec=['container'], container='MKV'),
@@ -3433,6 +3628,8 @@ class LibraryTests(TestCase):
             'subtitles-n': library.Ruling('subtitles-n', '', (), '', 'a'),
         }
         t.library._placements['e.srt'] = subtitle('en')
+        t.library._placements['d.jpg'] = placement('image')
+        t.library._rules['d.jpg'] = rule(show='x')
         t.library._rules['e.srt'] = rule(movie='n')
         t.library._subtitles['e.srt'] = ('w', 'subtitles-n')
         t.library._subtitle_videos['e.srt'] = 'b.mkv'
@@ -3462,6 +3659,7 @@ class LibraryTests(TestCase):
                 'c.srt': 'stream-unreadable',
                 'd.mkv': 'stream-unreadable',
                 'd.nfo': 'stream-unreadable',
+                'd.jpg': 'stream-unreadable',
                 'f.mkv': 'copies-x.s01e01',
                 'f.srt': 'copies-x.s01e01',
                 'g.mkv': 'copies-x.s01e02',

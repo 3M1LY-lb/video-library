@@ -1,0 +1,5 @@
+move	staging/X.S01E01.jpg	shows/x/s01/x.s01e01.jpg	
+move	staging/X.S01E01.mkv	shows/x/s01/x.s01e01.mkv	
+move	staging/X.S01E01_art.jpg	shows/x/s01/x.s01e01.art.jpg	
+create		shows/x/INFO.yaml	
+rmdir	staging		

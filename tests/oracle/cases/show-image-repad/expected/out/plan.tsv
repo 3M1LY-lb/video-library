@@ -1,0 +1,7 @@
+remove	shows/y/INFO.yaml	_removed/shows/y/INFO.yaml	
+move	shows/y/s01/y.s01e001.a.jpg	shows/y/s01/y.s01e01.a.jpg	
+move	shows/y/s01/y.s01e001.a.mkv	shows/y/s01/y.s01e01.a.mkv	
+move	shows/y/s01/y.s01e002.b.mkv	shows/y/s01/y.s01e02.b.mkv	
+move	shows/y/s01/y.s01e002.b_art.jpg	shows/y/s01/y.s01e02.b.art.jpg	
+move	shows/y/s02/y.s02e001.c.mkv	shows/y/s02/y.s02e01.c.mkv	
+create		shows/y/INFO.yaml	

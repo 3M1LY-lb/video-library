@@ -1,0 +1,1 @@
+Image: an image takes the case of a video with an unreadable stream.

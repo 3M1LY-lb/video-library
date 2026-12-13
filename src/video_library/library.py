@@ -58,6 +58,11 @@ from .streams import StreamTable
 from .tree import LibraryTree
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
+# The stop of the listed files that no rule plans, with their paths.
+_UNPLANNED_STOP = (
+    'unplanned files: {}; give each an action rule above each rule that '
+    'fits it'
+)
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,
 # with the dot that joins it to a stem. `LABEL_3D_PART` reads the old
 # order with a layout word.
@@ -1151,6 +1156,21 @@ class Library:
                 if self._kept_target(path) != path
             for separator in '.-'
         )  # fmt: skip
+
+    @cached_property
+    def _reflowed_videos(self) -> dict[str, str]:
+        """The new path without extension of each kept video that the plan
+        renames, by its old path without extension."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_follows(self) -> dict[str, str]:
+        """The new path of each kept image that follows a kept video that
+        the plan renames, after `_` (`Placement.follows_video`): the new
+        stem of the video (`_reflowed_videos`), then `Placement.image_tail`
+        and its extension. A file of `_reflowed_stems` takes the kept path
+        of its show instead."""
+        raise NotImplementedError
 
     @cached_property
     def _kept_paths(self) -> frozenset[str]:

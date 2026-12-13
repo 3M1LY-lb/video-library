@@ -1,0 +1,6 @@
+move	in/f.3d.jpg	movies/f.2001/f.2001.3d.hsbs.jpg	
+move	in/f.3d.mkv	movies/f.2001/f.2001.3d.hsbs.mkv	
+move	in/f.mkv	movies/f.2001/f.2001.mkv	
+move	in/f_art.jpg	movies/f.2001/f.2001.art.jpg	
+create		movies/f.2001/INFO.yaml	
+rmdir	in		

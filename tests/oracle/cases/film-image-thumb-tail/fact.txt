@@ -1,0 +1,1 @@
+Image: an image with an artwork word after `_` or `.` stops plan as an unplanned file.

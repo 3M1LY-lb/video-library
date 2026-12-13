@@ -1,0 +1,11 @@
+d	0	shows
+d	0	shows/x
+d	0	shows/x/s01
+d	0	staging
+f	10	shows/x/INFO.yaml
+f	10	shows/x/s01/x.s01e01.mkv
+f	10	shows/x/s01/x.s01e01-thumb.jpg
+f	10	shows/x/s01/x.s01e01.jpg
+f	10	shows/x/s01/x.s01e01_art.jpg
+f	10	staging/X.S01E100.mkv
+f	10	staging/X.S01E100_art.jpg

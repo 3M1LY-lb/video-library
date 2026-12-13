@@ -1,0 +1,1 @@
+Image: an image follows the copy with the longest stem that starts its name.

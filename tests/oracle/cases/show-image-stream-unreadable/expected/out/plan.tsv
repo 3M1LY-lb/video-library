@@ -1,0 +1,6 @@
+move	staging/x.s01e01-thumb.jpg	shows/x/s01/x.s01e01-thumb.jpg	stream-unreadable
+move	staging/x.s01e01.en.srt	shows/x/s01/x.s01e01.en.srt	stream-unreadable
+move	staging/x.s01e01.jpg	shows/x/s01/x.s01e01.jpg	stream-unreadable
+move	staging/x.s01e01.mkv	shows/x/s01/x.s01e01.mkv	stream-unreadable
+create		shows/x/INFO.yaml	stream-unreadable
+rmdir	staging		

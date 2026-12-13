@@ -1,0 +1,8 @@
+move	staging/F1.2001.GRP/f1.2001.grp-art.jpg	movies/f1.2001/f1.2001-art.jpg	
+move	staging/F1.2001.GRP/f1.2001.grp.art.png	movies/f1.2001/f1.2001.art.png	
+move	staging/F1.2001.GRP/f1.2001.grp.mkv	movies/f1.2001/f1.2001.mkv	
+move	staging/F1.2001.GRP/f1.2001.grp_a_b.jpg	movies/f1.2001/f1.2001.a.b.jpg	
+move	staging/F1.2001.GRP/f1.2001.grp_cover.JPG	movies/f1.2001/f1.2001.cover.jpg	
+create		movies/f1.2001/INFO.yaml	
+rmdir	staging/F1.2001.GRP		
+rmdir	staging		
