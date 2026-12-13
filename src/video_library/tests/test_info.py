@@ -1143,6 +1143,7 @@ class EpisodeSpansTests(TestCase):
             'x.clip.mkv',
             's01e099-s01e100',
             'x.s06e01e02.title.mkv',
+            'x.s07e0\u0662.title.mkv',
         ]
 
         ret = info._episode_spans(keys)

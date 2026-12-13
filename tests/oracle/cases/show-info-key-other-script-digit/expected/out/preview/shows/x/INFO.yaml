@@ -1,0 +1,10 @@
+files:
+  x.s01e02.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  'x.s01e0٢.z.mkv':
+    group: OLD
+  x.s01e03.mkv:
+    group: OLD

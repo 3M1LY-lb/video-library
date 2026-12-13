@@ -1375,6 +1375,11 @@ class CopyTests(TestCase):
                 [(1, 2), (1, 3)],
             ),
             ('a film', 'movies/f.2001/f.2001.mkv', []),
+            (
+                'none from a digit of another script',
+                'shows/x/s01/x.s01e0\u0662.mkv',
+                [],
+            ),
         ):
             with t.subTest(label):
                 copy = tree.Copy(tree.ListedFile(path, 1), ())
@@ -1432,6 +1437,11 @@ class CopyTests(TestCase):
         for label, path, expected in (
             ('a double episode', 'shows/x/s01/x.s01e02e03.a.mkv', 's01e02e03'),
             ('none for a film', 'movies/f.2001/f.2001.mkv', None),
+            (
+                'none from a digit of another script',
+                'shows/x/s01/x.s01e0\u0662.mkv',
+                None,
+            ),
         ):
             with t.subTest(label):
                 copy = tree.Copy(tree.ListedFile(path, 1), ())

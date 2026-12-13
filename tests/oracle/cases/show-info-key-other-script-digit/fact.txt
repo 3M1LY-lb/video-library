@@ -1,0 +1,1 @@
+Kept file: a kept INFO.yaml key x.s01e0٢.z.mkv holds no episode code, so it does not stop a new episode 2 as a key x.s01e02.z.mkv does; plan writes both keys, and check passes.

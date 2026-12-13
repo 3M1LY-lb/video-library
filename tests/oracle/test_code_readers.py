@@ -40,6 +40,16 @@ class CodeReaderTests(TestCase):
                 'show-kept-short-second-episode',
                 'shows/x/s01/x.s01e02e3.mkv',
             ),
+            # `ReleaseName` reads a digit of another script that
+            # `Copy.codes` does not read.
+            (
+                'show-kept-other-script-digit',
+                'shows/x/s01/x.s01e0\u0662.mkv',
+            ),
+            (
+                'show-reflow-kept-other-digits',
+                'shows/x/s01/x.s01e\u0660\u0661.mkv',
+            ),
         }
 
         ret = list(_readings())
