@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 from .catalog import LIBRARY_ROOTS, ORDER
 from .controls import CONTROLS, controls_escaped
+from .episode_name import EpisodeName
 from .names import NAME
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
@@ -19,8 +20,6 @@ NON_TEXT = re.compile(
 )
 EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
 SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
-EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.')
-NUMBER = re.compile(r'\d+')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
@@ -421,11 +420,9 @@ def _episode_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     covers: from the first code up to the second, without it."""
     spans = []
     for key in keys:
-        episode = EPISODE_NAME.search(key)
-        if episode:
-            season = int(episode.group(1))
-            numbers = NUMBER.findall(episode.group(2))
-            first, last = int(numbers[0]), int(numbers[-1])
+        codes = EpisodeName(key).codes
+        if codes:
+            (season, first), (_, last) = codes[0], codes[-1]
             spans.append(((season, first), (season, last + 1)))
     return spans
 

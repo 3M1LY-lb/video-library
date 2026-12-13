@@ -11,6 +11,8 @@ CODE = r's([0-9]+)((?:e[0-9]+)+)'
 # A code that stands as a word of the name: a dot leads it, and a dot or a
 # hyphen follows it. The name of a thumb holds a hyphen after the code.
 _CODE_WORD = re.compile(rf'(?<=\.){CODE}(?=[.-])')
+# The code of a video name: a dot leads it and a dot follows it.
+_VIDEO_CODE = re.compile(rf'(?<=\.){CODE}(?=\.)')
 
 
 class EpisodeName:
@@ -70,6 +72,47 @@ class EpisodeName:
     def _tail(self) -> str:
         """The name after the episode words of its first code."""
         return self._name[self._code_word.end(2) :]
+
+    @property
+    def codes(self) -> list[tuple[int, int]]:
+        """The season and the number of each episode of the video code, or
+        none."""
+        if self._video_code is None:
+            return []
+        return [(self._season, int(number)) for number in self._video_numbers]
+
+    @cached_property
+    def _video_code(self) -> re.Match[str] | None:
+        """The video code: the first code of the name that a dot follows,
+        or None."""
+        return _VIDEO_CODE.search(self._name)
+
+    @property
+    def _season(self) -> int:
+        """The season number of the video code."""
+        return int(self._video_code[1])
+
+    @property
+    def _video_numbers(self) -> list[str]:
+        """The episode number texts of the video code."""
+        return self._video_code[2].split('e')[1:]
+
+    @property
+    def code(self) -> str | None:
+        """The video code, such as `s01e02e03`, or None."""
+        if self._video_code is None:
+            return None
+        return self._video_code[0]
+
+    @property
+    def words(self) -> str | None:
+        """The words of the name after the video code, without the
+        extension, or None."""
+        if self._video_code is None:
+            return None
+        return (
+            self._name[self._video_code.end() + 1 :].rpartition('.')[0] or None
+        )
 
 
 def episode_words(numbers: Iterable[str], width: int) -> str:

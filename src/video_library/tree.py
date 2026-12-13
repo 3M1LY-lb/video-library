@@ -9,8 +9,8 @@ from typing import NamedTuple
 from .catalog import (
     ORDER,
 )
+from .episode_name import EpisodeName
 from .info import (
-    EPISODE_NAME,
     BadLine,
     Code,
     InfoText,
@@ -650,22 +650,12 @@ class Copy(NamedTuple):
     @property
     def codes(self) -> list[Code]:
         """The episode codes in the name of the video, or none."""
-        if self._episodes is None:
-            return []
-        return [
-            (self._season, int(episode))
-            for episode in self._episodes[2][1:].split('e')
-        ]
+        return self._episode_name.codes
 
     @property
-    def _episodes(self) -> re.Match[str] | None:
-        """The season and the episode words of the name of the video."""
-        return EPISODE_NAME.search(self.video.path.rpartition('/')[2])
-
-    @property
-    def _season(self) -> int:
-        """The season number in the name of the video."""
-        return int(self._episodes[1])
+    def _episode_name(self) -> EpisodeName:
+        """The name of the video, read for its episode code."""
+        return EpisodeName(self._name)
 
     def record(self, prefix: str) -> list[str]:
         """Return the `copy` record of the copy.
@@ -696,16 +686,14 @@ class Copy(NamedTuple):
     def _code(self) -> str | None:
         """The episode code of the name of the video, such as `s01e02e03`,
         or None."""
-        if self._episodes is None:
-            return None
-        return self._episodes[0][1:-1]
+        return self._episode_name.code
 
     def _words(self, prefix: str) -> str | None:
         """Return the words of the name of the video after its episode
         code, or else after `prefix`, without the extension, or None."""
-        if self._episodes is not None:
-            rest = self._name[self._episodes.end() :]
-        elif prefix and self._name.startswith(prefix):
+        if self._code is not None:
+            return self._episode_name.words
+        if prefix and self._name.startswith(prefix):
             rest = self._name.removeprefix(prefix)
         else:
             return None

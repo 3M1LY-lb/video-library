@@ -81,6 +81,61 @@ class EpisodeNameTests(TestCase):
             t.assertEqual(ret, 'x.title.mkv')
             t.assertEqual(episode_words.mock_calls, [])
 
+    def test_codes(t) -> None:
+        for name, expected in (
+            ('x.s02e05.mkv', [(2, 5)]),
+            ('x.y.s01e02e03.title.mkv', [(1, 2), (1, 3)]),
+            ('x.s00e0150.mkv', [(0, 150)]),
+            ('x.s01e02.s01e03.mkv', [(1, 2)]),
+            ('x.s01e02-e03.s01e04.mkv', [(1, 4)]),
+            ('x.s01e02-thumb.jpg', []),
+            ('X.S01E02.mkv', []),
+            ('s01e02.mkv', []),
+            ('x.s01e0\u0662.mkv', []),
+            ('x.s01e02a.mkv', []),
+        ):
+            with t.subTest(name):
+                ret = EpisodeName(name).codes
+                t.assertEqual(ret, expected)
+
+    def test__video_code(t) -> None:
+        for name, expected in (
+            ('x.s01e02-e03.s01e04.mkv', 's01e04'),
+            ('x.s01e02.s01e03.mkv', 's01e02'),
+            ('x.s01e02-thumb.jpg', None),
+        ):
+            with t.subTest(name):
+                ret = EpisodeName(name)._video_code
+                t.assertEqual(ret and ret[0], expected)
+
+    def test__season(t) -> None:
+        ret = EpisodeName('x.s02e05.mkv')._season
+        t.assertEqual(ret, 2)
+
+    def test__video_numbers(t) -> None:
+        ret = EpisodeName('x.s01e02e3.mkv')._video_numbers
+        t.assertEqual(ret, ['02', '3'])
+
+    def test_code(t) -> None:
+        for name, expected in (
+            ('x.s01e02e03.title.mkv', 's01e02e03'),
+            ('x.s01e02-thumb.jpg', None),
+            ('x.title.mkv', None),
+        ):
+            with t.subTest(name):
+                ret = EpisodeName(name).code
+                t.assertEqual(ret, expected)
+
+    def test_words(t) -> None:
+        for name, expected in (
+            ('x.s01e02e03.the.title.mkv', 'the.title'),
+            ('x.s01e02.mkv', None),
+            ('x.title.mkv', None),
+        ):
+            with t.subTest(name):
+                ret = EpisodeName(name).words
+                t.assertEqual(ret, expected)
+
 
 class EpisodeWordsTests(TestCase):
     """Unit tests for video_library.episode_name.episode_words."""

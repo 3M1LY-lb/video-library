@@ -1375,6 +1375,7 @@ class CopyTests(TestCase):
                 [(1, 2), (1, 3)],
             ),
             ('a film', 'movies/f.2001/f.2001.mkv', []),
+            ('none from a folder name', 'shows/x.s01e02.a/x.mkv', []),
             (
                 'none from a digit of another script',
                 'shows/x/s01/x.s01e0\u0662.mkv',
@@ -1386,25 +1387,14 @@ class CopyTests(TestCase):
                 ret = copy.codes
                 t.assertEqual(ret, expected)
 
-    def test__episodes(t) -> None:
-        with t.subTest('reads the code words of the name'):
-            copy = tree.Copy(
-                tree.ListedFile('shows/x/x.s01e02e03.a.mkv', 1), ()
-            )
+    @patch(f'{SRC}.EpisodeName', autospec=True)
+    def test__episode_name(t, episode_name: Mock) -> None:
+        copy = tree.Copy(tree.ListedFile('shows/x/s01/x.s01e02.mkv', 1), ())
 
-            ret = copy._episodes
+        ret = copy._episode_name
 
-            t.assertEqual(ret.groups(), ('01', 'e02e03'))
-
-        with t.subTest('reads no code of a folder name'):
-            copy = tree.Copy(tree.ListedFile('shows/x.s01e02.a/x.mkv', 1), ())
-            ret = copy._episodes
-            t.assertIsNone(ret)
-
-    def test__season(t) -> None:
-        copy = tree.Copy(tree.ListedFile('shows/x/x.s02e05.mkv', 1), ())
-        ret = copy._season
-        t.assertEqual(ret, 2)
+        t.assertIs(ret, episode_name.return_value)
+        t.assertEqual(episode_name.mock_calls, [call('x.s01e02.mkv')])
 
     @patch(f'{SRC}.record_fields', autospec=True)
     @patch.object(tree.Copy, '_words', autospec=True, return_value='a')
