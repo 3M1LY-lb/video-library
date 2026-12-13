@@ -756,14 +756,14 @@ class Show:
         for placement in self._placements:
             if placement.season is None:
                 continue
-            if placement.kind == 'episode' and placement.episode:
+            if placement.kind == 'episode' and placement.episode is not None:
                 folder = self._folder_of(placement)
                 numbers.setdefault(folder, []).extend(
                     _episode_numbers(placement)
                 )
         for folder, files in self._kept.items():
             for placement in files:
-                if placement.episode:
+                if placement.episode is not None:
                     numbers.setdefault(folder, []).extend(
                         _episode_numbers(placement)
                     )
