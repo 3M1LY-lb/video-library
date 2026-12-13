@@ -360,14 +360,18 @@ whose name starts with the name of such a video without the extension
 follows it: its subtitles, its thumb, its `.nfo` file, and any other
 such file. A kept file that follows no renamed video, such as a
 subtitle whose video left the folder, keeps its path. Only the digits
-change. With a `remove` rule that lists `kept_entries` for the
-old `INFO.yaml`, the entry of a renamed video goes to its new name in
-the new `INFO.yaml`, with each of its lines. A kept range key stays as
-it is. A kept name with more digits than the width goes back to that
-width, such as `some.show.s01e007.a.mkv` to `some.show.s01e07.a.mkv` in
-a folder of 2 digits. With `episode_digits = 3`, `some.show.s01e007.a.mkv`
-stays. `plan` renames no kept file in a folder where it places no
-episode video: such a folder still needs the rules above.
+change, apart from a kept image that follows its video after `_`: it
+takes the rest of its name as a new image does, so `x.s01e01_art.jpg`
+becomes `x.s01e001.art.jpg`. Such an image keeps its path when another
+file, such as `x.s01e01.art.jpg`, takes that new path. With a `remove`
+rule that lists `kept_entries` for the old `INFO.yaml`, the entry of a
+renamed video goes to its new name in the new `INFO.yaml`, with each of
+its lines. A kept range key stays as it is. A kept name with more digits
+than the width goes back to that width, such as
+`some.show.s01e007.a.mkv` to `some.show.s01e07.a.mkv` in a folder of 2
+digits. With `episode_digits = 3`, `some.show.s01e007.a.mkv` stays.
+`plan` renames no kept file in a folder where it places no episode
+video: such a folder still needs the rules above.
 
 ## Apply an approved plan
 
@@ -628,8 +632,10 @@ changes no mode and no owner.
   names each listed file outside `_removed/` that the plan cannot place,
   such as a video without a rule, or `cover.jpg` under a rule with
   `movie`, because its name does not end in `-poster` or another artwork
-  word. A rule with `action = 'remove'` for the file ends the stop when it
-  stands above each rule that fits the file.
+  word and does not start with the stem of a video in its folder, then
+  `.`, `-`, `_` or the end of the name. A rule with `action = 'remove'`
+  for the file ends the stop when it stands above each rule that fits the
+  file.
   `plan` also cannot place a video whose rule names no `show`, `movie`,
   `collection`, or `other`, or a video under a rule with `extra` and
   `movie` and without `show`.
@@ -653,8 +659,8 @@ changes no mode and no owner.
     its place.
   - `<old path> kept`: the file stays without a rule, as the `.nomedia`
     file of a library folder does.
-  - `<old path> by its video <old path>`: a Kodi `.nfo` file or a thumb
-    takes the new stem of its video.
+  - `<old path> by its video <old path>`: a Kodi `.nfo` file, a thumb, or
+    an image that follows its video takes the new stem of its video.
   - `<old path>`: the file has no rule, and it is not a Kodi `.nfo` file
     or a thumb, such as a subtitle without a rule.
   - `the new file that plan creates`: the plan creates the file, such as
@@ -685,6 +691,37 @@ changes no mode and no owner.
   `shows/some.show/some.show.s01e01.pilot-thumb.jpg`. The thumb of a copy
   takes the label of its copy, and the thumb takes the case of its video,
   as a subtitle without an open case of its own does.
+- Under a rule, an image that follows its video moves with the video. Its
+  file name without the extension is the stem of a listed video of its
+  folder, alone or followed by words of ASCII letters and digits, each
+  after one `.`, `-` or `_`. It takes the new stem of its video, then the
+  rest of its old name in lower case with each `_` replaced by `.`, then
+  its extension in lower case. Beside `staging/f1.2001.grp.mkv` under a
+  rule with `movie = 'f1.2001'`, `staging/f1.2001.grp.jpg` becomes
+  `movies/f1.2001/f1.2001.jpg`, and `staging/f1.2001.grp_Art.jpg` becomes
+  `movies/f1.2001/f1.2001.art.jpg`. When 2 video stems start the name, the
+  image follows the longer stem. The image waits for an open case of its
+  video, as a thumb does. Some images keep the result that they have
+  without this rule:
+
+  - an image whose name holds an empty word after the stem, such as
+    `__art`;
+  - an image whose name holds an artwork word after a `.`, `-` or `_`,
+    in any case, such as `-Poster`, `.poster` or `_thumb`;
+  - an image whose name holds a word that the tool reads as a tag, such as
+    `en`, `2` or `copy1`, or the word `sample`;
+  - an image whose name holds a part of a Kodi stack, such as `cd2`;
+  - an image in a folder with the name of a video, such as
+    `staging/f1.2001.grp.extras/cover.jpg`;
+  - an image that has its new path already, or its new path in another
+    case, such as `movies/f1.2001/f1.2001.jpg` beside
+    `movies/f1.2001/f1.2001.mkv` under a rule with `movie = 'f1.2001'`.
+
+  An image with an advert word goes to `_removed/` first. `plan` stops
+  with `image without a video: <old path>; give it an action rule above
+  each rule that fits it` when it places no video of that stem. It stops
+  with `cannot choose a copy for the image: <old path>; <old path>, <old
+  path>` when two placed videos have that stem.
 - Under a rule with `show`, a late thumb joins the kept video of its
   episode, as a late subtitle does. A late thumb is an image
   `<release stem>-thumb.<ext>` beside no listed video of that stem. It
