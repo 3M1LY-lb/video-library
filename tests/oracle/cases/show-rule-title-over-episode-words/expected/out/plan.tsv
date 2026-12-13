@@ -1,0 +1,3 @@
+move	staging/x.s01e01e03.title.mkv	shows/x/s01/x.s01e01.new.t.mkv	
+create		shows/x/INFO.yaml	
+rmdir	staging		
