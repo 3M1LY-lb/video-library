@@ -2112,6 +2112,11 @@ class Library:
                     'episode name that holds the label of its rule: '
                     f'{path}: set the key title in the rule'
                 )
+            if placement.title_holds_code:
+                raise ValueError(
+                    'episode title that holds an episode code: '
+                    f'{path}: set the key title in the rule'
+                )
             _, read = episodes(new)
             if any(sub_episode for _, _, sub_episode in read):
                 name = new.rpartition('/')[2]

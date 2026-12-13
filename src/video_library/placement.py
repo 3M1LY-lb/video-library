@@ -252,14 +252,18 @@ class Placement:
     def title_holds_code(self) -> bool:
         """Whether the title of the old name holds an episode code: a whole
         code as a word, or episode words at its start."""
-        raise NotImplementedError
+        if not self._title_from_name:
+            return False
+        return EpisodeName(f'.{self._code_text}.').code is not None
 
     @property
     def _code_text(self) -> str:
         """The title of the old name, read for an episode code: a title that
         starts with `e` takes the season word `s0` before it, so that
         episode words at its start read as a code."""
-        raise NotImplementedError
+        if self._name.title.startswith('e'):
+            return f's0{self._name.title}'
+        return self._name.title
 
     @property
     def language(self) -> str:
