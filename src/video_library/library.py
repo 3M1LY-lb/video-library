@@ -42,9 +42,12 @@ from .placement import (
     SHOW_NFO,
     TOOL_TAGS,
     Film,
+    Media,
     Placement,
     Show,
+    StagedCopy,
     episode_codes,
+    episode_folder,
     extra_path,
     follows_code,
     subtitle_tags,
@@ -626,23 +629,57 @@ class Library:
     def _shows(self) -> dict[str, Show]:
         """The layout of each show folder."""
         return {
-            folder: Show(
-                folder, files, self._kept_folders.get(f'shows/{folder}', {})
-            )
+            folder: Show(folder, files, self._media[folder])
             for folder, files in self._show_members.items()
         }
 
     @cached_property
-    def _kept_folders(self) -> dict[str, dict[str, list[Placement]]]:
-        """The placement of each kept video, by its show or movie folder
-        and then by its own folder."""
-        kept: dict[str, dict[str, list[Placement]]] = {}
-        for library_folder, paths in self._kept_videos.items():
-            folders = kept.setdefault(library_folder, {})
-            for path in paths:
-                folder = path.rpartition('/')[0]
-                folders.setdefault(folder, []).append(self._placements[path])
-        return kept
+    def _media(self) -> dict[str, Media]:
+        """The staged episode videos of the show folders, by show.
+
+        It holds each show folder of the plan.
+        """
+        media: dict[str, Media] = {}
+        for show in self._show_members:
+            media[show] = Media(self._staged(show))
+        return media
+
+    def _staged(self, show: str) -> list[StagedCopy]:
+        """Return the new episode videos with a season and the kept videos
+        of one show folder, before their new names."""
+        staged = list(self._new_copies.get(show, []))
+        for video in self._kept_videos.get(f'shows/{show}', []):
+            staged.append(
+                StagedCopy(
+                    show=show,
+                    folder=video.rpartition('/')[0],
+                    placement=self._placements[video],
+                )
+            )
+        return staged
+
+    @cached_property
+    def _new_copies(self) -> dict[str, list[StagedCopy]]:
+        """The new episode videos with a season, by show folder."""
+        copies: dict[str, list[StagedCopy]] = {}
+        for path in self._videos:
+            copy = self._new_copy(path)
+            if copy is not None:
+                copies.setdefault(copy.show, []).append(copy)
+        return copies
+
+    def _new_copy(self, path: str) -> StagedCopy | None:
+        """Return the staged copy of a new episode video with a season, or
+        None for another video."""
+        placement = self._placements[path]
+        if placement.kind != 'episode' or placement.season is None:
+            return None
+        show = self._rules[path].show
+        return StagedCopy(
+            show=show,
+            folder=episode_folder(show, placement, placement.regular_seasons),
+            placement=placement,
+        )
 
     @cached_property
     def _targets(self) -> dict[str, str]:

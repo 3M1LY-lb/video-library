@@ -58,7 +58,7 @@ def _case_readings(case: Path) -> Iterator[Reading]:
     """Yield the name of `case`, the source path, and the codes that each
     reader gives, for each show copy of the planned tree whose placement
     has a season and an episode. A planned tree that stops yields none."""
-    library = _library(case)
+    library = case_library(case)
     try:
         planned = library._planned
     except ValueError:
@@ -76,7 +76,7 @@ def _case_readings(case: Path) -> Iterator[Reading]:
             yield case.name, source, episode_codes(placement), copy.codes
 
 
-def _library(case: Path) -> Library:
+def case_library(case: Path) -> Library:
     """Return the library of the inputs of `case`, as `write_plan`
     builds it."""
     return Library(

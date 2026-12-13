@@ -1,9 +1,9 @@
 """Where one file of the drive goes, and the facts its name states."""
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from functools import cached_property
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
 from .names import padded, slug
@@ -620,11 +620,11 @@ class Show:
         self,
         folder: str,
         placements: list[ShowFile],
-        kept: Mapping[str, Sequence[ShowFile]],
+        media: 'Media',
     ) -> None:
         self._folder = folder
         self._placements = placements
-        self._kept = kept
+        self._media = media
 
     @cached_property
     def _regular_seasons(self) -> int:
@@ -679,7 +679,7 @@ class Show:
         """
         if self._episode_digits:
             return self._episode_digits
-        numbers = self._folder_numbers.get(folder, [])
+        numbers = self._media.numbers(folder)
         return 3 if max(numbers, default=0) >= 100 else 2
 
     @cached_property
@@ -743,27 +743,6 @@ class Show:
             for number in _episode_numbers(placement)
         ]
 
-    @cached_property
-    def _folder_numbers(self) -> dict[str, list[int]]:
-        """Every episode number of each folder of the show after the
-        plan."""
-        numbers: dict[str, list[int]] = {}
-        for placement in self._placements:
-            if placement.season is None:
-                continue
-            if placement.kind == 'episode' and placement.episode is not None:
-                folder = self._folder_of(placement)
-                numbers.setdefault(folder, []).extend(
-                    _episode_numbers(placement)
-                )
-        for folder, files in self._kept.items():
-            for placement in files:
-                if placement.episode is not None:
-                    numbers.setdefault(folder, []).extend(
-                        _episode_numbers(placement)
-                    )
-        return numbers
-
     def kept_path(self, path: str) -> str:
         """Return the new path of a kept file of the show.
 
@@ -783,7 +762,7 @@ class Show:
             The new path, or `path` when no number changes its digits.
         """
         folder, _, name = path.rpartition('/')
-        if folder not in self._touched_folders:
+        if folder not in self._media.touched:
             return path
         code = self._code_pattern.match(name)
         if code is None:
@@ -792,16 +771,6 @@ class Show:
         words = _episode_words(numbers, self.width(folder))
         start, end = code.span(1)
         return f'{folder}/{name[:start]}{words}{name[end:]}'
-
-    @cached_property
-    def _touched_folders(self) -> frozenset[str]:
-        """The folders where the plan places an episode."""
-        return frozenset(
-            self._folder_of(placement)
-            for placement in self._placements
-                if placement.kind == 'episode'
-                and placement.season is not None
-        )  # fmt: skip
 
     @cached_property
     def _code_pattern(self) -> re.Pattern[str]:
@@ -823,7 +792,70 @@ class Show:
         int
             The largest episode number of the folder.
         """
-        return max(self._folder_numbers[folder])
+        return max(self._media.numbers(folder))
+
+
+class Media:
+    """The episode videos of one show folder, new and kept, before their
+    new names."""
+
+    def __init__(self, staged: Sequence['StagedCopy']) -> None:
+        self._staged = staged
+
+    def numbers(self, folder: str) -> list[int]:
+        """Return every episode number of one folder of the show after the
+        plan.
+
+        Parameters
+        ----------
+        folder
+            A library folder of the show, such as `shows/<show>/s01`.
+
+        Returns
+        -------
+        list[int]
+            The numbers of the new episodes that the plan places in the
+            folder and of the kept episodes of the folder.
+        """
+        return self._numbers.get(folder, [])
+
+    @cached_property
+    def _numbers(self) -> dict[str, list[int]]:
+        """Every episode number of each folder of the show after the
+        plan."""
+        numbers: dict[str, list[int]] = {}
+        for copy in self._staged:
+            if copy.placement.episode is not None:
+                numbers.setdefault(copy.folder, []).extend(
+                    _episode_numbers(copy.placement)
+                )
+        return numbers
+
+    @cached_property
+    def touched(self) -> frozenset[str]:
+        """The folders where the plan places an episode."""
+        return frozenset(
+            copy.folder
+            for copy in self._staged
+                if not copy.kept
+        )  # fmt: skip
+
+
+class StagedCopy(NamedTuple):
+    """One episode video of a show, new or kept, before its new name.
+
+    Its folder is the new folder of a new video and the old folder of a
+    kept video.
+    """
+
+    show: str
+    folder: str
+    placement: ShowFile
+
+    @property
+    def kept(self) -> bool:
+        """Whether the plan keeps the video at its old path."""
+        return self.placement.kind == 'keep'
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:

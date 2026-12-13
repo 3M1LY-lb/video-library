@@ -1228,30 +1228,15 @@ class LibraryTests(TestCase):
 
     @patch(f'{SRC}.Show', autospec=True)
     def test__shows(t, show_class: Mock) -> None:
-        with t.subTest('groups the episodes and the extras of each show'):
-            episode = placement('episode')
-            extra = placement('extra')
-            t.library._placements = {
-                'a.mkv': episode,
-                'b.mkv': extra,
-                'c.mkv': placement('movie'),
-            }
-            t.library._rules = {
-                'a.mkv': rule(show='x', regular_seasons=1),
-                'b.mkv': rule(show='x', regular_seasons=1),
-                'c.mkv': rule(movie='m.2001', show='x'),
-            }
-            t.library._kept_folders = {
-                'shows/x': {'shows/x/s01': [sentinel.kept]},
-                'shows/y': {'shows/y': [sentinel.other]},
-            }
+        t.library._show_members = {'x': [sentinel.episode, sentinel.extra]}
+        t.library._media = {'x': sentinel.media}
 
-            ret = t.library._shows
+        ret = t.library._shows
 
-            t.assertEqual(ret, {'x': show_class.return_value})
-            show_class.assert_called_once_with(
-                'x', [episode, extra], {'shows/x/s01': [sentinel.kept]}
-            )
+        t.assertEqual(ret, {'x': show_class.return_value})
+        show_class.assert_called_once_with(
+            'x', [sentinel.episode, sentinel.extra], sentinel.media
+        )
 
     def test__show_members(t) -> None:
         with t.subTest('groups the episodes and the extras of each show'):
@@ -1324,6 +1309,113 @@ class LibraryTests(TestCase):
                     'episode number 100 needs more than 2 digits for x in the '
                     "rule '^': a.mkv",
                 )
+
+    @patch.object(Library, '_staged', autospec=True)
+    @patch(f'{SRC}.Media', autospec=True)
+    def test__media(t, media_class: Mock, staged: Mock) -> None:
+        t.library._show_members = {'x': [], 'y': []}
+
+        ret = t.library._media
+
+        t.assertEqual(
+            ret,
+            {'x': media_class.return_value, 'y': media_class.return_value},
+        )
+        t.assertEqual(
+            staged.mock_calls, [call(t.library, 'x'), call(t.library, 'y')]
+        )
+        t.assertEqual(
+            media_class.mock_calls,
+            [call(staged.return_value), call(staged.return_value)],
+        )
+
+    def test__staged(t) -> None:
+        t.library._new_copies = {'x': [sentinel.new]}
+        t.library._kept_videos = {
+            'shows/x': ['shows/x/s01/x.s01e01.mkv', 'shows/x/x.mkv'],
+            'shows/y': ['shows/y/y.s01e01.mkv'],
+        }
+        t.library._placements = {
+            'shows/x/s01/x.s01e01.mkv': sentinel.first,
+            'shows/x/x.mkv': sentinel.second,
+        }
+
+        with t.subTest('stages the new videos, then each kept video'):
+            ret = t.library._staged('x')
+
+            t.assertEqual(
+                ret,
+                [
+                    sentinel.new,
+                    library.StagedCopy(
+                        show='x',
+                        folder='shows/x/s01',
+                        placement=sentinel.first,
+                    ),
+                    library.StagedCopy(
+                        show='x',
+                        folder='shows/x',
+                        placement=sentinel.second,
+                    ),
+                ],
+            )
+            t.assertEqual(t.library._new_copies, {'x': [sentinel.new]})
+
+        with t.subTest('stages nothing for a show without videos'):
+            ret = t.library._staged('z')
+
+            t.assertEqual(ret, [])
+
+    @patch.object(Library, '_new_copy', autospec=True)
+    @patch.object(Library, '_videos', new=['a.mkv', 'b.mkv', 'c.mkv', 'd.mkv'])
+    def test__new_copies(t, new_copy: Mock) -> None:
+        first = Mock(spec=['show'], show='x')
+        second = Mock(spec=['show'], show='y')
+        third = Mock(spec=['show'], show='x')
+        new_copy.side_effect = [first, None, second, third]
+
+        ret = t.library._new_copies
+
+        t.assertEqual(ret, {'x': [first, third], 'y': [second]})
+        t.assertEqual(
+            new_copy.mock_calls,
+            [call(t.library, path) for path in t.library._videos],
+        )
+
+    @patch(f'{SRC}.episode_folder', autospec=True)
+    def test__new_copy(t, episode_folder: Mock) -> None:
+        t.library._rules = {'a.mkv': rule(show='x', regular_seasons=2)}
+
+        with t.subTest('stages a new episode with a season'):
+            episode = Mock(
+                spec=['kind', 'season', 'regular_seasons'],
+                kind='episode',
+                season=1,
+                regular_seasons=2,
+            )
+            t.library._placements = {'a.mkv': episode}
+
+            ret = t.library._new_copy('a.mkv')
+
+            t.assertEqual(
+                ret,
+                library.StagedCopy(
+                    show='x',
+                    folder=episode_folder.return_value,
+                    placement=episode,
+                ),
+            )
+            episode_folder.assert_called_once_with('x', episode, 2)
+
+        for kind, season in (('episode', None), ('extra', 1), ('keep', 1)):
+            with t.subTest('stages no other video', kind=kind, season=season):
+                t.library._placements = {
+                    'a.mkv': placement(kind, season=season)
+                }
+
+                ret = t.library._new_copy('a.mkv')
+
+                t.assertIsNone(ret)
 
     @patch(f'{SRC}.is_3d_label', autospec=True)
     @patch(f'{SRC}.episodes', autospec=True)
@@ -6281,35 +6373,6 @@ class LibraryTests(TestCase):
         ret = t.library._video_folders
 
         t.assertEqual(ret, frozenset(('a/b', 'a', '')))
-
-    def test__kept_folders(t) -> None:
-        t.library._placements = {
-            'shows/x/s01/x.s01e01.mkv': sentinel.a,
-            'shows/x/s01/x.s01e02.mkv': sentinel.b,
-            'shows/x/s00/x.s00e208.mkv': sentinel.c,
-            'movies/m/m.mkv': sentinel.m,
-        }
-        t.library._kept_videos = {
-            'shows/x': [
-                'shows/x/s01/x.s01e01.mkv',
-                'shows/x/s01/x.s01e02.mkv',
-                'shows/x/s00/x.s00e208.mkv',
-            ],
-            'movies/m': ['movies/m/m.mkv'],
-        }
-
-        ret = t.library._kept_folders
-
-        t.assertEqual(
-            ret,
-            {
-                'shows/x': {
-                    'shows/x/s01': [sentinel.a, sentinel.b],
-                    'shows/x/s00': [sentinel.c],
-                },
-                'movies/m': {'movies/m': [sentinel.m]},
-            },
-        )
 
     def test__kept_videos(t) -> None:
         t.library._placements = {
