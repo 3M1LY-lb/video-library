@@ -1123,6 +1123,7 @@ class ShowTests(TestCase):
                 ('episode', 1, 3, 1, ''),
                 ('extra', 1, 3, 1, ''),
                 ('episode', 1, None, 1, ''),
+                ('episode', None, 5, 1, ''),
                 ('episode', 0, 900, 1, 's01.film.one'),
                 ('episode', 0, 5, 1, ''),
             )

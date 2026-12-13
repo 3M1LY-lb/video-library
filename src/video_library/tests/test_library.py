@@ -1389,7 +1389,7 @@ class LibraryTests(TestCase):
                 [call(episode, '', ''), call(labelled, 'ja', '')],
             )
 
-        for numbers in ({'season': 1}, {'episode': 1}, {}):
+        for numbers in ({'season': 1}, {}):
             with t.subTest(
                 'raises ValueError for an episode without a number',
                 numbers=numbers,
@@ -1416,6 +1416,25 @@ class LibraryTests(TestCase):
                     "and episode, or a rule with action = 'keep' or "
                     "'remove', above each rule that fits it",
                 )
+
+        with t.subTest('raises ValueError for an episode without a season'):
+            t.library.__dict__.pop('_targets', None)
+            t.library.__dict__.pop('_video_targets', None)
+            t.library._placements = {'n.mkv': placement('episode', episode=5)}
+            t.library._rules = {
+                'n.mkv': rule(match=re.compile('^n'), show='x')
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._targets
+
+            t.assertEqual(
+                str(caught.exception),
+                "episode 5 without a season: n.mkv; rule '^n'; give it a "
+                'copy of that rule that matches it alone and sets season, '
+                "or a rule with action = 'keep' or 'remove', above each "
+                'rule that fits it',
+            )
 
         with t.subTest('gives a copy its provisional label'):
             t.library.__dict__.pop('_targets', None)

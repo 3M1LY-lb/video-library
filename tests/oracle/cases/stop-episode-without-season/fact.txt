@@ -1,0 +1,1 @@
+Stop: a new episode file with an episode number and no season stops `plan`, also beside an episode with a season.
