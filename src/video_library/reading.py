@@ -2,6 +2,9 @@
 read. A fault of the drive or of the path becomes a fact, and the read
 writes nothing under the root.
 
+`DriveScan` gives the listing lines of a root folder, by a walk that
+reads names and `lstat` facts only.
+
 The facts of one read are JSON values. A key is absent when it has no
 value. The first fault of a read wins: a later failed call does not
 replace a refusal or an error.
@@ -39,12 +42,14 @@ from datetime import (
 from errno import ELOOP
 from functools import cached_property
 from stat import (
+    S_ISDIR,
     S_ISLNK,
     S_ISREG,
 )
 from typing import Any, NamedTuple, Self
 from zlib import crc32
 
+from .controls import escaped
 from .listing import path_problem
 
 _CHUNK = 8 * 1024 * 1024
@@ -331,7 +336,9 @@ class DriveScan:
         ValueError
             A name is not UTF-8.
         """
-        raise NotImplementedError
+        return [
+            f'{kind}\t{size}\t{path}' for kind, size, path in self._walk.rows
+        ]
 
     @property
     def state(self) -> dict[str, str]:
@@ -345,7 +352,7 @@ class DriveScan:
         ValueError
             A name is not UTF-8.
         """
-        raise NotImplementedError
+        return {'path': self._raw_root, 'modified': self._walk.modified}
 
     @property
     def skipped(self) -> list[str]:
@@ -359,7 +366,9 @@ class DriveScan:
         ValueError
             A name is not UTF-8.
         """
-        raise NotImplementedError
+        return [
+            f'skip: {why}: {escaped(path)}' for why, path in self._walk.skips
+        ]
 
     @cached_property
     def _walk(self) -> '_Walk':
@@ -375,7 +384,23 @@ class DriveScan:
         ValueError
             A name is not UTF-8.
         """
-        raise NotImplementedError
+        folders: list[_Folder] = []
+        try:
+            root = os.open(self._raw_root, _ROOT_FLAGS)
+            # The folder joins the list before its names, so that a
+            # failed list of its names still closes the folder.
+            folders.append(_Folder(root, '', []))
+            status = os.fstat(root)
+            modified = datetime.fromtimestamp(status.st_mtime, UTC)
+            walk = _Walk(modified.strftime(_TIME), [], [])
+            folders[0].names.extend(_names(root))
+            while folders:
+                _step(folders, status.st_dev, walk)
+        finally:
+            for folder in reversed(folders):
+                with suppress(OSError):
+                    os.close(folder.descriptor)
+        return walk
 
 
 class _Walk(NamedTuple):
@@ -399,7 +424,7 @@ class _Folder(NamedTuple):
 def _names(folder: int) -> list[str]:
     """Return the names in the folder `folder`, the first name last, so
     that `pop` takes the names in order."""
-    raise NotImplementedError
+    return sorted(os.listdir(folder), reverse=True)
 
 
 def _step(folders: list[_Folder], device: int, walk: _Walk) -> None:
@@ -416,14 +441,52 @@ def _step(folders: list[_Folder], device: int, walk: _Walk) -> None:
     ValueError
         The name is not UTF-8.
     """
-    raise NotImplementedError
+    folder = folders[-1]
+    if not folder.names:
+        os.close(folders.pop().descriptor)
+        return
+    name = folder.names.pop()
+    path = f'{folder.prefix}{name}'
+    try:
+        # The bytes of the name decide, whatever the file system encoding.
+        os.fsencode(path).decode('utf-8')
+    except UnicodeDecodeError as error:
+        raise ValueError(f'scan path is not UTF-8: {escaped(path)}') from error
+    try:
+        kind, size, inode = _entry_in(folder.descriptor, name, device)
+        if kind == 'd':
+            below = _opened(name, folder.descriptor, (device, inode))
+            # The folder joins the list before its names, so that a
+            # failed list of its names still closes the folder.
+            folders.append(_Folder(below, f'{path}/', []))
+            folders[-1].names.extend(_names(below))
+        # A folder that does not open gives no row.
+        walk.rows.append((kind, size, path))
+    except _Refusal as refusal:
+        walk.skips.append((str(refusal), path))
+    except OSError as error:
+        raise OSError(error.errno, error.strerror, path) from error
 
 
 def _entry_in(folder: int, name: str, device: int) -> tuple[str, int, int]:
     """Return the kind of `name` in the folder `folder`, `f` or `d`, its
     size in bytes and its inode number, by a stat that follows no link.
     Refuse an entry that the listing leaves out."""
-    raise NotImplementedError
+    try:
+        status = os.stat(name, dir_fd=folder, follow_symlinks=False)
+    except FileNotFoundError as error:
+        raise _Refusal('missing') from error
+    except PermissionError as error:
+        raise _Refusal('not readable') from error
+    if S_ISLNK(status.st_mode):
+        raise _Refusal('link')
+    if status.st_dev != device:
+        raise _Refusal('other device')
+    if S_ISREG(status.st_mode):
+        return 'f', status.st_size, status.st_ino
+    if S_ISDIR(status.st_mode):
+        return 'd', status.st_size, status.st_ino
+    raise _Refusal('not a regular file')
 
 
 def _opened(name: str, folder: int, identity: tuple[int, int]) -> int:
@@ -431,4 +494,25 @@ def _opened(name: str, folder: int, identity: tuple[int, int]) -> int:
     open for the walk, with no link followed. Refuse a folder that is gone,
     that is no folder now, that the process cannot read, or whose device
     and inode differ from `identity`, the device and inode of its stat."""
-    raise NotImplementedError
+    try:
+        below = os.open(name, _FOLDER_FLAGS, dir_fd=folder)
+    except FileNotFoundError as error:
+        raise _Refusal('missing') from error
+    except NotADirectoryError as error:
+        raise _Refusal('changed') from error
+    except PermissionError as error:
+        raise _Refusal('not readable') from error
+    except OSError as error:
+        # Linux refuses a link here with ENOTDIR; another kernel can give
+        # ELOOP.
+        if error.errno == ELOOP:
+            raise _Refusal('link') from error
+        raise
+    try:
+        status = os.fstat(below)
+        if (status.st_dev, status.st_ino) != identity:
+            raise _Refusal('changed')
+    except BaseException:
+        os.close(below)
+        raise
+    return below
