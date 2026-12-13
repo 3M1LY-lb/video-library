@@ -1,5 +1,6 @@
 """The place of a relative path in the library: its library folder and the
-path below that folder."""
+path below that folder. `Layout` writes the path of a library folder and of
+each kind of file in it."""
 
 from collections.abc import Collection, Iterable
 from typing import NamedTuple
@@ -184,6 +185,53 @@ class LibraryPath(NamedTuple):
     def in_film(self) -> bool:
         """Whether `folder` is the film folder of a collection."""
         return self.folder.count('/') == 2
+
+
+class Layout(NamedTuple):
+    """The layout of a library folder, such as the folder of a show, a film,
+    or a collection: the path of the folder and of each kind of file in it.
+
+    Attributes
+    ----------
+    side
+        The first part of the folder, such as `shows` or `movies`.
+    top
+        The second part of the folder, or None for a folder of 1 part.
+    film
+        The rest of the folder below `top`, such as the film folder of a
+        collection, or None for a folder of at most 2 parts.
+    """
+
+    side: str
+    top: str | None = None
+    film: str | None = None
+
+    @classmethod
+    def of(cls, folder: str) -> 'Layout':
+        """Return the layout of a library folder.
+
+        Parameters
+        ----------
+        folder
+            A library folder, such as `movies/<collection>/<film>`.
+
+        Returns
+        -------
+        Layout
+            The layout whose `folder` is `folder`, also for a folder with an
+            empty part or a closing slash.
+        """
+        return cls(*folder.split('/', 2))
+
+    @property
+    def folder(self) -> str:
+        """The path of the library folder. An empty part stays in the path
+        and a part that is None does not, so `Layout.of(f).folder` is `f`."""
+        return '/'.join(
+            part
+            for part in self
+                if part is not None
+        )  # fmt: skip
 
 
 def is_video(path: str) -> bool:

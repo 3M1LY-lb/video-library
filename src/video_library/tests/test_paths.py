@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from video_library import paths
-from video_library.paths import LibraryPath
+from video_library.paths import Layout, LibraryPath
 
 
 class CollectionsOfTests(TestCase):
@@ -189,6 +189,39 @@ class LibraryPathTests(TestCase):
                 library_path = LibraryPath(folder, 'a.mkv', 'movies', 'c')
                 ret = library_path.in_film
                 t.assertIs(ret, expected)
+
+
+class LayoutTests(TestCase):
+    """Unit tests for video_library.paths.Layout."""
+
+    def test_of(t) -> None:
+        for folder, expected in (
+            ('shows/x', Layout('shows', 'x')),
+            ('movies/f', Layout('movies', 'f')),
+            ('movies/c/f1', Layout('movies', 'c', 'f1')),
+            ('movies/c/f1/extras', Layout('movies', 'c', 'f1/extras')),
+            ('shows/x/', Layout('shows', 'x', '')),
+            ('movies/', Layout('movies', '')),
+            ('movies//f1', Layout('movies', '', 'f1')),
+            ('movies', Layout('movies')),
+        ):
+            with t.subTest(folder):
+                ret = Layout.of(folder)
+                t.assertEqual(ret, expected)
+                t.assertEqual(ret.folder, folder)
+
+    def test_folder(t) -> None:
+        for layout, expected in (
+            (Layout('shows', 'x'), 'shows/x'),
+            (Layout('movies', 'c', 'f1'), 'movies/c/f1'),
+            (Layout('shows', 'x', ''), 'shows/x/'),
+            (Layout('movies', ''), 'movies/'),
+            (Layout('movies', '', 'f1'), 'movies//f1'),
+            (Layout('movies'), 'movies'),
+        ):
+            with t.subTest(expected):
+                ret = layout.folder
+                t.assertEqual(ret, expected)
 
 
 class IsVideoTests(TestCase):
