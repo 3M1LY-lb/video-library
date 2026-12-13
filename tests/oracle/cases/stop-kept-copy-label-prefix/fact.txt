@@ -1,0 +1,1 @@
+Stop: a kept episode whose name holds a word that only starts with the label of its keep rule stops the plan.
