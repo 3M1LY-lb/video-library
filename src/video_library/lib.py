@@ -4,7 +4,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from .apply import DriveRun
-from .batch import SaveFile
+from .batch import ListingFile, SaveFile
 from .catalog import Catalog
 from .check import PlanCheck, resolve_preview
 from .files import PlanFolder, TextCopies, table_lines
@@ -181,7 +181,7 @@ def import_listing(listing: Path, batch: Path) -> SaveFile:
         listing fails a check of the load of a save file.
     """
     save_file = SaveFile(batch)
-    save_file.make(listing)
+    save_file.make(ListingFile(listing))
     return save_file
 
 

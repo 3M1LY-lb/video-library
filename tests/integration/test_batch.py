@@ -16,6 +16,7 @@ from tests.cli.test_cli import (
     write_drive,
 )
 from video_library.batch import (
+    ListingFile,
     SaveFile,
 )
 from video_library.lib import check_plan, write_plan
@@ -203,7 +204,7 @@ class SaveFileTests(TestCase):
         listing.write_text('d\t4096\t\nf\t700\tFilm/film.mkv\nd\t4096\tFilm\n')
         os.utime(listing, (86400, 86400))
         with t.subTest('writes the save file of a listing'):
-            t.save_file.make(listing)
+            t.save_file.make(ListingFile(listing))
 
             t.assertEqual(
                 t.path.read_bytes(),
@@ -224,7 +225,7 @@ class SaveFileTests(TestCase):
 
         with t.subTest('refuses a save file that exists'):
             with t.assertRaises(FileExistsError) as caught:
-                SaveFile(t.path).make(listing)
+                SaveFile(t.path).make(ListingFile(listing))
 
             t.assertEqual(
                 str(caught.exception),
@@ -240,7 +241,9 @@ class SaveFileTests(TestCase):
                 link.symlink_to(target)
 
                 with t.assertRaises(ValueError) as caught:
-                    SaveFile(link).make(t.path.with_name('no-listing.tsv'))
+                    SaveFile(link).make(
+                        ListingFile(t.path.with_name('no-listing.tsv'))
+                    )
 
                 t.assertEqual(
                     str(caught.exception),
@@ -277,7 +280,7 @@ class SaveFileTests(TestCase):
                 folder.mkdir(exist_ok=True)
 
                 with t.assertRaises(ValueError) as caught:
-                    SaveFile(folder / 'batch.json').make(bad)
+                    SaveFile(folder / 'batch.json').make(ListingFile(bad))
 
                 t.assertEqual(
                     str(caught.exception), f'bad listing {bad}: {line}'

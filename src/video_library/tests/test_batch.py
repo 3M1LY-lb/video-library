@@ -10,6 +10,7 @@ from unittest.mock import (
 
 from video_library.batch import (
     ListedFile,
+    ListingFile,
     SaveFile,
     _entries_of,
     _is_utc_time,
@@ -690,18 +691,10 @@ class SaveFileTests(TestCase):
 
     @patch(f'{SRC}._entries_of', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
-    @patch(f'{SRC}.table_lines', autospec=True)
-    @patch(
-        f'{SRC}._listing_state_of',
-        autospec=True,
-        return_value={'path': 'l.tsv', 'modified': 'when'},
-    )
     @patch(f'{SRC}.write_whole', autospec=True)
     def test_make(
         t,
         write_whole: Mock,
-        listing_state_of: Mock,
-        table_lines: Mock,
         listing: Mock,
         entries_of: Mock,
     ) -> None:
@@ -709,10 +702,15 @@ class SaveFileTests(TestCase):
         t.save_file._path.__str__.return_value = 'batch.json'
         t.save_file._path.is_symlink.return_value = False
         t.save_file._path.exists.return_value = False
+        source = Mock(
+            spec=ListingFile,
+            lines=sentinel.lines,
+            state={'path': 'listing.tsv', 'modified': 'when'},
+        )
         with t.subTest('writes a new save file of the listing'):
             entries_of.return_value = [entry('a')]
 
-            t.save_file.make(Path('listing.tsv'))
+            t.save_file.make(source)
 
             t.assertEqual(
                 t.save_file._document,
@@ -720,13 +718,16 @@ class SaveFileTests(TestCase):
                     'format': 'video-library-batch',
                     'version': 1,
                     'root': None,
-                    'state': {'listing': listing_state_of.return_value},
+                    'state': {
+                        'listing': {
+                            'path': 'listing.tsv',
+                            'modified': 'when',
+                        }
+                    },
                     'files': [entry('a')],
                 },
             )
-            listing_state_of.assert_called_once_with(Path('listing.tsv'))
-            table_lines.assert_called_once_with(Path('listing.tsv'))
-            listing.assert_called_once_with(table_lines.return_value)
+            listing.assert_called_once_with(sentinel.lines)
             entries_of.assert_called_once_with(listing.return_value)
             write_whole.assert_called_once_with(
                 t.save_file._path, t.save_file._data, 'save file', new=True
@@ -753,7 +754,7 @@ class SaveFileTests(TestCase):
                 entries_of.return_value = entries
 
                 with t.assertRaises(ValueError) as caught:
-                    t.save_file.make(Path('listing.tsv'))
+                    t.save_file.make(source)
 
                 t.assertEqual(
                     str(caught.exception), f'bad listing listing.tsv: {line}'
@@ -766,7 +767,7 @@ class SaveFileTests(TestCase):
             write_whole.side_effect = FileExistsError(17, 'File exists')
 
             with t.assertRaises(FileExistsError) as caught:
-                t.save_file.make(Path('listing.tsv'))
+                t.save_file.make(source)
 
             t.assertEqual(
                 str(caught.exception),
@@ -777,11 +778,11 @@ class SaveFileTests(TestCase):
         with t.subTest('refuses a save file that exists'):
             write_whole.reset_mock()
             write_whole.side_effect = None
-            table_lines.reset_mock()
+            listing.reset_mock()
             t.save_file._path.exists.return_value = True
 
             with t.assertRaises(FileExistsError) as caught:
-                t.save_file.make(Path('listing.tsv'))
+                t.save_file.make(source)
 
             t.assertEqual(
                 str(caught.exception),
@@ -789,13 +790,13 @@ class SaveFileTests(TestCase):
                 'only',
             )
             write_whole.assert_not_called()
-            table_lines.assert_not_called()
+            listing.assert_not_called()
 
         with t.subTest('refuses a save path that is a symbolic link'):
             t.save_file._path.is_symlink.return_value = True
 
             with t.assertRaises(ValueError) as caught:
-                t.save_file.make(Path('listing.tsv'))
+                t.save_file.make(source)
 
             t.assertEqual(
                 str(caught.exception),
@@ -803,7 +804,7 @@ class SaveFileTests(TestCase):
                 'regular file only',
             )
             write_whole.assert_not_called()
-            table_lines.assert_not_called()
+            listing.assert_not_called()
 
     def test__exists_line(t) -> None:
         t.save_file._path = Path('batch\x1b.json')
@@ -852,6 +853,30 @@ class SaveFileTests(TestCase):
         ret = t.save_file._valid_document
 
         t.assertEqual(ret, document(sentinel.entry))
+
+
+class ListingFileTests(TestCase):
+    """Unit tests for video_library.batch.ListingFile."""
+
+    def setUp(t) -> None:
+        t.listing_file = ListingFile(sentinel.path)
+
+    def test___init__(t) -> None:
+        t.assertIs(t.listing_file._path, sentinel.path)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_lines(t, table_lines: Mock) -> None:
+        ret = t.listing_file.lines
+
+        t.assertIs(ret, table_lines.return_value)
+        table_lines.assert_called_once_with(sentinel.path)
+
+    @patch(f'{SRC}._listing_state_of', autospec=True)
+    def test_state(t, listing_state_of: Mock) -> None:
+        ret = t.listing_file.state
+
+        t.assertIs(ret, listing_state_of.return_value)
+        listing_state_of.assert_called_once_with(sentinel.path)
 
 
 class ListingStateOfTests(TestCase):

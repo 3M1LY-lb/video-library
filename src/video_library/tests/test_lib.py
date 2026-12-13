@@ -286,13 +286,17 @@ class ListedTests(TestCase):
 class ImportListingTests(TestCase):
     """Unit tests for video_library.lib.import_listing."""
 
+    @patch(f'{SRC}.ListingFile', autospec=True)
     @patch(f'{SRC}.SaveFile', autospec=True)
-    def test_writes_the_save_file_of_a_listing(t, save_file: Mock) -> None:
+    def test_writes_the_save_file_of_a_listing(
+        t, save_file: Mock, listing_file: Mock
+    ) -> None:
         ret = import_listing(sentinel.listing, sentinel.batch)
 
         t.assertIs(ret, save_file.return_value)
         save_file.assert_called_once_with(sentinel.batch)
-        ret.make.assert_called_once_with(sentinel.listing)
+        listing_file.assert_called_once_with(sentinel.listing)
+        ret.make.assert_called_once_with(listing_file.return_value)
 
     @patch(f'{SRC}.SaveFile', autospec=True)
     def test_raises_the_stop_of_the_save_file(t, save_file: Mock) -> None:

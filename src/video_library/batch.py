@@ -7,7 +7,7 @@ from json import dumps, loads
 from operator import itemgetter
 from pathlib import Path
 from types import NoneType
-from typing import Any
+from typing import Any, Protocol
 
 from .apply import counted
 from .controls import escaped
@@ -50,7 +50,7 @@ class SaveFile:
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._source: Path | None = None
+        self._source: str | None = None
 
     @property
     def name(self) -> str:
@@ -111,21 +111,21 @@ class SaveFile:
             *self._step_lines,
         ]
 
-    def make(self, source: Path) -> None:
-        """Write a new save file of the listed paths of the listing at
-        `source`.
+    def make(self, source: '_ListingSource') -> None:
+        """Write a new save file of the listed paths of `source`.
 
         Parameters
         ----------
         source
-            The path of the listing, which the save file names.
+            The listing lines, and the state of the listing that the save
+            file names.
 
         Raises
         ------
         FileExistsError
             The save file exists, also when it appears during the import.
         OSError
-            The listing cannot be read, or the write fails.
+            The source cannot be read, or the write fails.
         ValueError
             The save path is a symbolic link, the listing reader refuses
             the listing, or an entry of the listing fails a check of the
@@ -138,13 +138,14 @@ class SaveFile:
             )
         if self._path.exists():
             raise FileExistsError(self._exists_line)
-        self._source = source
-        listing = Listing(table_lines(source))
+        listing = Listing(source.lines)
+        state = source.state
+        self._source = state['path']
         self._document = {
             'format': _FORMAT,
             'version': _VERSION,
             'root': None,
-            'state': {'listing': _listing_state_of(source)},
+            'state': {'listing': state},
             'files': _entries_of(listing),
         }
         try:
@@ -479,6 +480,48 @@ class SaveFile:
             The document is not valid.
         """
         return {**self._document, 'files': [*self._entries.values()]}
+
+
+class _ListingSource(Protocol):
+    """The lines of a listing, and the state of the listing that a save
+    file names."""
+
+    @property
+    def lines(self) -> list[str]: ...
+
+    @property
+    def state(self) -> dict[str, str]: ...
+
+
+class ListingFile:
+    """A listing file, as the source of a save file.
+
+    Parameters
+    ----------
+    path
+        The path of the listing file.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    @property
+    def lines(self) -> list[str]:
+        """The lines of the listing file.
+
+        Raises
+        ------
+        OSError
+            The listing file cannot be read.
+        ValueError
+            The listing file holds no UTF-8 text.
+        """
+        return table_lines(self._path)
+
+    @property
+    def state(self) -> dict[str, str]:
+        """The path of the listing file, and its change time in UTC."""
+        return _listing_state_of(self._path)
 
 
 def _listing_state_of(source: Path) -> dict[str, str]:
