@@ -1,0 +1,10 @@
+[[rule]]
+match = '^late/'
+show = 'x'
+regular_seasons = 2
+season = 1
+episode = 150
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
