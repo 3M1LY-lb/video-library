@@ -8,7 +8,7 @@ from typing import NamedTuple, Protocol
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import STACK_EXPRESSIONS
-from .names import padded, slug
+from .names import NAME, padded, slug
 from .paths import (
     SHOW_NFO,
     VIDEOS,
@@ -141,7 +141,7 @@ class Placement:
 
     @property
     def kind(self) -> str:
-        """What the file is: `episode`, `extra`, `movie`, `other`,
+        """What the file is: `episode`, `extra`, `movie`, `other`, `file`,
         `subtitle`, `nfo`, `tvshow`, `thumb`, `artwork`, `image`, `readme`,
         `remove`, `delete`, `keep`, or `unplanned`."""
         rule = self._rule
@@ -163,6 +163,8 @@ class Placement:
             return 'image'
         if self.extension in VIDEOS and rule:
             return self._video_kind
+        if self._other_file:
+            return 'file'
         if not rule and self._library_nomedia:
             return 'keep'
         return 'unplanned'
@@ -636,18 +638,27 @@ class Placement:
         is the old path with case ignored, and when the new path lies in
         `movies/` or `shows/`, where the player reads extensions such as
         `iso` as videos."""
-        raise NotImplementedError
+        return (
+            bool(self._rule and self._rule.other)
+            and all(map(NAME.fullmatch, self._other_parts))
+            and 'sample' not in re.split('[/.]', self.other_path.lower())
+            and self.other_path.casefold() != self._path.casefold()
+            and not read_path(self.other_path).side
+        )
 
     @property
     def _other_parts(self) -> list[str]:
         """The parts of `other_path`."""
-        raise NotImplementedError
+        return self.other_path.split('/')
 
     @property
     def other_path(self) -> str:
         """The new path that `other_target` gives the file, or an empty
         text when it refuses the name."""
-        raise NotImplementedError
+        try:
+            return other_target(self._path, self._rule, self.extension)
+        except ValueError:
+            return ''
 
     @property
     def _library_nomedia(self) -> bool:

@@ -500,24 +500,41 @@ class Library:
         Raises
         ------
         ValueError
-            The catalog leaves a file unplanned.
+            The catalog leaves a file unplanned. A file of the kind
+            `file` counts as unplanned when its new path, case ignored,
+            is the path of another listed file or of a README.md that the
+            plan creates.
             A collection of the catalog names a folder of `movies/` with a
             listed video directly inside it.
         """
-        placements = {
-            listed.path: Placement(
-                listed.path,
-                self._catalog.rule(listed.path),
-                movie_nfo=listed.path in self._movie_nfos,
-                listed_videos=self._listed_videos,
-            )
+        rules = {
+            listed.path: self._catalog.rule(listed.path)
             for listed in self._listing.files
                 if not in_removed(listed.path)
         }  # fmt: skip
+        placements = {
+            path: Placement(
+                path,
+                rule,
+                movie_nfo=path in self._movie_nfos,
+                listed_videos=self._listed_videos,
+            )
+            for path, rule in rules.items()
+        }
+        readme_paths = {
+            _readme_path(_rule_folder(rules[path]))
+            for path, placement in placements.items()
+                if placement.kind == 'readme'
+        }  # fmt: skip
+        held = {path.casefold() for path in [*placements, *readme_paths]}
         unplanned = [
             path
             for path, placement in placements.items()
                 if placement.kind == 'unplanned'
+                or (
+                    placement.kind == 'file'
+                    and placement.other_path.casefold() in held
+                )
         ]  # fmt: skip
         if unplanned:
             paths = ', '.join(unplanned)
@@ -1988,7 +2005,7 @@ class Library:
             if self._placements[path].kind == 'readme' and rule:
                 sources.setdefault(_rule_folder(rule), []).append(path)
         return {
-            f'{folder}/README.md': self._readme(paths)
+            _readme_path(folder): self._readme(paths)
             for folder, paths in sorted(sources.items())
         }
 
@@ -2597,6 +2614,11 @@ def _rule_folder(rule: Rule) -> str:
     if rule.show:
         return Layout('shows', rule.show).folder
     return rule.other
+
+
+def _readme_path(folder: str) -> str:
+    """Return the path of the README.md that `plan` writes in `folder`."""
+    return f'{folder}/README.md'
 
 
 def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
