@@ -1467,6 +1467,14 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
     return paths
 
 
+def old_info_copy(texts: Path, path: str) -> None:
+    """Write a text copy without an id of the old INFO.yaml at `path`,
+    which a new file replaces: `plan` reads that copy."""
+    copy = texts / path
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text('files:\n')
+
+
 def carried_inputs(base: Path, staged: str, catalog: str) -> dict[str, Path]:
     """Write the plan inputs of a library copy with a kept INFO.yaml entry
     and of a staged copy, and return their paths."""
@@ -1641,6 +1649,7 @@ class WritePlanTests(TestCase):
         # fifteenth one, and each later sub-test runs the next command on
         # that drive.
         plan = t.out / 'plan.tsv'
+        old_info_copy(t.inputs['texts'], 'shows/x/INFO.yaml')
 
         with t.subTest('a replacement passes the check and the preflight'):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
@@ -1738,6 +1747,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'delete'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             inputs['catalog'].write_text(DELETE_CATALOG)
 
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
@@ -1872,6 +1882,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'source'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             inputs['catalog'].write_text(SOURCE_CATALOG)
 
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
@@ -1925,6 +1936,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'title'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             inputs['catalog'].write_text(TITLE_CATALOG)
 
             write_plan(**inputs, verified_on='2001-02-03', out=t.out)
@@ -1936,6 +1948,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'name'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             inputs['catalog'].write_text(NAME_CATALOG)
             with inputs['listing'].open('a') as listing:
                 listing.write('f\t1\tNew/Clip.mkv\n')
@@ -1951,6 +1964,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'two-episodes'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             with inputs['listing'].open('a') as listing:
                 listing.write(f'f\t1\t{TWO_EPISODES}\n')
             with inputs['streams'].open('a') as streams:
@@ -1975,6 +1989,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'episode-digits'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             seasons = 'regular_seasons = 1\n'
             catalog = inputs['catalog'].read_text()
             inputs['catalog'].write_text(
@@ -2002,6 +2017,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'count'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             inputs['catalog'].write_text(COUNT_CATALOG)
             with inputs['listing'].open('a') as listing:
                 listing.write(f'f\t1\t{TWO_EPISODES}\n')
@@ -2015,6 +2031,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'subtitle-name'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             with inputs['listing'].open('a') as listing:
                 listing.write(f'f\t1\t{NEW_SUBTITLE}\n')
 
@@ -2068,6 +2085,7 @@ class WritePlanTests(TestCase):
             folder = t.root.parent / 'keep'
             folder.mkdir()
             inputs = replacement_inputs(folder)
+            old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             inputs['catalog'].write_text(KEEP_CATALOG)
             with inputs['listing'].open('a') as listing:
                 listing.write(
@@ -7367,6 +7385,7 @@ class WritePlanTests(TestCase):
             "collection = 'coll'\nextra = true\n"
         )
 
+        old_info_copy(t.inputs['texts'], 'movies/coll/INFO.yaml')
         write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
         rows = (t.out / 'plan.tsv').read_text().splitlines()
         previews = sorted((t.out / 'preview').rglob('INFO.yaml'))
