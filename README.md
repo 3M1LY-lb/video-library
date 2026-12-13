@@ -614,6 +614,21 @@ changes no mode and no owner.
   stops at `staging/___/Talk.avi` with `new folder without a name in the rule
   '^staging/': staging/___/Talk.avi`. A match that ends before a `/`
   stops in the same way.
+  With `match = '^staging/kit/'` and `other = 'other/kit'`, the rule
+  places each file that it matches, also a file that is not a video:
+  `staging/kit/Book One.pdf` moves to `other/kit/book.one.pdf`, with the
+  extension in lower case. A subtitle and an image that follow a video
+  take the new stem of the video, and an advert file, an `.nfo` file and
+  an `.sfv` file move to `_removed/`. `plan` stops with `unplanned files`
+  at a file that is not a video when `check` refuses its new path, such
+  as for a file without an extension, a dot file, a part of the new path
+  that is `sample`, or an extension outside a-z and 0-9. The same stop
+  names such a file when its new path, case ignored, is its old path,
+  the path of another listed file, or the path of a `README.md` that
+  `plan` creates, and when its new path lies in `movies/` or `shows/`,
+  because the player reads some extensions there as videos, such as
+  `.iso`. Two files with one new path stop the plan with
+  `new path used 2 times`, as two videos do.
 - `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds an
   advert word of `ADVERT` in `video_library/placement.py`, such as
   `rekako`, to `_removed/`, before the artwork test and after a rule with
