@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -368,16 +369,17 @@ def listing_of(folder: Path) -> str:
 
 
 def run(
-    *arguments: str, timeout: float | None = None
+    *arguments: str, timeout: float | None = None, cwd: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
-    """Run the installed command with `arguments`. A run past `timeout`
-    seconds raises `subprocess.TimeoutExpired`."""
+    """Run the installed command with `arguments`, in the folder `cwd` when
+    given. A run past `timeout` seconds raises `subprocess.TimeoutExpired`."""
     return subprocess.run(
         [sys.executable, '-I', str(COMMAND), *arguments],
         capture_output=True,
         text=True,
         check=False,
         timeout=timeout,
+        cwd=cwd,
     )
 
 
@@ -4814,3 +4816,325 @@ class InspectHasCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout, 'none\tname=h\tscope=batch.json\tfolders=6\n'
             )
+
+
+class IdentifyCommandTests(TestCase):
+    """CLI tests for the video-library identify command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        t.cache = t.root / 'cache'
+        t.batch = t.root / 'lib.json'
+        t.arrive = t.root / 'arrive'
+        for path in (
+            'lib/movies/f1.2001/f1.2001.mkv',
+            'lib/movies/h.1999/h.1999.mkv',
+            'lib/shows/g/s01/g.s01e01.mkv',
+            'arrive/F1.2001.1080p-GRP/F1.2001.1080p-GRP.mkv',
+            'arrive/F2.2003.1080p-GRP/F2.2003.1080p-GRP.mkv',
+            'arrive/F3.2002.720p-GRP/F3.2002.720p-GRP.mkv',
+            'arrive/F4.1080p-GRP/F4.1080p-GRP.mkv',
+            'arrive/F5 "q" \\ x (2005)/v.mkv',
+        ):
+            (t.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (t.root / path).write_bytes(b'x')
+        (t.root / 'lib/shows/g/s00.m5').mkdir()
+        run(
+            'inspect', 'scan', '--root', str(t.root / 'lib'),
+            '--batch', str(t.batch),
+        )  # fmt: skip
+        t.fetched = recent()
+        for ident, title, year in (
+            (1001, 'f1', 2001),
+            (1003, 'f3', 2002),
+            (1004, 'f4', 2004),
+            (1005, 'f4', 2005),
+            (1006, 'f5 q x', 2005),
+        ):
+            store(
+                t.cache,
+                {
+                    **tmdb_film(t.fetched),
+                    'id': ident,
+                    'pages': [f'https://www.themoviedb.org/movie/{ident}'],
+                    'facts': {'title': title, 'year': year, 'runtime': 90},
+                },
+            )
+
+    def identify(t, *arguments: str) -> subprocess.CompletedProcess[str]:
+        """Run identify on the save file and the cache of the test."""
+        return run(
+            'identify', '--batch', str(t.batch), '--cache', str(t.cache),
+            *arguments,
+        )  # fmt: skip
+
+    def test_identify(t) -> None:
+        for label, name, title, year, held in (
+            ('a hit', 'F3.2002.720p-GRP', 'F3', ['--year', '2002'], ''),
+            ('a miss', 'F2.2003.1080p-GRP', 'F2', ['--year', '2003'], ''),
+            ('2 candidates', 'F4.1080p-GRP', 'F4', [], ''),
+            (
+                'a held title',
+                'F1.2001.1080p-GRP',
+                'F1',
+                ['--year', '2001'],
+                'movies/f1.2001',
+            ),
+        ):
+            with t.subTest(f'agrees with inspect and lookup film on {label}'):
+                batch = ['--batch', str(t.batch)]
+                has = run('inspect', 'has', *batch, '--film', title, *year)
+                node = (
+                    run('inspect', 'node', *batch, '--path', held).stdout
+                    if held
+                    else ''
+                )
+                film = run(
+                    'lookup', 'film', '--name', title, *year,
+                    '--cache', str(t.cache),
+                )  # fmt: skip
+                expected = (has.stdout + node + film.stdout).splitlines()
+
+                ret = t.identify(str(t.arrive / name))
+
+                lines = ret.stdout.splitlines()
+                t.assertEqual(lines[1 : len(expected) + 1], expected)
+
+        with t.subTest('agrees with lookup film on a pinned hit'):
+            cache = ['--cache', str(t.cache)]
+            run(
+                'lookup', 'pin', '--kind', 'film', '--name', 'F4',
+                '--id', '1004', *cache,
+            )  # fmt: skip
+            batch = ['--batch', str(t.batch)]
+            has = run('inspect', 'has', *batch, '--film', 'F4')
+            film = run('lookup', 'film', '--name', 'F4', *cache)
+            expected = (has.stdout + film.stdout).splitlines()
+
+            ret = t.identify(str(t.arrive / 'F4.1080p-GRP'))
+
+            lines = ret.stdout.splitlines()
+            t.assertTrue(film.stdout.startswith('pin\t'), film.stdout)
+            t.assertEqual(lines[1 : len(expected) + 1], expected)
+
+        with t.subTest('prints each folder and each question'):
+            names = [
+                'F3.2002.720p-GRP',
+                'F2.2003.1080p-GRP',
+                'F1.2001.1080p-GRP',
+            ]
+
+            ret = t.identify(*(str(t.arrive / name) for name in names))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'folder\tpath={t.arrive}/F3.2002.720p-GRP\ttitle=F3\t'
+                'year=2002\tvideos=1\n'
+                'none\tname=F3\tyear=2002\tscope=lib.json\tfolders=3\n'
+                'film\tid=1003\ttitle=f3\tyear=2002\truntime=90\t'
+                f'fetched={t.fetched}\n'
+                'new\tpath=movies/f3.2002/f3.2002.mkv\tfree=yes\n'
+                f'folder\tpath={t.arrive}/F2.2003.1080p-GRP\ttitle=F2\t'
+                'year=2003\tvideos=1\n'
+                'none\tname=F2\tyear=2003\tscope=lib.json\tfolders=3\n'
+                "miss: movie 'F2'; hand over the website answer with "
+                "'lookup take'\n"
+                'question: no cache entry: lookup take --answer <file> or '
+                '--id <id>\n'
+                f'folder\tpath={t.arrive}/F1.2001.1080p-GRP\ttitle=F1\t'
+                'year=2001\tvideos=1\n'
+                'match\tside=movies\tpath=movies/f1.2001\tkind=film\t'
+                'name=f1\tyear=2001\tcopies=1\n'
+                'node\tpath=movies/f1.2001\tkind=film\tname=f1\tyear=2001\t'
+                'folders=0\tcopies=1\n'
+                'folder\tpath=movies/f1.2001\tkind=film\tcopies=1\n'
+                'copy\tpath=movies/f1.2001/f1.2001.mkv\tsize=1\t'
+                'followers=0\n'
+                'film\tid=1001\ttitle=f1\tyear=2001\truntime=90\t'
+                f'fetched={t.fetched}\n'
+                'new\tpath=movies/f1.2001/f1.2001.mkv\tfree=no\n'
+                'question: the library holds the title: --label <word>\t'
+                'path=movies/f1.2001\tholds=f1 2001\n'
+                '\n'
+                '[[rule]]\n'
+                'match = "(?:^|/)F3\\\\.2002\\\\.720p\\\\-GRP/"\n'
+                'movie = "f3.2002"\n'
+                'tmdb = 1003\n',
+            )
+
+        with t.subTest('writes the keys of the flags of 1 folder'):
+            ret = t.identify(
+                str(t.arrive / 'F1.2001.1080p-GRP'), '--label', 'extended',
+                '--custom-collection', 'c', '--order', '010.0',
+            )  # fmt: skip
+
+            t.assertEqual(ret.stderr, '')
+            table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertIn(
+                'new\tpath=movies/c/010.0.f1.2001/f1.2001.extended.mkv\t'
+                'free=yes',
+                ret.stdout.splitlines(),
+            )
+            t.assertEqual(
+                table['rule'][0],
+                {
+                    'match': '(?:^|/)F1\\.2001\\.1080p\\-GRP/',
+                    'movie': 'f1.2001',
+                    'tmdb': 1001,
+                    'label': 'extended',
+                    'collection': 'c',
+                    'order': '010.0',
+                },
+            )
+
+        with t.subTest('writes a rule that fits a name with quotes'):
+            name = 'F5 "q" \\ x (2005)'
+
+            ret = t.identify(str(t.arrive / name))
+
+            t.assertEqual(ret.stderr, '')
+            table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
+            rule = table['rule'][0]
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(rule['movie'], 'f5.q.x.2005')
+            t.assertRegex(f'{name}/v.mkv', rule['match'])
+
+        with t.subTest('asks to change a flag that the catalog refuses'):
+            ret = t.identify(
+                str(t.arrive / 'F1.2001.1080p-GRP'), '--label', 'Bad Label'
+            )
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(ret.stderr, '')
+            t.assertRegex(
+                ret.stdout.splitlines()[-1],
+                '^question: the catalog refuses the rule: change the flag\t'
+                "refusal=bad label: 'Bad Label'; ",
+            )
+
+        for label, name, flags in (
+            ('asks to rename an arrival named as a film folder', 'f1.2001', ['--label', 'x']),
+            ('asks to rename an arrival named movies', 'movies', ['--id', '1001', '--label', 'x']),
+        ):  # fmt: skip
+            with t.subTest(label):
+                (t.arrive / name).mkdir()
+                (t.arrive / name / 'v.mkv').write_bytes(b'x')
+
+                ret = t.identify(str(t.arrive / name), *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertRegex(
+                    ret.stdout.splitlines()[-1],
+                    '^question: the match fits a path outside the arrival: '
+                    'rename the arrival folder\tfits=[0-9]+\tpath=movies/',
+                )
+                t.assertNotIn('[[rule]]', ret.stdout)
+
+        with t.subTest('refuses an empty flag value'):
+            ret = t.identify(
+                str(t.arrive / 'F1.2001.1080p-GRP'), '--label', ''
+            )
+
+            t.assertEqual(ret.returncode, 2, ret.stderr)
+            t.assertIn('the value is empty', ret.stderr)
+
+        for label, arguments, expected in (
+            (
+                'stops at a flag with several folders',
+                ['a', 'b', '--label', 'x'],
+                (
+                    'identify stopped: a flag needs 1 folder; edit the rule '
+                    'table for several\n'
+                ),
+            ),
+            (
+                'stops at a save file that does not load',
+                ['a', '--batch', 'missing.json'],
+                'identify stopped: ',
+            ),
+        ):
+            with t.subTest(label):
+                ret = t.identify(*arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertTrue(ret.stdout.startswith(expected), ret.stdout)
+
+    def test_identify_a_match_of_another_arrival(t) -> None:
+        store(
+            t.cache,
+            {
+                **tmdb_film(t.fetched),
+                'id': 1007,
+                'pages': ['https://www.themoviedb.org/movie/1007'],
+                'facts': {'title': 'f6', 'year': 2006, 'runtime': 90},
+            },
+        )
+        for label, files, arrivals, folder in (
+            (
+                'relative arrivals where the name of one fits the other',
+                ['c/f6/f6/v.mkv', 'c/f6/f7.2007/v.mkv'],
+                ['f6', 'f7.2007'],
+                t.root / 'c/f6',
+            ),
+            (
+                'an arrival named like a folder inside another arrival',
+                ['d/f6/v.mkv', 'd/f7.2007/v.mkv', 'd/f7.2007/f6/a.srt'],
+                [str(t.root / 'd/f6'), str(t.root / 'd/f7.2007')],
+                t.root,
+            ),
+        ):
+            with t.subTest(label):
+                for path in files:
+                    (t.root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (t.root / path).write_bytes(b'x')
+
+                ret = run(
+                    'identify', '--batch', str(t.batch),
+                    '--cache', str(t.cache), *arrivals, cwd=folder,
+                )  # fmt: skip
+
+                t.assertEqual(ret.stderr, '')
+                t.assertIn(
+                    'question: the match fits a path outside the arrival: '
+                    'rename the arrival folder\tfits=',
+                    ret.stdout,
+                )
+                t.assertNotIn('match = ', ret.stdout)
+
+    def test_identify_a_held_show(t) -> None:
+        for path in (
+            'shows-lib/shows/g.2001/s01/g.2001.s01e01.mkv',
+            'arrive/G.2001.S02.1080p/g.2001.s02e01.mkv',
+        ):
+            (t.root / path).parent.mkdir(parents=True)
+            (t.root / path).write_bytes(b'x')
+        batch = t.root / 'shows.json'
+        run(
+            'inspect', 'scan', '--root', str(t.root / 'shows-lib'),
+            '--batch', str(batch),
+        )  # fmt: skip
+        show = tmdb_show(t.fetched)
+        store(
+            t.cache,
+            {
+                **show,
+                'id': 2001,
+                'pages': ['https://www.themoviedb.org/tv/2001'],
+                'facts': {**show['facts'], 'title': 'g', 'year': 2001},
+            },
+        )
+
+        ret = t.identify(
+            str(t.arrive / 'G.2001.S02.1080p'), '--type', 'series',
+            '--batch', str(batch),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
+        t.assertIn('new\tpath=shows/g.2001\tfree=no', ret.stdout.splitlines())
+        t.assertEqual(table['rule'][0]['show'], 'g.2001')

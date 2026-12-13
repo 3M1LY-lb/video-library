@@ -1136,3 +1136,237 @@ class CacheTests(TestCase):
 
             t.assertIs(ret, cache.default.return_value)
             cache.default.assert_called_once_with(clock.now.return_value)
+
+
+class MainIdentifyTests(TestCase):
+    """Unit tests for video_library.cli.main with the identify command."""
+
+    @patch(f'{SRC}._identify', autospec=True)
+    def test_main(t, identify: Mock) -> None:
+        ret = cli.main([
+            'identify', 'in/a', '--batch', 'lib.json', '--cache', 'cache',
+            '--id', '1001', '--label', 'x', '--custom-collection', 'c',
+            '--order', '010.0', '--type', 'film',
+        ])  # fmt: skip
+
+        arguments = identify.call_args.args[0]
+        t.assertIs(ret, identify.return_value)
+        t.assertEqual(
+            [
+                arguments.folders,
+                arguments.cache,
+                arguments.tmdb,
+                arguments.label,
+                arguments.collection,
+                arguments.order,
+                arguments.kind,
+            ],
+            [
+                [cli.Path('in/a')],
+                cli.Path('cache'),
+                1001,
+                'x',
+                'c',
+                '010.0',
+                'film',
+            ],
+        )
+
+
+class IdentifyTests(TestCase):
+    """Unit tests for video_library.cli._identify."""
+
+    identities: Mock
+    cache: Mock
+    print_fields: Mock
+    stdout: StringIO
+    stderr: StringIO
+
+    def setUp(t) -> None:
+        for name, target in (
+            ('identities', 'identities'),
+            ('cache', '_cache'),
+            ('print_fields', 'print_fields'),
+        ):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, name, patcher.start())
+            t.addCleanup(patcher.stop)
+        for stream in ('stdout', 'stderr'):
+            patcher = patch(f'sys.{stream}', new_callable=StringIO)
+            setattr(t, stream, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.cache.return_value.skipped = ['skipped: x', 'skipped: x']
+
+    def test__identify(t) -> None:
+        held = Mock(
+            spec=['records', 'questions', 'table'],
+            records=[['folder', 'path=a'], ['question: q']],
+            questions=[['question: q']],
+            table='',
+        )
+        free = Mock(
+            spec=['records', 'questions', 'table'],
+            records=[['folder', 'path=b']],
+            questions=[],
+            table='[[rule]]\nmovie = "f1"\n',
+        )
+        with t.subTest('prints the records, then the table of each rule'):
+            t.identities.return_value = [free, held]
+
+            ret = cli._identify(
+                identify_arguments(folders=[sentinel.a, sentinel.b])
+            )
+
+            t.assertEqual(ret, 1)
+            t.cache.assert_called_once_with(sentinel.folder)
+            t.assertEqual(
+                t.identities.mock_calls,
+                [
+                    call(
+                        sentinel.batch,
+                        [sentinel.a, sentinel.b],
+                        t.cache.return_value,
+                        {},
+                        None,
+                    )
+                ],
+            )
+            t.assertEqual(
+                t.print_fields.mock_calls,
+                [
+                    call(['folder', 'path=b']),
+                    call(['folder', 'path=a']),
+                    call(['question: q']),
+                ],
+            )
+            t.assertEqual(t.stdout.getvalue(), '\n[[rule]]\nmovie = "f1"\n')
+            t.assertEqual(t.stderr.getvalue(), 'skipped: x\n')
+
+        with t.subTest('prints the table of a folder after a question'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.print_fields.reset_mock()
+            t.identities.return_value = [held, free]
+
+            ret = cli._identify(
+                identify_arguments(folders=[sentinel.a, sentinel.b])
+            )
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                t.print_fields.mock_calls,
+                [
+                    call(['folder', 'path=a']),
+                    call(['question: q']),
+                    call(['folder', 'path=b']),
+                ],
+            )
+            t.assertEqual(t.stdout.getvalue(), '\n[[rule]]\nmovie = "f1"\n')
+
+        with t.subTest('passes the flags of 1 folder'):
+            t.identities.reset_mock()
+            t.identities.return_value = [free]
+
+            ret = cli._identify(
+                identify_arguments(tmdb=1001, label='x', kind='film')
+            )
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                t.identities.mock_calls,
+                [
+                    call(
+                        sentinel.batch,
+                        [sentinel.a],
+                        t.cache.return_value,
+                        {'tmdb': 1001, 'label': 'x'},
+                        'film',
+                    )
+                ],
+            )
+
+        for label, values, expected in (
+            (
+                'stops at a flag with several folders',
+                {'folders': [sentinel.a, sentinel.b], 'order': '010.0'},
+                (
+                    'identify stopped: a flag needs 1 folder; edit the rule '
+                    'table for several\n'
+                ),
+            ),
+            (
+                'stops at a type with several folders',
+                {'folders': [sentinel.a, sentinel.b], 'kind': 'film'},
+                (
+                    'identify stopped: a flag needs 1 folder; edit the rule '
+                    'table for several\n'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                t.identities.reset_mock()
+                t.stdout.seek(0)
+                t.stdout.truncate()
+
+                ret = cli._identify(identify_arguments(**values))
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(t.stdout.getvalue(), expected)
+                t.identities.assert_not_called()
+
+        for label, cache_stop, stop, expected in (
+            (
+                'reports a stop of the save file',
+                None,
+                ValueError('bad save file'),
+                'identify stopped: bad save file\n',
+            ),
+            (
+                'reports a stop of the default cache',
+                RuntimeError('no home'),
+                None,
+                'identify stopped: no home folder; give --cache <folder>\n',
+            ),
+        ):
+            with t.subTest(label):
+                t.stdout.seek(0)
+                t.stdout.truncate()
+                t.cache.side_effect = cache_stop
+                t.identities.side_effect = stop
+
+                ret = cli._identify(identify_arguments())
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(t.stdout.getvalue(), expected)
+
+
+class ValueTests(TestCase):
+    """Unit tests for video_library.cli._value."""
+
+    def test__value(t) -> None:
+        with t.subTest('returns a value'):
+            ret = cli._value('x')
+
+            t.assertEqual(ret, 'x')
+
+        with t.subTest('raises ArgumentTypeError of an empty value'):
+            with t.assertRaises(cli.ArgumentTypeError) as caught:
+                cli._value('')
+
+            t.assertEqual(str(caught.exception), 'the value is empty')
+
+
+def identify_arguments(**values: object) -> Namespace:
+    """Return the arguments of `identify` with 1 folder and no flag, with
+    `values` in place of their defaults."""
+    defaults = {
+        'folders': [sentinel.a],
+        'batch': sentinel.batch,
+        'cache': sentinel.folder,
+        'tmdb': None,
+        'label': None,
+        'collection': None,
+        'order': None,
+        'kind': None,
+    }
+    return Namespace(**(defaults | values))

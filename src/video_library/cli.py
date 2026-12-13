@@ -16,6 +16,7 @@ from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
 from .files import table_lines
+from .identity import KINDS
 from .journal import JournalError
 from .lib import (
     check_plan,
@@ -82,6 +83,13 @@ CACHE_HELP = (
 )
 LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
 PIN_KINDS = {'tv': 'tv', 'film': 'movie'}
+FLAG_KEYS = ('tmdb', 'label', 'collection', 'order')
+LIBRARY_HELP = 'The save file of the library.'
+ID_HELP = 'The TMDb id of the title, in place of a find by its name.'
+LABEL_HELP = 'The label of another version of a film that the library holds.'
+COLLECTION_HELP = 'The collection folder of the film.'
+ORDER_HELP = 'The order of the film in its collection, such as 010.0.'
+TYPE_HELP = 'The kind of the title; a film without this flag.'
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -107,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         return _inspect(arguments)
     if arguments.command == 'lookup':
         return _lookup(arguments)
+    if arguments.command == 'identify':
+        return _identify(arguments)
     if arguments.command == 'skill':
         print(read_guide())
         return 0
@@ -222,6 +232,25 @@ def _parser() -> ArgumentParser:
         '--real', action='store_true', help='remove the files of the entries'
     )
     prune.add_argument('--cache', type=Path, help=CACHE_HELP)
+    identify = commands.add_parser(
+        'identify',
+        help='identify arrival folders by the save file and the TMDb cache',
+    )
+    identify.add_argument('folders', nargs='+', type=Path, metavar='folder')
+    identify.add_argument(
+        '--batch', type=_batch, required=True, help=LIBRARY_HELP
+    )
+    identify.add_argument('--cache', type=Path, help=CACHE_HELP)
+    identify.add_argument('--id', type=int, dest='tmdb', help=ID_HELP)
+    identify.add_argument('--label', type=_value, help=LABEL_HELP)
+    identify.add_argument(
+        '--custom-collection',
+        dest='collection',
+        type=_value,
+        help=COLLECTION_HELP,
+    )
+    identify.add_argument('--order', type=_value, help=ORDER_HELP)
+    identify.add_argument('--type', choices=KINDS, dest='kind', help=TYPE_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -270,6 +299,17 @@ def _skip(text: str) -> int:
     if not (text.isascii() and text.isdigit()):
         raise ArgumentTypeError(f'skip is no count of 0 or more: {text!r}')
     return int(text)
+
+
+def _value(text: str) -> str:
+    """Return a flag value that is not empty.
+
+    Raises
+    ------
+    ArgumentTypeError
+        The value is empty.
+    """
+    raise NotImplementedError
 
 
 def _plan(arguments: Namespace) -> int:
@@ -463,6 +503,14 @@ def _pin(cache: Cache, arguments: Namespace) -> list[str]:
     if arguments.remove:
         return cache.unpin(kind, arguments.name)
     return cache.pin(kind, arguments.name, arguments.id, arguments.replace)
+
+
+def _identify(arguments: Namespace) -> int:
+    """Print the records and the questions of each arrival folder, then
+    the rule table of each folder without a question, or report a stop
+    without a traceback. Write each `skipped:` line of the cache to the
+    standard error."""
+    raise NotImplementedError
 
 
 def _drive(arguments: Namespace) -> int:
