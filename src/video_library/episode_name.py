@@ -1,0 +1,91 @@
+"""The file name of an episode file in the library form,
+`<show>.s01e02[e03].<words>.<ext>`."""
+
+import re
+from collections.abc import Iterable
+from functools import cached_property
+
+# The form of an episode code: the season in group 1, then the episode
+# words in group 2. Only the digits 0 to 9 are episode digits.
+CODE = r's([0-9]+)((?:e[0-9]+)+)'
+# A code that stands as a word of the name: a dot leads it, and a dot or a
+# hyphen follows it. The name of a thumb holds a hyphen after the code.
+_CODE_WORD = re.compile(rf'(?<=\.){CODE}(?=[.-])')
+
+
+class EpisodeName:
+    """One file name of an episode file in the library, read for its
+    episode code."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    @property
+    def show(self) -> str:
+        """The words before the first code, or an empty text."""
+        if self._code_word is None:
+            return ''
+        return self._name[: self._code_word.start() - 1]
+
+    @cached_property
+    def _code_word(self) -> re.Match[str] | None:
+        """The first code of the name, or None."""
+        return _CODE_WORD.search(self._name)
+
+    @property
+    def numbers(self) -> list[str]:
+        """The episode number texts of the first code, as the name writes
+        them."""
+        if self._code_word is None:
+            return []
+        return self._code_word[2].split('e')[1:]
+
+    def padded(self, width: int) -> str:
+        """Return the name with each episode number of its first code at
+        `width` digits.
+
+        Parameters
+        ----------
+        width
+            The count of digits of each episode number. A number keeps
+            each digit that its value needs.
+
+        Returns
+        -------
+        str
+            The name with the new episode words, or the name when it holds
+            no code.
+        """
+        if self._code_word is None:
+            return self._name
+        words = episode_words(self.numbers, width)
+        return f'{self._head}{words}{self._tail}'
+
+    @property
+    def _head(self) -> str:
+        """The name before the episode words of its first code."""
+        return self._name[: self._code_word.start(2)]
+
+    @property
+    def _tail(self) -> str:
+        """The name after the episode words of its first code."""
+        return self._name[self._code_word.end(2) :]
+
+
+def episode_words(numbers: Iterable[str], width: int) -> str:
+    """Return the episode words of `numbers`, joined.
+
+    Parameters
+    ----------
+    numbers
+        The digit texts of the episode numbers.
+    width
+        The count of digits of each number.
+
+    Returns
+    -------
+    str
+        One word per number: `e` and the digit text without its leading
+        zeros, padded with zeros to `width` digits.
+    """
+    return ''.join('e' + number.lstrip('0').zfill(width) for number in numbers)
