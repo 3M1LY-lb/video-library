@@ -1126,12 +1126,16 @@ class ShowTests(TestCase):
                 ('episode', None, 5, 1, ''),
                 ('episode', 0, 900, 1, 's01.film.one'),
                 ('episode', 0, 5, 1, ''),
+                ('episode', 3, 0, 1, ''),
             )
         ]
         t.show._kept = {
             'shows/show.one/s00': [
                 Mock(spec=PLACEMENT_FACTS, episode=208, episode_count=1),
                 Mock(spec=PLACEMENT_FACTS, episode=None, episode_count=1),
+            ],
+            'shows/show.one/s04': [
+                Mock(spec=PLACEMENT_FACTS, episode=0, episode_count=1),
             ],
         }
 
@@ -1144,6 +1148,8 @@ class ShowTests(TestCase):
                 'shows/show.one/s02': [99, 100],
                 'shows/show.one/s01.film.one': [900],
                 'shows/show.one/s00': [5, 208],
+                'shows/show.one/s03': [0],
+                'shows/show.one/s04': [0],
             },
         )
 

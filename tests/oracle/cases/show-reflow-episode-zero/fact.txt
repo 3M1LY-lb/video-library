@@ -1,0 +1,1 @@
+Reflow note: a kept x.s01e000.mkv takes the 2 digits of its folder beside a new episode 0, and the note names episode 0.
