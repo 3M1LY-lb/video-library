@@ -1221,6 +1221,10 @@ class Library:
             A new INFO.yaml drops the old entry of a kept video.
             A kept entry names a file that leaves the library.
             Two new videos take one file name in one INFO.yaml.
+            Two old files give two TMDb ids to one new file.
+            The TMDb id of an old file reaches no new file.
+            The TMDb id of an old file reaches two new files.
+            The old INFO.yaml of a collection folder holds a TMDb id.
         """
         if self._leaving_entry_files:
             names = ', '.join(self._leaving_entry_files)
@@ -1279,6 +1283,17 @@ class Library:
                 f'kept videos without kept entries: {names}; '
                 'kept_entries leaves out an entry of each'
             )
+        lost = [
+            folder
+            for folder, reached in sorted(self._id_folders.items())
+                if not reached & items.keys()
+        ]  # fmt: skip
+        if lost:
+            path = f'{lost[0]}/INFO.yaml'
+            raise ValueError(
+                f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
+                'no new INFO.yaml; keep the old file'
+            )
         return {
             f'{folder}/INFO.yaml': InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
@@ -1291,6 +1306,7 @@ class Library:
                 library_folder=folder,
                 collection=collections.get(folder, ''),
                 order=orders.get(folder, ''),
+                tmdb=self._folder_ids.get(folder),
             ).text
             for folder in sorted(items)
         }
@@ -1448,10 +1464,7 @@ class Library:
         old = self._placements.get(path)
         if not (videos and old and old.kind != 'keep'):
             return []
-        info = self._kept_infos.get(folder)
-        if info is None:
-            info = InfoText(self._read_text(path), path)
-        entries = info.entries
+        entries = self._old_infos[folder].entries
         kept = self._kept_entries.get(folder, {})
         left_out = entries.keys() - kept.keys()
         items = dict(zip(videos, self._kept_files[folder]))
@@ -1476,7 +1489,41 @@ class Library:
             The old INFO.yaml of a collection folder holds a TMDb id.
             The TMDb id of an old file reaches two new files.
         """
-        raise NotImplementedError
+        folders = {
+            folder: {folder}
+            for folder, info in self._old_infos.items()
+                if info.tmdb
+        }  # fmt: skip
+        for folder in sorted(folders):
+            if folder in self._collection_folders:
+                raise ValueError(
+                    f'TMDb id {self._old_infos[folder].tmdb} of '
+                    f'{folder}/INFO.yaml: a collection folder holds no id; '
+                    'take the tmdb line out of the old file and its copy'
+                )
+        for path, (old, new) in self._retargeted_folders.items():
+            if (
+                old in folders
+                and old not in self._info_folders
+                and old not in self._kept_videos
+                and new not in self._collection_folders
+                and self._owns(path)
+            ):
+                folders[old].add(new)
+        for old, reached in sorted(folders.items()):
+            files = [
+                f'{folder}/INFO.yaml'
+                for folder in sorted(reached & self._info_folders)
+            ]
+            if len(files) > 1:
+                names = ', '.join(files)
+                raise ValueError(
+                    f'TMDb id {self._old_infos[old].tmdb} of {old}/INFO.yaml '
+                    f'reaches {len(files)} new files: {names}; take the tmdb '
+                    'line out of the old file and its copy, and give each '
+                    'rule its tmdb'
+                )
+        return folders
 
     @cached_property
     def _old_infos(self) -> dict[str, InfoText]:
@@ -1484,37 +1531,56 @@ class Library:
         of that file: each file whose rule keeps entries, and each file
         without a keep row in a folder that does not leave the library
         whole."""
-        raise NotImplementedError
+        infos = dict(self._kept_infos)
+        for folder in sorted(self._read_folders):
+            info_path = f'{folder}/INFO.yaml'
+            old = self._placements.get(info_path)
+            if folder not in infos and old and old.kind != 'keep':
+                infos[folder] = InfoText(self._read_text(info_path), info_path)
+        return infos
 
     @cached_property
     def _read_folders(self) -> frozenset[str]:
         """The library folders that do not leave the library whole: each
         folder that gets a new INFO.yaml, that keeps a video, or that a video
         or a renamed kept file leaves for another library folder."""
-        raise NotImplementedError
+        return self._info_folders | {*self._left_folders, *self._kept_videos}
 
     @cached_property
     def _new_folders(self) -> list[str]:
         """The new library folder of each video, in the order of the
         videos: an empty name for a video that leaves the library."""
-        raise NotImplementedError
+        return [
+            self._tree.place(self._targets[path]).folder
+            for path in self._videos
+        ]
 
     @cached_property
     def _left_folders(self) -> list[str]:
         """The old library folder of each renamed or moved video, and of
         each renamed kept file, that leaves that folder for another one."""
-        raise NotImplementedError
+        return [
+            old
+            for old, new in self._retargeted_folders.values()
+                if old != new
+        ]  # fmt: skip
 
     @cached_property
     def _retargeted_folders(self) -> dict[str, tuple[str, str]]:
         """The old and the new library folder of each renamed or moved
         video and of each renamed kept file, by old path."""
-        raise NotImplementedError
+        return {
+            path: (
+                self._tree.place(path).folder,
+                self._tree.place(target).folder,
+            )
+            for path, target in self._retargeted.items()
+        }
 
     @cached_property
     def _collection_folders(self) -> frozenset[str]:
         """The library folder of each collection of the catalog."""
-        raise NotImplementedError
+        return frozenset(f'movies/{name}' for name in self._tree.collections)
 
     @cached_property
     def _info_folders(self) -> frozenset[str]:
@@ -1522,12 +1588,15 @@ class Library:
         each video, and each folder with kept entries and a kept video.
         The second term is wider than `_info_files`, which stops on such
         a folder unless an entry leaves it."""
-        raise NotImplementedError
+        return frozenset(self._new_folders) - {''} | (
+            self._kept_entries.keys() & self._kept_videos.keys()
+        )
 
     @cached_property
     def _folder_ids(self) -> dict[str, int]:
         """The TMDb id of each new INFO.yaml, by its folder."""
-        raise NotImplementedError
+        ids = dict(self._old_ids)
+        return ids
 
     @cached_property
     def _old_ids(self) -> dict[str, int]:
@@ -1539,7 +1608,18 @@ class Library:
         ValueError
             Two old files give two ids to one folder.
         """
-        raise NotImplementedError
+        ids: dict[str, int] = {}
+        for old, folders in sorted(self._id_folders.items()):
+            ident = self._old_infos[old].tmdb
+            for folder in sorted(folders):
+                known = ids.setdefault(folder, ident)
+                if known != ident:
+                    raise ValueError(
+                        f'two old TMDb ids for {folder}/INFO.yaml: '
+                        f'{min(known, ident)}, {max(known, ident)}; '
+                        'correct the old files'
+                    )
+        return ids
 
     def _kept_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one kept video, without attributes.

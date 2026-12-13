@@ -30,10 +30,14 @@ COLLECTION_LINE = re.compile(
     rf"collection: ('?)(?!(?:{'|'.join(LIBRARY_ROOTS)})\1$){NAME.pattern}\1"
 )
 ORDER_LINE = re.compile(rf"order: ('?){ORDER.pattern}\1")
+# The id line holds a TMDb id from 1 to 999999999 in ASCII digits, without
+# a sign or a leading zero.
+TMDB_LINE = re.compile('tmdb: [1-9][0-9]{0,8}')
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
     'order': (ORDER_LINE, NEVER),
+    'tmdb': (TMDB_LINE, NEVER),
     'files': (
         re.compile('files:'),
         re.compile(rf'  {SCALAR}:|    (?!movie:)\w+: {SCALAR}'),
@@ -114,6 +118,8 @@ class InfoFile:
             lines.append(f'collection: {scalar(self._collection)}')
             if self._order:
                 lines.append(f'order: {scalar(self._order)}')
+        if self._tmdb:
+            lines.append(f'tmdb: {self._tmdb}')
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
@@ -563,7 +569,8 @@ class InfoText:
     @property
     def tmdb(self) -> int | None:
         """The TMDb id on the line `tmdb`, or None."""
-        raise NotImplementedError
+        value = self._value('tmdb')
+        return int(value) if value else None
 
     @cached_property
     def _keyed_entries(self) -> list[tuple[str, str]]:

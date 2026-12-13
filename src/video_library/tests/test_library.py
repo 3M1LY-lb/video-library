@@ -4466,16 +4466,12 @@ class LibraryTests(TestCase):
             sentinel.text, 'shows/x/INFO.yaml'
         )
 
-    @patch(f'{SRC}.InfoText', autospec=True)
     @patch(f'{SRC}.covers', autospec=True)
-    def test__dropped_videos(t, covers: Mock, info_text_class: Mock) -> None:
+    def test__dropped_videos(t, covers: Mock) -> None:
         # The double of covers finds the name of an item among the keys,
         # and the key 'range' covers each item.
         covers.side_effect = lambda keys, item: (
             item.name in keys or 'range' in keys
-        )
-        info_text_class.return_value.entries = dict.fromkeys(
-            ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
         )
         t.library._kept_videos = {
             'shows/x': [
@@ -4488,11 +4484,14 @@ class LibraryTests(TestCase):
                 for path in t.library._kept_videos['shows/x']
             ],
         }
-        t.read_text.return_value = sentinel.text
-        t.library._kept_infos = {}
+        old_info = Mock(spec=['entries'])
 
         with t.subTest('returns the kept videos that no kept entry covers'):
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
+            old_info.entries = dict.fromkeys(
+                ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
+            )
+            t.library._old_infos = {'shows/x': old_info}
             t.library._kept_entries = {
                 'shows/x': {'item of shows/x/kept.mkv': ''}
             }
@@ -4500,33 +4499,14 @@ class LibraryTests(TestCase):
             ret = t.library._dropped_videos('shows/x')
 
             t.assertEqual(ret, ['shows/x/lost.mkv'])
-            t.read_text.assert_called_once_with('shows/x/INFO.yaml')
-            info_text_class.assert_called_once_with(
-                sentinel.text, 'shows/x/INFO.yaml'
-            )
-
-        with t.subTest('reads the old file of kept entries from _kept_infos'):
-            covers.reset_mock()
-            info_text_class.reset_mock()
-            t.read_text.reset_mock()
-            t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
-            kept_info = Mock(spec=['entries'])
-            kept_info.entries = dict.fromkeys(['item of shows/x/bare.mkv'], '')
-            t.library._kept_infos = {'shows/x': kept_info}
-            t.library._kept_entries = {}
-
-            ret = t.library._dropped_videos('shows/x')
-
-            t.assertEqual(ret, ['shows/x/bare.mkv'])
-            t.read_text.assert_not_called()
-            info_text_class.assert_not_called()
 
         with t.subTest('returns each covered video without kept entries'):
             covers.reset_mock()
-            info_text_class.reset_mock()
-            t.read_text.reset_mock()
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
-            t.library._kept_infos = {}
+            old_info.entries = dict.fromkeys(
+                ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
+            )
+            t.library._old_infos = {'shows/x': old_info}
             t.library._kept_entries = {}
 
             ret = t.library._dropped_videos('shows/x')
@@ -4535,11 +4515,9 @@ class LibraryTests(TestCase):
 
         with t.subTest('returns each kept video whose own key is left out'):
             covers.reset_mock()
-            info_text_class.reset_mock()
-            t.read_text.reset_mock()
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
-            t.library._kept_infos = {}
-            info_text_class.return_value.entries = dict.fromkeys(
+            t.library._old_infos = {'shows/x': old_info}
+            old_info.entries = dict.fromkeys(
                 [
                     'item of shows/x/lost.mkv',
                     'item of shows/x/kept.mkv',
