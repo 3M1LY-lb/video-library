@@ -638,10 +638,14 @@ class Library:
         """The staged episode videos of the show folders, by show.
 
         It holds each show folder of the plan.
+
+        It also holds each `shows/` folder with a kept video and no file of
+        the plan.
         """
         media: dict[str, Media] = {}
         for show in self._show_members:
             media[show] = Media(self._staged(show))
+        media.update(self._kept_media)
         return media
 
     def _staged(self, show: str) -> list[StagedCopy]:
@@ -688,6 +692,17 @@ class Library:
             labelled=False,
             placement=placement,
         )
+
+    @cached_property
+    def _kept_media(self) -> dict[str, Media]:
+        """The staged kept videos of each show folder that holds a kept
+        video and no file of the plan, by show."""
+        return {
+            place.top: Media(self._staged(place.top))
+            for place in map(read_path, self._kept_videos)
+                if place.side == 'shows'
+                and place.top not in self._show_members
+        }  # fmt: skip
 
     @cached_property
     def _targets(self) -> dict[str, str]:
@@ -2016,14 +2031,9 @@ class Library:
         label word also holds the label, because the rule declares it.
         """
         return frozenset(
-            video
-            for folder, videos in self._kept_videos.items()
-                if read_path(folder).side == 'shows'
-            for video in videos
-                if not self._tree.place(video).in_extras
-                and None not in self._episode_code(video)
-                and self._rules[video].label
-                and not _holds_label(video, self._rules[video].label)
+            path
+            for media in self._media.values()
+            for path in media.mislabelled
         )  # fmt: skip
 
     @cached_property

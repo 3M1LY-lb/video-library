@@ -1,0 +1,9 @@
+[[rule]]
+match = '^shows/'
+action = 'keep'
+label = 'ja'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+

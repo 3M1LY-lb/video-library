@@ -1342,6 +1342,7 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.Media', autospec=True)
     def test__media(t, media_class: Mock, staged: Mock) -> None:
         t.library._show_members = {'x': [], 'y': []}
+        t.library._kept_media = {}
 
         ret = t.library._media
 
@@ -1356,6 +1357,14 @@ class LibraryTests(TestCase):
             media_class.mock_calls,
             [call(staged.return_value), call(staged.return_value)],
         )
+
+        with t.subTest('adds the staged media of the kept show folders'):
+            del t.library._media
+            t.library._kept_media = {'z': sentinel.kept}
+
+            ret = t.library._media
+
+            t.assertEqual(ret['z'], sentinel.kept)
 
     def test__staged(t) -> None:
         t.library._new_copies = {'x': [sentinel.new]}
@@ -1467,6 +1476,22 @@ class LibraryTests(TestCase):
                 ret = t.library._new_copy('a.mkv')
 
                 t.assertIsNone(ret)
+
+    @patch.object(Library, '_staged', autospec=True)
+    @patch(f'{SRC}.Media', autospec=True)
+    def test__kept_media(t, media_class: Mock, staged: Mock) -> None:
+        t.library._show_members = {'x': []}
+        t.library._kept_videos = {
+            'shows/x': ['shows/x/x.s01e01.mkv'],
+            'shows/y': ['shows/y/y.s01e01.mkv'],
+            'movies/m.2001': ['movies/m.2001/m.2001.mkv'],
+        }
+
+        ret = t.library._kept_media
+
+        t.assertEqual(ret, {'y': media_class.return_value})
+        staged.assert_called_once_with(t.library, 'y')
+        media_class.assert_called_once_with(staged.return_value)
 
     @patch(f'{SRC}.is_3d_label', autospec=True)
     @patch(f'{SRC}.episodes', autospec=True)
@@ -1995,33 +2020,13 @@ class LibraryTests(TestCase):
         removed_path.assert_called_once_with(t.library, 'a/.actors/A_B.jpg')
 
     def test__mislabelled_copies(t) -> None:
-        files = {
-            'shows/x/x.s01e01.en.pilot.mkv': (1, 1, 'en'),
-            'shows/x/x.s01e02.pilot.mkv': (1, 2, 'en'),
-            'shows/x/s02/x.s02e01.pilot.mkv': (2, 1, 'en'),
-            'shows/x/x.s01e03.pilot.mkv': (1, 3, ''),
-            'shows/x/x.special.mkv': (None, None, 'en'),
-            'shows/x/extras/x.s01e04.clip.mkv': (1, 4, 'en'),
-            'movies/m.2001/m.2001.s01e05.mkv': (1, 5, 'en'),
-        }
-        t.library._kept_videos = {
-            'shows/x': [
-                'shows/x/x.s01e01.en.pilot.mkv',
-                'shows/x/x.s01e02.pilot.mkv',
-                'shows/x/s02/x.s02e01.pilot.mkv',
-                'shows/x/x.s01e03.pilot.mkv',
-                'shows/x/x.special.mkv',
-                'shows/x/extras/x.s01e04.clip.mkv',
-            ],
-            'movies/m.2001': ['movies/m.2001/m.2001.s01e05.mkv'],
-        }
-        t.library._placements = {
-            path: placement('keep', season=season, episode=episode)
-            for path, (season, episode, _) in files.items()
-        }
-        t.library._rules = {
-            path: rule(action='keep', label=label)
-            for path, (_, _, label) in files.items()
+        t.library._media = {
+            show: Mock(spec=['mislabelled'], mislabelled=frozenset(paths))
+            for show, paths in (
+                ('x', ['shows/x/x.s01e02.mkv']),
+                ('y', []),
+                ('z', ['shows/z/z.s01e01.mkv', 'shows/z/z.s01e02.mkv']),
+            )
         }
 
         ret = t.library._mislabelled_copies
@@ -2029,7 +2034,8 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret,
             frozenset({
-                'shows/x/x.s01e02.pilot.mkv', 'shows/x/s02/x.s02e01.pilot.mkv',
+                'shows/x/x.s01e02.mkv', 'shows/z/z.s01e01.mkv',
+                'shows/z/z.s01e02.mkv',
             }),
         )  # fmt: skip
 

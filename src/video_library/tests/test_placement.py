@@ -1332,6 +1332,33 @@ class MediaTests(TestCase):
                 ret = t.media.kept_holders(code, 'en')
                 t.assertEqual(ret, expected)
 
+    def test_mislabelled(t) -> None:
+        t.media.copies = [
+            Mock(
+                spec=['source', 'kept', 'label', 'labelled'],
+                source=source,
+                kept=kept,
+                label=label,
+                labelled=labelled,
+            )
+            for source, kept, label, labelled in (
+                ('shows/x/x.s01e01.en.pilot.mkv', True, 'en', True),
+                ('shows/x/x.s01e02.pilot.mkv', True, 'en', False),
+                ('shows/x/s02/x.s02e01.pilot.mkv', True, 'en', False),
+                ('shows/x/x.s01e03.pilot.mkv', True, '', False),
+                ('x.s01e04.mkv', False, 'en', False),
+            )
+        ]
+
+        ret = t.media.mislabelled
+
+        t.assertEqual(
+            ret,
+            frozenset({
+                'shows/x/x.s01e02.pilot.mkv', 'shows/x/s02/x.s02e01.pilot.mkv',
+            }),
+        )  # fmt: skip
+
 
 class StagedCopyTests(TestCase):
     """Unit tests for video_library.placement.StagedCopy."""

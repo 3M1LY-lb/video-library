@@ -891,6 +891,18 @@ class Media:
                 and copy.label == label
         ]  # fmt: skip
 
+    @cached_property
+    def mislabelled(self) -> frozenset[str]:
+        """The kept copies whose rules declare a label that their old names
+        do not hold."""
+        return frozenset(
+            copy.source
+            for copy in self.copies
+                if copy.kept
+                and copy.label
+                and not copy.labelled
+        )  # fmt: skip
+
 
 class StagedCopy(NamedTuple):
     """One episode video of a show, new or kept, before its new name.

@@ -31,6 +31,8 @@ class StagedMediaTests(TestCase):
                         t.assertIsInstance(ret, list)
                         ret = media.by_code
                         t.assertIsInstance(ret, dict)
+                        ret = media.mislabelled
+                        t.assertIsInstance(ret, frozenset)
                         for copy in media.copies:
                             for code in copy.codes:
                                 ret = media.kept_holders(code, copy.label)
