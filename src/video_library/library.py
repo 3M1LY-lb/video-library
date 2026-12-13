@@ -54,7 +54,7 @@ from .placement import (
 )
 from .release_name import ReleaseName
 from .streams import StreamTable
-from .tree import Folder, LibraryTree
+from .tree import LibraryTree
 
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,
@@ -2406,16 +2406,11 @@ class Library:
         )  # fmt: skip
         return copies[stems.index(plain_stems[0])] if named and beside else ''
 
-    def _film_node(self, rule: Rule) -> Folder | None:
-        """Return the node of the film folder of a rule in `_planned`, or
-        None when the plan puts no video there."""
-        return self._planned.folders.get(Film(rule).folder)
-
     @cached_property
     def _planned(self) -> LibraryTree:
         """The tree of the library after the plan: each planned file at its
         new path, apart from the followers, which take their names from
-        their video. Its readers read the copies of its folders."""
+        their video. The members of `plan` do not read it."""
         return self._tree.with_targets(self._video_targets)
 
     @cached_property

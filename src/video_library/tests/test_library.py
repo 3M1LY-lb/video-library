@@ -6139,24 +6139,6 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, '')
 
-    @patch(f'{SRC}.Film', autospec=True)
-    def test__film_node(t, film_class: Mock) -> None:
-        film_class.return_value.folder = 'film folder'
-
-        with t.subTest('returns the node of the film folder of the rule'):
-            film = rule(movie='f1')
-            t.library._planned = Mock(
-                spec=['folders'], folders={'film folder': sentinel.node}
-            )
-            ret = t.library._film_node(film)
-            t.assertIs(ret, sentinel.node)
-            t.assertEqual(film_class.mock_calls, [call(film)])
-
-        with t.subTest('returns None for a folder without a planned video'):
-            t.library._planned = Mock(spec=['folders'], folders={})
-            ret = t.library._film_node(rule(movie='f1'))
-            t.assertIsNone(ret)
-
     def test__planned(t) -> None:
         t.library._tree = Mock(spec=['with_targets'])
         t.library._video_targets = {'in/f1.mkv': 'movies/f1/f1.mkv'}
