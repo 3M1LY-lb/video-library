@@ -1,0 +1,1 @@
+Copies: a new copy of a kept episode opens the ruling copies-x.s01e01 and takes the label copy1.

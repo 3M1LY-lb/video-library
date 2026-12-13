@@ -1,0 +1,12 @@
+RULINGS
+
+Each entry is a case that the decisions do not settle.
+The plan holds the recommended option for now.
+The plan rows of the listed files carry the entry id.
+
+entries: 0
+
+No case is open.
+
+ruled cases: 1
+copies-x.s01e01: b: keep all files.

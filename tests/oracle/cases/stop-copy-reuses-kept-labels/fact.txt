@@ -1,0 +1,1 @@
+Stop: a new copy of a ruled case takes the label of 2 kept copies of its episodes; the stop names each kept copy with that label, in path order, and not the kept copy with another label.

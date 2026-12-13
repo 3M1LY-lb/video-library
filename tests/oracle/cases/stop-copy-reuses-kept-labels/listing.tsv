@@ -1,0 +1,10 @@
+d	0	shows
+d	0	shows/x
+d	0	shows/x/a
+d	0	shows/x/m
+d	0	shows/x/z
+d	0	staging
+f	10	shows/x/a/x.s01e02.long.mkv
+f	10	shows/x/m/x.s01e01.short.mkv
+f	10	shows/x/z/x.s01e01.long.mkv
+f	10	staging/X.S01E01E02.mkv

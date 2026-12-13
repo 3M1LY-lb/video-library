@@ -1,0 +1,4 @@
+keep	shows/x/s01/x.s01e01.mkv	shows/x/s01/x.s01e01.mkv	
+move	staging/X.S01E01.mkv	shows/x/s01/x.s01e01.copy1.mkv	copies-x.s01e01
+create		shows/x/INFO.yaml	
+rmdir	staging		
