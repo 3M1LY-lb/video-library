@@ -730,7 +730,11 @@ class SaveFileTests(TestCase):
             listing.assert_called_once_with(sentinel.lines)
             entries_of.assert_called_once_with(listing.return_value)
             write_whole.assert_called_once_with(
-                t.save_file._path, t.save_file._data, 'save file', new=True
+                t.save_file._path,
+                t.save_file._data,
+                'save file',
+                new=True,
+                mode=0o600,
             )
         for label, entries, line in (
             (

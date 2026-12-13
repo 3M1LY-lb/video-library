@@ -286,6 +286,13 @@ class SaveFileTests(TestCase):
                     str(caught.exception), f'bad listing {bad}: {line}'
                 )
                 t.assertEqual([*folder.iterdir()], [])
+        with t.subTest('writes the save file for its owner only'):
+            t.addCleanup(os.umask, os.umask(0))
+            private = t.path.with_name('private.json')
+
+            SaveFile(private).make(ListingFile(listing))
+
+            t.assertEqual(private.stat().st_mode & 0o777, 0o600)
 
     def test_status(t) -> None:
         t.path.write_text(
