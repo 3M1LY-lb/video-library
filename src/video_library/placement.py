@@ -726,12 +726,7 @@ class Show:
         """Return the folder of an episode in the library: its film
         folder, its season folder, or the show folder in a show with 1
         regular season."""
-        base = f'shows/{self._folder}'
-        season = f's{placement.season:02d}'
-        folder = f'{base}/{season}' if self._regular_seasons > 1 else base
-        if placement.film_folder:
-            folder = f'{base}/{placement.film_folder}'
-        return folder
+        return episode_folder(self._folder, placement, self._regular_seasons)
 
     def _code(self, placement: ShowFile, numbers: Iterable[int]) -> str:
         """Return the code of `numbers`: the season of `placement`, then
@@ -838,6 +833,33 @@ def extra_path(folder: str, placement: ShowFile) -> str:
     title = folder.rpartition('/')[2]
     name = placement.extra_name.removeprefix(f'{title}.')
     return f'{folder}/extras/{title}.{name}.{placement.extension}'
+
+
+def episode_folder(show: str, placement: ShowFile, seasons: int) -> str:
+    """Return the folder of an episode in the library: its film folder,
+    its season folder, or the show folder in a show with 1 regular
+    season.
+
+    Parameters
+    ----------
+    show
+        The show folder, without `shows/`.
+    placement
+        The placement of the episode.
+    seasons
+        The number of regular seasons of the show.
+
+    Returns
+    -------
+    str
+        A library folder, such as `shows/<show>/s01`.
+    """
+    base = f'shows/{show}'
+    season = f's{placement.season:02d}'
+    folder = f'{base}/{season}' if seasons > 1 else base
+    if placement.film_folder:
+        folder = f'{base}/{placement.film_folder}'
+    return folder
 
 
 def _episode_words(numbers: Iterable[str], width: int) -> str:

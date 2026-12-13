@@ -10,6 +10,7 @@ from video_library.placement import (
     _episode_numbers,
     _episode_words,
     episode_codes,
+    episode_folder,
     extra_path,
     follows_code,
     subtitle_tags,
@@ -1054,23 +1055,15 @@ class ShowTests(TestCase):
                 'shows/show.one/s01.film.one/show.one.s00e900.film.one.mkv',
             )
 
-    def test__folder_of(t) -> None:
-        for regular, film_folder, expected in (
-            (2, '', 'shows/show.one/s01'),
-            (1, '', 'shows/show.one'),
-            (2, 's01.film.one', 'shows/show.one/s01.film.one'),
-        ):
-            with t.subTest(expected):
-                t.show._regular_seasons = regular
-                placement = Mock(
-                    spec=['season', 'film_folder'],
-                    season=1,
-                    film_folder=film_folder,
-                )
+    @patch('video_library.placement.episode_folder', autospec=True)
+    def test__folder_of(t, episode_folder: Mock) -> None:
+        t.show._regular_seasons = 2
+        placement = Mock(spec=['season', 'film_folder'])
 
-                ret = t.show._folder_of(placement)
+        ret = t.show._folder_of(placement)
 
-                t.assertEqual(ret, expected)
+        t.assertIs(ret, episode_folder.return_value)
+        episode_folder.assert_called_once_with('show.one', placement, 2)
 
     @patch.object(Show, 'width', autospec=True, return_value=3)
     def test__code(t, width: Mock) -> None:
@@ -1260,6 +1253,27 @@ class ShowTests(TestCase):
         ret = t.show.last_episode('shows/show.one/s01')
 
         t.assertEqual(ret, 100)
+
+
+class EpisodeFolderTests(TestCase):
+    """Unit tests for video_library.placement.episode_folder."""
+
+    def test_episode_folder(t) -> None:
+        for regular, film_folder, expected in (
+            (2, '', 'shows/show.one/s01'),
+            (1, '', 'shows/show.one'),
+            (2, 's01.film.one', 'shows/show.one/s01.film.one'),
+        ):
+            with t.subTest(expected):
+                placement = Mock(
+                    spec=['season', 'film_folder'],
+                    season=1,
+                    film_folder=film_folder,
+                )
+
+                ret = episode_folder('show.one', placement, regular)
+
+                t.assertEqual(ret, expected)
 
 
 class EpisodeCodesTests(TestCase):
