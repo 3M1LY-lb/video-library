@@ -1,7 +1,7 @@
 """Where one file of the drive goes, and the facts its name states."""
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import Protocol
 
@@ -712,12 +712,7 @@ class Show:
         if placement.kind == 'extra':
             return extra_path(base, placement)
         folder = self._folder_of(placement)
-        width = self.width(folder)
-        season = f's{placement.season:02d}'
-        episodes = ''.join(
-            f'e{number:0{width}d}' for number in _episode_numbers(placement)
-        )
-        code = f'{season}{episodes}'
+        code = self._code(placement, _episode_numbers(placement))
         words = filter(
             None, (self._folder, code, placement.title, label, part_3d)
         )
@@ -735,12 +730,18 @@ class Show:
             folder = f'{base}/{placement.film_folder}'
         return folder
 
+    def _code(self, placement: ShowFile, numbers: Iterable[int]) -> str:
+        """Return the code of `numbers`: the season of `placement`, then
+        each number at the width of its folder."""
+        width = self.width(self._folder_of(placement))
+        words = _episode_words(map(str, numbers), width)
+        return f's{placement.season:02d}{words}'
+
     def codes(self, placement: ShowFile) -> list[str]:
         """Return the code of each episode of an episode file, in the form
         that `path` writes."""
-        width = self.width(self._folder_of(placement))
         return [
-            f's{placement.season:02d}e{number:0{width}d}'
+            self._code(placement, [number])
             for number in _episode_numbers(placement)
         ]
 
@@ -787,12 +788,10 @@ class Show:
         code = self._code_pattern.match(name)
         if code is None:
             return path
-        width = self.width(folder)
-        numbers = re.sub(
-            r'\d+', lambda number: number[0].lstrip('0').zfill(width), code[1]
-        )
+        numbers = code[1].split('e')[1:]
+        words = _episode_words(numbers, self.width(folder))
         start, end = code.span(1)
-        return f'{folder}/{name[:start]}{numbers}{name[end:]}'
+        return f'{folder}/{name[:start]}{words}{name[end:]}'
 
     @cached_property
     def _touched_folders(self) -> frozenset[str]:
@@ -836,6 +835,13 @@ def extra_path(folder: str, placement: ShowFile) -> str:
     title = folder.rpartition('/')[2]
     name = placement.extra_name.removeprefix(f'{title}.')
     return f'{folder}/extras/{title}.{name}.{placement.extension}'
+
+
+def _episode_words(numbers: Iterable[str], width: int) -> str:
+    """Return the episode words of `numbers`, joined. Each word is `e`
+    and a digit text without its leading zeros, padded with zeros to
+    `width` digits."""
+    return ''.join('e' + number.lstrip('0').zfill(width) for number in numbers)
 
 
 def episode_codes(placement: ShowFile) -> list[tuple[int | None, int]]:

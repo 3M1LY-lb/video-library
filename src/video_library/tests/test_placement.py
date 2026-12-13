@@ -8,6 +8,7 @@ from video_library.placement import (
     Rule,
     Show,
     _episode_numbers,
+    _episode_words,
     episode_codes,
     extra_path,
     subtitle_tags,
@@ -1070,6 +1071,18 @@ class ShowTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(Show, 'width', autospec=True, return_value=3)
+    def test__code(t, width: Mock) -> None:
+        t.show._regular_seasons = 2
+        placement = Mock(
+            spec=['season', 'film_folder'], season=1, film_folder=''
+        )
+
+        ret = t.show._code(placement, [5, 1234])
+
+        t.assertEqual(ret, 's01e005e1234')
+        t.assertEqual(width.mock_calls, [call(t.show, 'shows/show.one/s01')])
+
     def test_codes(t) -> None:
         for case, numbers, expected in (
             ('returns the code of each episode of a file', {},
@@ -1279,6 +1292,23 @@ class ExtraPathTests(TestCase):
         ret = extra_path('movies/coll', placement)
 
         t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
+
+
+class EpisodeWordsTests(TestCase):
+    """Unit tests for video_library.placement._episode_words."""
+
+    def test_pads_each_number_to_the_width(t) -> None:
+        for case, numbers, width, expected in (
+            ('gains leading zeros', ['5', '6'], 2, 'e05e06'),
+            ('loses leading zeros', ['0009'], 3, 'e009'),
+            ('keeps each digit that a value needs', ['1234'], 3, 'e1234'),
+            ('writes 0 at the width', ['000'], 2, 'e00'),
+            ('keeps a digit outside 0 to 9', ['\u0660\u0661'], 3,
+             'e0\u0660\u0661'),
+        ):  # fmt: skip
+            with t.subTest(case):
+                ret = _episode_words(numbers, width)
+                t.assertEqual(ret, expected)
 
 
 class EpisodeNumbersTests(TestCase):
