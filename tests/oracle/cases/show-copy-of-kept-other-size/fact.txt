@@ -1,0 +1,1 @@
+Copies: a new copy of a kept episode of another size, without a label, takes the label copy1.

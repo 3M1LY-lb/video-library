@@ -1,0 +1,11 @@
+[[rule]]
+match = '^movies/'
+action = 'keep'
+
+[[rule]]
+match = '^in/'
+other = 'movies/f1.2001'
+
+[[rule]]
+match = '^late/'
+movie = 'f1.2001'

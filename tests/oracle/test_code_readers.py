@@ -31,13 +31,19 @@ class CodeReaderTests(TestCase):
                 'shows/x/s01/X.S01E150.mkv',
             ),
             ('show-reflow-note-upper-case-kept', 'shows/x/s01/X.S01E150.mkv'),
+            ('show-copy-of-kept-upper-case', 'shows/x/s01/X.S01E01.mkv'),
             # The placement reads a code that `Copy.codes` does not read:
             # no show part, a hyphen after the code.
             ('show-kept-code-first', 'shows/x/s01/s01e02.mkv'),
+            ('show-copy-of-kept-code-first', 'shows/x/s01/s01e02.mkv'),
             ('show-kept-code-hyphen-reflow', 'shows/x/s01/x.s01e2-cut.mkv'),
             # `ReleaseName` reads 1 episode where `Copy.codes` reads 2.
             (
                 'show-kept-short-second-episode',
+                'shows/x/s01/x.s01e02e3.mkv',
+            ),
+            (
+                'show-new-episode-beside-kept-short-second',
                 'shows/x/s01/x.s01e02e3.mkv',
             ),
             # `ReleaseName` reads a digit of another script that

@@ -1,0 +1,9 @@
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 2
+label = 'hd'

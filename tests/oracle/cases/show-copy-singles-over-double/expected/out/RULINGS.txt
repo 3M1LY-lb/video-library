@@ -1,0 +1,39 @@
+RULINGS
+
+Each entry is a case that the decisions do not settle.
+The plan holds the recommended option for now.
+The plan rows of the listed files carry the entry id.
+
+entries: 2
+
+id: copies-x.s01e01
+case: This episode has more than one video file. Files
+  that the show folder already holds count too. Kodi lists
+  each file as a row of its own with the same episode
+  number.
+option a: keep one file, and move the others to _removed
+  by a remove rule.
+option b: keep all files. Give the rule of each file a
+  label, and rule this case in the catalog. The words of a
+  label stand after the title, and the 3D part of the
+  label ends the file name.
+recommendation: a, because Kodi has no versions of an
+  episode.
+files: 1
+  staging/X.S01E01.mkv
+
+id: copies-x.s01e02
+case: This episode has more than one video file. Files
+  that the show folder already holds count too. Kodi lists
+  each file as a row of its own with the same episode
+  number.
+option a: keep one file, and move the others to _removed
+  by a remove rule.
+option b: keep all files. Give the rule of each file a
+  label, and rule this case in the catalog. The words of a
+  label stand after the title, and the 3D part of the
+  label ends the file name.
+recommendation: a, because Kodi has no versions of an
+  episode.
+files: 1
+  staging/X.S01E02.mkv

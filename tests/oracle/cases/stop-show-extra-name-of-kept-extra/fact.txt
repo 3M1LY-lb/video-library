@@ -1,0 +1,1 @@
+Stop of plan, kept file: a new show extra takes the path of a kept extra.

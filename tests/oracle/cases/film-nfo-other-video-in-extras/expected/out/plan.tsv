@@ -1,0 +1,6 @@
+move	in/f1.making.mkv	movies/f1.2001/extras/f1.making.mkv	
+move	late/movie.nfo	movies/f1.2001/f1.2001.nfo	
+keep	movies/f1.2001/f1.2001.mkv	movies/f1.2001/f1.2001.mkv	
+create		movies/f1.2001/INFO.yaml	
+rmdir	in		
+rmdir	late		

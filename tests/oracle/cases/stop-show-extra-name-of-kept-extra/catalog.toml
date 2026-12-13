@@ -1,0 +1,9 @@
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^in/'
+show = 'x'
+extra = true
+regular_seasons = 1

@@ -1,0 +1,1 @@
+Stop of plan: a new copy with a rule label beside a kept copy without a label stops, "copy without a label".
