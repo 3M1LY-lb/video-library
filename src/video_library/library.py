@@ -29,7 +29,6 @@ from .info import (
 )
 from .kodi import episodes
 from .listing import DriveListing, ListedFile
-from .names import slug
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from .paths import (
     REMOVED,
@@ -51,6 +50,7 @@ from .placement import (
     episode_folder,
     extra_path,
     follows_code,
+    other_target,
     subtitle_tags,
 )
 from .release_name import ReleaseName
@@ -2111,7 +2111,7 @@ class Library:
             return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
             return _artwork_target(path, rule, placement.extension)
-        return _other_target(path, rule, placement.extension)
+        return other_target(path, rule, placement.extension)
 
     @cached_property
     def _library_shows(self) -> dict[str, Show]:
@@ -2635,32 +2635,6 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     if '/.actors/' in f'/{path}':
         return f'{_rule_folder(rule)}/.actors/{name}'
     return Film(rule).picture_path(path, extension)
-
-
-def _other_target(path: str, rule: Rule, extension: str) -> str:
-    """Return the new path of a file outside the Kodi libraries.
-
-    Raises
-    ------
-    ValueError
-        The new name has no stem.
-        A new folder has no name.
-    """
-    remainder = path[rule.match.search(path).end() :]
-    *folders, name = remainder.split('/')
-    stem = slug(name.rsplit('.', 1)[0])
-    if not stem:
-        raise ValueError(
-            f'new name without a stem in the rule {rule.match.pattern!r}: '
-            f'{path}'
-        )
-    new_folders = [slug(folder) for folder in folders]
-    if not all(new_folders):
-        raise ValueError(
-            f'new folder without a name in the rule {rule.match.pattern!r}: '
-            f'{path}'
-        )
-    return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
 
 
 def _holds_label(path: str, label: str) -> bool:

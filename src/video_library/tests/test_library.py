@@ -6797,68 +6797,6 @@ class LabelledTests(TestCase):
             t.assertEqual(ret, 'm.2001')
 
 
-class OtherTargetTests(TestCase):
-    """Unit tests for video_library.library._other_target."""
-
-    def test__other_target(t) -> None:
-        with t.subTest('keeps the rest of a stem that the match cuts'):
-            pack_rule = rule(match=re.compile('^Pack/Cl'), other='other/pack')
-            ret = library._other_target('Pack/Clip.mp4', pack_rule, 'mp4')
-            t.assertEqual(ret, 'other/pack/ip.mp4')
-
-        for case, path, match, expected in (
-            (
-                'the match takes the whole path',
-                'Pack/Clip.mp4',
-                r'^Pack/Clip\.mp4$',
-                (
-                    'new name without a stem in the rule '
-                    r"'^Pack/Clip\\.mp4$': Pack/Clip.mp4"
-                ),
-            ),
-            (
-                'the match ends before the extension',
-                'Pack/Clip.mp4',
-                '^Pack/Clip',
-                (
-                    "new name without a stem in the rule '^Pack/Clip': "
-                    'Pack/Clip.mp4'
-                ),
-            ),
-            (
-                'the stem has no letter or digit',
-                'Pack/---.mp4',
-                '^Pack/',
-                "new name without a stem in the rule '^Pack/': Pack/---.mp4",
-            ),
-            (
-                'a folder has no letter or digit',
-                'Pack/___/Clip.mp4',
-                '^Pack/',
-                (
-                    "new folder without a name in the rule '^Pack/': "
-                    'Pack/___/Clip.mp4'
-                ),
-            ),
-            (
-                'the match ends before a slash',
-                'Pack/Clip.mp4',
-                '^Pack',
-                (
-                    "new folder without a name in the rule '^Pack': "
-                    'Pack/Clip.mp4'
-                ),
-            ),
-        ):
-            with t.subTest(f'raises ValueError when {case}'):
-                pack_rule = rule(match=re.compile(match), other='other/pack')
-
-                with t.assertRaises(ValueError) as caught:
-                    library._other_target(path, pack_rule, 'mp4')
-
-                t.assertEqual(str(caught.exception), expected)
-
-
 class ArtworkTargetTests(TestCase):
     """Unit tests for video_library.library._artwork_target."""
 

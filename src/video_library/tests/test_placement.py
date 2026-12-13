@@ -14,6 +14,7 @@ from video_library.placement import (
     episode_folder,
     extra_path,
     follows_code,
+    other_target,
     subtitle_tags,
 )
 
@@ -979,6 +980,68 @@ class PlacementTests(TestCase):
 
         t.assertIs(ret, read_path.return_value)
         t.assertEqual(read_path.mock_calls, [call('shows/x/extras/.nomedia')])
+
+
+class OtherTargetTests(TestCase):
+    """Unit tests for video_library.placement.other_target."""
+
+    def test_other_target(t) -> None:
+        with t.subTest('keeps the rest of a stem that the match cuts'):
+            pack_rule = rule(match=re.compile('^Pack/Cl'), other='other/pack')
+            ret = other_target('Pack/Clip.mp4', pack_rule, 'mp4')
+            t.assertEqual(ret, 'other/pack/ip.mp4')
+
+        for case, path, match, expected in (
+            (
+                'the match takes the whole path',
+                'Pack/Clip.mp4',
+                r'^Pack/Clip\.mp4$',
+                (
+                    'new name without a stem in the rule '
+                    r"'^Pack/Clip\\.mp4$': Pack/Clip.mp4"
+                ),
+            ),
+            (
+                'the match ends before the extension',
+                'Pack/Clip.mp4',
+                '^Pack/Clip',
+                (
+                    "new name without a stem in the rule '^Pack/Clip': "
+                    'Pack/Clip.mp4'
+                ),
+            ),
+            (
+                'the stem has no letter or digit',
+                'Pack/---.mp4',
+                '^Pack/',
+                "new name without a stem in the rule '^Pack/': Pack/---.mp4",
+            ),
+            (
+                'a folder has no letter or digit',
+                'Pack/___/Clip.mp4',
+                '^Pack/',
+                (
+                    "new folder without a name in the rule '^Pack/': "
+                    'Pack/___/Clip.mp4'
+                ),
+            ),
+            (
+                'the match ends before a slash',
+                'Pack/Clip.mp4',
+                '^Pack',
+                (
+                    "new folder without a name in the rule '^Pack': "
+                    'Pack/Clip.mp4'
+                ),
+            ),
+        ):
+            with t.subTest(f'raises ValueError when {case}'):
+                pack_rule = rule(match=re.compile(match), other='other/pack')
+
+                with t.assertRaises(ValueError) as caught:
+                    other_target(path, pack_rule, 'mp4')
+
+                t.assertEqual(str(caught.exception), expected)
 
 
 class ShowTests(TestCase):

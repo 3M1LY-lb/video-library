@@ -686,6 +686,32 @@ class Placement:
         return next(filter(None, values), '')
 
 
+def other_target(path: str, rule: Rule, extension: str) -> str:
+    """Return the new path of a file outside the Kodi libraries.
+
+    Raises
+    ------
+    ValueError
+        The new name has no stem.
+        A new folder has no name.
+    """
+    remainder = path[rule.match.search(path).end() :]
+    *folders, name = remainder.split('/')
+    stem = slug(name.rsplit('.', 1)[0])
+    if not stem:
+        raise ValueError(
+            f'new name without a stem in the rule {rule.match.pattern!r}: '
+            f'{path}'
+        )
+    new_folders = [slug(folder) for folder in folders]
+    if not all(new_folders):
+        raise ValueError(
+            f'new folder without a name in the rule {rule.match.pattern!r}: '
+            f'{path}'
+        )
+    return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
+
+
 class ShowFile(Protocol):
     kind: str
     season: int | None
