@@ -1061,6 +1061,19 @@ changes no mode and no owner.
   episode. A rule can set `episode_count`,
   the number of episodes of the file, in place of the number that the
   name states.
+- A name with more than one episode code in any other form states one
+  episode, the first, such as `x.s01e01e03.title.mkv`,
+  `x.s01e1e2.title.mkv` or `x.s01e01.s01e02.title.mkv`. The words after
+  the first code form the title, and in these names the title holds an
+  episode code. `plan` stops at a placed episode whose title holds an
+  episode code, when the rule holds no `title` and its pattern finds no
+  group `title`: `episode title that holds an episode code: <old path>:
+  set the key title in the rule`. A title holds an episode code when it
+  starts with episode words, such as `e03` or `e2`, or when one of its
+  words is a whole code, such as `s01e02`. A code inside a longer word,
+  such as `the2e3`, `s01e02x` or `e03-title`, does not stop the plan.
+  The key `title` in the rule gives the episode its title. When the name
+  also holds the label of its rule, the label line comes first.
 - `plan` and `check` treat a file with the extension `srt`, `ass`, `ssa`,
   `sub`, `idx` or `smi` as a subtitle.
 - When the old folder of a subtitle holds no video that the plan places,
