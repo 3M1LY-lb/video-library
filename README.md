@@ -2611,6 +2611,83 @@ key each, and take 1 folder: for several folders, edit the rule table. An
 empty flag value is a usage error. The exit code is 0 when no question is
 open, else 1.
 
+### `add --plan`
+
+`add --plan` plans the addition of arrival folders to the library in 1
+call. It identifies each arrival folder as `identify` does. When no
+arrival has a question, it writes a plan folder. It changes no file of
+the library and uses no network. `--dryrun` is a second name of
+`--plan`.
+
+```sh
+video-library add --plan in/f1 --batch batch.json --out plan-f1 \
+  --cache cache --streams streams.tsv
+```
+
+The command reads the save file, the TMDb cache, and the arrival folders,
+with the library folders that the arrivals touch and their `_removed/`
+twins. It takes the flags of `identify`: `--root`, `--id`, `--label`,
+`--custom-collection`, `--order`, and `--type`. `--streams` is optional.
+It gives the stream table of the arrival files in the form of the
+`--streams` input of `plan` (see [Inputs](#inputs)), with 1 row per file
+of an arrival and its path below the root.
+
+The command writes only into the plan folder: the plan files of `plan`
+(see [Plan files](#plan-files)), `listing.tsv` and `catalog.toml` (the
+listing and the catalog that make the plan), and the `preview/` tree.
+
+For each arrival, the command prints the records and the questions of
+`identify`, then the questions of the add, each on 1 line:
+
+- `question: add takes only a free folder below the root: give a folder
+  outside the library folders and the folders that hold the title`
+- `question: add plans films only: file a series with plan`
+- `question: add takes only an arrival outside each other arrival and
+  the folders that the add of that arrival touches: give each arrival in
+  a run of its own`
+
+A question stops the add before it reads a folder of the library. Answer
+each question with the flag or the step that it names, then run the
+command again. Each stop line and its remedy:
+
+- `add stopped: <n> arrival with a question; no plan written`: answer
+  the questions above it.
+- `add stopped: <stop>`: a stop of `identify`, such as a missing root.
+  Do what the line names.
+- `plan stopped: --out lies in the root or holds it: <out>; give a plan
+  folder outside the root`: give such a folder.
+- `plan stopped: --out exists: <out>; give a new folder`: give a folder
+  that does not exist. The command makes it.
+- `plan stopped: an arrival holds no file: <arrival>; give the folder of
+  its files`: give the folder that holds the files of the title.
+- `plan stopped: table over 1048576 bytes: <file>`: give a smaller
+  streams file.
+- `plan stopped: the streams file lacks the columns: <columns>`: add
+  the columns to the header line.
+- `plan stopped: line <n> of the streams file lacks a field`: give each
+  row a field for each column.
+- `plan stopped: the streams file names a path twice: <path>`: keep 1
+  row of the path.
+- `plan stopped: the streams file names a path that is not a file of an
+  arrival: <path>`: remove the row, or give its arrival folder.
+- `plan stopped: <reason>`: a walk, a read, or the plan stops. Fix what
+  the line names. When the write of the plan folder fails, the command
+  removes the plan folder that it made.
+
+After the write, the command prints each `skip:` line of the walks,
+`plan written to <out>`, the counts of `plan`, and the notes. Without
+`--streams`, the last line is
+`note: no --streams file: the plan holds no stream facts`. Each line
+shows each control character in its escape form.
+
+The command has 3 limits:
+
+- A file of a new folder that no rule places stops the plan with
+  `unplanned files`. A later change moves such a file to `_removed/`.
+- The command plans films only. A series goes through `plan`.
+- Each read of a file opens the root folder again. A later change reads
+  all files through 1 open folder.
+
 ## TMDb lookup
 
 `video-library lookup` keeps a local cache of TMDb facts, 1 JSON file per
