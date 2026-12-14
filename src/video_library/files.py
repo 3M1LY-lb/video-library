@@ -2,6 +2,7 @@
 
 import shutil
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 
 # Plan files are group-writable, so each member of the group of the plan
 # folder can edit them.
@@ -52,17 +53,43 @@ class TextCopies:
             more than `limit` bytes.
         """
         _check_inside(path, 'copies')
-        size = -1 if limit is None else limit + 1
         with (self._root / path).open('rb') as copy:
-            data = copy.read(size)
-        if limit is not None and len(data) > limit:
-            raise ValueError(
-                f'text copy over {limit} bytes: {path}; give it a rule with '
-                "action = 'keep' (it stays at its path) or 'remove' "
-                '(it moves under _removed/) above each rule that fits it'
-            )
-        encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'
-        return data.decode(encoding, errors='replace')
+            return read_limited(copy, path, limit)
+
+
+def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
+    """Return the text of a small text file from its open `stream`.
+
+    Parameters
+    ----------
+    stream
+        The file, open for a binary read.
+    path
+        The path of the file, for the stop.
+    limit
+        The most bytes that the read takes, or None for the whole file.
+
+    Returns
+    -------
+    str
+        The text: UTF-16 after a UTF-16 mark, else UTF-8, with each byte
+        that does not decode as U+FFFD.
+
+    Raises
+    ------
+    ValueError
+        The file holds more than `limit` bytes.
+    """
+    size = -1 if limit is None else limit + 1
+    data = stream.read(size)
+    if limit is not None and len(data) > limit:
+        raise ValueError(
+            f'text copy over {limit} bytes: {path}; give it a rule with '
+            "action = 'keep' (it stays at its path) or 'remove' "
+            '(it moves under _removed/) above each rule that fits it'
+        )
+    encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'
+    return data.decode(encoding, errors='replace')
 
 
 class PlanFolder:
