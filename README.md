@@ -61,8 +61,9 @@ of a batch from a walk of the folder, in place of a listing. It prints
 `skip: link: movies/f1.2001/f1.mkv`. The walk gives the lines of a
 listing to the code of `inspect import`. So the save file of a folder
 equals the save file of a correct listing of it, apart from `state`,
-which names the folder and its change time, and apart from a folder
-that does not open (see below). `inspect scan` stops where
+which names the folder and its change time, apart from `root`, which
+holds the absolute path of the folder, and apart from a folder that
+does not open (see below). `inspect scan` stops where
 `inspect import` stops, also at a save file that exists, before the walk.
 
 The walk reads the names in each folder, the `lstat` facts of each
@@ -573,7 +574,9 @@ changes no mode and no owner.
   (1), `root`, `state` and `files`. `files` holds one entry per listed
   path, the listed folder itself apart: the `path`, the `kind` (`f` or
   `d`), the `size` in bytes, the change time `mtime_ns`, and the `facts`
-  of the file. A time of `null` is not known yet. A command that reads
+  of the file. A time of `null` is not known yet. `root` holds the
+  absolute path of the folder of `inspect scan`, or null after
+  `inspect import`. A command that reads
   the save file stops at a save path that is not a regular file, a save
   file of more than 256 MiB, a document of another `format` or `version`, a
   missing member, a path that the listing refuses or that 2 entries hold,

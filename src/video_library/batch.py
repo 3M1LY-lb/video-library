@@ -105,7 +105,7 @@ class SaveFile:
         ValueError
             The save file holds no valid document.
         """
-        raise NotImplementedError
+        return self._valid_document['root']
 
     @property
     def status(self) -> list[str]:
@@ -133,8 +133,8 @@ class SaveFile:
         Parameters
         ----------
         source
-            The listing lines, and the state of the listing that the save
-            file names.
+            The listing lines, the state of the listing that the save file
+            names, and the root folder of the listed paths or None.
 
         Raises
         ------
@@ -160,7 +160,7 @@ class SaveFile:
         self._document = {
             'format': _FORMAT,
             'version': _VERSION,
-            'root': None,
+            'root': source.root,
             'state': {'listing': state},
             'files': _entries_of(listing),
         }
@@ -501,8 +501,8 @@ class SaveFile:
 
 
 class _ListingSource(Protocol):
-    """The lines of a listing, and the state of the listing that a save
-    file names."""
+    """The lines of a listing, the state of the listing that a save file
+    names, and the root folder of the listed paths or None."""
 
     @property
     def lines(self) -> list[str]: ...
@@ -548,7 +548,7 @@ class ListingFile:
     def root(self) -> None:
         """No root: a listing file does not name the folder that it
         lists."""
-        raise NotImplementedError
+        return None
 
 
 def _listing_state_of(source: Path) -> dict[str, str]:

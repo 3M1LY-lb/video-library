@@ -41,6 +41,7 @@ from datetime import (
 )
 from errno import ELOOP
 from functools import cached_property
+from os.path import abspath
 from stat import (
     S_ISDIR,
     S_ISLNK,
@@ -356,8 +357,9 @@ class DriveScan:
 
     @property
     def root(self) -> str:
-        """The absolute path of the root folder."""
-        raise NotImplementedError
+        """The absolute path of the root folder: a relative path joins
+        the current folder, and a `..` part drops the name before it."""
+        return abspath(self._raw_root)
 
     @property
     def skipped(self) -> list[str]:
