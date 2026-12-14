@@ -1,0 +1,121 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import Mock
+
+from video_library.addition import Addition
+from video_library.catalog import Catalog
+from video_library.identity import Identity
+from video_library.listing import Listing
+from video_library.reading import DriveScan
+
+F1 = 'incoming/F1.2001-GRP'
+X = 'incoming/X.2001-GRP'
+TWIN = '_removed/incoming/f1.2001-grp'
+F1_TABLE = (
+    '[[rule]]\nmatch = "^incoming/F1\\\\.2001\\\\-GRP/"\n'
+    'movie = "f1.2001"\ntmdb = 1001\n'
+)
+X_TABLE = (
+    '[[rule]]\nmatch = "^incoming/X\\\\.2001\\\\-GRP/"\n'
+    'movie = "x.2001"\ntmdb = 1002\nlabel = "extended"\n'
+)
+
+
+def identity_of(
+    place: str, held: list[str], film_folder: str, table: str
+) -> Mock:
+    """Return an identity double of the arrival at `place`."""
+    identity = Mock(spec=Identity)
+    identity.place = place
+    identity.held = [Mock(spec=['path'], path=path) for path in held]
+    identity.film_folder = film_folder
+    identity.table = table
+    return identity
+
+
+class AdditionTests(TestCase):
+    """Integration tests for video_library.addition.Addition."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        files = {
+            f'{F1}/F1.2001-GRP.mkv': b'f1-video',
+            f'{X}/X.2001-GRP.mkv': b'x-video-uhd',
+            'movies/x.2001/x.2001.mkv': b'x-video',
+            'movies/q.1999/q.1999.mkv': b'q',
+            '_removed/movies/x.2001/INFO.yaml': b'old',
+            'movies/G.1999/g.1999.mkv': b'g',
+            f'{TWIN}/F1.2001-GRP.nfo': b'o',
+        }
+        for path, data in files.items():
+            (t.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (t.root / path).write_bytes(data)
+        (t.root / F1 / 'link.mkv').symlink_to('F1.2001-GRP.mkv')
+        (t.root / 'movies/x.2001/link.mkv').symlink_to('x.2001.mkv')
+        scan = DriveScan(str(t.root))
+        t.addition = Addition(
+            Listing(scan.lines),
+            [
+                identity_of(F1, [], 'movies/g.1999/f1.2001', F1_TABLE),
+                identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE),
+            ],
+            t.root,
+        )
+
+    def test_listing(t) -> None:
+        folders = (
+            TWIN,
+            '_removed/movies/x.2001',
+            F1,
+            X,
+            'movies/G.1999',
+            'movies/x.2001',
+        )
+        sizes = [(t.root / path).lstat().st_size for path in folders]
+
+        ret = t.addition.listing
+
+        t.assertEqual(
+            ret,
+            [
+                f'd\t{sizes[0]}\t{TWIN}',
+                f'f\t1\t{TWIN}/F1.2001-GRP.nfo',
+                f'd\t{sizes[1]}\t_removed/movies/x.2001',
+                'f\t3\t_removed/movies/x.2001/INFO.yaml',
+                f'd\t{sizes[2]}\t{F1}',
+                f'f\t8\t{F1}/F1.2001-GRP.mkv',
+                f'd\t{sizes[3]}\t{X}',
+                f'f\t11\t{X}/X.2001-GRP.mkv',
+                f'd\t{sizes[4]}\tmovies/G.1999',
+                'f\t1\tmovies/G.1999/g.1999.mkv',
+                f'd\t{sizes[5]}\tmovies/x.2001',
+                'f\t7\tmovies/x.2001/x.2001.mkv',
+            ],
+        )
+
+    def test_skipped(t) -> None:
+        ret = t.addition.skipped
+        t.assertEqual(
+            ret,
+            [
+                f'skip: link: {F1}/link.mkv',
+                'skip: link: movies/x.2001/link.mkv',
+            ],
+        )
+
+    def test_catalog(t) -> None:
+        ret = t.addition.catalog
+
+        kept = Catalog(ret).rule('movies/x.2001/x.2001.mkv')
+        filed = Catalog(ret).rule(f'{X}/X.2001-GRP.mkv')
+        t.assertEqual(
+            ret,
+            '[[rule]]\nmatch = "^movies/x\\\\.2001/"\naction = "keep"\n'
+            '\n[[rule]]\nmatch = "^movies/G\\\\.1999/"\naction = "keep"\n'
+            f'\n{F1_TABLE}\n{X_TABLE}',
+        )
+        t.assertEqual(kept.action, 'keep')
+        t.assertEqual((filed.movie, filed.label), ('x.2001', 'extended'))

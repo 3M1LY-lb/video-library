@@ -1,0 +1,180 @@
+"""The addition of identified arrival folders to a saved library: the
+listing and the catalog of a plan that lists only the arrivals, the library
+folders that they touch, and the `_removed/` twins of both.
+
+Each walk starts below the root folder, follows no link, and stays on the
+device of the root folder. The addition writes nothing.
+"""
+
+from functools import cached_property
+from pathlib import Path
+
+from .identity import Identity
+from .listing import DriveListing
+from .reading import DriveScan
+
+
+class Addition:
+    """The plan inputs of the addition of identified arrival folders.
+
+    `save_file` lists the files and folders of the library. `identities`
+    holds the identity of each arrival folder, each without an open
+    question. `root` is the absolute root folder of the listed paths.
+    """
+
+    def __init__(
+        self, save_file: DriveListing, identities: list[Identity], root: Path
+    ) -> None:
+        self._save_file = save_file
+        self._identities = identities
+        self._root = root
+
+    @cached_property
+    def listing(self) -> list[str]:
+        """The listing line of each file and folder of the walks, each line
+        once, in the order of a walk of the root folder.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails on a walk.
+        ValueError
+            A name is not UTF-8, or a walk refuses its start folder.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _lines(self) -> set[str]:
+        """The listing lines of each walk."""
+        raise NotImplementedError
+
+    @cached_property
+    def _scans(self) -> list[DriveScan]:
+        """The walk of each arrival, of each folder that an arrival can
+        touch, and of each `_removed/` twin."""
+        raise NotImplementedError
+
+    @cached_property
+    def _arrival_scans(self) -> list[DriveScan]:
+        """The walk of each arrival folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _arrivals(self) -> list[str]:
+        """The path below the root of each arrival folder."""
+        raise NotImplementedError
+
+    def _scan(self, start: str) -> DriveScan:
+        """Return the walk of the folder `start` below the root folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _candidate_scans(self) -> dict[str, DriveScan]:
+        """The walk of each folder that an arrival can touch, by its
+        path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _candidates(self) -> list[str]:
+        """Each folder of `_named_folders`, then each listed folder of the
+        save file whose path differs from one of them only in case."""
+        raise NotImplementedError
+
+    def _with_variants(self, folders: list[str]) -> list[str]:
+        """Return each folder of `folders`, then each listed folder of the
+        save file whose path differs from one of them only in case, each
+        folder once."""
+        raise NotImplementedError
+
+    @cached_property
+    def _listed_folders(self) -> list[str]:
+        """The listed folders of the save file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _named_folders(self) -> list[str]:
+        """Each folder of the library that holds the title of an arrival,
+        then the film folder of the arrival and its collection folder, or
+        the film folder itself without a collection, in the order of the
+        arrivals."""
+        raise NotImplementedError
+
+    @cached_property
+    def _twin_scans(self) -> list[DriveScan]:
+        """The walk of each folder of `_twins`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _twins(self) -> list[str]:
+        """The `_removed/` twin of each arrival folder and of each touched
+        folder, then each listed folder of the save file whose path differs
+        from a twin only in case."""
+        raise NotImplementedError
+
+    @cached_property
+    def _touched(self) -> list[str]:
+        """The folders of `_candidates` that the drive holds: their walk
+        lists a row."""
+        raise NotImplementedError
+
+    @cached_property
+    def skipped(self) -> list[str]:
+        """The skip line of each entry that a walk leaves out, each line
+        once, in the order of the walks.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails on a walk.
+        ValueError
+            A name is not UTF-8, or a walk refuses its start folder.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def catalog(self) -> str:
+        """The catalog as TOML text: a rule that keeps each touched folder,
+        then the rule of each arrival.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails on a walk.
+        ValueError
+            A name is not UTF-8, or a walk refuses its start folder.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _keep_tables(self) -> list[str]:
+        """The keep rule of each touched folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _arrival_tables(self) -> list[str]:
+        """The rule of each arrival folder."""
+        raise NotImplementedError
+
+
+def _walk_key(line: str) -> list[str]:
+    """Return the parts of the path of a listing line, which sort as a
+    walk lists them."""
+    raise NotImplementedError
+
+
+def _held_paths(identity: Identity) -> list[str]:
+    """Return the path of each folder that holds the title of
+    `identity`."""
+    raise NotImplementedError
+
+
+def _top_folder(path: str) -> str:
+    """Return the first 2 parts of `path`: for a film folder, its
+    collection folder, or the film folder itself without a collection."""
+    raise NotImplementedError
+
+
+def _keep_table(folder: str) -> str:
+    """Return the `[[rule]]` table that keeps each file below `folder` at
+    its path."""
+    raise NotImplementedError
