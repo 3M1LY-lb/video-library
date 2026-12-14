@@ -120,6 +120,29 @@ class AdditionTests(TestCase):
         t.assertEqual(kept.action, 'keep')
         t.assertEqual((filed.movie, filed.label), ('x.2001', 'extended'))
 
+    def test_side_variant(t) -> None:
+        side = 'movie\N{LATIN SMALL LETTER LONG S}'
+        (t.root / side / 'x.2001').mkdir(parents=True)
+        (t.root / side / 'x.2001' / 'k.mkv').write_bytes(b'k')
+        added = Addition(
+            Listing(DriveScan(str(t.root)).lines),
+            [identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE)],
+            t.root,
+        )
+        with t.subTest('gives a folder outside the sides no keep rule'):
+            ret = added.catalog
+
+            t.assertNotIn(side, ret)
+        with t.subTest('reads no file of a folder outside the sides'):
+            with t.assertRaises(ValueError) as caught:
+                added.read_text(f'{side}/x.2001/k.mkv')
+
+            t.assertEqual(
+                str(caught.exception),
+                'the add reads no file outside the arrivals and the touched '
+                f'folders: {side}/x.2001/k.mkv',
+            )
+
     def test_read_text(t) -> None:
         (t.root / F1 / 'F1.2001-GRP.nfo').write_bytes(b'notes')
         with t.subTest('reads a file of an arrival'):

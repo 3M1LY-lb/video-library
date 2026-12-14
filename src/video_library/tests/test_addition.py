@@ -123,11 +123,13 @@ class AdditionTests(TestCase):
         t.assertEqual(ret, ['m/x', 'm/c/y', 'm/C/y'])
 
     def test__with_variants(t) -> None:
-        t.addition._listed_folders = ['m/X', 'm/y', 'm/x', '_removed/M/x']
+        t.addition._listed_folders = [
+            'm/X', 'm/y', 'M/x', 'm/x', '_removed/M/x', '_REMOVED/m/x',
+        ]  # fmt: skip
 
         ret = t.addition._with_variants(['m/x', '_removed/m/x', 'm/x'])
 
-        t.assertEqual(ret, ['m/x', '_removed/m/x', 'm/X', '_removed/M/x'])
+        t.assertEqual(ret, ['m/x', '_removed/m/x', 'm/X'])
 
     def test__listed_folders(t) -> None:
         t.save_file.folders = ['m/x', 'm/y']
@@ -173,7 +175,7 @@ class AdditionTests(TestCase):
 
         ret = t.addition._twins
 
-        t.assertEqual(ret, ['_removed/in/a', '_removed/m/x', '_removed/In/a'])
+        t.assertEqual(ret, ['_removed/in/a', '_removed/m/x'])
 
     def test__touched(t) -> None:
         t.addition._candidate_scans = {
@@ -275,6 +277,29 @@ class WalkKeyTests(TestCase):
     def test__walk_key(t) -> None:
         ret = addition._walk_key('f\t2\ta/b c/x')
         t.assertEqual(ret, ['a', 'b c', 'x'])
+
+
+class VariantKeyTests(TestCase):
+    """Unit tests for video_library.addition._variant_key."""
+
+    def test__variant_key(t) -> None:
+        for path, expected in (
+            ('m/X/Y', ('m', 'x/y')),
+            ('M/x', ('M', 'x')),
+            (
+                'movie\N{LATIN SMALL LETTER LONG S}/F',
+                ('movie\N{LATIN SMALL LETTER LONG S}', 'f'),
+            ),
+            (
+                '_removed/movie\N{LATIN SMALL LETTER LONG S}/F',
+                ('_removed/movie\N{LATIN SMALL LETTER LONG S}', 'f'),
+            ),
+            ('m', ('m', '')),
+        ):
+            with t.subTest(path):
+                ret = addition._variant_key(path)
+
+                t.assertEqual(ret, expected)
 
 
 class HeldPathsTests(TestCase):

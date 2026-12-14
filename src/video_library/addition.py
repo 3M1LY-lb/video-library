@@ -233,6 +233,12 @@ def _walk_key(line: str) -> list[str]:
     return line.split('\t', 2)[2].split('/')
 
 
+def _variant_key(path: str) -> tuple[str, str]:
+    """Return the first part of `path` as it is, then the parts below it
+    folded in case."""
+    raise NotImplementedError
+
+
 def _held_paths(identity: Identity) -> list[str]:
     """Return the path of each folder that holds the title of
     `identity`."""
