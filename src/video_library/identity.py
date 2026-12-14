@@ -16,7 +16,7 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
 from .kodi import clean_title
-from .listing import Listing
+from .listing import ListedFile, Listing
 from .names import slug
 from .paths import Layout, is_video
 from .placement import Film
@@ -30,6 +30,7 @@ _NO_ENTRY = (
     'question: no cache entry: lookup take --answer <file> or --id <id>'
 )
 _LINK = 'the arrival is a link'
+_PARENT_LINK = 'a folder above the arrival is a link'
 _SIDES = ('movies', 'shows')
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _NAMESAKES = {
@@ -60,6 +61,7 @@ def identities(
     cache: Cache,
     keys: dict[str, str | int],
     kind: str | None,
+    root: Path | None,
 ) -> list['Identity']:
     """Return the identity of each arrival folder in 1 saved library.
 
@@ -75,6 +77,8 @@ def identities(
         The rule keys that the flags give, such as `label`.
     kind
         `film`, `series`, or None for a film without `--type`.
+    root
+        The root folder of the listed paths that `--root` gives, or None.
 
     Returns
     -------
@@ -86,7 +90,8 @@ def identities(
     OSError
         The save file cannot be read.
     ValueError
-        The save file has a fault.
+        The save file has a fault, names no root without `--root`, or
+        names a root other than `--root`.
     """
     tree = LibraryTree(save_file)
     # The save file loads here, so that its stop ends the command and does
@@ -96,10 +101,24 @@ def identities(
     # which is full before the first read.
     call: list[Identity] = []
     call.extend(
-        Identity(folder, tree, save_file.name, cache, keys, kind, call)
+        Identity(folder, tree, save_file.name, cache, keys, kind, call, root)
         for folder in folders
     )
     return call
+
+
+def _known_root(saved: str | None, given: Path | None) -> Path:
+    """Return the root folder of the listed paths: the root of the save
+    file, or else `--root`, as an absolute path without a `..` part.
+
+    Raises
+    ------
+    ValueError
+        The root of the save file is not absolute.
+        No root is known, or `--root` differs from the root of the save
+        file.
+    """
+    raise NotImplementedError
 
 
 class Identity:
@@ -110,7 +129,8 @@ class Identity:
     `scope` names the save file of `tree`. `keys` holds the rule keys of
     the flags, and `kind` the `--type` of the folder, or None: the folder
     then reads as a film. `call` holds the identity of each arrival folder
-    of the call, this one included.
+    of the call, this one included. `root` is the root folder of the
+    listed paths.
     """
 
     def __init__(
@@ -122,6 +142,7 @@ class Identity:
         keys: dict[str, str | int],
         kind: str | None,
         call: list['Identity'],
+        root: Path,
     ) -> None:
         self.folder = folder
         self._tree = tree
@@ -130,6 +151,7 @@ class Identity:
         self._keys = keys
         self._raw_kind = kind
         self._call = call
+        self._root = root
 
     @cached_property
     def records(self) -> list[list[str]]:
@@ -206,6 +228,12 @@ class Identity:
             return _Walk([file.path for file in files], self._scan.skipped, '')
         except _STOPS as stop:
             return _Walk([], [], str(stop))
+
+    @cached_property
+    def _parent_link(self) -> str:
+        """The path below the root of the first folder above the arrival
+        that is a link, or an empty text."""
+        raise NotImplementedError
 
     @cached_property
     def _scan(self) -> DriveScan:
@@ -287,6 +315,19 @@ class Identity:
             return Catalog(self._table).rule(f'{self.folder.name}/')
         except ValueError as refusal:
             return str(refusal)
+
+    @cached_property
+    def _place(self) -> str:
+        """The path of the folder below the root, or an empty text for a
+        folder that is not below the root or that names a `..` part below
+        it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _below(self) -> tuple[str, ...]:
+        """The parts of the absolute path of the folder below the root;
+        none for a folder that is not below the root."""
+        raise NotImplementedError
 
     @cached_property
     def _answer(self) -> '_Answer':
@@ -476,6 +517,11 @@ class Identity:
                 ['question: the folder name is not UTF-8: rename the folder']
             ]
         return []
+
+    @cached_property
+    def _place_questions(self) -> list[list[str]]:
+        """The question of an arrival that is not below the root."""
+        raise NotImplementedError
 
     @cached_property
     def _side_questions(self) -> list[list[str]]:
@@ -677,24 +723,39 @@ class Identity:
         ]  # fmt: skip
 
     @cached_property
+    def _listed_paths(self) -> list[str]:
+        """Each folder and each listed file of the library, as a match
+        meets them."""
+        raise NotImplementedError
+
+    @cached_property
+    def _own_paths(self) -> set[str]:
+        """The listed paths of the arrival: each listed file that the walk
+        of the arrival lists with an equal size, and each folder above it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _own_files(self) -> list[str]:
+        """Each listed file that the walk of the arrival lists below the
+        root with an equal size."""
+        raise NotImplementedError
+
+    @cached_property
+    def _walked(self) -> set[ListedFile]:
+        """The path below the root and the size of each file of the walk."""
+        raise NotImplementedError
+
+    @cached_property
     def _peers(self) -> list['Identity']:
         """The identities of the other arrival folders of the call."""
         return [peer for peer in self._call if peer is not self]
 
     @cached_property
     def paths(self) -> list[str]:
-        """The absolute path of the folder with a closing slash, then the
-        path of each file of its walk, as the match of another arrival meets
-        them."""
-        return [
-            self._root,
-            *(f'{self._root}{file}' for file in self._walk.files),
-        ]
-
-    @cached_property
-    def _root(self) -> str:
-        """The absolute path of the folder with a closing slash."""
-        return f'{self.folder.absolute().as_posix()}/'
+        """The path of the folder below the root with a closing slash, then
+        the path of each file of its walk, as the match of another arrival
+        meets them; none for a folder that is not below the root."""
+        raise NotImplementedError
 
     @cached_property
     def _clash_questions(self) -> list[list[str]]:
@@ -732,12 +793,13 @@ class Identity:
 
 
 class _Walk(NamedTuple):
-    """The listed files and the skip lines of the walk of a folder, and the
-    stop of the walk or an empty text."""
+    """The listed files and the skip lines of the walk of a folder, the stop
+    of the walk or an empty text, and the size of each listed file."""
 
     files: list[str]
     skipped: list[str]
     stop: str
+    sizes: tuple[int, ...] = ()
 
 
 class _Answer(NamedTuple):

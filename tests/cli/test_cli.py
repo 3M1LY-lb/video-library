@@ -4834,16 +4834,11 @@ class IdentifyCommandTests(TestCase):
         t.root = Path(folder.name)
         t.cache = t.root / 'cache'
         t.batch = t.root / 'lib.json'
-        t.arrive = t.root / 'arrive'
+        t.arrive = t.root / 'lib' / 'arrive'
         for path in (
             'lib/movies/f1.2001/f1.2001.mkv',
             'lib/movies/h.1999/h.1999.mkv',
             'lib/shows/g/s01/g.s01e01.mkv',
-            'arrive/F1.2001.1080p-GRP/F1.2001.1080p-GRP.mkv',
-            'arrive/F2.2003.1080p-GRP/F2.2003.1080p-GRP.mkv',
-            'arrive/F3.2002.720p-GRP/F3.2002.720p-GRP.mkv',
-            'arrive/F4.1080p-GRP/F4.1080p-GRP.mkv',
-            'arrive/F5 "q" \\ x (2005)/v.mkv',
         ):
             (t.root / path).parent.mkdir(parents=True, exist_ok=True)
             (t.root / path).write_bytes(b'x')
@@ -4852,6 +4847,15 @@ class IdentifyCommandTests(TestCase):
             'inspect', 'scan', '--root', str(t.root / 'lib'),
             '--batch', str(t.batch),
         )  # fmt: skip
+        for path in (
+            'F1.2001.1080p-GRP/F1.2001.1080p-GRP.mkv',
+            'F2.2003.1080p-GRP/F2.2003.1080p-GRP.mkv',
+            'F3.2002.720p-GRP/F3.2002.720p-GRP.mkv',
+            'F4.1080p-GRP/F4.1080p-GRP.mkv',
+            'F5 "q" \\ x (2005)/v.mkv',
+        ):
+            (t.arrive / path).parent.mkdir(parents=True, exist_ok=True)
+            (t.arrive / path).write_bytes(b'x')
         t.fetched = recent()
         for ident, title, year in (
             (1001, 'f1', 2001),
@@ -4967,7 +4971,7 @@ class IdentifyCommandTests(TestCase):
                 'path=movies/f1.2001\tholds=f1 2001\n'
                 '\n'
                 '[[rule]]\n'
-                'match = "(?:^|/)F3\\\\.2002\\\\.720p\\\\-GRP/"\n'
+                'match = "^arrive/F3\\\\.2002\\\\.720p\\\\-GRP/"\n'
                 'movie = "f3.2002"\n'
                 'tmdb = 1003\n',
             )
@@ -4989,7 +4993,7 @@ class IdentifyCommandTests(TestCase):
             t.assertEqual(
                 table['rule'][0],
                 {
-                    'match': '(?:^|/)F1\\.2001\\.1080p\\-GRP/',
+                    'match': '^arrive/F1\\.2001\\.1080p\\-GRP/',
                     'movie': 'f1.2001',
                     'tmdb': 1001,
                     'label': 'extended',
@@ -5008,7 +5012,7 @@ class IdentifyCommandTests(TestCase):
             rule = table['rule'][0]
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertEqual(rule['movie'], 'f5.q.x.2005')
-            t.assertRegex(f'{name}/v.mkv', rule['match'])
+            t.assertRegex(f'arrive/{name}/v.mkv', rule['match'])
 
         with t.subTest('asks to change a flag that the catalog refuses'):
             ret = t.identify(
@@ -5023,24 +5027,27 @@ class IdentifyCommandTests(TestCase):
                 "refusal=bad label: 'Bad Label'; ",
             )
 
-        for label, name, flags in (
-            ('asks to rename an arrival named as a film folder', 'f1.2001', ['--label', 'x']),
-            ('asks to rename an arrival named movies', 'movies', ['--id', '1001', '--label', 'x']),
-        ):  # fmt: skip
-            with t.subTest(label):
+        for name in ('f1.2001', 'movies', 'staging', 'coll', 'extras', 'Subs'):
+            with t.subTest(f'writes a rule that fits only the arrival {name}'):
                 (t.arrive / name).mkdir()
                 (t.arrive / name / 'v.mkv').write_bytes(b'x')
+                listed = json.loads(t.batch.read_text())['files']
 
-                ret = t.identify(str(t.arrive / name), *flags)
-
-                t.assertEqual(ret.returncode, 1, ret.stdout)
-                t.assertEqual(ret.stderr, '')
-                t.assertRegex(
-                    ret.stdout.splitlines()[-1],
-                    '^question: the match fits a path outside the arrival: '
-                    'rename the arrival folder\tfits=[0-9]+\tpath=movies/',
+                ret = t.identify(
+                    str(t.arrive / name), '--id', '1003', '--label', 'x'
                 )
-                t.assertNotIn('[[rule]]', ret.stdout)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
+                match = table['rule'][0]['match']
+                fitted = [
+                    entry['path']
+                    for entry in listed
+                        if re.search(match, entry['path'])
+                ]  # fmt: skip
+                t.assertEqual(match, f'^arrive/{re.escape(name)}/')
+                t.assertRegex(f'arrive/{name}/v.mkv', match)
+                t.assertEqual(fitted, [])
 
         with t.subTest('refuses an empty flag value'):
             ret = t.identify(
@@ -5086,19 +5093,21 @@ class IdentifyCommandTests(TestCase):
                 'relative arrivals where the name of one fits the other',
                 ['c/f6/f6/v.mkv', 'c/f6/f7.2007/v.mkv'],
                 ['f6', 'f7.2007'],
-                t.root / 'c/f6',
+                t.root / 'lib/c/f6',
             ),
             (
                 'an arrival named like a folder inside another arrival',
                 ['d/f6/v.mkv', 'd/f7.2007/v.mkv', 'd/f7.2007/f6/a.srt'],
-                [str(t.root / 'd/f6'), str(t.root / 'd/f7.2007')],
+                [str(t.root / 'lib/d/f6'), str(t.root / 'lib/d/f7.2007')],
                 t.root,
             ),
         ):
             with t.subTest(label):
                 for path in files:
-                    (t.root / path).parent.mkdir(parents=True, exist_ok=True)
-                    (t.root / path).write_bytes(b'x')
+                    (t.root / 'lib' / path).parent.mkdir(
+                        parents=True, exist_ok=True
+                    )
+                    (t.root / 'lib' / path).write_bytes(b'x')
 
                 ret = run(
                     'identify', '--batch', str(t.batch),
@@ -5106,17 +5115,95 @@ class IdentifyCommandTests(TestCase):
                 )  # fmt: skip
 
                 t.assertEqual(ret.stderr, '')
-                t.assertIn(
-                    'question: the match fits a path outside the arrival: '
-                    'rename the arrival folder\tfits=',
-                    ret.stdout,
-                )
-                t.assertNotIn('match = ', ret.stdout)
+                t.assertNotIn('question: the match fits', ret.stdout)
+                table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
+                match = table['rule'][0]['match']
+                fitted = [path for path in files if re.search(match, path)]
+                t.assertEqual(fitted, [files[0]])
+
+        with t.subTest('an arrival that holds another arrival'):
+            for path in ('e/f6/v.mkv', 'e/f6/f7.2007/v.mkv'):
+                (t.root / 'lib' / path).parent.mkdir(parents=True)
+                (t.root / 'lib' / path).write_bytes(b'x')
+
+            ret = t.identify(
+                str(t.root / 'lib/e/f6'), str(t.root / 'lib/e/f6/f7.2007')
+            )
+
+            t.assertEqual(ret.returncode, 1, ret.stdout)
+            t.assertIn(
+                'question: the match fits a path outside the arrival: rename '
+                'the arrival folder\tfits=2\tpath=e/f6/f7.2007/\n',
+                ret.stdout,
+            )
+
+    def test_identify_below_the_root(t) -> None:
+        name = 'F3.2002.720p-GRP'
+        rule = 'match = "^arrive/F3\\\\.2002\\\\.720p\\\\-GRP/"\n'
+        lib = t.root / 'lib'
+        for path, data in (
+            (f'{name}/w.mkv', b'xx'),
+            (f'gone/{name}/v.mkv', b'x'),
+            (f'gone/{name}/gone.srt', b'x'),
+            (f'sized/{name}/v.mkv', b'x'),
+            (f'box/{name}/f1.2001/v.mkv', b'x'),
+        ):
+            (lib / path).parent.mkdir(parents=True, exist_ok=True)
+            (lib / path).write_bytes(data)
+        listing = t.root / 'lib.tsv'
+        listing.write_text(listing_of(lib))
+        imported = t.root / 'imported.json'
+        rescanned = t.root / 'rescanned.json'
+        outside = t.root / 'out' / name
+        outside.mkdir(parents=True)
+        (outside / 'v.mkv').write_bytes(b'x')
+        run(
+            'inspect', 'import', '--listing', str(listing),
+            '--batch', str(imported),
+        )  # fmt: skip
+        run('inspect', 'scan', '--root', str(lib), '--batch', str(rescanned))
+        (lib / 'gone' / name / 'gone.srt').unlink()
+        (lib / 'sized' / name / 'v.mkv').write_bytes(b'xx')
+        (lib / 'inlink').symlink_to('arrive')
+        (lib / 'outlink').symlink_to(t.root / 'out')
+        relative = t.root / 'relative.json'
+        relative.write_text(
+            imported.read_text().replace('"root": null', '"root": "lib"')
+        )
+        question = (
+            'question: the arrival is not below the root: give a path below '
+            f'it without ..\troot={lib}\n'
+        )
+        arrival = str(t.arrive / name)
+        for label, arguments, code, expected in (
+            ('takes --root of a save file without a root', [arrival, '--batch', str(imported), '--root', str(lib)], 0, rule),
+            ('writes the rule of an arrival that the save file lists', [arrival, '--batch', str(rescanned)], 0, rule),
+            ('stops without a root', [arrival, '--batch', str(imported)], 1, 'identify stopped: no root in the save file; give --root <folder>\n'),
+            ('stops at 2 roots that differ', [arrival, '--root', str(t.root)], 1, 'identify stopped: --root is not the root of the save file; leave out --root\n'),
+            ('asks to move an arrival outside the root', [str(outside)], 1, question),
+            ('asks to move the root itself', [str(lib)], 1, question),
+            ('asks to move an arrival with a .. part', [str(t.arrive / '..' / 'arrive' / name)], 1, question),
+            ('stops at a relative root of the save file', [arrival, '--batch', str(relative)], 1, 'identify stopped: the root of the save file is not absolute; run inspect scan\n'),
+            ('takes a relative --root', [arrival, '--batch', str(imported), '--root', os.path.relpath(lib)], 0, rule),
+            ('asks at a listed path below a wrong --root', [arrival, '--batch', str(imported), '--root', str(t.arrive)], 1, f'question: the match fits a path outside the arrival: rename the arrival folder\tfits=1\tpath={name}/w.mkv\n'),
+            ('asks at a listed file that the drive no longer holds', [str(lib / 'gone' / name), '--batch', str(rescanned)], 1, f'question: the match fits a path outside the arrival: rename the arrival folder\tfits=1\tpath=gone/{name}/gone.srt\n'),
+            ('asks at a listed file of another size', [str(lib / 'sized' / name), '--batch', str(rescanned)], 1, f'question: the match fits a path outside the arrival: rename the arrival folder\tfits=1\tpath=sized/{name}/v.mkv\n'),
+            # Known limit: the rule also fits a release inside the arrival.
+            ('writes a rule over a release inside the arrival', [str(lib / 'box' / name), '--batch', str(rescanned)], 0, 'match = "^box/F3\\\\.2002\\\\.720p\\\\-GRP/"\n'),
+            ('asks at a link above the arrival inside the root', [str(lib / 'inlink' / name)], 1, 'question: a folder above the arrival is a link: give the real path\tpath=inlink\n'),
+            ('asks at a link above the arrival that leaves the root', [str(lib / 'outlink' / name)], 1, 'question: a folder above the arrival is a link: give the real path\tpath=outlink\n'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = t.identify(*arguments)
+
+                t.assertEqual(ret.returncode, code, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertIn(expected, ret.stdout)
 
     def test_identify_a_held_show(t) -> None:
         for path in (
             'shows-lib/shows/g.2001/s01/g.2001.s01e01.mkv',
-            'arrive/G.2001.S02.1080p/g.2001.s02e01.mkv',
+            'shows-lib/arrive/G.2001.S02.1080p/g.2001.s02e01.mkv',
         ):
             (t.root / path).parent.mkdir(parents=True)
             (t.root / path).write_bytes(b'x')
@@ -5137,7 +5224,8 @@ class IdentifyCommandTests(TestCase):
         )
 
         ret = t.identify(
-            str(t.arrive / 'G.2001.S02.1080p'), '--type', 'series',
+            str(t.root / 'shows-lib/arrive/G.2001.S02.1080p'),
+            '--type', 'series',
             '--batch', str(batch),
         )  # fmt: skip
 

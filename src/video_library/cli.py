@@ -241,6 +241,11 @@ def _parser() -> ArgumentParser:
         '--batch', type=_batch, required=True, help=LIBRARY_HELP
     )
     identify.add_argument('--cache', type=Path, help=CACHE_HELP)
+    identify.add_argument(
+        '--root',
+        type=Path,
+        help='the root folder of the listed paths for a save file without one',
+    )
     identify.add_argument('--id', type=int, dest='tmdb', help=ID_HELP)
     identify.add_argument('--label', type=_value, help=LABEL_HELP)
     identify.add_argument(
@@ -526,7 +531,12 @@ def _identify(arguments: Namespace) -> int:
     try:
         cache = _cache(arguments.cache)
         found = identities(
-            arguments.batch, arguments.folders, cache, keys, arguments.kind
+            arguments.batch,
+            arguments.folders,
+            cache,
+            keys,
+            arguments.kind,
+            arguments.root,
         )
     except RuntimeError:
         _print('identify stopped: no home folder; give --cache <folder>')

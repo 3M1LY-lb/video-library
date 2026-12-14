@@ -1228,6 +1228,7 @@ class IdentifyTests(TestCase):
                         t.cache.return_value,
                         {},
                         None,
+                        None,
                     )
                 ],
             )
@@ -1268,7 +1269,9 @@ class IdentifyTests(TestCase):
             t.identities.return_value = [free]
 
             ret = cli._identify(
-                identify_arguments(tmdb=1001, label='x', kind='film')
+                identify_arguments(
+                    tmdb=1001, label='x', kind='film', root=sentinel.root
+                )
             )
 
             t.assertEqual(ret, 0)
@@ -1281,6 +1284,7 @@ class IdentifyTests(TestCase):
                         t.cache.return_value,
                         {'tmdb': 1001, 'label': 'x'},
                         'film',
+                        sentinel.root,
                     )
                 ],
             )
@@ -1368,5 +1372,6 @@ def identify_arguments(**values: object) -> Namespace:
         'collection': None,
         'order': None,
         'kind': None,
+        'root': None,
     }
     return Namespace(**(defaults | values))

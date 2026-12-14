@@ -20,7 +20,14 @@ class IdentityTests(TestCase):
         t.cache = Mock(spec=identity.Cache)
         t.cache.pinned = []
         t.identity = identity.Identity(
-            Path('in/F1.2001-GRP'), t.tree, 'lib.json', t.cache, {}, None, []
+            Path('in/F1.2001-GRP'),
+            t.tree,
+            'lib.json',
+            t.cache,
+            {},
+            None,
+            [],
+            Path.cwd(),
         )
 
     def test_records(t) -> None:
@@ -140,6 +147,7 @@ class IdentityTests(TestCase):
         t.identity._scan = scan
         t.identity.folder = Mock(spec=Path)
         t.identity.folder.is_symlink.return_value = False
+        t.identity._parent_link = ''
         with t.subTest('returns the files and the skip lines'):
             scan.lines = ['f\t2\tF1.mkv', 'd\t0\tsub', 'f\t1\tsub/n.txt']
             scan.skipped = ['skip: link: x']
@@ -148,7 +156,9 @@ class IdentityTests(TestCase):
 
             t.assertEqual(
                 ret,
-                identity._Walk(['F1.mkv', 'sub/n.txt'], ['skip: link: x'], ''),
+                identity._Walk(
+                    ['F1.mkv', 'sub/n.txt'], ['skip: link: x'], '', (2, 1)
+                ),
             )
 
         with t.subTest('returns the stop of the walk'):
@@ -170,13 +180,43 @@ class IdentityTests(TestCase):
             t.assertEqual(ret, identity._Walk([], [], 'the arrival is a link'))
             lines.assert_not_called()
 
+        with t.subTest('stops at a link above the arrival before the walk'):
+            vars(t.identity).pop('_walk', None)
+            t.identity.folder.is_symlink.return_value = False
+            t.identity._parent_link = 'in'
+
+            ret = t.identity._walk
+
+            t.assertEqual(
+                ret,
+                identity._Walk([], [], 'a folder above the arrival is a link'),
+            )
+            lines.assert_not_called()
+
         with t.subTest('returns the stop of the link test'):
             vars(t.identity).pop('_walk', None)
+            t.identity._parent_link = ''
             t.identity.folder.is_symlink.side_effect = OSError('no access')
 
             ret = t.identity._walk
 
             t.assertEqual(ret, identity._Walk([], [], 'no access'))
+
+    @patch(f'{SRC}.Path.is_symlink', autospec=True)
+    def test__parent_link(t, is_symlink: Mock) -> None:
+        t.identity._root = Path('/d')
+        t.identity._below = ('in', 'L', 'F1')
+        for label, links, expected in (
+            ('returns the first folder above the arrival that is a link', {Path('/d/in'), Path('/d/in/L')}, 'in'),
+            ('leaves out the arrival itself', {Path('/d/in/L/F1')}, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_parent_link', None)
+                is_symlink.side_effect = links.__contains__
+
+                ret = t.identity._parent_link
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.DriveScan', autospec=True)
     def test__scan(t, drive_scan: Mock) -> None:
@@ -355,6 +395,29 @@ class IdentityTests(TestCase):
             ret = t.identity._ruled
 
             t.assertRegex(ret, "^bad label: 'Bad Label'")
+
+        with t.subTest('reads the rule at the place below the root'):
+            vars(t.identity).pop('_ruled', None)
+            t.identity._place = 'in/F1.2001-GRP'
+            t.identity._table = (
+                '[[rule]]\nmatch = "^in/F1[.]"\nmovie = "f1.2001"\n'
+                'tmdb = 1001\n'
+            )
+
+            ret = t.identity._ruled
+
+            t.assertEqual(ret.movie, 'f1.2001')
+
+        with t.subTest('returns no rule of a folder outside the root'):
+            vars(t.identity).pop('_ruled', None)
+            t.identity._place = ''
+            t.identity._table = (
+                '[[rule]]\nmatch = "F1"\nmovie = "f1.2001"\ntmdb = 1001\n'
+            )
+
+            ret = t.identity._ruled
+
+            t.assertIsNone(ret)
 
     @patch.object(identity.Identity, '_answer_of', autospec=True)
     @patch.object(identity.Identity, '_lookup', autospec=True)
@@ -602,9 +665,11 @@ class IdentityTests(TestCase):
         )
 
     def test__match(t) -> None:
+        t.identity._place = 'in/F1.2001-GRP'
+
         ret = t.identity._match
 
-        t.assertEqual(ret, '(?:^|/)F1\\.2001\\-GRP/')
+        t.assertEqual(ret, '^in/F1\\.2001\\-GRP/')
 
     @patch(f'{SRC}.Holdings', autospec=True)
     def test__entry_matches(t, holdings: Mock) -> None:
@@ -735,6 +800,7 @@ class IdentityTests(TestCase):
         names = (
             'walk',
             'name',
+            'place',
             'side',
             'video',
             'held',
@@ -753,6 +819,7 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, [[f'question: {name}'] for name in names])
 
     def test__walk_questions(t) -> None:
+        t.identity._parent_link = 'in'
         for stop, expected in (
             (
                 'no folder',
@@ -763,6 +830,18 @@ class IdentityTests(TestCase):
                             'arrival folder'
                         ),
                         'stop=no folder',
+                    ]
+                ],
+            ),
+            (
+                'a folder above the arrival is a link',
+                [
+                    [
+                        (
+                            'question: a folder above the arrival is a link: '
+                            'give the real path'
+                        ),
+                        'path=in',
                     ]
                 ],
             ),
@@ -777,23 +856,72 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__name_questions(t) -> None:
-        for label, name, expected in (
+        question = [
+            ['question: the folder name is not UTF-8: rename the folder']
+        ]
+        for label, place, expected in (
+            ('asks for a name in UTF-8', 'in/F1\udc80', question),
+            ('asks for a name above the folder in UTF-8', 'in\udc80/F1', question),
+            ('asks nothing of a name in UTF-8', 'in/F1é', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_name_questions', None)
+                t.identity._place = place
+
+                ret = t.identity._name_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__place(t) -> None:
+        for label, below, expected in (
+            ('joins the parts below the root', ('in', 'F1'), 'in/F1'),
+            ('returns an empty text outside the root', (), ''),
+            ('returns an empty text for a .. part', ('in', '..', 'F1'), ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_place', None)
+                t.identity._below = below
+
+                ret = t.identity._place
+
+                t.assertEqual(ret, expected)
+
+    def test__below(t) -> None:
+        t.identity._root = Path('/d')
+        for label, folder, expected in (
+            ('returns the parts below the root', Path('/d/in/F1'), ('in', 'F1')),
+            ('keeps a .. part', Path('/d/in/../F1'), ('in', '..', 'F1')),
+            ('returns none at the root', Path('/d'), ()),
+            ('returns none outside the root', Path('/e/in/F1'), ()),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_below', None)
+                t.identity.folder = folder
+
+                ret = t.identity._below
+
+                t.assertEqual(ret, expected)
+
+    def test__place_questions(t) -> None:
+        t.identity._root = Path('/d')
+        for label, place, expected in (
             (
-                'asks for a name in UTF-8',
-                'F1\udc80',
+                'asks to move an arrival outside the root',
+                '',
                 [
                     [
-                        'question: the folder name is not UTF-8: rename the folder'
+                        'question: the arrival is not below the root: give a path below it without ..',
+                        'root=/d',
                     ]
                 ],
             ),
-            ('asks nothing of a name in UTF-8', 'F1é', []),
-        ):
+            ('asks nothing of an arrival below the root', 'in/F1', []),
+        ):  # fmt: skip
             with t.subTest(label):
-                vars(t.identity).pop('_name_questions', None)
-                t.identity.folder = Path('in', name)
+                vars(t.identity).pop('_place_questions', None)
+                t.identity._place = place
 
-                ret = t.identity._name_questions
+                ret = t.identity._place_questions
 
                 t.assertEqual(ret, expected)
 
@@ -822,13 +950,15 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__sides_above(t) -> None:
-        for label, folder, expected in (
-            ('returns the sides above the arrival', Path('/d/movies/x/shows/F1'), ['movies', 'shows']),
-            ('returns no side of the arrival itself', Path('/d/in/movies'), []),
+        for label, below, expected in (
+            ('returns the sides above the arrival', ('movies', 'x', 'shows', 'F1'), ['movies', 'shows']),
+            ('returns no side of the arrival itself', ('in', 'movies'), []),
+            ('returns the side of an arrival at the top of the root', ('movies',), ['movies']),
+            ('returns the removed folder above the arrival', ('_removed', 'F1'), ['_removed']),
         ):  # fmt: skip
             with t.subTest(label):
                 vars(t.identity).pop('_sides_above', None)
-                t.identity.folder = folder
+                t.identity._below = below
 
                 ret = t.identity._sides_above
 
@@ -1110,12 +1240,18 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, re.compile('(?:^|/)F1/'))
 
     def test__outside_paths(t) -> None:
-        t.tree.folders = {'movies/f1.2001': sentinel.folder}
-        listed = Mock(spec=['path'], path='movies/f1.2001/f1.2001.mkv')
-        t.tree.listed_files = {'movies/f1.2001': [listed]}
+        t.identity._listed_paths = [
+            'movies/f1.2001/',
+            'movies/f1.2001/f1.2001.mkv',
+            'in/F1/',
+            'in/F1/F1.mkv',
+            'in/F1/gone.srt',
+            'in/F10/F10.mkv',
+        ]
         peer = Mock(spec=identity.Identity)
-        peer.paths = ['/d/in/F1/', '/d/in/F1/Subs/a.srt']
+        peer.paths = ['in/F1/F2/', 'in/F1/F2/a.srt']
         t.identity._peers = [peer]
+        t.identity._own_paths = {'in/F1/', 'in/F1/F1.mkv'}
 
         ret = t.identity._outside_paths
 
@@ -1124,9 +1260,69 @@ class IdentityTests(TestCase):
             [
                 'movies/f1.2001/',
                 'movies/f1.2001/f1.2001.mkv',
-                '/d/in/F1/',
-                '/d/in/F1/Subs/a.srt',
+                'in/F1/gone.srt',
+                'in/F10/F10.mkv',
+                'in/F1/F2/',
+                'in/F1/F2/a.srt',
             ],
+        )
+
+    def test__listed_paths(t) -> None:
+        t.tree.folders = {'movies/f1.2001': sentinel.folder}
+        listed = Mock(spec=['path'], path='movies/f1.2001/f1.2001.mkv')
+        t.tree.listed_files = {'movies/f1.2001': [listed]}
+
+        ret = t.identity._listed_paths
+
+        t.assertEqual(ret, ['movies/f1.2001/', 'movies/f1.2001/f1.2001.mkv'])
+
+    def test__own_paths(t) -> None:
+        t.identity._own_files = ['in/F1/F1.mkv', 'in/F1/Subs/a.srt']
+
+        ret = t.identity._own_paths
+
+        t.assertEqual(
+            ret,
+            {
+                'in/F1/F1.mkv',
+                'in/F1/Subs/a.srt',
+                'in/',
+                'in/F1/',
+                'in/F1/Subs/',
+            },
+        )
+
+    def test__own_files(t) -> None:
+        t.tree.listed_files = {
+            'in/F1': [
+                identity.ListedFile('in/F1/F1.mkv', 1),
+                identity.ListedFile('in/F1/gone.srt', 1),
+                identity.ListedFile('in/F1/F2.mkv', 2),
+            ]
+        }
+        t.identity._walked = {
+            identity.ListedFile('in/F1/F1.mkv', 1),
+            identity.ListedFile('in/F1/F2.mkv', 3),
+        }
+
+        ret = t.identity._own_files
+
+        t.assertEqual(ret, ['in/F1/F1.mkv'])
+
+    def test__walked(t) -> None:
+        t.identity._walk = identity._Walk(
+            ['F1.mkv', 'Subs/a.srt'], [], '', (2, 1)
+        )
+        t.identity._place = 'in/F1'
+
+        ret = t.identity._walked
+
+        t.assertEqual(
+            ret,
+            {
+                identity.ListedFile('in/F1/F1.mkv', 2),
+                identity.ListedFile('in/F1/Subs/a.srt', 1),
+            },
         )
 
     def test__peers(t) -> None:
@@ -1138,29 +1334,16 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, [peer])
 
     def test_paths(t) -> None:
-        t.identity._root = '/d/in/F1/'
         t.identity._walk = identity._Walk(['F1.mkv', 'Subs/a.srt'], [], '')
-
-        ret = t.identity.paths
-
-        t.assertEqual(
-            ret, ['/d/in/F1/', '/d/in/F1/F1.mkv', '/d/in/F1/Subs/a.srt']
-        )
-
-    def test__root(t) -> None:
-        for label, folder, expected in (
-            ('returns an absolute path', Path('/d/in/F1'), '/d/in/F1/'),
-            (
-                'makes a relative path absolute',
-                Path('in/F1'),
-                f'{Path.cwd().as_posix()}/in/F1/',
-            ),
-        ):
+        for label, place, expected in (
+            ('returns the paths below the root', 'in/F1', ['in/F1/', 'in/F1/F1.mkv', 'in/F1/Subs/a.srt']),
+            ('returns no path outside the root', '', []),
+        ):  # fmt: skip
             with t.subTest(label):
-                vars(t.identity).pop('_root', None)
-                t.identity.folder = folder
+                vars(t.identity).pop('paths', None)
+                t.identity._place = place
 
-                ret = t.identity._root
+                ret = t.identity.paths
 
                 t.assertEqual(ret, expected)
 
@@ -1223,19 +1406,29 @@ class IdentityTests(TestCase):
 class IdentitiesTests(TestCase):
     """Unit tests for video_library.identity.identities."""
 
+    @patch(f'{SRC}._known_root', autospec=True)
     @patch(f'{SRC}.Identity', autospec=True)
     @patch(f'{SRC}.LibraryTree', autospec=True)
-    def test_identities(t, library_tree: Mock, identity_class: Mock) -> None:
+    def test_identities(
+        t, library_tree: Mock, identity_class: Mock, known_root: Mock
+    ) -> None:
         save_file = Mock(spec=identity.SaveFile)
         save_file.name = 'lib.json'
+        save_file.root = '/d'
         folders = [Path('in/a'), Path('in/b')]
 
         ret = identity.identities(
-            save_file, folders, sentinel.cache, {'label': 'x'}, 'film'
+            save_file,
+            folders,
+            sentinel.cache,
+            {'label': 'x'},
+            'film',
+            sentinel.root,
         )
 
         t.assertEqual(ret, [identity_class.return_value] * 2)
         library_tree.assert_called_once_with(save_file)
+        known_root.assert_called_once_with('/d', sentinel.root)
         t.assertEqual(
             identity_class.mock_calls,
             [
@@ -1247,11 +1440,44 @@ class IdentitiesTests(TestCase):
                     {'label': 'x'},
                     'film',
                     ret,
+                    known_root.return_value,
                 )
                 for folder in folders
             ],
         )
         t.assertIs(identity_class.call_args.args[6], ret)
+
+
+class KnownRootTests(TestCase):
+    """Unit tests for video_library.identity._known_root."""
+
+    def test__known_root(t) -> None:
+        for label, saved, given, expected in (
+            ('returns the root of the save file', '/d', None, Path('/d')),
+            ('returns --root without a root of the save file', None, Path('/d'), Path('/d')),
+            ('makes --root absolute', None, Path('d'), Path.cwd() / 'd'),
+            ('returns --root equal to the root of the save file', '/d', Path('/d/'), Path('/d')),
+            ('drops a .. part of the root of the save file', '/d/x/../e', None, Path('/d/e')),
+            ('drops a .. part of --root', None, Path('/d/x/..'), Path('/d')),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = identity._known_root(saved, given)
+
+                t.assertEqual(ret, expected)
+
+        # A raise binds no return value, so the raises take a loop of their
+        # own.
+        for label, saved, given, expected in (
+            ('raises without a root', None, None, 'no root in the save file; give --root <folder>'),
+            ('raises at 2 roots that differ', '/d', Path('/e'), '--root is not the root of the save file; leave out --root'),
+            ('raises at a relative root of the save file', 'lib', None, 'the root of the save file is not absolute; run inspect scan'),
+            ('raises at an empty root of the save file', '', Path('/d'), 'the root of the save file is not absolute; run inspect scan'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                with t.assertRaises(ValueError) as caught:
+                    identity._known_root(saved, given)
+
+                t.assertEqual(str(caught.exception), expected)
 
 
 class FieldsTests(TestCase):
