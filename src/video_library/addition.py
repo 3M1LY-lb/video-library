@@ -185,6 +185,38 @@ class Addition:
         """The rule of each arrival folder."""
         return [identity.table for identity in self._identities]
 
+    def read_text(self, path: str, limit: int | None = None) -> str:
+        """Return the text of the file at the listed `path` on the drive.
+
+        Parameters
+        ----------
+        path
+            A listed path below an arrival or a touched folder.
+        limit
+            The most bytes that the read takes, or None for the default
+            limit of `RootFolder.text`.
+
+        Returns
+        -------
+        str
+            The text of the file.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        ValueError
+            The path is not below an arrival or a touched folder, the read
+            refuses the file, or the file holds more than `limit` bytes.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _readable(self) -> tuple[str, ...]:
+        """The start of each path that `read_text` reads: each arrival
+        folder and each touched folder, with a closing slash."""
+        raise NotImplementedError
+
 
 def _walk_key(line: str) -> list[str]:
     """Return the parts of the path of a listing line, which sort as a

@@ -210,6 +210,32 @@ class RootFolder:
             raise _Refusal('other device')
         return descriptor, status
 
+    def text(self, path: str, limit: int | None = None) -> str:
+        """Return the text of the listed file at `path`, read and decoded
+        as a text copy.
+
+        Parameters
+        ----------
+        path
+            A listed path, relative to the root folder.
+        limit
+            The most bytes that the read takes, or None for `NFO_LIMIT`.
+
+        Returns
+        -------
+        str
+            The text of the file.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        ValueError
+            The read refuses the file, such as a link, or the file holds
+            more than `limit` bytes.
+        """
+        raise NotImplementedError
+
 
 def _now() -> datetime:
     """Return the time of the clock, in UTC."""

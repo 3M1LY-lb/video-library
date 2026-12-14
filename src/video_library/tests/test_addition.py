@@ -3,6 +3,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from video_library import addition
+from video_library.reading import RootFolder
 
 SRC = 'video_library.addition'
 # The spec of a walk double, taken before a test patches the class.
@@ -226,6 +227,46 @@ class AdditionTests(TestCase):
         ret = t.addition._arrival_tables
 
         t.assertEqual(ret, ['ta', 'tb'])
+
+    @patch(f'{SRC}.RootFolder', autospec=True)
+    def test_read_text(t, root_folder: MagicMock) -> None:
+        t.addition._readable = ('in/a/', 'm/x/')
+        root = Mock(spec=RootFolder)
+        root_folder.return_value.__enter__.return_value = root
+        root.text.return_value = 'notes'
+        with t.subTest('default parameters'):
+            ret = t.addition.read_text('in/a/a.nfo')
+
+            t.assertEqual(ret, 'notes')
+            root_folder.assert_called_once_with('/r')
+            root.text.assert_called_once_with('in/a/a.nfo', None)
+        with t.subTest('reads a file of a touched folder up to the limit'):
+            root.text.reset_mock()
+
+            ret = t.addition.read_text('m/x/INFO.yaml', 9)
+
+            t.assertEqual(ret, 'notes')
+            root.text.assert_called_once_with('m/x/INFO.yaml', 9)
+        with t.subTest('refuses a path outside the scope of the add'):
+            root_folder.reset_mock()
+
+            with t.assertRaises(ValueError) as caught:
+                t.addition.read_text('m/q/q.nfo')
+
+            t.assertEqual(
+                str(caught.exception),
+                'the add reads no file outside the arrivals and the touched '
+                'folders: m/q/q.nfo',
+            )
+            root_folder.assert_not_called()
+
+    def test__readable(t) -> None:
+        t.addition._arrivals = ['in/a']
+        t.addition._touched = ['m/x']
+
+        ret = t.addition._readable
+
+        t.assertEqual(ret, ('in/a/', 'm/x/'))
 
 
 class WalkKeyTests(TestCase):

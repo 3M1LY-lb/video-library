@@ -601,6 +601,76 @@ class RootFolderTests(TestCase):
             t.assertEqual(str(caught.exception), 'other device')
             t.descriptors.append.assert_called_once_with(sentinel.descriptor)
 
+    @patch(f'{SRC}.read_limited', autospec=True, return_value='notes')
+    @patch.object(RootFolder, '_open_file', autospec=True)
+    def test_text(t, open_file: MagicMock, read_limited: MagicMock) -> None:
+        def open_parts(
+            _: RootFolder, __: str, descriptors: list[object]
+        ) -> tuple[object, ...]:
+            """Open a folder and a file, each kept in `descriptors`."""
+            descriptors.extend((sentinel.folder, sentinel.file))
+            return (
+                sentinel.folder,
+                sentinel.name,
+                sentinel.file,
+                sentinel.status,
+            )
+
+        stream = t.os.fdopen.return_value.__enter__.return_value
+        open_file.side_effect = open_parts
+        with t.subTest('default parameters'):
+            ret = t.root_folder.text('a/b.nfo')
+
+            t.assertEqual(ret, 'notes')
+            t.os.fdopen.assert_called_once_with(
+                sentinel.file, 'rb', closefd=False
+            )
+            read_limited.assert_called_once_with(stream, 'a/b.nfo', 1_048_576)
+            t.assertEqual(
+                t.os.close.mock_calls,
+                [call(sentinel.file), call(sentinel.folder)],
+            )
+        with t.subTest('reads up to the limit'):
+            read_limited.reset_mock()
+
+            ret = t.root_folder.text('a/b.nfo', 9)
+
+            t.assertEqual(ret, 'notes')
+            read_limited.assert_called_once_with(stream, 'a/b.nfo', 9)
+        with t.subTest('raises a refusal as a ValueError'):
+            open_file.side_effect = _Refusal('link')
+
+            with t.assertRaises(ValueError) as caught:
+                t.root_folder.text('a/b.nfo')
+
+            t.assertEqual(
+                str(caught.exception), 'drive read refused: link: a/b.nfo'
+            )
+        with t.subTest('closes each open part after a refusal'):
+            t.os.close.reset_mock()
+
+            def refuse_file(
+                _: RootFolder, __: str, descriptors: list[object]
+            ) -> NoReturn:
+                """Open a folder, then refuse the file."""
+                descriptors.append(sentinel.folder)
+                raise _Refusal('not a regular file')
+
+            open_file.side_effect = refuse_file
+
+            with t.assertRaises(ValueError):
+                t.root_folder.text('a/b.nfo')
+
+            t.os.close.assert_called_once_with(sentinel.folder)
+        with t.subTest('raises the error of a fault'):
+            error = OSError(EIO, 'Input/output error')
+            open_file.side_effect = _Fault('open', error)
+
+            with t.assertRaises(OSError) as caught:
+                t.root_folder.text('a/b.nfo')
+
+            t.assertIs(caught.exception, error)
+
 
 class NowTests(TestCase):
     """Unit tests for video_library.reading._now."""

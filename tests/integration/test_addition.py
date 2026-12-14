@@ -119,3 +119,40 @@ class AdditionTests(TestCase):
         )
         t.assertEqual(kept.action, 'keep')
         t.assertEqual((filed.movie, filed.label), ('x.2001', 'extended'))
+
+    def test_read_text(t) -> None:
+        (t.root / F1 / 'F1.2001-GRP.nfo').write_bytes(b'notes')
+        with t.subTest('reads a file of an arrival'):
+            ret = t.addition.read_text(f'{F1}/F1.2001-GRP.nfo', 99)
+
+            t.assertEqual(ret, 'notes')
+        with t.subTest('reads a file of a touched folder'):
+            ret = t.addition.read_text('movies/x.2001/x.2001.mkv')
+
+            t.assertEqual(ret, 'x-video')
+        with t.subTest('refuses a link'):
+            with t.assertRaises(ValueError) as caught:
+                t.addition.read_text(f'{F1}/link.mkv')
+
+            t.assertEqual(
+                str(caught.exception),
+                f'drive read refused: link: {F1}/link.mkv',
+            )
+        with t.subTest('refuses a file of an untouched folder'):
+            with t.assertRaises(ValueError) as caught:
+                t.addition.read_text('movies/q.1999/q.1999.mkv')
+
+            t.assertEqual(
+                str(caught.exception),
+                'the add reads no file outside the arrivals and the touched '
+                'folders: movies/q.1999/q.1999.mkv',
+            )
+        with t.subTest('refuses a path with a .. part'):
+            path = f'{F1}/../../movies/q.1999/q.1999.mkv'
+
+            with t.assertRaises(ValueError) as caught:
+                t.addition.read_text(path)
+
+            t.assertEqual(
+                str(caught.exception), f'drive read refused: bad path: {path}'
+            )

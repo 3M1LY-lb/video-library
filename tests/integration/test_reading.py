@@ -143,6 +143,56 @@ class RootFolderTests(TestCase):
                     ret = root_folder.read(path)
                 t.assertEqual(ret, {'at': ANY, 'refused': refused})
 
+    def test_text(t) -> None:
+        (t.root / 'folder' / 'notes.nfo').write_bytes(b'\xff\xfen\x00')
+        (t.root / 'folder' / 'link.nfo').symlink_to('notes.nfo')
+        with t.subTest('reads the text of a file below the root folder'):
+            descriptor = lowest_free_descriptor()
+
+            with RootFolder(str(t.root)) as root_folder:
+                ret = root_folder.text('folder/notes.nfo', 4)
+
+            t.assertEqual(ret, 'n')
+            t.assertEqual(lowest_free_descriptor(), descriptor)
+        with t.subTest('refuses a link'):
+            descriptor = lowest_free_descriptor()
+
+            with (
+                RootFolder(str(t.root)) as root_folder,
+                t.assertRaises(ValueError) as caught,
+            ):
+                root_folder.text('folder/link.nfo')
+
+            t.assertEqual(
+                str(caught.exception),
+                'drive read refused: link: folder/link.nfo',
+            )
+            t.assertEqual(lowest_free_descriptor(), descriptor)
+        with t.subTest('stops past the limit'):
+            with (
+                RootFolder(str(t.root)) as root_folder,
+                t.assertRaises(ValueError) as caught,
+            ):
+                root_folder.text('folder/file.mkv', 4)
+
+            t.assertIn(
+                'text copy over 4 bytes: folder/file.mkv',
+                str(caught.exception),
+            )
+        with t.subTest('stops past 1 MiB without a limit'):
+            (t.root / 'folder' / 'big.txt').write_bytes(b'x' * 1_048_577)
+
+            with (
+                RootFolder(str(t.root)) as root_folder,
+                t.assertRaises(ValueError) as caught,
+            ):
+                root_folder.text('folder/big.txt')
+
+            t.assertIn(
+                'text copy over 1048576 bytes: folder/big.txt',
+                str(caught.exception),
+            )
+
 
 class DriveScanTests(TestCase):
     """Integration tests for video_library.reading.DriveScan."""
