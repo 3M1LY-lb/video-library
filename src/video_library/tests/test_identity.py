@@ -269,7 +269,7 @@ class IdentityTests(TestCase):
 
     def test__node_records(t) -> None:
         folder = Mock(spec=identity.Folder, records=[['node'], ['copy']])
-        t.identity._held = [folder]
+        t.identity.held = [folder]
         for kind, expected in ((FILM, [['node'], ['copy']]), (SERIES, [])):
             with t.subTest(kind=kind.key):
                 vars(t.identity).pop('_node_records', None)
@@ -284,7 +284,7 @@ class IdentityTests(TestCase):
         cached = Mock(spec=identity.Folder)
         own = Mock(spec=identity.Folder)
         t.identity._holdings = Mock(spec=identity.Holdings, matches=[match])
-        t.identity._film_folder = 'movies/f1.2001'
+        t.identity.film_folder = 'movies/f1.2001'
         for label, entry_matches, folders, expected in (
             ('returns the matches', [], {}, [match]),
             ('adds the matches of the cache entry', [cached], {}, [match, cached]),
@@ -292,11 +292,11 @@ class IdentityTests(TestCase):
             ('adds a folder once', [match], {'movies/f1.2001': match}, [match]),
         ):  # fmt: skip
             with t.subTest(label):
-                vars(t.identity).pop('_held', None)
+                vars(t.identity).pop('held', None)
                 t.identity._entry_matches = entry_matches
                 t.tree.folders = folders
 
-                ret = t.identity._held
+                ret = t.identity.held
 
                 t.assertEqual(ret, expected)
 
@@ -308,11 +308,11 @@ class IdentityTests(TestCase):
             ('returns no folder of a series', rule, SERIES, ''),
         ):
             with t.subTest(label):
-                vars(t.identity).pop('_film_folder', None)
+                vars(t.identity).pop('film_folder', None)
                 t.identity._rule = ruled
                 t.identity._kind = kind
 
-                ret = t.identity._film_folder
+                ret = t.identity.film_folder
 
                 t.assertEqual(ret, expected)
 
@@ -398,7 +398,7 @@ class IdentityTests(TestCase):
 
         with t.subTest('reads the rule at the place below the root'):
             vars(t.identity).pop('_ruled', None)
-            t.identity._place = 'in/F1.2001-GRP'
+            t.identity.place = 'in/F1.2001-GRP'
             t.identity._table = (
                 '[[rule]]\nmatch = "^in/F1[.]"\nmovie = "f1.2001"\n'
                 'tmdb = 1001\n'
@@ -410,7 +410,7 @@ class IdentityTests(TestCase):
 
         with t.subTest('returns no rule of a folder outside the root'):
             vars(t.identity).pop('_ruled', None)
-            t.identity._place = ''
+            t.identity.place = ''
             t.identity._table = (
                 '[[rule]]\nmatch = "F1"\nmovie = "f1.2001"\ntmdb = 1001\n'
             )
@@ -665,7 +665,7 @@ class IdentityTests(TestCase):
         )
 
     def test__match(t) -> None:
-        t.identity._place = 'in/F1.2001-GRP'
+        t.identity.place = 'in/F1.2001-GRP'
 
         ret = t.identity._match
 
@@ -779,7 +779,7 @@ class IdentityTests(TestCase):
     def test__taken_paths(t) -> None:
         with t.subTest('returns the files of the film folder'):
             t.identity._kind = FILM
-            t.identity._film_folder = 'movies/f1'
+            t.identity.film_folder = 'movies/f1'
             listed = Mock(spec=['path'], path='movies/f1/f1.mkv')
             t.tree.listed_files = {'movies/f1': [listed], 'movies/g': []}
 
@@ -866,7 +866,7 @@ class IdentityTests(TestCase):
         ):  # fmt: skip
             with t.subTest(label):
                 vars(t.identity).pop('_name_questions', None)
-                t.identity._place = place
+                t.identity.place = place
 
                 ret = t.identity._name_questions
 
@@ -879,10 +879,10 @@ class IdentityTests(TestCase):
             ('returns an empty text for a .. part', ('in', '..', 'F1'), ''),
         ):
             with t.subTest(label):
-                vars(t.identity).pop('_place', None)
+                vars(t.identity).pop('place', None)
                 t.identity._below = below
 
-                ret = t.identity._place
+                ret = t.identity.place
 
                 t.assertEqual(ret, expected)
 
@@ -919,7 +919,7 @@ class IdentityTests(TestCase):
         ):  # fmt: skip
             with t.subTest(label):
                 vars(t.identity).pop('_place_questions', None)
-                t.identity._place = place
+                t.identity.place = place
 
                 ret = t.identity._place_questions
 
@@ -1012,7 +1012,7 @@ class IdentityTests(TestCase):
         folder = Mock(
             spec=identity.Folder, path='movies/f1.2001', key=('f1', 2001)
         )
-        t.identity._held = [folder]
+        t.identity.held = [folder]
         for label, kind, keys, expected in (
             (
                 'asks for a label',
@@ -1313,7 +1313,7 @@ class IdentityTests(TestCase):
         t.identity._walk = identity._Walk(
             ['F1.mkv', 'Subs/a.srt'], [], '', (2, 1)
         )
-        t.identity._place = 'in/F1'
+        t.identity.place = 'in/F1'
 
         ret = t.identity._walked
 
@@ -1341,7 +1341,7 @@ class IdentityTests(TestCase):
         ):  # fmt: skip
             with t.subTest(label):
                 vars(t.identity).pop('paths', None)
-                t.identity._place = place
+                t.identity.place = place
 
                 ret = t.identity.paths
 
@@ -1521,7 +1521,7 @@ class KeyTextTests(TestCase):
 
 
 class TomlTests(TestCase):
-    """Unit tests for video_library.identity._toml."""
+    """Unit tests for video_library.identity.toml_value."""
 
     def test__toml(t) -> None:
         for label, value, expected in (
@@ -1533,7 +1533,7 @@ class TomlTests(TestCase):
             ('a letter outside ASCII', 'é', '"é"'),
         ):  # fmt: skip
             with t.subTest(label):
-                ret = identity._toml(value)
+                ret = identity.toml_value(value)
 
                 t.assertEqual(ret, expected)
 

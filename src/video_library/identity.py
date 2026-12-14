@@ -295,15 +295,15 @@ class Identity:
         film."""
         if self._kind.key != 'movie':
             return []
-        return [fields for folder in self._held for fields in folder.records]
+        return [fields for folder in self.held for fields in folder.records]
 
     @cached_property
-    def _held(self) -> list[Folder]:
+    def held(self) -> list[Folder]:
         """The folders that hold the title, each once: each match of the
         name, each match of the cache entry, then the film folder of the
         rule when the library lists it."""
         folders = [*self._holdings.matches, *self._entry_matches]
-        own = self._tree.folders.get(self._film_folder)
+        own = self._tree.folders.get(self.film_folder)
         if own is not None:
             folders.append(own)
         return [
@@ -313,7 +313,7 @@ class Identity:
         ]  # fmt: skip
 
     @cached_property
-    def _film_folder(self) -> str:
+    def film_folder(self) -> str:
         """The folder of the film of the rule, or an empty text."""
         if self._rule is None or self._kind.key != 'movie':
             return ''
@@ -336,19 +336,19 @@ class Identity:
         root, a name form of a cache entry, a walk that does not stop, and a
         folder name in UTF-8."""
         if (
-            not self._place
+            not self.place
             or not self._name_form
             or self._walk.stop
             or self._name_questions
         ):
             return None
         try:
-            return Catalog(self._table).rule(f'{self._place}/')
+            return Catalog(self._table).rule(f'{self.place}/')
         except ValueError as refusal:
             return str(refusal)
 
     @cached_property
-    def _place(self) -> str:
+    def place(self) -> str:
         """The path of the folder below the root, or an empty text for a
         folder that is not below the root or that names a `..` part below
         it."""
@@ -427,7 +427,7 @@ class Identity:
     def _table(self) -> str:
         """The `[[rule]]` table of the folder as TOML text."""
         lines = [
-            f'{key} = {_toml(value)}'
+            f'{key} = {toml_value(value)}'
             for key, value in self._table_keys.items()
         ]
         return '\n'.join(['[[rule]]', *lines]) + '\n'
@@ -447,7 +447,7 @@ class Identity:
     def _match(self) -> str:
         """The match of the rule: the path of the folder below the root, at
         the start of a listed path."""
-        return f'^{re.escape(self._place)}/'
+        return f'^{re.escape(self.place)}/'
 
     @cached_property
     def _entry_matches(self) -> list[Folder]:
@@ -511,7 +511,7 @@ class Identity:
         film folder, or each folder for a series."""
         if self._kind.key != 'movie':
             return set(self._tree.folders)
-        listed = self._tree.listed_files.get(self._film_folder, [])
+        listed = self._tree.listed_files.get(self.film_folder, [])
         return {file.path for file in listed}
 
     @cached_property
@@ -559,7 +559,7 @@ class Identity:
     def _name_questions(self) -> list[list[str]]:
         """The question of a name of the path below the root that is not
         UTF-8."""
-        if _SURROGATE.search(self._place):
+        if _SURROGATE.search(self.place):
             return [
                 ['question: the folder name is not UTF-8: rename the folder']
             ]
@@ -568,7 +568,7 @@ class Identity:
     @cached_property
     def _place_questions(self) -> list[list[str]]:
         """The question of an arrival that is not below the root."""
-        if self._place:
+        if self.place:
             return []
         return [
             record_fields(
@@ -639,7 +639,7 @@ class Identity:
                 path=folder.path,
                 holds=_key_text(folder),
             )
-            for folder in self._held
+            for folder in self.held
         ]
 
     @cached_property
@@ -818,7 +818,7 @@ class Identity:
     def _walked(self) -> set[ListedFile]:
         """The path below the root and the size of each file of the walk."""
         return {
-            ListedFile(f'{self._place}/{path}', size)
+            ListedFile(f'{self.place}/{path}', size)
             for path, size in zip(self._walk.files, self._walk.sizes)
         }
 
@@ -832,11 +832,11 @@ class Identity:
         """The path of the folder below the root with a closing slash, then
         the path of each file of its walk, as the match of another arrival
         meets them; none for a folder that is not below the root."""
-        if not self._place:
+        if not self.place:
             return []
         return [
-            f'{self._place}/',
-            *(f'{self._place}/{file}' for file in self._walk.files),
+            f'{self.place}/',
+            *(f'{self.place}/{file}' for file in self._walk.files),
         ]
 
     @cached_property
@@ -912,7 +912,7 @@ def _key_text(folder: Folder) -> str:
     return ' '.join(str(part) for part in folder.key if part is not None)
 
 
-def _toml(value: str | int) -> str:
+def toml_value(value: str | int) -> str:
     """Return `value` as a TOML value: an integer as it is, and a text as a
     basic string, so that the escape form of the table is the table."""
     if isinstance(value, int):
