@@ -9,6 +9,7 @@ from os import (
     O_RDONLY,
     stat_result,
 )
+from pathlib import Path
 from stat import (
     S_IFDIR,
     S_IFIFO,
@@ -861,6 +862,19 @@ class DriveScanTests(TestCase):
         ret = t.drive_scan.state
 
         t.assertEqual(ret, {'path': '<root>', 'modified': AT})
+
+    def test_root(t) -> None:
+        for label, raw, expected in (
+            ('returns an absolute root as it is', '/d/lib', '/d/lib'),
+            ('makes a relative root absolute', 'lib', f'{Path.cwd()}/lib'),
+            ('drops a .. part', '/d/x/../lib', '/d/lib'),
+        ):
+            with t.subTest(label):
+                t.drive_scan._raw_root = raw
+
+                ret = t.drive_scan.root
+
+                t.assertEqual(ret, expected)
 
     def test_skipped(t) -> None:
         t.drive_scan._walk = _Walk(

@@ -689,6 +689,14 @@ class SaveFileTests(TestCase):
             ret, ['step list: 1 done, 2 open', 'step read: 3 done, 0 open']
         )
 
+    @patch.object(SaveFile, '_valid_document', new_callable=PropertyMock)
+    def test_root(t, valid_document: PropertyMock) -> None:
+        valid_document.return_value = {'root': '/d/lib'}
+
+        ret = t.save_file.root
+
+        t.assertEqual(ret, '/d/lib')
+
     @patch(f'{SRC}._entries_of', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.write_whole', autospec=True)
@@ -706,6 +714,7 @@ class SaveFileTests(TestCase):
             spec=ListingFile,
             lines=sentinel.lines,
             state={'path': 'listing.tsv', 'modified': 'when'},
+            root='/d/lib',
         )
         with t.subTest('writes a new save file of the listing'):
             entries_of.return_value = [entry('a')]
@@ -717,7 +726,7 @@ class SaveFileTests(TestCase):
                 {
                     'format': 'video-library-batch',
                     'version': 1,
-                    'root': None,
+                    'root': '/d/lib',
                     'state': {
                         'listing': {
                             'path': 'listing.tsv',
@@ -881,6 +890,11 @@ class ListingFileTests(TestCase):
 
         t.assertIs(ret, listing_state_of.return_value)
         listing_state_of.assert_called_once_with(sentinel.path)
+
+    def test_root(t) -> None:
+        ret = t.listing_file.root
+
+        t.assertIsNone(ret)
 
 
 class ListingStateOfTests(TestCase):

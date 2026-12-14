@@ -355,6 +355,11 @@ class DriveScan:
         return {'path': self._raw_root, 'modified': self._walk.modified}
 
     @property
+    def root(self) -> str:
+        """The absolute path of the root folder."""
+        raise NotImplementedError
+
+    @property
     def skipped(self) -> list[str]:
         """The line of each entry that the listing leaves out, in the order
         of the walk: why the walk skips it, and its path.

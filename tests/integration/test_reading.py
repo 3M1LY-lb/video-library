@@ -232,6 +232,11 @@ class DriveScanTests(TestCase):
             },
         )
 
+    def test_root(t) -> None:
+        ret = t.drive_scan.root
+
+        t.assertEqual(ret, str(t.root))
+
     def test_skipped(t) -> None:
         with t.subTest('skips each link and each special file'):
             ret = t.drive_scan.skipped

@@ -3947,7 +3947,9 @@ class InspectCommandTests(TestCase):
         listing = t.root / 'library.tsv'
         listing.write_text(listing_of(library))
         imported = t.root / 'imported.json'
-        with t.subTest('writes the save file of import, apart from state'):
+        with t.subTest(
+            'writes the save file of import, apart from state and root'
+        ):
             modified = datetime.fromtimestamp(library.stat().st_mtime, UTC)
             listed = run(
                 'inspect', 'import', '--listing', str(listing),
@@ -3977,7 +3979,12 @@ class InspectCommandTests(TestCase):
                     }
                 },
             )
-            t.assertEqual({**scanned, 'state': {}}, {**expected, 'state': {}})
+            t.assertEqual(scanned['root'], str(library))
+            t.assertIsNone(expected['root'])
+            t.assertEqual(
+                {**scanned, 'state': {}, 'root': None},
+                {**expected, 'state': {}},
+            )
 
         with t.subTest('prints a line per skipped entry, in name order'):
             (library / 'movies' / 'link').symlink_to('f1.2001')

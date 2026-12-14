@@ -94,6 +94,20 @@ class SaveFile:
         ]  # fmt: skip
 
     @property
+    def root(self) -> str | None:
+        """The absolute path of the root folder of the listed paths, or
+        None for a save file of a listing.
+
+        Raises
+        ------
+        OSError
+            The save file cannot be read.
+        ValueError
+            The save file holds no valid document.
+        """
+        raise NotImplementedError
+
+    @property
     def status(self) -> list[str]:
         """The lines of `inspect status`. The first line holds the counts of
         the batch and each step with an open entry.
@@ -496,6 +510,9 @@ class _ListingSource(Protocol):
     @property
     def state(self) -> dict[str, str]: ...
 
+    @property
+    def root(self) -> str | None: ...
+
 
 class ListingFile:
     """A listing file, as the source of a save file.
@@ -526,6 +543,12 @@ class ListingFile:
     def state(self) -> dict[str, str]:
         """The path of the listing file, and its change time in UTC."""
         return _listing_state_of(self._path)
+
+    @property
+    def root(self) -> None:
+        """No root: a listing file does not name the folder that it
+        lists."""
+        raise NotImplementedError
 
 
 def _listing_state_of(source: Path) -> dict[str, str]:
