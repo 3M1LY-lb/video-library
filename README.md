@@ -2543,6 +2543,18 @@ file, and the cache. It writes no file and uses no network.
 video-library identify in/f1 in/f2 --batch batch.json --cache cache
 ```
 
+The arrival folders lie below the root folder of the save file, which
+`inspect scan` writes. A save file of `inspect import` names no root;
+give it with `--root <folder>`. `identify` stops without a root, at a
+`--root` other than the root of the save file, and at a root that is not
+absolute, with 1 of these lines:
+
+```text
+identify stopped: no root in the save file; give --root <folder>
+identify stopped: --root is not the root of the save file; leave out --root
+identify stopped: the root of the save file is not absolute; run inspect scan
+```
+
 For each folder it prints a `folder` record with the title and the year
 that Kodi reads from the name, then the records that `inspect has`
 prints for that title, the records of `inspect node` on each folder that
@@ -2565,7 +2577,9 @@ question: no letter or digit in the cache title: write the rule by hand
 question: the walk of the folder stops: give an arrival folder
 question: the catalog refuses the rule: change the flag
 question: the name or the cache stops: fix what the stop names
+question: a folder above the arrival is a link: give the real path
 question: the folder name is not UTF-8: rename the folder
+question: the arrival is not below the root: give a path below it without ..
 question: the arrival lies below movies/: move it out of the library folders
 question: a name of the new path passes 255 bytes: write the rule by hand
 question: the match fits a path outside the arrival: rename the arrival folder
@@ -2573,11 +2587,18 @@ question: another arrival gets the path: identify 1 folder with --label <word>
 ```
 
 A field after a tab holds data, such as `stop=`, `refusal=`, `path=` and
-`holds=`; the remedy ends the first field. The `match` of a rule fits the
-arrival only: a match that also fits a folder or a file of the save file,
-or another arrival of the call, gives a question, and so does an arrival
-below a `movies` or `shows` folder. With `--type series`, a show that the
-library holds gets its table: its `new` record says `free=no`.
+`holds=`; the remedy ends the first field. The `match` of a rule starts
+at the path of the arrival below the root, such as `^in/f1/`, so it fits
+the files of the arrival only. A listed file is the arrival's own only
+when the walk of the arrival lists the same path below the root with an
+equal size. A match that also fits another listed path, or a path of
+another arrival of the call, gives a question. An arrival below a folder
+that is a link gives a question too. So does an arrival below a folder
+`movies`, `shows` or `_removed` under the root, such a folder at the top
+of the root, and an arrival outside the root, at the root, or with a
+`..` part. With
+`--type series`, a show that the library holds gets its table: its `new`
+record says `free=no`.
 
 After the records, each folder without a question gets 1 `[[rule]]`
 table, after a blank line: `match`, `movie`, or `show` with

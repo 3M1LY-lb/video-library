@@ -37,8 +37,10 @@ Its drive commands apply, verify, and undo that plan.
   `--film` gives a `match` only in `movies/`; for a film of a show, ask
   `--show` for the show and read its node.
 - `identify <folder>...` prints the records, questions and rule tables of
-  arrivals. Each of `--id`, `--label`, `--custom-collection`, `--order`,
-  `--type` takes 1 folder. A question's remedy ends its first field.
+  arrivals below the root of the save file, or of `--root <folder>` for an
+  import; each `match` starts at the arrival path below it. Each of `--id`,
+  `--label`, `--custom-collection`, `--order`, `--type` takes 1 folder.
+  A question's remedy ends its first field.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
@@ -309,12 +311,9 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
   delete, a created file that changed, or a new folder that holds a file
   that the run did not put there.
 - `delete` prints each delete row with its size, then `delete has no undo.`
-  With `--real`, it deletes only when each row passes. A folder that the
-  deletes empty stays until the next `apply --real`.
+  With `--real`, it deletes only when each row passes.
 
 ## Stops and next steps
-
-Each stop exits with 1, apart from the argument parser.
 
 - `video-library <command>: error: <text>` on stderr, exit 2: a missing
   option, or both `--listing` and `--batch`. An unknown option or an extra

@@ -9,7 +9,8 @@ reads back.
 
 import re
 from functools import cached_property
-from pathlib import Path
+from os.path import abspath, isabs
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from .batch import SaveFile
@@ -31,7 +32,7 @@ _NO_ENTRY = (
 )
 _LINK = 'the arrival is a link'
 _PARENT_LINK = 'a folder above the arrival is a link'
-_SIDES = ('movies', 'shows')
+_SIDES = ('movies', 'shows', '_removed')
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _NAMESAKES = {
     ('below-show', 'unknown'): 'a namesake below a show',
@@ -97,11 +98,12 @@ def identities(
     # The save file loads here, so that its stop ends the command and does
     # not become a question of each folder.
     _ = tree.folders
+    known = _known_root(save_file.root, root)
     # Each identity reads the other identities of the call from this list,
     # which is full before the first read.
     call: list[Identity] = []
     call.extend(
-        Identity(folder, tree, save_file.name, cache, keys, kind, call, root)
+        Identity(folder, tree, save_file.name, cache, keys, kind, call, known)
         for folder in folders
     )
     return call
@@ -118,7 +120,19 @@ def _known_root(saved: str | None, given: Path | None) -> Path:
         No root is known, or `--root` differs from the root of the save
         file.
     """
-    raise NotImplementedError
+    if saved is not None and not isabs(saved):
+        raise ValueError(
+            'the root of the save file is not absolute; run inspect scan'
+        )
+    if given is None:
+        if saved is None:
+            raise ValueError('no root in the save file; give --root <folder>')
+        return Path(abspath(saved))
+    if saved is not None and abspath(saved) != abspath(given):
+        raise ValueError(
+            '--root is not the root of the save file; leave out --root'
+        )
+    return Path(abspath(given))
 
 
 class Identity:
@@ -219,13 +233,21 @@ class Identity:
 
     @cached_property
     def _walk(self) -> '_Walk':
-        """The files and the skip lines of the walk of the folder, or its
-        stop; an arrival that is a link stops the walk before it opens."""
+        """The files, their sizes and the skip lines of the walk of the
+        folder, or its stop; an arrival that is a link, or that lies below a
+        folder that is a link, stops the walk before it opens."""
         try:
             if self.folder.is_symlink():
                 return _Walk([], [], _LINK)
+            if self._parent_link:
+                return _Walk([], [], _PARENT_LINK)
             files = Listing(self._scan.lines).files
-            return _Walk([file.path for file in files], self._scan.skipped, '')
+            return _Walk(
+                [file.path for file in files],
+                self._scan.skipped,
+                '',
+                tuple(file.size for file in files),
+            )
         except _STOPS as stop:
             return _Walk([], [], str(stop))
 
@@ -233,7 +255,11 @@ class Identity:
     def _parent_link(self) -> str:
         """The path below the root of the first folder above the arrival
         that is a link, or an empty text."""
-        raise NotImplementedError
+        for end in range(1, len(self._below)):
+            place = '/'.join(self._below[:end])
+            if self._root.joinpath(place).is_symlink():
+                return place
+        return ''
 
     @cached_property
     def _scan(self) -> DriveScan:
@@ -306,13 +332,18 @@ class Identity:
     @cached_property
     def _ruled(self) -> Rule | str | None:
         """The rule of `_table` as the catalog reads it, or the refusal of
-        the catalog; None without the facts of a rule: a name form of a
-        cache entry, a walk that does not stop, and a folder name in
-        UTF-8."""
-        if not self._name_form or self._walk.stop or self._name_questions:
+        the catalog; None without the facts of a rule: a folder below the
+        root, a name form of a cache entry, a walk that does not stop, and a
+        folder name in UTF-8."""
+        if (
+            not self._place
+            or not self._name_form
+            or self._walk.stop
+            or self._name_questions
+        ):
             return None
         try:
-            return Catalog(self._table).rule(f'{self.folder.name}/')
+            return Catalog(self._table).rule(f'{self._place}/')
         except ValueError as refusal:
             return str(refusal)
 
@@ -321,13 +352,18 @@ class Identity:
         """The path of the folder below the root, or an empty text for a
         folder that is not below the root or that names a `..` part below
         it."""
-        raise NotImplementedError
+        if '..' in self._below:
+            return ''
+        return '/'.join(self._below)
 
     @cached_property
     def _below(self) -> tuple[str, ...]:
         """The parts of the absolute path of the folder below the root;
         none for a folder that is not below the root."""
-        raise NotImplementedError
+        try:
+            return self.folder.absolute().relative_to(self._root).parts
+        except ValueError:
+            return ()
 
     @cached_property
     def _answer(self) -> '_Answer':
@@ -409,8 +445,9 @@ class Identity:
 
     @cached_property
     def _match(self) -> str:
-        """The match of the rule: the folder name as a path part."""
-        return f'(?:^|/){re.escape(self.folder.name)}/'
+        """The match of the rule: the path of the folder below the root, at
+        the start of a listed path."""
+        return f'^{re.escape(self._place)}/'
 
     @cached_property
     def _entry_matches(self) -> list[Folder]:
@@ -485,6 +522,7 @@ class Identity:
         return [
             *self._walk_questions,
             *self._name_questions,
+            *self._place_questions,
             *self._side_questions,
             *self._video_questions,
             *self._held_questions,
@@ -499,6 +537,14 @@ class Identity:
     @cached_property
     def _walk_questions(self) -> list[list[str]]:
         """The question of a walk that stops."""
+        if self._walk.stop == _PARENT_LINK:
+            return [
+                record_fields(
+                    'question: a folder above the arrival is a link: give '
+                    'the real path',
+                    path=self._parent_link,
+                )
+            ]
         if self._walk.stop:
             return [
                 record_fields(
@@ -511,8 +557,9 @@ class Identity:
 
     @cached_property
     def _name_questions(self) -> list[list[str]]:
-        """The question of a folder name that is not UTF-8."""
-        if _SURROGATE.search(self.folder.name):
+        """The question of a name of the path below the root that is not
+        UTF-8."""
+        if _SURROGATE.search(self._place):
             return [
                 ['question: the folder name is not UTF-8: rename the folder']
             ]
@@ -521,7 +568,15 @@ class Identity:
     @cached_property
     def _place_questions(self) -> list[list[str]]:
         """The question of an arrival that is not below the root."""
-        raise NotImplementedError
+        if self._place:
+            return []
+        return [
+            record_fields(
+                'question: the arrival is not below the root: give a path '
+                'below it without ..',
+                root=self._root,
+            )
+        ]
 
     @cached_property
     def _side_questions(self) -> list[list[str]]:
@@ -538,11 +593,12 @@ class Identity:
 
     @cached_property
     def _sides_above(self) -> list[str]:
-        """The names of library sides, such as `movies`, among the folders
-        above the arrival."""
+        """The names of library folders, such as `movies`, among the folders
+        below the root above the arrival; for an arrival at the top of the
+        root, its own name."""
         return [
             part
-            for part in self.folder.absolute().parent.parts
+            for part in self._below[:-1] or self._below
                 if part in _SIDES
         ]  # fmt: skip
 
@@ -710,14 +766,13 @@ class Identity:
 
     @cached_property
     def _outside_paths(self) -> list[str]:
-        """Each folder and each listed file of the library, then the paths
-        of each other arrival of the call, as a match meets them."""
+        """Each listed path that is not a path of the arrival, then the
+        paths of each other arrival of the call, as a match meets them."""
         return [
-            *(f'{path}/' for path in self._tree.folders),
             *(
-                file.path
-                for files in self._tree.listed_files.values()
-                for file in files
+                path
+                for path in self._listed_paths
+                    if path not in self._own_paths
             ),
             *(path for peer in self._peers for path in peer.paths),
         ]  # fmt: skip
@@ -726,24 +781,46 @@ class Identity:
     def _listed_paths(self) -> list[str]:
         """Each folder and each listed file of the library, as a match
         meets them."""
-        raise NotImplementedError
+        return [
+            *(f'{path}/' for path in self._tree.folders),
+            *(
+                file.path
+                for files in self._tree.listed_files.values()
+                for file in files
+            ),
+        ]  # fmt: skip
 
     @cached_property
     def _own_paths(self) -> set[str]:
         """The listed paths of the arrival: each listed file that the walk
         of the arrival lists with an equal size, and each folder above it."""
-        raise NotImplementedError
+        return {
+            *self._own_files,
+            *(
+                f'{folder}/'
+                for path in self._own_files
+                for folder in PurePosixPath(path).parents[:-1]
+            ),
+        }  # fmt: skip
 
     @cached_property
     def _own_files(self) -> list[str]:
         """Each listed file that the walk of the arrival lists below the
         root with an equal size."""
-        raise NotImplementedError
+        return [
+            file.path
+            for files in self._tree.listed_files.values()
+            for file in files
+                if file in self._walked
+        ]  # fmt: skip
 
     @cached_property
     def _walked(self) -> set[ListedFile]:
         """The path below the root and the size of each file of the walk."""
-        raise NotImplementedError
+        return {
+            ListedFile(f'{self._place}/{path}', size)
+            for path, size in zip(self._walk.files, self._walk.sizes)
+        }
 
     @cached_property
     def _peers(self) -> list['Identity']:
@@ -755,7 +832,12 @@ class Identity:
         """The path of the folder below the root with a closing slash, then
         the path of each file of its walk, as the match of another arrival
         meets them; none for a folder that is not below the root."""
-        raise NotImplementedError
+        if not self._place:
+            return []
+        return [
+            f'{self._place}/',
+            *(f'{self._place}/{file}' for file in self._walk.files),
+        ]
 
     @cached_property
     def _clash_questions(self) -> list[list[str]]:
