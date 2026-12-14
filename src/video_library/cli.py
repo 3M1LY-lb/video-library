@@ -253,6 +253,11 @@ def _parser() -> ArgumentParser:
         help='write and print the plan; change no file of the library',
     )
     add.add_argument('--out', type=Path, required=True, help='the plan folder')
+    add.add_argument(
+        '--streams',
+        type=Path,
+        help='the stream table of the arrival files, in the form of plan',
+    )
     _add_arrivals(add)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
@@ -631,9 +636,12 @@ def _add(arguments: Namespace) -> int:
 def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     """Write the plan of the addition of the arrivals `found` and print it,
     or report a stop without a traceback. Each identity of `found` holds
-    the root folder of the call."""
+    the root folder of the call. A call without a streams file prints a
+    note."""
     try:
-        addition = Addition(arguments.batch, found, found[0].root)
+        addition = Addition(
+            arguments.batch, found, found[0].root, arguments.streams
+        )
         library = plan_addition(addition, arguments.out)
         for line in addition.skipped:
             _print(line)
@@ -641,6 +649,8 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     except PLAN_STOPS as stop:
         _print(f'plan stopped: {stop}')
         return 1
+    if arguments.streams is None:
+        _print('note: no --streams file: the plan holds no stream facts')
     return 0
 
 

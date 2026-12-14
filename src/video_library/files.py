@@ -34,10 +34,12 @@ def table_lines(path: Path, limit: int | None = None) -> list[str]:
     ValueError
         The file holds more than `limit` bytes.
     """
-    if limit is not None:
-        raise NotImplementedError
+    with path.open('rb') as stream:
+        data = stream.read(-1 if limit is None else limit + 1)
+    if limit is not None and len(data) > limit:
+        raise ValueError(f'table over {limit} bytes: {escaped(str(path))}')
     # Path.read_text turns each CR and each CR LF into a LF.
-    *lines, last = path.read_bytes().decode('utf-8').split('\n')
+    *lines, last = data.decode('utf-8').split('\n')
     return [*lines, last] if last else lines
 
 

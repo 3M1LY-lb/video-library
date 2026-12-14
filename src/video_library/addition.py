@@ -7,10 +7,12 @@ device of the root folder. The addition writes nothing.
 """
 
 import re
+from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
 from .controls import escaped
+from .files import table_lines
 from .identity import SIDES, Identity, toml_value
 from .listing import DriveListing, Listing
 from .reading import DriveScan, RootFolder
@@ -31,7 +33,7 @@ class Addition:
     `save_file` lists the files and folders of the library. `identities`
     holds the identity of each arrival folder, each without an open
     question. `root` is the absolute root folder of the listed paths.
-    `streams` is the streams file of the arrival files, or None.
+    `streams_file` is the streams file of the arrival files, or None.
     """
 
     def __init__(
@@ -39,12 +41,12 @@ class Addition:
         save_file: DriveListing,
         identities: list[Identity],
         root: Path,
-        streams: Path | None = None,
+        streams_file: Path | None,
     ) -> None:
         self._save_file = save_file
         self._identities = identities
         self.root = root
-        self._raw_streams = streams
+        self._raw_streams = streams_file
 
     @cached_property
     def listing(self) -> list[str]:
@@ -229,43 +231,79 @@ class Addition:
             UTF-8, lacks a column or a field, or names a path twice or a
             path that is not a file of an arrival.
         """
-        raise NotImplementedError
+        if self._missing_columns:
+            raise ValueError(
+                'the streams file lacks the columns: '
+                + ', '.join(self._missing_columns)
+            )
+        if self._short_rows:
+            raise ValueError(
+                f'line {self._short_rows[0]} of the streams file lacks a field'
+            )
+        for path, count in Counter(self._stream_paths).items():
+            if count > 1:
+                raise ValueError(
+                    f'the streams file names a path twice: {escaped(path)}'
+                )
+            if path not in self._arrival_files:
+                raise ValueError(
+                    'the streams file names a path that is not a file of an '
+                    f'arrival: {escaped(path)}'
+                )
+        return self._stream_lines
 
     @cached_property
     def _missing_columns(self) -> list[str]:
         """The columns of `_STREAM_COLUMNS` that the header line lacks."""
-        raise NotImplementedError
+        return [
+            name
+            for name in _STREAM_COLUMNS
+                if name not in self._stream_names
+        ]  # fmt: skip
 
     @cached_property
     def _stream_names(self) -> list[str]:
         """The column names of the header line, none for an empty file."""
-        raise NotImplementedError
+        return self._stream_lines[0].split('\t') if self._stream_lines else []
 
     @cached_property
     def _stream_lines(self) -> list[str]:
         """The lines of the streams file, or the header line alone."""
-        raise NotImplementedError
+        if self._raw_streams is None:
+            return ['\t'.join(_STREAM_COLUMNS)]
+        return table_lines(self._raw_streams, _STREAMS_LIMIT)
 
     @cached_property
     def _short_rows(self) -> list[int]:
         """The line number of each row with fewer fields than the header."""
-        raise NotImplementedError
+        return [
+            number
+            for number, fields in enumerate(self._stream_fields, start=2)
+                if len(fields) < len(self._stream_names)
+        ]  # fmt: skip
 
     @cached_property
     def _stream_fields(self) -> list[list[str]]:
         """The fields of each row of the streams file."""
-        raise NotImplementedError
+        return [line.split('\t') for line in self._stream_lines[1:]]
 
     @cached_property
     def _stream_paths(self) -> list[str]:
         """The path of each row, from its last `path` field, as the stream
         table reads it."""
-        raise NotImplementedError
+        return [
+            dict(zip(self._stream_names, fields))['path']
+            for fields in self._stream_fields
+        ]
 
     @cached_property
     def _arrival_files(self) -> set[str]:
         """The path of each file that a walk of an arrival lists."""
-        raise NotImplementedError
+        return {
+            file.path
+            for scan in self._arrival_scans
+            for file in Listing(scan.lines).files
+        }
 
     def read_text(self, path: str, limit: int | None = None) -> str:
         """Return the text of the file at the listed `path` on the drive.
