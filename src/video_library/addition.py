@@ -83,18 +83,19 @@ class Addition:
     @cached_property
     def _candidates(self) -> list[str]:
         """Each folder of `_named_folders`, then each listed folder of the
-        save file whose path differs from one of them only in case."""
+        save file whose path differs from one of them only in the case of a
+        part below the first part."""
         return self._with_variants(self._named_folders)
 
     def _with_variants(self, folders: list[str]) -> list[str]:
         """Return each folder of `folders`, then each listed folder of the
-        save file whose path differs from one of them only in case, each
-        folder once."""
-        keys = {folder.casefold() for folder in folders}
+        save file whose path differs from one of them only in the case of a
+        part below its side, each folder once."""
+        keys = {_variant_key(folder) for folder in folders}
         variants = [
             path
             for path in self._listed_folders
-                if path.casefold() in keys
+                if _variant_key(path) in keys
         ]  # fmt: skip
         return list(dict.fromkeys([*folders, *variants]))
 
@@ -129,7 +130,7 @@ class Addition:
     def _twins(self) -> list[str]:
         """The `_removed/` twin of each arrival folder and of each touched
         folder, then each listed folder of the save file whose path differs
-        from a twin only in case."""
+        from a twin only in the case of a part below `_removed/<side>`."""
         return self._with_variants(
             [f'_removed/{folder}' for folder in self._arrivals + self._touched]
         )
@@ -234,9 +235,13 @@ def _walk_key(line: str) -> list[str]:
 
 
 def _variant_key(path: str) -> tuple[str, str]:
-    """Return the first part of `path` as it is, then the parts below it
-    folded in case."""
-    raise NotImplementedError
+    """Return the side of `path` as it is, then the parts below it folded
+    in case: `casefold` maps characters other than capitals, such as a
+    long s, to a side folder. The side of a `_removed/` twin is its first
+    2 parts."""
+    exact = 2 if path.startswith('_removed/') else 1
+    parts = path.split('/')
+    return '/'.join(parts[:exact]), '/'.join(parts[exact:]).casefold()
 
 
 def _held_paths(identity: Identity) -> list[str]:
