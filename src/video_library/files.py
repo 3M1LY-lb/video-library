@@ -4,6 +4,8 @@ import shutil
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
+from .controls import escaped
+
 # Plan files are group-writable, so each member of the group of the plan
 # folder can edit them.
 FILE_MODE = 0o664
@@ -84,8 +86,8 @@ def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
     data = stream.read(size)
     if limit is not None and len(data) > limit:
         raise ValueError(
-            f'text copy over {limit} bytes: {path}; give it a rule with '
-            "action = 'keep' (it stays at its path) or 'remove' "
+            f'text copy over {limit} bytes: {escaped(path)}; give it a rule '
+            "with action = 'keep' (it stays at its path) or 'remove' "
             '(it moves under _removed/) above each rule that fits it'
         )
     encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'

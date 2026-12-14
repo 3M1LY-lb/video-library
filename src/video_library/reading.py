@@ -51,7 +51,9 @@ from typing import Any, NamedTuple, Self
 from zlib import crc32
 
 from .controls import escaped
+from .files import read_limited
 from .listing import path_problem
+from .nfo import NFO_LIMIT
 
 _CHUNK = 8 * 1024 * 1024
 """The count of bytes that one read call asks for: 8 MiB."""
@@ -234,7 +236,22 @@ class RootFolder:
             The read refuses the file, such as a link, or the file holds
             more than `limit` bytes.
         """
-        raise NotImplementedError
+        most_bytes = NFO_LIMIT if limit is None else limit
+        descriptors: list[int] = []
+        try:
+            _, _, file, _ = self._open_file(path, descriptors)
+            with os.fdopen(file, 'rb', closefd=False) as stream:
+                return read_limited(stream, path, most_bytes)
+        except _Refusal as refusal:
+            raise ValueError(
+                f'drive read refused: {refusal}: {escaped(path)}'
+            ) from refusal
+        except _Fault as fault:
+            raise fault.error from fault
+        finally:
+            for descriptor in reversed(descriptors):
+                with suppress(OSError):
+                    os.close(descriptor)
 
 
 def _now() -> datetime:

@@ -10,9 +10,10 @@ import re
 from functools import cached_property
 from pathlib import Path
 
+from .controls import escaped
 from .identity import Identity, toml_value
 from .listing import DriveListing
-from .reading import DriveScan
+from .reading import DriveScan, RootFolder
 
 
 class Addition:
@@ -209,13 +210,21 @@ class Addition:
             The path is not below an arrival or a touched folder, the read
             refuses the file, or the file holds more than `limit` bytes.
         """
-        raise NotImplementedError
+        if not path.startswith(self._readable):
+            raise ValueError(
+                'the add reads no file outside the arrivals and the touched '
+                f'folders: {escaped(path)}'
+            )
+        with RootFolder(str(self._root)) as root:
+            return root.text(path, limit)
 
     @cached_property
     def _readable(self) -> tuple[str, ...]:
         """The start of each path that `read_text` reads: each arrival
         folder and each touched folder, with a closing slash."""
-        raise NotImplementedError
+        return tuple(
+            f'{folder}/' for folder in [*self._arrivals, *self._touched]
+        )
 
 
 def _walk_key(line: str) -> list[str]:
