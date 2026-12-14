@@ -63,6 +63,7 @@ class AdditionTests(TestCase):
                 identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE),
             ],
             t.root,
+            None,
         )
 
     def test_listing(t) -> None:
@@ -128,6 +129,7 @@ class AdditionTests(TestCase):
             Listing(DriveScan(str(t.root)).lines),
             [identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE)],
             t.root,
+            None,
         )
         with t.subTest('gives a folder outside the sides no keep rule'):
             ret = added.catalog

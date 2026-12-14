@@ -1499,7 +1499,7 @@ class MainAddTests(TestCase):
             with t.subTest(flag):
                 ret = cli.main([
                     'add', flag, 'in/a', 'in/b', '--batch', 'lib.json',
-                    '--out', 'p', '--root', 'r',
+                    '--out', 'p', '--root', 'r', '--streams', 's.tsv',
                 ])  # fmt: skip
 
                 arguments = add.call_args.args[0]
@@ -1511,6 +1511,7 @@ class MainAddTests(TestCase):
                         arguments.out,
                         arguments.root,
                         arguments.kind,
+                        arguments.streams,
                     ],
                     [
                         True,
@@ -1518,6 +1519,7 @@ class MainAddTests(TestCase):
                         cli.Path('p'),
                         cli.Path('r'),
                         None,
+                        cli.Path('s.tsv'),
                     ],
                 )
 
@@ -1648,7 +1650,9 @@ class AddPlanTests(TestCase):
         patcher = patch('sys.stdout', new_callable=StringIO)
         t.stdout = patcher.start()
         t.addCleanup(patcher.stop)
-        t.arguments = Namespace(batch=sentinel.batch, out=sentinel.out)
+        t.arguments = Namespace(
+            batch=sentinel.batch, out=sentinel.out, streams=sentinel.streams
+        )
         t.found = [Mock(spec=['root'], root=sentinel.root)]
 
     def test__add_plan(t) -> None:
@@ -1659,7 +1663,7 @@ class AddPlanTests(TestCase):
 
             t.assertEqual(ret, 0)
             t.Addition.assert_called_once_with(
-                t.arguments.batch, t.found, sentinel.root
+                t.arguments.batch, t.found, sentinel.root, sentinel.streams
             )
             t.plan_addition.assert_called_once_with(
                 t.Addition.return_value, sentinel.out
@@ -1667,6 +1671,20 @@ class AddPlanTests(TestCase):
             t.assertEqual(t.stdout.getvalue(), 'skip: link: in/a\\x1b\n')
             t.print_plan.assert_called_once_with(
                 t.plan_addition.return_value, sentinel.out
+            )
+
+        with t.subTest('prints a note without a streams file'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.Addition.return_value.skipped = []
+            t.arguments.streams = None
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                t.stdout.getvalue(),
+                'note: no --streams file: the plan holds no stream facts\n',
             )
 
         for label, target, stop, expected in (

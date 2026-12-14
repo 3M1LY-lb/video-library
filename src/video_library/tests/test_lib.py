@@ -40,7 +40,9 @@ class PlanAdditionTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-        t.addition = Mock(spec=['listing', 'catalog', 'read_text', 'root'])
+        t.addition = Mock(
+            spec=['listing', 'catalog', 'read_text', 'root', 'streams']
+        )
         t.addition.listing = ['d\t0\tin/f1', 'f\t10\tin/f1/f1.mkv']
         t.addition.catalog = 'k'
         t.addition.root = Path('/r')
@@ -64,7 +66,7 @@ class PlanAdditionTests(TestCase):
                 '',
             )
             t.Catalog.assert_called_once_with('k')
-            t.StreamTable.assert_called_once_with(['path\tcontainer'])
+            t.StreamTable.assert_called_once_with(t.addition.streams)
             t.DamageRecord.assert_called_once_with([])
             t.Crc32Table.assert_called_once_with(
                 ['path\tsize\texpected\tactual\tresult'],

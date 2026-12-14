@@ -38,7 +38,7 @@ class AdditionTests(TestCase):
         t.drive_scan = patcher.start()
         t.addCleanup(patcher.stop)
         t.save_file = Mock(spec=addition.DriveListing)
-        t.addition = addition.Addition(t.save_file, [], Path('/r'))
+        t.addition = addition.Addition(t.save_file, [], Path('/r'), None)
 
     @patch(f'{SRC}.escaped', autospec=True, return_value='e')
     def test_listing(t, escaped: Mock) -> None:
@@ -259,6 +259,140 @@ class AdditionTests(TestCase):
         ret = t.addition._arrival_tables
 
         t.assertEqual(ret, ['ta', 'tb'])
+
+    def test_streams(t) -> None:
+        state = {
+            '_missing_columns': [],
+            '_short_rows': [],
+            '_stream_paths': ['in/a/a.mkv', 'in/a/b.mkv'],
+            '_arrival_files': {'in/a/a.mkv', 'in/a/b.mkv'},
+            '_stream_lines': sentinel.lines,
+        }
+        for label, values, expected in (
+            (
+                'stops on a header that lacks columns',
+                {'_missing_columns': ['path', 'audio']},
+                'the streams file lacks the columns: path, audio',
+            ),
+            (
+                'stops on a row that lacks a field',
+                {'_short_rows': [3, 5]},
+                'line 3 of the streams file lacks a field',
+            ),
+            (
+                'stops on a second row of 1 path, in its escape form',
+                {'_stream_paths': ['in/a/a\x1b.mkv', 'in/a/a\x1b.mkv']},
+                'the streams file names a path twice: in/a/a\\x1b.mkv',
+            ),
+            (
+                'stops on a path outside the arrivals, in its escape form',
+                {'_stream_paths': ['in/a/a.mkv', 'in/b/b\x1b.mkv']},
+                (
+                    'the streams file names a path that is not a file of an '
+                    'arrival: in/b/b\\x1b.mkv'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                added = addition.Addition(t.save_file, [], Path('/r'), None)
+                vars(added).update(state | values)
+
+                with t.assertRaises(ValueError) as caught:
+                    _ = added.streams
+
+                t.assertEqual(str(caught.exception), expected)
+
+        with t.subTest('returns the lines of a streams file of arrival files'):
+            added = addition.Addition(t.save_file, [], Path('/r'), None)
+            vars(added).update(state)
+
+            ret = added.streams
+
+            t.assertIs(ret, sentinel.lines)
+
+    def test__missing_columns(t) -> None:
+        t.addition._stream_names = ['audio', 'x', 'path', 'width', 'height']
+
+        ret = t.addition._missing_columns
+
+        t.assertEqual(
+            ret, ['container', 'video_format', 'bit_depth', 'hdr_format']
+        )
+
+    def test__stream_names(t) -> None:
+        for label, lines, expected in (
+            (
+                'returns the names of the header line',
+                ['a\tb', 'x'],
+                ['a', 'b'],
+            ),
+            ('returns no name for an empty file', [], []),
+        ):
+            with t.subTest(label):
+                added = addition.Addition(t.save_file, [], Path('/r'), None)
+                added._stream_lines = lines
+
+                ret = added._stream_names
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test__stream_lines(t, table_lines: Mock) -> None:
+        with t.subTest('reads the streams file up to 1 MiB'):
+            added = addition.Addition(
+                t.save_file, [], Path('/r'), Path('s.tsv')
+            )
+
+            ret = added._stream_lines
+
+            t.assertIs(ret, table_lines.return_value)
+            table_lines.assert_called_once_with(Path('s.tsv'), 1_048_576)
+
+        with t.subTest('gives the header line alone without a streams file'):
+            ret = t.addition._stream_lines
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'path\tcontainer\tvideo_format\twidth\theight\t'
+                        'bit_depth\thdr_format\taudio'
+                    )
+                ],
+            )
+
+    def test__short_rows(t) -> None:
+        t.addition._stream_names = ['a', 'b']
+        t.addition._stream_fields = [['1', '2'], ['1'], ['1', '2', '3'], ['']]
+
+        ret = t.addition._short_rows
+
+        t.assertEqual(ret, [3, 5])
+
+    def test__stream_fields(t) -> None:
+        t.addition._stream_lines = ['a\tb', '1\t2', '']
+
+        ret = t.addition._stream_fields
+
+        t.assertEqual(ret, [['1', '2'], ['']])
+
+    def test__stream_paths(t) -> None:
+        t.addition._stream_names = ['path', 'x', 'path']
+        t.addition._stream_fields = [['a', 'b', 'c'], ['d', 'e', 'f', 'g']]
+
+        ret = t.addition._stream_paths
+
+        t.assertEqual(ret, ['c', 'f'])
+
+    def test__arrival_files(t) -> None:
+        t.addition._arrival_scans = [
+            scan_of(['d\t1\tin/a', 'f\t2\tin/a/a.mkv']),
+            scan_of(['f\t3\tin/b/b.mkv']),
+        ]
+
+        ret = t.addition._arrival_files
+
+        t.assertEqual(ret, {'in/a/a.mkv', 'in/b/b.mkv'})
 
     @patch(f'{SRC}.RootFolder', autospec=True)
     def test_read_text(t, root_folder: MagicMock) -> None:

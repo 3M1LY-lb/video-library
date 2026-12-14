@@ -13,20 +13,29 @@ FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 
 
-def table_lines(path: Path) -> list[str]:
+def table_lines(path: Path, limit: int | None = None) -> list[str]:
     """Return the lines of a table file that a command reads.
 
     Parameters
     ----------
     path
         A UTF-8 table, such as the listing or `plan.tsv`.
+    limit
+        The most bytes that the read takes, or None for the whole file.
 
     Returns
     -------
     list
         The lines of the file, each ended by a line feed or by the end of
         the file, without the line feed.
+
+    Raises
+    ------
+    ValueError
+        The file holds more than `limit` bytes.
     """
+    if limit is not None:
+        raise NotImplementedError
     # Path.read_text turns each CR and each CR LF into a LF.
     *lines, last = path.read_bytes().decode('utf-8').split('\n')
     return [*lines, last] if last else lines

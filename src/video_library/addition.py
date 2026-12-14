@@ -16,6 +16,14 @@ from .listing import DriveListing, Listing
 from .reading import DriveScan, RootFolder
 from .records import record_fields
 
+_STREAMS_LIMIT = 1_048_576
+"""The most bytes that the read of a streams file takes: 1 MiB."""
+_STREAM_COLUMNS = (
+    'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
+    'hdr_format', 'audio',
+)  # fmt: skip
+"""The columns of a streams file that the plan reads."""
+
 
 class Addition:
     """The plan inputs of the addition of identified arrival folders.
@@ -23,14 +31,20 @@ class Addition:
     `save_file` lists the files and folders of the library. `identities`
     holds the identity of each arrival folder, each without an open
     question. `root` is the absolute root folder of the listed paths.
+    `streams` is the streams file of the arrival files, or None.
     """
 
     def __init__(
-        self, save_file: DriveListing, identities: list[Identity], root: Path
+        self,
+        save_file: DriveListing,
+        identities: list[Identity],
+        root: Path,
+        streams: Path | None = None,
     ) -> None:
         self._save_file = save_file
         self._identities = identities
         self.root = root
+        self._raw_streams = streams
 
     @cached_property
     def listing(self) -> list[str]:
@@ -200,6 +214,58 @@ class Addition:
     def _arrival_tables(self) -> list[str]:
         """The rule of each arrival folder."""
         return [identity.table for identity in self._identities]
+
+    @cached_property
+    def streams(self) -> list[str]:
+        """The lines of the stream table of the plan: the lines of the
+        streams file, or a header line alone without one.
+
+        Raises
+        ------
+        OSError
+            The read of the streams file fails.
+        ValueError
+            The streams file holds more than 1 MiB or a byte that is not
+            UTF-8, lacks a column or a field, or names a path twice or a
+            path that is not a file of an arrival.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _missing_columns(self) -> list[str]:
+        """The columns of `_STREAM_COLUMNS` that the header line lacks."""
+        raise NotImplementedError
+
+    @cached_property
+    def _stream_names(self) -> list[str]:
+        """The column names of the header line, none for an empty file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _stream_lines(self) -> list[str]:
+        """The lines of the streams file, or the header line alone."""
+        raise NotImplementedError
+
+    @cached_property
+    def _short_rows(self) -> list[int]:
+        """The line number of each row with fewer fields than the header."""
+        raise NotImplementedError
+
+    @cached_property
+    def _stream_fields(self) -> list[list[str]]:
+        """The fields of each row of the streams file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _stream_paths(self) -> list[str]:
+        """The path of each row, from its last `path` field, as the stream
+        table reads it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _arrival_files(self) -> set[str]:
+        """The path of each file that a walk of an arrival lists."""
+        raise NotImplementedError
 
     def read_text(self, path: str, limit: int | None = None) -> str:
         """Return the text of the file at the listed `path` on the drive.

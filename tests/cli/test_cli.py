@@ -5391,3 +5391,59 @@ class AddCommandTests(TestCase):
         t.assertTrue(deep.is_dir())
         t.assertFalse(out.exists())
         t.assertEqual(tree_bytes(t.drive), t.before)
+
+    def test_add_plan_streams(t) -> None:
+        streams = t.base / 'streams.tsv'
+        header = (
+            'path\tcontainer\tvideo_format\twidth\theight\tbit_depth\t'
+            'hdr_format\taudio\n'
+        )
+        facts = '\tMatroska\tAVC\t1920\t1080\t8\t\tEnglish:AC-3:6:\n'
+        video = 'incoming/F.2002.1080p-GRP/F.2002.1080p-GRP.mkv'
+        note = 'note: no --streams file: the plan holds no stream facts\n'
+        info = 'preview/movies/f.2002/INFO.yaml'
+        with t.subTest('writes the stream facts of an arrival file'):
+            out = t.base / 'plan'
+            streams.write_text(f'{header}{video}{facts}')
+
+            ret = run(
+                'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                '--out', str(out), '--cache', str(t.cache),
+                '--streams', str(streams),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertNotIn(note, ret.stdout)
+            t.assertIn('video: AVC', (out / info).read_text())
+
+        with t.subTest('notes a plan without stream facts'):
+            out = t.base / 'bare'
+
+            ret = run(
+                'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                '--out', str(out), '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertTrue(ret.stdout.endswith(note), ret.stdout)
+            t.assertNotIn('video: AVC', (out / info).read_text())
+
+        with t.subTest('stops on a row of a file outside the arrivals'):
+            out = t.base / 'outside'
+            streams.write_text(f'{header}movies/g.1999/g.1999.mkv{facts}')
+
+            ret = run(
+                'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                '--out', str(out), '--cache', str(t.cache),
+                '--streams', str(streams),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+            t.assertTrue(
+                ret.stdout.endswith(
+                    'plan stopped: the streams file names a path that is not '
+                    'a file of an arrival: movies/g.1999/g.1999.mkv\n'
+                ),
+                ret.stdout,
+            )
+            t.assertFalse(out.exists())

@@ -1,8 +1,9 @@
 from io import BytesIO
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from video_library.files import read_limited
+from video_library.files import read_limited, table_lines
 
 SRC = 'video_library.files'
 
@@ -39,3 +40,34 @@ class ReadLimitedTests(TestCase):
                 '(it moves under _removed/) above each rule that fits it',
             )
             escaped.assert_called_once_with('a/b.nfo')
+
+
+class TableLinesTests(TestCase):
+    """Unit tests for video_library.files.table_lines."""
+
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test_table_lines(t, escaped: MagicMock) -> None:
+        path = MagicMock(spec=Path)
+        with t.subTest('reads a file of the limit'):
+            path.open.return_value.__enter__.return_value = BytesIO(
+                b'a\tb\r\nc\n'
+            )
+
+            ret = table_lines(path, 7)
+
+            t.assertEqual(ret, ['a\tb\r', 'c'])
+            path.open.assert_called_once_with('rb')
+
+        with t.subTest('refuses a file over the limit, in its escape form'):
+            path.open.return_value.__enter__.return_value = BytesIO(
+                b'a\tb\r\nc\n'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                table_lines(path, 6)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'table over 6 bytes: {escaped.return_value}',
+            )
+            escaped.assert_called_once_with(str(path))
