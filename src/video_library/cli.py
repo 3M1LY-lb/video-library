@@ -589,6 +589,19 @@ def _print_skipped(cache: Cache) -> None:
         sys.stderr.write(f'{escaped(line)}\n')
 
 
+def _add(arguments: Namespace) -> int:
+    """Print the records and the questions of each arrival folder; without
+    a question, write the plan of the addition and print it. Write each
+    `skipped:` line of the cache to the standard error."""
+    raise NotImplementedError
+
+
+def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
+    """Write the plan of the addition of the arrivals `found` and print it,
+    or report a stop without a traceback."""
+    raise NotImplementedError
+
+
 def _drive(arguments: Namespace) -> int:
     """Run one drive command, and report a stop without a traceback."""
     try:

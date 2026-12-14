@@ -40,19 +40,55 @@ class AdditionTests(TestCase):
         t.save_file = Mock(spec=addition.DriveListing)
         t.addition = addition.Addition(t.save_file, [], Path('/r'))
 
-    def test_listing(t) -> None:
-        t.addition._lines = {
-            'f\t2\tb/x',
-            'd\t1\tb',
-            'd\t3\ta.b',
-            'f\t5\ta/x',
-            'd\t4\ta',
-        }
+    @patch(f'{SRC}.escaped', autospec=True, return_value='e')
+    def test_listing(t, escaped: Mock) -> None:
+        with t.subTest('sorts the lines as a walk lists them'):
+            t.addition._empty_arrivals = []
+            t.addition._lines = {
+                'f\t2\tb/x',
+                'd\t1\tb',
+                'd\t3\ta.b',
+                'f\t5\ta/x',
+                'd\t4\ta',
+            }
 
-        ret = t.addition.listing
+            ret = t.addition.listing
 
+            t.assertEqual(
+                ret,
+                ['d\t4\ta', 'f\t5\ta/x', 'd\t3\ta.b', 'd\t1\tb', 'f\t2\tb/x'],
+            )
+
+        with t.subTest('stops at an arrival without a file'):
+            vars(t.addition).pop('listing', None)
+            t.addition._empty_arrivals = ['in/a', 'in/b']
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.addition.listing
+
+            t.assertEqual(
+                str(caught.exception),
+                'an arrival holds no file: e; give the folder of its files',
+            )
+            escaped.assert_called_once_with('in/a')
+
+    @patch(f'{SRC}.Listing', autospec=True)
+    def test__empty_arrivals(t, listing: Mock) -> None:
+        t.addition._arrivals = ['in/a', 'in/b']
+        t.addition._arrival_scans = [
+            scan_of(['d\t0\tin/a']),
+            scan_of(['f\t1\tin/b/x']),
+        ]
+        listing.side_effect = [
+            Mock(spec=['files'], files=[]),
+            Mock(spec=['files'], files=[sentinel.file]),
+        ]
+
+        ret = t.addition._empty_arrivals
+
+        t.assertEqual(ret, ['in/a'])
         t.assertEqual(
-            ret, ['d\t4\ta', 'f\t5\ta/x', 'd\t3\ta.b', 'd\t1\tb', 'f\t2\tb/x']
+            listing.mock_calls, [call(['d\t0\tin/a']), call(['f\t1\tin/b/x'])]
         )
 
     def test__lines(t) -> None:
@@ -138,23 +174,17 @@ class AdditionTests(TestCase):
 
         t.assertEqual(ret, ['m/x', 'm/y'])
 
-    def test__named_folders(t) -> None:
-        with t.subTest('lists the held, the film, and the top folders'):
-            t.addition._identities = [
-                identity_of('in/a', ['m/x', 'm/c/x'], 'm/x'),
-                identity_of('in/b', [], 'm/c/f'),
-            ]
+    @patch(f'{SRC}._touched_paths', autospec=True)
+    def test__named_folders(t, touched_paths: Mock) -> None:
+        first = identity_of('in/a', [], 'm/x')
+        second = identity_of('in/b', [], 'm/c/f')
+        t.addition._identities = [first, second]
+        touched_paths.side_effect = [['m/x', 'm/c/x'], ['m/c/f']]
 
-            ret = t.addition._named_folders
+        ret = t.addition._named_folders
 
-            t.assertEqual(ret, ['m/x', 'm/c/x', 'm/x', 'm/x', 'm/c/f', 'm/c'])
-        with t.subTest('leaves out an empty film folder'):
-            vars(t.addition).pop('_named_folders', None)
-            t.addition._identities = [identity_of('in/s', [], '')]
-
-            ret = t.addition._named_folders
-
-            t.assertEqual(ret, [])
+        t.assertEqual(ret, ['m/x', 'm/c/x', 'm/c/f'])
+        t.assertEqual(touched_paths.mock_calls, [call(first), call(second)])
 
     def test__twin_scans(t) -> None:
         t.addition._twins = ['_removed/in/a', '_removed/m/x']
@@ -302,6 +332,29 @@ class VariantKeyTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class TouchedPathsTests(TestCase):
+    """Unit tests for video_library.addition._touched_paths."""
+
+    @patch(f'{SRC}._top_folder', autospec=True, return_value='m/c')
+    @patch(f'{SRC}._held_paths', autospec=True, return_value=['in/h'])
+    def test__touched_paths(t, held_paths: Mock, top_folder: Mock) -> None:
+        with t.subTest('lists the held, the film, and the top folders'):
+            identity = identity_of('in/f1', [], 'm/c/f1.2001')
+
+            ret = addition._touched_paths(identity)
+
+            t.assertEqual(ret, ['in/h', 'm/c/f1.2001', 'm/c'])
+            held_paths.assert_called_once_with(identity)
+            top_folder.assert_called_once_with('m/c/f1.2001')
+
+        with t.subTest('leaves out an empty film folder'):
+            top_folder.return_value = ''
+
+            ret = addition._touched_paths(identity_of('in/f1', [], ''))
+
+            t.assertEqual(ret, ['in/h'])
+
+
 class HeldPathsTests(TestCase):
     """Unit tests for video_library.addition._held_paths."""
 
@@ -331,3 +384,168 @@ class KeepTableTests(TestCase):
 
         t.assertEqual(ret, '[[rule]]\nmatch = "q"\naction = "keep"\n')
         toml_value.assert_called_once_with('^movies/x\\.2001/')
+
+
+class ArrivalTests(TestCase):
+    """Unit tests for video_library.addition.Arrival."""
+
+    def setUp(t) -> None:
+        t.identity = identity_of('in/f1', [], 'movies/f1.2001', 'r')
+        t.identity.records = [['folder', 'path=in/f1'], ['question: q']]
+        t.identity.questions = [['question: q']]
+        t.arrival = addition.Arrival(t.identity, [t.identity])
+
+    def test_records(t) -> None:
+        t.arrival._add_questions = [['question: a']]
+
+        ret = t.arrival.records
+
+        t.assertEqual(
+            ret,
+            [['folder', 'path=in/f1'], ['question: q'], ['question: a']],
+        )
+
+    def test_questions(t) -> None:
+        t.arrival._add_questions = [['question: a']]
+
+        ret = t.arrival.questions
+
+        t.assertEqual(ret, [['question: q'], ['question: a']])
+
+    @patch(f'{SRC}.record_fields', autospec=True)
+    @patch(f'{SRC}._refused', autospec=True)
+    @patch(f'{SRC}._shadowed', autospec=True, return_value=False)
+    def test__add_questions(
+        t, shadowed: Mock, refused: Mock, record_fields: Mock
+    ) -> None:
+        for label, questions, is_refused, film_folder, expected in (
+            (
+                'asks nothing after a question of the identity',
+                [['question: q']],
+                True,
+                '',
+                [],
+            ),
+            (
+                'asks about a refused arrival',
+                [],
+                True,
+                'movies/f1.2001',
+                [
+                    call(
+                        'question: add takes only a free folder below the '
+                        'root: give a folder outside the library folders '
+                        'and the folders that hold the title',
+                        place='in/f1',
+                    )
+                ],
+            ),
+            (
+                'asks about an arrival that is not a film',
+                [],
+                False,
+                '',
+                [
+                    call(
+                        'question: add plans films only: file a series '
+                        'with plan',
+                        place='in/f1',
+                    )
+                ],
+            ),
+            ('asks nothing about a film', [], False, 'movies/f1.2001', []),
+        ):
+            with t.subTest(label):
+                record_fields.reset_mock()
+                t.identity.questions = questions
+                t.identity.film_folder = film_folder
+                refused.return_value = is_refused
+
+                ret = addition.Arrival(t.identity, [t.identity])._add_questions
+
+                t.assertEqual(record_fields.mock_calls, expected)
+                t.assertEqual(
+                    ret, [record_fields.return_value] if expected else []
+                )
+
+        with t.subTest('asks about an arrival in another arrival'):
+            record_fields.reset_mock()
+            shadowed.reset_mock()
+            t.identity.questions = []
+            t.identity.film_folder = 'movies/f1.2001'
+            refused.return_value = False
+            shadowed.return_value = True
+
+            ret = addition.Arrival(t.identity, [t.identity])._add_questions
+
+            shadowed.assert_called_once_with(t.identity, [t.identity])
+            record_fields.assert_called_once_with(
+                'question: add takes only an arrival outside each other '
+                'arrival and the folders that the add of that arrival '
+                'touches: give each arrival in a run of its own',
+                place='in/f1',
+            )
+            t.assertEqual(ret, [record_fields.return_value])
+
+
+class RefusedTests(TestCase):
+    """Unit tests for video_library.addition._refused."""
+
+    def test__refused(t) -> None:
+        for label, place, held, table, expected in (
+            ('takes a free folder', 'in/f1', ['movies/f1.2001'], 'r', False),
+            ('takes a folder beside a held one', 'in/f1', ['in/f10'], 'r',
+             False),
+            ('refuses an empty place', '', [], 'r', True),
+            ('refuses an empty table', 'in/f1', [], '', True),
+            ('refuses a library folder', 'movies', [], 'r', True),
+            ('refuses a folder below a library folder', '_removed/in/f1', [],
+             'r', True),
+            ('refuses a case variant of a library folder',
+             '_REMOVED/movies/f1', [], 'r', True),
+            ('refuses a held folder of 1 part', 'in/f1', ['x'], 'r', True),
+            ('refuses a held arrival', 'in/f1', ['in/f1'], 'r', True),
+            ('refuses a folder below a held one', 'in/f1/x', ['in/f1'], 'r',
+             True),
+            ('refuses a case variant of a held folder', 'in/F1', ['in/f1'],
+             'r', True),
+            ('refuses a folder below a case variant', 'in/F1/x', ['in/f1'],
+             'r', True),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = addition._refused(identity_of(place, held, '', table))
+
+                t.assertIs(ret, expected)
+
+
+class ShadowedTests(TestCase):
+    """Unit tests for video_library.addition._shadowed."""
+
+    @patch(f'{SRC}._touched_paths', autospec=True, return_value=['in/h'])
+    def test__shadowed(t, touched_paths: Mock) -> None:
+        for label, place, others, expected in (
+            ('takes an arrival apart from the others', 'in/f1', ['in/f2'],
+             False),
+            ('takes an arrival beside another', 'in/f1', ['in/f10'], False),
+            ('skips its own place', 'in/f1', [], False),
+            ('refuses an arrival below another', 'in/f1/x', ['in/f1'], True),
+            ('refuses an arrival at another', 'in/f1', ['in/f1'], True),
+            ('refuses a case variant of another', 'in/F1/x', ['in/f1'],
+             True),
+            ('refuses an arrival below a touched folder', 'in/h/x',
+             ['in/f2'], True),
+            ('refuses a case variant of a touched folder', 'in/H',
+             ['in/f2'], True),
+        ):  # fmt: skip
+            with t.subTest(label):
+                touched_paths.reset_mock()
+                identity = identity_of(place, [], '')
+                identities = [identity_of(path, [], '') for path in others]
+
+                ret = addition._shadowed(identity, [identity, *identities])
+
+                t.assertIs(ret, expected)
+                t.assertEqual(
+                    touched_paths.mock_calls,
+                    [call(other) for other in identities],
+                )

@@ -4,10 +4,16 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import Mock
 
 from video_library.apply import RunStopped
 from video_library.journal import Journal
-from video_library.lib import check_plan, drive_run, write_plan
+from video_library.lib import (
+    check_plan,
+    drive_run,
+    plan_addition,
+    write_plan,
+)
 
 STREAM_HEADER = (
     'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
@@ -8096,3 +8102,26 @@ def _remove(path: Path) -> None:
         shutil.rmtree(path)
     else:
         path.unlink()
+
+
+class PlanAdditionTests(TestCase):
+    """Integration tests for video_library.lib.plan_addition."""
+
+    def test_plan_addition(t) -> None:
+        with t.subTest('refuses a bad listing line before any use'):
+            folder = TemporaryDirectory()
+            t.addCleanup(folder.cleanup)
+            out = Path(folder.name) / 'plan'
+            addition = Mock(spec=['listing', 'root'])
+            addition.listing = ['x']
+            addition.root = Path(folder.name) / 'root'
+
+            with t.assertRaises(ValueError) as caught:
+                plan_addition(addition, out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad --listing line 1: 1 of 3 fields; kind, size and path, '
+                'separated by tabs',
+            )
+            t.assertFalse(out.exists())

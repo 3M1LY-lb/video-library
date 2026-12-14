@@ -11,6 +11,7 @@ from video_library.lib import (
     holdings,
     import_listing,
     node_records,
+    plan_addition,
     read_guide,
     scan_root,
     write_plan,
@@ -24,6 +25,117 @@ def text_file(text: object) -> Mock:
     path = Mock(spec=Path)
     path.read_text.return_value = text
     return path
+
+
+class PlanAdditionTests(TestCase):
+    """Unit tests for video_library.lib.plan_addition."""
+
+    def setUp(t) -> None:
+        targets = (
+            'Library', 'Catalog', 'StreamTable', 'DamageRecord', 'Crc32Table',
+            '_write_plan', 'realpath', 'lexists', 'rmtree', 'Listing',
+            'escaped', 'mkdir',
+        )  # fmt: skip
+        for target in targets:
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.addition = Mock(spec=['listing', 'catalog', 'read_text', 'root'])
+        t.addition.listing = ['d\t0\tin/f1', 'f\t10\tin/f1/f1.mkv']
+        t.addition.catalog = 'k'
+        t.addition.root = Path('/r')
+        t.realpath.side_effect = str
+        t.escaped.return_value = 'shown'
+        t.lexists.return_value = False
+
+    def test_plan_addition(t) -> None:
+        with t.subTest('writes the plan, the listing and the catalog'):
+            ret = plan_addition(t.addition, Path('out'))
+
+            t.assertIs(ret, t.Library.return_value)
+            t.Listing.assert_called_once_with(t.addition.listing)
+            t.Library.assert_called_once_with(
+                t.Listing.return_value,
+                t.Catalog.return_value,
+                t.StreamTable.return_value,
+                t.DamageRecord.return_value,
+                t.Crc32Table.return_value,
+                t.addition.read_text,
+                '',
+            )
+            t.Catalog.assert_called_once_with('k')
+            t.StreamTable.assert_called_once_with(['path\tcontainer'])
+            t.DamageRecord.assert_called_once_with([])
+            t.Crc32Table.assert_called_once_with(
+                ['path\tsize\texpected\tactual\tresult'],
+                Path('out/crc32.tsv'),
+            )
+            t.mkdir.assert_called_once_with(Path('out'))
+            t._write_plan.assert_called_once_with(
+                t.Library.return_value,
+                Path('out'),
+                {
+                    'listing.tsv': 'd\t0\tin/f1\nf\t10\tin/f1/f1.mkv\n',
+                    'catalog.toml': 'k',
+                },
+            )
+
+        for label, out in (
+            ('refuses a plan folder in the root', '/r/a'),
+            ('refuses the root as the plan folder', '/r'),
+            ('refuses a plan folder that holds the root', '/'),
+        ):
+            with t.subTest(label):
+                t.Library.reset_mock()
+                t._write_plan.reset_mock()
+                t.escaped.reset_mock()
+
+                with t.assertRaises(ValueError) as caught:
+                    plan_addition(t.addition, Path(out))
+
+                t.assertEqual(
+                    str(caught.exception),
+                    '--out lies in the root or holds it: shown; give a plan '
+                    'folder outside the root',
+                )
+                t.escaped.assert_called_once_with(out)
+                t.Library.assert_not_called()
+                t._write_plan.assert_not_called()
+
+        with t.subTest('refuses an --out that exists'):
+            t.Library.reset_mock()
+            t.mkdir.reset_mock()
+            t.escaped.reset_mock()
+            t.lexists.return_value = True
+
+            with t.assertRaises(ValueError) as caught:
+                plan_addition(t.addition, Path('out'))
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out exists: shown; give a new folder',
+            )
+            t.escaped.assert_called_once_with('out')
+            t.Library.assert_not_called()
+            t.mkdir.assert_not_called()
+            t.lexists.return_value = False
+
+        for label, stop in (
+            ('removes the folder after an OSError', OSError('full')),
+            ('removes the folder after a ValueError', ValueError('x')),
+            ('removes the folder after an interrupt', KeyboardInterrupt()),
+        ):
+            with t.subTest(label):
+                t.rmtree.reset_mock()
+                t._write_plan.side_effect = stop
+
+                with t.assertRaises(type(stop)):
+                    plan_addition(t.addition, Path('out'))
+
+                t.rmtree.assert_called_once_with(
+                    Path('out'), ignore_errors=True
+                )
+                t._write_plan.side_effect = None
 
 
 class WritePlanTests(TestCase):

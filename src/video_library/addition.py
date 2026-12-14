@@ -46,6 +46,11 @@ class Addition:
         return sorted(self._lines, key=_walk_key)
 
     @cached_property
+    def _empty_arrivals(self) -> list[str]:
+        """The path of each arrival folder whose walk lists no file."""
+        raise NotImplementedError
+
+    @cached_property
     def _lines(self) -> set[str]:
         """The listing lines of each walk."""
         return {line for scan in self._scans for line in scan.lines}
@@ -244,6 +249,13 @@ def _variant_key(path: str) -> tuple[str, str]:
     return '/'.join(parts[:exact]), '/'.join(parts[exact:]).casefold()
 
 
+def _touched_paths(identity: Identity) -> list[str]:
+    """Return each folder that the add of `identity` touches: each folder
+    that holds its title, then its film folder and its collection folder,
+    or the film folder itself without a collection."""
+    raise NotImplementedError
+
+
 def _held_paths(identity: Identity) -> list[str]:
     """Return the path of each folder that holds the title of
     `identity`."""
@@ -261,3 +273,65 @@ def _keep_table(folder: str) -> str:
     its path."""
     match = toml_value(f'^{re.escape(folder)}/')
     return f'[[rule]]\nmatch = {match}\naction = "keep"\n'
+
+
+_REFUSED = (
+    'question: add takes only a free folder below the root: give a folder '
+    'outside the library folders and the folders that hold the title'
+)
+_FILMS_ONLY = 'question: add plans films only: file a series with plan'
+_SHADOWED = (
+    'question: add takes only an arrival outside each other arrival and the '
+    'folders that the add of that arrival touches: give each arrival in a '
+    'run of its own'
+)
+
+
+class Arrival:
+    """The identity of 1 arrival folder of an addition, with the questions
+    of the add.
+
+    The add plans only a film folder below the root, outside the library
+    folders, outside each folder that holds its title, and outside each
+    other arrival of `identities` and the folders that the add of that
+    arrival touches.
+    """
+
+    def __init__(self, identity: Identity, identities: list[Identity]) -> None:
+        self._identity = identity
+        self._identities = identities
+
+    @cached_property
+    def records(self) -> list[list[str]]:
+        """The fields of each record of the identity, then of each question
+        of the add."""
+        raise NotImplementedError
+
+    @cached_property
+    def questions(self) -> list[list[str]]:
+        """The fields of each open question of the identity, then of each
+        question of the add."""
+        raise NotImplementedError
+
+    @cached_property
+    def _add_questions(self) -> list[list[str]]:
+        """The question of the add about an identity without an open
+        question: a refused arrival, an arrival in another arrival or in a
+        folder that the add of another arrival touches, or an arrival that
+        is not a film."""
+        raise NotImplementedError
+
+
+def _refused(identity: Identity) -> bool:
+    """Return whether the add refuses the arrival of `identity`: an empty
+    place or rule table, a place in a library folder, a folder of 1 part
+    that holds the title, or a place at or below a folder that holds the
+    title."""
+    raise NotImplementedError
+
+
+def _shadowed(identity: Identity, identities: list[Identity]) -> bool:
+    """Return whether the place of `identity` lies at or below the place of
+    another identity of `identities` or a folder that the add of that
+    identity touches. The compare folds the case of each path."""
+    raise NotImplementedError

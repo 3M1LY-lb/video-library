@@ -1488,3 +1488,216 @@ def identify_arguments(**values: object) -> Namespace:
         'root': None,
     }
     return Namespace(**(defaults | values))
+
+
+class MainAddTests(TestCase):
+    """Unit tests for video_library.cli.main with the add command."""
+
+    @patch(f'{SRC}._add', autospec=True)
+    def test_main(t, add: Mock) -> None:
+        for flag in ('--plan', '--dryrun'):
+            with t.subTest(flag):
+                ret = cli.main([
+                    'add', flag, 'in/a', 'in/b', '--batch', 'lib.json',
+                    '--out', 'p', '--root', 'r',
+                ])  # fmt: skip
+
+                arguments = add.call_args.args[0]
+                t.assertIs(ret, add.return_value)
+                t.assertEqual(
+                    [
+                        arguments.plan,
+                        arguments.folders,
+                        arguments.out,
+                        arguments.root,
+                        arguments.kind,
+                    ],
+                    [
+                        True,
+                        [cli.Path('in/a'), cli.Path('in/b')],
+                        cli.Path('p'),
+                        cli.Path('r'),
+                        None,
+                    ],
+                )
+
+        with t.subTest('needs --plan'):
+            with (
+                patch('sys.stderr', new_callable=StringIO),
+                t.assertRaises(SystemExit) as caught,
+            ):
+                cli.main(['add', 'in/a', '--batch', 'l.json', '--out', 'p'])
+
+            t.assertEqual(caught.exception.code, 2)
+
+
+class AddTests(TestCase):
+    """Unit tests for video_library.cli._add."""
+
+    identified: Mock
+    Arrival: Mock
+    print_fields: Mock
+    print_skipped: Mock
+    add_plan: Mock
+    stdout: StringIO
+
+    def setUp(t) -> None:
+        for target in (
+            '_identified', 'Arrival', 'print_fields', '_print_skipped',
+            '_add_plan',
+        ):  # fmt: skip
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target.strip('_'), patcher.start())
+            t.addCleanup(patcher.stop)
+        patcher = patch('sys.stdout', new_callable=StringIO)
+        t.stdout = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.identified.return_value = (sentinel.cache, [sentinel.a, sentinel.b])
+
+    def test__add(t) -> None:
+        free = Mock(
+            spec=['records', 'questions'],
+            records=[['folder', 'path=a']],
+            questions=[],
+        )
+        held = Mock(
+            spec=['records', 'questions'],
+            records=[['folder', 'path=b'], ['question: q']],
+            questions=[['question: q']],
+        )
+        with t.subTest('plans the arrivals without a question'):
+            t.Arrival.side_effect = [free, free]
+
+            ret = cli._add(sentinel.arguments)
+
+            t.assertIs(ret, t.add_plan.return_value)
+            t.identified.assert_called_once_with(sentinel.arguments, 'add')
+            t.assertEqual(
+                t.Arrival.mock_calls,
+                [
+                    call(sentinel.a, [sentinel.a, sentinel.b]),
+                    call(sentinel.b, [sentinel.a, sentinel.b]),
+                ],
+            )
+            t.assertEqual(
+                t.print_fields.mock_calls,
+                [call(['folder', 'path=a']), call(['folder', 'path=a'])],
+            )
+            t.print_skipped.assert_called_once_with(sentinel.cache)
+            t.add_plan.assert_called_once_with(
+                sentinel.arguments, [sentinel.a, sentinel.b]
+            )
+            t.assertEqual(t.stdout.getvalue(), '')
+
+        for label, arrivals, expected in (
+            (
+                'stops at a question of 1 arrival',
+                [free, held],
+                'add stopped: 1 arrival with a question; no plan written\n',
+            ),
+            (
+                'counts each arrival with a question',
+                [held, held],
+                'add stopped: 2 arrivals with a question; no plan written\n',
+            ),
+        ):
+            with t.subTest(label):
+                t.stdout.seek(0)
+                t.stdout.truncate()
+                t.print_fields.reset_mock()
+                t.add_plan.reset_mock()
+                t.Arrival.side_effect = arrivals
+
+                ret = cli._add(sentinel.arguments)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(t.stdout.getvalue(), expected)
+                t.assertEqual(
+                    t.print_fields.mock_calls[-2:],
+                    [call(['folder', 'path=b']), call(['question: q'])],
+                )
+                t.add_plan.assert_not_called()
+
+        with t.subTest('ends at a stop of the identities'):
+            t.Arrival.reset_mock()
+            t.identified.return_value = None
+
+            ret = cli._add(sentinel.arguments)
+
+            t.assertEqual(ret, 1)
+            t.Arrival.assert_not_called()
+
+
+class AddPlanTests(TestCase):
+    """Unit tests for video_library.cli._add_plan."""
+
+    Addition: Mock
+    plan_addition: Mock
+    print_plan: Mock
+    stdout: StringIO
+
+    def setUp(t) -> None:
+        for target in (
+            'Addition',
+            'plan_addition',
+            '_print_plan',
+        ):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target.strip('_'), patcher.start())
+            t.addCleanup(patcher.stop)
+        patcher = patch('sys.stdout', new_callable=StringIO)
+        t.stdout = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.arguments = Namespace(batch=sentinel.batch, out=sentinel.out)
+        t.found = [Mock(spec=['root'], root=sentinel.root)]
+
+    def test__add_plan(t) -> None:
+        with t.subTest('prints the skip lines, then the plan'):
+            t.Addition.return_value.skipped = ['skip: link: in/a\x1b']
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 0)
+            t.Addition.assert_called_once_with(
+                t.arguments.batch, t.found, sentinel.root
+            )
+            t.plan_addition.assert_called_once_with(
+                t.Addition.return_value, sentinel.out
+            )
+            t.assertEqual(t.stdout.getvalue(), 'skip: link: in/a\\x1b\n')
+            t.print_plan.assert_called_once_with(
+                t.plan_addition.return_value, sentinel.out
+            )
+
+        for label, target, stop, expected in (
+            (
+                'reports a stop of the plan in its escape form',
+                'plan_addition',
+                OSError('bad name a\x1b'),
+                'plan stopped: bad name a\\x1b\n',
+            ),
+        ):
+            with t.subTest(label):
+                t.stdout.seek(0)
+                t.stdout.truncate()
+                t.print_plan.reset_mock()
+                getattr(t, target).side_effect = stop
+
+                ret = cli._add_plan(t.arguments, t.found)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(t.stdout.getvalue(), expected)
+                t.print_plan.assert_not_called()
+                getattr(t, target).side_effect = None
+
+        with t.subTest('reports a stop of a printed value'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.Addition.return_value.skipped = []
+            t.print_plan.side_effect = ValueError('bad a\x1b')
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(t.stdout.getvalue(), 'plan stopped: bad a\\x1b\n')
+            t.print_plan.side_effect = None

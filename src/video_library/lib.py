@@ -3,6 +3,7 @@
 from importlib.resources import files
 from pathlib import Path
 
+from .addition import Addition
 from .apply import DriveRun
 from .batch import ListingFile, SaveFile
 from .catalog import Catalog
@@ -101,6 +102,32 @@ def _write_plan(library: Library, out: Path, inputs: dict[str, str]) -> None:
         },
         preview=library.created,
     )
+
+
+def plan_addition(addition: Addition, out: Path) -> Library:
+    """Write the plan of an addition, with the listing and the catalog that
+    make it, into a plan folder.
+
+    Parameters
+    ----------
+    addition
+        The addition of the arrival folders.
+    out
+        The plan folder.
+
+    Returns
+    -------
+    Library
+        The planned library.
+
+    Raises
+    ------
+    OSError
+        A walk, a read or the write fails.
+    ValueError
+        A walk, a read, a listing line, the catalog or the plan refuses.
+    """
+    raise NotImplementedError
 
 
 def check_plan(

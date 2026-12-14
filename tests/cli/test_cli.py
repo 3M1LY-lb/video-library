@@ -5233,3 +5233,161 @@ class IdentifyCommandTests(TestCase):
         table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
         t.assertIn('new\tpath=shows/g.2001\tfree=no', ret.stdout.splitlines())
         t.assertEqual(table['rule'][0]['show'], 'g.2001')
+
+
+class AddCommandTests(TestCase):
+    """CLI tests for the video-library add command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        t.drive = t.base / 'drive'
+        t.cache = t.base / 'cache'
+        t.arrival = t.drive / 'incoming' / 'F.2002.1080p-GRP'
+        t.arrival.mkdir(parents=True)
+        (t.arrival / 'F.2002.1080p-GRP.mkv').write_bytes(b'f-video')
+        (t.drive / 'movies' / 'g.1999').mkdir(parents=True)
+        (t.drive / 'movies' / 'g.1999' / 'g.1999.mkv').write_bytes(b'g')
+        t.batch = t.base / 'lib.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(t.batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+        answer = t.base / 'f.json'
+        answer.write_text(json.dumps(tmdb_film(recent())))
+        taken = run(
+            'lookup', 'take', '--answer', str(answer), '--cache', str(t.cache)
+        )
+        t.assertEqual(taken.returncode, 0, taken.stdout + taken.stderr)
+        t.before = tree_bytes(t.drive)
+
+    def test_add_plan(t) -> None:
+        with t.subTest('writes the plan of a new film'):
+            out = t.base / 'plan'
+
+            ret = run(
+                'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                '--out', str(out), '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertIn(f'plan written to {out}\n', ret.stdout)
+            t.assertEqual(
+                sorted(path.name for path in out.iterdir()),
+                [
+                    'DISAGREEMENTS.txt',
+                    'PLAN.txt',
+                    'RULINGS.txt',
+                    'catalog.toml',
+                    'listing.tsv',
+                    'plan.tsv',
+                    'preview',
+                ],
+            )
+            t.assertIn(
+                'f\t7\tincoming/F.2002.1080p-GRP/F.2002.1080p-GRP.mkv\n',
+                (out / 'listing.tsv').read_text(),
+            )
+            t.assertIn('movies/f.2002/', (out / 'plan.tsv').read_text())
+            t.assertEqual(tree_bytes(t.drive), t.before)
+
+        with t.subTest('writes no plan for an arrival with a question'):
+            out = t.base / 'asked'
+            other = t.drive / 'incoming' / 'H.2003-GRP'
+            other.mkdir()
+            (other / 'H.2003-GRP.mkv').write_bytes(b'h')
+
+            ret = run(
+                'add', '--dryrun', str(t.arrival), str(other), '--batch',
+                str(t.batch), '--out', str(out), '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+            t.assertTrue(
+                ret.stdout.endswith(
+                    'add stopped: 1 arrival with a question; no plan written\n'
+                ),
+                ret.stdout,
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('refuses an --out that exists'):
+            out = t.base / 'taken'
+            out.mkdir()
+
+            ret = run(
+                'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                '--out', str(out), '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+            t.assertTrue(
+                ret.stdout.endswith(
+                    f'plan stopped: --out exists: {out}; give a new folder\n'
+                ),
+                ret.stdout,
+            )
+            t.assertEqual(list(out.iterdir()), [])
+
+        with t.subTest('asks about a series'):
+            out = t.base / 'series'
+            show = tmdb_show(recent())
+            facts = {**show['facts'], 'title': 'k', 'year': 2004}
+            store(t.cache, {**show, 'facts': facts})
+            series = t.drive / 'incoming' / 'K.2004.S01.1080p'
+            series.mkdir()
+            (series / 'K.2004.S01E01.mkv').write_bytes(b'k')
+
+            ret = run(
+                'add', '--plan', str(series), '--type', 'series', '--batch',
+                str(t.batch), '--out', str(out), '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+            t.assertIn(
+                'question: add plans films only: file a series with plan\t'
+                'place=incoming/K.2004.S01.1080p\n',
+                ret.stdout,
+            )
+            t.assertFalse(out.exists())
+
+    def test_add_plan_out_in_the_root(t) -> None:
+        out = t.drive / 'plan'
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+            '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertTrue(
+            ret.stdout.endswith(
+                f'plan stopped: --out lies in the root or holds it: {out}; '
+                'give a plan folder outside the root\n'
+            ),
+            ret.stdout,
+        )
+        t.assertFalse(out.exists())
+        t.assertEqual(tree_bytes(t.drive), t.before)
+
+    def test_add_plan_partial_plan_folder(t) -> None:
+        # The plan folder fits the path limit of 4095 bytes; its first
+        # file passes it, so the write fails after it makes the folder.
+        deep = t.base
+        while len(str(deep)) < 4086 - 201:
+            deep = deep / ('d' * 200)
+        deep = deep / ('d' * (4086 - len(str(deep)) - 1))
+        deep.mkdir(parents=True)
+        out = deep / 'plan'
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+            '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertIn('\nplan stopped: ', ret.stdout)
+        t.assertTrue(deep.is_dir())
+        t.assertFalse(out.exists())
+        t.assertEqual(tree_bytes(t.drive), t.before)
