@@ -583,10 +583,10 @@ def _identified(
 
 
 def _print_skipped(cache: Cache) -> None:
-    """Write each `skipped:` line of `cache` once to the standard
-    error."""
+    """Write each `skipped:` line of `cache` once to the standard error,
+    in the form that `escaped` gives."""
     for line in dict.fromkeys(cache.skipped):
-        sys.stderr.write(f'{line}\n')
+        sys.stderr.write(f'{escaped(line)}\n')
 
 
 def _drive(arguments: Namespace) -> int:
