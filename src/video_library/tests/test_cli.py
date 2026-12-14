@@ -1423,12 +1423,12 @@ class PrintSkippedTests(TestCase):
     def test__print_skipped(t, stderr: StringIO) -> None:
         cache = Mock(
             spec=['skipped'],
-            skipped=['skipped: x', 'skipped: y', 'skipped: x'],
+            skipped=['skipped: x', 'skipped: y\x1b', 'skipped: x'],
         )
 
         cli._print_skipped(cache)
 
-        t.assertEqual(stderr.getvalue(), 'skipped: x\nskipped: y\n')
+        t.assertEqual(stderr.getvalue(), 'skipped: x\nskipped: y\\x1b\n')
 
 
 class PrintPlanTests(TestCase):
