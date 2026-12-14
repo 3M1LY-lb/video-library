@@ -180,6 +180,41 @@ class DriveScanTests(TestCase):
             )
             t.assertEqual(tree_of(t.root), before)
             t.assertEqual(lowest_free_descriptor(), descriptor)
+        with t.subTest('lists a start folder and each entry below it'):
+            descriptor = lowest_free_descriptor()
+
+            ret = DriveScan(str(t.root), 'movies/f1.2001').lines
+
+            t.assertEqual(
+                ret,
+                [
+                    f'd\t{sizes[2]}\tmovies/f1.2001',
+                    'f\t10\tmovies/f1.2001/f1.2001.mkv',
+                ],
+            )
+            t.assertEqual(lowest_free_descriptor(), descriptor)
+        with t.subTest('lists no row for a start folder that is missing'):
+            ret = DriveScan(str(t.root), '_removed/movies/f1.2001').lines
+
+            t.assertEqual(ret, [])
+        with t.subTest('stops at a start folder that is a link'):
+            descriptor = lowest_free_descriptor()
+
+            with t.assertRaises(ValueError) as caught:
+                DriveScan(str(t.root), 'movies/link').lines
+
+            t.assertEqual(
+                str(caught.exception), 'scan start link: movies/link'
+            )
+            t.assertEqual(lowest_free_descriptor(), descriptor)
+        with t.subTest('stops at a start folder with a .. part'):
+            with t.assertRaises(ValueError) as caught:
+                DriveScan(str(t.root), 'movies/../movies').lines
+
+            t.assertEqual(
+                str(caught.exception),
+                'scan start path has a . or .. part: movies/../movies',
+            )
         with t.subTest('leaves out a folder that does not open'):
             vars(t.drive_scan).pop('_walk', None)
             (t.root / 'empty').chmod(0)

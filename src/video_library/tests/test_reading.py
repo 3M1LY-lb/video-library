@@ -24,6 +24,7 @@ from video_library.reading import (
     DriveScan,
     RootFolder,
     _close,
+    _descend,
     _entry_in,
     _entry_of,
     _error_of,
@@ -1238,3 +1239,86 @@ class OpenedTests(TestCase):
 
             t.assertIs(caught.exception, t.os.open.side_effect)
             t.os.close.assert_not_called()
+
+
+class DescendTests(TestCase):
+    """Unit tests for video_library.reading._descend."""
+
+    @patch(f'{SRC}._names', autospec=True, return_value=['y', 'x'])
+    @patch(f'{SRC}._opened', autospec=True)
+    @patch(f'{SRC}._entry_in', autospec=True)
+    @patch(f'{SRC}.path_problem', autospec=True, return_value='')
+    def test__descend(
+        t,
+        path_problem: MagicMock,
+        entry_in: MagicMock,
+        opened: MagicMock,
+        names: MagicMock,
+    ) -> None:
+        with t.subTest('opens each part and lists the start folder'):
+            folders = [_Folder(3, '', [])]
+            walk = _Walk('t', [], [])
+            entry_in.side_effect = [('d', 10, 7), ('d', 20, 8)]
+            opened.side_effect = [4, 5]
+
+            _descend(folders, 'a/b', 9, walk)
+
+            t.assertEqual(
+                folders,
+                [
+                    _Folder(3, '', []),
+                    _Folder(4, 'a/', []),
+                    _Folder(5, 'a/b/', ['y', 'x']),
+                ],
+            )
+            t.assertEqual(walk.rows, [('d', 20, 'a/b')])
+            t.assertEqual(
+                entry_in.mock_calls, [call(3, 'a', 9), call(4, 'b', 9)]
+            )
+            t.assertEqual(
+                opened.mock_calls,
+                [call('a', 3, (9, 7)), call('b', 4, (9, 8))],
+            )
+            names.assert_called_once_with(5)
+            path_problem.assert_called_once_with('a/b')
+        with t.subTest('leaves the walk empty at a missing part'):
+            names.reset_mock()
+            folders = [_Folder(3, '', [])]
+            walk = _Walk('t', [], [])
+            entry_in.side_effect = [('d', 10, 7), _Refusal('missing')]
+            opened.side_effect = [4]
+
+            _descend(folders, 'a/b', 9, walk)
+
+            t.assertEqual(folders, [_Folder(3, '', []), _Folder(4, 'a/', [])])
+            t.assertEqual(walk.rows, [])
+            names.assert_not_called()
+        with t.subTest('stops at a part that the walk refuses'):
+            entry_in.side_effect = [('d', 10, 7), _Refusal('link')]
+            opened.side_effect = [4]
+
+            with t.assertRaises(ValueError) as caught:
+                _descend([_Folder(3, '', [])], 'a/b', 9, _Walk('t', [], []))
+
+            t.assertEqual(str(caught.exception), 'scan start link: a/b')
+        with t.subTest('names the path of a failed call'):
+            entry_in.side_effect = [OSError(EIO, 'Input/output error')]
+
+            with t.assertRaises(OSError) as caught:
+                _descend([_Folder(3, '', [])], 'a/b', 9, _Walk('t', [], []))
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 5] Input/output error: 'a'"
+            )
+        with t.subTest('stops at a start with a path problem'):
+            entry_in.reset_mock()
+            path_problem.return_value = 'path has a . or .. part: a/..'
+
+            with t.assertRaises(ValueError) as caught:
+                _descend([_Folder(3, '', [])], 'a/..', 9, _Walk('t', [], []))
+
+            t.assertEqual(
+                str(caught.exception),
+                'scan start path has a . or .. part: a/..',
+            )
+            entry_in.assert_not_called()

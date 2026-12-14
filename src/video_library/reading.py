@@ -318,10 +318,16 @@ class DriveScan:
     root
         The root folder. Only the caller names it. A root folder that is a
         symbolic link opens: the caller chose it.
+    start
+        The path below the root folder of the folder where the walk starts,
+        or an empty text for the root folder. The walk opens each part of
+        it with no link followed, and lists the start folder and each entry
+        below it by its path below the root folder.
     """
 
-    def __init__(self, root: str) -> None:
+    def __init__(self, root: str, start: str = '') -> None:
         self._raw_root = root
+        self._start = start
 
     @property
     def lines(self) -> list[str]:
@@ -335,7 +341,7 @@ class DriveScan:
             A call of the system fails on the root folder, or on a path
             below it for a reason other than a skip.
         ValueError
-            A name is not UTF-8.
+            A name is not UTF-8, or the walk refuses the start folder.
         """
         return [
             f'{kind}\t{size}\t{path}' for kind, size, path in self._walk.rows
@@ -351,7 +357,7 @@ class DriveScan:
         OSError
             A call of the system fails, as for `lines`.
         ValueError
-            A name is not UTF-8.
+            A name is not UTF-8, or the walk refuses the start folder.
         """
         return {'path': self._raw_root, 'modified': self._walk.modified}
 
@@ -371,7 +377,7 @@ class DriveScan:
         OSError
             A call of the system fails, as for `lines`.
         ValueError
-            A name is not UTF-8.
+            A name is not UTF-8, or the walk refuses the start folder.
         """
         return [
             f'skip: {why}: {escaped(path)}' for why, path in self._walk.skips
@@ -389,7 +395,7 @@ class DriveScan:
             A call of the system fails on the root folder, or on a path
             below it for a reason other than a skip.
         ValueError
-            A name is not UTF-8.
+            A name is not UTF-8, or the walk refuses the start folder.
         """
         folders: list[_Folder] = []
         try:
@@ -400,7 +406,10 @@ class DriveScan:
             status = os.fstat(root)
             modified = datetime.fromtimestamp(status.st_mtime, UTC)
             walk = _Walk(modified.strftime(_TIME), [], [])
-            folders[0].names.extend(_names(root))
+            if self._start:
+                _descend(folders, self._start, status.st_dev, walk)
+            else:
+                folders[0].names.extend(_names(root))
             while folders:
                 _step(folders, status.st_dev, walk)
         finally:
@@ -432,6 +441,23 @@ def _names(folder: int) -> list[str]:
     """Return the names in the folder `folder`, the first name last, so
     that `pop` takes the names in order."""
     return sorted(os.listdir(folder), reverse=True)
+
+
+def _descend(
+    folders: list[_Folder], start: str, device: int, walk: _Walk
+) -> None:
+    """Open each folder of the path `start` from the root folder, the one
+    folder of `folders`, and append each to `folders`. List the start
+    folder in `walk`, with its names to take, so that the walk goes below
+    it next. A part that is missing leaves the walk empty.
+
+    Raises
+    ------
+    ValueError
+        `start` has a path problem, or a part of it is a link, is not a
+        folder, or lies on another device.
+    """
+    raise NotImplementedError
 
 
 def _step(folders: list[_Folder], device: int, walk: _Walk) -> None:
