@@ -204,7 +204,7 @@ class IdentityTests(TestCase):
 
     @patch(f'{SRC}.Path.is_symlink', autospec=True)
     def test__parent_link(t, is_symlink: Mock) -> None:
-        t.identity._root = Path('/d')
+        t.identity.root = Path('/d')
         t.identity._below = ('in', 'L', 'F1')
         for label, links, expected in (
             ('returns the first folder above the arrival that is a link', {Path('/d/in'), Path('/d/in/L')}, 'in'),
@@ -887,7 +887,7 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__below(t) -> None:
-        t.identity._root = Path('/d')
+        t.identity.root = Path('/d')
         for label, folder, expected in (
             ('returns the parts below the root', Path('/d/in/F1'), ('in', 'F1')),
             ('keeps a .. part', Path('/d/in/../F1'), ('in', '..', 'F1')),
@@ -903,7 +903,7 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__place_questions(t) -> None:
-        t.identity._root = Path('/d')
+        t.identity.root = Path('/d')
         for label, place, expected in (
             (
                 'asks to move an arrival outside the root',

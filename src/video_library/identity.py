@@ -32,7 +32,7 @@ _NO_ENTRY = (
 )
 _LINK = 'the arrival is a link'
 _PARENT_LINK = 'a folder above the arrival is a link'
-_SIDES = ('movies', 'shows', '_removed')
+SIDES = ('movies', 'shows', '_removed')
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _NAMESAKES = {
     ('below-show', 'unknown'): 'a namesake below a show',
@@ -113,6 +113,18 @@ def _known_root(saved: str | None, given: Path | None) -> Path:
     """Return the root folder of the listed paths: the root of the save
     file, or else `--root`, as an absolute path without a `..` part.
 
+    Parameters
+    ----------
+    saved
+        The root of the save file, or None.
+    given
+        The root folder that `--root` gives, or None.
+
+    Returns
+    -------
+    Path
+        The absolute root folder.
+
     Raises
     ------
     ValueError
@@ -165,7 +177,7 @@ class Identity:
         self._keys = keys
         self._raw_kind = kind
         self._call = call
-        self._root = root
+        self.root = root
 
     @cached_property
     def records(self) -> list[list[str]]:
@@ -257,7 +269,7 @@ class Identity:
         that is a link, or an empty text."""
         for end in range(1, len(self._below)):
             place = '/'.join(self._below[:end])
-            if self._root.joinpath(place).is_symlink():
+            if self.root.joinpath(place).is_symlink():
                 return place
         return ''
 
@@ -361,7 +373,7 @@ class Identity:
         """The parts of the absolute path of the folder below the root;
         none for a folder that is not below the root."""
         try:
-            return self.folder.absolute().relative_to(self._root).parts
+            return self.folder.absolute().relative_to(self.root).parts
         except ValueError:
             return ()
 
@@ -574,7 +586,7 @@ class Identity:
             record_fields(
                 'question: the arrival is not below the root: give a path '
                 'below it without ..',
-                root=self._root,
+                root=self.root,
             )
         ]
 
@@ -599,7 +611,7 @@ class Identity:
         return [
             part
             for part in self._below[:-1] or self._below
-                if part in _SIDES
+                if part in SIDES
         ]  # fmt: skip
 
     @cached_property

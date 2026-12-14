@@ -40,21 +40,19 @@ Its drive commands apply, verify, and undo that plan.
   arrivals below the root of the save file, or of `--root <folder>` for an
   import; each `match` starts at the arrival path below it. Each of `--id`,
   `--label`, `--custom-collection`, `--order`, `--type` takes 1 folder.
-  A question's remedy ends its first field.
+  A question's remedy ends its first field. `add --dryrun` plans the arrivals.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
     names the result.
-  - 2: the argument parser refused the command line. The usage text and
-    the error go to stderr.
+  - 2: the parser refused the command line; see stderr.
 - Output lines show a character that does not print as `\xHH`, `\uHHHH`
   or `\UHHHHHHHH`; `plan.tsv` keeps it. A field of a record shows `\` as `\\`.
 - A count of one prints its word in the singular, such as `1 row`.
 
 ## The run in order
 
-Each step gives the line that marks a good result. Go to the next step
-only after the step before it exits with 0.
+Each step gives the line of a good result. Go on only after exit 0.
 
 1. Make the inputs (see "Inputs").
 2. Optional: `inspect scan` or `inspect import` writes the save file. Good:
@@ -87,6 +85,7 @@ video-library inspect status --batch batch.json
 video-library inspect node --listing listing.tsv --path shows/x
 video-library inspect has --listing listing.tsv --film f1 --year 2001
 video-library identify in/f1 --batch batch.json --cache cache
+video-library add --dryrun in/f1 --batch batch.json --out out
 ```
 
 ## Inputs

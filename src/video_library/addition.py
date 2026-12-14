@@ -11,9 +11,10 @@ from functools import cached_property
 from pathlib import Path
 
 from .controls import escaped
-from .identity import Identity, toml_value
-from .listing import DriveListing
+from .identity import SIDES, Identity, toml_value
+from .listing import DriveListing, Listing
 from .reading import DriveScan, RootFolder
+from .records import record_fields
 
 
 class Addition:
@@ -29,7 +30,7 @@ class Addition:
     ) -> None:
         self._save_file = save_file
         self._identities = identities
-        self._root = root
+        self.root = root
 
     @cached_property
     def listing(self) -> list[str]:
@@ -41,14 +42,27 @@ class Addition:
         OSError
             A call of the system fails on a walk.
         ValueError
-            A name is not UTF-8, or a walk refuses its start folder.
+            A name is not UTF-8, a walk refuses its start folder, or the
+            walk of an arrival lists no file.
         """
+        if self._empty_arrivals:
+            raise ValueError(
+                'an arrival holds no file: '
+                f'{escaped(self._empty_arrivals[0])}; give the folder of its '
+                'files'
+            )
         return sorted(self._lines, key=_walk_key)
 
     @cached_property
     def _empty_arrivals(self) -> list[str]:
         """The path of each arrival folder whose walk lists no file."""
-        raise NotImplementedError
+        return [
+            place
+            for place, scan in zip(
+                self._arrivals, self._arrival_scans, strict=True
+            )
+                if not Listing(scan.lines).files
+        ]  # fmt: skip
 
     @cached_property
     def _lines(self) -> set[str]:
@@ -77,7 +91,7 @@ class Addition:
 
     def _scan(self, start: str) -> DriveScan:
         """Return the walk of the folder `start` below the root folder."""
-        return DriveScan(str(self._root), start)
+        return DriveScan(str(self.root), start)
 
     @cached_property
     def _candidate_scans(self) -> dict[str, DriveScan]:
@@ -118,12 +132,7 @@ class Addition:
         return [
             path
             for identity in self._identities
-            for path in [
-                *_held_paths(identity),
-                identity.film_folder,
-                _top_folder(identity.film_folder),
-            ]
-                if path
+            for path in _touched_paths(identity)
         ]  # fmt: skip
 
     @cached_property
@@ -221,7 +230,7 @@ class Addition:
                 'the add reads no file outside the arrivals and the touched '
                 f'folders: {escaped(path)}'
             )
-        with RootFolder(str(self._root)) as root:
+        with RootFolder(str(self.root)) as root:
             return root.text(path, limit)
 
     @cached_property
@@ -253,7 +262,15 @@ def _touched_paths(identity: Identity) -> list[str]:
     """Return each folder that the add of `identity` touches: each folder
     that holds its title, then its film folder and its collection folder,
     or the film folder itself without a collection."""
-    raise NotImplementedError
+    return [
+        path
+        for path in [
+            *_held_paths(identity),
+            identity.film_folder,
+            _top_folder(identity.film_folder),
+        ]
+            if path
+    ]  # fmt: skip
 
 
 def _held_paths(identity: Identity) -> list[str]:
@@ -305,13 +322,13 @@ class Arrival:
     def records(self) -> list[list[str]]:
         """The fields of each record of the identity, then of each question
         of the add."""
-        raise NotImplementedError
+        return [*self._identity.records, *self._add_questions]
 
     @cached_property
     def questions(self) -> list[list[str]]:
         """The fields of each open question of the identity, then of each
         question of the add."""
-        raise NotImplementedError
+        return [*self._identity.questions, *self._add_questions]
 
     @cached_property
     def _add_questions(self) -> list[list[str]]:
@@ -319,19 +336,43 @@ class Arrival:
         question: a refused arrival, an arrival in another arrival or in a
         folder that the add of another arrival touches, or an arrival that
         is not a film."""
-        raise NotImplementedError
+        if self._identity.questions:
+            return []
+        if _refused(self._identity):
+            return [record_fields(_REFUSED, place=self._identity.place)]
+        if _shadowed(self._identity, self._identities):
+            return [record_fields(_SHADOWED, place=self._identity.place)]
+        if not self._identity.film_folder:
+            return [record_fields(_FILMS_ONLY, place=self._identity.place)]
+        return []
 
 
 def _refused(identity: Identity) -> bool:
     """Return whether the add refuses the arrival of `identity`: an empty
     place or rule table, a place in a library folder, a folder of 1 part
     that holds the title, or a place at or below a folder that holds the
-    title."""
-    raise NotImplementedError
+    title, with the place and each held path folded in case."""
+    held = _held_paths(identity)
+    return (
+        not identity.place
+        or not identity.table
+        or identity.place.split('/')[0].casefold() in SIDES
+        or any('/' not in path for path in held)
+        or any(
+            f'{identity.place}/'.casefold().startswith(f'{path}/'.casefold())
+            for path in held
+        )
+    )
 
 
 def _shadowed(identity: Identity, identities: list[Identity]) -> bool:
     """Return whether the place of `identity` lies at or below the place of
     another identity of `identities` or a folder that the add of that
     identity touches. The compare folds the case of each path."""
-    raise NotImplementedError
+    place = f'{identity.place}/'.casefold()
+    return any(
+        place.startswith(f'{path}/'.casefold())
+        for other in identities
+            if other is not identity
+        for path in [other.place, *_touched_paths(other)]
+    )  # fmt: skip

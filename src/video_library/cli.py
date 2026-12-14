@@ -12,6 +12,7 @@ from datetime import (
 from pathlib import Path
 from re import error as PatternError
 
+from .addition import Addition, Arrival
 from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
@@ -24,6 +25,7 @@ from .lib import (
     holdings,
     import_listing,
     node_records,
+    plan_addition,
     read_guide,
     scan_root,
     write_plan,
@@ -118,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
         return _lookup(arguments)
     if arguments.command == 'identify':
         return _identify(arguments)
+    if arguments.command == 'add':
+        return _add(arguments)
     if arguments.command == 'skill':
         print(read_guide())
         return 0
@@ -238,6 +242,18 @@ def _parser() -> ArgumentParser:
         help='identify arrival folders by the save file and the TMDb cache',
     )
     _add_arrivals(identify)
+    add = commands.add_parser(
+        'add', help='plan the addition of arrival folders to a library'
+    )
+    add.add_argument(
+        '--plan',
+        '--dryrun',
+        action='store_true',
+        required=True,
+        help='write and print the plan; change no file of the library',
+    )
+    add.add_argument('--out', type=Path, required=True, help='the plan folder')
+    _add_arrivals(add)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -593,13 +609,39 @@ def _add(arguments: Namespace) -> int:
     """Print the records and the questions of each arrival folder; without
     a question, write the plan of the addition and print it. Write each
     `skipped:` line of the cache to the standard error."""
-    raise NotImplementedError
+    identified = _identified(arguments, 'add')
+    if identified is None:
+        return 1
+    cache, found = identified
+    arrivals = [Arrival(identity, found) for identity in found]
+    for arrival in arrivals:
+        for fields in arrival.records:
+            print_fields(fields)
+    _print_skipped(cache)
+    asking = [arrival for arrival in arrivals if arrival.questions]
+    if not asking:
+        return _add_plan(arguments, found)
+    noun = 'arrival' if len(asking) == 1 else 'arrivals'
+    _print(
+        f'add stopped: {len(asking)} {noun} with a question; no plan written'
+    )
+    return 1
 
 
 def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     """Write the plan of the addition of the arrivals `found` and print it,
-    or report a stop without a traceback."""
-    raise NotImplementedError
+    or report a stop without a traceback. Each identity of `found` holds
+    the root folder of the call."""
+    try:
+        addition = Addition(arguments.batch, found, found[0].root)
+        library = plan_addition(addition, arguments.out)
+        for line in addition.skipped:
+            _print(line)
+        _print_plan(library, arguments.out)
+    except PLAN_STOPS as stop:
+        _print(f'plan stopped: {stop}')
+        return 1
+    return 0
 
 
 def _drive(arguments: Namespace) -> int:

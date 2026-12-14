@@ -1,13 +1,17 @@
 """The functions of the tool: write a plan, and check a plan."""
 
 from importlib.resources import files
+from os import mkdir
+from os.path import lexists, realpath
 from pathlib import Path
+from shutil import rmtree
 
 from .addition import Addition
 from .apply import DriveRun
 from .batch import ListingFile, SaveFile
 from .catalog import Catalog
 from .check import PlanCheck, resolve_preview
+from .controls import escaped
 from .files import PlanFolder, TextCopies, table_lines
 from .health import Crc32Table, DamageRecord
 from .library import Library
@@ -123,11 +127,47 @@ def plan_addition(addition: Addition, out: Path) -> Library:
     Raises
     ------
     OSError
-        A walk, a read or the write fails.
+        A walk, a read, the make of the plan folder, or the write fails.
+        A failed write leaves no plan folder.
     ValueError
-        A walk, a read, a listing line, the catalog or the plan refuses.
+        `out` exists, lies in the root, or holds it, or a walk, a read, a
+        listing line, the catalog or the plan refuses.
     """
-    raise NotImplementedError
+    plan, root = Path(realpath(out)), Path(realpath(addition.root))
+    if plan.is_relative_to(root) or root.is_relative_to(plan):
+        raise ValueError(
+            f'--out lies in the root or holds it: {escaped(str(out))}; give '
+            'a plan folder outside the root'
+        )
+    if lexists(out):
+        raise ValueError(
+            f'--out exists: {escaped(str(out))}; give a new folder'
+        )
+    listing = Listing(addition.listing)
+    # A line that a joined name forges stops here, before any use.
+    _ = listing.rows
+    library = Library(
+        listing,
+        Catalog(addition.catalog),
+        StreamTable(['path\tcontainer']),
+        DamageRecord([]),
+        Crc32Table(
+            ['path\tsize\texpected\tactual\tresult'], out / 'crc32.tsv'
+        ),
+        addition.read_text,
+        '',
+    )
+    inputs = {
+        'listing.tsv': ''.join(f'{line}\n' for line in addition.listing),
+        'catalog.toml': addition.catalog,
+    }
+    mkdir(out)
+    try:
+        _write_plan(library, out, inputs)
+    except BaseException:
+        rmtree(out, ignore_errors=True)
+        raise
+    return library
 
 
 def check_plan(
