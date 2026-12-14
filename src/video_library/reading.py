@@ -457,7 +457,24 @@ def _descend(
         `start` has a path problem, or a part of it is a link, is not a
         folder, or lies on another device.
     """
-    raise NotImplementedError
+    problem = path_problem(start)
+    if problem:
+        raise ValueError(f'scan start {problem}')
+    try:
+        for part in start.split('/'):
+            folder = folders[-1]
+            path = f'{folder.prefix}{part}'
+            _, size, inode = _entry_in(folder.descriptor, part, device)
+            below = _opened(part, folder.descriptor, (device, inode))
+            folders.append(_Folder(below, f'{path}/', []))
+        walk.rows.append(('d', size, start))
+        folders[-1].names.extend(_names(folders[-1].descriptor))
+    except _Refusal as refusal:
+        if str(refusal) == 'missing':
+            return
+        raise ValueError(f'scan start {refusal}: {escaped(path)}') from refusal
+    except OSError as error:
+        raise OSError(error.errno, error.strerror, path) from error
 
 
 def _step(folders: list[_Folder], device: int, walk: _Walk) -> None:
