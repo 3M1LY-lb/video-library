@@ -1344,6 +1344,119 @@ class IdentifyTests(TestCase):
                 t.assertEqual(t.stdout.getvalue(), expected)
 
 
+class IdentifiedTests(TestCase):
+    """Unit tests for video_library.cli._identified."""
+
+    identities: Mock
+    cache: Mock
+    stdout: StringIO
+
+    def setUp(t) -> None:
+        for target in ('identities', '_cache'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target.strip('_'), patcher.start())
+            t.addCleanup(patcher.stop)
+        patcher = patch('sys.stdout', new_callable=StringIO)
+        t.stdout = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    def test__identified(t) -> None:
+        with t.subTest('returns the cache and the identities'):
+            ret = cli._identified(
+                identify_arguments(label='x', root=sentinel.root), 'add'
+            )
+
+            t.assertEqual(
+                ret, (t.cache.return_value, t.identities.return_value)
+            )
+            t.identities.assert_called_once_with(
+                sentinel.batch,
+                [sentinel.a],
+                t.cache.return_value,
+                {'label': 'x'},
+                None,
+                sentinel.root,
+            )
+
+        for label, values, cache_stop, stop, expected in (
+            (
+                'stops at a flag with several folders',
+                {'folders': [sentinel.a, sentinel.b], 'kind': 'film'},
+                None,
+                None,
+                (
+                    'add stopped: a flag needs 1 folder; edit the rule '
+                    'table for several\n'
+                ),
+            ),
+            (
+                'stops without a home folder',
+                {},
+                RuntimeError('no home'),
+                None,
+                'add stopped: no home folder; give --cache <folder>\n',
+            ),
+            (
+                'stops at a stop of the save file',
+                {},
+                None,
+                ValueError('bad save file'),
+                'add stopped: bad save file\n',
+            ),
+        ):
+            with t.subTest(label):
+                t.stdout.seek(0)
+                t.stdout.truncate()
+                t.cache.side_effect = cache_stop
+                t.identities.side_effect = stop
+
+                ret = cli._identified(identify_arguments(**values), 'add')
+
+                t.assertIsNone(ret)
+                t.assertEqual(t.stdout.getvalue(), expected)
+
+
+class PrintSkippedTests(TestCase):
+    """Unit tests for video_library.cli._print_skipped."""
+
+    @patch('sys.stderr', new_callable=StringIO)
+    def test__print_skipped(t, stderr: StringIO) -> None:
+        cache = Mock(
+            spec=['skipped'],
+            skipped=['skipped: x', 'skipped: y', 'skipped: x'],
+        )
+
+        cli._print_skipped(cache)
+
+        t.assertEqual(stderr.getvalue(), 'skipped: x\nskipped: y\n')
+
+
+class PrintPlanTests(TestCase):
+    """Unit tests for video_library.cli._print_plan."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    def test__print_plan(t, stdout: StringIO) -> None:
+        library = Mock(
+            spec=['rows', 'actor_namesakes', 'rulings', 'notes'],
+            rows=[
+                Mock(spec=['action'], action='move'),
+                Mock(spec=['action'], action='keep'),
+                Mock(spec=['action'], action='move'),
+            ],
+            actor_namesakes=frozenset(['a']),
+            rulings=[sentinel.ruling],
+            notes=['note: n\x1b'],
+        )
+
+        cli._print_plan(library, Path('out'))
+
+        t.assertEqual(
+            stdout.getvalue(),
+            'plan written to out\nrows: 3\nmove: 2\nkeep: 1\n'
+            'actor namesakes: 1\nrulings: 1\nnote: n\\x1b\n',
+        )
+
+
 class ValueTests(TestCase):
     """Unit tests for video_library.cli._value."""
 

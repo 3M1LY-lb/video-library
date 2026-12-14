@@ -73,17 +73,7 @@ def write_plan(
         TextCopies(texts).read,
         verified_on,
     )
-    PlanFolder(out).write(
-        {
-            'plan.tsv': plan_table(library.rows),
-            'PLAN.txt': plan_text(library.rows),
-            'RULINGS.txt': rulings_text(library.rulings, library.ruled),
-            'DISAGREEMENTS.txt': disagreements_text(
-                library.disagreements, library.overrides
-            ),
-        },
-        preview=library.created,
-    )
+    _write_plan(library, out, {})
     return library
 
 
@@ -93,6 +83,24 @@ def _listed(listing: Path | SaveFile) -> DriveListing:
     if isinstance(listing, SaveFile):
         return listing
     return Listing(table_lines(listing))
+
+
+def _write_plan(library: Library, out: Path, inputs: dict[str, str]) -> None:
+    """Write the plan files of `library`, the text of each input file of
+    `inputs` by its name, and the preview tree into the plan folder
+    `out`."""
+    PlanFolder(out).write(
+        {
+            'plan.tsv': plan_table(library.rows),
+            'PLAN.txt': plan_text(library.rows),
+            'RULINGS.txt': rulings_text(library.rulings, library.ruled),
+            'DISAGREEMENTS.txt': disagreements_text(
+                library.disagreements, library.overrides
+            ),
+            **inputs,
+        },
+        preview=library.created,
+    )
 
 
 def check_plan(

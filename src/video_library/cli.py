@@ -16,7 +16,7 @@ from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
 from .files import table_lines
-from .identity import KINDS, identities
+from .identity import KINDS, Identity, identities
 from .journal import JournalError
 from .lib import (
     check_plan,
@@ -28,6 +28,7 @@ from .lib import (
     scan_root,
     write_plan,
 )
+from .library import Library
 from .records import (
     print_fields,
     print_record,
@@ -236,26 +237,7 @@ def _parser() -> ArgumentParser:
         'identify',
         help='identify arrival folders by the save file and the TMDb cache',
     )
-    identify.add_argument('folders', nargs='+', type=Path, metavar='folder')
-    identify.add_argument(
-        '--batch', type=_batch, required=True, help=LIBRARY_HELP
-    )
-    identify.add_argument('--cache', type=Path, help=CACHE_HELP)
-    identify.add_argument(
-        '--root',
-        type=Path,
-        help='the root folder of the listed paths for a save file without one',
-    )
-    identify.add_argument('--id', type=int, dest='tmdb', help=ID_HELP)
-    identify.add_argument('--label', type=_value, help=LABEL_HELP)
-    identify.add_argument(
-        '--custom-collection',
-        dest='collection',
-        type=_value,
-        help=COLLECTION_HELP,
-    )
-    identify.add_argument('--order', type=_value, help=ORDER_HELP)
-    identify.add_argument('--type', choices=KINDS, dest='kind', help=TYPE_HELP)
+    _add_arrivals(identify)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -272,6 +254,31 @@ def _add_listing(command: ArgumentParser) -> None:
         metavar='BATCH',
         help=BATCH_HELP,
     )
+
+
+def _add_arrivals(command: ArgumentParser) -> None:
+    """Add the arrival folders, the save file, the cache, the root, and the
+    rule flags of 1 folder to `command`."""
+    command.add_argument('folders', nargs='+', type=Path, metavar='folder')
+    command.add_argument(
+        '--batch', type=_batch, required=True, help=LIBRARY_HELP
+    )
+    command.add_argument('--cache', type=Path, help=CACHE_HELP)
+    command.add_argument(
+        '--root',
+        type=Path,
+        help='the root folder of the listed paths for a save file without one',
+    )
+    command.add_argument('--id', type=int, dest='tmdb', help=ID_HELP)
+    command.add_argument('--label', type=_value, help=LABEL_HELP)
+    command.add_argument(
+        '--custom-collection',
+        dest='collection',
+        type=_value,
+        help=COLLECTION_HELP,
+    )
+    command.add_argument('--order', type=_value, help=ORDER_HELP)
+    command.add_argument('--type', choices=KINDS, dest='kind', help=TYPE_HELP)
 
 
 def _batch(text: str) -> SaveFile:
@@ -330,8 +337,16 @@ def _plan(arguments: Namespace) -> int:
     except PLAN_STOPS as stop:
         _print(f'plan stopped: {stop}')
         return 1
+    _print_plan(library, arguments.out)
+    return 0
+
+
+def _print_plan(library: Library, out: Path) -> None:
+    """Print the plan folder `out`, the count of the rows and of each
+    action, the count of the actor namesakes and of the rulings, and the
+    notes of `library`."""
     counts = Counter(row.action for row in library.rows)
-    _print(f'plan written to {arguments.out}')
+    _print(f'plan written to {out}')
     _print(f'rows: {len(library.rows)}')
     for action, count in counts.items():
         _print(f'{action}: {count}')
@@ -340,7 +355,6 @@ def _plan(arguments: Namespace) -> int:
     _print(f'rulings: {len(library.rulings)}')
     for note in library.notes:
         _print(note)
-    return 0
 
 
 def _print(line: str) -> None:
@@ -517,6 +531,27 @@ def _identify(arguments: Namespace) -> int:
     the rule table of each folder without a question, or report a stop
     without a traceback. Write each `skipped:` line of the cache to the
     standard error."""
+    identified = _identified(arguments, 'identify')
+    if identified is None:
+        return 1
+    cache, found = identified
+    for identity in found:
+        for fields in identity.records:
+            print_fields(fields)
+    tables = [identity.table for identity in found if identity.table]
+    for table in tables:
+        _print('')
+        for line in table.splitlines():
+            _print(line)
+    _print_skipped(cache)
+    return 1 if any(identity.questions for identity in found) else 0
+
+
+def _identified(
+    arguments: Namespace, command: str
+) -> tuple[Cache, list[Identity]] | None:
+    """Return the cache and the identity of each arrival folder of
+    `arguments`, or print the stop of `command` and return None."""
     keys = {
         key: getattr(arguments, key)
         for key in FLAG_KEYS
@@ -524,10 +559,10 @@ def _identify(arguments: Namespace) -> int:
     }  # fmt: skip
     if len(arguments.folders) > 1 and (keys or arguments.kind):
         _print(
-            'identify stopped: a flag needs 1 folder; edit the rule table '
+            f'{command} stopped: a flag needs 1 folder; edit the rule table '
             'for several'
         )
-        return 1
+        return None
     try:
         cache = _cache(arguments.cache)
         found = identities(
@@ -539,22 +574,19 @@ def _identify(arguments: Namespace) -> int:
             arguments.root,
         )
     except RuntimeError:
-        _print('identify stopped: no home folder; give --cache <folder>')
-        return 1
+        _print(f'{command} stopped: no home folder; give --cache <folder>')
+        return None
     except CHECK_STOPS as stop:
-        _print(f'identify stopped: {stop}')
-        return 1
-    for identity in found:
-        for fields in identity.records:
-            print_fields(fields)
-    tables = [identity.table for identity in found if identity.table]
-    for table in tables:
-        _print('')
-        for line in table.splitlines():
-            _print(line)
+        _print(f'{command} stopped: {stop}')
+        return None
+    return cache, found
+
+
+def _print_skipped(cache: Cache) -> None:
+    """Write each `skipped:` line of `cache` once to the standard
+    error."""
     for line in dict.fromkeys(cache.skipped):
         sys.stderr.write(f'{line}\n')
-    return 1 if any(identity.questions for identity in found) else 0
 
 
 def _drive(arguments: Namespace) -> int:
