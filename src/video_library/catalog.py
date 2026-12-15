@@ -406,6 +406,12 @@ class Catalog:
                 f"unknown action: {action!r}; rule '{match}'; one of "
                 f'{_choices(RULE_ACTIONS)}'
             )
+        rest = table.get('rest')
+        if rest and not _is_choice(rest, REST_ACTIONS):
+            raise ValueError(
+                f"unknown rest: {rest!r}; rule '{match}'; one of "
+                f'{_choices(REST_ACTIONS)}'
+            )
         for key, allowed in TAG_CHOICES.items():
             value = table.get(key)
             if value and not _is_choice(value, allowed):
@@ -571,9 +577,9 @@ def _is_choice(value: object, choices: Collection[str]) -> bool:
 
 def _choices(choices: Collection[str]) -> str:
     """Return `choices` in sorted order, joined by commas, with `or`
-    before the last."""
+    before the last, or the one choice alone."""
     *lead, last = sorted(choices)
-    return f'{", ".join(lead)}, or {last}'
+    return f'{", ".join(lead)}, or {last}' if lead else last
 
 
 def _expression(value: object, key: str, match: str) -> re.Pattern[str]:

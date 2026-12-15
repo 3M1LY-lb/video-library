@@ -152,14 +152,15 @@ Rule keys:
   and without `order`, `show`, `action`, and `other`.
 - `order`: a text of 3 digits, a dot, and 1 digit, such as `'010.0'`. It
   leads the film folder name, and it needs `collection` and `movie`.
-  Give each film of one collection an order, or give none an order.
+  Give an order to each film of one collection or to none.
 - `other`: a folder outside the Kodi libraries. The path after the
   `match` goes below it, so end the `match` at a `/`.
 - `action`: `remove` moves the file to `_removed/`, `delete` gives it a
   delete row, and `keep` leaves it in place.
-- `season`: the season number, in place of the number of the old name.
-- `episode`: the episode number, in place of the number of the old name.
-- `episode_count`: the count of episodes in one file.
+- `rest`: `rest = 'remove'` moves to `_removed/` each unplanned file
+  that is not a video or an `INFO.yaml` in any case.
+- `season`, `episode`: the number in place of that of the old name.
+- `episode_count`: the episode count of one file.
 - `episode_offset`: a number that `plan` adds to each episode number.
 - `title`: the episode title. An empty text gives no title.
 - `pattern`: a regular expression that `plan` searches in the old stem.
@@ -168,7 +169,7 @@ Rule keys:
   or collection.
 - `name`: the name of an extra, in place of the old stem.
 - `pad`: the digit count of each number word in the name of an extra.
-- `language`: the language code of each subtitle of the rule.
+- `language`: the language code of each subtitle.
 - `tagless`: `true` gives each subtitle of the rule no language, region,
   or role.
 - `role`: `forced`, `sdh`, `singalong`, `singalong.sdh`, or
@@ -179,11 +180,10 @@ Rule keys:
   a subtitle folder of the folder above, only with `show` or `movie`.
 - `source`, `group`, `edition`: the field of that name in the
   `INFO.yaml` entry. Without the key, `plan` reads it from the old name.
-- `readme`: `true` makes the file the release-notes file of its new folder.
+- `readme`: `true` makes the file the release notes of its new folder.
 - `kept_entries`: a list of the keys of an old `INFO.yaml` that the new
   file keeps. Put it on the `remove` rule of that old file.
-- `ruling`: the `id` of a `[[ruling]]` table. Each row of the rule
-  carries this id.
+- `ruling`: the `id` of a `[[ruling]]` table, on each row of the rule.
 - `film_folder`: the folder of a film of a show, `s<NN>.<name>` or
   `s<NN>.<k>.<name>`, with `show` and `season = 0`, without `extra`.
 - `tmdb`: the TMDb id of the show or film, for its `INFO.yaml`. It needs
@@ -231,8 +231,8 @@ video-library plan --listing listing.tsv --streams streams.tsv \
   - `remove`: move the file to `_removed/`.
   - `delete`: the command `delete` deletes the file.
   - `create`: make the new file from `preview/`.
-  - `keep`: leave the file. The old path and the new path are equal. A
-    kept file that takes a new width gets a `move` row.
+  - `keep`: leave the file. The old and new paths are equal. A kept
+    file that takes a new width gets a `move` row.
   - `rmdir`: remove the old folder after it is empty.
 - `PLAN.txt`: the rows by new folder, for review.
 - `RULINGS.txt`: each open case, its options, the recommendation, and

@@ -167,6 +167,9 @@ class Placement:
             return 'file'
         if not rule and self._library_nomedia:
             return 'keep'
+        # An `INFO.yaml` file can hold entries that its new file drops.
+        if rule and rule.rest and self._file_name.lower() != 'info.yaml':
+            return rule.rest
         return 'unplanned'
 
     @property
