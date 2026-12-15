@@ -47,7 +47,11 @@ class PlacementTests(TestCase):
             ('Junk/a.mkv', {'action': 'remove'}, 'remove'),
             ('Keep/k.mkv', {'action': 'keep'}, 'keep'),
             ('late/show.s01e02-thumb.jpg', {'show': 'x'}, 'thumb'),
-            ('late/show.s01e02-rekako-thumb.jpg', {'show': 'x'}, 'remove'),
+            (
+                'late/show.s01e02-www.x.example-thumb.jpg',
+                {'show': 'x'},
+                'remove',
+            ),
             ('Keep/k.en.srt', {'action': 'keep'}, 'keep'),
             ('Keep/k-poster.jpg', {'action': 'keep', 'movie': 'k'}, 'keep'),
             ('Keep/INFO.yaml', {'action': 'keep'}, 'keep'),
@@ -59,7 +63,9 @@ class PlacementTests(TestCase):
             ('Pack/pack_meta.xml', None, 'remove'),
             ('Film/www.x.example.txt', None, 'remove'),
             ('Film/www.Site.MX.jpg', None, 'remove'),
-            ('Film/Kosola Laradu Linezo Site.txt', None, 'remove'),
+            ('Film/Added From www.x.example.txt', None, 'remove'),
+            ('Film/a_www.x.example.txt', None, 'remove'),
+            ('Film/x.www.x.example.txt', None, 'remove'),
             ('Film/Subs/2_English.srt', None, 'subtitle'),
             ('Film/Film.idx', None, 'subtitle'),
             ('Film/Film.smi', None, 'subtitle'),
@@ -172,7 +178,11 @@ class PlacementTests(TestCase):
                 'remove',
             ),
             ('x/film.one-www.x.example-thumb.jpg', {'show': 'x'}, 'thumb'),
-            ('x/film.one-rekako-sample.jpg', {'movie': 'f.2001'}, 'remove'),
+            (
+                'x/film.one-www.x.example-sample.jpg',
+                {'movie': 'f.2001'},
+                'remove',
+            ),
             ('x/.actors/www.site-poster.jpg', {'movie': 'f.2001'}, 'remove'),
         ):
             with t.subTest(f'{path} {fields} beside its video'):
@@ -190,7 +200,7 @@ class PlacementTests(TestCase):
         for path, fields, expected in (
             ('x/f.one.jpg', {'movie': 'f.2001'}, 'image'),
             ('x/f.one_art.jpg', {'show': 'x'}, 'image'),
-            ('x/f.one-rekako.jpg', {'movie': 'f.2001'}, 'remove'),
+            ('x/f.one-www.x.example.jpg', {'movie': 'f.2001'}, 'remove'),
             ('x/f.one-thumb.jpg', {'show': 'x'}, 'thumb'),
             ('x/f.one-poster.jpg', {'movie': 'f.2001'}, 'artwork'),
             ('x/f.one-poster.jpg', {'show': 'x'}, 'unplanned'),
@@ -207,6 +217,16 @@ class PlacementTests(TestCase):
                 ret = t.placement.kind
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('an image with www. after a dot beside its video'):
+            t.placement._path = 'x/f1.www.2001.jpg'
+            t.placement._rule = rule(movie='f1.2001')
+            t.placement._movie_nfo = False
+            t.placement._listed_videos = frozenset({'x/f1.www.2001'})
+
+            ret = t.placement.kind
+
+            t.assertEqual(ret, 'remove')
 
     def test_season(t) -> None:
         for path, fields, expected in (

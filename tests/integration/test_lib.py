@@ -2637,13 +2637,13 @@ class WritePlanTests(TestCase):
                     f'new path used 2 times: shows/x/tvshow.nfo; {sources}',
                 )
 
-    def test_artwork_with_an_advert_word(t) -> None:
-        video = 'x/film.one.2001.1080p.bluray-rekako'
+    def test_artwork_with_a_web_address(t) -> None:
+        video = 'x/film.one.2001.1080p.bluray-www.x.example'
         files = [
             f'{video}.mkv',
             f'{video}-poster.jpg',
             f'{video}-sample.jpg',
-            'x/rekako-poster.jpg',
+            'x/www.x.example-poster.jpg',
         ]
         t.inputs['listing'].write_text(listing_of(files))
 
@@ -2665,7 +2665,8 @@ class WritePlanTests(TestCase):
                 rows,
             )
             t.assertIn(
-                'remove\tx/rekako-poster.jpg\t_removed/x/rekako-poster.jpg\t',
+                'remove\tx/www.x.example-poster.jpg\t'
+                '_removed/x/www.x.example-poster.jpg\t',
                 rows,
             )
 
@@ -2682,8 +2683,8 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
-        with t.subTest('the thumb of an episode with an advert word'):
-            episode = 's/Show.X.S01E01.WEB-REKAKO'
+        with t.subTest('the thumb of an episode with a web address'):
+            episode = 's/Show.X.S01E01.WEB-www.x.example'
             t.inputs['listing'].write_text(
                 listing_of([f'{episode}.mkv', f'{episode}-thumb.jpg'])
             )

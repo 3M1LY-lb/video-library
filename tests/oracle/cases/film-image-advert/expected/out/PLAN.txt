@@ -8,15 +8,15 @@ The apply step skips that entry until you rule.
 folder: movies/f1.2001
 
 f1.2001.mkv
-was: staging/F1.2001.GRP/f1.2001-rekako.mkv
+was: staging/F1.2001.GRP/f1.2001-www.x.example.mkv
 
 INFO.yaml
 was: nothing, this is a new file
 
 folder: _removed/staging/F1.2001.GRP
 
-f1.2001-rekako.jpg
-was: staging/F1.2001.GRP/f1.2001-rekako.jpg
+f1.2001-www.x.example.jpg
+was: staging/F1.2001.GRP/f1.2001-www.x.example.jpg
 
 folder: none, these old folders go when they are empty
 

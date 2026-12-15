@@ -1,5 +1,5 @@
-remove	staging/F1.2001.GRP/f1.2001-rekako.jpg	_removed/staging/F1.2001.GRP/f1.2001-rekako.jpg	
-move	staging/F1.2001.GRP/f1.2001-rekako.mkv	movies/f1.2001/f1.2001.mkv	
+remove	staging/F1.2001.GRP/f1.2001-www.x.example.jpg	_removed/staging/F1.2001.GRP/f1.2001-www.x.example.jpg	
+move	staging/F1.2001.GRP/f1.2001-www.x.example.mkv	movies/f1.2001/f1.2001.mkv	
 create		movies/f1.2001/INFO.yaml	
 rmdir	staging/F1.2001.GRP		
 rmdir	staging		
