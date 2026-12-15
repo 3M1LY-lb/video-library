@@ -34,6 +34,7 @@ TAG_CHOICES = {
 }
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
+REST_ACTIONS = frozenset(('remove',))
 LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
 # The form that `LABEL` matches, in the words of a stop line.
 _LABEL_FORM = 'a text of words of a-z and 0-9, with one dot between words'
@@ -111,6 +112,7 @@ class Rule(NamedTuple):
     order: str = ''
     other: str = ''
     action: str = ''
+    rest: str = ''
     season: int | None = None
     episode: int | None = None
     episode_count: int | None = None

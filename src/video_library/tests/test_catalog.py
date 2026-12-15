@@ -239,6 +239,41 @@ class CatalogTests(TestCase):
                 'or remove',
             )
 
+        with t.subTest('reads rest'):
+            tables = [{'match': 'x', 'rest': 'remove'}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(ret[0].rest, 'remove')
+
+        with t.subTest('raises ValueError on an unknown rest'):
+            tables = [{'match': 'x', 'rest': 'keep'}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown rest: 'keep'; rule 'x'; one of remove",
+            )
+
+        with t.subTest('raises ValueError on a rest that is not a text'):
+            tables = [{'match': 'x', 'rest': ['remove']}]
+            t.catalog._tables = {'rule': tables}
+            t.catalog.__dict__.pop('_rules', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._rules
+
+            t.assertEqual(
+                str(caught.exception),
+                "unknown rest: ['remove']; rule 'x'; one of remove",
+            )
+
         with t.subTest('reads each role, also an empty one'):
             tables = [
                 {'match': 'forced', 'role': 'forced'},
@@ -1440,6 +1475,10 @@ class ChoicesTests(TestCase):
     def test_joins_the_choices_in_sorted_order(t) -> None:
         ret = _choices(frozenset(('b', 'c', 'a')))
         t.assertEqual(ret, 'a, b, or c')
+
+    def test_gives_one_choice_alone(t) -> None:
+        ret = _choices(frozenset(('a',)))
+        t.assertEqual(ret, 'a')
 
 
 class ExpressionTests(TestCase):
