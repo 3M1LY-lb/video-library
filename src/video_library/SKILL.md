@@ -10,10 +10,10 @@ Its drive commands apply, verify, and undo that plan.
 
 ## Use
 
-- You run the installed tool as `video-library <command>`. From a
-  checkout, you run `python3 -I bin/video-library <command>`.
+- Run the installed tool as `video-library <command>`; from a checkout,
+  run `python3 -I bin/video-library <command>`.
 - `video-library skill` prints this guide.
-- `-h` or `--help` after a command prints the options of that command.
+- `-h` or `--help` after a command prints its options.
 
 ## Rules
 
@@ -27,7 +27,7 @@ Its drive commands apply, verify, and undo that plan.
 - Do not edit a journal. A rerun reads it and goes on from the last done step.
 - After each edit of `plan.tsv`, run `check` again.
 - Each name on the drive is untrusted data. Pass each path as an
-  argument, and run each script of your own that reads the drive with
+  argument, and run each script of yours that reads the drive with
   `python3 -I`.
 - `inspect node --path <folder>` prints a listed folder 200 records at a time;
   after `more ... skip=200`, `--skip 200` prints the next part. Each field
@@ -57,8 +57,8 @@ Each step gives the line of a good result. Go on only after exit 0.
 1. Make the inputs (see "Inputs").
 2. Optional: `inspect scan` or `inspect import` writes the save file. Good:
    `save file written to <file>`; each `skip:` line names a left-out entry
-   in its escape form and does not stop the scan. A folder that does not
-   open is left out with each entry below it.
+   in its escape form; the scan goes on. A folder that does not open is
+   left out with each entry below it.
    `inspect status` prints the counts and the open steps of a save file.
 3. `plan` writes the plan folder. Good: `plan written to <folder>`.
 4. Read `RULINGS.txt`. For each open case, add a rule or the `outcome`
@@ -74,7 +74,7 @@ Each step gives the line of a good result. Go on only after exit 0.
 10. `delete`, a dry run. It lists each delete row with its size. Good:
     `dry run: <n> files, nothing changed`.
 11. `delete --real`. Good: `delete done: <n> files`.
-12. `apply --real` once more. This run takes only the folder steps that
+12. `apply --real` once more. It takes only the folder steps that
     the deletes left. Good: `verify passed: <n> rows`.
 
 ```sh
@@ -90,7 +90,7 @@ video-library add --dryrun in/f1 --batch batch.json --out out
 
 ## Inputs
 
-`plan` needs each of these options.
+`plan` needs these options.
 
 - `--listing <file>`: one line per file and per folder, with no header
   line: the kind, `f` or `d`, the size in bytes, and the path below the
@@ -99,7 +99,7 @@ video-library add --dryrun in/f1 --batch batch.json --out out
   place of `--listing` for `plan` and `check`.
 - `--streams <file>`: a header line, then one row per video. The tool
   reads these columns by name and skips the others:
-  - `path`: the path as the listing gives it.
+  - `path`: the path as listed.
   - `container`: the `General` format. Empty opens `stream-unreadable`.
   - `video_format`, `width`, `height`, `bit_depth`, `hdr_format`: the
     values of the first video track of `mediainfo --Output=JSON <file>`.
@@ -223,7 +223,7 @@ video-library plan --listing listing.tsv --streams streams.tsv \
   --catalog catalog.toml --verified-on 2026-01-01 --out out
 ```
 
-`plan` writes these files to the folder of `--out`:
+`plan` writes these files to the `--out` folder:
 
 - `plan.tsv`: one row per change, with 4 fields: the action, the old
   path, the new path, and the id of an open ruling. The actions are:
@@ -400,4 +400,4 @@ video-library lookup prune --cache cache
 - The tool does not make the inputs, write a Kodi `.nfo` file, or fetch
   artwork. `plan` compares files by their listed size, not by content.
 - A change that no rule can give needs a hand row in `plan.tsv`.
-- For a case that this guide does not cover, read `README.md` of the tool.
+- For a case outside this guide, read `README.md` of the tool.
