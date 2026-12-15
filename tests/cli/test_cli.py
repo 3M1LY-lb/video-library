@@ -5389,6 +5389,206 @@ class AddCommandTests(TestCase):
 
         t.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 
+    def test_add_plan_replace(t) -> None:
+        out = t.base / 'plan'
+        place = t.arrival.relative_to(t.drive).as_posix()
+        old = t.drive / 'movies' / 'f.2002'
+        old.mkdir()
+        ident = tmdb_film(recent())['id']
+        files = {
+            'f.2002.mkv': b'old-video',
+            'f.2002.en.srt': b'1\n',
+            'f.2002-poster.jpg': b'p',
+            'INFO.yaml': f'tmdb: {ident}\nfiles:\n  f.2002.mkv:\n    group: x\n',
+        }
+        for name, data in files.items():
+            if isinstance(data, str):
+                data = data.encode()
+            (old / name).write_bytes(data)
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace', '--batch',
+            str(batch), '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertEqual(
+            sorted(
+                row
+                for row in (out / 'plan.tsv').read_text().splitlines()
+                    if row.startswith(('create\t', 'move\t', 'remove\t'))
+            ),
+            [
+                'create\t\tmovies/f.2002/INFO.yaml\t',
+                f'move\t{place}/F.2002.1080p-GRP.mkv\tmovies/f.2002/f.2002.mkv\t',
+                'remove\tmovies/f.2002/INFO.yaml\t_removed/movies/f.2002/INFO.yaml\t',
+                'remove\tmovies/f.2002/f.2002-poster.jpg\t_removed/movies/f.2002/f.2002-poster.jpg\t',
+                'remove\tmovies/f.2002/f.2002.en.srt\t_removed/movies/f.2002/f.2002.en.srt\t',
+                'remove\tmovies/f.2002/f.2002.mkv\t_removed/movies/f.2002/f.2002.mkv\t',
+            ],
+        )  # fmt: skip
+
+        # check reads the plan that add writes, so the add asserts first.
+        checked = run(
+            'check', '--listing', str(out / 'listing.tsv'), '--plan',
+            str(out / 'plan.tsv'), '--catalog', str(out / 'catalog.toml'),
+        )  # fmt: skip
+
+        t.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
+    def test_add_plan_replace_two_videos(t) -> None:
+        out = t.base / 'plan'
+        old = t.drive / 'movies' / 'f.2002'
+        old.mkdir()
+        (old / 'f.2002.mkv').write_bytes(b'old-video')
+        (old / 'f.2002.x.mkv').write_bytes(b'x-video')
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace', '--batch',
+            str(batch), '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'question: the film folder holds 2 videos: --label <word>\tpath=movies/f.2002',
+                'add stopped: 1 arrival with a question; no plan written',
+            ],
+        )  # fmt: skip
+        t.assertFalse((out / 'plan.tsv').exists())
+
+    def test_add_plan_replace_nested_film(t) -> None:
+        out = t.base / 'plan'
+        old = t.drive / 'movies' / 'f.2002'
+        (old / 'x.2001').mkdir(parents=True)
+        (old / 'f.2002.mkv').write_bytes(b'old-video')
+        (old / 'x.2001' / 'x.2001.mkv').write_bytes(b'x-video')
+        (old / 'x.2001' / 'x.2001.nfo').write_bytes(b'n')
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace', '--batch',
+            str(batch), '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout.splitlines()[-3:],
+            [
+                'question: the film folder holds 2 videos: --label <word>\tpath=movies/f.2002',
+                'question: the film folder holds the folder x.2001: --label <word>\tpath=movies/f.2002/x.2001',
+                'add stopped: 1 arrival with a question; no plan written',
+            ],
+        )  # fmt: skip
+        t.assertFalse((out / 'plan.tsv').exists())
+
+    def test_add_plan_replace_in_a_collection(t) -> None:
+        out = t.base / 'plan'
+        place = t.arrival.relative_to(t.drive).as_posix()
+        collection = t.drive / 'movies' / 'c'
+        (collection / 'f.2002').mkdir(parents=True)
+        (collection / 'x.2001').mkdir()
+        (collection / 'c-poster.jpg').write_bytes(b'p')
+        (collection / 'f.2002' / 'f.2002.mkv').write_bytes(b'old-video')
+        (collection / 'x.2001' / 'x.2001.mkv').write_bytes(b'x-video')
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace',
+            '--custom-collection', 'c', '--batch', str(batch), '--out',
+            str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        rows = sorted(
+            row
+            for row in (out / 'plan.tsv').read_text().splitlines()
+                if row.startswith(('create\t', 'keep\t', 'move\t', 'remove\t'))
+        )  # fmt: skip
+        t.assertEqual(
+            rows,
+            [
+                'create\t\tmovies/c/f.2002/INFO.yaml\t',
+                'keep\tmovies/c/c-poster.jpg\tmovies/c/c-poster.jpg\t',
+                'keep\tmovies/c/x.2001/x.2001.mkv\tmovies/c/x.2001/x.2001.mkv\t',
+                f'move\t{place}/F.2002.1080p-GRP.mkv\tmovies/c/f.2002/f.2002.mkv\t',
+                'remove\tmovies/c/f.2002/f.2002.mkv\t_removed/movies/c/f.2002/f.2002.mkv\t',
+            ],
+        )  # fmt: skip
+
+    def test_add_plan_replace_folder_in_extras(t) -> None:
+        out = t.base / 'plan'
+        old = t.drive / 'movies' / 'f.2002'
+        (old / 'extras' / 'x.2001').mkdir(parents=True)
+        (old / 'f.2002.mkv').write_bytes(b'old-video')
+        (old / 'extras' / 'x.2001' / 'x.2001.mkv').write_bytes(b'x-video')
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace', '--batch',
+            str(batch), '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'question: the film folder holds the folder extras/x.2001: --label <word>\tpath=movies/f.2002/extras/x.2001',
+                'add stopped: 1 arrival with a question; no plan written',
+            ],
+        )  # fmt: skip
+        t.assertFalse((out / 'plan.tsv').exists())
+
+    def test_add_plan_replace_unknown_type(t) -> None:
+        out = t.base / 'plan'
+        old = t.drive / 'movies' / 'f.2002'
+        old.mkdir()
+        (old / 'f.2002.mkv').write_bytes(b'old-video')
+        (old / 'x.2001.iso').write_bytes(b'x-video')
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace', '--batch',
+            str(batch), '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'question: the film folder holds a file of an unknown type: --label <word>\tpath=movies/f.2002/x.2001.iso',
+                'add stopped: 1 arrival with a question; no plan written',
+            ],
+        )  # fmt: skip
+        t.assertFalse((out / 'plan.tsv').exists())
+
     def test_add_plan_out_in_the_root(t) -> None:
         out = t.drive / 'plan'
 

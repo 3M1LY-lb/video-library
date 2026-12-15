@@ -31,6 +31,7 @@ def identity_of(
     identity.held = [Mock(spec=['path'], path=path) for path in held]
     identity.film_folder = film_folder
     identity.table = table
+    identity.replaced = ''
     return identity
 
 

@@ -1229,6 +1229,7 @@ class IdentifyTests(TestCase):
                         {},
                         None,
                         None,
+                        replace=False,
                     )
                 ],
             )
@@ -1285,6 +1286,7 @@ class IdentifyTests(TestCase):
                         {'tmdb': 1001, 'label': 'x'},
                         'film',
                         sentinel.root,
+                        replace=False,
                     )
                 ],
             )
@@ -1363,7 +1365,10 @@ class IdentifiedTests(TestCase):
     def test__identified(t) -> None:
         with t.subTest('returns the cache and the identities'):
             ret = cli._identified(
-                identify_arguments(label='x', root=sentinel.root), 'add'
+                identify_arguments(
+                    label='x', root=sentinel.root, replace=True
+                ),
+                'add',
             )
 
             t.assertEqual(
@@ -1376,12 +1381,23 @@ class IdentifiedTests(TestCase):
                 {'label': 'x'},
                 None,
                 sentinel.root,
+                replace=True,
             )
 
         for label, values, cache_stop, stop, expected in (
             (
                 'stops at a flag with several folders',
                 {'folders': [sentinel.a, sentinel.b], 'kind': 'film'},
+                None,
+                None,
+                (
+                    'add stopped: a flag needs 1 folder; edit the rule '
+                    'table for several\n'
+                ),
+            ),
+            (
+                'stops at --replace with several folders',
+                {'folders': [sentinel.a, sentinel.b], 'replace': True},
                 None,
                 None,
                 (
@@ -1486,6 +1502,7 @@ def identify_arguments(**values: object) -> Namespace:
         'order': None,
         'kind': None,
         'root': None,
+        'replace': False,
     }
     return Namespace(**(defaults | values))
 

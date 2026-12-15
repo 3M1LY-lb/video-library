@@ -254,6 +254,11 @@ class Addition:
         return '\n'.join([*self._keep_tables, *self._arrival_tables])
 
     @cached_property
+    def _remove_tables(self) -> list[str]:
+        """The remove rule of the film folder that each arrival replaces."""
+        raise NotImplementedError
+
+    @cached_property
     def _keep_tables(self) -> list[str]:
         """The keep rule of each touched folder."""
         return [_keep_table(folder) for folder in self._touched]
@@ -451,6 +456,13 @@ def _top_folder(path: str) -> str:
     """Return the first 2 parts of `path`: for a film folder, its
     collection folder, or the film folder itself without a collection."""
     return '/'.join(path.split('/')[:2])
+
+
+def _rule_table(folder: str, action: str) -> str:
+    """Return the `[[rule]]` table that gives each file below `folder` the
+    `action`: `remove` moves it to `_removed/`, and `keep` keeps it at its
+    path."""
+    raise NotImplementedError
 
 
 def _keep_table(folder: str) -> str:

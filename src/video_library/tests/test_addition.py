@@ -19,7 +19,11 @@ def scan_of(lines: list[str], skipped: list[str] | None = None) -> Mock:
 
 
 def identity_of(
-    place: str, held: list[str], film_folder: str, table: str = ''
+    place: str,
+    held: list[str],
+    film_folder: str,
+    table: str = '',
+    replaced: str = '',
 ) -> Mock:
     """Return an identity double of the arrival at `place`."""
     identity = Mock(spec=addition.Identity)
@@ -27,6 +31,7 @@ def identity_of(
     identity.held = [Mock(spec=['path'], path=path) for path in held]
     identity.film_folder = film_folder
     identity.table = table
+    identity.replaced = replaced
     return identity
 
 
@@ -318,14 +323,29 @@ class AdditionTests(TestCase):
         )
 
     def test_catalog(t) -> None:
+        t.addition._remove_tables = ['[[rule]]\nr = 1\n']
         t.addition._keep_tables = ['[[rule]]\nk = 1\n']
         t.addition._arrival_tables = ['[[rule]]\na = 1\n', '[[rule]]\nb = 1\n']
 
         ret = t.addition.catalog
 
         t.assertEqual(
-            ret, '[[rule]]\nk = 1\n\n[[rule]]\na = 1\n\n[[rule]]\nb = 1\n'
+            ret,
+            '[[rule]]\nr = 1\n\n[[rule]]\nk = 1\n\n[[rule]]\na = 1\n\n'
+            '[[rule]]\nb = 1\n',
         )
+
+    @patch(f'{SRC}._rule_table', autospec=True, return_value='r')
+    def test__remove_tables(t, rule_table: Mock) -> None:
+        t.addition._identities = [
+            identity_of('in/a', [], 'm/a', replaced='m/a'),
+            identity_of('in/b', [], 'm/b'),
+        ]
+
+        ret = t.addition._remove_tables
+
+        t.assertEqual(ret, ['r'])
+        rule_table.assert_called_once_with('m/a', 'remove')
 
     @patch(f'{SRC}._keep_table', autospec=True)
     def test__keep_tables(t, keep_table: MagicMock) -> None:
@@ -612,6 +632,24 @@ class TopFolderTests(TestCase):
         with t.subTest('a film folder'):
             ret = addition._top_folder('movies/x.2001')
             t.assertEqual(ret, 'movies/x.2001')
+
+
+class RuleTableTests(TestCase):
+    """Unit tests for video_library.addition._rule_table."""
+
+    @patch(f'{SRC}.toml_value', autospec=True, return_value='"v"')
+    def test__rule_table(t, toml_value: Mock) -> None:
+        for action, expected in (
+            ('remove', '[[rule]]\nmatch = "v"\naction = "remove"\n'),
+            ('keep', '[[rule]]\nmatch = "v"\naction = "keep"\n'),
+        ):
+            with t.subTest(action):
+                toml_value.reset_mock()
+
+                ret = addition._rule_table('m/f1.2001', action)
+
+                t.assertEqual(ret, expected)
+                toml_value.assert_called_once_with('^m/f1\\.2001/')
 
 
 class KeepTableTests(TestCase):

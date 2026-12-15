@@ -63,6 +63,7 @@ def identities(
     keys: dict[str, str | int],
     kind: str | None,
     root: Path | None,
+    replace: bool,
 ) -> list['Identity']:
     """Return the identity of each arrival folder in 1 saved library.
 
@@ -80,6 +81,9 @@ def identities(
         `film`, `series`, or None for a film without `--type`.
     root
         The root folder of the listed paths that `--root` gives, or None.
+    replace
+        Whether `--replace` gives the arrival the place of the film folder
+        that the library holds.
 
     Returns
     -------
@@ -103,7 +107,9 @@ def identities(
     # which is full before the first read.
     call: list[Identity] = []
     call.extend(
-        Identity(folder, tree, save_file.name, cache, keys, kind, call, known)
+        Identity(
+            folder, tree, save_file.name, cache, keys, kind, call, known, False
+        )
         for folder in folders
     )
     return call
@@ -156,7 +162,8 @@ class Identity:
     the flags, and `kind` the `--type` of the folder, or None: the folder
     then reads as a film. `call` holds the identity of each arrival folder
     of the call, this one included. `root` is the root folder of the
-    listed paths.
+    listed paths. `replace` holds `--replace`: the arrival takes the place
+    of the film folder of the rule.
     """
 
     def __init__(
@@ -169,6 +176,7 @@ class Identity:
         kind: str | None,
         call: list['Identity'],
         root: Path,
+        replace: bool,
     ) -> None:
         self.folder = folder
         self._tree = tree
@@ -178,6 +186,7 @@ class Identity:
         self._raw_kind = kind
         self._call = call
         self.root = root
+        self._replace = replace
 
     @cached_property
     def records(self) -> list[list[str]]:
@@ -655,6 +664,62 @@ class Identity:
         ]
 
     @cached_property
+    def _count_questions(self) -> list[list[str]]:
+        """The question of a replaced film folder that holds 2 or more
+        copies."""
+        raise NotImplementedError
+
+    @cached_property
+    def _folder_questions(self) -> list[list[str]]:
+        """The question of each folder of `_inner_folders`, with the path of
+        the folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _inner_folders(self) -> list[str]:
+        """The folders below the replaced film folder that hold a listed file
+        at any depth, as paths below it: each folder directly in the film
+        folder apart from `extras`, and each folder directly in `extras`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _inner_paths(self) -> list[str]:
+        """The path below the replaced film folder of each folder below it
+        that holds a listed file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _type_questions(self) -> list[list[str]]:
+        """The question of each file of `_replaced_files` of a type that
+        `_known_type` does not know."""
+        raise NotImplementedError
+
+    @cached_property
+    def _replaced_files(self) -> list[str]:
+        """The path of each listed file directly in the replaced film folder
+        or directly in its `extras` folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _holder_questions(self) -> list[list[str]]:
+        """The question of each folder that holds the film, apart from the
+        replaced film folder, without `--label`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _replaced_folder(self) -> str:
+        """The film folder of the rule with `--replace` when the library
+        lists a file at the new path, or an empty text."""
+        raise NotImplementedError
+
+    @cached_property
+    def _copy_count(self) -> int:
+        """The count of the copies below the replaced film folder, as the
+        `copies` field of its `node` record gives it: each subfolder counts,
+        such as the folder of another film, apart from `extras/`."""
+        raise NotImplementedError
+
+    @cached_property
     def _namesake_questions(self) -> list[list[str]]:
         """The question of each namesake that another `--type` files,
         without `--type`."""
@@ -885,6 +950,12 @@ class Identity:
             return ''
         return self._table
 
+    @cached_property
+    def replaced(self) -> str:
+        """The film folder that the add replaces, or an empty text while a
+        question is open."""
+        raise NotImplementedError
+
 
 class _Walk(NamedTuple):
     """The listed files and the skip lines of the walk of a folder, the stop
@@ -916,6 +987,19 @@ def _miss_question(lines: list[str]) -> str:
     if lines[0].startswith('miss:'):
         return _NO_ENTRY
     return f'question: {len(lines)} cache entries: --id <id>'
+
+
+def _top_folder(path: str) -> str:
+    """Return the first part of a path below a film folder, or its first 2
+    parts when the first part is `extras`."""
+    raise NotImplementedError
+
+
+def _known_type(path: str) -> bool:
+    """Return whether a listed file has a type that a film folder holds by
+    rule: a video, a subtitle, a `.jpg` or `.png` image, an `.nfo` file, or
+    `INFO.yaml`."""
+    raise NotImplementedError
 
 
 def _key_text(folder: Folder) -> str:

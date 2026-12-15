@@ -593,6 +593,7 @@ def _identified(
             keys,
             arguments.kind,
             arguments.root,
+            False,
         )
     except RuntimeError:
         _print(f'{command} stopped: no home folder; give --cache <folder>')

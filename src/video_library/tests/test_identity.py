@@ -1,5 +1,6 @@
 import re
 import tomllib
+from inspect import Parameter, signature
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
@@ -28,7 +29,13 @@ class IdentityTests(TestCase):
             None,
             [],
             Path.cwd(),
+            replace=False,
         )
+
+    def test_replace_is_keyword_only(t) -> None:
+        parameter = signature(identity.Identity).parameters['replace']
+
+        t.assertIs(parameter.kind, Parameter.KEYWORD_ONLY)
 
     def test_records(t) -> None:
         t.identity._parts = ([['folder']], [['question: q']])
@@ -1009,10 +1016,29 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__held_questions(t) -> None:
+        t.identity._count_questions = [['question: c']]
+        t.identity._folder_questions = [['question: f']]
+        t.identity._type_questions = [['question: t']]
+        t.identity._holder_questions = [['question: h']]
+
+        ret = t.identity._held_questions
+
+        t.assertEqual(
+            ret,
+            [
+                ['question: c'],
+                ['question: f'],
+                ['question: t'],
+                ['question: h'],
+            ],
+        )
+
+    def test__holder_questions(t) -> None:
         folder = Mock(
             spec=identity.Folder, path='movies/f1.2001', key=('f1', 2001)
         )
         t.identity.held = [folder]
+        t.identity._replaced_folder = ''
         for label, kind, keys, expected in (
             (
                 'asks for a label',
@@ -1030,13 +1056,182 @@ class IdentityTests(TestCase):
             ('asks nothing of a series', SERIES, {}, []),
         ):
             with t.subTest(label):
-                vars(t.identity).pop('_held_questions', None)
+                vars(t.identity).pop('_holder_questions', None)
                 t.identity._kind = kind
                 t.identity._keys = keys
 
-                ret = t.identity._held_questions
+                ret = t.identity._holder_questions
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('skips the replaced film folder'):
+            vars(t.identity).pop('_holder_questions', None)
+            t.identity._kind = FILM
+            t.identity._keys = {}
+            t.identity._replaced_folder = 'movies/f1.2001'
+
+            ret = t.identity._holder_questions
+
+            t.assertEqual(ret, [])
+
+    def test__count_questions(t) -> None:
+        count = [
+            [
+                'question: the film folder holds 2 videos: --label <word>',
+                'path=movies/f1.2001',
+            ]
+        ]
+        for label, replaced, copies, expected in (
+            ('asks the count of 2 copies', 'movies/f1.2001', 2, count),
+            ('asks nothing of 1 copy', 'movies/f1.2001', 1, []),
+            ('asks nothing without a replaced folder', '', 2, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_count_questions', None)
+                t.identity._replaced_folder = replaced
+                t.identity._copy_count = copies
+
+                ret = t.identity._count_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__folder_questions(t) -> None:
+        t.identity._replaced_folder = 'movies/f1.2001'
+        t.identity._inner_folders = ['a', 'extras/f2.2002']
+
+        ret = t.identity._folder_questions
+
+        t.assertEqual(
+            ret,
+            [
+                [
+                    (
+                        'question: the film folder holds the folder a: '
+                        '--label <word>'
+                    ),
+                    'path=movies/f1.2001/a',
+                ],
+                [
+                    (
+                        'question: the film folder holds the folder '
+                        'extras/f2.2002: --label <word>'
+                    ),
+                    'path=movies/f1.2001/extras/f2.2002',
+                ],
+            ],
+        )
+
+    @patch(f'{SRC}._top_folder', autospec=True)
+    def test__inner_folders(t, top_folder: Mock) -> None:
+        top_folder.side_effect = ['f2.2002', 'extras', 'a', 'f2.2002']
+        t.identity._inner_paths = ['p1', 'p2', 'p3', 'p4']
+
+        ret = t.identity._inner_folders
+
+        t.assertEqual(ret, ['a', 'f2.2002'])
+        t.assertEqual(
+            top_folder.mock_calls,
+            [call('p1'), call('p2'), call('p3'), call('p4')],
+        )
+
+    def test__inner_paths(t) -> None:
+        t.tree.listed_files = {
+            'movies/f1.2001': [],
+            'movies/f1.2001/extras': [],
+            'movies/f1.2001/a/b': [],
+            'movies/f1.20010': [],
+            'movies/f2.2002': [],
+        }
+        for label, replaced, expected in (
+            ('gives the folders below the film folder', 'movies/f1.2001', ['extras', 'a/b']),
+            ('gives no folder without a replaced folder', '', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_inner_paths', None)
+                t.identity._replaced_folder = replaced
+
+                ret = t.identity._inner_paths
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}._known_type', autospec=True)
+    def test__type_questions(t, known_type: Mock) -> None:
+        known_type.side_effect = [True, False]
+        t.identity._replaced_files = [
+            'movies/f1.2001/f1.2001.mkv',
+            'movies/f1.2001/f2.2002.iso',
+        ]
+
+        ret = t.identity._type_questions
+
+        t.assertEqual(
+            ret,
+            [
+                [
+                    (
+                        'question: the film folder holds a file of an '
+                        'unknown type: --label <word>'
+                    ),
+                    'path=movies/f1.2001/f2.2002.iso',
+                ]
+            ],
+        )
+        t.assertEqual(
+            known_type.mock_calls,
+            [
+                call('movies/f1.2001/f1.2001.mkv'),
+                call('movies/f1.2001/f2.2002.iso'),
+            ],
+        )
+
+    def test__replaced_files(t) -> None:
+        root = Mock(spec=['path'], path='x.mkv')
+        top = Mock(spec=['path'], path='movies/f1.2001/f1.2001.mkv')
+        extra = Mock(spec=['path'], path='movies/f1.2001/extras/e.mkv')
+        nested = Mock(spec=['path'], path='movies/f1.2001/extras/a/a.mkv')
+        t.tree.listed_files = {
+            '': [root],
+            'movies/f1.2001': [top],
+            'movies/f1.2001/extras': [extra],
+            'movies/f1.2001/extras/a': [nested],
+        }
+        for label, replaced, expected in (
+            ('gives the files of the film folder and of extras', 'movies/f1.2001', [top.path, extra.path]),
+            ('gives no file without a replaced folder', '', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_replaced_files', None)
+                t.identity._replaced_folder = replaced
+
+                ret = t.identity._replaced_files
+
+                t.assertEqual(ret, expected)
+
+    def test__replaced_folder(t) -> None:
+        t.identity.film_folder = 'movies/f1.2001'
+        for label, replace, free, expected in (
+            ('gives the film folder of a taken path', True, False, 'movies/f1.2001'),
+            ('gives no folder of a free path', True, True, ''),
+            ('gives no folder without --replace', False, False, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_replaced_folder', None)
+                t.identity._replace = replace
+                t.identity._free = free
+
+                ret = t.identity._replaced_folder
+
+                t.assertEqual(ret, expected)
+
+    def test__copy_count(t) -> None:
+        t.identity._replaced_folder = 'movies/f1.2001'
+        t.tree.folders = {
+            'movies/f1.2001': Mock(spec=identity.Folder, copy_count=3)
+        }
+
+        ret = t.identity._copy_count
+
+        t.assertEqual(ret, 3)
 
     def test__namesake_questions(t) -> None:
         below = Mock(spec=identity.Folder, path='shows/g/s00.m5')
@@ -1166,6 +1361,19 @@ class IdentityTests(TestCase):
                 ret = t.identity._path_questions
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('asks nothing of a taken path with --replace'):
+            vars(t.identity).pop('_path_questions', None)
+            t.identity._kind = FILM
+            t.identity._long_names = []
+            t.identity.new_path = path
+            t.identity._free = False
+            t.identity._held_questions = []
+            t.identity._replace = True
+
+            ret = t.identity._path_questions
+
+            t.assertEqual(ret, [])
 
     def test__long_names(t) -> None:
         for label, path, expected in (
@@ -1402,6 +1610,20 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_replaced(t) -> None:
+        t.identity._replaced_folder = 'movies/f1.2001'
+        for label, questions, expected in (
+            ('gives the folder without a question', [], 'movies/f1.2001'),
+            ('gives no folder with a question', [['question: q']], ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('replaced', None)
+                t.identity.questions = questions
+
+                ret = t.identity.replaced
+
+                t.assertEqual(ret, expected)
+
 
 class IdentitiesTests(TestCase):
     """Unit tests for video_library.identity.identities."""
@@ -1424,6 +1646,7 @@ class IdentitiesTests(TestCase):
             {'label': 'x'},
             'film',
             sentinel.root,
+            replace=True,
         )
 
         t.assertEqual(ret, [identity_class.return_value] * 2)
@@ -1441,11 +1664,17 @@ class IdentitiesTests(TestCase):
                     'film',
                     ret,
                     known_root.return_value,
+                    replace=True,
                 )
                 for folder in folders
             ],
         )
         t.assertIs(identity_class.call_args.args[6], ret)
+
+    def test_replace_is_keyword_only(t) -> None:
+        parameter = signature(identity.identities).parameters['replace']
+
+        t.assertIs(parameter.kind, Parameter.KEYWORD_ONLY)
 
 
 class KnownRootTests(TestCase):
@@ -1503,6 +1732,46 @@ class MissQuestionTests(TestCase):
         ):
             with t.subTest(label):
                 ret = identity._miss_question(lines)
+
+                t.assertEqual(ret, expected)
+
+
+class TopFolderTests(TestCase):
+    """Unit tests for video_library.identity._top_folder."""
+
+    def test__top_folder(t) -> None:
+        for label, path, expected in (
+            ('gives a folder of the film folder', 'a', 'a'),
+            ('gives the top of a deeper folder', 'a/b', 'a'),
+            ('gives the extras folder', 'extras', 'extras'),
+            ('gives a folder of extras', 'extras/a/b', 'extras/a'),
+        ):
+            with t.subTest(label):
+                ret = identity._top_folder(path)
+
+                t.assertEqual(ret, expected)
+
+
+class KnownTypeTests(TestCase):
+    """Unit tests for video_library.identity._known_type."""
+
+    def test__known_type(t) -> None:
+        for path, expected in (
+            ('f1/f1.MKV', True),
+            ('f1/f1.en.srt', True),
+            ('f1/f1-poster.jpg', True),
+            ('f1/f1.png', True),
+            ('f1/f1.nfo', True),
+            ('f1/INFO.yaml', True),
+            ('f1/f1.iso', False),
+            ('f1/f1.mov', False),
+            ('f1/f1.txt', False),
+            ('f1/info.yaml', False),
+            ('f1/.nfo', False),
+            ('f1/nfo', False),
+        ):
+            with t.subTest(path):
+                ret = identity._known_type(path)
 
                 t.assertEqual(ret, expected)
 
