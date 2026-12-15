@@ -252,13 +252,13 @@ class AdditionTests(TestCase):
 
     def test__arrival_tables(t) -> None:
         t.addition._identities = [
-            identity_of('in/a', [], '', 'ta'),
-            identity_of('in/b', [], '', 'tb'),
+            identity_of('in/a', [], '', 'ta\n'),
+            identity_of('in/b', [], '', 'tb\n'),
         ]
 
         ret = t.addition._arrival_tables
 
-        t.assertEqual(ret, ['ta', 'tb'])
+        t.assertEqual(ret, ['ta\nrest = "remove"\n', 'tb\nrest = "remove"\n'])
 
     def test_streams(t) -> None:
         state = {

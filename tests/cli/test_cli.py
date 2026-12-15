@@ -5352,6 +5352,43 @@ class AddCommandTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+    def test_add_plan_rest(t) -> None:
+        out = t.base / 'plan'
+        place = t.arrival.relative_to(t.drive).as_posix()
+        (t.arrival / 'sub').mkdir()
+        for name in ('.dot', 'cover.jpg', 'sub/x.txt', 'x.txt'):
+            (t.arrival / name).write_text('x')
+        (t.arrival / 'empty.txt').write_text('')
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+            '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertEqual(
+            sorted(
+                row
+                for row in (out / 'plan.tsv').read_text().splitlines()
+                    if row.startswith('remove\t')
+            ),
+            [
+                f'remove\t{place}/.dot\t_removed/{place}/.dot\t',
+                f'remove\t{place}/cover.jpg\t_removed/{place}/cover.jpg\t',
+                f'remove\t{place}/empty.txt\t_removed/{place}/empty.txt\t',
+                f'remove\t{place}/sub/x.txt\t_removed/{place}/sub/x.txt\t',
+                f'remove\t{place}/x.txt\t_removed/{place}/x.txt\t',
+            ],
+        )  # fmt: skip
+
+        # check reads the plan that add writes, so the add asserts first.
+        checked = run(
+            'check', '--listing', str(out / 'listing.tsv'), '--plan',
+            str(out / 'plan.tsv'), '--catalog', str(out / 'catalog.toml'),
+        )  # fmt: skip
+
+        t.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
     def test_add_plan_out_in_the_root(t) -> None:
         out = t.drive / 'plan'
 

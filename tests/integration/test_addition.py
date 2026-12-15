@@ -116,7 +116,8 @@ class AdditionTests(TestCase):
             ret,
             '[[rule]]\nmatch = "^movies/x\\\\.2001/"\naction = "keep"\n'
             '\n[[rule]]\nmatch = "^movies/G\\\\.1999/"\naction = "keep"\n'
-            f'\n{F1_TABLE}\n{X_TABLE}',
+            f'\n{F1_TABLE}rest = "remove"\n'
+            f'\n{X_TABLE}rest = "remove"\n',
         )
         t.assertEqual(kept.action, 'keep')
         t.assertEqual((filed.movie, filed.label), ('x.2001', 'extended'))
