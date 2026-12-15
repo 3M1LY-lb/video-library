@@ -533,23 +533,29 @@ class Identity:
 
     @cached_property
     def _free(self) -> bool:
-        """Whether the library lists nothing at the new path."""
-        return self.new_path not in self._taken_paths
+        """Whether the library lists nothing at the new path: for a film,
+        no video at the new path with any extension."""
+        if self._kind.key != 'movie':
+            return self.new_path not in self._taken_paths
+        return _stem(self.new_path) not in self._taken_paths
 
     @cached_property
     def _taken_paths(self) -> set[str]:
-        """The listed paths that the new path can meet: the files of the
-        film folder, or each folder for a series."""
+        """The listed paths that the new path can meet: the stem of each
+        video of the film folder, or each folder for a series."""
         if self._kind.key != 'movie':
             return set(self._tree.folders)
-        listed = self._tree.listed_files.get(self.film_folder, [])
-        return {file.path for file in listed}
+        return {_stem(path) for path in self._film_videos}
 
     @cached_property
     def _film_videos(self) -> list[str]:
         """The listed videos of the film folder of the rule, without the
         videos of its subfolders."""
-        raise NotImplementedError
+        return [
+            file.path
+            for file in self._tree.listed_files.get(self.film_folder, [])
+                if is_video(file.path)
+        ]  # fmt: skip
 
     @cached_property
     def _found_questions(self) -> list[list[str]]:
@@ -1053,7 +1059,7 @@ def _miss_question(lines: list[str]) -> str:
 def _stem(path: str) -> str:
     """Return `path` without the extension of a video, and any other path
     as it is."""
-    raise NotImplementedError
+    return path.rpartition('.')[0] if is_video(path) else path
 
 
 def _top_folder(path: str) -> str:
