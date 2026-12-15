@@ -5441,6 +5441,42 @@ class AddCommandTests(TestCase):
 
         t.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 
+    def test_add_plan_replace_other_type(t) -> None:
+        out = t.base / 'plan'
+        place = t.arrival.relative_to(t.drive).as_posix()
+        old = t.drive / 'movies' / 'f.2002'
+        old.mkdir()
+        (old / 'f.2002.avi').write_bytes(b'old-video')
+        (old / 'INFO.yaml').write_text(
+            f'tmdb: {tmdb_film(recent())["id"]}\nfiles:\n  f.2002.avi:\n'
+            '    group: x\n'
+        )
+        batch = t.base / 'replace.json'
+        scanned = run(
+            'inspect', 'scan', '--root', str(t.drive), '--batch', str(batch)
+        )
+        t.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+
+        ret = run(
+            'add', '--plan', str(t.arrival), '--replace', '--batch',
+            str(batch), '--out', str(out), '--cache', str(t.cache),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertEqual(
+            sorted(
+                row
+                for row in (out / 'plan.tsv').read_text().splitlines()
+                    if row.startswith(('create\t', 'move\t', 'remove\t'))
+            ),
+            [
+                'create\t\tmovies/f.2002/INFO.yaml\t',
+                f'move\t{place}/F.2002.1080p-GRP.mkv\tmovies/f.2002/f.2002.mkv\t',
+                'remove\tmovies/f.2002/INFO.yaml\t_removed/movies/f.2002/INFO.yaml\t',
+                'remove\tmovies/f.2002/f.2002.avi\t_removed/movies/f.2002/f.2002.avi\t',
+            ],
+        )  # fmt: skip
+
     def test_add_plan_replace_two_videos(t) -> None:
         out = t.base / 'plan'
         old = t.drive / 'movies' / 'f.2002'

@@ -546,6 +546,12 @@ class Identity:
         return {file.path for file in listed}
 
     @cached_property
+    def _film_videos(self) -> list[str]:
+        """The listed videos of the film folder of the rule, without the
+        videos of its subfolders."""
+        raise NotImplementedError
+
+    @cached_property
     def _found_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
         library, the cache, the rule, the new path, the match, and the
@@ -1042,6 +1048,12 @@ def _miss_question(lines: list[str]) -> str:
     if lines[0].startswith('miss:'):
         return _NO_ENTRY
     return f'question: {len(lines)} cache entries: --id <id>'
+
+
+def _stem(path: str) -> str:
+    """Return `path` without the extension of a video, and any other path
+    as it is."""
+    raise NotImplementedError
 
 
 def _top_folder(path: str) -> str:

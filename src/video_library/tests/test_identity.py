@@ -772,9 +772,10 @@ class IdentityTests(TestCase):
 
         t.assertEqual(ret, 'mkv')
 
-    def test__free(t) -> None:
+    @patch(f'{SRC}._stem', autospec=True, return_value='movies/f1/f1')
+    def test__free(t, stem: Mock) -> None:
         t.identity.new_path = 'movies/f1/f1.mkv'
-        for taken, expected in (({'movies/f1/f1.mkv'}, False), (set(), True)):
+        for taken, expected in (({'movies/f1/f1'}, False), (set(), True)):
             with t.subTest(taken=taken):
                 vars(t.identity).pop('_free', None)
                 t.identity._taken_paths = taken
@@ -782,17 +783,32 @@ class IdentityTests(TestCase):
                 ret = t.identity._free
 
                 t.assertEqual(ret, expected)
+                stem.assert_called_with('movies/f1/f1.mkv')
 
-    def test__taken_paths(t) -> None:
-        with t.subTest('returns the files of the film folder'):
+        with t.subTest('compares the path of a series'):
+            vars(t.identity).pop('_free', None)
+            stem.reset_mock()
+            t.identity._kind = SERIES
+            t.identity.new_path = 'shows/x.ts'
+            t.identity._taken_paths = {'shows/x.ts'}
+
+            ret = t.identity._free
+
+            t.assertFalse(ret)
+            stem.assert_not_called()
+
+    @patch(f'{SRC}._stem', autospec=True, side_effect=lambda path: f's:{path}')
+    def test__taken_paths(t, stem: Mock) -> None:
+        with t.subTest('returns the stem of each video of the film folder'):
             t.identity._kind = FILM
-            t.identity.film_folder = 'movies/f1'
-            listed = Mock(spec=['path'], path='movies/f1/f1.mkv')
-            t.tree.listed_files = {'movies/f1': [listed], 'movies/g': []}
+            t.identity._film_videos = [
+                'movies/f1/f1.mkv',
+                'movies/f1/f1.x.avi',
+            ]
 
             ret = t.identity._taken_paths
 
-            t.assertEqual(ret, {'movies/f1/f1.mkv'})
+            t.assertEqual(ret, {'s:movies/f1/f1.mkv', 's:movies/f1/f1.x.avi'})
 
         with t.subTest('returns each folder for a series'):
             vars(t.identity).pop('_taken_paths', None)
@@ -802,6 +818,23 @@ class IdentityTests(TestCase):
             ret = t.identity._taken_paths
 
             t.assertEqual(ret, {'shows/g'})
+
+    def test__film_videos(t) -> None:
+        t.identity.film_folder = 'movies/f1'
+        t.tree.listed_files = {
+            'movies/f1': [
+                Mock(spec=['path'], path='movies/f1/f1.mkv'),
+                Mock(spec=['path'], path='movies/f1/f1.en.srt'),
+                Mock(spec=['path'], path='movies/f1/f1.x.avi'),
+            ],
+            'movies/f1/extras': [
+                Mock(spec=['path'], path='movies/f1/extras/e.mkv')
+            ],
+        }
+
+        ret = t.identity._film_videos
+
+        t.assertEqual(ret, ['movies/f1/f1.mkv', 'movies/f1/f1.x.avi'])
 
     def test__found_questions(t) -> None:
         names = (
@@ -1732,6 +1765,21 @@ class MissQuestionTests(TestCase):
         ):
             with t.subTest(label):
                 ret = identity._miss_question(lines)
+
+                t.assertEqual(ret, expected)
+
+
+class StemTests(TestCase):
+    """Unit tests for video_library.identity._stem."""
+
+    def test__stem(t) -> None:
+        for label, path, expected in (
+            ('drops the extension of a video', 'movies/f1/f1.2001.avi', 'movies/f1/f1.2001'),
+            ('keeps the path of a folder', 'shows/k.2004', 'shows/k.2004'),
+            ('keeps the path of another file', 'movies/f1/f1.2001.nfo', 'movies/f1/f1.2001.nfo'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = identity._stem(path)
 
                 t.assertEqual(ret, expected)
 
