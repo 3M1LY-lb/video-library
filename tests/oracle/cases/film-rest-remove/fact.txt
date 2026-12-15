@@ -1,0 +1,1 @@
+Rest: under rest = 'remove', plan stops at INFO.yaml, and not at a text file or a bare picture.

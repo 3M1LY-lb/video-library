@@ -1,0 +1,1 @@
+Rest: under rest = 'remove', plan moves a text file and a bare picture to _removed/.

@@ -1,0 +1,6 @@
+remove	staging/F1.2001/cover.jpg	_removed/staging/F1.2001/cover.jpg	
+move	staging/F1.2001/f1.2001.mkv	movies/f1.2001/f1.2001.mkv	
+remove	staging/F1.2001/x.txt	_removed/staging/F1.2001/x.txt	
+create		movies/f1.2001/INFO.yaml	
+rmdir	staging/F1.2001		
+rmdir	staging		
