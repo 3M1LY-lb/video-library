@@ -241,8 +241,9 @@ class Addition:
 
     @cached_property
     def catalog(self) -> str:
-        """The catalog as TOML text: a rule that keeps each touched folder,
-        then the rule of each arrival.
+        """The catalog as TOML text: the rule that removes each replaced
+        film folder, a rule that keeps each touched folder, then the rule
+        of each arrival. The first rule that fits a path wins.
 
         Raises
         ------
@@ -251,17 +252,23 @@ class Addition:
         ValueError
             A name is not UTF-8, or a walk refuses its start folder.
         """
-        return '\n'.join([*self._keep_tables, *self._arrival_tables])
+        return '\n'.join(
+            [*self._remove_tables, *self._keep_tables, *self._arrival_tables]
+        )
 
     @cached_property
     def _remove_tables(self) -> list[str]:
         """The remove rule of the film folder that each arrival replaces."""
-        raise NotImplementedError
+        return [
+            _rule_table(identity.replaced, 'remove')
+            for identity in self._identities
+                if identity.replaced
+        ]  # fmt: skip
 
     @cached_property
     def _keep_tables(self) -> list[str]:
         """The keep rule of each touched folder."""
-        return [_keep_table(folder) for folder in self._touched]
+        return [_rule_table(folder, 'keep') for folder in self._touched]
 
     @cached_property
     def _arrival_tables(self) -> list[str]:
@@ -462,14 +469,8 @@ def _rule_table(folder: str, action: str) -> str:
     """Return the `[[rule]]` table that gives each file below `folder` the
     `action`: `remove` moves it to `_removed/`, and `keep` keeps it at its
     path."""
-    raise NotImplementedError
-
-
-def _keep_table(folder: str) -> str:
-    """Return the `[[rule]]` table that keeps each file below `folder` at
-    its path."""
-    match = toml_value(f'^{re.escape(folder)}/')
-    return f'[[rule]]\nmatch = {match}\naction = "keep"\n'
+    pattern = toml_value(f'^{re.escape(folder)}/')
+    return f'[[rule]]\nmatch = {pattern}\naction = "{action}"\n'
 
 
 _REFUSED = (

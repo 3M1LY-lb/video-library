@@ -39,7 +39,8 @@ Its drive commands apply, verify, and undo that plan.
 - `identify <folder>...` prints the records, questions and rule tables of
   arrivals below the root of the save file, or of `--root <folder>` for an
   import; each `match` starts at the arrival path below it. Each of `--id`,
-  `--label`, `--custom-collection`, `--order`, `--type` takes 1 folder.
+  `--label`, `--custom-collection`, `--order`, `--type`, `--replace` takes 1
+  folder; `add --replace` moves the held film folder to `_removed/`.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals.
 - Branch on the exit code:
   - 0: the command passed or finished.
@@ -84,7 +85,7 @@ video-library inspect import --listing listing.tsv --batch batch.json
 video-library inspect status --batch batch.json
 video-library inspect node --listing listing.tsv --path shows/x
 video-library inspect has --listing listing.tsv --film f1 --year 2001
-video-library identify in/f1 --batch batch.json --cache cache
+video-library identify in/f1 --replace --batch batch.json --cache cache
 video-library add --dryrun in/f1 --batch batch.json --out out
 ```
 

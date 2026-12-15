@@ -293,6 +293,14 @@ def _add_arrivals(command: ArgumentParser) -> None:
     command.add_argument('--id', type=int, dest='tmdb', help=ID_HELP)
     command.add_argument('--label', type=_value, help=LABEL_HELP)
     command.add_argument(
+        '--replace',
+        action='store_true',
+        help=(
+            'Take the place of the film folder that holds the title; the plan '
+            'moves that folder to _removed/.'
+        ),
+    )
+    command.add_argument(
         '--custom-collection',
         dest='collection',
         type=_value,
@@ -578,7 +586,9 @@ def _identified(
         for key in FLAG_KEYS
             if getattr(arguments, key) is not None
     }  # fmt: skip
-    if len(arguments.folders) > 1 and (keys or arguments.kind):
+    if len(arguments.folders) > 1 and (
+        keys or arguments.kind or arguments.replace
+    ):
         _print(
             f'{command} stopped: a flag needs 1 folder; edit the rule table '
             'for several'
@@ -593,7 +603,7 @@ def _identified(
             keys,
             arguments.kind,
             arguments.root,
-            False,
+            replace=arguments.replace,
         )
     except RuntimeError:
         _print(f'{command} stopped: no home folder; give --cache <folder>')

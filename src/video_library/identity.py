@@ -20,7 +20,7 @@ from .kodi import clean_title
 from .listing import ListedFile, Listing
 from .names import slug
 from .paths import Layout, is_video
-from .placement import Film
+from .placement import IMAGES, SUBTITLES, Film
 from .reading import DriveScan
 from .records import record_fields
 from .tmdb import Cache, Entry, Miss
@@ -63,6 +63,7 @@ def identities(
     keys: dict[str, str | int],
     kind: str | None,
     root: Path | None,
+    *,
     replace: bool,
 ) -> list['Identity']:
     """Return the identity of each arrival folder in 1 saved library.
@@ -108,7 +109,15 @@ def identities(
     call: list[Identity] = []
     call.extend(
         Identity(
-            folder, tree, save_file.name, cache, keys, kind, call, known, False
+            folder,
+            tree,
+            save_file.name,
+            cache,
+            keys,
+            kind,
+            call,
+            known,
+            replace=replace,
         )
         for folder in folders
     )
@@ -176,6 +185,7 @@ class Identity:
         kind: str | None,
         call: list['Identity'],
         root: Path,
+        *,
         replace: bool,
     ) -> None:
         self.folder = folder
@@ -650,8 +660,92 @@ class Identity:
 
     @cached_property
     def _held_questions(self) -> list[list[str]]:
-        """The question of each folder that holds the film, without
-        `--label`."""
+        """The questions of the replaced film folder: the count of its
+        copies, each folder in it, and each file of an unknown type in it;
+        then the question of each other folder that holds the film."""
+        return [
+            *self._count_questions,
+            *self._folder_questions,
+            *self._type_questions,
+            *self._holder_questions,
+        ]
+
+    @cached_property
+    def _count_questions(self) -> list[list[str]]:
+        """The question of a replaced film folder that holds 2 or more
+        copies."""
+        if not self._replaced_folder or self._copy_count < 2:
+            return []
+        return [
+            record_fields(
+                f'question: the film folder holds {self._copy_count} videos: '
+                '--label <word>',
+                path=self._replaced_folder,
+            )
+        ]
+
+    @cached_property
+    def _folder_questions(self) -> list[list[str]]:
+        """The question of each folder of `_inner_folders`, with the path of
+        the folder."""
+        return [
+            record_fields(
+                f'question: the film folder holds the folder {name}: '
+                '--label <word>',
+                path=f'{self._replaced_folder}/{name}',
+            )
+            for name in self._inner_folders
+        ]
+
+    @cached_property
+    def _inner_folders(self) -> list[str]:
+        """The folders below the replaced film folder that hold a listed file
+        at any depth, as paths below it: each folder directly in the film
+        folder apart from `extras`, and each folder directly in `extras`."""
+        return sorted({*map(_top_folder, self._inner_paths)} - {'extras'})
+
+    @cached_property
+    def _inner_paths(self) -> list[str]:
+        """The path below the replaced film folder of each folder below it
+        that holds a listed file."""
+        return [
+            folder.removeprefix(f'{self._replaced_folder}/')
+            for folder in self._tree.listed_files
+                if folder.startswith(f'{self._replaced_folder}/')
+        ]  # fmt: skip
+
+    @cached_property
+    def _type_questions(self) -> list[list[str]]:
+        """The question of each file of `_replaced_files` of a type that
+        `_known_type` does not know."""
+        return [
+            record_fields(
+                'question: the film folder holds a file of an unknown type: '
+                '--label <word>',
+                path=path,
+            )
+            for path in self._replaced_files
+                if not _known_type(path)
+        ]  # fmt: skip
+
+    @cached_property
+    def _replaced_files(self) -> list[str]:
+        """The path of each listed file directly in the replaced film folder
+        or directly in its `extras` folder."""
+        if not self._replaced_folder:
+            return []
+        return [
+            file.path
+            for below in ('', '/extras')
+            for file in self._tree.listed_files.get(
+                f'{self._replaced_folder}{below}', []
+            )
+        ]  # fmt: skip
+
+    @cached_property
+    def _holder_questions(self) -> list[list[str]]:
+        """The question of each folder that holds the film, apart from the
+        replaced film folder, without `--label`."""
         if self._kind.key != 'movie' or 'label' in self._keys:
             return []
         return [
@@ -661,63 +755,21 @@ class Identity:
                 holds=_key_text(folder),
             )
             for folder in self.held
-        ]
-
-    @cached_property
-    def _count_questions(self) -> list[list[str]]:
-        """The question of a replaced film folder that holds 2 or more
-        copies."""
-        raise NotImplementedError
-
-    @cached_property
-    def _folder_questions(self) -> list[list[str]]:
-        """The question of each folder of `_inner_folders`, with the path of
-        the folder."""
-        raise NotImplementedError
-
-    @cached_property
-    def _inner_folders(self) -> list[str]:
-        """The folders below the replaced film folder that hold a listed file
-        at any depth, as paths below it: each folder directly in the film
-        folder apart from `extras`, and each folder directly in `extras`."""
-        raise NotImplementedError
-
-    @cached_property
-    def _inner_paths(self) -> list[str]:
-        """The path below the replaced film folder of each folder below it
-        that holds a listed file."""
-        raise NotImplementedError
-
-    @cached_property
-    def _type_questions(self) -> list[list[str]]:
-        """The question of each file of `_replaced_files` of a type that
-        `_known_type` does not know."""
-        raise NotImplementedError
-
-    @cached_property
-    def _replaced_files(self) -> list[str]:
-        """The path of each listed file directly in the replaced film folder
-        or directly in its `extras` folder."""
-        raise NotImplementedError
-
-    @cached_property
-    def _holder_questions(self) -> list[list[str]]:
-        """The question of each folder that holds the film, apart from the
-        replaced film folder, without `--label`."""
-        raise NotImplementedError
+                if folder.path != self._replaced_folder
+        ]  # fmt: skip
 
     @cached_property
     def _replaced_folder(self) -> str:
         """The film folder of the rule with `--replace` when the library
         lists a file at the new path, or an empty text."""
-        raise NotImplementedError
+        return self.film_folder if self._replace and not self._free else ''
 
     @cached_property
     def _copy_count(self) -> int:
         """The count of the copies below the replaced film folder, as the
         `copies` field of its `node` record gives it: each subfolder counts,
         such as the folder of another film, apart from `extras/`."""
-        raise NotImplementedError
+        return self._tree.folders[self._replaced_folder].copy_count
 
     @cached_property
     def _namesake_questions(self) -> list[list[str]]:
@@ -780,7 +832,8 @@ class Identity:
     @cached_property
     def _path_questions(self) -> list[list[str]]:
         """The question of a new path with a name past 255 bytes, and of a
-        film path that the library lists outside a held folder."""
+        film path that the library lists outside a held folder, without
+        `--replace`."""
         if self._long_names:
             return [
                 [
@@ -793,7 +846,7 @@ class Identity:
         if (
             self._kind.key == 'movie'
             and self.new_path
-            and not (self._free or self._held_questions)
+            and not (self._free or self._held_questions or self._replace)
         ):
             return [
                 record_fields(
@@ -954,7 +1007,9 @@ class Identity:
     def replaced(self) -> str:
         """The film folder that the add replaces, or an empty text while a
         question is open."""
-        raise NotImplementedError
+        if self.questions:
+            return ''
+        return self._replaced_folder
 
 
 class _Walk(NamedTuple):
@@ -992,14 +1047,22 @@ def _miss_question(lines: list[str]) -> str:
 def _top_folder(path: str) -> str:
     """Return the first part of a path below a film folder, or its first 2
     parts when the first part is `extras`."""
-    raise NotImplementedError
+    parts = path.split('/')
+    return '/'.join(parts[: 2 if parts[0] == 'extras' else 1])
 
 
 def _known_type(path: str) -> bool:
     """Return whether a listed file has a type that a film folder holds by
     rule: a video, a subtitle, a `.jpg` or `.png` image, an `.nfo` file, or
     `INFO.yaml`."""
-    raise NotImplementedError
+    file = PurePosixPath(path)
+    extension = file.suffix.lower().removeprefix('.')
+    return (
+        is_video(path)
+        or extension in SUBTITLES | IMAGES
+        or extension == 'nfo'
+        or file.name == 'INFO.yaml'
+    )
 
 
 def _key_text(folder: Folder) -> str:

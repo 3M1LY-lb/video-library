@@ -347,15 +347,17 @@ class AdditionTests(TestCase):
         t.assertEqual(ret, ['r'])
         rule_table.assert_called_once_with('m/a', 'remove')
 
-    @patch(f'{SRC}._keep_table', autospec=True)
-    def test__keep_tables(t, keep_table: MagicMock) -> None:
-        keep_table.side_effect = ['k1', 'k2']
+    @patch(f'{SRC}._rule_table', autospec=True)
+    def test__keep_tables(t, rule_table: MagicMock) -> None:
+        rule_table.side_effect = ['k1', 'k2']
         t.addition._touched = ['m/x', 'm/y']
 
         ret = t.addition._keep_tables
 
         t.assertEqual(ret, ['k1', 'k2'])
-        t.assertEqual(keep_table.mock_calls, [call('m/x'), call('m/y')])
+        t.assertEqual(
+            rule_table.mock_calls, [call('m/x', 'keep'), call('m/y', 'keep')]
+        )
 
     def test__arrival_tables(t) -> None:
         t.addition._identities = [
@@ -650,17 +652,6 @@ class RuleTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 toml_value.assert_called_once_with('^m/f1\\.2001/')
-
-
-class KeepTableTests(TestCase):
-    """Unit tests for video_library.addition._keep_table."""
-
-    @patch(f'{SRC}.toml_value', autospec=True, return_value='"q"')
-    def test__keep_table(t, toml_value: MagicMock) -> None:
-        ret = addition._keep_table('movies/x.2001')
-
-        t.assertEqual(ret, '[[rule]]\nmatch = "q"\naction = "keep"\n')
-        toml_value.assert_called_once_with('^movies/x\\.2001/')
 
 
 class ArrivalTests(TestCase):
