@@ -42,9 +42,9 @@ TAG_WORDS = (
     r'dvd-?rip|dvd-?scr|ntsc|xvid|'
     r'dual[ ._-]?audio|japanese'
 )
-SITES = re.compile(
-    r'\.[a-z]{2,3}$|^(bosoro|rekako|fodito|dulufa|fekazu|dinile|darani)$', re.IGNORECASE
-)
+# A site tag is a bracket text that ends in a dot and 2 or 3 letters, as a
+# web address does.
+SITES = re.compile(r'\.[a-z]{2,3}$', re.IGNORECASE)
 EDGE = r'(?<![a-z0-9])'
 # iT and Amazon count only directly before a web kind, because both are
 # also title words. `MA` after `DTS-`, or after `HD` and a separator, is

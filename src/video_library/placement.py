@@ -22,11 +22,9 @@ SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
 IMAGES = frozenset(('jpg', 'png'))
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
 ADVERT_KINDS = frozenset(('txt', *IMAGES))
-ADVERT = re.compile(
-    r'^www\.|rekako|fuzuri|laradu linezo|kevene|dinile|darani|'
-    r'upcoming releases',
-    re.IGNORECASE,
-)
+# An advert file names a web address: `www.` that does not follow a
+# letter or a digit of any script.
+ADVERT = re.compile(r'(?<![^\W_])www\.', re.IGNORECASE)
 ARTWORK_WORDS = 'poster|fanart|banner|clearlogo|landscape|thumb'
 ARTWORK = re.compile(rf'-({ARTWORK_WORDS})$')
 # A show image or a season image in a name that Kodi reads, in any case:
