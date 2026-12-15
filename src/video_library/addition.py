@@ -81,6 +81,35 @@ class Addition:
         ]  # fmt: skip
 
     @cached_property
+    def _changed_paths(self) -> list[str]:
+        """The path of each file and folder below a folder of `_candidates`
+        that the save file and the walks list differently: an entry that
+        only one lists, or a file of another size; only the files when the
+        save file lists no folder; each path once, in sorted order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _saved_entries(self) -> set[tuple[str, int | None]]:
+        """The entries of the save file below a folder of `_candidates`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _walked_entries(self) -> set[tuple[str, int | None]]:
+        """The entries of the walks below a folder of `_candidates`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _lists_folders(self) -> bool:
+        """Whether the save file lists a folder: the save file of an import
+        of a listing without folder rows lists none."""
+        raise NotImplementedError
+
+    @cached_property
+    def _candidate_lines(self) -> list[str]:
+        """The listing lines of the walk of each folder of `_candidates`."""
+        raise NotImplementedError
+
+    @cached_property
     def _lines(self) -> set[str]:
         """The listing lines of each walk."""
         return {line for scan in self._scans for line in scan.lines}
@@ -354,6 +383,14 @@ def _walk_key(line: str) -> list[str]:
     """Return the parts of the path of a listing line, which sort as a
     walk lists them."""
     return line.split('\t', 2)[2].split('/')
+
+
+def _entries(
+    listing: DriveListing, folders: list[str]
+) -> set[tuple[str, int | None]]:
+    """Return the path and the size of each file of `listing`, and the path
+    of each folder with None, below a folder of `folders`."""
+    raise NotImplementedError
 
 
 def _variant_key(path: str) -> tuple[str, str]:

@@ -44,6 +44,7 @@ class AdditionTests(TestCase):
     def test_listing(t, escaped: Mock) -> None:
         with t.subTest('sorts the lines as a walk lists them'):
             t.addition._empty_arrivals = []
+            t.addition._changed_paths = []
             t.addition._lines = {
                 'f\t2\tb/x',
                 'd\t1\tb',
@@ -71,6 +72,92 @@ class AdditionTests(TestCase):
                 'an arrival holds no file: e; give the folder of its files',
             )
             escaped.assert_called_once_with('in/a')
+
+        with t.subTest('raises ValueError on a save file that differs'):
+            vars(t.addition).pop('listing', None)
+            escaped.reset_mock()
+            t.addition._empty_arrivals = []
+            t.addition._changed_paths = ['m/x', 'm/y']
+
+            with t.assertRaises(ValueError) as caught:
+                t.addition.listing
+
+            t.assertEqual(
+                str(caught.exception),
+                'the save file differs from the drive at e; run inspect '
+                'scan or inspect import again',
+            )
+            escaped.assert_called_once_with('m/x')
+
+    def test__changed_paths(t) -> None:
+        t.addition._saved_entries = {
+            ('m/a/x', 1),
+            ('m/a/y', 2),
+            ('m/a/s', None),
+            ('m/a/o', 5),
+        }
+        t.addition._walked_entries = {
+            ('m/a/x', 1),
+            ('m/a/y', 3),
+            ('m/a/s', 4),
+            ('m/a/n', 1),
+            ('m/a/d', None),
+        }
+        for label, lists_folders, expected in (
+            ('compares the files and the folders', True, ['m/a/d', 'm/a/n', 'm/a/o', 'm/a/s', 'm/a/y']),
+            ('compares the files without folder rows', False, ['m/a/n', 'm/a/o', 'm/a/s', 'm/a/y']),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.addition).pop('_changed_paths', None)
+                t.addition._lists_folders = lists_folders
+
+                ret = t.addition._changed_paths
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}._entries', autospec=True)
+    def test__saved_entries(t, entries: Mock) -> None:
+        t.addition._candidates = ['m/a']
+
+        ret = t.addition._saved_entries
+
+        t.assertIs(ret, entries.return_value)
+        entries.assert_called_once_with(t.save_file, ['m/a'])
+
+    @patch(f'{SRC}.Listing', autospec=True)
+    @patch(f'{SRC}._entries', autospec=True)
+    def test__walked_entries(t, entries: Mock, listing: Mock) -> None:
+        t.addition._candidate_lines = ['f\t1\tm/a/x']
+        t.addition._candidates = ['m/a']
+
+        ret = t.addition._walked_entries
+
+        t.assertIs(ret, entries.return_value)
+        listing.assert_called_once_with(['f\t1\tm/a/x'])
+        entries.assert_called_once_with(listing.return_value, ['m/a'])
+
+    def test__lists_folders(t) -> None:
+        for label, folders, expected in (
+            ('is False without a folder', [], False),
+            ('is True with a folder', ['m/a'], True),
+        ):
+            with t.subTest(label):
+                vars(t.addition).pop('_lists_folders', None)
+                t.save_file.folders = folders
+
+                ret = t.addition._lists_folders
+
+                t.assertIs(ret, expected)
+
+    def test__candidate_lines(t) -> None:
+        t.addition._candidate_scans = {
+            'm/a': scan_of(['d\t1\tm/a', 'f\t2\tm/a/x']),
+            'm/b': scan_of(['d\t3\tm/b']),
+        }
+
+        ret = t.addition._candidate_lines
+
+        t.assertEqual(ret, ['d\t1\tm/a', 'f\t2\tm/a/x', 'd\t3\tm/b'])
 
     @patch(f'{SRC}.Listing', autospec=True)
     def test__empty_arrivals(t, listing: Mock) -> None:
@@ -441,6 +528,24 @@ class WalkKeyTests(TestCase):
     def test__walk_key(t) -> None:
         ret = addition._walk_key('f\t2\ta/b c/x')
         t.assertEqual(ret, ['a', 'b c', 'x'])
+
+
+class EntriesTests(TestCase):
+    """Unit tests for video_library.addition._entries."""
+
+    def test__entries(t) -> None:
+        listing = Mock(spec=['files', 'folders'])
+        listing.files = [
+            ('m/a/x', 1),
+            ('m/ab/y', 2),
+            ('m/a/s/z', 3),
+            ('n/a/x', 4),
+        ]
+        listing.folders = ['m/a', 'm/a/s', 'm/ab']
+
+        ret = addition._entries(listing, ['m/a', 'n/b'])
+
+        t.assertEqual(ret, {('m/a/x', 1), ('m/a/s/z', 3), ('m/a/s', None)})
 
 
 class VariantKeyTests(TestCase):

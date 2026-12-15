@@ -56,15 +56,11 @@ class AdditionTests(TestCase):
         (t.root / F1 / 'link.mkv').symlink_to('F1.2001-GRP.mkv')
         (t.root / 'movies/x.2001/link.mkv').symlink_to('x.2001.mkv')
         scan = DriveScan(str(t.root))
-        t.addition = Addition(
-            Listing(scan.lines),
-            [
-                identity_of(F1, [], 'movies/g.1999/f1.2001', F1_TABLE),
-                identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE),
-            ],
-            t.root,
-            None,
-        )
+        t.identities = [
+            identity_of(F1, [], 'movies/g.1999/f1.2001', F1_TABLE),
+            identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE),
+        ]
+        t.addition = Addition(Listing(scan.lines), t.identities, t.root, None)
 
     def test_listing(t) -> None:
         folders = (
@@ -96,6 +92,37 @@ class AdditionTests(TestCase):
                 'f\t7\tmovies/x.2001/x.2001.mkv',
             ],
         )
+
+        for label, path, change in (
+            ('stops on a missing file', 'movies/x.2001/x.2001.mkv', unlink),
+            ('stops on an added file', 'movies/G.1999/n.mkv', grow),
+            ('stops on a changed size', 'movies/G.1999/g.1999.mkv', grow),
+            ('stops on a changed kind', 'movies/G.1999/g.1999.mkv', to_folder),
+        ):
+            with t.subTest(label):
+                saved = Listing(DriveScan(str(t.root)).lines)
+                change(t.root / path)
+                added = Addition(saved, t.identities, t.root, None)
+
+                with t.assertRaises(ValueError) as caught:
+                    added.listing
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'the save file differs from the drive at {path}; run '
+                    'inspect scan or inspect import again',
+                )
+
+        with t.subTest('passes a save file without folder rows'):
+            (t.root / 'movies/x.2001/sub').mkdir()
+            (t.root / 'movies/x.2001/sub/e.mkv').write_bytes(b'e')
+            lines = DriveScan(str(t.root)).lines
+            saved = Listing([line for line in lines if line.startswith('f')])
+            added = Addition(saved, t.identities, t.root, None)
+
+            ret = added.listing
+
+            t.assertIn('f\t1\tmovies/x.2001/sub/e.mkv', ret)
 
     def test_skipped(t) -> None:
         ret = t.addition.skipped
@@ -182,3 +209,19 @@ class AdditionTests(TestCase):
             t.assertEqual(
                 str(caught.exception), f'drive read refused: bad path: {path}'
             )
+
+
+def unlink(path: Path) -> None:
+    """Remove the file at `path`."""
+    path.unlink()
+
+
+def grow(path: Path) -> None:
+    """Write 2 bytes to the file at `path`."""
+    path.write_bytes(b'gg')
+
+
+def to_folder(path: Path) -> None:
+    """Replace the file at `path` with an empty folder."""
+    path.unlink()
+    path.mkdir()
