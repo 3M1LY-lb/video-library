@@ -57,7 +57,7 @@ class PlacementTests(TestCase):
             ('s/folder.jpg', {'movie': 'm'}, 'unplanned'),
             ('Film/release.sfv', None, 'remove'),
             ('Pack/pack_meta.xml', None, 'remove'),
-            ('Film/REKAKO.txt', None, 'remove'),
+            ('Film/www.x.example.txt', None, 'remove'),
             ('Film/www.Site.MX.jpg', None, 'remove'),
             ('Film/Kosola Laradu Linezo Site.txt', None, 'remove'),
             ('Film/Subs/2_English.srt', None, 'subtitle'),
@@ -73,7 +73,7 @@ class PlacementTests(TestCase):
             ('Pack/a.mp4', {'other': 'other/pack'}, 'other'),
             ('Pack/Book One.pdf', {'other': 'other/pack'}, 'file'),
             ('Pack/Sample.pdf', {'other': 'other/pack'}, 'unplanned'),
-            ('Pack/REKAKO.txt', {'other': 'other/pack'}, 'remove'),
+            ('Pack/www.x.example.txt', {'other': 'other/pack'}, 'remove'),
             ('Pack/a.en.srt', {'other': 'other/pack'}, 'subtitle'),
             (
                 'Pack/NOTES.txt',
@@ -161,9 +161,17 @@ class PlacementTests(TestCase):
             t.assertEqual(ret, 'remove')
 
         for path, fields, expected in (
-            ('x/film.one-rekako-poster.jpg', {'movie': 'f.2001'}, 'artwork'),
-            ('x/film.one-rekako-poster.jpg', {'action': 'remove'}, 'remove'),
-            ('x/film.one-rekako-thumb.jpg', {'show': 'x'}, 'thumb'),
+            (
+                'x/film.one-www.x.example-poster.jpg',
+                {'movie': 'f.2001'},
+                'artwork',
+            ),
+            (
+                'x/film.one-www.x.example-poster.jpg',
+                {'action': 'remove'},
+                'remove',
+            ),
+            ('x/film.one-www.x.example-thumb.jpg', {'show': 'x'}, 'thumb'),
             ('x/film.one-rekako-sample.jpg', {'movie': 'f.2001'}, 'remove'),
             ('x/.actors/www.site-poster.jpg', {'movie': 'f.2001'}, 'remove'),
         ):
@@ -172,7 +180,7 @@ class PlacementTests(TestCase):
                 t.placement._rule = rule(**fields)
                 t.placement._movie_nfo = False
                 t.placement._listed_videos = frozenset(
-                    {'x/film.one-rekako', 'x/.actors/www.site'}
+                    {'x/film.one-www.x.example', 'x/.actors/www.site'}
                 )
 
                 ret = t.placement.kind
@@ -764,18 +772,22 @@ class PlacementTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__video_artwork(t) -> None:
-        name = 'film.one-rekako'
+        name = 'film.one-www.x.example'
         video = f'x/{name}'
         t.placement._listed_videos = frozenset(
-            {video, 'x/film.two.2002-dinile.extended', 'x/.actors/www.site'}
+            {
+                video,
+                'x/film.two.2002-site.example.extended',
+                'x/.actors/www.site',
+            }
         )
         for path, expected in (
             (f'{video}-poster.jpg', True),
             (f'{video}-fanart.png', True),
-            ('x/rekako-poster.jpg', False),
+            ('x/www.x.example-poster.jpg', False),
             (f'{video}-sample.jpg', False),
             (f'{video}.jpg', False),
-            ('x/film.two.2002-dinile-poster.jpg', False),
+            ('x/film.two.2002-site.example-poster.jpg', False),
             (f'{video}.extended-poster.jpg', False),
             (f'x/.actors/{name}-poster.jpg', False),
             ('x/.actors/www.site-poster.jpg', False),
@@ -792,8 +804,11 @@ class PlacementTests(TestCase):
 
     def test_artwork_owner(t) -> None:
         for path, expected in (
-            ('x/film.one-rekako-poster.jpg', 'x/film.one-rekako'),
-            ('x/film.one-rekako.JPG', 'x/film.one-rekako'),
+            (
+                'x/film.one-www.x.example-poster.jpg',
+                'x/film.one-www.x.example',
+            ),
+            ('x/film.one-www.x.example.JPG', 'x/film.one-www.x.example'),
         ):
             with t.subTest(path):
                 t.placement._path = path
@@ -803,12 +818,16 @@ class PlacementTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__episode_thumb(t) -> None:
-        t.placement._listed_videos = frozenset({'x/show.s01e01-rekako'})
+        t.placement._listed_videos = frozenset({'x/show.s01e01-www.x.example'})
         for path, fields, expected in (
-            ('x/show.s01e01-rekako-thumb.jpg', {'show': 'x'}, True),
-            ('x/show.s01e01-rekako-thumb.jpg', {'movie': 'f.2001'}, False),
-            ('x/show.s01e01-rekako-thumb.jpg', None, False),
-            ('x/show.s01e01-rekako-poster.jpg', {'show': 'x'}, False),
+            ('x/show.s01e01-www.x.example-thumb.jpg', {'show': 'x'}, True),
+            (
+                'x/show.s01e01-www.x.example-thumb.jpg',
+                {'movie': 'f.2001'},
+                False,
+            ),
+            ('x/show.s01e01-www.x.example-thumb.jpg', None, False),
+            ('x/show.s01e01-www.x.example-poster.jpg', {'show': 'x'}, False),
             ('x/show.s01e02-thumb.jpg', {'show': 'x'}, False),
         ):
             with t.subTest(path, fields=fields):
@@ -834,11 +853,11 @@ class PlacementTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__late_thumb(t) -> None:
-        t.placement._listed_videos = frozenset({'x/show.s01e01-rekako'})
+        t.placement._listed_videos = frozenset({'x/show.s01e01-www.x.example'})
         for path, fields, expected in (
             ('late/show.s01e02-thumb.jpg', {'show': 'x'}, True),
             ('x/show.s01e02-thumb.png', {'show': 'x'}, True),
-            ('x/show.s01e01-rekako-thumb.jpg', {'show': 'x'}, False),
+            ('x/show.s01e01-www.x.example-thumb.jpg', {'show': 'x'}, False),
             ('late/show.s01e02-thumb.jpg', {'movie': 'f.2001'}, False),
             ('late/show.s01e02-thumb.jpg', None, False),
             ('late/show.s01e02-poster.jpg', {'show': 'x'}, False),

@@ -25,7 +25,7 @@ LISTING = [
     ('f', f'{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL.x264-GRP.mkv'),
     ('f', f'{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL.x264-GRP.en.srt'),
     ('f', f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'),
-    ('f', f'{SHOW}/REKAKO.txt'),
+    ('f', f'{SHOW}/www.x.example.txt'),
     ('f', f'{SHOW}/release.nfo'),
     ('d', FILM),
     ('d', f'{FILM}/Subs'),
@@ -555,7 +555,6 @@ class PlanCommandTests(TestCase):
                     f'remove\t{FILM}/notes.txt\t_removed/{FILM}/notes.txt\t'
                     'notes-case'
                 ),
-                f'remove\t{SHOW}/REKAKO.txt\t_removed/{SHOW}/REKAKO.txt\t',
                 (
                     f'move\t{SHOW}/Show.One.S01E01.First.Words.1080p.WEB-DL'
                     '.x264-GRP.en.srt\t'
@@ -571,6 +570,10 @@ class PlanCommandTests(TestCase):
                     'shows/show.one/show.one.s01e02.mkv\t'
                 ),
                 f'remove\t{SHOW}/release.nfo\t_removed/{SHOW}/release.nfo\t',
+                (
+                    f'remove\t{SHOW}/www.x.example.txt\t'
+                    f'_removed/{SHOW}/www.x.example.txt\t'
+                ),
                 'create\t\tmovies/film.title.2001/INFO.yaml\t',
                 'create\t\tmovies/film.title.2001/README.md\t',
                 'create\t\tshows/show.one/INFO.yaml\t',
@@ -1233,7 +1236,7 @@ class PlanCommandTests(TestCase):
 
     def test_plan_episode_thumb(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
-        advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-REKAKO'
+        advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-www.x.example'
         new = 'shows/some.show/some.show'
         t.inputs['listing'].write_text(
             ''.join(
@@ -1271,7 +1274,7 @@ class PlanCommandTests(TestCase):
 
     def test_plan_episode_nfo(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
-        advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-REKAKO'
+        advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-www.x.example'
         new = 'shows/some.show/some.show'
         kodi = '<episodedetails><title>One</title></episodedetails>'
         texts = {
@@ -3636,13 +3639,14 @@ class ApplyCommandTests(TestCase):
     def test_apply_check(t) -> None:
         with (t.out / 'plan.tsv').open('a') as table:
             table.write(
-                f'mvoe\t{SHOW}/REKAKO.txt\tshows/show.one/rekako.txt\t\n'
+                f'mvoe\t{SHOW}/www.x.example.txt\t'
+                'shows/show.one/www.x.example.txt\t\n'
             )
 
         ret = run('apply', *t.common, *t.scope, '--real')
 
         t.assertEqual(ret.returncode, 1, ret.stdout)
-        t.assertIn(f'bad row: mvoe {SHOW}/REKAKO.txt', ret.stdout)
+        t.assertIn(f'bad row: mvoe {SHOW}/www.x.example.txt', ret.stdout)
         t.assertRegex(ret.stdout, r'check failed: \d+ problems\n$')
         t.assertFalse((t.root / 'shows').exists())
 

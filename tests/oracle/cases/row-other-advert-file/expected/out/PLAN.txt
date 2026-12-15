@@ -12,8 +12,8 @@ was: staging/kit/Book.pdf
 
 folder: _removed/staging/kit
 
-REKAKO.txt
-was: staging/kit/REKAKO.txt
+www.x.example.txt
+was: staging/kit/www.x.example.txt
 
 folder: none, these old folders go when they are empty
 
