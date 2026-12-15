@@ -214,8 +214,12 @@ class Addition:
 
     @cached_property
     def _arrival_tables(self) -> list[str]:
-        """The rule of each arrival folder."""
-        return [identity.table for identity in self._identities]
+        """The rule of each arrival folder, with the `rest` key. The table
+        of an identity ends in a newline."""
+        return [
+            f'{identity.table}rest = "remove"\n'
+            for identity in self._identities
+        ]
 
     @cached_property
     def streams(self) -> list[str]:
