@@ -58,14 +58,21 @@ class Addition:
         OSError
             A call of the system fails on a walk.
         ValueError
-            A name is not UTF-8, a walk refuses its start folder, or the
-            walk of an arrival lists no file.
+            A name is not UTF-8, a walk refuses its start folder, the walk
+            of an arrival lists no file, or the save file differs from the
+            walk of a folder that an arrival can touch.
         """
         if self._empty_arrivals:
             raise ValueError(
                 'an arrival holds no file: '
                 f'{escaped(self._empty_arrivals[0])}; give the folder of its '
                 'files'
+            )
+        if self._changed_paths:
+            raise ValueError(
+                'the save file differs from the drive at '
+                f'{escaped(self._changed_paths[0])}; run inspect scan or '
+                'inspect import again'
             )
         return sorted(self._lines, key=_walk_key)
 
@@ -86,28 +93,38 @@ class Addition:
         that the save file and the walks list differently: an entry that
         only one lists, or a file of another size; only the files when the
         save file lists no folder; each path once, in sorted order."""
-        raise NotImplementedError
+        return sorted(
+            {
+                path
+                for path, size in self._saved_entries ^ self._walked_entries
+                    if size is not None or self._lists_folders
+            }
+        )  # fmt: skip
 
     @cached_property
     def _saved_entries(self) -> set[tuple[str, int | None]]:
         """The entries of the save file below a folder of `_candidates`."""
-        raise NotImplementedError
+        return _entries(self._save_file, self._candidates)
 
     @cached_property
     def _walked_entries(self) -> set[tuple[str, int | None]]:
         """The entries of the walks below a folder of `_candidates`."""
-        raise NotImplementedError
+        return _entries(Listing(self._candidate_lines), self._candidates)
 
     @cached_property
     def _lists_folders(self) -> bool:
         """Whether the save file lists a folder: the save file of an import
         of a listing without folder rows lists none."""
-        raise NotImplementedError
+        return bool(self._save_file.folders)
 
     @cached_property
     def _candidate_lines(self) -> list[str]:
         """The listing lines of the walk of each folder of `_candidates`."""
-        raise NotImplementedError
+        return [
+            line
+            for scan in self._candidate_scans.values()
+            for line in scan.lines
+        ]  # fmt: skip
 
     @cached_property
     def _lines(self) -> set[str]:
@@ -390,7 +407,13 @@ def _entries(
 ) -> set[tuple[str, int | None]]:
     """Return the path and the size of each file of `listing`, and the path
     of each folder with None, below a folder of `folders`."""
-    raise NotImplementedError
+    starts = tuple(f'{folder}/' for folder in folders)
+    entries = [*listing.files, *[(path, None) for path in listing.folders]]
+    return {
+        entry
+        for entry in entries
+            if entry[0].startswith(starts)
+    }  # fmt: skip
 
 
 def _variant_key(path: str) -> tuple[str, str]:
