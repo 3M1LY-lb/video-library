@@ -2634,10 +2634,40 @@ video-library add --plan in/f1 --batch batch.json --out plan-f1 \
 The command reads the save file, the TMDb cache, and the arrival folders,
 with the library folders that the arrivals touch and their `_removed/`
 twins. It takes the flags of `identify`: `--root`, `--id`, `--label`,
-`--custom-collection`, `--order`, and `--type`. `--streams` is optional.
+`--custom-collection`, `--order`, `--type`, and `--replace`. `--streams`
+is optional.
 It gives the stream table of the arrival files in the form of the
 `--streams` input of `plan` (see [Inputs](#inputs)), with 1 row per file
 of an arrival and its path below the root.
+
+`--replace` answers the question of a film that the library holds: the
+arrival takes the place of the old copy. The flag takes 1 arrival
+folder. The catalog then starts with a `remove` rule of the film folder
+of the rule, above the `keep` rules, because the first rule that fits a
+path wins. Each file directly in that film folder or directly in its
+`extras/` folder moves to its twin in `_removed/`. Each other folder
+below the film folder that holds a file asks `question: the film folder
+holds the folder <name>: --label <word>`, with a name such as `f2.2002`
+or `extras/f2.2002`. A file in those 2 folders with a type that the tool
+does not know asks `question: the film folder holds a file of an unknown
+type: --label <word>`. The tool knows a video, a subtitle, a `.jpg` or
+`.png` image, an `.nfo` file, and `INFO.yaml`. The plan creates a new
+`INFO.yaml`. The collection folder, its own files, and the other films
+of the collection keep their paths. The command deletes nothing.
+
+An old video of another file type at the new path is a copy of the film
+too: `identify` prints `free=no` in its `new` record, and `--replace`
+takes its place. A film folder with 2 or more videos does not take
+`--replace`: `question: the film folder holds <n> videos: --label
+<word>`. The count is the `copies` field of the `node` record of the
+film folder: it counts the videos of each subfolder, such as the folder
+of another film, apart from `extras/`. Give `--label` to keep both
+copies.
+
+```sh
+video-library add --plan in/f1 --replace --batch batch.json \
+  --out plan-f1 --cache cache
+```
 
 The command writes only into the plan folder: the plan files of `plan`
 (see [Plan files](#plan-files)), `listing.tsv` and `catalog.toml` (the
@@ -2667,6 +2697,12 @@ command again. Each stop line and its remedy:
   that does not exist. The command makes it.
 - `plan stopped: an arrival holds no file: <arrival>; give the folder of
   its files`: give the folder that holds the files of the title.
+- `plan stopped: the save file differs from the drive at <path>; run
+  inspect scan or inspect import again`: a file or folder below a folder
+  that the add touches changed after the save file was written. Run the
+  command that wrote the save file again, then the add. For a save file
+  without folder rows, such as an import of a listing of files only, the
+  add compares only the files.
 - `plan stopped: table over 1048576 bytes: <file>`: give a smaller
   streams file.
 - `plan stopped: the streams file lacks the columns: <columns>`: add
