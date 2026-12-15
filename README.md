@@ -690,19 +690,20 @@ changes no mode and no owner.
   because the player reads some extensions there as videos, such as
   `.iso`. Two files with one new path stop the plan with
   `new path used 2 times`, as two videos do.
-- `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds an
-  advert word of `ADVERT` in `video_library/placement.py`, such as
-  `rekako`, to `_removed/`, before the artwork test and after a rule with
-  `action` or `readme`. An image passes this test when its name without
-  the extension is the whole stem of a video in the same folder, then a
+- `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds
+  `www.` at the start of a word (`ADVERT` in
+  `video_library/placement.py`), such as `www.x.example.txt`, to
+  `_removed/`, before the artwork test and after a rule with `action`
+  or `readme`. An image passes this test when its name without the
+  extension is the whole stem of a video in the same folder, then a
   hyphen and an artwork word of `ARTWORK`, such as
-  `film.one.2001.1080p.bluray-rekako-poster.jpg` beside
-  `film.one.2001.1080p.bluray-rekako.mkv`, and when the artwork test
-  places it, or when it is the thumb of an episode. `plan` compares the
-  stems with case. Each other image with an advert word goes to
+  `film.one.2001.1080p.bluray-www.x.example-poster.jpg` beside
+  `film.one.2001.1080p.bluray-www.x.example.mkv`, and when the artwork
+  test places it, or when it is the thumb of an episode. `plan` compares
+  the stems with case. Each other image with a web address goes to
   `_removed/`: an image whose name fits no video, such as
-  `rekako-poster.jpg`, an image in `.actors/`, and an image in another
-  folder than its video.
+  `www.x.example-poster.jpg`, an image in `.actors/`, and an image in
+  another folder than its video.
 - `plan` stops with one error, `unplanned files: <old paths>;
   give each an action rule above each rule that fits it`, that
   names each listed file outside `_removed/` that the plan cannot place,
@@ -793,7 +794,7 @@ changes no mode and no owner.
     case, such as `movies/f1.2001/f1.2001.jpg` beside
     `movies/f1.2001/f1.2001.mkv` under a rule with `movie = 'f1.2001'`.
 
-  An image with an advert word goes to `_removed/` first. `plan` stops
+  An image with a web address goes to `_removed/` first. `plan` stops
   with `image without a video: <old path>; give it an action rule above
   each rule that fits it` when it places no video of that stem. It stops
   with `cannot choose a copy for the image: <old path>; <old path>, <old
@@ -1835,7 +1836,7 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   them from a file with the root `movie`, and its notes compare them with
   the table.
 - A Kodi `.nfo` file of an episode follows the listed video of its stem
-  in its old folder, also when the stem holds an advert word. It takes
+  in its old folder, also when the stem holds a web address. It takes
   the new stem, the copy label and the case of that video:
   `staging/Some.Show.S01E01.Pilot.nfo` becomes
   `shows/some.show/some.show.s01e01.pilot.nfo`. When no listed video has
