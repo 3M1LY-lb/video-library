@@ -633,8 +633,8 @@ changes no mode and no owner.
   '(New': missing ), unterminated subpattern at position 0`, and at a key
   `rule`, `collection` or `ruling` that holds another value than an array
   of tables, such as with `bad rule: 5; use [[rule]] tables`. A list or a
-  table in place of the text of `action`, `role` or `region` stops it as
-  another word does, such as with
+  table in place of the text of `action`, `rest`, `role` or `region` stops
+  it as another word does, such as with
   `unknown action: ['keep']; rule '^New/'; one of delete, keep, or remove`,
   and a `label` that is not a text stops it with
   `bad label: 5; rule '^New/'; a text of words of a-z and 0-9, with one dot
@@ -655,6 +655,13 @@ changes no mode and no owner.
   `plan` also gives a `remove` row to an actor image when a keeper of
   equal listed size takes the new path of that image (see the actor
   images of two copies below).
+- The key `rest` takes one word, `remove`. Each file of the rule that no
+  other key places moves to `_removed/`, apart from a video and an
+  `INFO.yaml` file in any case: each still stops `plan` with
+  `unplanned files`. An `INFO.yaml` file can hold entries that its new
+  file drops. `plan` stops at another word, such as with
+  `unknown rest: 'keep'; rule '^New/'; one of remove`. `add --plan`
+  writes `rest = "remove"` in the rule of each new folder.
 - A rule with `other` places its files outside the Kodi libraries. The
   new path is the value of `other`, then the folders and the file name
   after the match, each in the form that `slug` in
@@ -2680,10 +2687,12 @@ After the write, the command prints each `skip:` line of the walks,
 `note: no --streams file: the plan holds no stream facts`. Each line
 shows each control character in its escape form.
 
-The command has 3 limits:
+The command has 4 limits:
 
-- A file of a new folder that no rule places stops the plan with
-  `unplanned files`. A later change moves such a file to `_removed/`.
+- An `INFO.yaml` file of a new folder stops the plan with
+  `unplanned files`.
+- The walk skips a link, so the plan can hold the removal of a folder
+  that still holds the link.
 - The command plans films only. A series goes through `plan`.
 - Each read of a file opens the root folder again. A later change reads
   all files through 1 open folder.
