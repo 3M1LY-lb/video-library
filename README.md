@@ -1,8 +1,50 @@
 # video-library
 
-video-library turns the listing of a media drive into a rename plan that a
-person reviews before anything on the drive changes. Its drive commands
-then check, apply, verify and undo an approved plan.
+video-library plans the renames of a video library into the folder and file
+names that the Kodi media centre reads. A person reviews each plan. The
+drive commands `preflight`, `apply`, `verify`, `undo`, and `delete` then
+act as the plan says. A command changes the drive only with `--real`.
+
+## Safety model
+
+- `plan` changes no file on the drive. `preflight`, `apply`, and `delete`
+  run the independent plan check first, and they stop when a row fails.
+- A drive command that changes the drive is a dry run unless you give
+  `--real`. A `remove` row moves its file to `_removed/`, and a journal
+  off the drive lets `undo` reverse the moves of an `apply` run.
+  `delete --real` deletes a file, and `undo` cannot reverse a delete.
+- The tool does not trust its inputs: it refuses a path that holds a
+  control character or that leaves the root of a run.
+- The tool does not need a third-party package at run time. Start a drive
+  run as `python3 -I bin/video-library`, so that no file in the current
+  folder takes the place of a module.
+
+## Status
+
+video-library is in development. The add workflow for new films is in
+progress.
+
+## Who built what
+
+- AI agents wrote the code, the tests, the commits, and the pull
+  requests, under the account `3M1LY-lb`. Each commit names its model
+  and its agent in an `Assisted-by` trailer.
+- Lundy Bernard owns the scope, rules on the design, and approves each
+  plan that runs on a drive.
+
+## Requirements and tests
+
+The tool needs Linux and Python 3.12 or newer. It does not need a
+third-party package at run time. Run the tests from the checkout:
+
+```bash
+python3 -I -m unittest discover -s src -t src
+PYTHONPATH=src python3 -m unittest discover -s tests -t .
+```
+
+## License
+
+MIT: see [LICENSE](LICENSE).
 
 ## Commands
 
