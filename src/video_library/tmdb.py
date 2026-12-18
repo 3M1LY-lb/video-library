@@ -845,6 +845,14 @@ class Entry:
             fetched=self._document['fetched'],
         )
 
+    @property
+    def regular_seasons(self) -> int:
+        raise NotImplementedError
+
+    @property
+    def episodes(self) -> dict[tuple[int, int], str]:
+        raise NotImplementedError
+
     def episode_lines(self, season: int) -> list[str]:
         """Return the record of each episode of the season `season` of the
         show.

@@ -1418,6 +1418,40 @@ class EntryTests(TestCase):
         t.assertIs(ret, record.return_value)
         record.assert_called_once_with('candidate', id=7, title='x', year=2001)
 
+    def test_regular_seasons(t) -> None:
+        t.entry._document = {
+            'facts': {
+                'seasons': [
+                    {'number': 0, 'episodes': []},
+                    {'number': 1, 'episodes': []},
+                    {'number': 2, 'episodes': []},
+                ]
+            }
+        }
+
+        ret = t.entry.regular_seasons
+
+        t.assertEqual(ret, 2)
+
+    def test_episodes(t) -> None:
+        t.entry._document = {
+            'facts': {
+                'seasons': [
+                    {
+                        'number': 1,
+                        'episodes': [
+                            {'number': 1, 'title': 'f1'},
+                            {'number': 2},
+                        ],
+                    },
+                ]
+            }
+        }
+
+        ret = t.entry.episodes
+
+        t.assertEqual(ret, {(1, 1): 'f1', (1, 2): ''})
+
 
 class PinsTests(TestCase):
     """Unit tests for video_library.tmdb.Pins."""

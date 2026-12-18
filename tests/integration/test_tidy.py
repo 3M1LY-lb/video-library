@@ -2,9 +2,10 @@
 cache on disk."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest import TestCase
 
 from video_library.batch import SaveFile
@@ -30,6 +31,48 @@ def write_save_file(
         'state': {},
         'files': files,
     }
+    path.write_text(json.dumps(document))
+
+
+def show_document() -> dict[str, Any]:
+    """Return the cache entry of the show `x`, id 1001, read 1 day ago:
+    specials and 1 regular season."""
+    fetched = datetime.now(UTC) - timedelta(days=1)
+    return {
+        'format': 'video-library-tmdb',
+        'version': 1,
+        'kind': 'tv',
+        'id': 1001,
+        'language': 'en-US',
+        'fetched': fetched.strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'feeder': 'website',
+        'pages': ['https://www.themoviedb.org/tv/1001'],
+        'facts': {
+            'title': 'x',
+            'year': 2001,
+            'seasons': [
+                {
+                    'number': 0,
+                    'name': 'Specials',
+                    'episodes': [{'number': 1, 'title': 'f1'}],
+                },
+                {
+                    'number': 1,
+                    'name': 'Season 1',
+                    'episodes': [
+                        {'number': 1, 'title': 'Pilot One'},
+                        {'number': 2, 'title': 'Second'},
+                    ],
+                },
+            ],
+        },
+    }
+
+
+def store(cache: Path, document: dict[str, Any]) -> None:
+    """Write `document` as the entry of its title in the cache `cache`."""
+    path = cache / document['kind'] / f'{document["id"]}.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(document))
 
 
@@ -90,4 +133,18 @@ class TidyTests(TestCase):
             t.assertEqual(
                 (out / 'listing.tsv').read_text(),
                 'd\t0\tshows/x\nf\t1\tshows/x/a.mkv\n',
+            )
+            t.assertFalse((out / 'catalog.toml').exists())
+
+        with t.subTest('writes the catalog of the show'):
+            out = t.base / 'catalog'
+            store(t.base / 'cache', show_document())
+            tidy = Tidy('shows/x', SaveFile(t.base / 'lib.json'), t.cache)
+
+            tidy.write(out)
+
+            t.assertIn(
+                '[[rule]]\nmatch = "^shows/x/"\nshow = "x"\n'
+                'regular_seasons = 1\ntmdb = 1001\n',
+                (out / 'catalog.toml').read_text(),
             )

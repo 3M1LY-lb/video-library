@@ -1772,6 +1772,8 @@ class TidyTests(TestCase):
         tidy = Tidy.return_value
 
         with t.subTest('writes the files'):
+            tidy.question = ''
+
             ret = cli._tidy(arguments)
 
             t.assertEqual(ret, 0)
@@ -1788,3 +1790,13 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, 1)
             _print.assert_called_once_with('tidy stopped: --out exists: out')
+
+        with t.subTest('prints the question of the tidy'):
+            _print.reset_mock()
+            tidy.write.side_effect = None
+            tidy.question = 'question: q'
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 0)
+            _print.assert_called_once_with('question: q')

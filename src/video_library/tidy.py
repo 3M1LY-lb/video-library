@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .batch import SaveFile
 from .controls import escaped
-from .tmdb import Cache
+from .tmdb import Cache, Entry
 from .wholefile import write_whole
 
 # The side folders whose title folders tidy plans.
@@ -159,6 +159,26 @@ class Tidy:
                 f'tidy takes a folder shows/<name>: {escaped(self._folder)}'
             )
         return (self._folder, f'_removed/{self._folder}')
+
+    @property
+    def question(self) -> str:
+        raise NotImplementedError
+
+    @cached_property
+    def _entry(self) -> Entry:
+        raise NotImplementedError
+
+    @property
+    def _show_id(self) -> int:
+        raise NotImplementedError
+
+    @property
+    def _show_table(self) -> str:
+        raise NotImplementedError
+
+    @cached_property
+    def _show(self) -> str:
+        raise NotImplementedError
 
 
 def _below(path: str, folders: tuple[str, ...]) -> bool:

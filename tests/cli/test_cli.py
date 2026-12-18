@@ -5810,3 +5810,24 @@ class TidyCommandTests(TestCase):
                 'd\t0\tshows/x\n'
                 'f\t10\tshows/x/x.s01e01.mkv\n',
             )
+
+    def test_question(t) -> None:
+        out = t.base / 'tidy'
+
+        ret = run(
+            'tidy', 'shows/x', '--batch', str(t.batch),
+            '--cache', str(t.cache), '--out', str(out),
+        )  # fmt: skip
+
+        t.assertEqual(
+            (ret.returncode, ret.stdout),
+            (
+                0,
+                (
+                    'question: the cache holds no single show for shows/x: '
+                    "look up the show 'x' and hand over the answer with "
+                    "'lookup take', or pin 1 show with 'lookup pin'\n"
+                ),
+            ),
+        )
+        t.assertFalse((out / 'catalog.toml').exists())
