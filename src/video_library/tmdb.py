@@ -847,11 +847,24 @@ class Entry:
 
     @property
     def regular_seasons(self) -> int:
-        raise NotImplementedError
+        """The count of the seasons of a show, season 0 not counted. Raises
+        as `kind` does."""
+        return sum(
+            1
+            for season in self._facts['seasons']
+                if season['number'] > 0
+        )  # fmt: skip
 
     @property
     def episodes(self) -> dict[tuple[int, int], str]:
-        raise NotImplementedError
+        """The title of each episode of a show by its season number and its
+        episode number, an empty title for an episode without one. Raises
+        as `kind` does."""
+        return {
+            (season['number'], episode['number']): episode.get('title') or ''
+            for season in self._facts['seasons']
+            for episode in season['episodes']
+        }  # fmt: skip
 
     def episode_lines(self, season: int) -> list[str]:
         """Return the record of each episode of the season `season` of the

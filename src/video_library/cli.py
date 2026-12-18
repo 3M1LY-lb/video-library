@@ -691,6 +691,8 @@ def _tidy(arguments: Namespace) -> int:
     except CHECK_STOPS as stop:
         _print(f'tidy stopped: {stop}')
         return 1
+    if tidy.question:
+        _print(tidy.question)
     return 0
 
 

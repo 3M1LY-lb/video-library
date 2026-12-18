@@ -4,6 +4,7 @@
 drive, and it does not use the network.
 """
 
+import re
 from functools import cached_property
 from os import O_NOFOLLOW
 from os.path import samefile
@@ -11,11 +12,15 @@ from pathlib import Path
 
 from .batch import SaveFile
 from .controls import escaped
-from .tmdb import Cache, Entry
+from .identity import toml_value
+from .names import YEAR_WORD, slug
+from .tmdb import Cache, Entry, Miss
 from .wholefile import write_whole
 
 # The side folders whose title folders tidy plans.
 _SIDES = frozenset(('shows',))
+# A folder name in its slug form: the name, then a year word or nothing.
+_KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 
 
 class Tidy:
@@ -28,7 +33,8 @@ class Tidy:
         self._cache = cache
 
     def write(self, out: Path) -> None:
-        """Write the files of the tidy into the new folder `out`.
+        """Write the files of the tidy into the new folder `out`:
+        `listing.tsv`, and `catalog.toml` when the tidy has no question.
 
         Parameters
         ----------
@@ -38,12 +44,12 @@ class Tidy:
         Raises
         ------
         OSError
-            The save file cannot be read, or a write fails.
+            The save file or the cache cannot be read, or a write fails.
         ValueError
             `out` exists or lies inside the library root, the save file
             names no root, the target is not
-            a show folder of the save file, or the save file holds no valid
-            document.
+            a show folder of the save file, or the save file or the cache
+            holds a fault.
         """
         if out.exists(follow_symlinks=False):
             raise ValueError(
@@ -85,9 +91,13 @@ class Tidy:
 
     @cached_property
     def _outputs(self) -> dict[str, str]:
-        """The text of each file of the tidy by its name. Raises as
-        `_listing` does."""
-        return {'listing.tsv': ''.join(f'{line}\n' for line in self._listing)}
+        """The text of each file of the tidy by its name: `listing.tsv`,
+        and `catalog.toml` when the tidy has no question. Raises as
+        `_listing` and `_catalog` do."""
+        return {
+            'listing.tsv': ''.join(f'{line}\n' for line in self._listing),
+            **({} if self.question else {'catalog.toml': self._catalog}),
+        }
 
     @property
     def _listing(self) -> list[str]:
@@ -162,23 +172,132 @@ class Tidy:
 
     @property
     def question(self) -> str:
-        raise NotImplementedError
+        """The question of a show that the cache does not answer, or ''.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        try:
+            self._entry  # noqa: B018
+        except Miss:
+            return (
+                'question: the cache holds no single show for '
+                f'{escaped(self._folder)}: look up the show '
+                f"'{escaped(self._name)}' and hand over the answer with "
+                "'lookup take', or pin 1 show with 'lookup pin'"
+            )
+        if self._namesake:
+            return (
+                f'question: the show of {escaped(self._folder)} takes the '
+                f'name {escaped(self._show)} of the show folder '
+                f'{escaped(self._namesake)}: pin the show of each folder '
+                "with 'lookup pin'"
+            )
+        return ''
 
     @cached_property
     def _entry(self) -> Entry:
-        raise NotImplementedError
+        """The cache entry of the show of the target folder.
+
+        Raises
+        ------
+        Miss
+            The cache holds no entry of the show, or more than 1.
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        return self._cache.entry('tv', self._show_id)
 
     @property
     def _show_id(self) -> int:
-        raise NotImplementedError
+        """The TMDb id of the show of the folder name and its year. Raises
+        as `_entry` does."""
+        return self._cache.find('tv', *_name_key(self._name))
+
+    @property
+    def _name(self) -> str:
+        """The name of the target folder."""
+        return self._folder.partition('/')[2]
+
+    @property
+    def _namesake(self) -> str:
+        """The other show folder of the save file whose name is the name of
+        the show, case ignored, or ''."""
+        return next(
+            (
+                folder
+                for folder in self._other_folders
+                    if slug(folder.partition('/')[2]) == self._show
+            ),
+            '',
+        )  # fmt: skip
+
+    @property
+    def _catalog(self) -> str:
+        """The catalog as TOML text. Raises as `_entry` does."""
+        return self._show_table
 
     @property
     def _show_table(self) -> str:
-        raise NotImplementedError
+        """The rule of each file below the target folder that no other rule
+        matches: the show keys, without `rest`."""
+        return f'[[rule]]\nmatch = {self._pattern}\n{self._show_keys}'
+
+    @property
+    def _pattern(self) -> str:
+        """The match of each path below the target folder, as a TOML
+        value."""
+        return toml_value(f'^{re.escape(self._folder)}/')
+
+    @cached_property
+    def _show_keys(self) -> str:
+        """The keys `show`, `regular_seasons` and `tmdb` of a rule of the
+        show, 1 line each."""
+        return (
+            f'show = {toml_value(self._show)}\n'
+            f'regular_seasons = {self._entry.regular_seasons}\n'
+            f'tmdb = {self._entry.id}\n'
+        )
 
     @cached_property
     def _show(self) -> str:
-        raise NotImplementedError
+        """The library name of the show: the name of the cache title, with
+        the year of the show when another show folder of the save file has
+        that name."""
+        if self._entry.year and self._title_name in self._other_names:
+            return f'{self._title_name}.{self._entry.year}'
+        return self._title_name
+
+    @property
+    def _title_name(self) -> str:
+        """The library name of the cache title of the show."""
+        return slug(self._entry.title)
+
+    @property
+    def _other_names(self) -> set[str]:
+        """The name of each folder of `_other_folders`, without its
+        year."""
+        return {
+            _name_key(folder.partition('/')[2])[0]
+            for folder in self._other_folders
+        }
+
+    @property
+    def _other_folders(self) -> list[str]:
+        """Each other folder directly in `shows/` of the save file."""
+        return [
+            folder
+            for folder in self._batch.folders
+                if folder.count('/') == 1
+                and folder.startswith('shows/')
+                and folder != self._folder
+        ]  # fmt: skip
 
 
 def _below(path: str, folders: tuple[str, ...]) -> bool:
@@ -201,3 +320,11 @@ def _walk_key(entry: tuple[str, int, str]) -> list[str]:
     """Return the parts of the path of a listing entry, which sort as a
     walk lists them."""
     return entry[2].split('/')
+
+
+def _name_key(name: str) -> tuple[str, int | None]:
+    """Return the library name of a folder name without its year word, and
+    that year or None."""
+    found = _KEY.fullmatch(slug(name))
+    year = found[2]
+    return (found[1], int(year) if year else None)
