@@ -31,6 +31,33 @@ def entry_of(title: str, year: int | None) -> Mock:
     )
 
 
+KEYS = 'show = "x"\n'
+REMOVE = 'action = "remove"\n'
+KEEP = 'action = "keep"\n'
+
+
+def placement_of(
+    kind: str,
+    season: int | None = None,
+    episode: int | None = None,
+    count: int = 1,
+) -> Mock:
+    """Return a double of the placement of a file of `kind` with the code
+    of `season` and `episode` and `count` episodes."""
+    return Mock(
+        spec=['kind', 'season', 'episode', 'episode_count'],
+        kind=kind,
+        season=season,
+        episode=episode,
+        episode_count=count,
+    )
+
+
+def row_of(action: str, old: str, new: str) -> Mock:
+    """Return a double of a plan row of `action` from `old` to `new`."""
+    return Mock(spec=['action', 'old', 'new'], action=action, old=old, new=new)
+
+
 class TidyTests(TestCase):
     """Unit tests for video_library.tidy.Tidy."""
 
@@ -279,3 +306,312 @@ class TidyTests(TestCase):
             ret = t.tidy._show
 
             t.assertEqual(ret, 'show.x.2001')
+
+    @patch(
+        f'{SRC}.Tidy._show_table',
+        new_callable=PropertyMock,
+        return_value='[[rule]]\nshow\n',
+    )
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch(f'{SRC}.toml_value', autospec=True, side_effect=lambda v: f'<{v}>')
+    def test__catalog(
+        t, toml_value: Mock, _steps: PropertyMock, _show_table: Mock
+    ) -> None:
+        _steps.return_value = {
+            'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
+            'shows/x/b.srt': tidy._Step('show'),
+            'shows/x/c.mkv': tidy._Step('title', KEYS),
+            'shows/x/d.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
+        }
+
+        ret = t.tidy._catalog
+
+        t.assertEqual(
+            ret,
+            '[[ruling]]\nid = <no-code.1>\n'
+            'case = <shows/x/a.mkv: a video without an episode code>\n'
+            'options = [<remove>, <keep>]\nrecommendation = <remove>\n'
+            '\n[[ruling]]\nid = <no-code.2>\n'
+            'case = <shows/x/d.mkv: a video without an episode code>\n'
+            'options = [<remove>, <keep>]\nrecommendation = <remove>\n'
+            '\n[[rule]]\nmatch = <^shows/x/a\\.mkv\\Z>\n'
+            'action = "remove"\nruling = <no-code.1>\n'
+            '\n[[rule]]\nmatch = <^shows/x/c\\.mkv\\Z>\nshow = "x"\n'
+            '\n[[rule]]\nmatch = <^shows/x/d\\.mkv\\Z>\n'
+            'action = "remove"\nruling = <no-code.2>\n'
+            '\n[[rule]]\nshow\n',
+        )
+
+    @patch.object(tidy.Tidy, '_video_step', autospec=True)
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch(f'{SRC}.Tidy._show_rule', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='x')
+    def test__step(
+        t,
+        _show: PropertyMock,
+        _show_rule: PropertyMock,
+        Placement: Mock,
+        _video_step: Mock,
+    ) -> None:
+        t.batch.files = [listed('shows/x/x.s01e01.mkv', 1)]
+
+        with t.subTest('reads the placement under the show rule'):
+            Placement.return_value = placement_of('subtitle')
+
+            ret = t.tidy._step('shows/x/x.s01e01.srt')
+
+            t.assertEqual(ret, tidy._Step('show'))
+            Placement.assert_called_once_with(
+                'shows/x/x.s01e01.srt',
+                _show_rule.return_value,
+                listed_videos=frozenset({'shows/x/x.s01e01'}),
+            )
+
+        for label, path, kind, step in (
+            (
+                'rules a file in a sample folder',
+                'shows/x/Sample/x.mkv',
+                'episode',
+                tidy._Step('ruling', REMOVE, 'sample'),
+            ),
+            (
+                'removes the old INFO.yaml',
+                'shows/x/INFO.yaml',
+                'unplanned',
+                tidy._Step('remove', REMOVE),
+            ),
+            (
+                'rules another spelling of INFO.yaml',
+                'shows/x/Info.YAML',
+                'unplanned',
+                tidy._Step('ruling', REMOVE, 'unknown'),
+            ),
+            (
+                'keeps tvshow.nfo of a folder that stays',
+                'shows/x/tvshow.nfo',
+                'remove',
+                tidy._Step('keep', KEEP),
+            ),
+            (
+                'keeps the show artwork of a folder that stays',
+                'shows/x/poster.jpg',
+                'artwork',
+                tidy._Step('keep', KEEP),
+            ),
+            (
+                'places the artwork of a season folder by the show rule',
+                'shows/x/s1/poster.jpg',
+                'artwork',
+                tidy._Step('show'),
+            ),
+            (
+                'rules a file that plan does not place',
+                'shows/x/notes.txt',
+                'unplanned',
+                tidy._Step('ruling', REMOVE, 'unknown'),
+            ),
+        ):
+            with t.subTest(label):
+                Placement.return_value = placement_of(kind)
+
+                ret = t.tidy._step(path)
+
+                t.assertEqual(ret, step)
+
+        with t.subTest('gives a video its video step'):
+            Placement.return_value = placement_of('episode', 1, 1)
+
+            ret = t.tidy._step('shows/x/x.s01e01.mkv')
+
+            t.assertEqual(ret, _video_step.return_value)
+            _video_step.assert_called_once_with(t.tidy, Placement.return_value)
+
+        with t.subTest(
+            'places tvshow.nfo of a renamed folder by the show rule'
+        ):
+            _show.return_value = 'show.x'
+            Placement.return_value = placement_of('remove')
+
+            ret = t.tidy._step('shows/x/tvshow.nfo')
+
+            t.assertEqual(ret, tidy._Step('show'))
+
+    @patch(
+        f'{SRC}.Tidy._show_keys',
+        new_callable=PropertyMock,
+        return_value='show = "x"\n',
+    )
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__video_step(t, _entry: PropertyMock, _show_keys: Mock) -> None:
+        _entry.return_value = entry_of('x', 2001)
+        title = 'title = "Pilot One"\n'
+        for label, placement, step in (
+            (
+                'rules a video without a code',
+                placement_of('episode'),
+                tidy._Step('ruling', REMOVE, 'no-code'),
+            ),
+            (
+                'titles a video of a cached code',
+                placement_of('episode', 1, 1),
+                tidy._Step('title', KEYS + title),
+            ),
+            (
+                'rules a video of 2 episodes',
+                placement_of('episode', 1, 1, 2),
+                tidy._Step('ruling', KEYS + title, 'two-codes'),
+            ),
+            (
+                'rules a video of a code that the cache lacks',
+                placement_of('episode', 1, 3),
+                tidy._Step('ruling', KEYS, 'missing-code'),
+            ),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._video_step(placement)
+
+                t.assertEqual(ret, step)
+
+    @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
+    def test__steps(t, _placed_steps: PropertyMock, _own_paths: Mock) -> None:
+        _placed_steps.return_value = {
+            'shows/x/a.srt': tidy._Step('show'),
+            'shows/x/b.srt': tidy._Step('show'),
+        }
+        _own_paths.return_value = frozenset({'shows/x/a.srt'})
+
+        ret = t.tidy._steps
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/a.srt': tidy._Step('keep', KEEP),
+                'shows/x/b.srt': tidy._Step('show'),
+            },
+        )
+
+    @patch(
+        f'{SRC}.Tidy._own_videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/d'}),
+    )
+    @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
+    def test__own_paths(
+        t, _draft_plan: PropertyMock, _own_videos: PropertyMock
+    ) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'shows/x/a.srt', 'shows/x/a.srt'),
+                row_of('move', 'shows/x/b.srt', 'shows/x/c.srt'),
+                row_of('keep', 'shows/x/d.mkv', 'shows/x/d.mkv'),
+                row_of('move', 'shows/x/e.mkv', 'shows/x/f.mkv'),
+            ],
+        )
+        t.batch.files = [
+            listed('shows/x/d.nfo', 1),
+            listed('shows/x/e.nfo', 1),
+            listed('shows/x/s1/d.nfo', 1),
+        ]
+
+        with t.subTest('holds the files at their own paths in the plan'):
+            ret = t.tidy._own_paths
+
+            t.assertEqual(ret, frozenset({'shows/x/a.srt', 'shows/x/d.nfo'}))
+
+    @patch(f'{SRC}.Crc32Table', autospec=True)
+    @patch(f'{SRC}.DamageRecord', autospec=True)
+    @patch(f'{SRC}.StreamTable', autospec=True)
+    @patch(f'{SRC}.Catalog', autospec=True)
+    @patch(f'{SRC}.Listing', autospec=True)
+    @patch(f'{SRC}.Library', autospec=True)
+    @patch(f'{SRC}.Tidy._draft', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._listing', new_callable=PropertyMock)
+    def test__draft_plan(
+        t,
+        _listing: PropertyMock,
+        _draft: PropertyMock,
+        Library: Mock,
+        Listing: Mock,
+        Catalog: Mock,
+        StreamTable: Mock,
+        DamageRecord: Mock,
+        Crc32Table: Mock,
+    ) -> None:
+        ret = t.tidy._draft_plan
+
+        t.assertEqual(ret, Library.return_value)
+        Library.assert_called_once_with(
+            Listing.return_value,
+            Catalog.return_value,
+            StreamTable.return_value,
+            DamageRecord.return_value,
+            Crc32Table.return_value,
+            tidy._no_text,
+            '',
+        )
+        Listing.assert_called_once_with(_listing.return_value)
+        Catalog.assert_called_once_with(_draft.return_value)
+        StreamTable.assert_called_once_with(['path'])
+        DamageRecord.assert_called_once_with([])
+        Crc32Table.assert_called_once_with(
+            ['path\tsize\texpected\tactual\tresult'], Path('crc32.tsv')
+        )
+
+    @patch(
+        f'{SRC}._rule_table',
+        autospec=True,
+        side_effect=lambda path, keys, ruling: f'<{path} {keys}{ruling}>',
+    )
+    @patch(
+        f'{SRC}.Tidy._show_table',
+        new_callable=PropertyMock,
+        return_value='<show>',
+    )
+    @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
+    def test__draft(
+        t, _placed_steps: PropertyMock, _show_table: Mock, _rule_table: Mock
+    ) -> None:
+        _placed_steps.return_value = {
+            'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
+            'shows/x/b.srt': tidy._Step('show'),
+        }
+
+        ret = t.tidy._draft
+
+        t.assertEqual(ret, f'<shows/x/a.mkv {REMOVE}>\n<show>')
+
+    @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
+    def test__own_videos(t, _draft_plan: PropertyMock) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('keep', 'shows/x/a.mkv', 'shows/x/a.mkv'),
+                row_of('move', 'shows/x/b.mkv', 'shows/x/b.mkv'),
+                row_of('move', 'shows/x/c.mkv', 'shows/x/d.mkv'),
+                row_of('keep', 'shows/x/e.srt', 'shows/x/e.srt'),
+            ],
+        )
+
+        ret = t.tidy._own_videos
+
+        t.assertEqual(ret, frozenset({'shows/x/a', 'shows/x/b'}))
+
+    @patch(f'{SRC}.Catalog', autospec=True)
+    @patch(
+        f'{SRC}.Tidy._show_table',
+        new_callable=PropertyMock,
+        return_value='[[rule]]\nshow\n',
+    )
+    def test__show_rule(t, _show_table: Mock, Catalog: Mock) -> None:
+        ret = t.tidy._show_rule
+
+        t.assertEqual(ret, Catalog.return_value.rule.return_value)
+        Catalog.assert_called_once_with('[[rule]]\nshow\n')
+        Catalog.return_value.rule.assert_called_once_with('shows/x/')
+
+    def test__no_text(t) -> None:
+        ret = tidy._no_text('shows/x/a.nfo', 10)
+
+        t.assertEqual(ret, '')

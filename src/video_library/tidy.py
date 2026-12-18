@@ -9,6 +9,7 @@ from functools import cached_property
 from os import O_NOFOLLOW
 from os.path import samefile
 from pathlib import Path
+from typing import NamedTuple
 
 from .batch import SaveFile
 from .controls import escaped
@@ -21,6 +22,26 @@ from .wholefile import write_whole
 _SIDES = frozenset(('shows',))
 # A folder name in its slug form: the name, then a year word or nothing.
 _KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
+_REMOVE = 'action = "remove"\n'
+_KEEP = 'action = "keep"\n'
+# The text of each case of a ruling, and its options, the recommended
+# option first.
+_CASES = {
+    'sample': ('a file in a sample folder', ('remove', 'keep')),
+    'no-code': ('a video without an episode code', ('remove', 'keep')),
+    'unknown': (
+        'a file of a kind that plan does not place',
+        ('remove', 'keep'),
+    ),
+    'missing-code': (
+        'the cache holds no episode of its code',
+        ('place it by its code, with the title of its old name', 'remove'),
+    ),
+    'two-codes': (
+        'a video of 2 or more episodes',
+        ('the title of the first episode', 'another title'),
+    ),
+}
 
 
 class Tidy:
@@ -299,6 +320,50 @@ class Tidy:
                 and folder != self._folder
         ]  # fmt: skip
 
+    @cached_property
+    def _steps(self) -> dict[str, '_Step']:
+        raise NotImplementedError
+
+    def _step(self, path: str) -> '_Step':
+        raise NotImplementedError
+
+    def _video_step(self, placement: object) -> '_Step':
+        raise NotImplementedError
+
+    @property
+    def _placed_steps(self) -> dict[str, '_Step']:
+        """The step of each saved file below the target folder from its
+        placement, in the order of a walk."""
+        raise NotImplementedError
+
+    @property
+    def _own_paths(self) -> frozenset[str]:
+        """The path of each file that the plan of `_draft` moves onto its
+        own path."""
+        raise NotImplementedError
+
+    @property
+    def _draft(self) -> str:
+        """The catalog of the placed steps without rulings, as TOML text."""
+        raise NotImplementedError
+
+
+class _Step(NamedTuple):
+    """What the catalog does with 1 saved file: the word of its record,
+    the keys of its own rule or '', and the case of its ruling or ''."""
+
+    rule: str
+    keys: str = ''
+    case: str = ''
+
+
+def _rule_table(path: str, keys: str, ruling: str) -> str:
+    raise NotImplementedError
+
+
+def _ruling_table(ruling: str, path: str, case: str) -> str:
+    raise NotImplementedError
+
 
 def _below(path: str, folders: tuple[str, ...]) -> bool:
     """Return whether `path` is a folder of `folders` or lies below one."""
@@ -328,3 +393,9 @@ def _name_key(name: str) -> tuple[str, int | None]:
     found = _KEY.fullmatch(slug(name))
     year = found[2]
     return (found[1], int(year) if year else None)
+
+
+def _no_text(path: str, limit: int | None = None) -> str:
+    """Return the empty text of the listed file at `path`: the plan of a
+    tidy reads no file."""
+    raise NotImplementedError

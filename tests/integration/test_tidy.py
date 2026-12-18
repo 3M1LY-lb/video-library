@@ -2,6 +2,7 @@
 cache on disk."""
 
 import json
+import tomllib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,8 @@ from typing import Any
 from unittest import TestCase
 
 from video_library.batch import SaveFile
-from video_library.tidy import Tidy
+from video_library.catalog import Catalog
+from video_library.tidy import Tidy, _rule_table, _ruling_table
 from video_library.tmdb import Cache
 
 ENTRIES = [('d', 'shows/x'), ('f', 'shows/x/a.mkv')]
@@ -148,3 +150,55 @@ class TidyTests(TestCase):
                 'regular_seasons = 1\ntmdb = 1001\n',
                 (out / 'catalog.toml').read_text(),
             )
+
+
+class RuleTableTests(TestCase):
+    """Integration tests for video_library.tidy._rule_table with the
+    catalog reader."""
+
+    def test__rule_table(t) -> None:
+        for name in (
+            "a'b.mkv",
+            'a"b.mkv',
+            'a\\b.mkv',
+            'a\nb.mkv',
+            '[a].mkv',
+            'a.*+?(b)|^${1}.mkv',
+        ):
+            with t.subTest(repr(name)):
+                path = f'shows/x/{name}'
+                others = [
+                    f'{path}x',
+                    f'x{path}',
+                    f'{path}\n',
+                    path.replace('.', '_'),
+                ]
+
+                ret = _rule_table(path, 'action = "keep"\n', '')
+
+                catalog = Catalog(ret)
+                rule = catalog.rule(path)
+                t.assertEqual(len(tomllib.loads(ret)['rule']), 1)
+                t.assertEqual(rule.action if rule else None, 'keep')
+                t.assertEqual(
+                    [catalog.rule(other) for other in others],
+                    [None] * len(others),
+                )
+
+
+class RulingTableTests(TestCase):
+    """Integration tests for video_library.tidy._ruling_table with the
+    catalog reader."""
+
+    def test__ruling_table(t) -> None:
+        ret = _ruling_table('no-code.1', 'shows/x/a"b.mkv', 'no-code')
+
+        ruling = Catalog(ret).rulings['no-code.1']
+        t.assertEqual(
+            (ruling.case, tuple(ruling.options), ruling.recommendation),
+            (
+                'shows/x/a"b.mkv: a video without an episode code',
+                ('remove', 'keep'),
+                'remove',
+            ),
+        )
