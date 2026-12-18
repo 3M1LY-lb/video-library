@@ -22,6 +22,7 @@ from .listing import Listing
 from .names import YEAR_WORD, slug
 from .paths import SHOW_NFO, is_video
 from .placement import Placement
+from .records import record_fields
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss
 from .wholefile import write_whole
@@ -516,13 +517,47 @@ class Tidy:
 
     @cached_property
     def records(self) -> list[list[str]]:
-        raise NotImplementedError
+        """The fields of 1 `file` record per listed file, in listing order,
+        then of 1 `ruling` record per ruling. Raises as `_catalog` does."""
+        return [
+            *map(self._file_record, self._listed),
+            *map(self._ruling_record, self._rulings),
+        ]
+
+    @property
+    def _listed(self) -> list[str]:
+        """The path of each file of the listing, in listing order."""
+        return [
+            path
+            for kind, _, path in sorted(self._entries, key=_walk_key)
+                if kind == 'f'
+        ]  # fmt: skip
+
+    def _file_record(self, path: str) -> list[str]:
+        """Return the fields of the `file` record of the listed file
+        `path`: its step word, and its ruling id when it has one. A file of
+        the twin folder in `_removed/` has the step word `removed`."""
+        step = self._steps.get(path, _Step('removed'))
+        return record_fields(
+            'file', path=path, rule=step.rule, ruling=self._rulings.get(path)
+        )
+
+    def _ruling_record(self, path: str) -> list[str]:
+        """Return the fields of the `ruling` record of the file `path`."""
+        case = self._steps[path].case
+        return record_fields(
+            'ruling',
+            id=self._rulings[path],
+            path=path,
+            case=case,
+            recommendation=_CASES[case][1][0],
+        )
 
     @cached_property
     def counts(self) -> Counter[str]:
         """The count of the records of each kind, such as `file`. Raises as
         `records` does."""
-        raise NotImplementedError
+        return Counter(fields[0] for fields in self.records)
 
 
 class _Step(NamedTuple):

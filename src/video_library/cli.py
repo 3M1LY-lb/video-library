@@ -688,11 +688,16 @@ def _tidy(arguments: Namespace) -> int:
     tidy = Tidy(arguments.folder, arguments.batch, _cache(arguments.cache))
     try:
         tidy.write(arguments.out)
+        if tidy.question:
+            _print(tidy.question)
+            return 0
+        for fields in tidy.records:
+            print_fields(fields)
+        _print(f'files: {tidy.counts["file"]}')
+        _print(f'rulings: {tidy.counts["ruling"]}')
     except CHECK_STOPS as stop:
         _print(f'tidy stopped: {stop}')
         return 1
-    if tidy.question:
-        _print(tidy.question)
     return 0
 
 
