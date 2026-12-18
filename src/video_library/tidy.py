@@ -5,6 +5,7 @@ drive, and it does not use the network.
 """
 
 import re
+from collections import Counter
 from functools import cached_property
 from os import O_NOFOLLOW
 from os.path import samefile
@@ -12,9 +13,16 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .batch import SaveFile
+from .catalog import Catalog, Rule
 from .controls import escaped
+from .health import Crc32Table, DamageRecord
 from .identity import toml_value
+from .library import Library
+from .listing import Listing
 from .names import YEAR_WORD, slug
+from .paths import SHOW_NFO, is_video
+from .placement import Placement
+from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss
 from .wholefile import write_whole
 
@@ -24,6 +32,9 @@ _SIDES = frozenset(('shows',))
 _KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 _REMOVE = 'action = "remove"\n'
 _KEEP = 'action = "keep"\n'
+# The tables of a plan without streams and CRC32 results: a header alone.
+_NO_STREAMS = ['path']
+_NO_CRC32 = ['path\tsize\texpected\tactual\tresult']
 # The text of each case of a ruling, and its options, the recommended
 # option first.
 _CASES = {
@@ -261,8 +272,191 @@ class Tidy:
 
     @property
     def _catalog(self) -> str:
-        """The catalog as TOML text. Raises as `_entry` does."""
-        return self._show_table
+        """The catalog as TOML text: the ruling tables, the rule of each
+        file that needs a rule of its own, then the show rule. Raises as
+        `_entry` does."""
+        return '\n'.join(
+            [*self._ruling_tables, *self._file_tables, self._show_table]
+        )
+
+    @property
+    def _ruling_tables(self) -> list[str]:
+        """The `[[ruling]]` table of each file of `_rulings`."""
+        return [
+            _ruling_table(ruling, path, self._steps[path].case)
+            for path, ruling in self._rulings.items()
+        ]
+
+    @cached_property
+    def _rulings(self) -> dict[str, str]:
+        """The ruling id of each file whose step has a case, by path: the
+        case, a dot, and the count of the files of that case so far."""
+        counts: Counter[str] = Counter()
+        rulings = {}
+        for path, step in self._steps.items():
+            if step.case:
+                counts[step.case] += 1
+                rulings[path] = f'{step.case}.{counts[step.case]}'
+        return rulings
+
+    @cached_property
+    def _steps(self) -> dict[str, '_Step']:
+        """The step of each saved file below the target folder, in the
+        order of a walk: its placed step, or `keep` when the plan of the
+        placed steps moves the file onto its own path."""
+        return {
+            path: _Step('keep', _KEEP) if path in self._own_paths else step
+            for path, step in self._placed_steps.items()
+        }
+
+    @cached_property
+    def _own_paths(self) -> frozenset[str]:
+        """The path of each file that the plan of `_draft` moves onto its
+        own path, and of each saved `.nfo` file with the name of a video
+        that this plan leaves at its own path.
+
+        Raises
+        ------
+        ValueError
+            The plan refuses the listing or `_draft`.
+        """
+        return frozenset(
+            row.old
+            for row in self._draft_plan.rows
+                if row.action == 'move' and row.old == row.new
+        ).union(
+            path
+            for path in self._files
+                if path.lower().endswith('.nfo')
+                and path.rpartition('.')[0] in self._own_videos
+        )  # fmt: skip
+
+    @cached_property
+    def _draft_plan(self) -> Library:
+        """The plan of the listing under `_draft`, as `plan` makes it
+        without streams, CRC32 results and texts."""
+        return Library(
+            Listing(self._listing),
+            Catalog(self._draft),
+            StreamTable(_NO_STREAMS),
+            DamageRecord([]),
+            Crc32Table(_NO_CRC32, Path('crc32.tsv')),
+            _no_text,
+            '',
+        )
+
+    @property
+    def _draft(self) -> str:
+        """The catalog of the placed steps without rulings, as TOML text:
+        the rule of each file that needs a rule of its own, then the show
+        rule."""
+        return '\n'.join([*self._draft_tables, self._show_table])
+
+    @property
+    def _draft_tables(self) -> list[str]:
+        """The rule of each file whose placed step has keys, without a
+        ruling."""
+        return [
+            _rule_table(path, step.keys, '')
+            for path, step in self._placed_steps.items()
+                if step.keys
+        ]  # fmt: skip
+
+    @cached_property
+    def _placed_steps(self) -> dict[str, '_Step']:
+        """The step of each saved file below the target folder from its
+        placement, in the order of a walk."""
+        return {
+            path: self._step(path)
+            for path in sorted(self._files, key=lambda path: path.split('/'))
+        }
+
+    def _step(self, path: str) -> '_Step':
+        """Return the step of the saved file `path` below the target
+        folder."""
+        parts = path.split('/')[2:]
+        placement = Placement(
+            path, self._show_rule, listed_videos=self._videos
+        )
+        if any(part.casefold() == 'sample' for part in parts[:-1]):
+            return _Step('ruling', _REMOVE, 'sample')
+        if parts == ['INFO.yaml']:
+            return _Step('remove', _REMOVE)
+        if (
+            len(parts) == 1
+            and self._stays
+            and (parts[0].lower() == SHOW_NFO or placement.kind == 'artwork')
+        ):
+            return _Step('keep', _KEEP)
+        if is_video(path):
+            return self._video_step(placement)
+        if placement.kind == 'unplanned':
+            return _Step('ruling', _REMOVE, 'unknown')
+        return _Step('show')
+
+    @cached_property
+    def _show_rule(self) -> Rule | None:
+        """The rule of `_show_table`, as `plan` reads it."""
+        return Catalog(self._show_table).rule(f'{self._folder}/')
+
+    @cached_property
+    def _videos(self) -> frozenset[str]:
+        """The path of each saved video below the target folder without
+        its extension, the form of a listed video of `Placement`."""
+        return frozenset(
+            path.rpartition('.')[0]
+            for path in self._files
+                if is_video(path)
+        )  # fmt: skip
+
+    @property
+    def _stays(self) -> bool:
+        """Whether the show keeps the name of the target folder."""
+        return self._name == self._show
+
+    def _video_step(self, placement: Placement) -> '_Step':
+        """Return the step of a video from its `placement` under the show
+        rule."""
+        code = (placement.season, placement.episode)
+        if None in code:
+            return _Step('ruling', _REMOVE, 'no-code')
+        title = self._episodes.get(code)
+        if placement.episode_count > 1:
+            return _Step('ruling', self._title_keys(title), 'two-codes')
+        if title is None:
+            return _Step('ruling', self._show_keys, 'missing-code')
+        return _Step('title', self._title_keys(title))
+
+    @cached_property
+    def _episodes(self) -> dict[tuple[int, int], str]:
+        """The title of each episode of the show by its season number and
+        its episode number."""
+        return self._entry.episodes
+
+    def _title_keys(self, title: str | None) -> str:
+        """Return the show keys, with the key `title` when `title` is not
+        None."""
+        title_key = '' if title is None else f'title = {toml_value(title)}\n'
+        return f'{self._show_keys}{title_key}'
+
+    @cached_property
+    def _own_videos(self) -> frozenset[str]:
+        """The path without extension of each video that the plan of
+        `_draft` leaves at its own path."""
+        return frozenset(
+            row.old.rpartition('.')[0]
+            for row in self._draft_plan.rows
+                if row.old == row.new and is_video(row.old)
+        )  # fmt: skip
+
+    @property
+    def _file_tables(self) -> list[str]:
+        """The rule of each file whose step has keys, with its ruling."""
+        return [
+            _rule_table(path, step.keys, self._rulings.get(path, ''))
+            for path, step in self._steps.items()
+                if step.keys
+        ]  # fmt: skip
 
     @property
     def _show_table(self) -> str:
@@ -320,33 +514,6 @@ class Tidy:
                 and folder != self._folder
         ]  # fmt: skip
 
-    @cached_property
-    def _steps(self) -> dict[str, '_Step']:
-        raise NotImplementedError
-
-    def _step(self, path: str) -> '_Step':
-        raise NotImplementedError
-
-    def _video_step(self, placement: object) -> '_Step':
-        raise NotImplementedError
-
-    @property
-    def _placed_steps(self) -> dict[str, '_Step']:
-        """The step of each saved file below the target folder from its
-        placement, in the order of a walk."""
-        raise NotImplementedError
-
-    @property
-    def _own_paths(self) -> frozenset[str]:
-        """The path of each file that the plan of `_draft` moves onto its
-        own path."""
-        raise NotImplementedError
-
-    @property
-    def _draft(self) -> str:
-        """The catalog of the placed steps without rulings, as TOML text."""
-        raise NotImplementedError
-
 
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
@@ -358,11 +525,24 @@ class _Step(NamedTuple):
 
 
 def _rule_table(path: str, keys: str, ruling: str) -> str:
-    raise NotImplementedError
+    """Return the `[[rule]]` table that matches only `path`, with `keys`,
+    and with the ruling id `ruling` when it is not empty."""
+    pattern = toml_value(f'^{re.escape(path)}\\Z')
+    ruled = f'ruling = {toml_value(ruling)}\n' if ruling else ''
+    return f'[[rule]]\nmatch = {pattern}\n{keys}{ruled}'
 
 
 def _ruling_table(ruling: str, path: str, case: str) -> str:
-    raise NotImplementedError
+    """Return the `[[ruling]]` table with the id `ruling` of the file
+    `path` of the case `case` of `_CASES`. It recommends the first
+    option."""
+    text, options = _CASES[case]
+    return (
+        f'[[ruling]]\nid = {toml_value(ruling)}\n'
+        f'case = {toml_value(f"{path}: {text}")}\n'
+        f'options = [{", ".join(map(toml_value, options))}]\n'
+        f'recommendation = {toml_value(options[0])}\n'
+    )
 
 
 def _below(path: str, folders: tuple[str, ...]) -> bool:
@@ -398,4 +578,4 @@ def _name_key(name: str) -> tuple[str, int | None]:
 def _no_text(path: str, limit: int | None = None) -> str:
     """Return the empty text of the listed file at `path`: the plan of a
     tidy reads no file."""
-    raise NotImplementedError
+    return ''
