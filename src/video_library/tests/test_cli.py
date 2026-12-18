@@ -1736,3 +1736,55 @@ class AddPlanTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(t.stdout.getvalue(), 'plan stopped: bad a\\x1b\n')
             t.print_plan.side_effect = None
+
+
+class MainTidyTests(TestCase):
+    """Unit tests for video_library.cli.main with the tidy command."""
+
+    @patch(f'{SRC}._tidy', autospec=True)
+    def test_main(t, _tidy: Mock) -> None:
+        ret = main(
+            ['tidy', 'shows/x', '--batch', 'b.json', '--cache', 'c',
+             '--out', 'o']
+        )  # fmt: skip
+
+        (arguments,) = _tidy.call_args.args
+        t.assertEqual(ret, _tidy.return_value)
+        t.assertEqual(
+            (arguments.folder, arguments.cache, arguments.out),
+            ('shows/x', Path('c'), Path('o')),
+        )
+
+
+class TidyTests(TestCase):
+    """Unit tests for video_library.cli._tidy."""
+
+    @patch(f'{SRC}._print', autospec=True)
+    @patch(f'{SRC}._cache', autospec=True)
+    @patch(f'{SRC}.Tidy', autospec=True)
+    def test__tidy(t, Tidy: Mock, _cache: Mock, _print: Mock) -> None:
+        arguments = Namespace(
+            folder='shows/x',
+            batch=sentinel.batch,
+            cache=Path('cache'),
+            out=Path('out'),
+        )
+        tidy = Tidy.return_value
+
+        with t.subTest('writes the files'):
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 0)
+            _cache.assert_called_once_with(Path('cache'))
+            Tidy.assert_called_once_with(
+                'shows/x', sentinel.batch, _cache.return_value
+            )
+            tidy.write.assert_called_once_with(Path('out'))
+
+        with t.subTest('reports a stop'):
+            tidy.write.side_effect = ValueError('--out exists: out')
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 1)
+            _print.assert_called_once_with('tidy stopped: --out exists: out')

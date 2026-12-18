@@ -5724,3 +5724,89 @@ class AddCommandTests(TestCase):
                 ret.stdout,
             )
             t.assertFalse(out.exists())
+
+
+TIDY_ENTRIES = [
+    ('d', 'shows/x'),
+    ('f', 'shows/x/x.s01e01.mkv'),
+    ('d', 'shows/xy'),
+    ('f', 'shows/xy/xy.s01e01.mkv'),
+    ('d', '_removed/shows/x'),
+    ('f', '_removed/shows/x/x.s01e01.srt'),
+    ('f', 'movies/f1.2001/f1.2001.mkv'),
+]
+
+
+class TidyCommandTests(TestCase):
+    """CLI tests for the video-library tidy command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        t.batch = t.base / 'lib.json'
+        saved = json.loads(save_file_text(TIDY_ENTRIES))
+        saved['root'] = str(t.base / 'drive')
+        t.batch.write_text(json.dumps(saved))
+        t.cache = t.base / 'cache'
+
+    def test_tidy(t) -> None:
+        old = t.base / 'old'
+        old.mkdir()
+        drive = t.base / 'drive'
+        for label, folder, out, line in (
+            (
+                'stops when --out exists',
+                'shows/x',
+                old,
+                f'--out exists: {old}; give a new folder',
+            ),
+            (
+                'stops when --out lies inside the library root',
+                'shows/x',
+                drive / 'tidy',
+                (
+                    f'--out lies inside the library root {drive}; give a '
+                    'folder outside it'
+                ),
+            ),
+            (
+                'stops on a folder that the save file lacks',
+                'shows/y',
+                t.base / 'y',
+                'the save file holds no file below shows/y',
+            ),
+            (
+                'stops on a folder below movies/',
+                'movies/f1.2001',
+                t.base / 'f1',
+                'tidy plans shows only: movies/f1.2001',
+            ),
+        ):
+            with t.subTest(label):
+                ret = run(
+                    'tidy', folder, '--batch', str(t.batch),
+                    '--cache', str(t.cache), '--out', str(out),
+                )  # fmt: skip
+
+                t.assertEqual(
+                    (ret.returncode, ret.stdout),
+                    (1, f'tidy stopped: {line}\n'),
+                )
+
+        with t.subTest('writes the listing of the folder and of its twin'):
+            out = t.base / 'tidy'
+
+            ret = run(
+                'tidy', 'shows/x', '--batch', str(t.batch),
+                '--cache', str(t.cache), '--out', str(out),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertEqual(
+                (out / 'listing.tsv').read_text(),
+                'd\t0\t_removed/shows/x\n'
+                'f\t10\t_removed/shows/x/x.s01e01.srt\n'
+                'd\t0\tshows/x\n'
+                'f\t10\tshows/x/x.s01e01.mkv\n',
+            )

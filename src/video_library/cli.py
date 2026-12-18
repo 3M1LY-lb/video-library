@@ -93,6 +93,13 @@ LABEL_HELP = 'The label of another version of a film that the library holds.'
 COLLECTION_HELP = 'The collection folder of the film.'
 ORDER_HELP = 'The order of the film in its collection, such as 010.0.'
 TYPE_HELP = 'The kind of the title; a film without this flag.'
+TIDY_HELP = (
+    'write the listing and the catalog that tidy 1 show folder of the '
+    'library; exit 0 when it writes the files, also with a question or an '
+    'open ruling, and 1 on a stop'
+)
+TIDY_CACHE_HELP = 'The cache folder of the TMDb facts.'
+TIDY_OUT_HELP = 'The new folder of listing.tsv and catalog.toml.'
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -122,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         return _identify(arguments)
     if arguments.command == 'add':
         return _add(arguments)
+    if arguments.command == 'tidy':
+        return _tidy(arguments)
     if arguments.command == 'skill':
         print(read_guide())
         return 0
@@ -259,6 +268,13 @@ def _parser() -> ArgumentParser:
         help='the stream table of the arrival files, in the form of plan',
     )
     _add_arrivals(add)
+    tidy = commands.add_parser('tidy', help=TIDY_HELP)
+    tidy.add_argument('folder', help='the show folder, such as shows/x')
+    tidy.add_argument('--batch', type=_batch, required=True, help=LIBRARY_HELP)
+    tidy.add_argument(
+        '--cache', type=Path, required=True, help=TIDY_CACHE_HELP
+    )
+    tidy.add_argument('--out', type=Path, required=True, help=TIDY_OUT_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
 
@@ -663,6 +679,10 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     if arguments.streams is None:
         _print('note: no --streams file: the plan holds no stream facts')
     return 0
+
+
+def _tidy(arguments: Namespace) -> int:
+    raise NotImplementedError
 
 
 def _drive(arguments: Namespace) -> int:

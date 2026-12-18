@@ -42,6 +42,10 @@ Its drive commands apply, verify, and undo that plan.
   `--label`, `--custom-collection`, `--order`, `--type`, `--replace` takes 1
   folder; `add --replace` moves the held film folder to `_removed/`.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals.
+- `tidy <folder>` writes into the new folder `--out`, outside the
+  library root, the `listing.tsv` of the show folder `shows/<x>` and of
+  its `_removed/` twin. It reads only the `--batch` save file and the
+  `--cache` folder.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
@@ -87,6 +91,7 @@ video-library inspect node --listing listing.tsv --path shows/x
 video-library inspect has --listing listing.tsv --film f1 --year 2001
 video-library identify in/f1 --replace --batch batch.json --cache cache
 video-library add --dryrun in/f1 --batch batch.json --out out
+video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 ```
 
 ## Inputs
