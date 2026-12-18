@@ -35,6 +35,7 @@ from .records import (
     print_fields,
     print_record,
 )
+from .tidy import Tidy
 from .tmdb import (
     Cache,
     Miss,
@@ -682,7 +683,15 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
 
 
 def _tidy(arguments: Namespace) -> int:
-    raise NotImplementedError
+    """Write the files of the tidy of 1 library folder, or report a stop
+    without a traceback."""
+    tidy = Tidy(arguments.folder, arguments.batch, _cache(arguments.cache))
+    try:
+        tidy.write(arguments.out)
+    except CHECK_STOPS as stop:
+        _print(f'tidy stopped: {stop}')
+        return 1
+    return 0
 
 
 def _drive(arguments: Namespace) -> int:
