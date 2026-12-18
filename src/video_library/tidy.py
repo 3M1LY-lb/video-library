@@ -514,6 +514,16 @@ class Tidy:
                 and folder != self._folder
         ]  # fmt: skip
 
+    @cached_property
+    def records(self) -> list[list[str]]:
+        raise NotImplementedError
+
+    @cached_property
+    def counts(self) -> Counter[str]:
+        """The count of the records of each kind, such as `file`. Raises as
+        `records` does."""
+        raise NotImplementedError
+
 
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,

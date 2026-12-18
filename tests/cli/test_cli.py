@@ -5831,3 +5831,20 @@ class TidyCommandTests(TestCase):
             ),
         )
         t.assertFalse((out / 'catalog.toml').exists())
+
+    def test_records(t) -> None:
+        out = t.base / 'tidy'
+        store(t.cache, tmdb_show(recent()))
+
+        ret = run(
+            'tidy', 'shows/x', '--batch', str(t.batch),
+            '--cache', str(t.cache), '--out', str(out),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'file\tpath=_removed/shows/x/x.s01e01.srt\trule=removed\n'
+            'file\tpath=shows/x/x.s01e01.mkv\trule=title\n'
+            'files: 2\nrulings: 0\n',
+        )

@@ -1759,10 +1759,13 @@ class MainTidyTests(TestCase):
 class TidyTests(TestCase):
     """Unit tests for video_library.cli._tidy."""
 
+    @patch(f'{SRC}.print_fields', autospec=True)
     @patch(f'{SRC}._print', autospec=True)
     @patch(f'{SRC}._cache', autospec=True)
     @patch(f'{SRC}.Tidy', autospec=True)
-    def test__tidy(t, Tidy: Mock, _cache: Mock, _print: Mock) -> None:
+    def test__tidy(
+        t, Tidy: Mock, _cache: Mock, _print: Mock, print_fields: Mock
+    ) -> None:
         arguments = Namespace(
             folder='shows/x',
             batch=sentinel.batch,
@@ -1773,6 +1776,8 @@ class TidyTests(TestCase):
 
         with t.subTest('writes the files'):
             tidy.question = ''
+            tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
+            tidy.counts = {'file': 1, 'ruling': 1}
 
             ret = cli._tidy(arguments)
 
@@ -1782,8 +1787,16 @@ class TidyTests(TestCase):
                 'shows/x', sentinel.batch, _cache.return_value
             )
             tidy.write.assert_called_once_with(Path('out'))
+            t.assertEqual(
+                print_fields.mock_calls,
+                [call(['file', 'path=a']), call(['ruling', 'id=r'])],
+            )
+            t.assertEqual(
+                _print.mock_calls, [call('files: 1'), call('rulings: 1')]
+            )
 
         with t.subTest('reports a stop'):
+            _print.reset_mock()
             tidy.write.side_effect = ValueError('--out exists: out')
 
             ret = cli._tidy(arguments)
@@ -1800,3 +1813,15 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, 0)
             _print.assert_called_once_with('question: q')
+
+        with t.subTest('reports a stop after the write'):
+            _print.reset_mock()
+            tidy.question = ''
+            type(tidy).records = PropertyMock(
+                side_effect=ValueError('bad cache entry')
+            )
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 1)
+            _print.assert_called_once_with('tidy stopped: bad cache entry')

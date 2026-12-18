@@ -615,3 +615,60 @@ class TidyTests(TestCase):
         ret = tidy._no_text('shows/x/a.nfo', 10)
 
         t.assertEqual(ret, '')
+
+    @patch(
+        f'{SRC}.record_fields',
+        autospec=True,
+        side_effect=lambda head, **values: [head, values],
+    )
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    def test_records(t, _steps: PropertyMock, record_fields: Mock) -> None:
+        _steps.return_value = {
+            'shows/x/d.srt': tidy._Step('show'),
+            'shows/x/s1/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
+        }
+
+        ret = t.tidy.records
+
+        t.assertEqual(
+            ret,
+            [
+                [
+                    'file',
+                    {
+                        'path': '_removed/shows/x/c.srt',
+                        'rule': 'removed',
+                        'ruling': None,
+                    },
+                ],
+                [
+                    'file',
+                    {'path': 'shows/x/d.srt', 'rule': 'show', 'ruling': None},
+                ],
+                [
+                    'file',
+                    {
+                        'path': 'shows/x/s1/a.mkv',
+                        'rule': 'ruling',
+                        'ruling': 'no-code.1',
+                    },
+                ],
+                [
+                    'ruling',
+                    {
+                        'id': 'no-code.1',
+                        'path': 'shows/x/s1/a.mkv',
+                        'case': 'no-code',
+                        'recommendation': 'remove',
+                    },
+                ],
+            ],
+        )
+
+    @patch(f'{SRC}.Tidy.records', new_callable=PropertyMock)
+    def test_counts(t, records: PropertyMock) -> None:
+        records.return_value = [['file', 'a'], ['file', 'b'], ['ruling', 'c']]
+
+        ret = t.tidy.counts
+
+        t.assertEqual(ret, {'file': 2, 'ruling': 1})
