@@ -2778,6 +2778,98 @@ The command has 4 limits:
 - Each read of a file opens the root folder again. A later change reads
   all files through 1 open folder.
 
+### `tidy`
+
+`tidy` writes the listing and the catalog that tidy 1 show folder of the
+library with old names, such as `shows/x`. It reads only the save file
+and the TMDb cache. It does not walk a drive, and it does not use the
+network. `plan` then reads the 2 files as it reads any listing and
+catalog.
+
+```sh
+video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
+```
+
+`--out` names a new folder outside the library root of the save file.
+The command stops when that folder exists or lies inside the root, when
+the save file holds no file below the show folder, for a folder that is
+not directly in `shows/`, and for a folder below `movies/`, with the
+line `tidy plans shows only`. It also stops on a save file without a
+library root. It compares the root with each existing folder above
+`--out` by file identity, so that another path of the root counts as
+the root.
+
+`listing.tsv` holds each saved entry of the show folder and of its twin
+in `_removed/`, the 2 folders included, in the form of the `--listing`
+input of `plan`. A folder line holds the size 0.
+
+The command finds the show in the cache by the folder name and its
+year. When the cache holds no single show of that name, it prints 1
+`question:` line, writes no catalog, and exits 0. Hand over the TMDb
+answer with `lookup take`, or pin 1 show with `lookup pin`, then run
+`tidy` again into a new folder.
+
+`catalog.toml` holds these tables, in this order:
+
+- 1 `[[ruling]]` table per file that the command cannot place. Each
+  ruling recommends its first option, and the plan holds that option
+  until the ruling has an `outcome`.
+- 1 rule per file that needs a rule of its own. Its `match` takes only
+  the path of that file:
+  - A video whose old name gives an episode code that the cache holds
+    gets the show keys and the `title` of the cache.
+  - `tvshow.nfo` and the show artwork directly in the show folder get
+    `keep` when the show keeps the name of the folder.
+  - Each other file that the plan of the other rules moves onto its own
+    path, letter case ignored, gets `keep`, and so does the episode
+    `.nfo` file with the name of a video that this plan leaves at its
+    own path.
+  - The old `INFO.yaml` gets `remove`. The plan writes a new one.
+  - A file in a sample folder, a video without an episode code, and a
+    file of a kind that `plan` does not place get `remove` and a
+    ruling.
+  - A subtitle or a thumb with an episode code gets `remove` and a
+    ruling `orphan.<n>` when no video of that episode stands in its
+    folder. For a file in a subtitle folder, the video stands in the
+    folder above that subtitle folder. An `.nfo` file gets the same
+    ruling when no video of its stem stands in its folder, except
+    `tvshow.nfo` and the `.nfo` file of a season (`season.nfo`,
+    `season01.nfo`). The ruling offers to remove the file, or to keep
+    it in place because its video comes to that folder.
+  - A video of a code that the cache lacks gets the show keys and a
+    ruling. A video of 2 or more episodes gets the title of the first
+    episode and a ruling.
+- The show rule of each other file: `show`, `regular_seasons`, and
+  `tmdb` from the cache, without `rest`.
+
+The show takes the library name of the cache title, with the year of
+the show when another folder of `shows/` in the save file has that
+name. When the name of the show is still the name of another show
+folder, the command prints 1 `question:` line that names both folders,
+and writes no catalog.
+
+The command prints 1 `file` record per listed file, with the word of
+its step (`title`, `keep`, `remove`, `show`, `ruling`, or `removed` for
+a file of the twin folder), its ruling id, and the field
+`name=differs from the target only in case` for a file whose new name
+differs from its name only in letter case. Then it prints 1 `ruling`
+record per ruling, and the lines `files: <n>`, `rulings: <n>`, and
+`case-only names: <n>`. It exits 0 when it writes the files, also with
+a question or an open ruling, and 1 on a stop.
+
+The planner of `plan` does not rename a file whose new name differs
+from its name only in letter case. So `tidy` keeps such a file at its
+path and counts it in the line `case-only names: <n>`.
+
+To find the files at their own paths, the command runs the planner of
+`plan` in memory on its listing and on its catalog without those
+`keep` rules. When that plan stops, the command still writes the
+catalog, without a `keep` rule for a file at its own path, and prints
+1 line `note: ...` after the count lines, with the stop text of that
+plan. That plan reads no file text, so a stop of `plan` on the text of
+an `.nfo` file prints no `note:` line. The `orphan.<n>` ruling of an
+`.nfo` file without a video of its stem prevents that stop.
+
 ## TMDb lookup
 
 `video-library lookup` keeps a local cache of TMDb facts, 1 JSON file per

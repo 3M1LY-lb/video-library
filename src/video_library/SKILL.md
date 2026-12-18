@@ -46,6 +46,13 @@ Its drive commands apply, verify, and undo that plan.
   library root, the `listing.tsv` of the show folder `shows/<x>` and of
   its `_removed/` twin. It reads only the `--batch` save file and the
   `--cache` folder.
+  It writes `catalog.toml`: a rule per file with a cached title,
+  `keep` or `remove`, a `[[ruling]]` per file that it cannot place,
+  then the show rule. A cache miss prints 1 `question:` line and no
+  catalog, with exit 0. A subtitle or thumb with an episode code and
+  without its video in its folder, or an episode `.nfo` without a video
+  of its stem, gets the ruling `orphan.<n>`. A stop of the in-memory
+  plan prints `note: <stop>`; the catalog then has no own-path `keep`.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
