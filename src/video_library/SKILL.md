@@ -190,19 +190,8 @@ Rule keys:
 - `tmdb`: the TMDb id of the show or film, for its `INFO.yaml`. It needs
   `show` or `movie`, and it does not go with `film_folder`.
 
-`plan` gives each episode folder of a show its own width: 3 digits when
-an episode number of that folder is 100 or more after the plan, and 2
-digits in other folders. A placed episode counts in its new folder, and
-a kept episode counts in its own folder. `episode_digits` sets one width
-for each folder of the show. In a folder where `plan` places an episode,
-each kept video whose name starts with the show name and an episode code
-takes the width of the folder in a `move` row. Any other kept file, such
-as a subtitle, a thumb, or a `.nfo` file, follows a renamed kept video
-when its name starts with the name of that video without the extension.
-A kept file that follows no renamed video keeps its path. A kept name
-with more digits than the width goes back to the width, such as `e007`
-to `e07` in a folder of 2 digits. With `episode_digits = 3`, `e007`
-stays. `plan` renames no kept file of another folder.
+The README, section "Commands", holds the episode width that `plan`
+gives each folder of a show.
 
 Ruling keys:
 

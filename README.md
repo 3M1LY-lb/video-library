@@ -447,8 +447,10 @@ names of the new width.
 `plan` itself renames kept files in a folder where it places an episode
 video, to the width of that folder: 3 digits when an episode number of
 the folder is 100 or more after the plan, 2 digits otherwise, or the
-`episode_digits` of the show. Each kept video whose name starts with the
-show name and an episode code takes that width in a `move` row.
+`episode_digits` of the show. A placed episode counts in its new
+folder, and a kept episode counts in its own folder. Each kept video
+whose name starts with the show name and an episode code takes that
+width in a `move` row.
 Each other kept file
 whose name starts with the name of such a video without the extension
 follows it: its subtitles, its thumb, its `.nfo` file, and any other
