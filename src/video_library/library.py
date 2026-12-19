@@ -2538,6 +2538,20 @@ class Library:
                 infos[path] = self._old_infos[folder]
         return infos
 
+    @cached_property
+    def _shared_keys(self) -> dict[str, list[str]]:
+        """The listed paths of each old key that more than one of them can
+        own, by `<folder>/<key>`: a key of the old INFO.yaml of their
+        folder (`_old_keys`) that is their file name, when
+        `key_owner` gives no owner."""
+        raise NotImplementedError
+
+    @cached_property
+    def _old_keys(self) -> dict[str, frozenset[str]]:
+        """The keys under `files` and `crc32` of each old INFO.yaml whose
+        rule does not keep entries, by the folder of that file."""
+        raise NotImplementedError
+
     def _old_entry(self, path: str, info: InfoText) -> dict[str, str] | None:
         """Return the attributes of the old entry of one video in its old
         INFO.yaml, or None: the entry of its old file name when the video

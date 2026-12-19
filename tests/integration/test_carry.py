@@ -331,7 +331,7 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
-        with t.subTest('two copies of one file name take no value of it'):
+        with t.subTest('two videos of one old file-name key stop the plan'):
             files = (
                 'shows/x/INFO.yaml',
                 'shows/x/a/x.s01e01.mkv',
@@ -340,6 +340,21 @@ class CarriedValuesTests(TestCase):
             )
             info = info_of(entry('x.s01e01.mkv', '480p'), crc32='')
             inputs = inputs_of(t.base / 'p2', info, PLAIN_CATALOG, files)
+            out = t.base / 'p2/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'old key x.s01e01.mkv of shows/x/INFO.yaml names more than '
+                'one file: shows/x/a/x.s01e01.mkv, shows/x/b/x.s01e01.mkv',
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('an episode code key gives two copies no value'):
+            info = info_of(entry('s01e01', '480p'), crc32='')
+            inputs = inputs_of(t.base / 'p3', info, PLAIN_CATALOG, files)
 
             new, problems = plan_of(inputs, 'shows/x')
 
@@ -879,7 +894,7 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(new.verified_on, '2001-01-01')
             t.assertEqual(problems, [])
 
-        with t.subTest('two copies of one file name take no value of it'):
+        with t.subTest('two videos of one old CRC32 key stop the plan'):
             files = (
                 'shows/x/INFO.yaml',
                 'shows/x/a/x.s01e01.mkv',
@@ -887,12 +902,17 @@ class CarriedValuesTests(TestCase):
                 'shows/x/x.s01e02.mkv',
             )
             inputs = inputs_of(t.base / 'p', info_of(), PLAIN_CATALOG, files)
+            out = t.base / 'p/plan'
 
-            new, problems = plan_of(inputs, 'shows/x')
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
 
-            t.assertEqual(new.crc32, {'x.s01e02.mkv': 'AAAAAAA2'})
-            t.assertEqual(new.verified_on, '2001-01-01')
-            t.assertEqual(problems, [])
+            t.assertEqual(
+                str(caught.exception),
+                'old key x.s01e01.mkv of shows/x/INFO.yaml names more than '
+                'one file: shows/x/a/x.s01e01.mkv, shows/x/b/x.s01e01.mkv',
+            )
+            t.assertFalse(out.exists())
 
         with t.subTest('an old date outside the calendar stops the plan'):
             info = OLD_INFO.replace('2001-01-01', '2001-13-01')

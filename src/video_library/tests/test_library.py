@@ -6253,10 +6253,69 @@ class LibraryTests(TestCase):
         )
         t.library._old_infos = {'shows/x': sentinel.x, 'shows/k': sentinel.k}
         t.library._kept_infos = {'shows/k': sentinel.k}
+        t.library._shared_keys = {}
 
-        ret = t.library._old_video_infos
+        with t.subTest('takes the old file of the folder of each video'):
+            ret = t.library._old_video_infos
+            t.assertEqual(ret, {'shows/x/a.mkv': sentinel.x})
 
-        t.assertEqual(ret, {'shows/x/a.mkv': sentinel.x})
+        with t.subTest('stops at an old key of more than one video'):
+            t.library._shared_keys = {
+                'shows/x/k.mkv': ['shows/x/b/k.mkv', 'shows/x/a/k.mkv'],
+            }
+            t.library.__dict__.pop('_old_video_infos', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_video_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'old key k.mkv of shows/x/INFO.yaml names more than one '
+                'file: shows/x/a/k.mkv, shows/x/b/k.mkv',
+            )
+
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__shared_keys(t, key_owner: Mock) -> None:
+        paths = ['shows/x/a/k.mkv', 'shows/x/b/k.mkv', 'shows/y/k.mkv']
+        t.library._placements = {path: placement('episode') for path in paths}
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=path[:7]
+        )
+        t.library._old_keys = {'shows/x': frozenset({'k.mkv'})}
+
+        with t.subTest('takes the files of a key without an owner'):
+            key_owner.return_value = ''
+
+            ret = t.library._shared_keys
+
+            t.assertEqual(
+                ret, {'shows/x/k.mkv': ['shows/x/a/k.mkv', 'shows/x/b/k.mkv']}
+            )
+            key_owner.assert_called_with(
+                t.library._placements, 'shows/x', 'k.mkv'
+            )
+
+        with t.subTest('takes no key with an owner'):
+            key_owner.return_value = 'shows/x/a/k.mkv'
+            t.library.__dict__.pop('_shared_keys', None)
+
+            ret = t.library._shared_keys
+
+            t.assertEqual(ret, {})
+
+    def test__old_keys(t) -> None:
+        info = Mock(
+            spec=['entries', 'crc32'],
+            entries={'a.mkv': '  a.mkv:'},
+            crc32={'b.mkv': '0000000B'},
+        )
+        t.library._old_infos = {'shows/x': info, 'shows/k': sentinel.k}
+        t.library._kept_infos = {'shows/k': sentinel.k}
+
+        ret = t.library._old_keys
+
+        t.assertEqual(ret, {'shows/x': frozenset({'a.mkv', 'b.mkv'})})
 
     @patch.object(
         Library,
