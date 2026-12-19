@@ -1025,10 +1025,31 @@ class InfoTextTests(TestCase):
             )
 
     def test_crc32(t) -> None:
-        ret = t.info_text.crc32
-        t.assertEqual(
-            ret, {'x.s01e01.mkv': '0000ABCD', "it's: odd.mkv": '1E441000'}
-        )
+        with t.subTest('reads the value of each file name'):
+            ret = t.info_text.crc32
+            t.assertEqual(
+                ret,
+                {'x.s01e01.mkv': '0000ABCD', "it's: odd.mkv": '1E441000'},
+            )
+
+        for name, key, shown in (
+            ('raises ValueError for a repeated key', 'a.mkv', 'a.mkv'),
+            ('cuts a long repeated key', 'a' * 400, 'a' * 300),
+        ):
+            with t.subTest(name):
+                t.info_text._sections = {
+                    'crc32': ['crc32:', *[f"  {key}: '0000000A'"] * 2]
+                }
+                t.info_text._path = 'shows/x/INFO.yaml'
+
+                with t.assertRaises(ValueError) as caught:
+                    t.info_text.crc32
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'crc32 key {shown} more than once in shows/x/INFO.yaml: '
+                    'keep one line of it in the old file and its copy',
+                )
 
     def test_verified_on(t) -> None:
         with t.subTest('reads the date of the CRC32 test'):
