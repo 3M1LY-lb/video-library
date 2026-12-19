@@ -93,7 +93,7 @@ video-library inspect import --listing listing.tsv --batch batch.json
 video-library inspect status --batch batch.json
 video-library inspect node --listing listing.tsv --path shows/x
 video-library inspect has --listing listing.tsv --film f1 --year 2001
-video-library identify in/f1 --replace --batch batch.json --cache cache
+video-library identify in/f1 --batch batch.json --cache cache
 video-library add --dryrun in/f1 --batch batch.json --out out
 video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 ```
