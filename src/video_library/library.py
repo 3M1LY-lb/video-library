@@ -1410,6 +1410,10 @@ class Library:
             A new INFO.yaml drops the old entry of a kept video.
             A kept entry names a file that leaves the library.
             Two new videos take one file name in one INFO.yaml.
+            A film takes an old show longer than `VALUE_LIMIT`.
+            A film takes an old collection longer than `VALUE_LIMIT`.
+            A film takes an old order without a collection.
+            Two films give two values to the show, collection, or order.
             Two old files give two TMDb ids to one new file.
             The TMDb id of an old file reaches no new file.
             The TMDb id of an old file reaches two new files.
