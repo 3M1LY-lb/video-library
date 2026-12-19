@@ -1,0 +1,10 @@
+[[rule]]
+match = '^movies/f[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/f[.]2001/f'
+movie = 'f.2001'
+show = 'x'
+collection = 'c'
+order = '001.0'

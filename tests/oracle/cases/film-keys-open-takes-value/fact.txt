@@ -1,0 +1,1 @@
+F8: a film without an old INFO.yaml leaves each key open, and the folder takes the values of the other film of the folder.

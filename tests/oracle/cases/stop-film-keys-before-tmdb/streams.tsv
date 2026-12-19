@@ -1,0 +1,4 @@
+path	size	container	duration_s	truncated	video_format	video_profile	width	height	bit_depth	hdr_format	transfer	audio	subtitles	error
+movies/f.2001/f.2001.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		
+shows/x/s01/x.s01e01.a.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		
+shows/y/s01/y.s01e02.a.mkv	10	Matroska	60		AVC		1920	1080	8			en:E-AC-3:6:		

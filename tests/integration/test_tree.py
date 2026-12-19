@@ -10,7 +10,11 @@ from video_library.tree import LibraryTree
 
 CASES = Path(__file__).parents[1] / 'oracle' / 'cases'
 # The cases whose text copy of an INFO.yaml does not read.
-UNREADABLE = {'stop-replaced-info-bad-line'}
+UNREADABLE = {
+    'film-keys-rule-over-long-old',
+    'stop-film-keys-long-show',
+    'stop-replaced-info-bad-line',
+}
 # The kind of each node of selected cases, which together hold each kind.
 KINDS = {
     'film-collection-extras-flip': {

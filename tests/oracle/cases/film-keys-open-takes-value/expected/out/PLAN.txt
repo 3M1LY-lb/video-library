@@ -1,0 +1,28 @@
+PLAN
+
+Each entry shows the new name.
+The next line shows the old path after "was:".
+A line "ruling:" names an open case in RULINGS.txt.
+The apply step skips that entry until you rule.
+
+folder: movies/h.2001
+
+h.2001.extended.mkv
+was: in/h.ext.mkv
+
+h.2001.mkv
+was: movies/g.2001/g.2001.mkv
+
+INFO.yaml
+was: nothing, this is a new file
+
+folder: _removed/movies/g.2001
+
+INFO.yaml
+was: movies/g.2001/INFO.yaml
+
+folder: none, these old folders go when they are empty
+
+was: movies/g.2001
+
+was: in

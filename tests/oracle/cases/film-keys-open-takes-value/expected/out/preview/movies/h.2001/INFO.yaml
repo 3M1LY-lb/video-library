@@ -1,0 +1,15 @@
+show: x
+collection: c
+order: '001.0'
+files:
+  h.2001.extended.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+  h.2001.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: E-AC-3 5.1
+    languages: en
+    group: GRP

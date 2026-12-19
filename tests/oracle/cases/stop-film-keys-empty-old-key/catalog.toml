@@ -1,0 +1,13 @@
+[[rule]]
+match = '^movies/f[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^in/g[.]ext[.]mkv$'
+movie = 'g.2001'
+label = 'extended'
+show = 'x'
+
+[[rule]]
+match = '^movies/f[.]2001/f'
+movie = 'g.2001'

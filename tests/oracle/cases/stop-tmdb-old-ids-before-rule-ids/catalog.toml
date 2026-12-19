@@ -1,0 +1,24 @@
+[[rule]]
+match = '^shows/x/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/y/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/[xy]/'
+show = 'z'
+regular_seasons = 1
+
+[[rule]]
+match = '^in/A[.]S01E03'
+show = 'z'
+regular_seasons = 1
+tmdb = 1003
+
+[[rule]]
+match = '^in/A[.]S01E04'
+show = 'z'
+regular_seasons = 1
+tmdb = 1004

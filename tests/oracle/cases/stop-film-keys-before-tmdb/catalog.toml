@@ -1,0 +1,20 @@
+[[rule]]
+match = '^movies/f[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/x/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/y/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/f[.]2001/f'
+movie = 'g.2001'
+
+[[rule]]
+match = '^shows/[xy]/'
+show = 'z'
+regular_seasons = 1

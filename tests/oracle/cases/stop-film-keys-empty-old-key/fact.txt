@@ -1,0 +1,1 @@
+F8, stop of plan: a film with an old INFO.yaml gives '' to show, and a film of the same folder gives a value.

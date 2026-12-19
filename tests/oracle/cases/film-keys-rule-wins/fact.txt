@@ -1,0 +1,1 @@
+F8: a rule value of show, collection, and order wins over the value of the old INFO.yaml.

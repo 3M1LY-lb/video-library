@@ -1,0 +1,1 @@
+F8: 2 films without an old INFO.yaml, placed into 1 folder by 2 rules of which 1 sets show: the folder takes the show (issue 74, item 5).

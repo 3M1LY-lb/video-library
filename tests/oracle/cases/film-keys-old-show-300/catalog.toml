@@ -1,0 +1,7 @@
+[[rule]]
+match = '^movies/f[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/f[.]2001/f'
+movie = 'g.2001'

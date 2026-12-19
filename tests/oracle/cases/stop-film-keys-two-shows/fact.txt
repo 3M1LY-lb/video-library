@@ -1,0 +1,1 @@
+F8, stop of plan: 2 films of 1 folder give 2 values to show; the text names both old paths.

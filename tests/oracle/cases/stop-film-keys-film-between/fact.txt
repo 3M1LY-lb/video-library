@@ -1,0 +1,1 @@
+F8, stop of plan, 2 stops: the stop of a film whose folder sorts first, between 2 films of another folder by old path, wins over the clash of the 2 films.

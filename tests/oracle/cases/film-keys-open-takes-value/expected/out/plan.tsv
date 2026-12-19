@@ -1,0 +1,6 @@
+move	in/h.ext.mkv	movies/h.2001/h.2001.extended.mkv	
+remove	movies/g.2001/INFO.yaml	_removed/movies/g.2001/INFO.yaml	
+move	movies/g.2001/g.2001.mkv	movies/h.2001/h.2001.mkv	
+create		movies/h.2001/INFO.yaml	
+rmdir	movies/g.2001		
+rmdir	in		

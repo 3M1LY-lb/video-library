@@ -1,0 +1,1 @@
+F8: a rule value of show wins over an old show over 300 characters, and the plan does not stop.

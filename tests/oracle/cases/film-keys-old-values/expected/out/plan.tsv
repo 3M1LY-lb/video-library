@@ -1,0 +1,4 @@
+remove	movies/f.2001/INFO.yaml	_removed/movies/f.2001/INFO.yaml	
+move	movies/f.2001/f.2001.mkv	movies/g.2001/g.2001.mkv	
+create		movies/g.2001/INFO.yaml	
+rmdir	movies/f.2001		

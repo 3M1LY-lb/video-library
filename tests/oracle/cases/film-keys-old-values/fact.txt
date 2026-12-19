@@ -1,0 +1,1 @@
+F8: a film takes show, collection, and order from its old INFO.yaml when its old and its new folder lie below movies/.
