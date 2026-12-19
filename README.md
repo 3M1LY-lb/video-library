@@ -2843,15 +2843,20 @@ The command has 4 limits:
 
 `tidy` writes the listing and the catalog that tidy 1 show folder or 1
 film folder of the library with old names, such as `shows/x` or
-`movies/x`. It reads only the save file and the TMDb cache. It does not
-walk a drive, and it does not use the network. `plan` then reads the 2
-files as it reads any listing and catalog.
+`movies/x`, and 3 more inputs of `plan` without a row. It reads only
+the save file and the TMDb cache. It does not walk a drive, and it does
+not use the network. It then prints the `plan` command that reads the 5
+files.
 
 ```sh
 video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 ```
 
+`--cache` is optional: without it, the command reads the default cache
+folder of `lookup`, `~/.cache/video-library/tmdb`.
+
 `--out` names a new folder outside the library root of the save file.
+The command stops on an `--out` path with a character that does not print.
 The command stops when that folder exists or lies inside the root, when
 the save file holds no file below the target folder, and for a folder
 that is not directly in `shows/` or `movies/`. It also stops on a save
@@ -2920,10 +2925,47 @@ its step (`title`, `keep`, `remove`, `show`, `movie`, `ruling`, or
 `removed` for a file of the twin folder), its ruling id, and the field
 `name=differs from the target only in case` for a file whose target
 differs from its path only in letter case, also when its own step keeps
-it. Then it prints 1 `ruling` record per ruling, the lines `files: <n>`
-and `rulings: <n>`, and the line `case-only names: <n>`. It exits 0 when
-it writes the files, also with a question or an open ruling, and 1 on a
-stop.
+it. A video that the planner of `plan`, run in memory, moves inside the
+library to a new name or a new folder gets the field `renamed=yes`. A
+video that keeps its path, also by a name that differs only in letter
+case, does not, and neither does a video that a `remove` row sends to
+`_removed/`. Then
+it prints 1 `ruling` record per ruling, the lines `files: <n>` and
+`rulings: <n>`, the line `case-only names: <n>`, and the line
+`renamed: <n>` with the count of the videos with `renamed=yes`. It
+exits 0 when it writes the files, also with a question or an open
+ruling, and 1 on a stop.
+
+Without a question, the command also writes 3 inputs of `plan` without
+a row: `no-streams.tsv` holds the header `path`, `no-damage.tsv` is an
+empty damage record, and `no-crc32.tsv` holds the CRC32 header. `plan`
+carries the stream keys, `damaged`, and the CRC32 value with its date
+from the old `INFO.yaml` entry of each placed video, so a tidy does
+not need a stream read, a damage record, or a CRC32 test. After the
+count lines, the command prints 1 `note:` line on what the 3 files do not
+cover: a video without an entry in the old `INFO.yaml` gets no stream
+keys, no damage mark, and no CRC32 value. The save file holds no text
+of an `INFO.yaml`, so the command cannot count such videos.
+
+The last line is the `plan` command that reads the 5 files, with
+`--verified-on` set to the date of the run and the new plan folder
+`plan` in `--out`. Each option and its value form 1 word, such as
+`--listing=tidy-x/listing.tsv`, quoted for a shell, so that a path that
+starts with `-` stays a value. Wrapped here, it reads:
+
+```sh
+video-library plan --listing=tidy-x/listing.tsv \
+  --streams=tidy-x/no-streams.tsv --damage=tidy-x/no-damage.tsv \
+  --crc32=tidy-x/no-crc32.tsv --catalog=tidy-x/catalog.toml \
+  '--texts=<texts>' --verified-on=2001-02-03 --out=tidy-x/plan
+```
+
+`--texts` stays a step by hand, because `tidy` reads no file of the
+library: replace `<texts>` with the folder of the text copies, as
+`plan` reads it (see "Inputs"). Like `listing.tsv` and `catalog.toml`,
+each of the 3 files is a new file in the new folder `--out`: the
+command writes over no file and follows no link. A run with a question
+writes none of the 3 files and prints no command.
 
 The planner of `plan` does not rename a file whose new name differs
 from its name only in letter case. So `tidy` keeps such a file at its
