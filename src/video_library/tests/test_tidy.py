@@ -803,6 +803,20 @@ class TidyTests(TestCase):
         Catalog.assert_called_once_with('[[rule]]\nshow\n')
         Catalog.return_value.rule.assert_called_once_with('shows/x/')
 
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
+    def test__stays(t, _show: PropertyMock) -> None:
+        for label, show, stays in (
+            ('stays when the show has the folder name', 'x', True),
+            ('stays when the names differ only in case', 'X', True),
+            ('moves when the show has another name', 'show.x', False),
+        ):
+            with t.subTest(label):
+                _show.return_value = show
+
+                ret = t.tidy._stays
+
+                t.assertEqual(ret, stays)
+
     def test__no_text(t) -> None:
         ret = tidy._no_text('shows/x/a.nfo', 10)
 

@@ -321,6 +321,35 @@ class TidyPlanTests(TestCase):
                     [],
                 )  # fmt: skip
 
+        with t.subTest('(r) a show folder whose name differs only in case'):
+            base = t.base / 'r'
+            base.mkdir()
+            show = 'shows/Show.X'
+            paths = [f'{SHOW}/poster.jpg', f'{SHOW}/tvshow.nfo']
+            listed = [path.replace(SHOW, show) for path in paths]
+
+            codes, printed, rows, tables = proof_run(
+                base, show, False, paths, proof_document()
+            )
+
+            records = [
+                line
+                for line in printed.splitlines()
+                    if line.startswith('file\t')
+            ]  # fmt: skip
+            case = 'name=differs from the target only in case'
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(
+                sorted(row[1] for row in rows if row[0] == 'keep'), listed
+            )
+            t.assertEqual(
+                records,
+                [f'file\tpath={path}\trule=keep\t{case}' for path in listed],
+            )
+            t.assertIn('case-only names: 2', printed.splitlines())
+            t.assertEqual([row for row in rows if row[3]], [])
+            t.assertNotIn('ruling', tables)
+
         with t.subTest('a season of 3-digit episode names'):
             base = t.base / 'width'
             base.mkdir()
@@ -439,6 +468,30 @@ class TidyPlanTests(TestCase):
                     (f'{SHOW}/Show.X.S01E02.nfo', 'orphan.1'),
                     (f'{SHOW}/extra.nfo', 'orphan.2'),
                 ],
+            ),
+            (
+                'an .nfo file of a video stem of another case',
+                proof_document(),
+                [
+                    f'{SHOW}/Show.X.S01E02.Second-GRP.mkv',
+                    f'{SHOW}/show.x.s01e02.second-grp.nfo',
+                ],
+                [(f'{SHOW}/show.x.s01e02.second-grp.nfo', 'orphan.1')],
+            ),
+            (
+                'an INFO.yaml file of another case',
+                proof_document(),
+                [f'{SHOW}/Show.X.S01E02.Second-GRP.mkv', f'{SHOW}/info.yaml'],
+                [(f'{SHOW}/info.yaml', 'unknown.1')],
+            ),
+            (
+                'an .nfo file of another case beside its kept video',
+                proof_document(),
+                [
+                    f'{SHOW}/show.x.s01e01.pilot.one.mkv',
+                    f'{SHOW}/Show.X.S01E01.Pilot.One.nfo',
+                ],
+                [(f'{SHOW}/Show.X.S01E01.Pilot.One.nfo', 'orphan.1')],
             ),
         ):
             with t.subTest(label):
