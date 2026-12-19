@@ -99,7 +99,6 @@ TIDY_HELP = (
     'folder of the library; exit 0 when it writes the files, also with a '
     'question or an open ruling, and 1 on a stop'
 )
-TIDY_CACHE_HELP = 'The cache folder of the TMDb facts.'
 TIDY_OUT_HELP = 'The new folder of listing.tsv and catalog.toml.'
 
 
@@ -274,9 +273,7 @@ def _parser() -> ArgumentParser:
         'folder', help='the show or film folder, such as shows/x or movies/x'
     )
     tidy.add_argument('--batch', type=_batch, required=True, help=LIBRARY_HELP)
-    tidy.add_argument(
-        '--cache', type=Path, required=True, help=TIDY_CACHE_HELP
-    )
+    tidy.add_argument('--cache', type=Path, help=CACHE_HELP)
     tidy.add_argument('--out', type=Path, required=True, help=TIDY_OUT_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
@@ -688,7 +685,12 @@ def _tidy(arguments: Namespace) -> int:
     """Write the files of the tidy of 1 library folder, or report a stop
     without a traceback."""
     kind = FilmTidy if arguments.folder.partition('/')[0] == 'movies' else Tidy
-    tidy = kind(arguments.folder, arguments.batch, _cache(arguments.cache))
+    try:
+        cache = _cache(arguments.cache)
+    except RuntimeError:
+        _print('tidy stopped: no home folder; give --cache <folder>')
+        return 1
+    tidy = kind(arguments.folder, arguments.batch, cache)
     try:
         tidy.write(arguments.out)
         if tidy.question:
