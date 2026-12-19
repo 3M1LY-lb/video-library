@@ -670,6 +670,66 @@ class _TidyTests(TestCase):
 
                 t.assertEqual(ret, text)
 
+    @patch(f'{SRC}._Tidy._kept_names', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
+    def test_entries_note(
+        t,
+        _info_kept: PropertyMock,
+        _files: PropertyMock,
+        _kept_names: PropertyMock,
+    ) -> None:
+        info = ['shows/Show.X/INFO.yaml']
+        for label, kept, files, names, note in (
+            (
+                'names the file name of each kept video',
+                False,
+                info,
+                ['a.mkv', 'b.mkv'],
+                (
+                    'note: when plan stops on kept videos without kept '
+                    'entries, add the key of the old entry of each kept '
+                    'video to kept_entries of the rule of '
+                    'shows/Show.X/INFO.yaml in catalog.toml, then run plan '
+                    'again: the key is the file name (a.mkv, b.mkv), the '
+                    'episode code, or a range key that covers only kept '
+                    'videos; a range key that also covers a placed video has '
+                    'no hand step'
+                ),
+            ),
+            (
+                'is empty when the catalog keeps the INFO.yaml',
+                True,
+                info,
+                ['a.mkv'],
+                '',
+            ),
+            ('is empty without an old INFO.yaml', False, [], ['a.mkv'], ''),
+            ('is empty without a kept video', False, info, [], ''),
+        ):
+            with t.subTest(label):
+                _info_kept.return_value = kept
+                _files.return_value = files
+                _kept_names.return_value = names
+
+                ret = t.tidy.entries_note
+
+                t.assertEqual(ret, note)
+
+    @patch(f'{SRC}._Tidy._own_paths', new_callable=PropertyMock)
+    def test__kept_names(t, _own_paths: PropertyMock) -> None:
+        _own_paths.return_value = frozenset(
+            {
+                'shows/Show.X/s02/b.mkv',
+                'shows/Show.X/a.mkv',
+                'shows/Show.X/a.srt',
+            }
+        )
+
+        ret = t.tidy._kept_names
+
+        t.assertEqual(ret, ['a.mkv', 'b.mkv'])
+
 
 class TidyTests(TestCase):
     """Unit tests for video_library.tidy.Tidy."""

@@ -792,6 +792,18 @@ class _Tidy:
         return len(self._renamed)
 
     @property
+    def entries_note(self) -> str:
+        """The note of the hand step for each video of `_kept_names` when
+        the catalog removes the old INFO.yaml: the key of its old entry in
+        `kept_entries`, or ''. Raises as `records` does."""
+        raise NotImplementedError
+
+    @property
+    def _kept_names(self) -> list[str]:
+        """The file name of each video of `_own_paths`, in sorted order."""
+        raise NotImplementedError
+
+    @property
     def _name(self) -> str:
         """The name of the target folder."""
         return self._folder.partition('/')[2]

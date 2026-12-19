@@ -1852,6 +1852,7 @@ class TidyTests(TestCase):
         with t.subTest('writes the files'):
             tidy.question = ''
             tidy.note = ''
+            tidy.entries_note = ''
             tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
             tidy.counts = {'file': 1, 'ruling': 1}
             tidy.case_only_count = 2
@@ -1885,6 +1886,7 @@ class TidyTests(TestCase):
         with t.subTest('prints the note of the tidy'):
             _print.reset_mock()
             tidy.note = 'note: n'
+            tidy.entries_note = 'note: e'
 
             ret = cli._tidy(arguments)
 
@@ -1897,6 +1899,7 @@ class TidyTests(TestCase):
                     call('case-only names: 2'),
                     call('renamed: 1'),
                     call('note: n'),
+                    call('note: e'),
                     call(note),
                     call('video-library plan x'),
                 ],

@@ -2116,6 +2116,118 @@ class TidyInfoTests(TestCase):
                 t.assertEqual(after[0], [0, 0, 0], after[1])
                 t.assertEqual(values(after[3]), values(infos[0]))
 
+    def test_kept_entries(t) -> None:
+        files = [
+            f'{SHOW}/INFO.yaml',
+            f'{SHOW}/Show.X.S01E01-GRP.mkv',
+            f'{SHOW}/s01/show.x.s01e02.second.mkv',
+            f'{SHOW}/s02/Show.X.S02E01.Last.mkv',
+        ]
+        note = (
+            'note: when plan stops on kept videos without kept entries, add '
+            'the key of the old entry of each kept video to kept_entries of '
+            f'the rule of {SHOW}/INFO.yaml in catalog.toml, then run plan '
+            'again: the key is the file name (Show.X.S02E01.Last.mkv), the '
+            'episode code, or a range key that covers only kept videos; a '
+            'range key that also covers a placed video has no hand step'
+        )
+        stop = (
+            f'plan stopped: kept videos without kept entries: {files[3]}; '
+            'kept_entries leaves out an entry of each'
+        )
+        crc32 = ''.join(
+            f"  {path.rpartition('/')[2]}: '0000000{count}'\n"
+            for count, path in enumerate(files[1:], 1)
+        )
+        ranged = info_of(
+            entry('Show.X.S01E01-GRP.mkv', '480p'),
+            entry('show.x.s01e02.second.mkv', '576p'),
+            entry('s02e01-s02e02', '720p'),
+            crc32=f'crc32:\n{crc32}crc32_verified: 2001-01-01\n',
+        )
+        for label, info, key in (
+            (
+                'an entry under the file name',
+                old_info(*files[1:]),
+                'Show.X.S02E01.Last.mkv',
+            ),
+            ('an entry under a range key', ranged, 's02e01-s02e02'),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+
+                # Two cycles, because the hand step changes the catalog:
+                # plan stops without it and passes with it.
+                codes, printed, _, _ = info_run(
+                    base / 'asked', files, info, seasons_document()
+                )
+
+                t.assertEqual(codes, [0, 1, 1], printed)
+                t.assertIn(note, printed.splitlines())
+                t.assertIn(stop, printed.splitlines())
+
+                after = info_run(
+                    base / 'kept',
+                    files,
+                    info,
+                    seasons_document(),
+                    kept_entry(key),
+                )
+
+                t.assertEqual(after[0], [0, 0, 0], after[1])
+                t.assertEqual(values(after[3]), values(info))
+
+        with t.subTest('a range key that also covers a placed video'):
+            covered = [
+                f'{SHOW}/INFO.yaml',
+                f'{SHOW}/Show.X.S01E01-GRP.mkv',
+                f'{SHOW}/s01/Show.X.S01E02.Second.mkv',
+            ]
+            info = range_info(*covered[1:])
+            named = note.replace(
+                '(Show.X.S02E01.Last.mkv)', '(Show.X.S01E02.Second.mkv)'
+            )
+            cover = 'plan stopped: kept entries cover new files: '
+
+            # Two cycles, because the hand step changes the catalog: plan
+            # also stops with it, as the range key covers a placed video.
+            codes, printed, _, _ = info_run(
+                t.base / 'covered', covered, info, seasons_document()
+            )
+
+            t.assertEqual(codes, [0, 1, 1], printed)
+            t.assertIn(named, printed.splitlines())
+            t.assertIn(
+                'plan stopped: kept videos without kept entries: '
+                f'{covered[2]}; kept_entries leaves out an entry of each',
+                printed.splitlines(),
+            )
+
+            after = info_run(
+                t.base / 'covered-kept',
+                covered,
+                info,
+                seasons_document(),
+                kept_entry('s01e01-s01e02'),
+            )
+
+            t.assertEqual(after[0], [0, 1, 1], after[1])
+            t.assertIn(
+                cover, [line[: len(cover)] for line in after[1].splitlines()]
+            )
+
+        with t.subTest('no entry of the kept video'):
+            info = old_info(*files[1:3])
+
+            codes, printed, _, new = info_run(
+                t.base / 'no-entry', files, info, seasons_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertIn(note, printed.splitlines())
+            t.assertEqual(values(new), values(info))
+
 
 def old_info(*videos: str) -> str:
     """Return the text of an old INFO.yaml with 1 entry per video of
@@ -2232,6 +2344,13 @@ def info_run(
     )  # fmt: skip
     preview = tidy / 'plan/preview' / new
     return codes, printed.getvalue(), rows, preview.read_text() if new else ''
+
+
+def kept_entry(key: str) -> Callable[[str], str]:
+    """Return the edit of a catalog that the note of tidy names: the key
+    `key` in `kept_entries` of the `remove` rule of the old INFO.yaml."""
+    rule = 'INFO\\\\.yaml\\\\Z"\naction = "remove"\n'
+    return lambda text: text.replace(rule, f'{rule}kept_entries = ["{key}"]\n')
 
 
 def values(text: str) -> tuple[list[str], list[str], str]:
