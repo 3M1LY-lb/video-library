@@ -4160,7 +4160,6 @@ class LibraryTests(TestCase):
         t.library._unkeyed = frozenset()
         t.library._moved = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
-        t.library._folder_ids = {'shows/x': 7}
         t.library._info_titles = defaultdict(
             lambda: Mock(
                 spec=['show', 'collection', 'order', 'tmdb'],
@@ -4171,6 +4170,7 @@ class LibraryTests(TestCase):
             )
         )
         t.library._info_titles['movies/m.2001'].show = 'x'
+        t.library._info_titles['shows/x'].tmdb = 1001
         t.library._id_folders = {}
         t.library._old_video_infos = {}
 
@@ -4237,7 +4237,7 @@ class LibraryTests(TestCase):
                         kept_files=sentinel.kept_files,
                         collection='',
                         order='',
-                        tmdb=7,
+                        tmdb=1001,
                     ),
                 ],
             )

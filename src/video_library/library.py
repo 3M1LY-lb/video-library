@@ -1515,7 +1515,7 @@ class Library:
                 library_folder=folder,
                 collection=self._info_titles[folder].collection,
                 order=self._info_titles[folder].order,
-                tmdb=self._folder_ids.get(folder),
+                tmdb=self._info_titles[folder].tmdb,
             )
             for folder in sorted(items)
         }
