@@ -642,7 +642,19 @@ class InfoText:
     @property
     def attributes(self) -> dict[str, dict[str, str]]:
         """The attributes of each entry under `files`, by the key as
-        text."""
+        text.
+
+        Raises
+        ------
+        ValueError
+            The text holds a key under `files` more than one time.
+        """
+        if self.repeated_keys:
+            key = escaped(min(self.repeated_keys)[:VALUE_LIMIT])
+            raise ValueError(
+                f'key {key} more than once in {escaped(self._path)}: keep one '
+                'block of it in the old file and its copy'
+            )
         return {
             key: dict(_attribute(line) for line in lines.splitlines()[1:])
             for key, lines in self.entries.items()
