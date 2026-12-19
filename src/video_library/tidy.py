@@ -358,6 +358,18 @@ class _Tidy:
         ]  # fmt: skip
 
     @property
+    def _kept_paths(self) -> frozenset[str]:
+        """The old path of each file that the plan of the catalog keeps:
+        each path of `_own_paths` and of each `keep` row of the plan of
+        `_draft`."""
+        raise NotImplementedError
+
+    @property
+    def _kept_keys(self) -> frozenset[str]:
+        """Each path of `_kept_paths` with its letter case folded."""
+        raise NotImplementedError
+
+    @property
     def _target_in_scan(self) -> bool:
         """Whether the scan holds the target folder of a folder of
         `_split_folders` beside that folder."""

@@ -1168,6 +1168,32 @@ class TidyFilmPlanTests(TestCase):
                 run.printed.splitlines(),
             )
 
+        with t.subTest('(ac) 2 kept subtitles that differ only in case'):
+            folder = 'movies/Film.X'
+            names = [
+                f'{folder}/film.x.mkv',
+                f'{folder}/Film.X.en.srt',
+                f'{folder}/film.x.en.srt',
+                f'{folder}/Subs/2_French.srt',
+            ]
+
+            run = film_run(t.base / 'ac', folder, names, {})
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [f'{SPLIT}{folder} (target name film.x){RENAME}'],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(ac) the same files after a rename of the folder'):
+            names = [name.replace(folder, NEW) for name in names]
+
+            run = film_run(t.base / 'ac-renamed', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+
         with t.subTest('(ab) a subtitle in Subs of a folder of another case'):
             folder = 'movies/Film.X'
             names = [f'{folder}/{VIDEO}.mkv', f'{folder}/Subs/2_English.srt']

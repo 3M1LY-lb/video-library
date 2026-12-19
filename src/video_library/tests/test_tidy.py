@@ -313,33 +313,92 @@ class _TidyTests(TestCase):
 
         t.assertEqual(ret, 'shows/Show.X/INFO.yaml')
 
+    @patch(f'{SRC}._Tidy._kept_keys', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._target_keys', new_callable=PropertyMock)
-    def test__clash(t, _target_keys: PropertyMock) -> None:
-        for label, keys, clash in (
-            ('holds when 2 keys are equal', ['m/x/a.srt', 'm/x/a.srt'], True),
-            ('passes distinct keys', ['m/x/a.srt', 'm/x/b.srt'], False),
+    def test__clash(
+        t, _target_keys: PropertyMock, _kept_keys: PropertyMock
+    ) -> None:
+        for label, keys, kept, clash in (
+            (
+                'holds when 2 keys are equal',
+                ['m/x/a.srt', 'm/x/a.srt'],
+                set(),
+                True,
+            ),
+            (
+                'passes distinct keys',
+                ['m/x/a.srt', 'm/x/b.srt'],
+                set(),
+                False,
+            ),
+            (
+                'holds when a key meets a kept path',
+                ['m/x/a.srt'],
+                {'m/x/a.srt', 'm/x/b.srt'},
+                True,
+            ),
+            (
+                'passes kept paths that only meet each other',
+                ['m/x/c.srt'],
+                {'m/x/a.srt', 'm/x/b.srt'},
+                False,
+            ),
         ):
             with t.subTest(label):
                 _target_keys.return_value = keys
+                _kept_keys.return_value = frozenset(kept)
 
                 ret = t.tidy._clash
 
                 t.assertEqual(ret, clash)
 
+    @patch(f'{SRC}._Tidy._kept_paths', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
-    def test__target_keys(t, _draft_plan: PropertyMock) -> None:
+    def test__target_keys(
+        t, _draft_plan: PropertyMock, _kept_paths: PropertyMock
+    ) -> None:
+        _kept_paths.return_value = frozenset({'m/X/A.srt'})
         _draft_plan.return_value = Mock(
             spec=['rows'],
             rows=[
                 row_of('keep', 'm/X/A.srt', 'm/X/A.srt'),
                 row_of('move', 'm/X/s/a.srt', 'm/x/b.srt'),
+                row_of('create', '', 'm/x/C.srt'),
                 row_of('rmdir', 'm/X/s', ''),
             ],
         )
 
         ret = t.tidy._target_keys
 
-        t.assertEqual(ret, ['m/x/a.srt', 'm/x/b.srt'])
+        t.assertEqual(ret, ['m/x/b.srt', 'm/x/c.srt'])
+
+    @patch(f'{SRC}._Tidy._own_paths', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    def test__kept_paths(
+        t, _draft_plan: PropertyMock, _own_paths: PropertyMock
+    ) -> None:
+        _own_paths.return_value = frozenset({'m/X/b.srt'})
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('keep', 'm/X/A.srt', 'm/X/A.srt'),
+                row_of('move', 'm/X/b.srt', 'm/x/b.srt'),
+                row_of('move', 'm/X/s/c.srt', 'm/x/c.srt'),
+                row_of('create', '', 'm/x/INFO.yaml'),
+            ],
+        )
+
+        ret = t.tidy._kept_paths
+
+        t.assertEqual(ret, frozenset({'m/X/A.srt', 'm/X/b.srt'}))
+
+    @patch(f'{SRC}._Tidy._kept_paths', new_callable=PropertyMock)
+    def test__kept_keys(t, _kept_paths: PropertyMock) -> None:
+        _kept_paths.return_value = frozenset({'m/X/A.srt', 'm/X/a.srt'})
+
+        ret = t.tidy._kept_keys
+
+        t.assertEqual(ret, frozenset({'m/x/a.srt'}))
 
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
     def test__target_in_scan(t, _split_folders: PropertyMock) -> None:
