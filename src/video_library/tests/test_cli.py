@@ -1759,12 +1759,18 @@ class MainTidyTests(TestCase):
 class TidyTests(TestCase):
     """Unit tests for video_library.cli._tidy."""
 
+    @patch(f'{SRC}.FilmTidy', autospec=True)
     @patch(f'{SRC}.print_fields', autospec=True)
     @patch(f'{SRC}._print', autospec=True)
     @patch(f'{SRC}._cache', autospec=True)
     @patch(f'{SRC}.Tidy', autospec=True)
     def test__tidy(
-        t, Tidy: Mock, _cache: Mock, _print: Mock, print_fields: Mock
+        t,
+        Tidy: Mock,
+        _cache: Mock,
+        _print: Mock,
+        print_fields: Mock,
+        FilmTidy: Mock,
     ) -> None:
         arguments = Namespace(
             folder='shows/x',
@@ -1849,3 +1855,17 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, 1)
             _print.assert_called_once_with('tidy stopped: bad cache entry')
+
+        with t.subTest('picks FilmTidy for a folder of movies/'):
+            _print.reset_mock()
+            Tidy.reset_mock()
+            arguments.folder = 'movies/x'
+            FilmTidy.return_value.question = 'question: q'
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 0)
+            FilmTidy.assert_called_once_with(
+                'movies/x', sentinel.batch, _cache.return_value
+            )
+            Tidy.assert_not_called()

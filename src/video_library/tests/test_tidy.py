@@ -122,11 +122,6 @@ class TidyTests(TestCase):
 
         for label, folder, message in (
             (
-                'stops below movies/',
-                'movies/f1.2001',
-                'tidy plans shows only: movies/f1.2001',
-            ),
-            (
                 'stops on a folder outside shows/',
                 'x/y',
                 'tidy takes a folder shows/<name>: x/y',
@@ -306,6 +301,40 @@ class TidyTests(TestCase):
             ret = t.tidy._show
 
             t.assertEqual(ret, 'show.x.2001')
+
+    @patch(f'{SRC}.Tidy._owner', autospec=True, return_value='shows/Show X')
+    @patch(
+        f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='show.x'
+    )
+    def test__namesake(t, _show: PropertyMock, _owner: Mock) -> None:
+        ret = t.tidy._namesake
+        t.assertEqual(ret, 'shows/Show X')
+        _owner.assert_called_once_with(t.tidy, 'show.x')
+
+    @patch(
+        f'{SRC}._folder_name',
+        autospec=True,
+        side_effect=lambda folder: folder.rpartition('/')[2],
+    )
+    @patch(
+        f'{SRC}.Tidy._other_folders',
+        new_callable=PropertyMock,
+        return_value=['shows/a', 'shows/b'],
+    )
+    def test__owner(
+        t, _other_folders: PropertyMock, _folder_name: Mock
+    ) -> None:
+        for label, name, owner in (
+            ('finds another folder of the name', 'b', 'shows/b'),
+            ('is empty without such a folder', 'c', ''),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._owner(name)
+                t.assertEqual(ret, owner)
+
+    def test__folder_name(t) -> None:
+        ret = tidy._folder_name('shows/Show X')
+        t.assertEqual(ret, 'show.x')
 
     @patch(
         f'{SRC}.Tidy._show_table',
@@ -774,6 +803,20 @@ class TidyTests(TestCase):
         Catalog.assert_called_once_with('[[rule]]\nshow\n')
         Catalog.return_value.rule.assert_called_once_with('shows/x/')
 
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
+    def test__stays(t, _show: PropertyMock) -> None:
+        for label, show, stays in (
+            ('stays when the show has the folder name', 'x', True),
+            ('stays when the names differ only in case', 'X', True),
+            ('moves when the show has another name', 'show.x', False),
+        ):
+            with t.subTest(label):
+                _show.return_value = show
+
+                ret = t.tidy._stays
+
+                t.assertEqual(ret, stays)
+
     def test__no_text(t) -> None:
         ret = tidy._no_text('shows/x/a.nfo', 10)
 
@@ -874,19 +917,51 @@ class TidyTests(TestCase):
 
         t.assertEqual(ret, {'file': 2, 'ruling': 1})
 
+    @patch(f'{SRC}.Tidy._case_only', autospec=True)
+    @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._case_stems', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
     def test__case_paths(
-        t, _own_paths: PropertyMock, _case_stems: PropertyMock
+        t,
+        _own_paths: PropertyMock,
+        _case_stems: PropertyMock,
+        _placed_steps: PropertyMock,
+        _case_only: Mock,
     ) -> None:
         _own_paths.return_value = frozenset(
             {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/b.srt'}
         )
         _case_stems.return_value = frozenset({'shows/x/A'})
+        _placed_steps.return_value = {
+            'shows/x/A.nfo': tidy._Step('show'),
+            'shows/x/fanart.jpg': tidy._Step('keep'),
+            'shows/x/poster.jpg': tidy._Step('keep'),
+        }
+        _case_only.side_effect = lambda _, path: path == 'shows/x/poster.jpg'
 
         ret = t.tidy._case_paths
 
-        t.assertEqual(ret, frozenset({'shows/x/A.nfo', 'shows/x/A.srt'}))
+        t.assertEqual(
+            ret,
+            frozenset(
+                {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/poster.jpg'}
+            ),
+        )
+        t.assertEqual(
+            [made.args[1] for made in _case_only.call_args_list],
+            ['shows/x/fanart.jpg', 'shows/x/poster.jpg'],
+        )
+
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
+    def test__case_only(t, _show: PropertyMock) -> None:
+        for label, show, case_only in (
+            ('finds a folder name in another case', 'X', True),
+            ('passes a folder of the show name', 'x', False),
+        ):
+            with t.subTest(label):
+                _show.return_value = show
+                ret = t.tidy._case_only('shows/x/poster.jpg')
+                t.assertEqual(ret, case_only)
 
     @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
     def test__case_stems(t, _draft_plan: PropertyMock) -> None:
@@ -911,3 +986,959 @@ class TidyTests(TestCase):
     def test_case_only_count(t, _case_paths: PropertyMock) -> None:
         ret = t.tidy.case_only_count
         t.assertEqual(ret, 2)
+
+
+VIDEOS = frozenset({'movies/x/a', 'movies/x/Sample/s', 'movies/x/Extras/e'})
+
+
+class FilmTidyTests(TestCase):
+    """Unit tests for video_library.tidy.FilmTidy."""
+
+    def setUp(t) -> None:
+        t.batch = Mock(spec=['files', 'folders', 'root'])
+        t.batch.folders = ['movies', 'movies/x', 'movies/y']
+        t.batch.files = [
+            listed('movies/x/a.mkv', 1),
+            listed('movies/x/a.srt', 1),
+            listed('movies/x/Sample/s.mkv', 1),
+            listed('movies/x/Extras/e.mkv', 1),
+            listed('movies/xy/b.mkv', 1),
+        ]
+        t.cache = Mock(spec=['find', 'entry'])
+        t.tidy = tidy.FilmTidy('movies/x', t.batch, t.cache)
+
+    @patch(f'{SRC}.FilmTidy._copies', new_callable=PropertyMock)
+    def test__folders(t, _copies: PropertyMock) -> None:
+        with t.subTest('takes a film folder and its twin'):
+            _copies.return_value = ['movies/x/a.mkv']
+
+            ret = t.tidy._folders
+
+            t.assertEqual(ret, ('movies/x', '_removed/movies/x'))
+
+        for label, folder, copies, message in (
+            (
+                'stops on movies',
+                'movies',
+                [],
+                (
+                    'tidy takes a film folder movies/<name>; a later version '
+                    'plans movies'
+                ),
+            ),
+            (
+                'stops on a folder in a collection folder',
+                'movies/c/x',
+                [],
+                (
+                    'movies/c/x lies in a collection folder: a later version '
+                    'plans it'
+                ),
+            ),
+            (
+                'stops on a folder without a video of its own',
+                'movies/c',
+                ['movies/c/x/a.mkv'],
+                (
+                    'movies/c holds no video of its own, as a collection '
+                    'folder: a later version plans it'
+                ),
+            ),
+            (
+                'stops on 2 videos',
+                'movies/x',
+                ['movies/x/a.mkv', 'movies/x/b.mkv'],
+                (
+                    'movies/x holds 2 or more videos: movies/x/a.mkv, '
+                    'movies/x/b.mkv; a later version plans such a folder'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                _copies.return_value = copies
+                t.tidy._folder = folder
+                t.tidy.__dict__.pop('_folders', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.tidy._folders
+
+                t.assertEqual(str(caught.exception), message)
+
+    def test__copies(t) -> None:
+        ret = t.tidy._copies
+
+        t.assertEqual(ret, ['movies/x/a.mkv'])
+
+    def test__in_folder(t) -> None:
+        for label, path, found in (
+            ('finds a folder of a name', 'movies/x/Sample/a.mkv', True),
+            ('finds a folder below a folder', 'movies/x/b/extras/a.mkv', True),
+            ('passes a file of a name', 'movies/x/sample', False),
+            ('passes the title folder', 'movies/extras/a.mkv', False),
+        ):
+            with t.subTest(label):
+                ret = tidy._in_folder(path, ('sample', 'extras'))
+
+                t.assertEqual(ret, found)
+
+    @patch(f'{SRC}.FilmTidy._name_owner', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._other_year', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._title_name', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(
+        f'{SRC}.FilmTidy._year', new_callable=PropertyMock, return_value=2003
+    )
+    @patch(f'{SRC}.FilmTidy._of_year', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.FilmTidy._read_title',
+        new_callable=PropertyMock,
+        return_value='Film X',
+    )
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test_question(
+        t,
+        _entry: PropertyMock,
+        _read_title: PropertyMock,
+        _of_year: PropertyMock,
+        _year: PropertyMock,
+        _movie: PropertyMock,
+        _title_name: PropertyMock,
+        _other_year: PropertyMock,
+        _name_owner: PropertyMock,
+    ) -> None:
+        for label, of_year, question in (
+            (
+                'asks for a film that the cache lacks',
+                ' of 2001',
+                (
+                    'question: the cache holds no single film for movies/x: look '
+                    "up the film 'Film X' of 2001 and hand over the answer with "
+                    "'lookup take', or pin 1 film with 'lookup pin'"
+                ),
+            ),
+            (
+                'asks without a year when the name has none',
+                '',
+                (
+                    'question: the cache holds no single film for movies/x: look '
+                    "up the film 'Film X' and hand over the answer with 'lookup "
+                    "take', or pin 1 film with 'lookup pin'"
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                _entry.side_effect = tidy.Miss('miss: movie x')
+                _of_year.return_value = of_year
+
+                ret = t.tidy.question
+
+                t.assertEqual(ret, question)
+
+        for label, title, title_name, other_year, owner, question in (
+            (
+                'asks for a cache title that gives no folder name',
+                'Ψ Ω',
+                '',
+                '',
+                '',
+                (
+                    "question: the title 'Ψ Ω' of the film of movies/x gives "
+                    'no folder name, as it holds no Latin letter and no '
+                    'digit: write the rule of the film by hand'
+                ),
+            ),
+            (
+                'asks for the film of the year of the name',
+                'Film X',
+                'film.x',
+                ' of 1990',
+                '',
+                (
+                    'question: the cache holds no film of 2003 for movies/x, '
+                    "but the film 'Film X' of 1990: look up the film of 2003 "
+                    "and hand over the answer with 'lookup take', or correct "
+                    'the year of the folder name'
+                ),
+            ),
+            (
+                'asks for the year of a film without a year',
+                'Film X',
+                'film.x',
+                ' without a year',
+                '',
+                (
+                    'question: the cache holds no film of 2003 for movies/x, '
+                    "but the film 'Film X' without a year: look up the film "
+                    "of 2003 and hand over the answer with 'lookup take', or "
+                    'correct the year of the folder name'
+                ),
+            ),
+            (
+                'asks for a name that another folder holds',
+                'Film X',
+                'film.x',
+                '',
+                'movies/Film X',
+                (
+                    'question: the film of movies/x takes the name film.x of '
+                    'the film folder movies/Film X: pin the film of each '
+                    "folder with 'lookup pin'"
+                ),
+            ),
+            (
+                'is empty when the cache holds the film',
+                'Film X',
+                'film.x',
+                '',
+                '',
+                '',
+            ),
+        ):
+            with t.subTest(label):
+                _entry.side_effect = None
+                _entry.return_value = entry_of(title, 2001)
+                _title_name.return_value = title_name
+                _other_year.return_value = other_year
+                _name_owner.return_value = owner
+
+                ret = t.tidy.question
+
+                t.assertEqual(ret, question)
+
+    @patch(
+        f'{SRC}.FilmTidy._film_id',
+        new_callable=PropertyMock,
+        return_value=1001,
+    )
+    def test__entry(t, _film_id: PropertyMock) -> None:
+        ret = t.tidy._entry
+
+        t.assertEqual(ret, t.cache.entry.return_value)
+        t.cache.entry.assert_called_once_with('movie', 1001)
+
+    @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.FilmTidy._read_title',
+        new_callable=PropertyMock,
+        return_value='Film X',
+    )
+    def test__film_id(
+        t, _read_title: PropertyMock, _year: PropertyMock
+    ) -> None:
+        for label, year, found, lookups in (
+            (
+                'finds the film of the title and the year',
+                2001,
+                [1001],
+                [('movie', 'Film X', 2001)],
+            ),
+            (
+                'falls back to the title alone',
+                2001,
+                [tidy.Miss('miss: movie x'), 1001],
+                [('movie', 'Film X', 2001), ('movie', 'Film X', None)],
+            ),
+            (
+                'finds the film of a name without a year',
+                None,
+                [1001],
+                [('movie', 'Film X', None)],
+            ),
+        ):
+            with t.subTest(label):
+                t.cache.reset_mock()
+                _year.return_value = year
+                t.cache.find.side_effect = found
+
+                ret = t.tidy._film_id
+
+                t.assertEqual(ret, 1001)
+                t.assertEqual(
+                    [made.args for made in t.cache.find.call_args_list],
+                    lookups,
+                )
+
+        with t.subTest('misses a name without a year'):
+            _year.return_value = None
+            t.cache.find.side_effect = tidy.Miss('miss: movie x')
+
+            with t.assertRaises(tidy.Miss):
+                t.tidy._film_id
+
+    @patch(
+        f'{SRC}.FilmTidy._name_read',
+        new_callable=PropertyMock,
+        return_value=('Film X', '2001'),
+    )
+    def test__read_title(t, _name_read: PropertyMock) -> None:
+        ret = t.tidy._read_title
+
+        t.assertEqual(ret, 'Film X')
+
+    @patch(f'{SRC}.clean_title', autospec=True)
+    def test__name_read(t, clean_title: Mock) -> None:
+        ret = t.tidy._name_read
+
+        t.assertEqual(ret, clean_title.return_value)
+        clean_title.assert_called_once_with('x')
+
+    @patch(f'{SRC}.FilmTidy._name_read', new_callable=PropertyMock)
+    def test__year(t, _name_read: PropertyMock) -> None:
+        for label, read, year in (
+            ('reads the year of the name', ('Film X', '2001'), 2001),
+            ('is None without a year', ('Film X', ''), None),
+        ):
+            with t.subTest(label):
+                _name_read.return_value = read
+
+                ret = t.tidy._year
+
+                t.assertEqual(ret, year)
+
+    @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
+    def test__of_year(t, _year: PropertyMock) -> None:
+        for label, year, words in (
+            ('names the year', 2001, ' of 2001'),
+            ('is empty without a year', None, ''),
+        ):
+            with t.subTest(label):
+                _year.return_value = year
+
+                ret = t.tidy._of_year
+
+                t.assertEqual(ret, words)
+
+    @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__other_year(t, _entry: PropertyMock, _year: PropertyMock) -> None:
+        for label, year, entry_year, other in (
+            ('names another year of the film', 2003, 1990, ' of 1990'),
+            ('names a film without a year', 2003, None, ' without a year'),
+            ('is empty for a film of the year', 2001, 2001, ''),
+            ('is empty for a name without a year', None, 1990, ''),
+        ):
+            with t.subTest(label):
+                _entry.return_value = entry_of('Film X', entry_year)
+                _year.return_value = year
+
+                ret = t.tidy._other_year
+
+                t.assertEqual(ret, other)
+
+    @patch(
+        f'{SRC}.FilmTidy._owner',
+        autospec=True,
+        return_value='movies/Film.X.2001',
+    )
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x.2001',
+    )
+    def test__name_owner(t, _movie: PropertyMock, _owner: Mock) -> None:
+        ret = t.tidy._name_owner
+        t.assertEqual(ret, 'movies/Film.X.2001')
+        _owner.assert_called_once_with(t.tidy, 'film.x.2001')
+
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__title_table(t, _entry: PropertyMock, _movie: Mock) -> None:
+        _entry.return_value = entry_of('Film X', 2001)
+
+        ret = t.tidy._title_table
+
+        t.assertEqual(
+            ret,
+            '[[rule]]\nmatch = "^movies/x/"\nmovie = "film.x"\ntmdb = 1001\n',
+        )
+
+    @patch(f'{SRC}.FilmTidy._namesake', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__movie(t, _entry: PropertyMock, _namesake: PropertyMock) -> None:
+        for label, year, namesake, movie in (
+            ('takes the name of the cache title', 2001, '', 'film.x'),
+            ('adds the year for a namesake', 2001, 'movies/y', 'film.x.2001'),
+            ('adds no year that the cache lacks', None, 'movies/y', 'film.x'),
+        ):
+            with t.subTest(label):
+                t.tidy.__dict__.pop('_movie', None)
+                _entry.return_value = entry_of('Film X', year)
+                _namesake.return_value = namesake
+
+                ret = t.tidy._movie
+
+                t.assertEqual(ret, movie)
+
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__title_name(t, _entry: PropertyMock) -> None:
+        _entry.return_value = entry_of('Film X', 2001)
+
+        ret = t.tidy._title_name
+
+        t.assertEqual(ret, 'film.x')
+
+    @patch(
+        f'{SRC}._film_name',
+        autospec=True,
+        side_effect=lambda folder: folder.rpartition('/')[2],
+    )
+    @patch(f'{SRC}.FilmTidy._title_name', new_callable=PropertyMock)
+    def test__namesake(t, _title_name: PropertyMock, _film_name: Mock) -> None:
+        for label, name, namesake in (
+            ('finds another folder of the name', 'y', 'movies/y'),
+            ('passes the target folder', 'x', ''),
+        ):
+            with t.subTest(label):
+                _title_name.return_value = name
+
+                ret = t.tidy._namesake
+
+                t.assertEqual(ret, namesake)
+
+    @patch(
+        f'{SRC}.record_fields',
+        autospec=True,
+        side_effect=lambda head, **values: [head, values],
+    )
+    @patch(
+        f'{SRC}.FilmTidy._namesake',
+        new_callable=PropertyMock,
+        return_value='movies/y',
+    )
+    @patch(
+        f'{SRC}.FilmTidy._title_name',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
+    def test__title_records(
+        t,
+        _movie: PropertyMock,
+        _title_name: PropertyMock,
+        _namesake: PropertyMock,
+        record_fields: Mock,
+    ) -> None:
+        for label, movie, records in (
+            (
+                'records the year of a namesake',
+                'film.x.2001',
+                [
+                    [
+                        'namesake',
+                        {'movie': 'film.x.2001', 'folder': 'movies/y'},
+                    ]
+                ],
+            ),
+            ('records nothing for a film without a year', 'film.x', []),
+        ):
+            with t.subTest(label):
+                _movie.return_value = movie
+
+                ret = t.tidy._title_records
+
+                t.assertEqual(ret, records)
+
+    @patch(
+        f'{SRC}.FilmTidy._title_records',
+        new_callable=PropertyMock,
+        return_value=[['namesake']],
+    )
+    @patch(f'{SRC}.FilmTidy._rulings', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._listed', new_callable=PropertyMock)
+    def test_records(
+        t,
+        _listed: PropertyMock,
+        _rulings: PropertyMock,
+        _title_records: PropertyMock,
+    ) -> None:
+        _listed.return_value = []
+        _rulings.return_value = {}
+
+        ret = t.tidy.records
+
+        t.assertEqual(ret, [['namesake']])
+
+    @patch(
+        f'{SRC}.clean_title', autospec=True, return_value=('Film X', '1990')
+    )
+    def test__film_name(t, clean_title: Mock) -> None:
+        ret = tidy._film_name('movies/Film X (1990)')
+
+        t.assertEqual(ret, 'film.x')
+        clean_title.assert_called_once_with('Film X (1990)')
+
+    @patch.object(
+        tidy.FilmTidy, '_in_place', autospec=True, return_value=False
+    )
+    @patch.object(tidy.FilmTidy, '_orphan', autospec=True, return_value=False)
+    @patch.object(tidy.FilmTidy, '_unplanned_step', autospec=True)
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch(f'{SRC}.FilmTidy._film_rule', new_callable=PropertyMock)
+    def test__step(
+        t,
+        _film_rule: PropertyMock,
+        Placement: Mock,
+        _unplanned_step: Mock,
+        _orphan: Mock,
+        _in_place: Mock,
+    ) -> None:
+        with t.subTest('reads the placement under the film rule'):
+            Placement.return_value = Mock(spec=['kind'], kind='movie')
+
+            ret = t.tidy._step('movies/x/a.mkv')
+
+            t.assertEqual(ret, tidy._Step('movie'))
+            Placement.assert_called_once_with(
+                'movies/x/a.mkv',
+                _film_rule.return_value,
+                listed_videos=VIDEOS,
+            )
+
+        for label, path, kind, step in (
+            (
+                'rules a file in a sample folder',
+                'movies/x/Sample/s.mkv',
+                'movie',
+                tidy._Step('ruling', REMOVE, 'sample'),
+            ),
+            (
+                'removes the old INFO.yaml',
+                'movies/x/INFO.yaml',
+                'unplanned',
+                tidy._Step('remove', REMOVE),
+            ),
+            (
+                'rules a file below extras/',
+                'movies/x/Extras/e.mkv',
+                'extra',
+                tidy._Step('ruling', REMOVE, 'extra'),
+            ),
+        ):
+            with t.subTest(label):
+                Placement.return_value = Mock(spec=['kind'], kind=kind)
+
+                ret = t.tidy._step(path)
+
+                t.assertEqual(ret, step)
+
+        with t.subTest('gives a file that plan does not place its step'):
+            placement = Mock(spec=['kind'], kind='unplanned')
+            Placement.return_value = placement
+
+            ret = t.tidy._step('movies/x/poster.jpg')
+
+            t.assertEqual(ret, _unplanned_step.return_value)
+            _unplanned_step.assert_called_once_with(
+                t.tidy, 'movies/x/poster.jpg', placement
+            )
+
+        with t.subTest('keeps a file of the film stem at its own path'):
+            _in_place.return_value = True
+            Placement.return_value = Mock(spec=['kind'], kind='subtitle')
+
+            ret = t.tidy._step('movies/x/film.x.en.srt')
+
+            t.assertEqual(ret, tidy._Step('keep', KEEP))
+            _in_place.assert_called_with(t.tidy, 'movies/x/film.x.en.srt')
+
+        with t.subTest('rules a file of the film without its video'):
+            _in_place.return_value = False
+            _orphan.return_value = True
+            placement = Mock(spec=['kind'], kind='subtitle')
+            Placement.return_value = placement
+
+            ret = t.tidy._step('movies/x/b.srt')
+
+            t.assertEqual(ret, tidy._Step('ruling', REMOVE, 'film-orphan'))
+            _orphan.assert_called_with(t.tidy, 'movies/x/b.srt', placement)
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch(f'{SRC}.FilmTidy._film_rule', new_callable=PropertyMock)
+    def test__placement(t, _film_rule: PropertyMock, Placement: Mock) -> None:
+        ret = t.tidy._placement('movies/x/a.srt')
+
+        t.assertEqual(ret, Placement.return_value)
+        Placement.assert_called_once_with(
+            'movies/x/a.srt', _film_rule.return_value, listed_videos=VIDEOS
+        )
+
+    @patch(f'{SRC}.Catalog', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._title_table',
+        new_callable=PropertyMock,
+        return_value='[[rule]]\nmovie\n',
+    )
+    def test__film_rule(t, _title_table: Mock, Catalog: Mock) -> None:
+        ret = t.tidy._film_rule
+
+        t.assertEqual(ret, Catalog.return_value.rule.return_value)
+        Catalog.assert_called_once_with('[[rule]]\nmovie\n')
+        Catalog.return_value.rule.assert_called_once_with('movies/x/')
+
+    @patch(f'{SRC}.FilmTidy._stays', new_callable=PropertyMock)
+    def test__unplanned_step(t, _stays: PropertyMock) -> None:
+        for label, path, extension, stays, step in (
+            (
+                'keeps a folder picture of a folder that stays',
+                'movies/x/poster.jpg',
+                'jpg',
+                True,
+                tidy._Step('keep', KEEP),
+            ),
+            (
+                'rules a folder picture of a folder that moves',
+                'movies/x/fanart.png',
+                'png',
+                False,
+                tidy._Step('ruling', REMOVE, 'picture'),
+            ),
+            (
+                'rules a picture in a folder below the target',
+                'movies/x/a/poster.jpg',
+                'jpg',
+                True,
+                tidy._Step('ruling', REMOVE, 'film-file'),
+            ),
+            (
+                'rules a file of another kind',
+                'movies/x/notes.txt',
+                'txt',
+                True,
+                tidy._Step('ruling', REMOVE, 'film-file'),
+            ),
+        ):
+            with t.subTest(label):
+                _stays.return_value = stays
+                placement = Mock(spec=['extension'], extension=extension)
+
+                ret = t.tidy._unplanned_step(path, placement)
+
+                t.assertEqual(ret, step)
+
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
+    def test__stays(t, _movie: PropertyMock) -> None:
+        for label, movie, stays in (
+            ('stays when the film has the folder name', 'x', True),
+            ('stays when the names differ only in case', 'X', True),
+            ('moves when the film has another name', 'film.x', False),
+        ):
+            with t.subTest(label):
+                _movie.return_value = movie
+
+                ret = t.tidy._stays
+
+                t.assertEqual(ret, stays)
+
+    @patch(f'{SRC}.starts_with_stem', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'movies/x/a'}),
+    )
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(f'{SRC}.FilmTidy._stays', new_callable=PropertyMock)
+    def test__in_place(
+        t,
+        _stays: PropertyMock,
+        _movie: PropertyMock,
+        _videos: PropertyMock,
+        starts_with_stem: Mock,
+    ) -> None:
+        for label, path, stays, follows, in_place in (
+            (
+                'takes a file of the film stem',
+                'movies/x/film.x.en.srt',
+                True,
+                [True, False],
+                True,
+            ),
+            (
+                'passes a file of another stem',
+                'movies/x/b.srt',
+                True,
+                [False],
+                False,
+            ),
+            (
+                'passes a folder that moves',
+                'movies/x/film.x.en.srt',
+                False,
+                [],
+                False,
+            ),
+            (
+                'passes a file in another folder',
+                'movies/x/a/film.x.en.srt',
+                True,
+                [],
+                False,
+            ),
+            (
+                'passes a follower of a video',
+                'movies/x/film.x.en.srt',
+                True,
+                [True, True],
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                _stays.return_value = stays
+                starts_with_stem.side_effect = follows
+
+                ret = t.tidy._in_place(path)
+
+                t.assertEqual(ret, in_place)
+
+        with t.subTest('compares the film stem without case or artwork word'):
+            _stays.return_value = True
+            starts_with_stem.reset_mock()
+            starts_with_stem.side_effect = [True, False]
+
+            ret = t.tidy._in_place('movies/x/Film.X-poster.jpg')
+
+            t.assertTrue(ret)
+            t.assertEqual(
+                [made.args for made in starts_with_stem.call_args_list],
+                [
+                    ('movies/x/film.x', 'movies/x/film.x'),
+                    ('movies/x/Film.X', 'movies/x/a'),
+                ],
+            )
+
+    @patch(f'{SRC}.FilmTidy._unmatched', autospec=True, return_value=False)
+    @patch(f'{SRC}.starts_with_stem', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'movies/x/a'}),
+    )
+    def test__orphan(
+        t, _videos: PropertyMock, starts_with_stem: Mock, _unmatched: Mock
+    ) -> None:
+        for label, path, kind, follows, orphan in (
+            (
+                'passes movie.nfo',
+                'movies/x/Movie.NFO',
+                'nfo',
+                False,
+                False,
+            ),
+            (
+                'passes an .nfo file of a video',
+                'movies/x/a.nfo',
+                'nfo',
+                False,
+                False,
+            ),
+            (
+                'finds an .nfo file without a video of its stem',
+                'movies/x/b/b.nfo',
+                'nfo',
+                False,
+                True,
+            ),
+            (
+                'passes a subtitle that follows the video',
+                'movies/x/a.srt',
+                'subtitle',
+                True,
+                False,
+            ),
+            (
+                'passes a subtitle of a language name',
+                'movies/x/English.srt',
+                'subtitle',
+                False,
+                False,
+            ),
+            (
+                'finds a subtitle that follows no video',
+                'movies/x/ab.srt',
+                'subtitle',
+                False,
+                True,
+            ),
+            (
+                'passes a subtitle in a subtitle folder',
+                'movies/x/Subs/b.srt',
+                'subtitle',
+                False,
+                False,
+            ),
+            (
+                'finds a subtitle in another folder that follows no video',
+                'movies/x/art/b.srt',
+                'subtitle',
+                False,
+                True,
+            ),
+            (
+                'passes artwork of the video',
+                'movies/x/a-poster.jpg',
+                'artwork',
+                False,
+                False,
+            ),
+            (
+                'finds artwork of another stem',
+                'movies/x/b-thumb.jpg',
+                'artwork',
+                False,
+                True,
+            ),
+            (
+                'passes artwork of the video in another folder',
+                'movies/x/art/a-poster.jpg',
+                'artwork',
+                False,
+                False,
+            ),
+            (
+                'finds artwork of another stem in another folder',
+                'movies/x/art/Other-poster.jpg',
+                'artwork',
+                False,
+                True,
+            ),
+            (
+                'passes the video',
+                'movies/x/a.mkv',
+                'movie',
+                False,
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                starts_with_stem.return_value = follows
+                placement = Mock(spec=['kind'], kind=kind)
+
+                ret = t.tidy._orphan(path, placement)
+
+                t.assertEqual(ret, orphan)
+
+        with t.subTest('asks whether a subtitle follows the video by name'):
+            starts_with_stem.reset_mock()
+            starts_with_stem.return_value = False
+            placement = Mock(spec=['kind'], kind='subtitle')
+
+            ret = t.tidy._orphan('movies/x/art/b.srt', placement)
+
+            t.assertTrue(ret)
+            starts_with_stem.assert_called_once_with(
+                'movies/x/b', 'movies/x/a'
+            )
+
+        with t.subTest('asks plan for a file in a subtitle folder'):
+            _unmatched.reset_mock()
+            _unmatched.return_value = True
+            placement = Mock(spec=['kind'], kind='subtitle')
+
+            ret = t.tidy._orphan('movies/x/Subs/b/b.srt', placement)
+
+            t.assertTrue(ret)
+            _unmatched.assert_called_once_with(
+                t.tidy, 'movies/x/Subs/b/b.srt', placement
+            )
+
+    @patch(
+        f'{SRC}.FilmTidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'movies/x/a'}),
+    )
+    def test__unmatched(t, _videos: PropertyMock) -> None:
+        for label, path, kind, unmatched in (
+            (
+                'passes a subtitle directly in a subtitle folder',
+                'movies/x/Subs/b.srt',
+                'subtitle',
+                False,
+            ),
+            (
+                'passes a subtitle in a folder of a video stem',
+                'movies/x/Subs/a/b.srt',
+                'subtitle',
+                False,
+            ),
+            (
+                'finds a subtitle in a folder of another name',
+                'movies/x/Subs/Other/zz.srt',
+                'subtitle',
+                True,
+            ),
+            (
+                'passes a subtitle of a folder without a video',
+                'movies/x/b/Subs/Other/zz.srt',
+                'subtitle',
+                False,
+            ),
+            (
+                'passes a file of another kind',
+                'movies/x/Subs/Other/zz.jpg',
+                'artwork',
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                placement = Mock(
+                    spec=['kind', 'season', 'episode'],
+                    kind=kind,
+                    season=None,
+                    episode=None,
+                )
+
+                ret = t.tidy._unmatched(path, placement)
+
+                t.assertEqual(ret, unmatched)
+
+    @patch(f'{SRC}.FilmTidy._in_place', autospec=True)
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
+    def test__case_only(t, _movie: PropertyMock, _in_place: Mock) -> None:
+        for label, movie, path, in_place, case_only in (
+            (
+                'finds a folder name in another case',
+                'X',
+                'movies/x/poster.jpg',
+                False,
+                True,
+            ),
+            (
+                'passes a folder of the film name',
+                'x',
+                'movies/x/poster.jpg',
+                False,
+                False,
+            ),
+            (
+                'finds a film stem in another case',
+                'x',
+                'movies/x/X.en.srt',
+                True,
+                True,
+            ),
+            (
+                'passes a file of the film stem',
+                'x',
+                'movies/x/x.en.srt',
+                True,
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                _movie.return_value = movie
+                _in_place.return_value = in_place
+
+                ret = t.tidy._case_only(path)
+
+                t.assertEqual(ret, case_only)

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, NamedTuple
 from unittest import TestCase
 
 from video_library.batch import SaveFile
@@ -321,6 +321,35 @@ class TidyPlanTests(TestCase):
                     [],
                 )  # fmt: skip
 
+        with t.subTest('(r) a show folder whose name differs only in case'):
+            base = t.base / 'r'
+            base.mkdir()
+            show = 'shows/Show.X'
+            paths = [f'{SHOW}/poster.jpg', f'{SHOW}/tvshow.nfo']
+            listed = [path.replace(SHOW, show) for path in paths]
+
+            codes, printed, rows, tables = proof_run(
+                base, show, False, paths, proof_document()
+            )
+
+            records = [
+                line
+                for line in printed.splitlines()
+                    if line.startswith('file\t')
+            ]  # fmt: skip
+            case = 'name=differs from the target only in case'
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(
+                sorted(row[1] for row in rows if row[0] == 'keep'), listed
+            )
+            t.assertEqual(
+                records,
+                [f'file\tpath={path}\trule=keep\t{case}' for path in listed],
+            )
+            t.assertIn('case-only names: 2', printed.splitlines())
+            t.assertEqual([row for row in rows if row[3]], [])
+            t.assertNotIn('ruling', tables)
+
         with t.subTest('a season of 3-digit episode names'):
             base = t.base / 'width'
             base.mkdir()
@@ -570,3 +599,711 @@ def proof_run(
     rows = [line.split('\t') for line in lines]
     tables = tomllib.loads((tidy / 'catalog.toml').read_text())
     return codes, printed.getvalue(), rows, tables
+
+
+OLD = 'movies/Film X (2001)'
+NEW = 'movies/film.x'
+VIDEO = 'Film.X.2001.1080p-GRP'
+KODI_NFO = '<movie><title>Film X</title></movie>\n'
+
+
+def film_document(
+    facts: dict[str, Any] | None = None, ident: int = 1001
+) -> dict[str, Any]:
+    """Return the cache entry of the film `ident` with `facts`, read 1 day
+    ago: by default the invented film `Film X` of 2001 with the id 1001."""
+    document = show_document()
+    document['kind'] = 'movie'
+    document['id'] = ident
+    document['pages'] = [
+        document['pages'][0].replace('/tv/1001', f'/movie/{ident}')
+    ]
+    document['facts'] = facts or {'title': 'Film X', 'year': 2001}
+    return document
+
+
+class TidyFilmPlanTests(TestCase):
+    """Integration tests for the files of video_library.tidy.FilmTidy with
+    video_library.cli.main: plan and check read them."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_write(t) -> None:
+        with t.subTest('(a) a film folder with an old name'):
+            names = [
+                f'{OLD}/{VIDEO}.mkv',
+                f'{OLD}/{VIDEO}.srt',
+                f'{OLD}/movie.nfo',
+                f'{OLD}/{VIDEO}.nfo',
+                f'{OLD}/poster.jpg',
+                f'{OLD}/fanart.jpg',
+                f'{OLD}/notes.txt',
+                f'{OLD}/INFO.yaml',
+                f'{OLD}/Sample/film.x.sample.mkv',
+            ]
+            texts = {
+                f'{OLD}/movie.nfo': KODI_NFO,
+                f'{OLD}/{VIDEO}.nfo': 'release notes\n',
+                f'{OLD}/INFO.yaml': f'files:\n  {VIDEO}.mkv:\n    source: x\n',
+            }
+
+            run = film_run(t.base / 'a', OLD, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertIn(
+                ['move', f'{OLD}/{VIDEO}.mkv', f'{NEW}/film.x.mkv', ''],
+                run.rows,
+            )
+            t.assertEqual(
+                run.rulings,
+                [
+                    (f'{OLD}/Sample/film.x.sample.mkv', 'sample.1'),
+                    (f'{OLD}/fanart.jpg', 'picture.1'),
+                    (f'{OLD}/notes.txt', 'film-file.1'),
+                    (f'{OLD}/poster.jpg', 'picture.2'),
+                ],
+            )
+            t.assertEqual(run.kept, [])
+
+        with t.subTest('(b) a film folder that is tidy in full'):
+            names = [
+                f'{NEW}/film.x-poster.jpg',
+                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.nfo',
+                f'{NEW}/film.x.srt',
+            ]
+            texts = {f'{NEW}/film.x.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'b', NEW, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.kept, names)
+            t.assertEqual(
+                [row for row in run.rows if row[0] in ('move', 'remove')], []
+            )
+
+        with t.subTest('(c) a video with an old name in a tidy folder'):
+            names = [
+                f'{NEW}/{VIDEO}.mkv',
+                f'{NEW}/fanart.jpg',
+                f'{NEW}/poster.jpg',
+            ]
+
+            run = film_run(t.base / 'c', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.kept, names[1:])
+            t.assertIn(
+                ['move', f'{NEW}/{VIDEO}.mkv', f'{NEW}/film.x.mkv', ''],
+                run.rows,
+            )
+
+        with t.subTest('(d) names that differ from their targets in case'):
+            names = [
+                f'{NEW}/Film.X.mkv',
+                f'{NEW}/Film.X.nfo',
+                f'{NEW}/Film.X.srt',
+            ]
+            texts = {f'{NEW}/Film.X.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'd', NEW, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.kept, names)
+            t.assertIn('case-only names: 3', run.printed.splitlines())
+
+        with t.subTest('(e) a film folder with an old name and extras'):
+            names = [
+                f'{OLD}/{VIDEO}.mkv',
+                f'{OLD}/extras/a.mkv',
+                f'{OLD}/extras/b.mkv',
+                f'{OLD}/movie.nfo',
+            ]
+            texts = {f'{OLD}/movie.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'e', OLD, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(
+                run.rulings,
+                [
+                    (f'{OLD}/extras/a.mkv', 'extra.1'),
+                    (f'{OLD}/extras/b.mkv', 'extra.2'),
+                ],
+            )
+
+        with t.subTest('(f) orphan artwork, subtitle and .nfo file'):
+            names = [
+                f'{OLD}/{VIDEO}.mkv',
+                f'{OLD}/Other-poster.jpg',
+                f'{OLD}/Other.srt',
+                f'{OLD}/other.nfo',
+            ]
+            texts = {f'{OLD}/other.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'f', OLD, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(
+                run.rulings,
+                [
+                    (f'{OLD}/Other-poster.jpg', 'film-orphan.1'),
+                    (f'{OLD}/Other.srt', 'film-orphan.2'),
+                    (f'{OLD}/other.nfo', 'film-orphan.3'),
+                ],
+            )
+
+        with t.subTest('(k) the followers of the film'):
+            names = [
+                f'{OLD}/{VIDEO}.mkv',
+                f'{OLD}/{VIDEO}_en.srt',
+                f'{OLD}/German.srt',
+                f'{OLD}/Subs/French.srt',
+                f'{OLD}/{VIDEO}-poster.jpg',
+            ]
+
+            run = film_run(t.base / 'k', OLD, names, {})
+            moved = sorted(row[1] for row in run.rows if row[0] == 'move')
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [])
+            t.assertEqual(moved, sorted(names))
+
+        with t.subTest('(l) a film that takes the name of a folder'):
+            names = [f'{OLD}/{VIDEO}.mkv']
+            other = 'movies/Film.X.2001/Film.X.2001.mkv'
+
+            run = film_run(t.base / 'l', OLD, names, {}, others=(other,))
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        f'question: the film of {OLD} takes the name '
+                        'film.x.2001 of the film folder movies/Film.X.2001: '
+                        "pin the film of each folder with 'lookup pin'"
+                    )
+                ],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(m) the same without a year'):
+            folder = 'movies/Film.X.1080p-GRP'
+            names = [f'{folder}/{VIDEO}.mkv']
+            other = 'movies/Film X/Film.X.mkv'
+            films = [film_document({'title': 'Film X'})]
+
+            run = film_run(
+                t.base / 'm', folder, names, {}, others=(other,), films=films
+            )
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        f'question: the film of {folder} takes the name '
+                        'film.x of the film folder movies/Film X: pin the '
+                        "film of each folder with 'lookup pin'"
+                    )
+                ],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(n) followers that take the name of the film'):
+            names = [
+                f'{NEW}/{VIDEO}.mkv',
+                f'{NEW}/film.x.en.srt',
+                f'{NEW}/film.x.nfo',
+            ]
+            texts = {f'{NEW}/film.x.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'n', NEW, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [])
+            t.assertEqual(run.kept, names[1:])
+
+        with t.subTest('(t) a longer video name of the film stem'):
+            names = [f'{NEW}/film.x.1080p.mkv', f'{NEW}/film.x.1080p.en.srt']
+
+            run = film_run(t.base / 't', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [])
+            t.assertEqual(run.kept, [])
+
+        with t.subTest('(o) a folder name that differs only in case'):
+            folder = 'movies/Film.X'
+            names = [
+                f'{folder}/Film.X.mkv',
+                f'{folder}/fanart.jpg',
+                f'{folder}/poster.jpg',
+            ]
+
+            run = film_run(t.base / 'o', folder, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [])
+            t.assertEqual(run.kept, names)
+            t.assertIn('case-only names: 3', run.printed.splitlines())
+
+        with t.subTest('(u) a film stem that differs only in case'):
+            folder = 'movies/Film.X'
+            names = [
+                f'{folder}/{VIDEO}.mkv',
+                f'{folder}/Film.X-poster.jpg',
+                f'{folder}/Film.X.en.srt',
+                f'{folder}/Film.X.nfo',
+            ]
+            texts = {f'{folder}/Film.X.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'u', folder, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.rulings, [])
+            t.assertEqual(run.kept, names[1:])
+            t.assertIn('case-only names: 3', run.printed.splitlines())
+            # The video moves to a folder name of another case: the known
+            # limit of a case-only rename.
+            t.assertEqual(
+                sorted(run.faults),
+                [f'left behind: {name}' for name in names[1:]],
+            )
+
+        with t.subTest('(v) the same files in a folder of another name'):
+            folder = 'movies/Other Name'
+            names = [
+                f'{folder}/{VIDEO}.mkv',
+                f'{folder}/Film.X-poster.jpg',
+                f'{folder}/Film.X.en.srt',
+                f'{folder}/Film.X.nfo',
+            ]
+            texts = {f'{folder}/Film.X.nfo': KODI_NFO}
+
+            run = film_run(
+                t.base / 'v', folder, names, texts, pins=('Other Name',)
+            )
+
+            t.assertEqual(run.codes, [0, 0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(
+                run.rulings,
+                [
+                    (names[1], 'film-orphan.1'),
+                    (names[2], 'film-orphan.2'),
+                    (names[3], 'film-orphan.3'),
+                ],
+            )
+
+        with t.subTest('(w) a subtitle below another folder in Subs'):
+            names = [f'{NEW}/film.x.mkv', f'{NEW}/Subs/Other/zz.srt']
+
+            run = film_run(t.base / 'w', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [(names[1], 'film-orphan.1')])
+
+        with t.subTest('(x) a language name and a numbered name in Subs'):
+            names = [
+                f'{NEW}/film.x.mkv',
+                f'{NEW}/Subs/2_French.srt',
+                f'{NEW}/Subs/English.srt',
+            ]
+
+            run = film_run(t.base / 'x', NEW, names, {})
+            moved = [row[:3] for row in run.rows if row[0] == 'move']
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(
+                moved,
+                [
+                    ['move', names[1], f'{NEW}/film.x.fr.srt'],
+                    ['move', names[2], f'{NEW}/film.x.en.srt'],
+                ],
+            )
+
+        with t.subTest('(y) a dated folder of a film without a year'):
+            folder = 'movies/Film Q (2003)'
+            names = [f'{folder}/Film.Q.2003.mkv']
+            films = [film_document({'title': 'Film Q'})]
+
+            run = film_run(t.base / 'y', folder, names, {}, films=films)
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        'question: the cache holds no film of 2003 for '
+                        f"{folder}, but the film 'Film Q' without a year: "
+                        'look up the film of 2003 and hand over the answer '
+                        "with 'lookup take', or correct the year of the "
+                        'folder name'
+                    )
+                ],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(p) artwork in another folder'):
+            names = [f'{OLD}/{VIDEO}.mkv', f'{OLD}/art/Other-poster.jpg']
+
+            run = film_run(t.base / 'p', OLD, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [(names[1], 'film-orphan.1')])
+            t.assertNotIn(
+                f'{NEW}/film.x-poster.jpg',
+                [row[2] for row in run.rows if row[0] == 'move'],
+            )
+
+        for label, films, question in (
+            (
+                '(q) 1 film of the title of another year',
+                [film_document({'title': 'Film Q', 'year': 1990})],
+                (
+                    'question: the cache holds no film of 2003 for '
+                    "movies/Film Q (2003), but the film 'Film Q' of 1990: "
+                    'look up the film of 2003 and hand over the answer with '
+                    "'lookup take', or correct the year of the folder name"
+                ),
+            ),
+            (
+                '(q) 2 films of the title of other years',
+                [
+                    film_document({'title': 'Film Q', 'year': 1990}),
+                    film_document({'title': 'Film Q', 'year': 2005}, 1002),
+                ],
+                (
+                    'question: the cache holds no single film for '
+                    "movies/Film Q (2003): look up the film 'Film Q' of 2003 "
+                    "and hand over the answer with 'lookup take', or pin 1 "
+                    "film with 'lookup pin'"
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / f'q{len(films)}'
+                folder = 'movies/Film Q (2003)'
+
+                run = film_run(
+                    base,
+                    folder,
+                    [f'{folder}/Film.Q.2003.mkv'],
+                    {},
+                    films=films,
+                )
+
+                t.assertEqual(run.codes, [0], run.printed)
+                t.assertEqual(run.printed.splitlines(), [question])
+                t.assertEqual(run.tables, {})
+
+        with t.subTest('(s) a cache title that gives no folder name'):
+            names = [f'{OLD}/{VIDEO}.mkv']
+            films = [
+                film_document(
+                    {'title': 'Ψ Ω', 'original_title': 'Film X', 'year': 2001}
+                )
+            ]
+
+            run = film_run(t.base / 's', OLD, names, {}, films=films)
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        f"question: the title 'Ψ Ω' of the film of {OLD} "
+                        'gives no folder name, as it holds no Latin letter '
+                        'and no digit: write the rule of the film by hand'
+                    )
+                ],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(g) a cache miss'):
+            names = [f'{OLD}/{VIDEO}.mkv']
+
+            run = film_run(t.base / 'g', OLD, names, {}, cached=False)
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        'question: the cache holds no single film for '
+                        f"{OLD}: look up the film 'Film X' of 2001 and hand "
+                        "over the answer with 'lookup take', or pin 1 film with "
+                        "'lookup pin'"
+                    )
+                ],
+            )
+            t.assertEqual(run.listed, names)
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(h) a namesake in the library'):
+            names = [f'{OLD}/{VIDEO}.mkv']
+            other = 'movies/Film X (1990)/Film.X.1990.mkv'
+
+            run = film_run(t.base / 'h', OLD, names, {}, others=(other,))
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(
+                [rule.get('movie') for rule in run.tables['rule']],
+                ['film.x.2001'],
+            )
+            t.assertIn(
+                'namesake\tmovie=film.x.2001\tfolder=movies/Film X (1990)',
+                run.printed.splitlines(),
+            )
+            t.assertIn(
+                [
+                    'move',
+                    f'{OLD}/{VIDEO}.mkv',
+                    'movies/film.x.2001/film.x.2001.mkv',
+                    '',
+                ],
+                run.rows,
+            )
+
+        with t.subTest('(i) 2 videos in the folder'):
+            names = [f'{OLD}/a.mkv', f'{OLD}/b.mkv']
+
+            run = film_run(t.base / 'i', OLD, names, {})
+
+            t.assertEqual(run.codes, [1], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        f'tidy stopped: {OLD} holds 2 or more videos: '
+                        f'{OLD}/a.mkv, {OLD}/b.mkv; a later version plans '
+                        'such a folder'
+                    )
+                ],
+            )
+            t.assertFalse(run.tidy.exists())
+
+        for label, target, stop in (
+            (
+                '(j) a collection folder',
+                'movies/c',
+                (
+                    'movies/c holds no video of its own, as a collection '
+                    'folder: a later version plans it'
+                ),
+            ),
+            (
+                '(j) a film folder in a collection folder',
+                'movies/c/x',
+                (
+                    'movies/c/x lies in a collection folder: a later version '
+                    'plans it'
+                ),
+            ),
+            (
+                '(j) movies itself',
+                'movies',
+                (
+                    'tidy takes a film folder movies/<name>; a later version '
+                    'plans movies'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / target.replace('/', '-')
+
+                run = film_run(base, target, ['movies/c/x/x.mkv'], {})
+
+                t.assertEqual(run.codes, [1], run.printed)
+                t.assertEqual(
+                    run.printed.splitlines(), [f'tidy stopped: {stop}']
+                )
+
+
+def film_run(
+    base: Path,
+    folder: str,
+    paths: list[str],
+    texts: dict[str, str],
+    cached: bool = True,
+    others: tuple[str, ...] = (),
+    films: list[dict[str, Any]] | None = None,
+    pins: tuple[str, ...] = (),
+) -> 'FilmRun':
+    """Write under `base` the save file of the files `paths` and `others`
+    and of the folders above them, when `cached` the cache entries
+    `films` or else the entry of `film_document`, the text of each file
+    of `texts`, and a stream row per `.mkv` file of `paths`. Pin each
+    folder name of `pins` to the film 1001, run tidy on `folder`, then
+    plan and check when tidy writes a catalog, and return the run."""
+    base.mkdir()
+    files = [*paths, *others]
+    folders = sorted(
+        {
+            str(above)
+            for path in files
+            for above in Path(path).parents
+                if str(above) != '.'
+        }
+    )  # fmt: skip
+    entries = [
+        *(('d', path) for path in folders),
+        *(('f', path) for path in files),
+    ]
+    write_save_file(base / 'lib.json', base / 'drive', entries)
+    if cached:
+        for document in films or [film_document()]:
+            store(base / 'cache', document)
+    (base / 'texts').mkdir()
+    for path, text in texts.items():
+        (base / 'texts' / path).parent.mkdir(parents=True, exist_ok=True)
+        (base / 'texts' / path).write_text(text)
+    streams = [
+        f'{path}\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t8\t\t\ten:AAC:2:\t\t'
+        for path in paths
+            if path.endswith('.mkv')
+    ]  # fmt: skip
+    (base / 'streams.tsv').write_text(
+        '\n'.join([STREAM_HEADER, *streams]) + '\n'
+    )
+    (base / 'damage.tsv').write_text('')
+    (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
+    tidy, plan = base / 'tidy', base / 'plan'
+    pin = ['lookup', 'pin', '--kind', 'film', '--id', '1001',
+           '--cache', f'{base}/cache', '--name']  # fmt: skip
+    with redirect_stdout(StringIO()) as printed:
+        codes = [main([*pin, name]) for name in pins]
+        codes += [
+            main(
+                ['tidy', folder, '--batch', f'{base}/lib.json',
+                 '--cache', f'{base}/cache', '--out', str(tidy)]
+            )
+        ]  # fmt: skip
+        if (tidy / 'catalog.toml').exists():
+            codes += [
+                main(
+                    ['plan', '--listing', f'{tidy}/listing.tsv',
+                     '--streams', f'{base}/streams.tsv',
+                     '--damage', f'{base}/damage.tsv',
+                     '--crc32', f'{base}/crc32.tsv',
+                     '--texts', f'{base}/texts',
+                     '--catalog', f'{tidy}/catalog.toml',
+                     '--verified-on', '2001-02-03', '--out', str(plan)]
+                ),
+                main(
+                    ['check', '--listing', f'{tidy}/listing.tsv',
+                     '--plan', f'{plan}/plan.tsv',
+                     '--catalog', f'{tidy}/catalog.toml']
+                ),
+            ]  # fmt: skip
+    return FilmRun(codes, printed.getvalue(), tidy, plan)
+
+
+class FilmRun(NamedTuple):
+    """The exit codes and the printed text of a run of tidy, plan and
+    check, and the folders that tidy and plan write."""
+
+    codes: list[int]
+    printed: str
+    tidy: Path
+    plan: Path
+
+    @property
+    def rows(self) -> list[list[str]]:
+        """The rows of plan.tsv, or none when plan writes no plan."""
+        table = self.plan / 'plan.tsv'
+        lines = table.read_text().splitlines() if table.exists() else []
+        return [line.split('\t') for line in lines]
+
+    @property
+    def tables(self) -> dict[str, Any]:
+        """The tables of the catalog, or none when tidy writes none."""
+        catalog = self.tidy / 'catalog.toml'
+        return tomllib.loads(catalog.read_text()) if catalog.exists() else {}
+
+    @property
+    def listed(self) -> list[str]:
+        """The path of each file of the listing of tidy."""
+        listing = self.tidy / 'listing.tsv'
+        lines = listing.read_text().splitlines() if listing.exists() else []
+        return [
+            line.split('\t')[2]
+            for line in lines
+                if line.startswith('f\t')
+        ]  # fmt: skip
+
+    @property
+    def rulings(self) -> list[tuple[str, str]]:
+        """The old path and the ruling of each row with a ruling."""
+        return sorted((row[1], row[3]) for row in self.rows if row[3])
+
+    @property
+    def kept(self) -> list[str]:
+        """The path of each row that keeps a file."""
+        return sorted(row[1] for row in self.rows if row[0] == 'keep')
+
+    @property
+    def faults(self) -> list[str]:
+        """The faults of a run that writes a catalog: a listed file without
+        a record or without a row, open rulings of the plan that differ
+        from the ruling tables, a `keep` rule with a ruling, a `remove`
+        rule without a ruling other than the rule of the old `INFO.yaml`,
+        and a `keep` row in a folder that a move leaves and no row fills."""
+        recorded = {
+            line.split('\t')[1].removeprefix('path=')
+            for line in self.printed.splitlines()
+                if line.startswith('file\t')
+        }  # fmt: skip
+        rowed = {row[1] for row in self.rows if row[0] != 'rmdir'}
+        opened = sorted({ruling for _, ruling in self.rulings})
+        tables = self.tables.get('ruling', [])
+        tabled = sorted(ruling['id'] for ruling in tables)
+        filled = {
+            row[2].rpartition('/')[0]
+            for row in self.rows
+                if row[0] in ('move', 'create')
+        }  # fmt: skip
+        left = {
+            row[1].rpartition('/')[0]
+            for row in self.rows
+                if row[0] == 'move'
+                and row[1].rpartition('/')[0] != row[2].rpartition('/')[0]
+        }  # fmt: skip
+        return [
+            *(f'no record: {path}' for path in self.listed
+                if path not in recorded),
+            *(f'no row: {path}' for path in self.listed
+                if path not in rowed),
+            *([f'rulings: {opened} != {tabled}'] if opened != tabled else []),
+            *(f'keep rule with a ruling: {rule["match"]}'
+                for rule in self.tables['rule']
+                    if rule.get('action') == 'keep' and 'ruling' in rule),
+            *(f'remove rule without a ruling: {rule["match"]}'
+                for rule in self.tables['rule']
+                    if rule.get('action') == 'remove'
+                    and 'ruling' not in rule
+                    and not rule['match'].endswith('/INFO\\.yaml\\Z')),
+            *(f'left behind: {row[1]}' for row in self.rows
+                if row[0] == 'keep'
+                and row[1].rpartition('/')[0] in left
+                and row[1].rpartition('/')[0] not in filled),
+        ]  # fmt: skip

@@ -7108,21 +7108,21 @@ class MatchingVideoTests(TestCase):
 
 
 class StartsWithStemTests(TestCase):
-    """Unit tests for video_library.library._starts_with_stem."""
+    """Unit tests for video_library.library.starts_with_stem."""
 
     def test_accepts_the_stem_alone(t) -> None:
-        ret = library._starts_with_stem('Film.2001', 'Film.2001')
+        ret = library.starts_with_stem('Film.2001', 'Film.2001')
         t.assertIs(ret, True)
 
     def test_accepts_a_dot_after_the_stem(t) -> None:
-        ret = library._starts_with_stem('Film.2001.en', 'Film.2001')
+        ret = library.starts_with_stem('Film.2001.en', 'Film.2001')
         t.assertIs(ret, True)
 
     @patch(f'{SRC}.subtitle_tags', autospec=True)
     def test_accepts_tags_after_the_stem(t, subtitle_tags: Mock) -> None:
         subtitle_tags.return_value = {'role': 'sdh'}
 
-        ret = library._starts_with_stem('Film.2001-SDH', 'Film.2001')
+        ret = library.starts_with_stem('Film.2001-SDH', 'Film.2001')
 
         t.assertIs(ret, True)
         subtitle_tags.assert_called_once_with('-SDH')
@@ -7131,13 +7131,13 @@ class StartsWithStemTests(TestCase):
     def test_refuses_other_text_after_the_stem(t, subtitle_tags: Mock) -> None:
         subtitle_tags.return_value = {}
 
-        ret = library._starts_with_stem('Film.2001_XYZ', 'Film.2001')
+        ret = library.starts_with_stem('Film.2001_XYZ', 'Film.2001')
 
         t.assertIs(ret, False)
         subtitle_tags.assert_called_once_with('_XYZ')
 
     def test_refuses_another_stem(t) -> None:
-        ret = library._starts_with_stem('Other', 'Film.2001')
+        ret = library.starts_with_stem('Other', 'Film.2001')
         t.assertIs(ret, False)
 
 
