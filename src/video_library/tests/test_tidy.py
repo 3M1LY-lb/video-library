@@ -249,12 +249,16 @@ class _TidyTests(TestCase):
 
         t.assertEqual(ret, frozenset({'m', 'm/X', 'm/X/S1'}))
 
+    @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_name', new_callable=PropertyMock)
-    def test__info_question(t, _info_name: PropertyMock) -> None:
-        for label, name, question in (
+    def test__info_question(
+        t, _info_name: PropertyMock, _info_part: PropertyMock
+    ) -> None:
+        for label, name, part, question in (
             (
                 'asks for the rename of a folder that loses its INFO.yaml',
                 'show.x',
+                ('', ''),
                 (
                     'question: the name of shows/Show.X differs from the '
                     'target name show.x only in letter case, and the plan '
@@ -263,10 +267,28 @@ class _TidyTests(TestCase):
                     'again'
                 ),
             ),
-            ('is empty when the plan writes a new INFO.yaml', '', ''),
+            (
+                'asks for the rename of the part that keeps the videos',
+                '',
+                ('shows/Show.X/A.mkv', 'a.mkv'),
+                (
+                    'question: the name of shows/Show.X/A.mkv differs from '
+                    'the target name a.mkv only in letter case, and the plan '
+                    'removes shows/Show.X/INFO.yaml without a new one: '
+                    "rename it to a.mkv, then run 'inspect scan' and 'tidy' "
+                    'again'
+                ),
+            ),
+            (
+                'is empty when the plan writes a new INFO.yaml',
+                '',
+                ('', ''),
+                '',
+            ),
         ):
             with t.subTest(label):
                 _info_name.return_value = name
+                _info_part.return_value = part
 
                 ret = t.tidy._info_question
 
@@ -312,6 +334,85 @@ class _TidyTests(TestCase):
         ret = t.tidy._info_path
 
         t.assertEqual(ret, 'shows/Show.X/INFO.yaml')
+
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._own_paths', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._placed_videos', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._info_path', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy.note', new_callable=PropertyMock)
+    @patch(f'{SRC}._case_part', autospec=True)
+    def test__info_part(
+        t,
+        _case_part: Mock,
+        note: PropertyMock,
+        _info_path: PropertyMock,
+        _files: PropertyMock,
+        _placed_videos: PropertyMock,
+        _own_paths: PropertyMock,
+        _draft_plan: PropertyMock,
+    ) -> None:
+        info = 'm/x/INFO.yaml'
+        videos = [('m/x/A.mkv', 'm/x/a.mkv'), ('m/x/B.mkv', 'm/x/b.mkv')]
+        both = {'m/x/A.mkv', 'm/x/B.mkv'}
+        empty = ('', '')
+        _info_path.return_value = info
+        _case_part.return_value = ('m/x/A.mkv', 'a.mkv')
+        for label, stop, files, placed, own, new, part in (
+            ('takes the part of the first video', '', [info], videos,
+             both, info, ('m/x/A.mkv', 'a.mkv')),
+            ('passes a video that the catalog places', '', [info], videos,
+             {'m/x/A.mkv'}, info, empty),
+            ('passes a folder without a placed video', '', [info], [],
+             set(), info, empty),
+            ('passes a plan without a new INFO.yaml there', '', [info],
+             videos, both, 'm/x/b.txt', empty),
+            ('passes a folder without an INFO.yaml', '', [], videos, both,
+             info, empty),
+            ('is empty when the plan stops', 'note: n', [info], videos,
+             both, info, empty),
+        ):  # fmt: skip
+            with t.subTest(label):
+                note.return_value = stop
+                _files.return_value = files
+                _placed_videos.return_value = placed
+                _own_paths.return_value = frozenset(own)
+                _draft_plan.return_value = Mock(
+                    spec=['rows'], rows=[row_of('create', '', new)]
+                )
+
+                ret = t.tidy._info_part
+
+                t.assertEqual(ret, part)
+        _case_part.assert_called_once_with('m/x/A.mkv', 'm/x/a.mkv')
+
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    def test__placed_videos(
+        t, _draft_plan: PropertyMock, _files: PropertyMock
+    ) -> None:
+        _files.return_value = [
+            'm/x/A.mkv',
+            'm/x/b.mkv',
+            'm/x/c.mkv',
+            'm/x/d.srt',
+        ]
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'm/x/A.mkv', 'm/x/a.mkv'),
+                row_of('keep', 'm/x/b.mkv', 'm/x/b.mkv'),
+                row_of('remove', 'm/x/c.mkv', '_removed/m/x/c.mkv'),
+                row_of('move', 'm/x/d.srt', 'm/x/a.srt'),
+                row_of('keep', '_removed/m/x/e.mkv', '_removed/m/x/e.mkv'),
+            ],
+        )
+
+        ret = t.tidy._placed_videos
+
+        t.assertEqual(
+            ret, [('m/x/A.mkv', 'm/x/a.mkv'), ('m/x/b.mkv', 'm/x/b.mkv')]
+        )
 
     @patch(f'{SRC}._Tidy._kept_keys', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._target_keys', new_callable=PropertyMock)
@@ -2443,3 +2544,27 @@ class FilmTidyTests(TestCase):
                 ret, 'place it by a hand row in the folder of the film'
             )
             starts_with_stem.assert_called_once_with('film.x', 'film.x')
+
+
+class CasePartTests(TestCase):
+    """Unit tests for video_library.tidy._case_part."""
+
+    def test__case_part(t) -> None:
+        for label, old, new, part in (
+            (
+                'takes a video name',
+                'shows/x/A.mkv',
+                'shows/x/a.mkv',
+                ('shows/x/A.mkv', 'a.mkv'),
+            ),
+            (
+                'takes the first folder of another case',
+                'shows/x/S01/A.mkv',
+                'shows/x/s01/a.mkv',
+                ('shows/x/S01', 's01'),
+            ),
+        ):
+            with t.subTest(label):
+                ret = tidy._case_part(old, new)
+
+                t.assertEqual(ret, part)

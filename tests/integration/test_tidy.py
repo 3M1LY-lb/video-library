@@ -544,6 +544,49 @@ class TidyPlanTests(TestCase):
             )
             t.assertEqual(tables, {})
 
+        info = [
+            f'{SHOW}/Show.X.S01E01.Pilot.One.mkv',
+            f'{SHOW}/tvshow.nfo',
+            f'{SHOW}/INFO.yaml',
+        ]
+        with t.subTest('(r) a video name of another case with an INFO.yaml'):
+            base = t.base / 'r-info-video'
+            base.mkdir()
+
+            codes, printed, _, tables = proof_run(
+                base, SHOW, False, info, proof_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [
+                    (
+                        f'question: the name of {info[0]} differs from the '
+                        'target name show.x.s01e01.pilot.one.mkv only in '
+                        'letter case, and the plan removes '
+                        f'{SHOW}/INFO.yaml without a new one: rename it to '
+                        "show.x.s01e01.pilot.one.mkv, then run 'inspect "
+                        "scan' and 'tidy' again"
+                    )
+                ],
+            )
+            t.assertEqual(tables, {})
+
+        with t.subTest('(r) the same files after a rename of the video'):
+            base = t.base / 'r-info-video-renamed'
+            base.mkdir()
+            renamed = [f'{SHOW}/show.x.s01e01.pilot.one.mkv', *info[1:]]
+
+            codes, printed, rows, _ = proof_run(
+                base, SHOW, False, renamed, proof_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertIn(
+                ['create', '', f'{SHOW}/INFO.yaml'], [row[:3] for row in rows]
+            )
+
         with t.subTest('(r) the same folder with a plan that stops'):
             base = t.base / 'r-stop'
             base.mkdir()
@@ -1193,6 +1236,35 @@ class TidyFilmPlanTests(TestCase):
 
             t.assertEqual(run.codes, [0, 0, 0], run.printed)
             t.assertEqual(run.faults, [])
+
+        with t.subTest('(ad) a video name of another case with an INFO.yaml'):
+            names = [f'{NEW}/Film.X.mkv', f'{NEW}/INFO.yaml']
+            texts = {names[1]: 'files:\n  Film.X.mkv:\n    source: x\n'}
+
+            run = film_run(t.base / 'ad', NEW, names, texts)
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [
+                    (
+                        f'question: the name of {names[0]} differs from the '
+                        'target name film.x.mkv only in letter case, and the '
+                        f'plan removes {names[1]} without a new one: rename '
+                        "it to film.x.mkv, then run 'inspect scan' and "
+                        "'tidy' again"
+                    )
+                ],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(ad) the same files after a rename of the video'):
+            names = [f'{NEW}/film.x.mkv', f'{NEW}/INFO.yaml']
+
+            run = film_run(t.base / 'ad-renamed', NEW, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertIn(['create', '', names[1]], [row[:3] for row in run.rows])
 
         with t.subTest('(ab) a subtitle in Subs of a folder of another case'):
             folder = 'movies/Film.X'

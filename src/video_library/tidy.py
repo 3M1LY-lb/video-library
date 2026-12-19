@@ -342,6 +342,22 @@ class _Tidy:
         return f'{self._folder}/INFO.yaml'
 
     @property
+    def _info_part(self) -> tuple[str, str]:
+        """The path and the target name of the first part of the path of
+        the first video of `_placed_videos` that differs from its target
+        only in letter case (`_case_part`), when the plan of `_draft`
+        writes a new INFO.yaml at `_info_path` and `_own_paths` holds each
+        video of `_placed_videos`; else 2 empty texts. The plan of the
+        catalog then places no video and writes no INFO.yaml."""
+        raise NotImplementedError
+
+    @property
+    def _placed_videos(self) -> list[tuple[str, str]]:
+        """The old and the new path of each row of the plan of `_draft`
+        that moves or keeps a saved video below the target folder."""
+        raise NotImplementedError
+
+    @property
     def _clash(self) -> bool:
         """Whether 2 or more rows of the plan of `_draft` take paths that
         differ only in letter case: 2 keys of `_target_keys` are equal, or
@@ -1345,3 +1361,10 @@ def _film_name(folder: str) -> str:
     of the folder `folder`."""
     title = clean_title(folder.rpartition('/')[2])[0]
     return slug(title)
+
+
+def _case_part(old: str, new: str) -> tuple[str, str]:
+    """Return the path of the first part of the path `old` whose name
+    differs from the name of the part of the path `new` at the same place,
+    and that name of `new`."""
+    raise NotImplementedError
