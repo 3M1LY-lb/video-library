@@ -7,7 +7,7 @@ from functools import cached_property
 from typing import NamedTuple
 
 from .catalog import LIBRARY_ROOTS, ORDER
-from .controls import CONTROLS, controls_escaped
+from .controls import CONTROLS, controls_escaped, escaped
 from .episode_name import EpisodeName
 from .names import NAME
 
@@ -303,10 +303,29 @@ class InfoFile:
 
     @cached_property
     def _crc32_verified(self) -> str:
-        """The date on which every listed CRC32 value passed the test, or
-        ''."""
+        """The test date of the listed CRC32 values, or '': their one date,
+        else beside a carried value the oldest date when each value has a
+        date.
+
+        Raises
+        ------
+        ValueError
+            A CRC32 test of this run fails a value beside a carried value.
+        """
+        if self._carries_crc32 and self._failed_names:
+            name = escaped(self._failed_names[0])
+            path = escaped(f'{self._library_folder}/INFO.yaml')
+            raise ValueError(
+                f'CRC32 test of this run of {name} in {path} fails the value '
+                'of its name or reads another value than its old value, and '
+                'the file holds a carried CRC32 value'
+            )
         dates = set(self._test_dates.values())
-        return dates.pop() if len(dates) == 1 else ''
+        if len(dates) == 1:
+            return dates.pop()
+        if self._carries_crc32 and '' not in dates:
+            return min(dates)
+        return ''
 
     @cached_property
     def _test_dates(self) -> dict[str, str]:
@@ -326,26 +345,37 @@ class InfoFile:
     def _carries_crc32(self) -> bool:
         """Whether a CRC32 value of the files carries from an old file
         (`InfoItem.crc32_carried`)."""
-        raise NotImplementedError
+        return any(item.crc32_carried for item in self._items)
 
     @cached_property
     def _failed_names(self) -> list[str]:
         """The names of the files whose CRC32 test of this run fails
         (`InfoItem.crc32_failed`)."""
-        raise NotImplementedError
+        return [
+            item.name
+            for item in self._items
+                if item.crc32_failed
+        ]  # fmt: skip
 
     @cached_property
     def crc32_dates(self) -> tuple[str, dict[str, int]] | None:
         """The test date of the file and the count of the CRC32 values of
         each other test date, when a value carries and the values hold
         more than one date; else None."""
-        raise NotImplementedError
+        if self._carries_crc32 and self._other_dates:
+            return self._crc32_verified, self._other_dates
+        return None
 
     @cached_property
     def _other_dates(self) -> dict[str, int]:
         """The count of the CRC32 values of each test date other than the
         date of the file."""
-        raise NotImplementedError
+        counts = Counter(self._test_dates.values())
+        return {
+            date: counts[date]
+            for date in sorted(counts)
+                if date != self._crc32_verified
+        }  # fmt: skip
 
     @property
     def _season_bounds(self) -> dict[int, tuple[int, int]]:

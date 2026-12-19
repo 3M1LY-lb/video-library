@@ -46,6 +46,13 @@ CLEARED_HEAD = (
     'The old INFO.yaml marks these files as suspect.\n'
     'Their CRC32 test passed, so INFO.yaml marks no damage.'
 )
+DATES_HEAD = (
+    'CRC32 TEST DATES\n'
+    '\n'
+    'These INFO.yaml files hold CRC32 values of more than one test date.\n'
+    'Each file holds the oldest date, or no date when a value has none.'
+)
+NO_DATE = 'no date'
 DELETED = 'none, these files are deleted'
 EMPTIED = 'none, these old folders go when they are empty'
 NEW_FILE = 'nothing, this is a new file'
@@ -125,9 +132,11 @@ def disagreements_text(
     found: list[Disagreement],
     overrides: list[tuple[str, str]],
     cleared: list[tuple[str, str]],
+    dates: list[tuple[str, str, dict[str, int]]],
 ) -> str:
     """Return `DISAGREEMENTS.txt`: name claims that the streams refute, the
-    overruled damage records, and the cleared carried suspect marks."""
+    overruled damage records, the cleared carried suspect marks, and the
+    CRC32 test dates of each new INFO.yaml with more than one date."""
     blocks = [DISAGREEMENTS_HEAD]
     blocks.extend(
         f'file: {escaped(item.new)}\n'
@@ -144,7 +153,20 @@ def disagreements_text(
                 f'file: {escaped(new)}\nwas: {escaped(old)}'
                 for old, new in pairs
             )
+    if dates:
+        blocks.append(DATES_HEAD)
+        blocks.extend(_dates_block(*entry) for entry in dates)
     return '\n\n'.join(blocks) + '\n'
+
+
+def _dates_block(path: str, date: str, others: dict[str, int]) -> str:
+    """Return the report lines of the CRC32 test dates of one INFO.yaml."""
+    lines = [f'file: {escaped(path)}', f'date: {date or NO_DATE}']
+    lines.extend(
+        f'other date: {other}, values: {count}'
+        for other, count in others.items()
+    )
+    return '\n'.join(lines)
 
 
 def _plan_entry(row: Row) -> tuple[str, str]:

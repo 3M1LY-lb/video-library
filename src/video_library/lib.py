@@ -103,6 +103,7 @@ def _write_plan(library: Library, out: Path, inputs: dict[str, str]) -> None:
                 library.disagreements,
                 library.overrides,
                 library.cleared_suspects,
+                library.crc32_dates,
             ),
             **inputs,
         },

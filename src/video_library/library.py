@@ -302,7 +302,12 @@ class Library:
         """The path, the test date, and the count of the CRC32 values of
         each other test date of each new INFO.yaml with more than one date
         beside a carried value (`InfoFile.crc32_dates`)."""
-        raise NotImplementedError
+        found = []
+        for path, info in self._new_infos.items():
+            if info.crc32_dates:
+                date, others = info.crc32_dates
+                found.append((path, date, others))
+        return found
 
     @cached_property
     def overrides(self) -> list[tuple[str, str]]:
@@ -1390,7 +1395,12 @@ class Library:
 
     @cached_property
     def _info_files(self) -> dict[str, str]:
-        """The INFO.yaml text of each library folder.
+        """The text of each new INFO.yaml, by its path (`_new_infos`)."""
+        return {path: info.text for path, info in self._new_infos.items()}
+
+    @property
+    def _new_infos(self) -> dict[str, InfoFile]:
+        """The new INFO.yaml of each library folder, by its path.
 
         Raises
         ------
@@ -1488,7 +1498,7 @@ class Library:
                 collection=collections.get(folder, ''),
                 order=orders.get(folder, ''),
                 tmdb=self._folder_ids.get(folder),
-            ).text
+            )
             for folder in sorted(items)
         }
 
@@ -2341,6 +2351,8 @@ class Library:
             ),
             width=width,
             crc32_verified=crc32_verified,
+            crc32_carried=self._carries_crc32(path),
+            crc32_failed=self._fails_crc32(path),
         )
 
     def _crc32_of(self, path: str) -> tuple[str, bool, str]:
@@ -2348,11 +2360,15 @@ class Library:
         of this run, and the date of the test of an old value.
 
         A value of the names that the CRC32 table tests comes first, then
-        the old value with its date, then a value of the names.
+        the old value with its date, then a value of the names. A passed
+        test of a name without a value gives the old value the date of
+        this run.
         """
         value = self._placements[path].crc32
         result = self._crc32.results.get(path)
         old = self._carried_crc32.get(path)
+        if old and not value and result == 'ok':
+            return old[0], True, ''
         if old and not (value and result):
             return old[0], False, old[1]
         return value, result == 'ok', ''
@@ -2392,13 +2408,26 @@ class Library:
 
     def _carries_crc32(self, path: str) -> bool:
         """Return whether one video takes the old CRC32 pair of its old
-        entry (`_crc32_of`)."""
-        raise NotImplementedError
+        entry (`_crc32_of`): without a test of this run, or with a failed
+        test of a name without a value."""
+        value = self._placements[path].crc32
+        result = self._crc32.results.get(path)
+        if not result:
+            return path in self._carried_crc32
+        return path in self._carried_crc32 and not value and result != 'ok'
 
     def _fails_crc32(self, path: str) -> bool:
         """Return whether the CRC32 test of this run of one video fails the
-        value of its names or reads another value than its old value."""
-        raise NotImplementedError
+        value of its names or of its old entry, or reads another value
+        than its old value."""
+        value = self._placements[path].crc32
+        result = self._crc32.results.get(path)
+        old = self._carried_crc32.get(path)
+        if not result or not (value or old):
+            return False
+        if result == 'mismatch':
+            return True
+        return bool(value) and old is not None and old[0] != value
 
     @cached_property
     def _unkeyed(self) -> frozenset[str]:
