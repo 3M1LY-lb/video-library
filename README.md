@@ -2780,11 +2780,11 @@ The command has 4 limits:
 
 ### `tidy`
 
-`tidy` writes the listing and the catalog that tidy 1 show folder of the
-library with old names, such as `shows/x`. It reads only the save file
-and the TMDb cache. It does not walk a drive, and it does not use the
-network. `plan` then reads the 2 files as it reads any listing and
-catalog.
+`tidy` writes the listing and the catalog that tidy 1 show folder or 1
+film folder of the library with old names, such as `shows/x` or
+`movies/x`. It reads only the save file and the TMDb cache. It does not
+walk a drive, and it does not use the network. `plan` then reads the 2
+files as it reads any listing and catalog.
 
 ```sh
 video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
@@ -2792,12 +2792,11 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 
 `--out` names a new folder outside the library root of the save file.
 The command stops when that folder exists or lies inside the root, when
-the save file holds no file below the show folder, for a folder that is
-not directly in `shows/`, and for a folder below `movies/`, with the
-line `tidy plans shows only`. It also stops on a save file without a
-library root. It compares the root with each existing folder above
-`--out` by file identity, so that another path of the root counts as
-the root.
+the save file holds no file below the target folder, and for a folder
+that is not directly in `shows/` or `movies/`. It also stops on a save
+file without a library root. It compares the root with each existing
+folder above `--out` by file identity, so that another path of the
+root counts as the root.
 
 `listing.tsv` holds each saved entry of the show folder and of its twin
 in `_removed/`, the 2 folders included, in the form of the `--listing`
@@ -2811,20 +2810,27 @@ answer with `lookup take`, or pin 1 show with `lookup pin`, then run
 
 `catalog.toml` holds these tables, in this order:
 
-- 1 `[[ruling]]` table per file that the command cannot place. Each
-  ruling recommends its first option, and the plan holds that option
-  until the ruling has an `outcome`.
+- 1 `[[ruling]]` table per file that the command cannot place. The plan
+  holds the first option of each ruling until the ruling has an
+  `outcome`. Each ruling recommends its first option, except in a film
+  folder: a ruling `extra`, `picture`, `film-file`, or `film-orphan` of
+  a file whose stem, without its artwork word, takes the `movie` value,
+  letter case ignored, alone or with a dot or subtitle tags, recommends
+  the hand row.
 - 1 rule per file that needs a rule of its own. Its `match` takes only
   the path of that file:
   - A video whose old name gives an episode code that the cache holds
     gets the show keys and the `title` of the cache.
   - `tvshow.nfo` and the show artwork directly in the show folder get
-    `keep` when the show keeps the name of the folder.
+    `keep` when the show keeps the name of the folder, letter case
+    ignored.
   - Each other file that the plan of the other rules moves onto its own
     path, letter case ignored, gets `keep`, and so does the episode
     `.nfo` file with the name of a video that this plan leaves at its
     own path.
-  - The old `INFO.yaml` gets `remove`. The plan writes a new one.
+  - The old `INFO.yaml` gets `remove`. The plan writes a new one in
+    a folder where it places a video, but not for a video that a
+    `keep` rule holds.
   - A file in a sample folder, a video without an episode code, and a
     file of a kind that `plan` does not place get `remove` and a
     ruling.
@@ -2849,17 +2855,52 @@ folder, the command prints 1 `question:` line that names both folders,
 and writes no catalog.
 
 The command prints 1 `file` record per listed file, with the word of
-its step (`title`, `keep`, `remove`, `show`, `ruling`, or `removed` for
-a file of the twin folder), its ruling id, and the field
-`name=differs from the target only in case` for a file whose new name
-differs from its name only in letter case. Then it prints 1 `ruling`
-record per ruling, and the lines `files: <n>`, `rulings: <n>`, and
-`case-only names: <n>`. It exits 0 when it writes the files, also with
-a question or an open ruling, and 1 on a stop.
+its step (`title`, `keep`, `remove`, `show`, `movie`, `ruling`, or
+`removed` for a file of the twin folder), its ruling id, and the field
+`name=differs from the target only in case` for a file whose target
+differs from its path only in letter case, also when its own step keeps
+it. Then it prints 1 `ruling` record per ruling, the lines `files: <n>`
+and `rulings: <n>`, and the line `case-only names: <n>`. It exits 0 when
+it writes the files, also with a question or an open ruling, and 1 on a
+stop.
 
 The planner of `plan` does not rename a file whose new name differs
 from its name only in letter case. So `tidy` keeps such a file at its
 path and counts it in the line `case-only names: <n>`.
+
+When a folder of a new path of the plan, at any depth, differs only in
+letter case from the folder of the save file at the same place, the
+command prints 1 `question:` line and writes no catalog. A new path is
+the path of a file that the plan moves by more than letter case, or of
+a new file other than `INFO.yaml`. The line names each such folder of
+the save file with its target name, in sorted order. Without the
+question, the plan splits the files of the folder between 2 folders.
+Rename each folder to its target name, run `inspect scan` again, and
+then run `tidy` again. When 2 or more files of the plan also take paths
+that differ only in letter case, such as a subtitle in `Subs/` and a
+kept subtitle of the film stem, a rename is not enough: the line gives
+no remedy and says that this version cannot tidy the folder. 2 files
+that both keep their paths do not count, because both stay. When the
+save file also holds a folder of the target name beside the folder, a
+rename onto it fails.
+When a file stays in the folder, the line gives no remedy and says that
+the scan holds a folder of the target name. When each file leaves the
+folder, the command asks no question, because the plan moves or
+removes each file and removes the folder.
+
+When the name of the folder differs from the target name only in letter
+case, and the folder holds an `INFO.yaml` and keeps its videos, the plan
+removes the old `INFO.yaml` and writes no new one. The command then
+prints 1 `question:` line that names the folder and the target name,
+and writes no catalog. Rename the folder to the target name, run
+`inspect scan` again, and then run `tidy` again. When the folder has
+the target name, and the plan keeps each video at a path that differs
+from its target only in letter case, the plan also removes the old
+`INFO.yaml` and writes no new one. The line then names the first part
+of the path of the first such video, a video name or a folder name,
+with its target name. Rename it, run `inspect scan` again, and then run
+`tidy` again. When the save file also holds a folder of that target
+name, the line gives no remedy. A film folder gets the same questions.
 
 To find the files at their own paths, the command runs the planner of
 `plan` in memory on its listing and on its catalog without those
@@ -2869,6 +2910,79 @@ catalog, without a `keep` rule for a file at its own path, and prints
 plan. That plan reads no file text, so a stop of `plan` on the text of
 an `.nfo` file prints no `note:` line. The `orphan.<n>` ruling of an
 `.nfo` file without a video of its stem prevents that stop.
+
+#### A film folder
+
+`tidy movies/<x>` plans 1 film folder: a folder directly in `movies/`
+that holds a video directly. The command stops for `movies` itself, for
+a folder that holds no video of its own, such as a collection folder,
+and for a folder in a collection folder. A later version plans these
+folders. It also stops when the folder holds 2 or more videos outside a
+sample folder and outside `extras/`, and names the videos: a later
+version plans such a folder.
+
+The command finds the film in the cache by the title and the year that
+Kodi reads from the folder name, and by the title alone when no film of
+that year matches. On a miss it prints 1 `question:` line with the
+folder, the title, and the year, writes no catalog, and exits 0. It
+does the same when the look-up by the title alone finds a film of
+another year, or a film without a year while the folder name holds a
+year: the question names both years, or says that the film has no
+year. It also does so when the cache title holds no Latin letter and
+no digit, so that it gives no folder name.
+
+The film rule holds `movie` and `tmdb` from the cache, without
+`collection`. The `movie` value is the library name of the cache title.
+It takes the year of the film only when the title of another folder of
+`movies/` in the save file has that name. The command then prints 1
+`namesake` record with the `movie` value and that folder. When the
+cache holds no year for the film, the `movie` value takes no year, and
+the command prints no record.
+
+When the `movie` value, with its year or without one, is the name of
+another folder directly in `movies/`, letter case ignored, the command
+prints 1 `question:` line that names both folders, and writes no
+catalog. So a namesake of the title gives the film its year, and a
+folder that already has the name with that year gives the question.
+
+The rules of the other files:
+
+- The old `INFO.yaml` gets `remove`. A file in a sample folder gets
+  `remove` and a ruling `sample.<n>`, and each file below `extras/` gets
+  `remove` and a ruling `extra.<n>`.
+- A folder picture without the film stem, such as `poster.jpg`, gets
+  `keep` when the folder keeps its name, letter case ignored. When the
+  film moves to a folder of another name, the picture gets `remove` and
+  a ruling `picture.<n>`, because `check` does not report a file that
+  the film leaves behind.
+- A file of a kind that `plan` does not place, such as a text file, gets
+  `remove` and a ruling `film-file.<n>`.
+- In a folder that keeps its name, a file directly in the folder that
+  follows no video, and whose stem takes the `movie` value, letter case
+  ignored, alone or with a dot, subtitle tags, or an artwork word, gets
+  `keep`, because `plan` matches no subtitle of that stem to a video of
+  an old name.
+- A follower without its video gets `remove` and a ruling
+  `film-orphan.<n>`. A file below another folder of the film folder,
+  other than a subtitle folder, counts by its name as a file directly
+  in the film folder:
+  - an `.nfo` file other than `movie.nfo` without a video of its stem;
+  - outside a subtitle folder, a subtitle whose stem is no language
+    name and no video stem, alone or with subtitle tags such as `.en`
+    or `_en`;
+  - outside a subtitle folder, artwork whose stem without its artwork
+    word is no video stem.
+- A subtitle in a folder below a subtitle folder gets the same ruling
+  when that folder name is no video stem of the folder above the
+  subtitle folder and that folder holds a video, because `plan` matches
+  such a subtitle to no video.
+- Each other file follows the film rule: the video, its subtitles, its
+  `.nfo` files, and its artwork. A file that the plan of the other rules
+  moves onto its own path gets `keep`, as on the show side.
+
+The rulings `extra`, `picture`, `film-file`, and `film-orphan` offer to
+remove the file, or to place it by a hand row in the folder of the film.
+The step word of a file under the film rule is `movie`.
 
 ## TMDb lookup
 
