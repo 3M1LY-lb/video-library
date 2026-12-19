@@ -27,6 +27,8 @@ from .info import (
     InfoFile,
     InfoItem,
     InfoText,
+    InfoTitle,
+    InfoVideo,
     covers,
     entry_key,
     key_owner,
@@ -1563,6 +1565,41 @@ class Library:
                 'file and its copy'
             )
         return rule.show or old.show, collection, order
+
+    @cached_property
+    def _info_titles(self) -> dict[str, InfoTitle]:
+        """The title facts of each new INFO.yaml, by its folder."""
+        return {
+            folder: InfoTitle(
+                folder,
+                self._info_videos.get(folder, []),
+                self._old_infos,
+                self._folder_old_ids.get(folder, []),
+            )
+            for folder in self._info_folders
+        }
+
+    @cached_property
+    def _info_videos(self) -> dict[str, list[InfoVideo]]:
+        """The videos with a rule of each new INFO.yaml, by its folder, in
+        old-path order."""
+        videos: dict[str, list[InfoVideo]] = {}
+        for path, folder in zip(self._videos, self._new_folders, strict=True):
+            rule = self._rules[path]
+            if folder and rule:
+                video = InfoVideo(path, rule, self._tree.place(path).folder)
+                videos.setdefault(folder, []).append(video)
+        return videos
+
+    @cached_property
+    def _folder_old_ids(self) -> dict[str, list[int]]:
+        """The TMDb ids that the old files give each new INFO.yaml, by its
+        folder, in the order of the old folders."""
+        ids: dict[str, list[int]] = {}
+        for old, folders in sorted(self._id_folders.items()):
+            for folder in folders:
+                ids.setdefault(folder, []).append(self._old_infos[old].tmdb)
+        return ids
 
     @cached_property
     def _leaving_entry_files(self) -> list[str]:

@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from video_library import library
 from video_library.library import (
@@ -3935,6 +3935,103 @@ class LibraryTests(TestCase):
                     'shows/y/y.s01e01.mkv',
                 )
             ],
+        )
+
+    @patch(f'{SRC}.InfoTitle', autospec=True)
+    def test__info_titles(t, info_title: Mock) -> None:
+        t.library._info_folders = frozenset(('movies/g.2001', 'shows/x'))
+        t.library._info_videos = {'movies/g.2001': [sentinel.video]}
+        t.library._old_infos = {'shows/x': sentinel.old_info}
+        t.library._folder_old_ids = {'shows/x': [1001]}
+        info_title.return_value = sentinel.info_title
+
+        ret = t.library._info_titles
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/g.2001': sentinel.info_title,
+                'shows/x': sentinel.info_title,
+            },
+        )
+        t.assertCountEqual(
+            info_title.mock_calls,
+            [
+                call(
+                    'movies/g.2001',
+                    [sentinel.video],
+                    {'shows/x': sentinel.old_info},
+                    [],
+                ),
+                call('shows/x', [], {'shows/x': sentinel.old_info}, [1001]),
+            ],
+        )
+
+    @patch.object(Library, '_videos', new_callable=PropertyMock)
+    def test__info_videos(t, videos: PropertyMock) -> None:
+        videos.return_value = [
+            'in/a.mkv',
+            'in/b.mkv',
+            'in/c.mkv',
+            'shows/x/d.mkv',
+            'in/e.mkv',
+        ]
+        t.library._rules = {
+            'in/a.mkv': sentinel.rule_a,
+            'in/b.mkv': None,
+            'in/c.mkv': sentinel.rule_c,
+            'shows/x/d.mkv': sentinel.rule_d,
+            'in/e.mkv': sentinel.rule_e,
+        }
+        t.library._new_folders = [
+            'movies/g.2001',
+            'movies/g.2001',
+            '',
+            'shows/x',
+            'movies/g.2001',
+        ]
+        folders = {
+            'in/a.mkv': 'in',
+            'in/e.mkv': 'in',
+            'shows/x/d.mkv': 'shows/x',
+        }
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=folders[path]
+        )
+
+        ret = t.library._info_videos
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/g.2001': [
+                    library.InfoVideo('in/a.mkv', sentinel.rule_a, 'in'),
+                    library.InfoVideo('in/e.mkv', sentinel.rule_e, 'in'),
+                ],
+                'shows/x': [
+                    library.InfoVideo(
+                        'shows/x/d.mkv', sentinel.rule_d, 'shows/x'
+                    ),
+                ],
+            },
+        )
+
+    def test__folder_old_ids(t) -> None:
+        t.library._id_folders = {
+            'shows/y': {'shows/y', 'shows/z'},
+            'shows/x': {'shows/x', 'shows/z'},
+        }
+        t.library._old_infos = {
+            'shows/x': Mock(spec=['tmdb'], tmdb=1001),
+            'shows/y': Mock(spec=['tmdb'], tmdb=1002),
+        }
+
+        ret = t.library._folder_old_ids
+
+        t.assertEqual(
+            ret,
+            {'shows/x': [1001], 'shows/y': [1002], 'shows/z': [1001, 1002]},
         )
 
     def test__film_keys(t) -> None:
