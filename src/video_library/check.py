@@ -28,7 +28,7 @@ from .library import (
     stands_beside_plain,
 )
 from .listing import DriveListing, path_problem
-from .names import MOVIE_FOLDER, NAME
+from .names import MOVIE_FOLDER, NAME, NAME_LIMIT, long_names, name_size
 from .paths import (
     REMOVED,
     VIDEOS,
@@ -95,6 +95,7 @@ class PlanCheck:
             *self._row_problems,
             *self._ruling_problems,
             *self._path_problems,
+            *self._long_name_problems,
             *self._preview_path_problems,
             *self._second_path_problems,
             *self._file_problems,
@@ -180,13 +181,23 @@ class PlanCheck:
         """New paths of the rows with a name past `NAME_LIMIT` bytes, with
         the size of the longest name. A common filesystem refuses such a
         name."""
-        raise NotImplementedError
+        return [
+            (
+                f'new path holds a name of {size} bytes: {path}; a name of '
+                f'at most {NAME_LIMIT} bytes'
+            )
+            for path, size in self._long_name_sizes.items()
+        ]
 
     @cached_property
     def _long_name_sizes(self) -> dict[str, int]:
         """The size in bytes of the longest name past `NAME_LIMIT` of each
         new path of the rows that holds such a name."""
-        raise NotImplementedError
+        return {
+            row.new: max(map(name_size, names))
+            for row in self._rows
+                if (names := long_names(row.new))
+        }  # fmt: skip
 
     @property
     def _preview_path_problems(self) -> list[str]:

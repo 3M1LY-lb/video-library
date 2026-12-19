@@ -197,6 +197,10 @@ with case ignored. A file that another row replaces moves out to
 rows.
 `check` refuses an old or new path that is absolute, has a `.`, `..` or
 empty part, or holds a control character.
+`check` refuses a new path with a name of more than 255 bytes in UTF-8,
+such as `new path holds a name of 256 bytes: shows/x/<name>; a name of
+at most 255 bytes`. A common filesystem refuses such a name, so the real
+run of `apply` stops on it.
 `check` refuses a ruling field that is not empty and not of the form of a
 ruling id (see Inputs), such as a field that ends in a carriage return,
 with `row has a bad ruling 'notes-case\r': Film/notes.txt`. It refuses
