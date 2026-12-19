@@ -2,6 +2,7 @@
 cache on disk."""
 
 import json
+import shlex
 import tomllib
 from contextlib import redirect_stdout
 from datetime import UTC, datetime, timedelta
@@ -11,15 +12,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from tests.integration.test_carry import entry, info_of
 from video_library.batch import SaveFile
 from video_library.catalog import Catalog
 from video_library.cli import main
+from video_library.info import InfoText
 from video_library.tidy import Tidy, _rule_table, _ruling_table
 from video_library.tmdb import Cache
 
 ENTRIES = [('d', 'shows/x'), ('f', 'shows/x/a.mkv')]
+# The input files of plan without a row that tidy writes.
+NO_ROWS = ('no-streams.tsv', 'no-damage.tsv', 'no-crc32.tsv')
 
 
 def write_save_file(
@@ -132,6 +137,20 @@ class TidyTests(TestCase):
                 'outside it',
             )
 
+        with t.subTest('stops on a character of --out that does not print'):
+            out = t.base / 'a\x1bb'
+
+            with t.assertRaises(ValueError) as caught:
+                t.tidy.write(out)
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out holds a character that does not print: '
+                f'{t.base}/a\\x1bb; choose an --out path of printing '
+                'characters',
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('writes the listing'):
             out = t.base / 'tidy'
 
@@ -141,7 +160,9 @@ class TidyTests(TestCase):
                 (out / 'listing.tsv').read_text(),
                 'd\t0\tshows/x\nf\t1\tshows/x/a.mkv\n',
             )
-            t.assertFalse((out / 'catalog.toml').exists())
+            t.assertEqual(
+                [path.name for path in out.iterdir()], ['listing.tsv']
+            )
 
         with t.subTest('writes the catalog of the show'):
             out = t.base / 'catalog'
@@ -154,6 +175,10 @@ class TidyTests(TestCase):
                 '[[rule]]\nmatch = "^shows/x/"\nshow = "x"\n'
                 'regular_seasons = 1\ntmdb = 1001\n',
                 (out / 'catalog.toml').read_text(),
+            )
+            t.assertEqual(
+                [(out / name).read_text() for name in NO_ROWS],
+                ['path\n', '', 'path\tsize\texpected\tactual\tresult\n'],
             )
 
 
@@ -880,6 +905,12 @@ class TidyPlanTests(TestCase):
                     (
                         'note: tidy keeps no file at its own path, because '
                         f'the plan of the catalog stops: {stop}'
+                    ),
+                    (
+                        'note: no-streams.tsv, no-damage.tsv and '
+                        'no-crc32.tsv hold no row: a video without an '
+                        'entry in the old INFO.yaml gets no stream keys, '
+                        'no damage mark and no CRC32 value'
                     ),
                     f'plan stopped: {stop}',
                 ],
@@ -1886,3 +1917,114 @@ class FilmRun(NamedTuple):
                 and row[1].rpartition('/')[0] in left
                 and row[1].rpartition('/')[0] not in filled),
         ]  # fmt: skip
+
+
+class PlanCommandTests(TestCase):
+    """Integration tests for the plan command that video_library.cli._tidy
+    prints: plan and check run it with a texts folder in place of
+    `<texts>`."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    @patch(
+        'video_library.cli._today', autospec=True, return_value='2001-02-03'
+    )
+    def test__plan_command(t, _today: Mock) -> None:
+        for label, folder, video, resolution, document in (
+            (
+                'a show folder',
+                'shows/x',
+                'Show.X.S01E01.720p-GRP.mkv',
+                '720p',
+                show_document(),
+            ),
+            ('a film folder', OLD, f'{VIDEO}.mkv', '1080p', film_document()),
+        ):
+            with t.subTest(label):
+                info = info_of(
+                    entry(video, resolution),
+                    crc32=f"crc32:\n  {video}: 'AAAAAAA1'\n"
+                    'crc32_verified: 2001-01-01\n',
+                )
+
+                codes, printed, new = command_run(
+                    t.base / label, folder, video, info, document
+                )
+
+                old = InfoText(info, f'{folder}/INFO.yaml')
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertIn(' --verified-on=2001-02-03 ', printed)
+                t.assertEqual(carried(new), carried(old))
+
+
+def command_run(
+    base: Path, folder: str, video: str, info: str, document: dict[str, Any]
+) -> tuple[list[int], str, InfoText]:
+    """Write under `base` the save file of the library folder `folder` with
+    an old INFO.yaml and the video `video`, the cache entry `document`, and
+    the text `info` of that INFO.yaml in a texts folder. Run tidy, then the
+    plan command that tidy prints with the texts folder in place of
+    `<texts>`, then check. Return the exit codes, the printed text, and
+    the new INFO.yaml of the plan."""
+    base.mkdir()
+    files = [f'{folder}/INFO.yaml', f'{folder}/{video}']
+    entries = [
+        ('d', folder.partition('/')[0]),
+        ('d', folder),
+        *(('f', path) for path in files),
+    ]
+    write_save_file(base / 'lib.json', base / 'drive', entries)
+    store(base / 'cache', document)
+    copy = base / 'texts' / files[0]
+    copy.parent.mkdir(parents=True)
+    copy.write_text(info)
+    tidy = base / 'tidy'
+    with redirect_stdout(StringIO()) as printed:
+        codes = [
+            main(
+                ['tidy', folder, '--batch', f'{base}/lib.json',
+                 '--cache', f'{base}/cache', '--out', str(tidy)]
+            )
+        ]  # fmt: skip
+        line = next(
+            line
+            for line in printed.getvalue().splitlines()
+                if line.startswith('video-library plan ')
+        )  # fmt: skip
+        words = [
+            word.replace('<texts>', str(base / 'texts'))
+            for word in shlex.split(line)
+        ]
+        codes += [
+            main(words[1:]),
+            main(
+                ['check', '--listing', f'{tidy}/listing.tsv',
+                 '--plan', f'{tidy}/plan/plan.tsv',
+                 '--catalog', f'{tidy}/catalog.toml']
+            ),
+        ]  # fmt: skip
+    rows = [
+        line.split('\t')
+        for line in (tidy / 'plan/plan.tsv').read_text().splitlines()
+    ]
+    path = next(
+        row[2]
+        for row in rows
+            if row[0] == 'create'
+            and row[2].endswith('/INFO.yaml')
+    )  # fmt: skip
+    new = InfoText((tidy / 'plan/preview' / path).read_text(), path)
+    return codes, printed.getvalue(), new
+
+
+def carried(info: InfoText) -> tuple[list[str], list[str], str]:
+    """Return the lines of each entry of `info` without its key line, each
+    CRC32 value, and the date of the CRC32 test."""
+    return (
+        [lines.partition('\n')[2] for lines in info.entries.values()],
+        list(info.crc32.values()),
+        info.verified_on,
+    )

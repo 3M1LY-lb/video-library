@@ -733,12 +733,21 @@ class TidyTests(TestCase):
     def test__outputs(
         t, _listing: PropertyMock, question: PropertyMock, _catalog: Mock
     ) -> None:
-        with t.subTest('holds the listing and the catalog'):
+        with t.subTest('holds the listing, the catalog and the empty inputs'):
             question.return_value = ''
 
             ret = t.tidy._outputs
 
-            t.assertEqual(ret, {'listing.tsv': 'a\nb\n', 'catalog.toml': 'c'})
+            t.assertEqual(
+                ret,
+                {
+                    'listing.tsv': 'a\nb\n',
+                    'catalog.toml': 'c',
+                    'no-streams.tsv': 'path\n',
+                    'no-damage.tsv': '',
+                    'no-crc32.tsv': 'path\tsize\texpected\tactual\tresult\n',
+                },
+            )
 
         with t.subTest('holds the listing alone with a question'):
             t.tidy.__dict__.pop('_outputs', None)

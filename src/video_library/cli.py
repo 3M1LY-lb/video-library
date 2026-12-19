@@ -710,6 +710,20 @@ def _tidy(arguments: Namespace) -> int:
     return 0
 
 
+def _plan_command(out: Path) -> str:
+    """Return the `plan` command line of the files of a tidy in the folder
+    `out`, each word quoted for a shell: the placeholder `<texts>` for
+    `--texts`, the date of `_today` for `--verified-on`, and the new plan
+    folder `plan` in `out`."""
+    raise NotImplementedError
+
+
+def _today() -> str:
+    """Return the date of the run in the local time zone, such as
+    `2001-02-03`."""
+    raise NotImplementedError
+
+
 def _drive(arguments: Namespace) -> int:
     """Run one drive command, and report a stop without a traceback."""
     try:

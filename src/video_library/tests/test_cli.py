@@ -1738,6 +1738,54 @@ class AddPlanTests(TestCase):
             t.print_plan.side_effect = None
 
 
+class PlanCommandTests(TestCase):
+    """Unit tests for video_library.cli._plan_command."""
+
+    @patch(f'{SRC}._today', autospec=True, return_value='2001-02-03')
+    def test__plan_command(t, _today: Mock) -> None:
+        with t.subTest('names each file of the tidy and the date'):
+            ret = cli._plan_command(Path('o'))
+            t.assertEqual(
+                ret,
+                'video-library plan --listing=o/listing.tsv '
+                '--streams=o/no-streams.tsv --damage=o/no-damage.tsv '
+                '--crc32=o/no-crc32.tsv --catalog=o/catalog.toml '
+                "'--texts=<texts>' --verified-on=2001-02-03 --out=o/plan",
+            )
+
+        with t.subTest('quotes each option and its path as 1 shell word'):
+            ret = cli._plan_command(Path('a b'))
+            t.assertEqual(
+                ret,
+                "video-library plan '--listing=a b/listing.tsv' "
+                "'--streams=a b/no-streams.tsv' '--damage=a b/no-damage.tsv' "
+                "'--crc32=a b/no-crc32.tsv' '--catalog=a b/catalog.toml' "
+                "'--texts=<texts>' --verified-on=2001-02-03 '--out=a b/plan'",
+            )
+
+        with t.subTest('keeps a path that starts with - in its option word'):
+            ret = cli._plan_command(Path('-o'))
+            t.assertEqual(
+                ret,
+                'video-library plan --listing=-o/listing.tsv '
+                '--streams=-o/no-streams.tsv --damage=-o/no-damage.tsv '
+                '--crc32=-o/no-crc32.tsv --catalog=-o/catalog.toml '
+                "'--texts=<texts>' --verified-on=2001-02-03 --out=-o/plan",
+            )
+
+
+class TodayTests(TestCase):
+    """Unit tests for video_library.cli._today."""
+
+    @patch(f'{SRC}.date', autospec=True)
+    def test__today(t, date: Mock) -> None:
+        date.today.return_value.isoformat.return_value = '2001-02-03'
+
+        ret = cli._today()
+
+        t.assertEqual(ret, '2001-02-03')
+
+
 class MainTidyTests(TestCase):
     """Unit tests for video_library.cli.main with the tidy command."""
 
@@ -1769,6 +1817,11 @@ class MainTidyTests(TestCase):
 class TidyTests(TestCase):
     """Unit tests for video_library.cli._tidy."""
 
+    @patch(
+        f'{SRC}._plan_command',
+        autospec=True,
+        return_value='video-library plan x',
+    )
     @patch(f'{SRC}.FilmTidy', autospec=True)
     @patch(f'{SRC}.print_fields', autospec=True)
     @patch(f'{SRC}._print', autospec=True)
@@ -1781,6 +1834,7 @@ class TidyTests(TestCase):
         _print: Mock,
         print_fields: Mock,
         FilmTidy: Mock,
+        _plan_command: Mock,
     ) -> None:
         arguments = Namespace(
             folder='shows/x',
@@ -1789,6 +1843,11 @@ class TidyTests(TestCase):
             out=Path('out'),
         )
         tidy = Tidy.return_value
+        note = (
+            'note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no '
+            'row: a video without an entry in the old INFO.yaml gets no '
+            'stream keys, no damage mark and no CRC32 value'
+        )
 
         with t.subTest('writes the files'):
             tidy.question = ''
@@ -1817,8 +1876,11 @@ class TidyTests(TestCase):
                     call('rulings: 1'),
                     call('case-only names: 2'),
                     call('renamed: 1'),
+                    call(note),
+                    call('video-library plan x'),
                 ],
             )
+            _plan_command.assert_called_once_with(Path('out'))
 
         with t.subTest('prints the note of the tidy'):
             _print.reset_mock()
@@ -1835,6 +1897,8 @@ class TidyTests(TestCase):
                     call('case-only names: 2'),
                     call('renamed: 1'),
                     call('note: n'),
+                    call(note),
+                    call('video-library plan x'),
                 ],
             )
 
