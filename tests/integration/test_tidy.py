@@ -240,6 +240,20 @@ EPISODE_NFO = (
     '<episodedetails><title>Pilot One</title><season>1</season>'
     '<episode>1</episode></episodedetails>\n'
 )
+# The parts of the split question of tidy: the start before the folders,
+# the remedy, and the tail without a remedy.
+SPLIT = (
+    'question: the plan puts a file into a folder whose name differs only '
+    'in letter case from a folder of the scan: '
+)
+RENAME = (
+    "; rename each folder to its target name, then run 'inspect scan' and "
+    "'tidy' again"
+)
+CLASH = (
+    '; 2 or more files take target paths that differ only in letter case, '
+    'so this version cannot tidy the folder'
+)
 
 
 def proof_document() -> dict[str, Any]:
@@ -349,6 +363,110 @@ class TidyPlanTests(TestCase):
             t.assertIn('case-only names: 2', printed.splitlines())
             t.assertEqual([row for row in rows if row[3]], [])
             t.assertNotIn('ruling', tables)
+
+        split = [
+            f'{SHOW}/Show.X.S01E01-GRP.mkv',
+            f'{SHOW}/poster.jpg',
+            f'{SHOW}/tvshow.nfo',
+        ]
+        with t.subTest('(r) the same folder with an episode that moves'):
+            base = t.base / 'r-split'
+            base.mkdir()
+
+            codes, printed, _, tables = proof_run(
+                base, 'shows/Show.X', False, split, proof_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [f'{SPLIT}shows/Show.X (target name show.x){RENAME}'],
+            )
+            t.assertEqual(tables, {})
+
+        with t.subTest('(r) the same files after a rename of the folder'):
+            base = t.base / 'r-renamed'
+            base.mkdir()
+
+            codes, printed, rows, _ = proof_run(
+                base, SHOW, False, split, proof_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(
+                [row[:3] for row in rows if row[0] in ('move', 'keep')],
+                [
+                    [
+                        'move',
+                        split[0],
+                        f'{SHOW}/show.x.s01e01.pilot.one.mkv',
+                    ],
+                    ['keep', split[1], split[1]],
+                    ['keep', split[2], split[2]],
+                ],
+            )
+
+        season = [
+            f'{SHOW}/S01/show.x.s01e01.pilot.one.mkv',
+            f'{SHOW}/S01/Show.X.S01E02-GRP.mkv',
+        ]
+        with t.subTest('(r) a season folder whose name differs only in case'):
+            base = t.base / 'r-season'
+            base.mkdir()
+
+            codes, printed, _, tables = proof_run(
+                base, SHOW, False, season, seasons_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [f'{SPLIT}{SHOW}/S01 (target name s01){RENAME}'],
+            )
+            t.assertEqual(tables, {})
+
+        with t.subTest('(r) the same season after a rename of the folder'):
+            base = t.base / 'r-season-renamed'
+            base.mkdir()
+            renamed = [path.replace('/S01/', '/s01/') for path in season]
+
+            codes, printed, rows, _ = proof_run(
+                base, SHOW, False, renamed, seasons_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(
+                sorted(row[:3] for row in rows if row[0] in ('move', 'keep')),
+                [
+                    ['keep', renamed[0], renamed[0]],
+                    [
+                        'move',
+                        renamed[1],
+                        f'{SHOW}/s01/show.x.s01e02.second.mkv',
+                    ],
+                ],
+            )
+
+        with t.subTest('(r) the same folder with a plan that stops'):
+            base = t.base / 'r-stop'
+            base.mkdir()
+            names = [
+                f'{SHOW}/Show.X.S01E01.Pilot.720p-GRP.mkv',
+                f'{SHOW}/Subs/2_English.srt',
+                f'{SHOW}/show.x.s01e02.second.mkv',
+            ]
+
+            codes, printed, rows, _ = proof_run(
+                base, 'shows/Show.X', False, names, proof_document()
+            )
+
+            t.assertEqual(codes[:2], [0, 1], printed)
+            t.assertEqual(rows, [])
+            t.assertIn(
+                'plan stopped: subtitle without a video: '
+                'shows/Show.X/Subs/2_English.srt; no video matches it',
+                printed.splitlines(),
+            )
 
         with t.subTest('a season of 3-digit episode names'):
             base = t.base / 'width'
@@ -556,9 +674,10 @@ def proof_run(
     `PROOF_FOLDERS` and the folder of each file, each moved from `SHOW` to
     the folder `show`, the cache entry `document`, and `EPISODE_NFO` as
     the text of each episode `.nfo` file. Pin the folder name to the show
-    1001 when `pinned`, then run tidy, plan and check. Return the exit
-    codes, the printed text, the rows of plan.tsv (no row when plan
-    stops) and the tables of the catalog."""
+    1001 when `pinned`, then run tidy, and plan and check when tidy writes
+    a catalog. Return the exit codes, the printed text, the rows of
+    plan.tsv (no row when plan stops) and the tables of the catalog (none
+    without a catalog)."""
     files = [path.replace(SHOW, show) for path in paths]
     folders = sorted(
         {
@@ -602,26 +721,30 @@ def proof_run(
             main(
                 ['tidy', show, '--batch', f'{base}/lib.json',
                  '--cache', f'{base}/cache', '--out', str(tidy)]
-            ),
-            main(
-                ['plan', '--listing', f'{tidy}/listing.tsv',
-                 '--streams', f'{base}/streams.tsv',
-                 '--damage', f'{base}/damage.tsv',
-                 '--crc32', f'{base}/crc32.tsv',
-                 '--texts', f'{base}/texts',
-                 '--catalog', f'{tidy}/catalog.toml',
-                 '--verified-on', '2001-02-03', '--out', str(plan)]
-            ),
-            main(
-                ['check', '--listing', f'{tidy}/listing.tsv',
-                 '--plan', f'{plan}/plan.tsv',
-                 '--catalog', f'{tidy}/catalog.toml']
-            ),
+            )
         ]  # fmt: skip
+        if (tidy / 'catalog.toml').exists():
+            codes += [
+                main(
+                    ['plan', '--listing', f'{tidy}/listing.tsv',
+                     '--streams', f'{base}/streams.tsv',
+                     '--damage', f'{base}/damage.tsv',
+                     '--crc32', f'{base}/crc32.tsv',
+                     '--texts', f'{base}/texts',
+                     '--catalog', f'{tidy}/catalog.toml',
+                     '--verified-on', '2001-02-03', '--out', str(plan)]
+                ),
+                main(
+                    ['check', '--listing', f'{tidy}/listing.tsv',
+                     '--plan', f'{plan}/plan.tsv',
+                     '--catalog', f'{tidy}/catalog.toml']
+                ),
+            ]  # fmt: skip
     table = plan / 'plan.tsv'
     lines = table.read_text().splitlines() if table.exists() else []
     rows = [line.split('\t') for line in lines]
-    tables = tomllib.loads((tidy / 'catalog.toml').read_text())
+    catalog = tidy / 'catalog.toml'
+    tables = tomllib.loads(catalog.read_text()) if catalog.exists() else {}
     return codes, printed.getvalue(), rows, tables
 
 
@@ -898,15 +1021,78 @@ class TidyFilmPlanTests(TestCase):
 
             run = film_run(t.base / 'u', folder, names, texts)
 
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [f'{SPLIT}{folder} (target name film.x){RENAME}'],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(u) the same files after a rename of the folder'):
+            names = [name.replace(folder, NEW) for name in names]
+            texts = {f'{NEW}/Film.X.nfo': KODI_NFO}
+
+            run = film_run(t.base / 'u-renamed', NEW, names, texts)
+
             t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
             t.assertEqual(run.rulings, [])
             t.assertEqual(run.kept, names[1:])
             t.assertIn('case-only names: 3', run.printed.splitlines())
-            # The video moves to a folder name of another case: the known
-            # limit of a case-only rename.
+
+        with t.subTest(
+            '(aa) a subtitle of the film stem in Subs and beside it'
+        ):
+            folder = 'movies/Film.X'
+            names = [
+                f'{folder}/{VIDEO}.mkv',
+                f'{folder}/Film.X.en.srt',
+                f'{folder}/Subs/Film.X.en.srt',
+            ]
+
+            run = film_run(t.base / 'aa', folder, names, {})
+
+            t.assertEqual(run.codes, [0], run.printed)
             t.assertEqual(
-                sorted(run.faults),
-                [f'left behind: {name}' for name in names[1:]],
+                run.printed.splitlines(),
+                [f'{SPLIT}{folder} (target name film.x){CLASH}'],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(aa) the same files after a rename of the folder'):
+            names = [name.replace(folder, NEW) for name in names]
+
+            run = film_run(t.base / 'aa-renamed', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 1], run.printed)
+            t.assertIn(
+                'new paths differ only in case: movies/film.x/Film.X.en.srt '
+                'and movies/film.x/film.x.en.srt',
+                run.printed.splitlines(),
+            )
+
+        with t.subTest('(ab) a subtitle in Subs of a folder of another case'):
+            folder = 'movies/Film.X'
+            names = [f'{folder}/{VIDEO}.mkv', f'{folder}/Subs/2_English.srt']
+
+            run = film_run(t.base / 'ab', folder, names, {})
+
+            t.assertEqual(run.codes, [0], run.printed)
+            t.assertEqual(
+                run.printed.splitlines(),
+                [f'{SPLIT}{folder} (target name film.x){RENAME}'],
+            )
+            t.assertEqual(run.tables, {})
+
+        with t.subTest('(ab) the same files after a rename of the folder'):
+            names = [name.replace(folder, NEW) for name in names]
+
+            run = film_run(t.base / 'ab-renamed', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertIn(
+                ['move', names[1], f'{NEW}/film.x.en.srt', ''], run.rows
             )
 
         with t.subTest('(v) the same files in a folder of another name'):

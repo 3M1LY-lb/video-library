@@ -221,6 +221,52 @@ class _Tidy:
         ]
 
     @property
+    def question(self) -> str:
+        """The question of a target folder that the plan of `_draft`
+        splits, or ''. The plan splits each folder of `_split_folders`.
+        Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _split_folders(self) -> list[tuple[str, str]]:
+        """Each pair of a saved folder and the name of a folder of
+        `_new_folders`, in sorted order: the 2 paths differ only in letter
+        case, and so do the 2 names."""
+        raise NotImplementedError
+
+    @property
+    def _new_folders(self) -> frozenset[str]:
+        """Each folder of each path of `_new_paths`, at every depth."""
+        raise NotImplementedError
+
+    @property
+    def _new_paths(self) -> list[str]:
+        """The new path of each file that the plan of `_draft` moves by
+        more than letter case or creates, other than an INFO.yaml. The
+        plan of the catalog writes no INFO.yaml for a folder whose videos
+        the catalog keeps. The list is empty when the plan stops (`note`).
+        """
+        raise NotImplementedError
+
+    @property
+    def _clash(self) -> bool:
+        """Whether 2 or more rows of the plan of `_draft` take new paths
+        that differ only in letter case."""
+        raise NotImplementedError
+
+    @property
+    def _target_keys(self) -> list[str]:
+        """The new path of each row of the plan of `_draft` that has one,
+        with its letter case folded."""
+        raise NotImplementedError
+
+    @property
+    def _split_text(self) -> str:
+        """The split question up to its remedy: each folder of
+        `_split_folders` with its target name."""
+        raise NotImplementedError
+
+    @property
     def _catalog(self) -> str:
         """The catalog as TOML text: the ruling tables, the rule of each
         file that needs a rule of its own, then the rule of the title
