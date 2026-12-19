@@ -945,3 +945,97 @@ class TidyTests(TestCase):
     def test_case_only_count(t, _case_paths: PropertyMock) -> None:
         ret = t.tidy.case_only_count
         t.assertEqual(ret, 2)
+
+
+VIDEOS = frozenset({'movies/x/a', 'movies/x/Sample/s', 'movies/x/Extras/e'})
+
+
+class FilmTidyTests(TestCase):
+    """Unit tests for video_library.tidy.FilmTidy."""
+
+    def setUp(t) -> None:
+        t.batch = Mock(spec=['files', 'folders', 'root'])
+        t.batch.folders = ['movies', 'movies/x', 'movies/y']
+        t.batch.files = [
+            listed('movies/x/a.mkv', 1),
+            listed('movies/x/a.srt', 1),
+            listed('movies/x/Sample/s.mkv', 1),
+            listed('movies/x/Extras/e.mkv', 1),
+            listed('movies/xy/b.mkv', 1),
+        ]
+        t.cache = Mock(spec=['find', 'entry'])
+        t.tidy = tidy.FilmTidy('movies/x', t.batch, t.cache)
+
+    @patch(f'{SRC}.FilmTidy._copies', new_callable=PropertyMock)
+    def test__folders(t, _copies: PropertyMock) -> None:
+        with t.subTest('takes a film folder and its twin'):
+            _copies.return_value = ['movies/x/a.mkv']
+
+            ret = t.tidy._folders
+
+            t.assertEqual(ret, ('movies/x', '_removed/movies/x'))
+
+        for label, folder, copies, message in (
+            (
+                'stops on movies',
+                'movies',
+                [],
+                (
+                    'tidy takes a film folder movies/<name>; a later version '
+                    'plans movies'
+                ),
+            ),
+            (
+                'stops on a folder in a collection folder',
+                'movies/c/x',
+                [],
+                (
+                    'movies/c/x lies in a collection folder: a later version '
+                    'plans it'
+                ),
+            ),
+            (
+                'stops on a folder without a video of its own',
+                'movies/c',
+                ['movies/c/x/a.mkv'],
+                (
+                    'movies/c holds no video of its own, as a collection '
+                    'folder: a later version plans it'
+                ),
+            ),
+            (
+                'stops on 2 videos',
+                'movies/x',
+                ['movies/x/a.mkv', 'movies/x/b.mkv'],
+                (
+                    'movies/x holds 2 or more videos: movies/x/a.mkv, '
+                    'movies/x/b.mkv; a later version plans such a folder'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                _copies.return_value = copies
+                t.tidy._folder = folder
+                t.tidy.__dict__.pop('_folders', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.tidy._folders
+
+                t.assertEqual(str(caught.exception), message)
+
+    def test__copies(t) -> None:
+        ret = t.tidy._copies
+
+        t.assertEqual(ret, ['movies/x/a.mkv'])
+
+    def test__in_folder(t) -> None:
+        for label, path, found in (
+            ('finds a folder of a name', 'movies/x/Sample/a.mkv', True),
+            ('finds a folder below a folder', 'movies/x/b/extras/a.mkv', True),
+            ('passes a file of a name', 'movies/x/sample', False),
+            ('passes the title folder', 'movies/extras/a.mkv', False),
+        ):
+            with t.subTest(label):
+                ret = tidy._in_folder(path, ('sample', 'extras'))
+
+                t.assertEqual(ret, found)

@@ -6,6 +6,7 @@ drive, and it does not use the network.
 
 import re
 from collections import Counter
+from collections.abc import Collection
 from functools import cached_property
 from os import O_NOFOLLOW
 from os.path import samefile
@@ -677,6 +678,32 @@ class Tidy(_Tidy):
         }
 
 
+class FilmTidy(_Tidy):
+    """The tidy of 1 film folder of a library, such as `movies/x`: a folder
+    directly in `movies/` that holds a video directly, from the save file
+    of the library and the lookup cache."""
+
+    @cached_property
+    def _folders(self) -> tuple[str, str]:
+        """The target folder and its twin in `_removed/`.
+
+        Raises
+        ------
+        ValueError
+            The target is `movies`, lies in a folder of `movies/`, holds
+            no video of its own, or holds 2 or more videos outside a
+            sample folder and outside `extras/`.
+        """
+        raise NotImplementedError
+
+    @property
+    def _copies(self) -> list[str]:
+        """The path of each saved video below the target folder outside a
+        sample folder and outside `extras/`, in the order of the save
+        file."""
+        raise NotImplementedError
+
+
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
     the keys of its own rule or '', and the case of its ruling or ''."""
@@ -762,3 +789,9 @@ def _code(
     ]  # fmt: skip
     base = folders[: subtitles[-1]] if subtitles else folders
     return ('/'.join(base), placement.season, placement.episode)
+
+
+def _in_folder(path: str, names: Collection[str]) -> bool:
+    """Return whether a folder below the title folder of the saved file
+    `path` has a name of `names`, case ignored."""
+    raise NotImplementedError
