@@ -18,8 +18,8 @@ NON_TEXT = re.compile(
     r'[0-9][0-9_]*(?:\.[0-9_.]*)?(?:e[-+]?[0-9]+)?)',
     re.IGNORECASE,
 )
-EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
-SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
+EPISODE_RANGE = re.compile('s([0-9]+)e([0-9]+)-s([0-9]+)e([0-9]+)')
+SEASON_RANGE = re.compile('s([0-9]+)-s([0-9]+)')
 EPISODE_CODE = re.compile('s([0-9]+)e([0-9]+)')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
