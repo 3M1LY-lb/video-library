@@ -1427,9 +1427,7 @@ class Library:
             names = ', '.join(videos)
             raise ValueError(f'files of one name in {path}: {names}')
         items: dict[str, list[tuple[str, InfoItem]]] = {}
-        shows: dict[str, str] = {}
-        collections: dict[str, str] = {}
-        orders: dict[str, str] = {}
+        films: dict[str, list[tuple[str, tuple[str | None, ...]]]] = {}
         for path in self._videos:
             target = self._targets[path]
             folder = self._tree.place(target).folder
@@ -1437,12 +1435,12 @@ class Library:
                 continue
             rule = self._rules[path]
             if rule and rule.movie:
-                film_keys = self._film_keys(path, folder)
-                if folder in shows:
-                    seen = (shows[folder], collections[folder], orders[folder])
-                    if seen != film_keys:
-                        raise _two_film_sets(folder, seen, film_keys)
-                shows[folder], collections[folder], orders[folder] = film_keys
+                film = (path, self._film_keys(path, folder))
+                group = films.setdefault(folder, [])
+                for other in group:
+                    if _clashes(other[1], film[1]):
+                        raise _two_film_sets(folder, other, film)
+                group.append(film)
             # A folder keeps its INFO.yaml when all its videos carry entries.
             items.setdefault(folder, [])
             if path not in self._carried:
@@ -1488,6 +1486,13 @@ class Library:
                 f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
                 'no new INFO.yaml; keep the old file'
             )
+        shows: dict[str, str] = {}
+        collections: dict[str, str] = {}
+        orders: dict[str, str] = {}
+        for folder, group in films.items():
+            shows[folder], collections[folder], orders[folder] = _merged_set(
+                group
+            )
         return {
             Layout.of(folder).info: InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
@@ -1505,11 +1510,14 @@ class Library:
             for folder in sorted(items)
         }
 
-    def _film_keys(self, path: str, folder: str) -> tuple[str, str, str]:
+    def _film_keys(
+        self, path: str, folder: str
+    ) -> tuple[str | None, str | None, str | None]:
         """Return the show, the collection, and the order of the new
         INFO.yaml in `folder` of a placed film: the value of its rule, else
         the value of its old INFO.yaml when its old and its new folder are
-        below `movies/`.
+        below `movies/`. A key without a value is None when the film has no
+        such old INFO.yaml, else ''.
 
         Raises
         ------
@@ -1525,7 +1533,11 @@ class Library:
             or not folder.startswith('movies/')
             or not old_folder.startswith('movies/')
         ):
-            return rule.show, rule.collection, rule.order
+            return (
+                rule.show or None,
+                rule.collection or None,
+                rule.order or None,
+            )
         info_path = escaped(Layout.of(old_folder).info)
         long = [
             key
@@ -2858,15 +2870,23 @@ def _clashes(
 ) -> bool:
     """Return whether two sets of film keys give two values to one key. A
     key of None takes any value."""
-    raise NotImplementedError
+    return any(
+        one is not None and two is not None and one != two
+        for one, two in zip(first, second)
+    )
 
 
 def _two_film_sets(
-    folder: str, first: tuple[str, str, str], second: tuple[str, str, str]
+    folder: str,
+    first: tuple[str, tuple[str | None, ...]],
+    second: tuple[str, tuple[str | None, ...]],
 ) -> ValueError:
     """Return the error of two sets of show, collection and order for the
-    new INFO.yaml of one folder."""
-    texts = sorted([_film_set(first), _film_set(second)])
+    new INFO.yaml of one folder: each set with the old path of its film."""
+    texts = sorted(
+        f'{_film_set(keys)} of {escaped(path[:VALUE_LIMIT])}'
+        for path, keys in (first, second)
+    )
     return ValueError(
         'two sets of show, collection, order for '
         f'{escaped(Layout.of(folder).info)}: {"; ".join(texts)}; correct the '
@@ -2874,10 +2894,12 @@ def _two_film_sets(
     )
 
 
-def _film_set(keys: tuple[str, str, str]) -> str:
+def _film_set(keys: tuple[str | None, ...]) -> str:
     """Return the show, the collection, and the order of a new INFO.yaml
-    for a message: none for an empty value."""
-    return ', '.join(escaped(key[:VALUE_LIMIT]) or 'none' for key in keys)
+    for a message: none for an empty or open value."""
+    return ', '.join(
+        escaped((key or '')[:VALUE_LIMIT]) or 'none' for key in keys
+    )
 
 
 def _merged_set(
@@ -2886,7 +2908,11 @@ def _merged_set(
     """Return the show, the collection, and the order of the new INFO.yaml
     of one folder from the sets of its films: the value that a film gives
     to each key, else an empty value."""
-    raise NotImplementedError
+    show, collection, order = (
+        next(filter(None, values), '')
+        for values in zip(*(keys for _, keys in films))
+    )
+    return show, collection, order
 
 
 def _covered_error(
