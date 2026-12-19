@@ -44,9 +44,9 @@ Its drive commands apply, verify, and undo that plan.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals.
 - `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
   `no-damage.tsv`, and `no-crc32.tsv` into the new folder `--out` from the
-  `--batch` save file and the `--cache` folder alone, then prints the
-  `plan` command for them; give the `--texts` folder in place of `<texts>`.
-  A cache miss prints `question:` and exits 0. See the README.
+  `--batch` save file of `inspect scan` and the `--cache` folder alone,
+  then prints the `plan` command; give the `--texts` folder in place of
+  `<texts>`. A cache miss prints `question:` and exits 0. See the README.
   `tidy movies/<x>` plans 1 film folder in the same way.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule
   on that `INFO.yaml`.
@@ -64,11 +64,11 @@ Its drive commands apply, verify, and undo that plan.
 Each step gives the line of a good result. Go on only after exit 0.
 
 1. Make the inputs (see "Inputs").
-2. Optional: `inspect scan` or `inspect import` writes the save file. Good:
-   `save file written to <file>`; each `skip:` line names a left-out entry
-   in its escape form; the scan goes on. A folder that does not open is
-   left out with each entry below it.
-   `inspect status` prints the counts and the open steps of a save file.
+2. Optional: `inspect scan` or `inspect import` writes the save file. `tidy`
+   needs a save file of `inspect scan`. Good: `save file written to <file>`;
+   each `skip:` line names a left-out entry in its escape form; the scan
+   goes on. A folder that does not open is left out with each entry below
+   it. `inspect status` prints the counts and the open steps of a save file.
 3. `plan` writes the plan folder. Good: `plan written to <folder>`.
 4. Read `RULINGS.txt`. For each open case, add a rule or the `outcome`
    of its ruling to the catalog, then run `plan` again. A drive run
