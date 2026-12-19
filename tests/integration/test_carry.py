@@ -807,6 +807,61 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(new.verified_on, '2001-01-01')
             t.assertEqual(problems, [])
 
+    def test_file_keys(t) -> None:
+        show_files = ('shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv')
+        show_info = (
+            'show: x\ntmdb: 1001\nfiles:\n  x.s01e01.mkv:\n    group: GRP\n'
+            "crc32:\n  x.s01e01.mkv: 'AAAAAAA1'\ncrc32_verified: 2001-01-01\n"
+        )
+        film_info = (
+            'show: x\ncollection: x\norder: 090.0\ntmdb: 1001\n'
+            'files:\n  x.2001.mkv:\n    group: GRP\n'
+        )
+
+        with t.subTest('the TMDb id carries'):
+            inputs = inputs_of(
+                t.base / 't1', show_info, PLAIN_CATALOG, show_files
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.tmdb, 1001)
+            t.assertEqual(problems, [])
+
+        with t.subTest('the test date carries with its pairs'):
+            inputs = inputs_of(
+                t.base / 't2', show_info, PLAIN_CATALOG, show_files
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.crc32, {'x.s01e01.x.mkv': 'AAAAAAA1'})
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('the show of a show folder drops'):
+            inputs = inputs_of(
+                t.base / 't3', show_info, PLAIN_CATALOG, show_files
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.show, '')
+            t.assertEqual(problems, [])
+
+        with t.subTest('the rule sets the show, collection, order of a film'):
+            inputs = inputs_of(
+                t.base / 't4', film_info, FILM_CATALOG, FILM_FILES
+            )
+
+            new, problems = plan_of(inputs, 'movies/x.2001')
+
+            t.assertEqual(
+                (new.show, new.collection, new.order, new.tmdb),
+                ('', '', '', 1001),
+            )
+            t.assertEqual(problems, [])
+
     def test_crc32_values(t) -> None:
         with t.subTest('a placed video takes its old value and date'):
             inputs = inputs_of(t.base / 'a', OLD_INFO, PLAIN_CATALOG)
