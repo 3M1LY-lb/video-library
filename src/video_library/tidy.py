@@ -730,6 +730,101 @@ class FilmTidy(_Tidy):
                 and not _in_folder(file.path, ('sample', 'extras'))
         ]  # fmt: skip
 
+    @property
+    def question(self) -> str:
+        """The question of a film that the cache does not answer, or ''.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _entry(self) -> Entry:
+        """The cache entry of the film of the target folder.
+
+        Raises
+        ------
+        Miss
+            The cache holds no entry of the film, or more than 1.
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        raise NotImplementedError
+
+    @property
+    def _film_id(self) -> int:
+        """The cache id of the film of the title and the year of the folder
+        name, or of the title alone when no film of that year matches.
+        Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _read_title(self) -> str:
+        """The title that Kodi reads from the name of the target folder."""
+        raise NotImplementedError
+
+    @property
+    def _name_read(self) -> tuple[str, str]:
+        """The title and the year text that Kodi reads from the name of the
+        target folder."""
+        raise NotImplementedError
+
+    @property
+    def _year(self) -> int | None:
+        """The year of the name of the target folder, or None."""
+        raise NotImplementedError
+
+    @property
+    def _of_year(self) -> str:
+        """The words ` of <year>` of the year of `_year`, or ''."""
+        raise NotImplementedError
+
+    @property
+    def _other_year(self) -> str:
+        """The words ` of <year>` of the cache film when its year differs
+        from the year of the folder name, ` without a year` when it has no
+        year, or '': only the look-up by the title alone finds
+        such a film. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _name_owner(self) -> str:
+        """The other folder directly in `movies/` in the save file whose
+        name is the library name of the film, case ignored, or ''."""
+        raise NotImplementedError
+
+    @property
+    def _title_table(self) -> str:
+        """The rule of each file below the target folder that no other rule
+        matches: the keys `movie` and `tmdb`. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @cached_property
+    def _movie(self) -> str:
+        """The library name of the film: the name of the cache title, with
+        the year of the film when another folder of `movies/` in the save
+        file has that name (`_namesake`)."""
+        raise NotImplementedError
+
+    @property
+    def _namesake(self) -> str:
+        """The other folder of `movies/` in the save file whose title, as
+        Kodi reads it, has the name of the cache title, or ''."""
+        raise NotImplementedError
+
+    @property
+    def _title_records(self) -> list[list[str]]:
+        """The fields of the `namesake` record when the film takes its year
+        for a namesake: the name of the film and the other folder."""
+        raise NotImplementedError
+
 
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
@@ -822,3 +917,9 @@ def _in_folder(path: str, names: Collection[str]) -> bool:
     """Return whether a folder below the title folder of the saved file
     `path` has a name of `names`, case ignored."""
     return any(part.casefold() in names for part in path.split('/')[2:-1])
+
+
+def _film_name(folder: str) -> str:
+    """Return the library name of the title that Kodi reads from the name
+    of the folder `folder`."""
+    raise NotImplementedError
