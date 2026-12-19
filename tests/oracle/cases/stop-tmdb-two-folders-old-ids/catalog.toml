@@ -1,0 +1,25 @@
+[[rule]]
+match = '^shows/p/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/q/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/r/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/s/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/[pq]/'
+show = 'z'
+regular_seasons = 1
+
+[[rule]]
+match = '^shows/[rs]/'
+show = 'a'
+regular_seasons = 1

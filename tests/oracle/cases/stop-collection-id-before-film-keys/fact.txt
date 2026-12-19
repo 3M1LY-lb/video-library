@@ -1,0 +1,1 @@
+Stop of plan, 2 stops: the TMDb id of a collection folder stops before 2 films with 2 shows of a later folder.

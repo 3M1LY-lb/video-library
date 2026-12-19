@@ -1,0 +1,1 @@
+Stop of plan, TMDb id, 2 stops: 2 rule ids of the folder that sorts first stop before 2 old ids of a later folder.

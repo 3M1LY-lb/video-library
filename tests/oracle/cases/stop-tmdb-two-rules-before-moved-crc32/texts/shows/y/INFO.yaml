@@ -1,0 +1,9 @@
+files:
+  y.s01e01.a.mkv:
+    group: GRP
+crc32:
+  y.s01e01.a.mkv: 'ABCD1234'
+  y.s01e02.mkv: 'ABCD1235'
+  y.s01e002.mkv: 'ABCD1236'
+  y.s01e02.b.mkv: 'ABCD1237'
+crc32_verified: 2001-01-01

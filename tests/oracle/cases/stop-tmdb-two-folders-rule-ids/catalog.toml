@@ -1,0 +1,23 @@
+[[rule]]
+match = '^in/A[.]S01E01'
+show = 'z'
+regular_seasons = 1
+tmdb = 1001
+
+[[rule]]
+match = '^in/A[.]S01E02'
+show = 'z'
+regular_seasons = 1
+tmdb = 1002
+
+[[rule]]
+match = '^in/B[.]S01E01'
+show = 'a'
+regular_seasons = 1
+tmdb = 1003
+
+[[rule]]
+match = '^in/B[.]S01E02'
+show = 'a'
+regular_seasons = 1
+tmdb = 1004

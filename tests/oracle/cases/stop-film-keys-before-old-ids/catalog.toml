@@ -1,0 +1,24 @@
+[[rule]]
+match = '^movies/a[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/b[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/f[.]2001/INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/a[.]2001/a'
+movie = 'c.2001'
+
+[[rule]]
+match = '^movies/b[.]2001/b'
+movie = 'c.2001'
+label = 'extended'
+
+[[rule]]
+match = '^movies/f[.]2001/f'
+movie = 'z.2001'

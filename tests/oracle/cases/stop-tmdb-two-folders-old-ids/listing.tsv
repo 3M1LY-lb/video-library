@@ -1,0 +1,17 @@
+d	0	shows
+d	0	shows/p
+d	0	shows/p/s01
+d	0	shows/q
+d	0	shows/q/s01
+d	0	shows/r
+d	0	shows/r/s01
+d	0	shows/s
+d	0	shows/s/s01
+f	10	shows/p/INFO.yaml
+f	10	shows/p/s01/p.s01e01.a.mkv
+f	10	shows/q/INFO.yaml
+f	10	shows/q/s01/q.s01e02.a.mkv
+f	10	shows/r/INFO.yaml
+f	10	shows/r/s01/r.s01e01.a.mkv
+f	10	shows/s/INFO.yaml
+f	10	shows/s/s01/s.s01e02.a.mkv

@@ -1,0 +1,1 @@
+Stop of plan, 2 stops: 2 rule ids of a later folder stop before kept entries that cover new files.

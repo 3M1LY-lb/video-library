@@ -1,0 +1,30 @@
+[[rule]]
+match = '^shows/y/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['y.s01e01.a.mkv']
+
+[[rule]]
+match = '^shows/y/'
+action = 'keep'
+
+[[rule]]
+match = '^in/Y'
+show = 'y'
+regular_seasons = 1
+
+[[rule]]
+match = '^shows/w/'
+show = 'y'
+regular_seasons = 1
+
+[[rule]]
+match = '^in/Z[.]S01E01'
+show = 'z'
+regular_seasons = 1
+tmdb = 1001
+
+[[rule]]
+match = '^in/Z[.]S01E02'
+show = 'z'
+regular_seasons = 1
+tmdb = 1002

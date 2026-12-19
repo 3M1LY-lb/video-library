@@ -1,0 +1,23 @@
+[[rule]]
+match = '^movies/c/INFO\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^movies/c/010'
+action = 'keep'
+
+[[rule]]
+match = '^in/b'
+collection = 'c'
+extra = true
+
+[[rule]]
+match = '^in/g'
+movie = 'g.2001'
+show = 'x'
+
+[[rule]]
+match = '^in/h'
+movie = 'g.2001'
+label = 'extended'
+show = 'y'

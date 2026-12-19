@@ -1,0 +1,29 @@
+[[rule]]
+match = '^shows/y/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['y.s01e01.a.mkv']
+
+[[rule]]
+match = '^shows/w/INFO\.yaml$'
+action = 'remove'
+kept_entries = ['w.s01e01.a.mkv']
+
+[[rule]]
+match = '^shows/w/s01/w[.]s01e02'
+action = 'keep'
+
+[[rule]]
+match = '^shows/y/s01/y[.]s01e01'
+show = 'w'
+regular_seasons = 1
+
+[[rule]]
+match = '^in/a'
+movie = 'g.2001'
+show = 'x'
+
+[[rule]]
+match = '^in/b'
+movie = 'g.2001'
+label = 'extended'
+show = 'y'

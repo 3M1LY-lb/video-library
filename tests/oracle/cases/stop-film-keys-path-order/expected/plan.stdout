@@ -1,0 +1,1 @@
+plan stopped: order 002.0 of movies/b.2001/INFO.yaml without a collection: a new INFO.yaml cannot hold it; take the line out of the old file and its copy
