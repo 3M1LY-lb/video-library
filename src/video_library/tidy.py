@@ -796,12 +796,30 @@ class _Tidy:
         """The note of the hand step for each video of `_kept_names` when
         the catalog removes the old INFO.yaml: the key of its old entry in
         `kept_entries`, or ''. Raises as `records` does."""
-        raise NotImplementedError
+        if (
+            self._info_kept
+            or self._info_path not in self._files
+            or not self._kept_names
+        ):
+            return ''
+        return (
+            'note: when plan stops on kept videos without kept entries, add '
+            'the key of the old entry of each kept video to kept_entries of '
+            f'the rule of {escaped(self._info_path)} in catalog.toml, then '
+            'run plan again: the key is the file name '
+            f'({", ".join(map(escaped, self._kept_names))}), the episode '
+            'code, or a range key that covers only kept videos; a range key '
+            'that also covers a placed video has no hand step'
+        )
 
     @property
     def _kept_names(self) -> list[str]:
         """The file name of each video of `_own_paths`, in sorted order."""
-        raise NotImplementedError
+        return sorted(
+            path.rpartition('/')[2]
+            for path in self._own_paths
+                if is_video(path)
+        )  # fmt: skip
 
     @property
     def _name(self) -> str:

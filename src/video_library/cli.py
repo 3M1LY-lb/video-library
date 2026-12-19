@@ -715,6 +715,8 @@ def _tidy(arguments: Namespace) -> int:
         _print(f'renamed: {tidy.renamed_count}')
         if tidy.note:
             _print(tidy.note)
+        if tidy.entries_note:
+            _print(tidy.entries_note)
         _print(TIDY_NOTE)
         _print(_plan_command(arguments.out))
     except CHECK_STOPS as stop:
