@@ -306,15 +306,25 @@ class _Tidy:
     @property
     def _info_question(self) -> str:
         """The question of a target folder that keeps its videos and
-        loses its INFO.yaml (`_info_name`), or ''."""
-        if not self._info_name:
+        loses its INFO.yaml: the rename of the folder (`_info_name`), else
+        the rename of the part of `_info_part`, or ''."""
+        if self._info_name:
+            return (
+                f'question: the name of {escaped(self._folder)} differs from '
+                f'the target name {escaped(self._info_name)} only in letter '
+                'case, and the plan removes its INFO.yaml without a new one: '
+                f'rename the folder to {escaped(self._info_name)}, then run '
+                "'inspect scan' and 'tidy' again"
+            )
+        if not self._info_part[0]:
             return ''
         return (
-            f'question: the name of {escaped(self._folder)} differs from '
-            f'the target name {escaped(self._info_name)} only in letter '
-            'case, and the plan removes its INFO.yaml without a new one: '
-            f'rename the folder to {escaped(self._info_name)}, then run '
-            "'inspect scan' and 'tidy' again"
+            f'question: the name of {escaped(self._info_part[0])} differs '
+            f'from the target name {escaped(self._info_part[1])} only in '
+            f'letter case, and the plan removes {escaped(self._info_path)} '
+            'without a new one: rename it to '
+            f"{escaped(self._info_part[1])}, then run 'inspect scan' and "
+            "'tidy' again"
         )
 
     @property
@@ -349,13 +359,31 @@ class _Tidy:
         writes a new INFO.yaml at `_info_path` and `_own_paths` holds each
         video of `_placed_videos`; else 2 empty texts. The plan of the
         catalog then places no video and writes no INFO.yaml."""
-        raise NotImplementedError
+        if (
+            self.note
+            or self._info_path not in self._files
+            or not self._placed_videos
+            or not self._own_paths.issuperset(
+                old for old, _ in self._placed_videos
+            )
+            or not any(
+                row.new == self._info_path for row in self._draft_plan.rows
+            )
+        ):
+            return ('', '')
+        return _case_part(*self._placed_videos[0])
 
     @property
     def _placed_videos(self) -> list[tuple[str, str]]:
         """The old and the new path of each row of the plan of `_draft`
         that moves or keeps a saved video below the target folder."""
-        raise NotImplementedError
+        return [
+            (row.old, row.new)
+            for row in self._draft_plan.rows
+                if row.action in ('move', 'keep')
+                and row.old in self._files
+                and is_video(row.old)
+        ]  # fmt: skip
 
     @property
     def _clash(self) -> bool:
@@ -1367,4 +1395,11 @@ def _case_part(old: str, new: str) -> tuple[str, str]:
     """Return the path of the first part of the path `old` whose name
     differs from the name of the part of the path `new` at the same place,
     and that name of `new`."""
-    raise NotImplementedError
+    olds = old.split('/')
+    news = new.split('/')
+    index = next(
+        index
+        for index, (part, target) in enumerate(zip(olds, news, strict=True))
+            if part != target
+    )  # fmt: skip
+    return '/'.join(olds[: index + 1]), news[index]
