@@ -669,10 +669,28 @@ class InfoText:
 
     @property
     def crc32(self) -> dict[str, str]:
-        """The CRC32 value of each file name under `crc32`."""
+        """The CRC32 value of each file name under `crc32`.
+
+        Raises
+        ------
+        ValueError
+            The text holds a file name under `crc32` more than one time.
+        """
         pairs = [
             line.strip().rsplit(': ', 1) for line in self._section('crc32')
         ]
+        counts = Counter(_unquoted(name) for name, _ in pairs)
+        repeated = sorted(
+            name
+            for name, count in counts.items()
+                if count > 1
+        )  # fmt: skip
+        if repeated:
+            key = escaped(repeated[0][:VALUE_LIMIT])
+            raise ValueError(
+                f'crc32 key {key} more than once in {escaped(self._path)}: '
+                'keep one line of it in the old file and its copy'
+            )
         return {_unquoted(name): _unquoted(value) for name, value in pairs}
 
     @property
