@@ -587,6 +587,51 @@ class TidyPlanTests(TestCase):
                 ['create', '', f'{SHOW}/INFO.yaml'], [row[:3] for row in rows]
             )
 
+        twin_info = [
+            f'{SHOW}/S01/Show.X.S01E01.Pilot.One.mkv',
+            f'{SHOW}/s01/Show.X.S01E02.Second.mkv',
+            f'{SHOW}/tvshow.nfo',
+            f'{SHOW}/INFO.yaml',
+        ]
+        with t.subTest('(r) a twin season folder with an INFO.yaml'):
+            base = t.base / 'r-info-twin'
+            base.mkdir()
+
+            codes, printed, _, tables = proof_run(
+                base, SHOW, False, twin_info, seasons_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [
+                    (
+                        f'question: the name of {SHOW}/S01 differs from the '
+                        'target name s01 only in letter case, and the plan '
+                        f'removes {SHOW}/INFO.yaml without a new one{TWIN}'
+                    )
+                ],
+            )
+            t.assertEqual(tables, {})
+
+        with t.subTest('(r) the same season beside a placed video'):
+            base = t.base / 'r-info-twin-placed'
+            base.mkdir()
+            placed = [
+                twin_info[0],
+                f'{SHOW}/s01/show.x.s01e02.second.mkv',
+                *twin_info[2:],
+            ]
+
+            codes, printed, rows, _ = proof_run(
+                base, SHOW, False, placed, seasons_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertIn(
+                ['create', '', f'{SHOW}/INFO.yaml'], [row[:3] for row in rows]
+            )
+
         with t.subTest('(r) the same folder with a plan that stops'):
             base = t.base / 'r-stop'
             base.mkdir()

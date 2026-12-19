@@ -249,11 +249,16 @@ class _TidyTests(TestCase):
 
         t.assertEqual(ret, frozenset({'m', 'm/X', 'm/X/S1'}))
 
+    @patch(f'{SRC}._Tidy._info_remedy', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_name', new_callable=PropertyMock)
     def test__info_question(
-        t, _info_name: PropertyMock, _info_part: PropertyMock
+        t,
+        _info_name: PropertyMock,
+        _info_part: PropertyMock,
+        _info_remedy: PropertyMock,
     ) -> None:
+        _info_remedy.return_value = ': r'
         for label, name, part, question in (
             (
                 'asks for the rename of a folder that loses its INFO.yaml',
@@ -268,15 +273,13 @@ class _TidyTests(TestCase):
                 ),
             ),
             (
-                'asks for the rename of the part that keeps the videos',
+                'asks the question of the part that keeps the videos',
                 '',
                 ('shows/Show.X/A.mkv', 'a.mkv'),
                 (
                     'question: the name of shows/Show.X/A.mkv differs from '
                     'the target name a.mkv only in letter case, and the plan '
-                    'removes shows/Show.X/INFO.yaml without a new one: '
-                    "rename it to a.mkv, then run 'inspect scan' and 'tidy' "
-                    'again'
+                    'removes shows/Show.X/INFO.yaml without a new one: r'
                 ),
             ),
             (
@@ -413,6 +416,43 @@ class _TidyTests(TestCase):
         t.assertEqual(
             ret, [('m/x/A.mkv', 'm/x/a.mkv'), ('m/x/b.mkv', 'm/x/b.mkv')]
         )
+
+    @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._info_target', new_callable=PropertyMock)
+    def test__info_remedy(
+        t, _info_target: PropertyMock, _info_part: PropertyMock
+    ) -> None:
+        t.tidy._batch = Mock(spec=['folders'], folders=['shows/x/s01'])
+        _info_part.return_value = ('shows/x/S01', 's01')
+        for label, target, remedy in (
+            (
+                'asks for the rename of the part',
+                'shows/x/s02',
+                ": rename it to s01, then run 'inspect scan' and 'tidy' again",
+            ),
+            (
+                'gives no remedy when the scan holds the target folder',
+                'shows/x/s01',
+                (
+                    '; the scan holds a folder of the target name, so this '
+                    'version cannot tidy the folder'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                _info_target.return_value = target
+
+                ret = t.tidy._info_remedy
+
+                t.assertEqual(ret, remedy)
+
+    @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
+    def test__info_target(t, _info_part: PropertyMock) -> None:
+        _info_part.return_value = ('shows/x/S01', 's01')
+
+        ret = t.tidy._info_target
+
+        t.assertEqual(ret, 'shows/x/s01')
 
     @patch(f'{SRC}._Tidy._kept_keys', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._target_keys', new_callable=PropertyMock)
