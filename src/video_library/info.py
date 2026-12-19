@@ -511,9 +511,7 @@ def _key_covers(key: str, item: InfoItem) -> bool:
     spans = _episode_spans([key])
     if item.moved:
         spans += _range_spans([key])
-    season, episode = item.last_code
-    high = (season, episode + 1)
-    return any(max(item.code, start) < min(high, end) for start, end in spans)
+    return _holds_episode(spans, item)
 
 
 def _range_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
@@ -547,12 +545,7 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
         return True
     if not item.code:
         return False
-    season, episode = item.last_code
-    high = (season, episode + 1)
-    return any(
-        max(item.code, start) < min(high, end)
-        for start, end in _range_spans(keys)
-    )
+    return _holds_episode(_range_spans(keys), item)
 
 
 def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
