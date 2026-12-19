@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from datetime import date
 from functools import cached_property
 from itertools import count
 from operator import attrgetter
@@ -2295,12 +2296,13 @@ class Library:
             show = self._shows[self._rules[path].show]
             width = show.width(target.rpartition('/')[0])
         place = self._tree.place(target)
+        crc32, verified, crc32_verified = self._crc32_of(path)
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
             self._attributes[path],
-            placement.crc32,
-            self._crc32.results.get(path) == 'ok',
+            crc32,
+            verified,
             place.sub,
             count,
             copy=path in self._copy_cases,
@@ -2310,6 +2312,7 @@ class Library:
                 placement.kind == 'episode' and placement.film_folder != ''
             ),
             width=width,
+            crc32_verified=crc32_verified,
         )
 
     def _crc32_of(self, path: str) -> tuple[str, bool, str]:
@@ -2319,13 +2322,24 @@ class Library:
         A value of the names that the CRC32 table tests comes first, then
         the old value with its date, then a value of the names.
         """
-        raise NotImplementedError
+        value = self._placements[path].crc32
+        result = self._crc32.results.get(path)
+        old = self._carried_crc32.get(path)
+        if old and not (value and result):
+            return old[0], False, old[1]
+        return value, result == 'ok', ''
 
     @cached_property
     def _carried_crc32(self) -> dict[str, tuple[str, str]]:
         """The CRC32 value of the old entry of each video and the date of
-        its test in the old file, by the old path of the video."""
-        raise NotImplementedError
+        its test in the old file, by the old path of the video. A video
+        that does not own the key of its name (`_owns`) takes none."""
+        pairs = {}
+        for path, info in self._old_video_infos.items():
+            name = path.rpartition('/')[2]
+            if name in info.crc32 and self._owns(path):
+                pairs[path] = (info.crc32[name], self._old_date(path, info))
+        return pairs
 
     def _old_date(self, path: str, info: InfoText) -> str:
         """Return the date of the CRC32 test in the old INFO.yaml of one
@@ -2336,7 +2350,17 @@ class Library:
         ValueError
             The date is not a date of the calendar.
         """
-        raise NotImplementedError
+        if info.verified_on:
+            try:
+                date.fromisoformat(info.verified_on)
+            except ValueError:
+                info_path = Layout.of(self._tree.place(path).folder).info
+                raise ValueError(
+                    f'crc32_verified {escaped(info.verified_on)} of '
+                    f'{escaped(info_path)}: no date of the calendar; correct '
+                    'the line in the old file and its copy'
+                ) from None
+        return info.verified_on
 
     @cached_property
     def _unkeyed(self) -> frozenset[str]:

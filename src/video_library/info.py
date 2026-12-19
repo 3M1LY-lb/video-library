@@ -45,7 +45,10 @@ LINE_FORMS = {
         re.compile('crc32:'),
         re.compile(rf"  {SCALAR}: '[0-9A-F]{{8}}'"),
     ),
-    'crc32_verified': (re.compile(r'crc32_verified: \d{4}-\d\d-\d\d'), NEVER),
+    'crc32_verified': (
+        re.compile('crc32_verified: [0-9]{4}-[0-9]{2}-[0-9]{2}'),
+        NEVER,
+    ),
 }
 
 type Code = tuple[int, int]
@@ -301,7 +304,10 @@ class InfoFile:
         file name: '' for a value that failed or has no date."""
         kept = dict.fromkeys(self._kept_crc32, self._kept_verified_on)
         return kept | {
-            item.name: self._verified_on if item.verified else ''
+            item.name: (
+                item.crc32_verified
+                or (self._verified_on if item.verified else '')
+            )
             for item in self._items
                 if item.crc32
         }  # fmt: skip
