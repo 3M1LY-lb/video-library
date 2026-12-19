@@ -2672,7 +2672,8 @@ video-library identify in/f1 in/f2 --batch batch.json --cache cache
 ```
 
 The arrival folders lie below the root folder of the save file, which
-`inspect scan` writes. A save file of `inspect import` names no root;
+`inspect scan` writes. A relative arrival path resolves against the
+current folder. A save file of `inspect import` names no root;
 give it with `--root <folder>`. `identify` stops without a root, at a
 `--root` other than the root of the save file, and at a root that is not
 absolute, with 1 of these lines:
@@ -2745,7 +2746,7 @@ open, else 1.
 call. It identifies each arrival folder as `identify` does. When no
 arrival has a question, it writes a plan folder. It changes no file of
 the library and uses no network. `--dryrun` is a second name of
-`--plan`.
+`--plan`. A relative arrival path resolves against the current folder.
 
 ```sh
 video-library add --plan in/f1 --batch batch.json --out plan-f1 \
