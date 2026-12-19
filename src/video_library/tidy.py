@@ -343,18 +343,25 @@ class _Tidy:
 
     @property
     def _clash(self) -> bool:
-        """Whether 2 or more rows of the plan of `_draft` take new paths
-        that differ only in letter case."""
-        return len(set(self._target_keys)) < len(self._target_keys)
+        """Whether 2 or more rows of the plan of `_draft` take paths that
+        differ only in letter case: 2 keys of `_target_keys` are equal, or
+        a key meets a kept path of `_kept_keys`. As in `check`, 2 kept
+        paths do not meet, because both files stay."""
+        return any(
+            count > 1 or key in self._kept_keys
+            for key, count in Counter(self._target_keys).items()
+        )
 
     @property
     def _target_keys(self) -> list[str]:
         """The new path of each row of the plan of `_draft` that has one,
-        with its letter case folded."""
+        with its letter case folded, other than the row of a file of
+        `_kept_paths`."""
         return [
             row.new.casefold()
             for row in self._draft_plan.rows
                 if row.new
+                and row.old not in self._kept_paths
         ]  # fmt: skip
 
     @property
@@ -362,12 +369,16 @@ class _Tidy:
         """The old path of each file that the plan of the catalog keeps:
         each path of `_own_paths` and of each `keep` row of the plan of
         `_draft`."""
-        raise NotImplementedError
+        return self._own_paths.union(
+            row.old
+            for row in self._draft_plan.rows
+                if row.action == 'keep'
+        )  # fmt: skip
 
     @property
     def _kept_keys(self) -> frozenset[str]:
         """Each path of `_kept_paths` with its letter case folded."""
-        raise NotImplementedError
+        return frozenset(path.casefold() for path in self._kept_paths)
 
     @property
     def _target_in_scan(self) -> bool:
