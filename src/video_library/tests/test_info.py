@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, PropertyMock, call, patch
 
 from video_library import info
 from video_library.info import (
@@ -916,6 +916,354 @@ class InfoFileTests(TestCase):
         ret = t.info_file._film_folder_items
 
         t.assertEqual(ret, [film])
+
+
+class InfoTitleTests(TestCase):
+    """Unit tests for video_library.info.InfoTitle."""
+
+    def setUp(t) -> None:
+        t.info_title = info.InfoTitle('movies/g.2001', [], {}, [])
+
+    def test_show(t) -> None:
+        t.info_title._facts = ('x', 'y', '010.0', 1001)
+        ret = t.info_title.show
+        t.assertEqual(ret, 'x')
+
+    def test_collection(t) -> None:
+        t.info_title._facts = ('x', 'y', '010.0', 1001)
+        ret = t.info_title.collection
+        t.assertEqual(ret, 'y')
+
+    def test_order(t) -> None:
+        t.info_title._facts = ('x', 'y', '010.0', 1001)
+        ret = t.info_title.order
+        t.assertEqual(ret, '010.0')
+
+    def test_tmdb(t) -> None:
+        t.info_title._facts = ('x', 'y', '010.0', 1001)
+        ret = t.info_title.tmdb
+        t.assertEqual(ret, 1001)
+
+    @patch.object(info.InfoTitle, '_old_id', new_callable=PropertyMock)
+    @patch.object(info.InfoTitle, '_rule_id', new_callable=PropertyMock)
+    @patch.object(info.InfoTitle, '_keys', new_callable=PropertyMock)
+    def test__facts(
+        t, keys: PropertyMock, rule_id: PropertyMock, old_id: PropertyMock
+    ) -> None:
+        keys.return_value = ('x', 'y', '010.0')
+        old_id.return_value = 1001
+        for name, ident, expected in (
+            ('takes the id of the rules', 1002, ('x', 'y', '010.0', 1002)),
+            ('takes the old id', None, ('x', 'y', '010.0', 1001)),
+        ):
+            with t.subTest(name):
+                rule_id.reset_mock()
+                t.info_title.__dict__.pop('_facts', None)
+                rule_id.return_value = ident
+
+                ret = t.info_title._facts
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises the stop of the films before the ids'):
+            keys.reset_mock()
+            rule_id.reset_mock()
+            t.info_title.__dict__.pop('_facts', None)
+            keys.side_effect = ValueError('films')
+            rule_id.side_effect = ValueError('ids')
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._facts
+
+            t.assertEqual(str(caught.exception), 'films')
+
+    def test__keys(t) -> None:
+        for name, film_keys, expected in (
+            ('takes the first value of a film for each key',
+             {'a.mkv': (None, 'y', None), 'b.mkv': ('x', 'y', '010.0')},
+             ('x', 'y', '010.0')),
+            ("gives '' to an empty key",
+             {'a.mkv': ('', None, None)},
+             ('', '', '')),
+            ("gives '' without a film", {}, ('', '', '')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_title.__dict__.pop('_keys', None)
+                t.info_title._film_keys = film_keys
+
+                ret = t.info_title._keys
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(info.InfoTitle, '_old_id', new_callable=PropertyMock)
+    @patch.object(info.InfoTitle, '_rule_ids', new_callable=PropertyMock)
+    def test__rule_id(t, rule_ids: PropertyMock, old_id: PropertyMock) -> None:
+        for name, ids, old, expected in (
+            ('gives the id of the rules', [1002, 1002], 1002, 1002),
+            ('gives the id of a rule without an old id', [1002], None, 1002),
+            ('gives None without a rule id', [], 1001, None),
+        ):
+            with t.subTest(name):
+                rule_ids.reset_mock()
+                old_id.reset_mock()
+                t.info_title.__dict__.pop('_rule_id', None)
+                rule_ids.return_value = ids
+                old_id.return_value = old
+
+                ret = t.info_title._rule_id
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises ValueError on two ids'):
+            rule_ids.reset_mock()
+            old_id.reset_mock()
+            t.info_title.__dict__.pop('_rule_id', None)
+            rule_ids.return_value = [1002, 1001]
+            old_id.return_value = None
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._rule_id
+
+            t.assertEqual(
+                str(caught.exception),
+                'two TMDb ids for movies/g.2001/INFO.yaml: 1001, 1002; '
+                'give each rule of the folder the same tmdb',
+            )
+
+        with t.subTest('raises ValueError on another id than the old files'):
+            rule_ids.reset_mock()
+            old_id.reset_mock()
+            t.info_title.__dict__.pop('_rule_id', None)
+            rule_ids.return_value = [1002]
+            old_id.return_value = 1001
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._rule_id
+
+            t.assertEqual(
+                str(caught.exception),
+                'other TMDb id for movies/g.2001/INFO.yaml: the old file '
+                'holds 1001, the rule gives 1002; give the rule tmdb = '
+                '1001, or correct the old file',
+            )
+
+        with t.subTest('raises the stop of the old ids before the rules'):
+            rule_ids.reset_mock()
+            old_id.reset_mock()
+            t.info_title.__dict__.pop('_rule_id', None)
+            rule_ids.return_value = [1002, 1001]
+            old_id.side_effect = ValueError('old ids')
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._rule_id
+
+            t.assertEqual(str(caught.exception), 'old ids')
+
+    def test__old_id(t) -> None:
+        for name, ids, expected in (
+            ('gives the id of the old files', [1001, 1001], 1001),
+            ('gives None without an old id', [], None),
+        ):
+            with t.subTest(name):
+                t.info_title.__dict__.pop('_old_id', None)
+                t.info_title._old_ids = ids
+
+                ret = t.info_title._old_id
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises ValueError on two ids'):
+            t.info_title.__dict__.pop('_old_id', None)
+            t.info_title._old_ids = [1001, 1001, 1003, 1002]
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._old_id
+
+            t.assertEqual(
+                str(caught.exception),
+                'two old TMDb ids for movies/g.2001/INFO.yaml: 1001, 1003; '
+                'correct the old files',
+            )
+
+    @patch.object(info.InfoTitle, '_two_sets', autospec=True)
+    @patch.object(info.InfoTitle, '_keys_of', autospec=True)
+    def test__film_keys(t, keys_of: Mock, two_sets: Mock) -> None:
+        videos = [
+            info.InfoVideo('a.mkv', Mock(spec=['movie'], movie='g'), 'in'),
+            info.InfoVideo('b.mkv', Mock(spec=['movie'], movie=''), 'in'),
+            info.InfoVideo('c.mkv', Mock(spec=['movie'], movie='g'), 'in'),
+            info.InfoVideo('d.mkv', Mock(spec=['movie'], movie='g'), 'in'),
+        ]
+        t.info_title._videos = videos
+        two_sets.return_value = ValueError('two sets')
+
+        with t.subTest('gives the keys of each film by its old path'):
+            keys_of.side_effect = [
+                ('x', None, None),
+                (None, 'y', None),
+                ('x', 'y', ''),
+            ]
+
+            ret = t.info_title._film_keys
+
+            t.assertEqual(
+                ret,
+                {
+                    'a.mkv': ('x', None, None),
+                    'c.mkv': (None, 'y', None),
+                    'd.mkv': ('x', 'y', ''),
+                },
+            )
+            t.assertEqual(
+                keys_of.mock_calls,
+                [
+                    call(t.info_title, videos[0]),
+                    call(t.info_title, videos[2]),
+                    call(t.info_title, videos[3]),
+                ],
+            )
+
+        with t.subTest('raises the stop of the keys of a film'):
+            keys_of.reset_mock()
+            two_sets.reset_mock()
+            t.info_title.__dict__.pop('_film_keys', None)
+            keys_of.side_effect = [ValueError('order')]
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._film_keys
+
+            t.assertEqual(str(caught.exception), 'order')
+
+        with t.subTest('raises 2 values of a key before a later film'):
+            keys_of.reset_mock()
+            two_sets.reset_mock()
+            t.info_title.__dict__.pop('_film_keys', None)
+            keys_of.side_effect = [
+                ('x', None, None),
+                ('', None, None),
+                ValueError('order'),
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._film_keys
+
+            t.assertEqual(str(caught.exception), 'two sets')
+            two_sets.assert_called_once_with(
+                t.info_title,
+                {'a.mkv': ('x', None, None), 'c.mkv': ('', None, None)},
+            )
+
+    def test__rule_ids(t) -> None:
+        t.info_title._videos = [
+            info.InfoVideo('a.mkv', Mock(spec=['tmdb'], tmdb=1002), 'in'),
+            info.InfoVideo('b.mkv', Mock(spec=['tmdb'], tmdb=None), 'in'),
+            info.InfoVideo('c.mkv', Mock(spec=['tmdb'], tmdb=1001), 'in'),
+        ]
+
+        ret = t.info_title._rule_ids
+
+        t.assertEqual(ret, [1002, 1001])
+
+    def test__info(t) -> None:
+        ret = t.info_title._info
+        t.assertEqual(ret, 'movies/g.2001/INFO.yaml')
+
+    def test__keys_of(t) -> None:
+        t.info_title._old_infos = {
+            'movies/m.2001': Mock(
+                spec=['show', 'collection', 'order'],
+                show='s',
+                collection='c',
+                order='010.0',
+            ),
+        }
+        fields = ['show', 'collection', 'order']
+        plain = Mock(spec=fields, show='', collection='', order='')
+        ruled = Mock(spec=fields, show='x', collection='y', order='020.0')
+        for name, rule, old_folder, folder, expected in (
+            ('takes the old values below movies/',
+             plain, 'movies/m.2001', 'movies/n.2001', ('s', 'c', '010.0')),
+            ('takes the values of the rule',
+             ruled, 'movies/m.2001', 'movies/n.2001', ('x', 'y', '020.0')),
+            ('takes no old value of a film that leaves movies/',
+             plain, 'movies/m.2001', 'shows/x', (None, None, None)),
+            ('takes no old value of a film from outside movies/',
+             plain, 'shows/x', 'movies/n.2001', (None, None, None)),
+            ('takes no old value without an old file',
+             plain, 'movies/o.2001', 'movies/n.2001', (None, None, None)),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_title._folder = folder
+                video = info.InfoVideo('m.mkv', rule, old_folder)
+
+                ret = t.info_title._keys_of(video)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises ValueError for a long old value'):
+            t.info_title._folder = 'movies/n.2001'
+            t.info_title._old_infos['movies/m.2001'].collection = 'c' * 301
+            video = info.InfoVideo('m.mkv', plain, 'movies/m.2001')
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._keys_of(video)
+
+            t.assertEqual(
+                str(caught.exception),
+                'collection of movies/m.2001/INFO.yaml over 300 characters: '
+                'shorten the line in the old file and its copy',
+            )
+
+        with t.subTest('takes the rule value beside a long old value'):
+            t.info_title._folder = 'movies/n.2001'
+            t.info_title._old_infos['movies/m.2001'].collection = 'c' * 301
+            rule = Mock(spec=fields, show='', collection='y', order='')
+            video = info.InfoVideo('m.mkv', rule, 'movies/m.2001')
+
+            ret = t.info_title._keys_of(video)
+
+            t.assertEqual(ret, ('s', 'y', '010.0'))
+
+        with t.subTest('raises ValueError for an order without a collection'):
+            t.info_title._folder = 'movies/n.2001'
+            t.info_title._old_infos['movies/m.2001'].collection = ''
+            video = info.InfoVideo('m.mkv', plain, 'movies/m.2001')
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._keys_of(video)
+
+            t.assertEqual(
+                str(caught.exception),
+                'order 010.0 of movies/m.2001/INFO.yaml without a collection: '
+                'a new INFO.yaml cannot hold it; take the line out of the old '
+                'file and its copy',
+            )
+
+    @patch(f'{SRC}._keys_text', autospec=True, side_effect=['y, y', 'x, x'])
+    def test__two_sets(t, keys_text: Mock) -> None:
+        long = 'in/' + 'a' * 400
+        sets = {'in/b.mkv': ('y', 'y', None), long: ('x', 'x', None)}
+
+        ret = t.info_title._two_sets(sets)
+
+        t.assertEqual(
+            str(ret),
+            'two sets of show, collection, order for '
+            f'movies/g.2001/INFO.yaml: x, x of in/{"a" * 297}; '
+            'y, y of in/b.mkv; correct the old files or the rules',
+        )
+        t.assertEqual(
+            keys_text.mock_calls,
+            [call(('y', 'y', None)), call(('x', 'x', None))],
+        )
+
+
+class KeysTextTests(TestCase):
+    """Unit tests for video_library.info._keys_text."""
+
+    def test_cuts_long_keys_and_writes_none(t) -> None:
+        ret = info._keys_text(('x' * 400, None, ''))
+        t.assertEqual(ret, f'{"x" * 300}, none, none')
 
 
 class InfoTextTests(TestCase):

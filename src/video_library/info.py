@@ -6,10 +6,11 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import NamedTuple
 
-from .catalog import LIBRARY_ROOTS, ORDER
+from .catalog import LIBRARY_ROOTS, ORDER, Rule
 from .controls import CONTROLS, controls_escaped, escaped
 from .episode_name import EpisodeName
 from .names import NAME
+from .paths import Layout
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
 NON_TEXT = re.compile(
@@ -56,6 +57,7 @@ LINE_FORMS = {
 }
 
 type Code = tuple[int, int]
+type _FilmKeys = tuple[str | None, str | None, str | None]
 
 
 class InfoItem(NamedTuple):
@@ -465,6 +467,229 @@ class InfoFile:
             f's{first_season:02d}e{first_episode:0{run[0].width}d}-'
             f's{last_season:02d}e{last_episode:0{run[-1].width}d}'
         )
+
+
+class InfoTitle:
+    """The show, the collection, the order, and the TMDb id of the new
+    INFO.yaml of one library folder, from the rules of its videos and from
+    the old files."""
+
+    _OPEN: _FilmKeys = (None, None, None)
+
+    def __init__(
+        self,
+        folder: str,
+        videos: Sequence['InfoVideo'],
+        old_infos: Mapping[str, 'InfoText'],
+        old_ids: Sequence[int],
+    ) -> None:
+        self._folder = folder
+        self._videos = videos
+        self._old_infos = old_infos
+        self._old_ids = old_ids
+
+    @property
+    def show(self) -> str:
+        """The show."""
+        return self._facts[0]
+
+    @property
+    def collection(self) -> str:
+        """The collection."""
+        return self._facts[1]
+
+    @property
+    def order(self) -> str:
+        """The order in the collection."""
+        return self._facts[2]
+
+    @property
+    def tmdb(self) -> int | None:
+        """The TMDb id: the id of the rules, else the id of the old files."""
+        return self._facts[3]
+
+    @cached_property
+    def _facts(self) -> tuple[str, str, str, int | None]:
+        """The show, the collection, the order, and the TMDb id.
+
+        Raises
+        ------
+        ValueError
+            A film stops: its keys, or 2 values of 1 key in 2 films. Else
+            the TMDb ids stop: 2 old ids, 2 rule ids, or a rule id against
+            the old id.
+        """
+        return (*self._keys, self._rule_id or self._old_id)
+
+    @cached_property
+    def _keys(self) -> tuple[str, str, str]:
+        """The show, the collection, and the order: the first value that a
+        film gives to each key, else ''."""
+        show, collection, order = (
+            next(filter(None, values), '')
+            for values in zip(self._OPEN, *self._film_keys.values())
+        )
+        return show, collection, order
+
+    @cached_property
+    def _rule_id(self) -> int | None:
+        """The TMDb id that the rules give.
+
+        Raises
+        ------
+        ValueError
+            The old files give 2 ids before a rule stops. Two rules give 2
+            ids, or a rule gives another id than the old files.
+        """
+        for ident in self._rule_ids:
+            if ident != self._rule_ids[0]:
+                raise ValueError(
+                    f'two TMDb ids for {self._info}: '
+                    f'{min(self._rule_ids[0], ident)}, '
+                    f'{max(self._rule_ids[0], ident)}; '
+                    'give each rule of the folder the same tmdb'
+                )
+            if self._old_id not in (None, ident):
+                raise ValueError(
+                    f'other TMDb id for {self._info}: the old file holds '
+                    f'{self._old_id}, the rule gives {ident}; give the rule '
+                    f'tmdb = {self._old_id}, or correct the old file'
+                )
+        return next(iter(self._rule_ids), None)
+
+    @cached_property
+    def _old_id(self) -> int | None:
+        """The TMDb id that the old files give.
+
+        Raises
+        ------
+        ValueError
+            Two old files give 2 ids.
+        """
+        for ident in self._old_ids:
+            if ident != self._old_ids[0]:
+                raise ValueError(
+                    f'two old TMDb ids for {self._info}: '
+                    f'{min(self._old_ids[0], ident)}, '
+                    f'{max(self._old_ids[0], ident)}; correct the old files'
+                )
+        return next(iter(self._old_ids), None)
+
+    @cached_property
+    def _film_keys(self) -> dict[str, _FilmKeys]:
+        """The show, the collection, and the order that each film gives, by
+        its old path.
+
+        Raises
+        ------
+        ValueError
+            In old-path order: the keys of a film stop, or a film gives a
+            key another value than an earlier film.
+        """
+        sets: dict[str, _FilmKeys] = {}
+        for video in self._videos:
+            if not video.rule.movie:
+                continue
+            keys = self._keys_of(video)
+            for path, other in sets.items():
+                if any(
+                    one is not None and two is not None and one != two
+                    for one, two in zip(other, keys, strict=True)
+                ):
+                    raise self._two_sets({path: other, video.path: keys})
+            sets[video.path] = keys
+        return sets
+
+    @cached_property
+    def _rule_ids(self) -> list[int]:
+        """The TMDb id of each rule that gives one, in old-path order."""
+        return [
+            video.rule.tmdb
+            for video in self._videos
+                if video.rule.tmdb
+        ]  # fmt: skip
+
+    @property
+    def _info(self) -> str:
+        """The path of the new INFO.yaml."""
+        return Layout.of(self._folder).info
+
+    def _keys_of(self, video: 'InfoVideo') -> _FilmKeys:
+        """Return the show, the collection, and the order that the film
+        `video` gives: the value of its rule, else the value of its old
+        INFO.yaml when its old and its new folder are below `movies/`. A key
+        without a value is None when the film has no such old INFO.yaml,
+        else ''.
+
+        Raises
+        ------
+        ValueError
+            An old value that the film takes is longer than `VALUE_LIMIT`,
+            or an old order stands without a collection.
+        """
+        rule = video.rule
+        old = self._old_infos.get(video.old_folder)
+        if (
+            old is None
+            or not self._folder.startswith('movies/')
+            or not video.old_folder.startswith('movies/')
+        ):
+            return (
+                rule.show or None,
+                rule.collection or None,
+                rule.order or None,
+            )
+        info_path = escaped(Layout.of(video.old_folder).info)
+        long = [
+            key
+            for key in ('show', 'collection')
+                if not getattr(rule, key)
+                and len(getattr(old, key)) > VALUE_LIMIT
+        ]  # fmt: skip
+        if long:
+            raise ValueError(
+                f'{long[0]} of {info_path} over {VALUE_LIMIT} characters: '
+                'shorten the line in the old file and its copy'
+            )
+        collection = rule.collection or old.collection
+        order = rule.order or old.order
+        if order and not collection:
+            raise ValueError(
+                f'order {escaped(order)} of {info_path} without a collection: '
+                'a new INFO.yaml cannot hold it; take the line out of the old '
+                'file and its copy'
+            )
+        return rule.show or old.show, collection, order
+
+    def _two_sets(self, sets: Mapping[str, _FilmKeys]) -> ValueError:
+        """Return the error of 2 films that give 2 values to 1 key: the
+        keys of each film with its old path."""
+        texts = sorted(
+            f'{_keys_text(keys)} of {escaped(path[:VALUE_LIMIT])}'
+            for path, keys in sets.items()
+        )
+        return ValueError(
+            'two sets of show, collection, order for '
+            f'{escaped(self._info)}: {"; ".join(texts)}; correct the old '
+            'files or the rules'
+        )
+
+
+class InfoVideo(NamedTuple):
+    """A video with a rule, placed into a library folder: its old path, its
+    rule, and the folder of its old path."""
+
+    path: str
+    rule: Rule
+    old_folder: str
+
+
+def _keys_text(keys: _FilmKeys) -> str:
+    """Return the show, the collection, and the order of a film for a
+    message: none for an empty or open value."""
+    return ', '.join(
+        escaped((key or '')[:VALUE_LIMIT]) or 'none' for key in keys
+    )
 
 
 def scalar(value: str) -> str:
