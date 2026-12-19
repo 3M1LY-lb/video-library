@@ -176,6 +176,19 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _long_name_problems(self) -> list[str]:
+        """New paths of the rows with a name past `NAME_LIMIT` bytes, with
+        the size of the longest name. A common filesystem refuses such a
+        name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _long_name_sizes(self) -> dict[str, int]:
+        """The size in bytes of the longest name past `NAME_LIMIT` of each
+        new path of the rows that holds such a name."""
+        raise NotImplementedError
+
+    @property
     def _preview_path_problems(self) -> list[str]:
         """Planned `INFO.yaml` paths that resolve outside the preview
         folder."""

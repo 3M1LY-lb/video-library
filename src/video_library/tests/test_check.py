@@ -71,7 +71,23 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check.problems
             t.assertEqual(ret, [])
 
+        with t.subTest('finds a new path with a name past 255 bytes'):
+            t.plan_check._long_name_sizes = {'a/b.mkv': 256}
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'new path holds a name of 256 bytes: a/b.mkv; a name '
+                        'of at most 255 bytes'
+                    )
+                ],
+            )
+
         with t.subTest('finds a preview path that leaves the preview folder'):
+            t.plan_check._long_name_sizes = {}
             t.plan_check._leaving_info_paths = ['a/INFO.yaml']
 
             ret = t.plan_check.problems
@@ -704,6 +720,51 @@ class PlanCheckTests(TestCase):
                 call(''),
                 call('d/./e'),
             ],
+        )
+
+    def test__long_name_problems(t) -> None:
+        t.plan_check._long_name_sizes = {'a/b.mkv': 256, 'c.nfo': 300}
+
+        ret = t.plan_check._long_name_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'new path holds a name of 256 bytes: a/b.mkv; a name of '
+                    'at most 255 bytes'
+                ),
+                (
+                    'new path holds a name of 300 bytes: c.nfo; a name of at '
+                    'most 255 bytes'
+                ),
+            ],
+        )
+
+    @patch(f'{SRC}.name_size', autospec=True)
+    @patch(f'{SRC}.long_names', autospec=True)
+    def test__long_name_sizes(t, long_names: Mock, name_size: Mock) -> None:
+        long_names.side_effect = lambda path: {
+            'a/b.mkv': ['b.mkv'],
+            'c/d/e.nfo': ['c', 'e.nfo'],
+        }.get(path, [])
+        name_size.side_effect = {'b.mkv': 260, 'c': 256, 'e.nfo': 300}.get
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'a/b.mkv', ''),
+            Row('create', '', 'c/d/e.nfo', ''),
+            Row('move', 'f.mkv', 'g/f.mkv', ''),
+            Row('delete', 'h.mkv', '', ''),
+        ]
+
+        ret = t.plan_check._long_name_sizes
+
+        t.assertEqual(ret, {'a/b.mkv': 260, 'c/d/e.nfo': 300})
+        t.assertEqual(
+            long_names.mock_calls,
+            [call('a/b.mkv'), call('c/d/e.nfo'), call('g/f.mkv'), call('')],
+        )
+        t.assertEqual(
+            name_size.mock_calls, [call('b.mkv'), call('c'), call('e.nfo')]
         )
 
     def test__line_problems(t) -> None:

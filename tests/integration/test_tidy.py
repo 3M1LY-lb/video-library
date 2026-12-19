@@ -2370,3 +2370,75 @@ def info_rows(rows: list[list[str]]) -> list[list[str]]:
             if row[1].endswith('/INFO.yaml')
             or row[2].endswith('/INFO.yaml')
     ]  # fmt: skip
+
+
+class LongNamePlanTests(TestCase):
+    """Integration tests for a new name past 255 bytes in the plan of the
+    files of video_library.tidy.Tidy with video_library.cli.main: check
+    refuses it."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_check(t) -> None:
+        stem = f'{SHOW}/show.x.s01e01'
+        both = ('.mkv', '.nfo')
+        for label, size, tails, refused in (
+            ('passes a name of 255 bytes', 255, both, []),
+            (
+                'refuses a name of 256 bytes',
+                256, both, [('.mkv', 256), ('.nfo', 256)],
+            ),
+            (
+                'refuses a long name of a follower alone',
+                250, (*both, '-thumb.jpg'), [('-thumb.jpg', 256)],
+            ),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.base / str(size)
+                base.mkdir()
+                # The video name holds 18 characters beside the title:
+                # `show.x.s01e01.` and `.mkv`.
+                title = long_title(size - 18)
+                new = f'{stem}.{title.replace(" ", ".")}'
+
+                codes, printed, rows, _ = proof_run(
+                    base,
+                    SHOW,
+                    False,
+                    [f'{stem}{tail}' for tail in tails],
+                    long_document(title),
+                )
+
+                problems = [
+                    line
+                    for line in printed.splitlines()
+                        if line.startswith('new path holds')
+                ]  # fmt: skip
+                t.assertIn(f'{new}.mkv', [row[2] for row in rows])
+                t.assertEqual(codes, [0, 0, 1 if refused else 0], printed)
+                t.assertEqual(
+                    sorted(problems),
+                    sorted(
+                        f'new path holds a name of {count} bytes: {new}{tail}; '
+                        'a name of at most 255 bytes'
+                        for tail, count in refused
+                    ),
+                )
+
+
+def long_title(size: int) -> str:
+    """Return a title of invented words whose dotted name holds `size`
+    characters: words of 4 letters, then 1 word of the rest."""
+    words = (size - 1) // 5
+    return ' '.join(['word'] * words + ['x' * (size - 5 * words)])
+
+
+def long_document(title: str) -> dict[str, Any]:
+    """Return the cache entry of the proof with the title `title` for
+    episode 1 of season 1."""
+    document = proof_document()
+    document['facts']['seasons'][1]['episodes'][0]['title'] = title
+    return document
