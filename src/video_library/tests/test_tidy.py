@@ -64,11 +64,16 @@ class _TidyTests(TestCase):
     def setUp(t) -> None:
         t.tidy = tidy._Tidy('shows/Show.X', sentinel.batch, sentinel.cache)
 
+    @patch(f'{SRC}._Tidy._info_question', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._clash', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
     def test_question(
-        t, _split_folders: PropertyMock, _clash: PropertyMock
+        t,
+        _split_folders: PropertyMock,
+        _clash: PropertyMock,
+        _info_question: PropertyMock,
     ) -> None:
+        _info_question.return_value = 'question: q'
         split = (
             'question: the plan puts a file into a folder whose name differs '
             'only in letter case from a folder of the scan: shows/Show.X '
@@ -104,7 +109,12 @@ class _TidyTests(TestCase):
                     'folder'
                 ),
             ),
-            ('is empty when the plan splits no folder', [], False, ''),
+            (
+                'asks the INFO.yaml question when the plan splits no folder',
+                [],
+                False,
+                'question: q',
+            ),
         ):
             with t.subTest(label):
                 _split_folders.return_value = folders
@@ -186,6 +196,70 @@ class _TidyTests(TestCase):
             ret = t.tidy._new_paths
 
             t.assertEqual(ret, [])
+
+    @patch(f'{SRC}._Tidy._info_name', new_callable=PropertyMock)
+    def test__info_question(t, _info_name: PropertyMock) -> None:
+        for label, name, question in (
+            (
+                'asks for the rename of a folder that loses its INFO.yaml',
+                'show.x',
+                (
+                    'question: the name of shows/Show.X differs from the '
+                    'target name show.x only in letter case, and the plan '
+                    'removes its INFO.yaml without a new one: rename the '
+                    "folder to show.x, then run 'inspect scan' and 'tidy' "
+                    'again'
+                ),
+            ),
+            ('is empty when the plan writes a new INFO.yaml', '', ''),
+        ):
+            with t.subTest(label):
+                _info_name.return_value = name
+
+                ret = t.tidy._info_question
+
+                t.assertEqual(ret, question)
+
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._info_path', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy.note', new_callable=PropertyMock)
+    def test__info_name(
+        t,
+        note: PropertyMock,
+        _info_path: PropertyMock,
+        _files: PropertyMock,
+        _draft_plan: PropertyMock,
+    ) -> None:
+        old = 'shows/Show.X/INFO.yaml'
+        new = 'shows/show.x/INFO.yaml'
+        _info_path.return_value = old
+        for label, stop, files, created, name in (
+            ('takes the folder of a new file of another case', '', [old], new,
+             'show.x'),
+            ('passes a new file at the saved path', '', [old], old, ''),
+            ('passes a folder without an INFO.yaml', '', [], new, ''),
+            ('is empty when the plan stops', 'note: n', [old], new, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                note.return_value = stop
+                _files.return_value = files
+                _draft_plan.return_value = Mock(
+                    spec=['rows'],
+                    rows=[
+                        row_of('remove', old, f'_removed/{old}'),
+                        row_of('create', '', created),
+                    ],
+                )
+
+                ret = t.tidy._info_name
+
+                t.assertEqual(ret, name)
+
+    def test__info_path(t) -> None:
+        ret = t.tidy._info_path
+
+        t.assertEqual(ret, 'shows/Show.X/INFO.yaml')
 
     @patch(f'{SRC}._Tidy._target_keys', new_callable=PropertyMock)
     def test__clash(t, _target_keys: PropertyMock) -> None:

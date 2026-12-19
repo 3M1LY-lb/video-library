@@ -447,6 +447,34 @@ class TidyPlanTests(TestCase):
                 ],
             )
 
+        with t.subTest('(r) a folder of another case with an INFO.yaml'):
+            base = t.base / 'r-info'
+            base.mkdir()
+            paths = [
+                f'{SHOW}/show.x.s01e01.pilot.one.mkv',
+                f'{SHOW}/tvshow.nfo',
+                f'{SHOW}/INFO.yaml',
+            ]
+
+            codes, printed, _, tables = proof_run(
+                base, 'shows/Show.X', False, paths, proof_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [
+                    (
+                        'question: the name of shows/Show.X differs from the '
+                        'target name show.x only in letter case, and the plan '
+                        'removes its INFO.yaml without a new one: rename the '
+                        "folder to show.x, then run 'inspect scan' and 'tidy' "
+                        'again'
+                    )
+                ],
+            )
+            t.assertEqual(tables, {})
+
         with t.subTest('(r) the same folder with a plan that stops'):
             base = t.base / 'r-stop'
             base.mkdir()

@@ -280,6 +280,26 @@ class _Tidy:
         ]  # fmt: skip
 
     @property
+    def _info_question(self) -> str:
+        """The question of a target folder that keeps its videos and
+        loses its INFO.yaml (`_info_name`), or ''."""
+        raise NotImplementedError
+
+    @property
+    def _info_name(self) -> str:
+        """The name of the folder of a new INFO.yaml of the plan of
+        `_draft` whose path differs from `_info_path` only in letter case,
+        or ''. The catalog keeps each video of such a folder, so the plan
+        of the catalog writes no INFO.yaml there. The name is empty when
+        the plan stops (`note`)."""
+        raise NotImplementedError
+
+    @property
+    def _info_path(self) -> str:
+        """The path of the INFO.yaml of the target folder."""
+        return f'{self._folder}/INFO.yaml'
+
+    @property
     def _clash(self) -> bool:
         """Whether 2 or more rows of the plan of `_draft` take new paths
         that differ only in letter case."""
