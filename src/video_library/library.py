@@ -1520,56 +1520,6 @@ class Library:
             for folder in sorted(items)
         }
 
-    def _film_keys(
-        self, path: str, folder: str
-    ) -> tuple[str | None, str | None, str | None]:
-        """Return the show, the collection, and the order of the new
-        INFO.yaml in `folder` of a placed film: the value of its rule, else
-        the value of its old INFO.yaml when its old and its new folder are
-        below `movies/`. A key without a value is None when the film has no
-        such old INFO.yaml, else ''.
-
-        Raises
-        ------
-        ValueError
-            An old value that the film takes is longer than `VALUE_LIMIT`,
-            or an old order stands without a collection.
-        """
-        rule = self._rules[path]
-        old_folder = self._tree.place(path).folder
-        old = self._old_infos.get(old_folder)
-        if (
-            old is None
-            or not folder.startswith('movies/')
-            or not old_folder.startswith('movies/')
-        ):
-            return (
-                rule.show or None,
-                rule.collection or None,
-                rule.order or None,
-            )
-        info_path = escaped(Layout.of(old_folder).info)
-        long = [
-            key
-            for key in ('show', 'collection')
-                if not getattr(rule, key)
-                and len(getattr(old, key)) > VALUE_LIMIT
-        ]  # fmt: skip
-        if long:
-            raise ValueError(
-                f'{long[0]} of {info_path} over {VALUE_LIMIT} characters: '
-                'shorten the line in the old file and its copy'
-            )
-        collection = rule.collection or old.collection
-        order = rule.order or old.order
-        if order and not collection:
-            raise ValueError(
-                f'order {escaped(order)} of {info_path} without a collection: '
-                'a new INFO.yaml cannot hold it; take the line out of the old '
-                'file and its copy'
-            )
-        return rule.show or old.show, collection, order
-
     @cached_property
     def _info_titles(self) -> dict[str, InfoTitle]:
         """The title facts of each new INFO.yaml, by its folder."""
@@ -2925,56 +2875,6 @@ class Library:
 def _target_of(pair: tuple[str, InfoItem]) -> str:
     """Return the sort key of an INFO.yaml item: its new path alone."""
     return pair[0]
-
-
-def _clashes(
-    first: tuple[str | None, ...], second: tuple[str | None, ...]
-) -> bool:
-    """Return whether two sets of film keys give two values to one key. A
-    key of None takes any value."""
-    return any(
-        one is not None and two is not None and one != two
-        for one, two in zip(first, second)
-    )
-
-
-def _two_film_sets(
-    folder: str,
-    first: tuple[str, tuple[str | None, ...]],
-    second: tuple[str, tuple[str | None, ...]],
-) -> ValueError:
-    """Return the error of two sets of show, collection and order for the
-    new INFO.yaml of one folder: each set with the old path of its film."""
-    texts = sorted(
-        f'{_film_set(keys)} of {escaped(path[:VALUE_LIMIT])}'
-        for path, keys in (first, second)
-    )
-    return ValueError(
-        'two sets of show, collection, order for '
-        f'{escaped(Layout.of(folder).info)}: {"; ".join(texts)}; correct the '
-        'old files or the rules'
-    )
-
-
-def _film_set(keys: tuple[str | None, ...]) -> str:
-    """Return the show, the collection, and the order of a new INFO.yaml
-    for a message: none for an empty or open value."""
-    return ', '.join(
-        escaped((key or '')[:VALUE_LIMIT]) or 'none' for key in keys
-    )
-
-
-def _merged_set(
-    films: list[tuple[str, tuple[str | None, ...]]],
-) -> tuple[str, str, str]:
-    """Return the show, the collection, and the order of the new INFO.yaml
-    of one folder from the sets of its films: the value that a film gives
-    to each key, else an empty value."""
-    show, collection, order = (
-        next(filter(None, values), '')
-        for values in zip(*(keys for _, keys in films))
-    )
-    return show, collection, order
 
 
 def _covered_error(
