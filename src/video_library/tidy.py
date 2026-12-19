@@ -322,9 +322,7 @@ class _Tidy:
             f'question: the name of {escaped(self._info_part[0])} differs '
             f'from the target name {escaped(self._info_part[1])} only in '
             f'letter case, and the plan removes {escaped(self._info_path)} '
-            'without a new one: rename it to '
-            f"{escaped(self._info_part[1])}, then run 'inspect scan' and "
-            "'tidy' again"
+            f'without a new one{self._info_remedy}'
         )
 
     @property
@@ -390,12 +388,20 @@ class _Tidy:
         """The tail of the question of `_info_part`: the rename of the
         part, or no remedy when the scan holds the folder of
         `_info_target`."""
-        raise NotImplementedError
+        if self._info_target in self._batch.folders:
+            return (
+                '; the scan holds a folder of the target name, so this '
+                'version cannot tidy the folder'
+            )
+        return (
+            f': rename it to {escaped(self._info_part[1])}, then run '
+            "'inspect scan' and 'tidy' again"
+        )
 
     @property
     def _info_target(self) -> str:
         """The target path of the part of `_info_part`."""
-        raise NotImplementedError
+        return self._info_part[0].rpartition('/')[0] + '/' + self._info_part[1]
 
     @property
     def _clash(self) -> bool:
