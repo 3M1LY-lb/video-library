@@ -6248,6 +6248,11 @@ class LibraryTests(TestCase):
             spec=['attributes'],
             attributes={'a.mkv': {'group': 'x'}, 's01-s02': {'group': 'y'}},
         )
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.return_value = Mock(
+            spec=['folder'], folder='shows/x'
+        )
+        t.library._kept_entries = {}
 
         with t.subTest('takes the entry of the name that the video owns'):
             owns.return_value = True
@@ -6281,6 +6286,15 @@ class LibraryTests(TestCase):
             entry_key.assert_called_with(
                 info.attributes, old_item.return_value
             )
+
+        with t.subTest('takes no entry of a key that the folder keeps'):
+            owns.return_value = False
+            entry_key.return_value = 's01-s02'
+            t.library._kept_entries = {'shows/x': {'s01-s02': '  s01-s02:'}}
+
+            ret = t.library._old_entry('shows/x/b.mkv', info)
+
+            t.assertIsNone(ret)
 
     def test__old_item(t) -> None:
         t.library._placements = {
@@ -6387,6 +6401,7 @@ class LibraryTests(TestCase):
         folders = {
             'shows/x/a.mkv': 'shows/x',
             'shows/k/b.mkv': 'shows/k',
+            'shows/k/e.mkv': 'shows/k',
             'shows/y/c.mkv': 'shows/y',
             'New/d.mkv': '',
         }
@@ -6398,12 +6413,15 @@ class LibraryTests(TestCase):
             spec=['folder'], folder=folders[path]
         )
         t.library._old_infos = {'shows/x': sentinel.x, 'shows/k': sentinel.k}
-        t.library._kept_infos = {'shows/k': sentinel.k}
+        t.library._carried = {'shows/k/e.mkv': 'shows/k/e.x.mkv'}
         t.library._shared_keys = {}
 
-        with t.subTest('takes the old file of the folder of each video'):
+        with t.subTest('takes the old file of each uncarried video'):
             ret = t.library._old_video_infos
-            t.assertEqual(ret, {'shows/x/a.mkv': sentinel.x})
+            t.assertEqual(
+                ret,
+                {'shows/x/a.mkv': sentinel.x, 'shows/k/b.mkv': sentinel.k},
+            )
 
         with t.subTest('stops at an old key of more than one video'):
             t.library._shared_keys = {
@@ -6456,12 +6474,23 @@ class LibraryTests(TestCase):
             entries={'a.mkv': '  a.mkv:'},
             crc32={'b.mkv': '0000000B'},
         )
-        t.library._old_infos = {'shows/x': info, 'shows/k': sentinel.k}
-        t.library._kept_infos = {'shows/k': sentinel.k}
+        kept = Mock(
+            spec=['entries', 'crc32'],
+            entries={'c.mkv': '  c.mkv:', 'd.mkv': '  d.mkv:'},
+            crc32={'c.mkv': '0000000C'},
+        )
+        t.library._old_infos = {'shows/x': info, 'shows/k': kept}
+        t.library._kept_entries = {'shows/k': {'d.mkv': '  d.mkv:'}}
 
         ret = t.library._old_keys
 
-        t.assertEqual(ret, {'shows/x': frozenset({'a.mkv', 'b.mkv'})})
+        t.assertEqual(
+            ret,
+            {
+                'shows/x': frozenset({'a.mkv', 'b.mkv'}),
+                'shows/k': frozenset({'c.mkv'}),
+            },
+        )
 
     @patch.object(
         Library,

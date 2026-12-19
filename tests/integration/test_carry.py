@@ -411,7 +411,7 @@ class CarriedValuesTests(TestCase):
             )
             t.assertEqual(problems, [])
 
-        with t.subTest('a kept entry carries as it stands'):
+        with t.subTest('a kept entry stands beside the carried entries'):
             kept = "\nkept_entries = ['x.s01e01.mkv']"
             catalog = SHOW_CATALOG.format(kept=kept, source='')
             inputs = inputs_of(t.base / 'j', OLD_INFO, catalog)
@@ -421,11 +421,60 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 new.entries,
                 {
-                    's01e02-s01e03': '  s01e02-s01e03:',
                     'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '576p'),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '720p'),
                 },
             )
+            t.assertEqual(new.crc32['x.s01e02.mkv'], 'AAAAAAA2')
+            t.assertEqual(new.crc32['x.s01e03.mkv'], 'AAAAAAA3')
+            t.assertEqual(new.verified_on, '2001-01-01')
             t.assertEqual(problems, [])
+
+        with t.subTest('a video that leaves a kept folder carries'):
+            kept = "\nkept_entries = ['x.s01e01.mkv']"
+            catalog = SHOW_CATALOG.format(kept=kept, source='').replace(
+                "'^shows/x/'\nshow = 'x'", "'^shows/x/'\nshow = 'y'"
+            )
+            inputs = inputs_of(t.base / 'jm', OLD_INFO, catalog)
+
+            new, problems = plan_of(inputs, 'shows/y')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'y.s01e02.mkv': entry('y.s01e02.mkv', '576p'),
+                    'y.s01e03.mkv': entry('y.s01e03.mkv', '720p'),
+                },
+            )
+            t.assertEqual(
+                new.crc32,
+                {'y.s01e02.mkv': 'AAAAAAA2', 'y.s01e03.mkv': 'AAAAAAA3'},
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a shared old key stops beside kept entries'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/a/x.s01e01.mkv',
+                'shows/x/b/x.s01e01.mkv',
+                'shows/x/x.s01e02.mkv',
+            )
+            info = info_of(entry('x.s01e09.mkv', '480p'))
+            kept = "\nkept_entries = ['x.s01e09.mkv']"
+            catalog = SHOW_CATALOG.format(kept=kept, source='')
+            inputs = inputs_of(t.base / 'js', info, catalog, files)
+            out = t.base / 'js/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'old key x.s01e01.mkv of shows/x/INFO.yaml names more than '
+                'one file: shows/x/a/x.s01e01.mkv, shows/x/b/x.s01e01.mkv',
+            )
+            t.assertFalse(out.exists())
 
     def test_key_forms(t) -> None:
         with t.subTest('a range key that a plan wrote carries again'):
