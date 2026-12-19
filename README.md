@@ -2886,7 +2886,8 @@ root counts as the root.
 
 `listing.tsv` holds each saved entry of the show folder and of its twin
 in `_removed/`, the 2 folders included, in the form of the `--listing`
-input of `plan`. A folder line holds the size 0.
+input of `plan`. A folder line holds the size of the folder in the save
+file of `inspect scan`.
 
 The command finds the show in the cache by the folder name and its
 year. When the cache holds no single show of that name, it prints 1

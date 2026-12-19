@@ -210,7 +210,8 @@ class _Tidy:
     def _listing(self) -> list[str]:
         """The listing line of each saved entry of the target folder and of
         its twin in `_removed/`, the 2 folders included, in the order of a
-        walk. A folder line holds the size 0.
+        walk. A folder line holds the size of the folder in the save file of
+        `inspect scan`.
 
         Raises
         ------
@@ -251,10 +252,12 @@ class _Tidy:
 
     @property
     def _saved(self) -> list[tuple[str, int, str]]:
-        """The kind, the size and the path of each saved entry. A folder
-        has the size 0."""
+        """The kind, the size and the path of each saved entry."""
         return [
-            *(('d', 0, path) for path in self._batch.folders),
+            *(
+                ('d', size, path)
+                for path, size in self._batch.folder_sizes.items()
+            ),
             *(('f', file.size, file.path) for file in self._batch.files),
         ]
 

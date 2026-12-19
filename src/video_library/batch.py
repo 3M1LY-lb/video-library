@@ -87,11 +87,7 @@ class SaveFile:
         ValueError
             The save file holds no valid document.
         """
-        return [
-            path
-            for path, entry in self._entries.items()
-                if entry['kind'] == 'd'
-        ]  # fmt: skip
+        return list(self.folder_sizes)
 
     @property
     def folder_sizes(self) -> dict[str, int]:
@@ -105,7 +101,11 @@ class SaveFile:
         ValueError
             The save file holds no valid document.
         """
-        raise NotImplementedError
+        return {
+            path: entry['size']
+            for path, entry in self._entries.items()
+                if entry['kind'] == 'd'
+        }  # fmt: skip
 
     @property
     def root(self) -> str | None:
