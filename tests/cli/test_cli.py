@@ -4093,6 +4093,22 @@ class LookupCommandTests(TestCase):
                 json.loads(answer.read_text()),
             )
 
+        with t.subTest('stores an answer of 15 pages'):
+            answer = t.root / 'pages.json'
+            pages = ['https://www.themoviedb.org/tv/1001'] * 15
+            document = {**tmdb_show(recent()), 'id': 1001, 'pages': pages}
+            answer.write_text(json.dumps(document))
+
+            ret = run(
+                'lookup', 'take', '--answer', str(answer),
+                '--cache', str(t.cache),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 0, ret.stderr)
+            t.assertEqual(
+                ret.stdout, 'taken: tv 1001, 2 seasons, 3 episodes\n'
+            )
+
         with t.subTest('stops at a member that breaks the entry form'):
             answer = t.root / 'api.json'
             document = {**tmdb_show(recent()), 'id': 8, 'feeder': 'api'}

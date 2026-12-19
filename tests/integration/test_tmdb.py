@@ -159,9 +159,9 @@ CHANGES = (
         f'member facts.title: an object of 1 member; {TEXT}',
     ),
     (
-        'more pages than 10',
-        lambda d: d.update(pages=['https://www.themoviedb.org/tv/7'] * 11),
-        'member pages: a list of 11 items; a list of 1 to 10 items',
+        'more pages than 501',
+        lambda d: d.update(pages=['https://www.themoviedb.org/tv/7'] * 502),
+        'member pages: a list of 502 items; a list of 1 to 501 items',
     ),
     (
         'more seasons than 500',
@@ -283,6 +283,20 @@ class CacheTests(TestCase):
 
             t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
             t.assertEqual(json.loads(stored.read_text()), tmdb_show(NEWER))
+
+        for count in (15, 501):
+            with t.subTest(f'stores an answer of {count} pages'):
+                document = tmdb_show(READ)
+                document['pages'] = ['https://www.themoviedb.org/tv/7'] * count
+                cache, answer = place(t.root, f'{count} pages', document)
+
+                ret = Cache(cache, NOW).take(answer, False)
+
+                t.assertEqual(ret, ['taken: tv 7, 2 seasons, 3 episodes'])
+                t.assertEqual(
+                    json.loads((cache / 'tv' / '7.json').read_text()),
+                    document,
+                )
 
         for label, change, problem in CHANGES:
             with t.subTest(label):
