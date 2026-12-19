@@ -433,11 +433,24 @@ class _Tidy:
     def _info_remedy(self) -> str:
         """The tail of the question of `_info_part`: the rename of the
         part, or no remedy when the scan holds the folder of
-        `_info_target`."""
+        `_info_target`. For a video, the rename also covers its key in the
+        old INFO.yaml."""
         if self._info_target in self._batch.folders:
             return (
                 '; the scan holds a folder of the target name, so this '
                 'version cannot tidy the folder'
+            )
+        if is_video(self._info_part[0]):
+            return (
+                f': rename it to {escaped(self._info_part[1])} and each '
+                'other file of the stem '
+                f'{escaped(self._part_name.rpartition(".")[0])} to the stem '
+                f'{escaped(self._info_part[1].rpartition(".")[0])}, rename '
+                f'the key {escaped(self._part_name)} to '
+                f'{escaped(self._info_part[1])} in '
+                f'{escaped(self._info_path)} and in its text copy, under '
+                'crc32 and also under files when files holds that key, then '
+                "run 'inspect scan' and 'tidy' again"
             )
         return (
             f': rename it to {escaped(self._info_part[1])}, then run '
@@ -452,7 +465,7 @@ class _Tidy:
     @property
     def _part_name(self) -> str:
         """The name of the part of `_info_part`."""
-        raise NotImplementedError
+        return self._info_part[0].rpartition('/')[2]
 
     @property
     def _clash(self) -> bool:
