@@ -675,7 +675,10 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     """Write the plan of the addition of the arrivals `found` and print it,
     or report a stop without a traceback. Each identity of `found` holds
     the root folder of the call. A call without a streams file prints a
-    note."""
+    note. The lines of `_next_commands` come last. A note replaces them when
+    a line holds a backslash or a character that does not print. A shell
+    that reads a backslash inside single quotes as an escape splits such a
+    word."""
     try:
         addition = Addition(
             arguments.batch, found, found[0].root, arguments.streams
@@ -689,6 +692,16 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
         return 1
     if arguments.streams is None:
         _print('note: no --streams file: the plan holds no stream facts')
+    commands = _next_commands(arguments.out, found[0].root)
+    unsafe = any('\\' in line or escaped(line) != line for line in commands)
+    if unsafe:
+        _print(
+            'note: --out or the root holds a backslash or a character that '
+            'does not print: add prints no next command'
+        )
+    else:
+        for line in commands:
+            _print(line)
     return 0
 
 
@@ -698,7 +711,21 @@ def _next_commands(out: Path, root: Path) -> list[str]:
     and its value form 1 word quoted for a shell, so that a path that
     starts with `-` stays a value, and `<journal>` holds the value of
     `--journal`."""
-    raise NotImplementedError
+    files = [
+        f'--listing={out / "listing.tsv"}',
+        f'--plan={out / "plan.tsv"}',
+    ]
+    catalog = f'--catalog={out / "catalog.toml"}'
+    drive = [*files, f'--root={root}', '--journal=<journal>', catalog]
+    options = {
+        'check': [*files, catalog],
+        'preflight': drive,
+        'apply': drive,
+    }
+    return [
+        join(['video-library', command, *words])
+        for command, words in options.items()
+    ]
 
 
 def _tidy(arguments: Namespace) -> int:

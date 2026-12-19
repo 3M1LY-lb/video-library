@@ -2841,9 +2841,13 @@ command again. Each stop line and its remedy:
 
 After the write, the command prints each `skip:` line of the walks,
 `plan written to <out>`, the counts of `plan`, and the notes. Without
-`--streams`, the last line is
-`note: no --streams file: the plan holds no stream facts`. Each line
-shows each control character in its escape form.
+`--streams`, a note follows:
+`note: no --streams file: the plan holds no stream facts`. The last 3
+lines are the `check`, `preflight`, and dry `apply` commands of the
+plan, each option with its value as 1 word quoted for a shell. When
+`--out` or the root holds a backslash or a character that does not
+print, a note replaces the 3 lines. Give the journal of the plan in place of
+`<journal>`. Each line shows each control character in its escape form.
 
 The command has 4 limits:
 

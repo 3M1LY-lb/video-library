@@ -41,7 +41,8 @@ Its drive commands apply, verify, and undo that plan.
   import; each `match` starts at the arrival path below it. Each of `--id`,
   `--label`, `--custom-collection`, `--order`, `--type`, `--replace` takes 1
   folder; `add --replace` moves the held film folder to `_removed/`.
-  A question's remedy ends its first field. `add --dryrun` plans the arrivals.
+  A question's remedy ends its first field. `add --dryrun` plans the arrivals
+  and prints the `check`, `preflight`, and dry `apply` lines.
 - `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
   `no-damage.tsv`, and `no-crc32.tsv` into the new folder `--out` from the
   `--batch` save file of `inspect scan` and the `--cache` folder alone,
