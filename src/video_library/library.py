@@ -1404,6 +1404,22 @@ class Library:
     def _new_infos(self) -> dict[str, InfoFile]:
         """The new INFO.yaml of each library folder, by its path.
 
+        Before the title facts, the stops come in this order: a kept entry of a
+        file that leaves the library, 2 new videos of one file name in one
+        INFO.yaml, an entry under the new name of a carried entry, an old CRC32
+        value under the new name of a renamed or moved file when a folder with
+        kept entries carries none of them, kept entries or CRC32 values without
+        a new file, a kept video that loses its old entry, the TMDb id of a
+        collection folder, a TMDb id that reaches 2 new files, and a TMDb id
+        that reaches no new file; a stop of an old INFO.yaml (a kept key
+        without an entry, a size over the limit, or a CRC32 date that is no
+        date) comes where the plan first reads that value. The title facts stop
+        in 1 pass: folder by folder in sorted order; in 1 folder, the films
+        stop in old-path order before the TMDb ids, and the old ids before the
+        rule ids. After the pass, an old CRC32 value under the new name of a
+        renamed or moved file stops, and then the text of a new INFO.yaml stops
+        on a kept entry that covers a new file.
+
         Raises
         ------
         ValueError
@@ -1433,20 +1449,11 @@ class Library:
             names = ', '.join(videos)
             raise ValueError(f'files of one name in {path}: {names}')
         items: dict[str, list[tuple[str, InfoItem]]] = {}
-        films: dict[str, list[tuple[str, tuple[str | None, ...]]]] = {}
         for path in self._videos:
             target = self._targets[path]
             folder = self._tree.place(target).folder
             if not folder:
                 continue
-            rule = self._rules[path]
-            if rule and rule.movie:
-                film = (path, self._film_keys(path, folder))
-                group = films.setdefault(folder, [])
-                for other in group:
-                    if _clashes(other[1], film[1]):
-                        raise _two_film_sets(folder, other, film)
-                group.append(film)
             # A folder keeps its INFO.yaml when all its videos carry entries.
             items.setdefault(folder, [])
             if path not in self._carried:
@@ -1492,25 +1499,22 @@ class Library:
                 f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
                 'no new INFO.yaml; keep the old file'
             )
-        shows: dict[str, str] = {}
-        collections: dict[str, str] = {}
-        orders: dict[str, str] = {}
-        for folder, group in films.items():
-            shows[folder], collections[folder], orders[folder] = _merged_set(
-                group
-            )
+        # A read of the show reads every title fact of its folder.
+        shows = {
+            folder: self._info_titles[folder].show for folder in sorted(items)
+        }
         return {
             Layout.of(folder).info: InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
-                show=shows.get(folder, ''),
+                show=shows[folder],
                 verified_on=self._verified_on,
                 kept_entries=self._carried_entries.get(folder, {}),
                 kept_crc32=self._kept_crc32.get(folder, {}),
                 kept_verified_on=self._kept_dates.get(folder, ''),
                 kept_files=self._kept_files.get(folder, []),
                 library_folder=folder,
-                collection=collections.get(folder, ''),
-                order=orders.get(folder, ''),
+                collection=self._info_titles[folder].collection,
+                order=self._info_titles[folder].order,
                 tmdb=self._folder_ids.get(folder),
             )
             for folder in sorted(items)

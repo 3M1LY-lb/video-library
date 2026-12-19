@@ -4161,6 +4161,16 @@ class LibraryTests(TestCase):
         t.library._moved = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
         t.library._folder_ids = {'shows/x': 7}
+        t.library._info_titles = defaultdict(
+            lambda: Mock(
+                spec=['show', 'collection', 'order', 'tmdb'],
+                show='',
+                collection='',
+                order='',
+                tmdb=None,
+            )
+        )
+        t.library._info_titles['movies/m.2001'].show = 'x'
         t.library._id_folders = {}
         t.library._old_video_infos = {}
 
@@ -4232,6 +4242,42 @@ class LibraryTests(TestCase):
                 ],
             )
             show.width.assert_called_once_with('shows/x')
+
+        with t.subTest('raises the stop of the first folder by name'):
+            t.library.__dict__.pop('_info_files', None)
+            titles = {
+                folder: Mock(spec=['show', 'collection', 'order', 'tmdb'])
+                for folder in ('shows/x', 'movies/m.2001')
+            }
+            for folder, title in titles.items():
+                type(title).show = PropertyMock(side_effect=ValueError(folder))
+
+            with (
+                patch.dict(t.library._info_titles, titles),
+                t.assertRaises(ValueError) as caught,
+            ):
+                t.library._info_files
+
+            t.assertEqual(str(caught.exception), 'movies/m.2001')
+
+        with t.subTest('raises the title stops before the kept values'):
+            t.library.__dict__.pop('_info_files', None)
+            title = Mock(spec=['show', 'collection', 'order', 'tmdb'])
+            type(title).show = PropertyMock(side_effect=ValueError('x'))
+
+            with (
+                patch.dict(t.library._info_titles, {'shows/x': title}),
+                patch.object(
+                    Library,
+                    '_kept_crc32',
+                    new_callable=PropertyMock,
+                    side_effect=ValueError('kept crc32'),
+                ),
+                t.assertRaises(ValueError) as caught,
+            ):
+                t.library._info_files
+
+            t.assertEqual(str(caught.exception), 'x')
 
         with t.subTest('keeps both files of a shared target in order'):
             info_file_class.reset_mock()
@@ -4418,68 +4464,6 @@ class LibraryTests(TestCase):
                 tmdb=None,
             )
 
-        t.library._placements = {
-            'm.mkv': placement('movie', crc32=''),
-            'n.mkv': placement('movie', crc32=''),
-        }
-        t.library._rules = {
-            'm.mkv': rule(movie='m.2001'),
-            'n.mkv': rule(movie='m.2001'),
-        }
-        t.library._targets = {
-            'm.mkv': 'movies/m.2001/m.2001.en.mkv',
-            'n.mkv': 'movies/m.2001/m.2001.ja.mkv',
-        }
-        t.library._carried = {
-            'm.mkv': 'm.2001.en.mkv',
-            'n.mkv': 'm.2001.ja.mkv',
-        }
-        film_keys = patch.object(
-            type(t.library),
-            '_film_keys',
-            autospec=True,
-            side_effect=lambda *args: keys[args[1]],
-        )
-        for name, keys in (
-            ('a film without an old file joins the set of the folder',
-             {'m.mkv': ('x', 'x', '090.0'), 'n.mkv': (None, None, None)}),
-            ('a film without an old file before a film with one joins it',
-             {'m.mkv': (None, None, None), 'n.mkv': ('x', 'x', '090.0')}),
-            ('the rule values of two films join',
-             {'m.mkv': ('x', None, None), 'n.mkv': (None, 'x', '090.0')}),
-        ):  # fmt: skip
-            with t.subTest(name):
-                info_file_class.reset_mock()
-                t.library.__dict__.pop('_info_files', None)
-
-                with film_keys:
-                    t.library._info_files
-
-                kwargs = info_file_class.call_args.kwargs
-                t.assertEqual(
-                    (kwargs['show'], kwargs['collection'], kwargs['order']),
-                    ('x', 'x', '090.0'),
-                )
-
-        with t.subTest('raises the error of two sets of film keys'):
-            t.library.__dict__.pop('_info_files', None)
-            keys = {'m.mkv': ('x', 'x', '090.0'), 'n.mkv': ('y', None, None)}
-
-            with (
-                film_keys,
-                patch(f'{SRC}._two_film_sets', autospec=True) as two_sets,
-                t.assertRaises(ValueError) as caught,
-            ):
-                two_sets.return_value = ValueError('two')
-                t.library._info_files
-
-            t.assertIs(caught.exception, two_sets.return_value)
-            two_sets.assert_called_once_with(
-                'movies/m.2001',
-                ('m.mkv', ('x', 'x', '090.0')),
-                ('n.mkv', ('y', None, None)),
-            )
-
         with t.subTest('marks the item of a copy'):
             t.library.__dict__.pop('_info_files', None)
             t.library._placements = {
@@ -4635,6 +4619,9 @@ class LibraryTests(TestCase):
             t.library._targets = {
                 'c.mkv': 'movies/saga/020.0.m.2001/m.2001.mkv'
             }
+            title = t.library._info_titles['movies/saga/020.0.m.2001']
+            title.collection = 'saga'
+            title.order = '020.0'
             t.library._attributes = {'c.mkv': sentinel.c}
             t.library._kept_entries = {}
             t.library._copy_cases = {}
