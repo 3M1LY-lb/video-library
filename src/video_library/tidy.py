@@ -235,6 +235,11 @@ class _Tidy:
                 'differ only in letter case, so this version cannot tidy the '
                 'folder'
             )
+        if self._target_in_scan:
+            return (
+                f'{self._split_text}; the scan holds a folder of the target '
+                'name, so this version cannot tidy the folder'
+            )
         return (
             f'{self._split_text}; rename each folder to its target name, '
             "then run 'inspect scan' and 'tidy' again"
@@ -244,13 +249,20 @@ class _Tidy:
     def _split_folders(self) -> list[tuple[str, str]]:
         """Each pair of a saved folder and the name of a folder of
         `_new_folders`, in sorted order: the 2 paths differ only in letter
-        case, and so do the 2 names."""
+        case, and so do the 2 names. A pair whose target name the scan
+        holds beside the saved folder counts only when a file stays in the
+        saved folder (`_unmoved_folders`)."""
         return sorted(
             (folder, new.rpartition('/')[2])
             for folder in self._batch.folders
             for new in self._new_folders
                 if folder.casefold() == new.casefold()
                 and folder.rpartition('/')[2] != new.rpartition('/')[2]
+                and (
+                    folder.rpartition('/')[0] + '/' + new.rpartition('/')[2]
+                    not in self._batch.folders
+                    or folder in self._unmoved_folders
+                )
         )  # fmt: skip
 
     @property
@@ -284,7 +296,12 @@ class _Tidy:
         """Each folder, at every depth, of the old path of each row of the
         plan of `_draft` whose new path differs from it at most in letter
         case."""
-        raise NotImplementedError
+        return frozenset(
+            folder
+            for row in self._draft_plan.rows
+                if row.new.casefold() == row.old.casefold()
+            for folder in folders_of(row.old)
+        )  # fmt: skip
 
     @property
     def _info_question(self) -> str:
@@ -344,7 +361,10 @@ class _Tidy:
     def _target_in_scan(self) -> bool:
         """Whether the scan holds the target folder of a folder of
         `_split_folders` beside that folder."""
-        raise NotImplementedError
+        return any(
+            (folder.rpartition('/')[0] + '/' + name) in self._batch.folders
+            for folder, name in self._split_folders
+        )
 
     @property
     def _split_text(self) -> str:
