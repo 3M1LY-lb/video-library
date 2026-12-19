@@ -17,7 +17,7 @@ from .catalog import Catalog, Rule
 from .controls import escaped
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
-from .library import Library
+from .library import SUBTITLE_FOLDERS, Library
 from .listing import Listing
 from .names import YEAR_WORD, slug
 from .paths import SHOW_NFO, is_video
@@ -61,9 +61,13 @@ _CASES = {
         ),
     ),
 }
-# The placement kinds of a file that follows the video of its episode,
-# besides an `.nfo` file.
+# The placement kinds of a file that follows the video of its episode.
 _FOLLOWERS = frozenset(('subtitle', 'thumb'))
+# The name of an `.nfo` file that follows no video: the `.nfo` file of a
+# show or of a season.
+_FOLDER_NFO = re.compile(
+    rf'{re.escape(SHOW_NFO)}|season[0-9]*\.nfo', re.IGNORECASE
+)
 
 
 class Tidy:
@@ -324,13 +328,11 @@ class Tidy:
     def _own_paths(self) -> frozenset[str]:
         """The path of each file that the plan of `_draft` moves onto its
         own path, and of each saved `.nfo` file with the name of a video
-        that this plan leaves at its own path.
-
-        Raises
-        ------
-        ValueError
-            The plan refuses the listing or `_draft`.
+        that this plan leaves at its own path. It holds no path when the
+        plan stops (`note`).
         """
+        if self.note:
+            return frozenset()
         return frozenset(
             row.old
             for row in self._draft_plan.rows
@@ -346,7 +348,14 @@ class Tidy:
     def note(self) -> str:
         """The note of a plan of `_draft` that stops: `note:` and its stop
         text, or ''."""
-        raise NotImplementedError
+        try:
+            self._draft_plan.rows  # noqa: B018
+        except ValueError as stop:
+            return (
+                'note: tidy keeps no file at its own path, because the plan '
+                f'of the catalog stops: {stop}'
+            )
+        return ''
 
     @cached_property
     def _draft_plan(self) -> Library:
@@ -392,9 +401,7 @@ class Tidy:
         """Return the step of the saved file `path` below the target
         folder."""
         parts = path.split('/')[2:]
-        placement = Placement(
-            path, self._show_rule, listed_videos=self._videos
-        )
+        placement = self._placement(path)
         if any(part.casefold() == 'sample' for part in parts[:-1]):
             return _Step('ruling', _REMOVE, 'sample')
         if parts == ['INFO.yaml']:
@@ -409,12 +416,14 @@ class Tidy:
             return self._video_step(placement)
         if placement.kind == 'unplanned':
             return _Step('ruling', _REMOVE, 'unknown')
+        if self._orphan(path, placement):
+            return _Step('ruling', _REMOVE, 'orphan')
         return _Step('show')
 
     def _placement(self, path: str) -> Placement:
         """Return the placement of the saved file `path` under the show
         rule."""
-        raise NotImplementedError
+        return Placement(path, self._show_rule, listed_videos=self._videos)
 
     @cached_property
     def _show_rule(self) -> Rule | None:
@@ -462,15 +471,31 @@ class Tidy:
         return f'{self._show_keys}{title_key}'
 
     def _orphan(self, path: str, placement: Placement) -> bool:
-        """Return whether the saved file `path` of `placement` follows the
-        video of an episode, as a subtitle, a thumb or an `.nfo` file does,
-        and no saved video of that episode stands in its folder."""
-        raise NotImplementedError
+        """Return whether the saved file `path` of `placement` follows a
+        video that does not stand in its folder: a subtitle or a thumb
+        without a saved video of its episode, or an `.nfo` file without a
+        saved video of its stem that is neither `tvshow.nfo` nor the `.nfo`
+        file of a season."""
+        if path.lower().endswith('.nfo'):
+            return (
+                not _FOLDER_NFO.fullmatch(path.rpartition('/')[2])
+                and path.rpartition('.')[0] not in self._videos
+            )
+        code = _code(path, placement)
+        return (
+            placement.kind in _FOLLOWERS
+            and None not in code
+            and code not in self._video_codes
+        )
 
     @cached_property
     def _video_codes(self) -> frozenset[tuple[str, int | None, int | None]]:
         """The `_code` of each saved video below the target folder."""
-        raise NotImplementedError
+        return frozenset(
+            _code(path, self._placement(path))
+            for path in self._files
+                if is_video(path)
+        )  # fmt: skip
 
     @cached_property
     def _own_videos(self) -> frozenset[str]:
@@ -664,4 +689,11 @@ def _code(
     """Return the folder of the video of the file `path`, with the season
     and the episode of its `placement`: the folder of the file, or the
     folder above its last subtitle folder."""
-    raise NotImplementedError
+    folders = path.split('/')[:-1]
+    subtitles = [
+        index
+        for index, folder in enumerate(folders)
+            if folder.lower() in SUBTITLE_FOLDERS
+    ]  # fmt: skip
+    base = folders[: subtitles[-1]] if subtitles else folders
+    return ('/'.join(base), placement.season, placement.episode)
