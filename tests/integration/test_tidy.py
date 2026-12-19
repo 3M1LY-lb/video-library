@@ -4,6 +4,7 @@ cache on disk."""
 import json
 import shlex
 import tomllib
+from collections.abc import Callable
 from contextlib import redirect_stdout
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -588,24 +589,15 @@ class TidyPlanTests(TestCase):
                 f'{SHOW}/INFO.yaml',
             ]
 
-            codes, printed, _, tables = proof_run(
+            codes, printed, rows, _ = proof_run(
                 base, 'shows/Show.X', False, paths, proof_document()
             )
 
-            t.assertEqual(codes, [0], printed)
-            t.assertEqual(
-                printed.splitlines(),
-                [
-                    (
-                        'question: the name of shows/Show.X differs from the '
-                        'target name show.x only in letter case, and the plan '
-                        'removes its INFO.yaml without a new one: rename the '
-                        "folder to show.x, then run 'inspect scan' and 'tidy' "
-                        'again'
-                    )
-                ],
-            )
-            t.assertEqual(tables, {})
+            kept = 'shows/Show.X/INFO.yaml'
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(info_rows(rows), [['keep', kept, kept]])
+            t.assertIn(f'file\tpath={kept}\trule=keep', printed.splitlines())
+            t.assertIn('case-only names: 2', printed.splitlines())
 
         info = [
             f'{SHOW}/Show.X.S01E01.Pilot.One.mkv',
@@ -616,25 +608,17 @@ class TidyPlanTests(TestCase):
             base = t.base / 'r-info-video'
             base.mkdir()
 
-            codes, printed, _, tables = proof_run(
+            codes, printed, rows, _ = proof_run(
                 base, SHOW, False, info, proof_document()
             )
 
-            t.assertEqual(codes, [0], printed)
-            t.assertEqual(
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(info_rows(rows), [['keep', info[2], info[2]]])
+            t.assertIn(
+                f'file\tpath={info[0]}\trule=keep\tname=differs from the '
+                'target only in case',
                 printed.splitlines(),
-                [
-                    (
-                        f'question: the name of {info[0]} differs from the '
-                        'target name show.x.s01e01.pilot.one.mkv only in '
-                        'letter case, and the plan removes '
-                        f'{SHOW}/INFO.yaml without a new one: rename it to '
-                        "show.x.s01e01.pilot.one.mkv, then run 'inspect "
-                        "scan' and 'tidy' again"
-                    )
-                ],
             )
-            t.assertEqual(tables, {})
 
         with t.subTest('(r) the same files after a rename of the video'):
             base = t.base / 'r-info-video-renamed'
@@ -660,22 +644,14 @@ class TidyPlanTests(TestCase):
             base = t.base / 'r-info-twin'
             base.mkdir()
 
-            codes, printed, _, tables = proof_run(
+            codes, printed, rows, _ = proof_run(
                 base, SHOW, False, twin_info, seasons_document()
             )
 
-            t.assertEqual(codes, [0], printed)
+            t.assertEqual(codes, [0, 0, 0], printed)
             t.assertEqual(
-                printed.splitlines(),
-                [
-                    (
-                        f'question: the name of {SHOW}/S01 differs from the '
-                        'target name s01 only in letter case, and the plan '
-                        f'removes {SHOW}/INFO.yaml without a new one{TWIN}'
-                    )
-                ],
+                info_rows(rows), [['keep', twin_info[3], twin_info[3]]]
             )
-            t.assertEqual(tables, {})
 
         with t.subTest('(r) the same season beside a placed video'):
             base = t.base / 'r-info-twin-placed'
@@ -1357,20 +1333,9 @@ class TidyFilmPlanTests(TestCase):
 
             run = film_run(t.base / 'ad', NEW, names, texts)
 
-            t.assertEqual(run.codes, [0], run.printed)
-            t.assertEqual(
-                run.printed.splitlines(),
-                [
-                    (
-                        f'question: the name of {names[0]} differs from the '
-                        'target name film.x.mkv only in letter case, and the '
-                        f'plan removes {names[1]} without a new one: rename '
-                        "it to film.x.mkv, then run 'inspect scan' and "
-                        "'tidy' again"
-                    )
-                ],
-            )
-            t.assertEqual(run.tables, {})
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(info_rows(run.rows), [['keep', names[1], names[1]]])
+            t.assertEqual(run.faults, [])
 
         with t.subTest('(ad) the same files after a rename of the video'):
             names = [f'{NEW}/film.x.mkv', f'{NEW}/INFO.yaml']
@@ -1950,74 +1915,18 @@ class PlanCommandTests(TestCase):
                     'crc32_verified: 2001-01-01\n',
                 )
 
-                codes, printed, new = command_run(
-                    t.base / label, folder, video, info, document
+                codes, printed, _, text = info_run(
+                    t.base / label,
+                    [f'{folder}/INFO.yaml', f'{folder}/{video}'],
+                    info,
+                    document,
                 )
 
+                new = InfoText(text, 'INFO.yaml')
                 old = InfoText(info, f'{folder}/INFO.yaml')
                 t.assertEqual(codes, [0, 0, 0], printed)
                 t.assertIn(' --verified-on=2001-02-03 ', printed)
                 t.assertEqual(carried(new), carried(old))
-
-
-def command_run(
-    base: Path, folder: str, video: str, info: str, document: dict[str, Any]
-) -> tuple[list[int], str, InfoText]:
-    """Write under `base` the save file of the library folder `folder` with
-    an old INFO.yaml and the video `video`, the cache entry `document`, and
-    the text `info` of that INFO.yaml in a texts folder. Run tidy, then the
-    plan command that tidy prints with the texts folder in place of
-    `<texts>`, then check. Return the exit codes, the printed text, and
-    the new INFO.yaml of the plan."""
-    base.mkdir()
-    files = [f'{folder}/INFO.yaml', f'{folder}/{video}']
-    entries = [
-        ('d', folder.partition('/')[0]),
-        ('d', folder),
-        *(('f', path) for path in files),
-    ]
-    write_save_file(base / 'lib.json', base / 'drive', entries)
-    store(base / 'cache', document)
-    copy = base / 'texts' / files[0]
-    copy.parent.mkdir(parents=True)
-    copy.write_text(info)
-    tidy = base / 'tidy'
-    with redirect_stdout(StringIO()) as printed:
-        codes = [
-            main(
-                ['tidy', folder, '--batch', f'{base}/lib.json',
-                 '--cache', f'{base}/cache', '--out', str(tidy)]
-            )
-        ]  # fmt: skip
-        line = next(
-            line
-            for line in printed.getvalue().splitlines()
-                if line.startswith('video-library plan ')
-        )  # fmt: skip
-        words = [
-            word.replace('<texts>', str(base / 'texts'))
-            for word in shlex.split(line)
-        ]
-        codes += [
-            main(words[1:]),
-            main(
-                ['check', '--listing', f'{tidy}/listing.tsv',
-                 '--plan', f'{tidy}/plan/plan.tsv',
-                 '--catalog', f'{tidy}/catalog.toml']
-            ),
-        ]  # fmt: skip
-    rows = [
-        line.split('\t')
-        for line in (tidy / 'plan/plan.tsv').read_text().splitlines()
-    ]
-    path = next(
-        row[2]
-        for row in rows
-            if row[0] == 'create'
-            and row[2].endswith('/INFO.yaml')
-    )  # fmt: skip
-    new = InfoText((tidy / 'plan/preview' / path).read_text(), path)
-    return codes, printed.getvalue(), new
 
 
 def carried(info: InfoText) -> tuple[list[str], list[str], str]:
@@ -2028,3 +1937,179 @@ def carried(info: InfoText) -> tuple[list[str], list[str], str]:
         list(info.crc32.values()),
         info.verified_on,
     )
+
+
+class TidyInfoTests(TestCase):
+    """Integration tests for the old INFO.yaml of a folder that
+    video_library.tidy plans, with video_library.cli.main: plan and check
+    read the files of tidy."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_kept(t) -> None:
+        for label, files, document in (
+            (
+                'a video with its subtitle and its nfo file',
+                [
+                    f'{SHOW}/INFO.yaml',
+                    f'{SHOW}/s01/Show.X.S01E02.Second.mkv',
+                    f'{SHOW}/s01/Show.X.S01E02.Second.en.srt',
+                    f'{SHOW}/s01/Show.X.S01E02.Second.nfo',
+                ],
+                seasons_document(),
+            ),
+            (
+                '2 season folders',
+                [
+                    f'{SHOW}/INFO.yaml',
+                    f'{SHOW}/S01/show.x.s01e02.second.mkv',
+                    f'{SHOW}/S02/show.x.s02e01.last.mkv',
+                ],
+                seasons_document(),
+            ),
+            (
+                'a film folder',
+                ['movies/Film.X/INFO.yaml', 'movies/Film.X/film.x.mkv'],
+                film_document(),
+            ),
+            (
+                'a film video with its subtitle and its nfo file',
+                [
+                    f'{NEW}/INFO.yaml',
+                    f'{NEW}/Film.X.mkv',
+                    f'{NEW}/Film.X.en.srt',
+                    f'{NEW}/Film.X.nfo',
+                ],
+                film_document(),
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                info = old_info(
+                    *(path for path in files if path.endswith('.mkv'))
+                )
+
+                codes, printed, rows, new = info_run(
+                    base, files, info, document
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(info_rows(rows), [['keep', files[0], files[0]]])
+                t.assertEqual(new, '')
+
+
+def old_info(*videos: str) -> str:
+    """Return the text of an old INFO.yaml with 1 entry per video of
+    `videos` under its file name, each with its own resolution, and the
+    CRC32 value of each."""
+    names = [video.rpartition('/')[2] for video in videos]
+    sizes = ['480p', '576p', '720p', '1080p']
+    values = ''.join(
+        f"  {name}: '0000000{count}'\n" for count, name in enumerate(names, 1)
+    )
+    return info_of(
+        *(entry(name, sizes[count % 4]) for count, name in enumerate(names)),
+        crc32=f'crc32:\n{values}crc32_verified: 2001-01-01\n',
+    )
+
+
+def info_run(
+    base: Path,
+    files: list[str],
+    info: str,
+    document: dict[str, Any],
+    edit: Callable[[str], str] | None = None,
+) -> tuple[list[int], str, list[list[str]], str]:
+    """Write under `base` the save file of the files `files` and of the
+    folders above them, the cache entry `document`, and in a texts folder
+    the text `info` of the old INFO.yaml `files[0]` and a text of each
+    `.nfo` file. Run tidy on the folder of `files[0]`; when it writes a
+    catalog, apply `edit` to the catalog, run the plan command that tidy
+    prints with the texts folder in place of `<texts>`, then check. Return
+    the exit codes, the printed text, the rows of plan.tsv, and the text
+    of the new INFO.yaml of the plan or ''."""
+    base.mkdir()
+    folders = sorted(
+        {
+            str(above)
+            for path in files
+            for above in Path(path).parents
+                if str(above) != '.'
+        }
+    )  # fmt: skip
+    entries = [
+        *(('d', path) for path in folders),
+        *(('f', path) for path in files),
+    ]
+    write_save_file(base / 'lib.json', base / 'drive', entries)
+    store(base / 'cache', document)
+    folder = files[0].rpartition('/')[0]
+    nfo = (
+        '<movie></movie>\n'
+        if folder.startswith('movies/')
+        else '<episodedetails></episodedetails>\n'
+    )
+    copies = {
+        files[0]: info,
+        **{path: nfo for path in files if path.endswith('.nfo')},
+    }
+    for path, text in copies.items():
+        (base / 'texts' / path).parent.mkdir(parents=True, exist_ok=True)
+        (base / 'texts' / path).write_text(text)
+    tidy = base / 'tidy'
+    with redirect_stdout(StringIO()) as printed:
+        codes = [
+            main(
+                ['tidy', folder, '--batch', f'{base}/lib.json',
+                 '--cache', f'{base}/cache', '--out', str(tidy)]
+            )
+        ]  # fmt: skip
+        catalog = tidy / 'catalog.toml'
+        if catalog.exists():
+            if edit:
+                catalog.write_text(edit(catalog.read_text()))
+            line = next(
+                line
+                for line in printed.getvalue().splitlines()
+                    if line.startswith('video-library plan ')
+            )  # fmt: skip
+            words = [
+                word.replace('<texts>', str(base / 'texts'))
+                for word in shlex.split(line)
+            ]
+            codes += [
+                main(words[1:]),
+                main(
+                    ['check', '--listing', f'{tidy}/listing.tsv',
+                     '--plan', f'{tidy}/plan/plan.tsv',
+                     '--catalog', str(catalog)]
+                ),
+            ]  # fmt: skip
+    table = tidy / 'plan/plan.tsv'
+    lines = table.read_text().splitlines() if table.exists() else []
+    rows = [line.split('\t') for line in lines]
+    new = next(
+        (
+            row[2]
+            for row in rows
+                if row[0] == 'create'
+                and row[2].endswith('/INFO.yaml')
+        ),
+        '',
+    )  # fmt: skip
+    preview = tidy / 'plan/preview' / new
+    return codes, printed.getvalue(), rows, preview.read_text() if new else ''
+
+
+def info_rows(rows: list[list[str]]) -> list[list[str]]:
+    """Return the action, the old path and the new path of each row of
+    `rows` whose old or new path is an INFO.yaml."""
+    return [
+        row[:3]
+        for row in rows
+            if row[1].endswith('/INFO.yaml')
+            or row[2].endswith('/INFO.yaml')
+    ]  # fmt: skip

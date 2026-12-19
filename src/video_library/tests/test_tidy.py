@@ -249,6 +249,7 @@ class _TidyTests(TestCase):
 
         t.assertEqual(ret, frozenset({'m', 'm/X', 'm/X/S1'}))
 
+    @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_remedy', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_name', new_callable=PropertyMock)
@@ -257,8 +258,10 @@ class _TidyTests(TestCase):
         _info_name: PropertyMock,
         _info_part: PropertyMock,
         _info_remedy: PropertyMock,
+        _info_kept: PropertyMock,
     ) -> None:
         _info_remedy.return_value = ': r'
+        _info_kept.return_value = False
         for label, name, part, question in (
             (
                 'asks for the rename of a folder that loses its INFO.yaml',
@@ -296,6 +299,50 @@ class _TidyTests(TestCase):
                 ret = t.tidy._info_question
 
                 t.assertEqual(ret, question)
+
+        with t.subTest('is empty when the catalog keeps the INFO.yaml'):
+            _info_kept.return_value = True
+            _info_name.return_value = 'show.x'
+
+            ret = t.tidy._info_question
+
+            t.assertEqual(ret, '')
+
+    @patch(f'{SRC}._Tidy._own_paths', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._placed_steps', new_callable=PropertyMock)
+    def test__info_kept(
+        t, _placed_steps: PropertyMock, _own_paths: PropertyMock
+    ) -> None:
+        info = {'shows/Show.X/INFO.yaml': tidy._Step('remove', 'r')}
+        title = tidy._Step('title', 'k')
+        nfo = tidy._Step('keep', KEEP)
+        for label, steps, own, kept in (
+            (
+                'holds when the plan keeps each video at its own path',
+                {'shows/Show.X/a.mkv': title, 'shows/Show.X/tvshow.nfo': nfo},
+                {'shows/Show.X/a.mkv'},
+                True,
+            ),
+            (
+                'fails for a video that the catalog places',
+                {'shows/Show.X/a.mkv': title, 'shows/Show.X/b.mkv': title},
+                {'shows/Show.X/a.mkv'},
+                False,
+            ),
+            (
+                'fails without a video at its own path',
+                {'shows/Show.X/tvshow.nfo': nfo},
+                set(),
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                _placed_steps.return_value = info | steps
+                _own_paths.return_value = frozenset(own)
+
+                ret = t.tidy._info_kept
+
+                t.assertEqual(ret, kept)
 
     @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
@@ -1185,24 +1232,39 @@ class TidyTests(TestCase):
         t.assertEqual(ret, frozenset({('shows/x/s1', 1, 2)}))
         _placement.assert_called_once_with(t.tidy, 'shows/x/s1/a.mkv')
 
+    @patch(f'{SRC}.Tidy._info_kept', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
-    def test__steps(t, _placed_steps: PropertyMock, _own_paths: Mock) -> None:
+    def test__steps(
+        t,
+        _placed_steps: PropertyMock,
+        _own_paths: PropertyMock,
+        _info_kept: PropertyMock,
+    ) -> None:
         _placed_steps.return_value = {
+            'shows/x/INFO.yaml': tidy._Step('remove', 'r'),
             'shows/x/a.srt': tidy._Step('show'),
             'shows/x/b.srt': tidy._Step('show'),
         }
         _own_paths.return_value = frozenset({'shows/x/a.srt'})
+        for label, kept, info in (
+            ('keeps the INFO.yaml of _info_kept', True, ('keep', KEEP)),
+            ('removes the INFO.yaml', False, ('remove', 'r')),
+        ):
+            with t.subTest(label):
+                _info_kept.return_value = kept
+                t.tidy.__dict__.pop('_steps', None)
 
-        ret = t.tidy._steps
+                ret = t.tidy._steps
 
-        t.assertEqual(
-            ret,
-            {
-                'shows/x/a.srt': tidy._Step('keep', KEEP),
-                'shows/x/b.srt': tidy._Step('show'),
-            },
-        )
+                t.assertEqual(
+                    ret,
+                    {
+                        'shows/x/INFO.yaml': tidy._Step(*info),
+                        'shows/x/a.srt': tidy._Step('keep', KEEP),
+                        'shows/x/b.srt': tidy._Step('show'),
+                    },
+                )
 
     @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock, return_value='')
     @patch(

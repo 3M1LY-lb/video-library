@@ -355,6 +355,14 @@ class _Tidy:
         )
 
     @property
+    def _info_kept(self) -> bool:
+        """Whether the catalog keeps the old INFO.yaml at `_info_path`:
+        `_own_paths` holds each saved video below the target folder, and 1
+        or more, so that the plan of the catalog places no video and writes
+        no INFO.yaml."""
+        raise NotImplementedError
+
+    @property
     def _info_name(self) -> str:
         """The name of the folder of a new INFO.yaml of the plan of
         `_draft` whose path differs from `_info_path` only in letter case,
