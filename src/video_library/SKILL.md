@@ -42,17 +42,9 @@ Its drive commands apply, verify, and undo that plan.
   `--label`, `--custom-collection`, `--order`, `--type`, `--replace` takes 1
   folder; `add --replace` moves the held film folder to `_removed/`.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals.
-- `tidy <folder>` writes into the new folder `--out`, outside the
-  library root, the `listing.tsv` of the show folder `shows/<x>` and of
-  its `_removed/` twin. It reads only the `--batch` save file and the
-  `--cache` folder.
-  It writes `catalog.toml`: a rule per file with a cached title,
-  `keep` or `remove`, a `[[ruling]]` per file that it cannot place,
-  then the show rule. A cache miss prints 1 `question:` line and no
-  catalog, with exit 0. A subtitle or thumb with an episode code and
-  without its video in its folder, or an episode `.nfo` without a video
-  of its stem, gets the ruling `orphan.<n>`. A stop of the in-memory
-  plan prints `note: <stop>`; the catalog then has no own-path `keep`.
+- `tidy shows/<x>` writes `listing.tsv` and `catalog.toml` into the new
+  folder `--out` from the `--batch` save file and the `--cache` folder
+  alone. A cache miss prints `question:` and exits 0. See the README.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
