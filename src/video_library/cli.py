@@ -35,7 +35,7 @@ from .records import (
     print_fields,
     print_record,
 )
-from .tidy import Tidy
+from .tidy import FilmTidy, Tidy
 from .tmdb import (
     Cache,
     Miss,
@@ -95,9 +95,9 @@ COLLECTION_HELP = 'The collection folder of the film.'
 ORDER_HELP = 'The order of the film in its collection, such as 010.0.'
 TYPE_HELP = 'The kind of the title; a film without this flag.'
 TIDY_HELP = (
-    'write the listing and the catalog that tidy 1 show folder of the '
-    'library; exit 0 when it writes the files, also with a question or an '
-    'open ruling, and 1 on a stop'
+    'write the listing and the catalog that tidy 1 show folder or 1 film '
+    'folder of the library; exit 0 when it writes the files, also with a '
+    'question or an open ruling, and 1 on a stop'
 )
 TIDY_CACHE_HELP = 'The cache folder of the TMDb facts.'
 TIDY_OUT_HELP = 'The new folder of listing.tsv and catalog.toml.'
@@ -270,7 +270,9 @@ def _parser() -> ArgumentParser:
     )
     _add_arrivals(add)
     tidy = commands.add_parser('tidy', help=TIDY_HELP)
-    tidy.add_argument('folder', help='the show folder, such as shows/x')
+    tidy.add_argument(
+        'folder', help='the show or film folder, such as shows/x or movies/x'
+    )
     tidy.add_argument('--batch', type=_batch, required=True, help=LIBRARY_HELP)
     tidy.add_argument(
         '--cache', type=Path, required=True, help=TIDY_CACHE_HELP
@@ -685,7 +687,8 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
 def _tidy(arguments: Namespace) -> int:
     """Write the files of the tidy of 1 library folder, or report a stop
     without a traceback."""
-    tidy = Tidy(arguments.folder, arguments.batch, _cache(arguments.cache))
+    kind = FilmTidy if arguments.folder.partition('/')[0] == 'movies' else Tidy
+    tidy = kind(arguments.folder, arguments.batch, _cache(arguments.cache))
     try:
         tidy.write(arguments.out)
         if tidy.question:
