@@ -695,6 +695,7 @@ def _tidy(arguments: Namespace) -> int:
             print_fields(fields)
         _print(f'files: {tidy.counts["file"]}')
         _print(f'rulings: {tidy.counts["ruling"]}')
+        _print(f'case-only names: {tidy.case_only_count}')
         if tidy.note:
             _print(tidy.note)
     except CHECK_STOPS as stop:

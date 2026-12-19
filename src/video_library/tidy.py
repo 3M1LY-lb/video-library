@@ -330,8 +330,8 @@ class Tidy:
     @cached_property
     def _own_paths(self) -> frozenset[str]:
         """The path of each file that the plan of `_draft` moves onto its
-        own path, and of each saved `.nfo` file with the name of a video
-        that this plan leaves at its own path. It holds no path when the
+        own path, letter case ignored, and of each saved `.nfo` file with
+        the name of a video of `_own_videos`. It holds no path when the
         plan stops (`note`).
         """
         if self.note:
@@ -339,7 +339,8 @@ class Tidy:
         return frozenset(
             row.old
             for row in self._draft_plan.rows
-                if row.action == 'move' and row.old == row.new
+                if row.action == 'move'
+                and row.old.casefold() == row.new.casefold()
         ).union(
             path
             for path in self._files
@@ -503,11 +504,12 @@ class Tidy:
     @cached_property
     def _own_videos(self) -> frozenset[str]:
         """The path without extension of each video that the plan of
-        `_draft` leaves at its own path."""
+        `_draft` leaves at its own path, letter case ignored."""
         return frozenset(
             row.old.rpartition('.')[0]
             for row in self._draft_plan.rows
-                if row.old == row.new and is_video(row.old)
+                if row.old.casefold() == row.new.casefold()
+                and is_video(row.old)
         )  # fmt: skip
 
     @property
@@ -595,11 +597,16 @@ class Tidy:
 
     def _file_record(self, path: str) -> list[str]:
         """Return the fields of the `file` record of the listed file
-        `path`: its step word, and its ruling id when it has one. A file of
-        the twin folder in `_removed/` has the step word `removed`."""
+        `path`: its step word, its ruling id when it has one, and the
+        `name` field of a file of `_case_paths`. A file of the twin folder
+        in `_removed/` has the step word `removed`."""
         step = self._steps.get(path, _Step('removed'))
         return record_fields(
-            'file', path=path, rule=step.rule, ruling=self._rulings.get(path)
+            'file',
+            path=path,
+            rule=step.rule,
+            ruling=self._rulings.get(path),
+            name=_CASE_NAME if path in self._case_paths else None,
         )
 
     @cached_property
@@ -607,13 +614,22 @@ class Tidy:
         """The path of each file of `_own_paths` whose stem is in
         `_case_stems`. The plan target of such a file, or of its video for
         an `.nfo` file, differs from it only in letter case."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path in self._own_paths
+                if path.rpartition('.')[0] in self._case_stems
+        )  # fmt: skip
 
     @cached_property
     def _case_stems(self) -> frozenset[str]:
         """The path without extension of each file that the plan of
         `_draft` moves to a path that differs only in letter case."""
-        raise NotImplementedError
+        return frozenset(
+            row.old.rpartition('.')[0]
+            for row in self._draft_plan.rows
+                if row.old != row.new
+                and row.old.casefold() == row.new.casefold()
+        )  # fmt: skip
 
     def _ruling_record(self, path: str) -> list[str]:
         """Return the fields of the `ruling` record of the file `path`."""
@@ -637,7 +653,7 @@ class Tidy:
         """The count of the files whose name differs from their plan
         target only in letter case, which the catalog keeps. Raises as
         `records` does."""
-        raise NotImplementedError
+        return len(self._case_paths)
 
 
 class _Step(NamedTuple):
