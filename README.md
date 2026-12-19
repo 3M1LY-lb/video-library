@@ -3147,8 +3147,8 @@ expired, so write the time of your own read.
   - it breaks this form: the line names the member path, and it shows an
     object or a list by its size, never by its members;
   - it nests objects and lists more than 6 levels deep;
-  - it holds more than 10 pages, 500 seasons, or 5000 episodes in a
-    season;
+  - it holds more than 501 pages (the show page and 1 page per season),
+    500 seasons, or 5000 episodes in a season;
   - a text holds a C0 or C1 control character, a lone surrogate, a line or
     paragraph separator, a control of text direction (U+202A to U+202E,
     U+2066 to U+2069), or a private-use character: the line names the
