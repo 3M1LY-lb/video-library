@@ -371,6 +371,21 @@ class TidyPlanTests(TestCase):
                     f'{SHOW}/s01/show.x.s01e01.pilot.one.srt',
                 ],
             ),
+            (
+                'files of an episode with names that differ only in case',
+                proof_document(),
+                [
+                    f'{SHOW}/Show.X.S01E01.Pilot.One-thumb.jpg',
+                    f'{SHOW}/Show.X.S01E01.Pilot.One.mkv',
+                    f'{SHOW}/Show.X.S01E01.Pilot.One.srt',
+                    f'{SHOW}/Show.X.S01E02-GRP.mkv',
+                ],
+                [
+                    f'{SHOW}/Show.X.S01E01.Pilot.One-thumb.jpg',
+                    f'{SHOW}/Show.X.S01E01.Pilot.One.mkv',
+                    f'{SHOW}/Show.X.S01E01.Pilot.One.srt',
+                ],
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')

@@ -1779,6 +1779,7 @@ class TidyTests(TestCase):
             tidy.note = ''
             tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
             tidy.counts = {'file': 1, 'ruling': 1}
+            tidy.case_only_count = 2
 
             ret = cli._tidy(arguments)
 
@@ -1793,7 +1794,12 @@ class TidyTests(TestCase):
                 [call(['file', 'path=a']), call(['ruling', 'id=r'])],
             )
             t.assertEqual(
-                _print.mock_calls, [call('files: 1'), call('rulings: 1')]
+                _print.mock_calls,
+                [
+                    call('files: 1'),
+                    call('rulings: 1'),
+                    call('case-only names: 2'),
+                ],
             )
 
         with t.subTest('prints the note of the tidy'):
@@ -1805,7 +1811,12 @@ class TidyTests(TestCase):
             t.assertEqual(ret, 0)
             t.assertEqual(
                 _print.mock_calls,
-                [call('files: 1'), call('rulings: 1'), call('note: n')],
+                [
+                    call('files: 1'),
+                    call('rulings: 1'),
+                    call('case-only names: 2'),
+                    call('note: n'),
+                ],
             )
 
         with t.subTest('reports a stop'):

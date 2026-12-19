@@ -68,6 +68,9 @@ _FOLLOWERS = frozenset(('subtitle', 'thumb'))
 _FOLDER_NFO = re.compile(
     rf'{re.escape(SHOW_NFO)}|season[0-9]*\.nfo', re.IGNORECASE
 )
+# The `name` value of the record of a file whose name differs from its
+# plan target only in letter case.
+_CASE_NAME = 'differs from the target only in case'
 
 
 class Tidy:
@@ -599,6 +602,19 @@ class Tidy:
             'file', path=path, rule=step.rule, ruling=self._rulings.get(path)
         )
 
+    @cached_property
+    def _case_paths(self) -> frozenset[str]:
+        """The path of each file of `_own_paths` whose stem is in
+        `_case_stems`. The plan target of such a file, or of its video for
+        an `.nfo` file, differs from it only in letter case."""
+        raise NotImplementedError
+
+    @cached_property
+    def _case_stems(self) -> frozenset[str]:
+        """The path without extension of each file that the plan of
+        `_draft` moves to a path that differs only in letter case."""
+        raise NotImplementedError
+
     def _ruling_record(self, path: str) -> list[str]:
         """Return the fields of the `ruling` record of the file `path`."""
         case = self._steps[path].case
@@ -615,6 +631,13 @@ class Tidy:
         """The count of the records of each kind, such as `file`. Raises as
         `records` does."""
         return Counter(fields[0] for fields in self.records)
+
+    @property
+    def case_only_count(self) -> int:
+        """The count of the files whose name differs from their plan
+        target only in letter case, which the catalog keeps. Raises as
+        `records` does."""
+        raise NotImplementedError
 
 
 class _Step(NamedTuple):

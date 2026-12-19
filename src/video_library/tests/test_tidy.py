@@ -632,6 +632,7 @@ class TidyTests(TestCase):
                 row_of('move', 'shows/x/b.srt', 'shows/x/c.srt'),
                 row_of('keep', 'shows/x/d.mkv', 'shows/x/d.mkv'),
                 row_of('move', 'shows/x/e.mkv', 'shows/x/f.mkv'),
+                row_of('move', 'shows/x/G.srt', 'shows/x/g.srt'),
             ],
         )
         t.batch.files = [
@@ -643,7 +644,10 @@ class TidyTests(TestCase):
         with t.subTest('holds the files at their own paths in the plan'):
             ret = t.tidy._own_paths
 
-            t.assertEqual(ret, frozenset({'shows/x/a.srt', 'shows/x/d.nfo'}))
+            t.assertEqual(
+                ret,
+                frozenset({'shows/x/a.srt', 'shows/x/G.srt', 'shows/x/d.nfo'}),
+            )
 
         with t.subTest('holds no path when the plan stops'):
             t.tidy.__dict__.pop('_own_paths', None)
@@ -749,12 +753,13 @@ class TidyTests(TestCase):
                 row_of('move', 'shows/x/b.mkv', 'shows/x/b.mkv'),
                 row_of('move', 'shows/x/c.mkv', 'shows/x/d.mkv'),
                 row_of('keep', 'shows/x/e.srt', 'shows/x/e.srt'),
+                row_of('move', 'shows/x/G.mkv', 'shows/x/g.mkv'),
             ],
         )
 
         ret = t.tidy._own_videos
 
-        t.assertEqual(ret, frozenset({'shows/x/a', 'shows/x/b'}))
+        t.assertEqual(ret, frozenset({'shows/x/a', 'shows/x/b', 'shows/x/G'}))
 
     @patch(f'{SRC}.Catalog', autospec=True)
     @patch(
@@ -803,10 +808,17 @@ class TidyTests(TestCase):
         autospec=True,
         side_effect=lambda head, **values: [head, values],
     )
+    @patch(
+        f'{SRC}.Tidy._case_paths',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/d.srt'}),
+    )
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
-    def test_records(t, _steps: PropertyMock, record_fields: Mock) -> None:
+    def test_records(
+        t, _steps: PropertyMock, _case_paths: PropertyMock, record_fields: Mock
+    ) -> None:
         _steps.return_value = {
-            'shows/x/d.srt': tidy._Step('show'),
+            'shows/x/d.srt': tidy._Step('keep', KEEP),
             'shows/x/s1/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
         }
 
@@ -821,11 +833,17 @@ class TidyTests(TestCase):
                         'path': '_removed/shows/x/c.srt',
                         'rule': 'removed',
                         'ruling': None,
+                        'name': None,
                     },
                 ],
                 [
                     'file',
-                    {'path': 'shows/x/d.srt', 'rule': 'show', 'ruling': None},
+                    {
+                        'path': 'shows/x/d.srt',
+                        'rule': 'keep',
+                        'ruling': None,
+                        'name': 'differs from the target only in case',
+                    },
                 ],
                 [
                     'file',
@@ -833,6 +851,7 @@ class TidyTests(TestCase):
                         'path': 'shows/x/s1/a.mkv',
                         'rule': 'ruling',
                         'ruling': 'no-code.1',
+                        'name': None,
                     },
                 ],
                 [
@@ -854,3 +873,41 @@ class TidyTests(TestCase):
         ret = t.tidy.counts
 
         t.assertEqual(ret, {'file': 2, 'ruling': 1})
+
+    @patch(f'{SRC}.Tidy._case_stems', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
+    def test__case_paths(
+        t, _own_paths: PropertyMock, _case_stems: PropertyMock
+    ) -> None:
+        _own_paths.return_value = frozenset(
+            {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/b.srt'}
+        )
+        _case_stems.return_value = frozenset({'shows/x/A'})
+
+        ret = t.tidy._case_paths
+
+        t.assertEqual(ret, frozenset({'shows/x/A.nfo', 'shows/x/A.srt'}))
+
+    @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
+    def test__case_stems(t, _draft_plan: PropertyMock) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'shows/x/A.mkv', 'shows/x/a.mkv'),
+                row_of('keep', 'shows/x/b.srt', 'shows/x/b.srt'),
+                row_of('move', 'shows/x/C.srt', 'shows/x/d.srt'),
+            ],
+        )
+
+        ret = t.tidy._case_stems
+
+        t.assertEqual(ret, frozenset({'shows/x/A'}))
+
+    @patch(
+        f'{SRC}.Tidy._case_paths',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/A.mkv', 'shows/x/A.srt'}),
+    )
+    def test_case_only_count(t, _case_paths: PropertyMock) -> None:
+        ret = t.tidy.case_only_count
+        t.assertEqual(ret, 2)

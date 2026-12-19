@@ -5846,5 +5846,5 @@ class TidyCommandTests(TestCase):
             ret.stdout,
             'file\tpath=_removed/shows/x/x.s01e01.srt\trule=removed\n'
             'file\tpath=shows/x/x.s01e01.mkv\trule=title\n'
-            'files: 2\nrulings: 0\n',
+            'files: 2\nrulings: 0\ncase-only names: 0\n',
         )
