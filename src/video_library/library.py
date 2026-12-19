@@ -2587,8 +2587,8 @@ class Library:
     @cached_property
     def _old_video_infos(self) -> dict[str, InfoText]:
         """The old INFO.yaml of the library folder of each video, by the
-        old path of the video. An old file whose rule keeps entries gives
-        none: its kept entries carry as they stand.
+        old path of the video. A video whose kept entry follows it takes
+        none: that entry carries as it stands.
 
         Raises
         ------
@@ -2607,7 +2607,7 @@ class Library:
         infos = {}
         for path in self._videos:
             folder = self._tree.place(path).folder
-            if folder in self._old_infos and folder not in self._kept_infos:
+            if folder in self._old_infos and path not in self._carried:
                 infos[path] = self._old_infos[folder]
         return infos
 
@@ -2629,25 +2629,29 @@ class Library:
 
     @cached_property
     def _old_keys(self) -> dict[str, frozenset[str]]:
-        """The keys under `files` and `crc32` of each old INFO.yaml whose
-        rule does not keep entries, by the folder of that file."""
-        return {
-            folder: frozenset({*info.entries, *info.crc32})
-            for folder, info in self._old_infos.items()
-                if folder not in self._kept_infos
-        }  # fmt: skip
+        """The keys under `files` and `crc32` of each old INFO.yaml outside
+        its kept entries, by the folder of that file."""
+        keys = {}
+        for folder, info in self._old_infos.items():
+            names = {*info.entries, *info.crc32}
+            kept = self._kept_entries.get(folder, {})
+            keys[folder] = frozenset(names - kept.keys())
+        return keys
 
     def _old_entry(self, path: str, info: InfoText) -> dict[str, str] | None:
         """Return the attributes of the old entry of one video in its old
         INFO.yaml, or None: the entry of its old file name when the video
         owns that key (`_owns`), else the entry of one of its episode
-        codes, of a range of its episodes, or of its folder (`entry_key`)."""
+        codes, of a range of its episodes, or of its folder (`entry_key`).
+        A key that the folder keeps gives None: its entry stands as it is."""
         name = path.rpartition('/')[2]
         attributes = info.attributes
         if self._owns(path) and name in attributes:
-            return attributes[name]
-        key = entry_key(attributes, self._old_item(path))
-        return None if key is None else attributes[key]
+            key = name
+        else:
+            key = entry_key(attributes, self._old_item(path))
+        kept = self._kept_entries.get(self._tree.place(path).folder, {})
+        return None if key is None or key in kept else attributes[key]
 
     def _old_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one video at its old path: its old
