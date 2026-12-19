@@ -298,6 +298,13 @@ class Library:
         ]
 
     @cached_property
+    def crc32_dates(self) -> list[tuple[str, str, dict[str, int]]]:
+        """The path, the test date, and the count of the CRC32 values of
+        each other test date of each new INFO.yaml with more than one date
+        beside a carried value (`InfoFile.crc32_dates`)."""
+        raise NotImplementedError
+
+    @cached_property
     def overrides(self) -> list[tuple[str, str]]:
         """The suspect files of the damage record that pass the CRC32. The
         list leaves out the kept files."""
@@ -2382,6 +2389,16 @@ class Library:
                     'the line in the old file and its copy'
                 ) from None
         return info.verified_on
+
+    def _carries_crc32(self, path: str) -> bool:
+        """Return whether one video takes the old CRC32 pair of its old
+        entry (`_crc32_of`)."""
+        raise NotImplementedError
+
+    def _fails_crc32(self, path: str) -> bool:
+        """Return whether the CRC32 test of this run of one video fails the
+        value of its names or reads another value than its old value."""
+        raise NotImplementedError
 
     @cached_property
     def _unkeyed(self) -> frozenset[str]:

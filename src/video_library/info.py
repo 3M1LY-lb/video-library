@@ -72,6 +72,12 @@ class InfoItem(NamedTuple):
     in_film_folder: bool = False
     width: int = 2
     crc32_verified: str = ''
+    # Whether the CRC32 value carries from the old file:
+    # `Library._carries_crc32`.
+    crc32_carried: bool = False
+    # Whether a CRC32 test of this run fails the value or reads another
+    # value than the old value: `Library._fails_crc32`.
+    crc32_failed: bool = False
 
     @property
     def last_code(self) -> Code:
@@ -315,6 +321,31 @@ class InfoFile:
             for item in self._items
                 if item.crc32
         }  # fmt: skip
+
+    @cached_property
+    def _carries_crc32(self) -> bool:
+        """Whether a CRC32 value of the files carries from an old file
+        (`InfoItem.crc32_carried`)."""
+        raise NotImplementedError
+
+    @cached_property
+    def _failed_names(self) -> list[str]:
+        """The names of the files whose CRC32 test of this run fails
+        (`InfoItem.crc32_failed`)."""
+        raise NotImplementedError
+
+    @cached_property
+    def crc32_dates(self) -> tuple[str, dict[str, int]] | None:
+        """The test date of the file and the count of the CRC32 values of
+        each other test date, when a value carries and the values hold
+        more than one date; else None."""
+        raise NotImplementedError
+
+    @cached_property
+    def _other_dates(self) -> dict[str, int]:
+        """The count of the CRC32 values of each test date other than the
+        date of the file."""
+        raise NotImplementedError
 
     @property
     def _season_bounds(self) -> dict[int, tuple[int, int]]:

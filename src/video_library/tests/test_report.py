@@ -367,6 +367,7 @@ class DisagreementsTextTests(TestCase):
             found,
             [('b/B.mkv', 'shows/x/x.s01e02.mkv')],
             [('c/C.mkv', 'shows/x/x.s01e03.mkv')],
+            [('shows/x/INFO.yaml', '', {'1999-01-01': 2, '2001-02-03': 1})],
         )
 
         t.assertEqual(
@@ -396,5 +397,17 @@ class DisagreementsTextTests(TestCase):
             'Their CRC32 test passed, so INFO.yaml marks no damage.\n'
             '\n'
             'file: <shows/x/x.s01e03.mkv>\n'
-            'was: <c/C.mkv>\n',
+            'was: <c/C.mkv>\n'
+            '\n'
+            'CRC32 TEST DATES\n'
+            '\n'
+            'These INFO.yaml files hold CRC32 values of more than one test '
+            'date.\n'
+            'Each file holds the oldest date, or no date when a value has '
+            'none.\n'
+            '\n'
+            'file: <shows/x/INFO.yaml>\n'
+            'date: no date\n'
+            'other date: 1999-01-01, values: 2\n'
+            'other date: 2001-02-03, values: 1\n',
         )

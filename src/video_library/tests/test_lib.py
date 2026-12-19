@@ -165,6 +165,7 @@ class WritePlanTests(TestCase):
         library.disagreements = sentinel.disagreements
         library.overrides = sentinel.overrides
         library.cleared_suspects = sentinel.cleared_suspects
+        library.crc32_dates = sentinel.crc32_dates
         library.created = sentinel.created
         t.table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
@@ -221,6 +222,7 @@ class WritePlanTests(TestCase):
                     sentinel.disagreements,
                     sentinel.overrides,
                     sentinel.cleared_suspects,
+                    sentinel.crc32_dates,
                 )
             ],
         )

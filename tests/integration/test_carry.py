@@ -34,6 +34,16 @@ show = 'x'
 regular_seasons = 1{source}
 """
 PLAIN_CATALOG = SHOW_CATALOG.format(kept='', source='')
+MERGE_RULES = """
+[[rule]]
+match = '^shows/y/INFO\\.yaml\\Z'
+action = 'remove'
+
+[[rule]]
+match = '^shows/y/'
+show = 'x'
+regular_seasons = 1
+"""
 FILM_CATALOG = """
 [[rule]]
 match = '^movies/x\\.2001/INFO\\.yaml\\Z'
@@ -543,6 +553,258 @@ class CarriedValuesTests(TestCase):
                     's01e02-s01e03': entry('s01e02-s01e03', '576p'),
                 },
             )
+            t.assertEqual(problems, [])
+
+    def test_crc32_dates(t) -> None:
+        tagged = 'x.s01e02.[BBBBBBBB].mkv'
+        files = (*SHOW_FILES[:2], f'shows/x/{tagged}', SHOW_FILES[3])
+        info = OLD_INFO.replace('x.s01e02.mkv', f"'{tagged}'")
+
+        with t.subTest('a test of this run beside carried values'):
+            new_file = 'shows/x/x.s01e04.[BBBBBBBB].mkv'
+            rows = {'crc32': f'{new_file}\t1\tBBBBBBBB\tBBBBBBBB\tok\n'}
+            inputs = inputs_of(
+                t.base / 'o1',
+                OLD_INFO,
+                PLAIN_CATALOG,
+                (*SHOW_FILES, new_file),
+                rows,
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = inputs['catalog'].parent / 'plan/DISAGREEMENTS.txt'
+
+            t.assertEqual(len(new.crc32), 4)
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+            t.assertIn(
+                '\n\nCRC32 TEST DATES\n\n'
+                'These INFO.yaml files hold CRC32 values of more than one '
+                'test date.\nEach file holds the oldest date, or no date '
+                'when a value has none.\n\nfile: shows/x/INFO.yaml\n'
+                'date: 2001-01-01\nother date: 2001-02-03, values: 1\n',
+                report.read_text(),
+            )
+
+        with t.subTest('the plan without a --crc32 line passes'):
+            inputs = inputs_of(t.base / 'o1b', info, PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(len(new.crc32), 3)
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('a carried date beside a failed test stops'):
+            line = f'shows/x/{tagged}\t1\tBBBBBBBB\tCCCCCCCC\tmismatch\n'
+            rows = {'crc32': line}
+            inputs = inputs_of(t.base / 'o2', info, PLAIN_CATALOG, files, rows)
+            out = t.base / 'o2/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'CRC32 test of this run of x.s01e02.mkv in shows/x/INFO.yaml '
+                'fails the value of its name or reads another value than its '
+                'old value, and the file holds a carried CRC32 value',
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('a failed line of an untagged name stops'):
+            line = 'shows/x/x.s01e02.mkv\t1\tAAAAAAA2\tCCCCCCC2\tmismatch\n'
+            inputs = inputs_of(
+                t.base / 'u1',
+                OLD_INFO,
+                PLAIN_CATALOG,
+                SHOW_FILES,
+                {'crc32': line},
+            )
+            out = t.base / 'u1/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'CRC32 test of this run of x.s01e02.mkv in shows/x/INFO.yaml '
+                'fails the value of its name or reads another value than its '
+                'old value, and the file holds a carried CRC32 value',
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('passed lines of untagged names give the run date'):
+            lines = ''.join(
+                f'shows/x/x.s01e0{n}.mkv\t1\tAAAAAAA{n}\tAAAAAAA{n}\tok\n'
+                for n in (1, 2, 3)
+            )
+            inputs = inputs_of(
+                t.base / 'u2',
+                OLD_INFO,
+                PLAIN_CATALOG,
+                SHOW_FILES,
+                {'crc32': lines},
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.crc32,
+                {
+                    'x.s01e01.x.mkv': 'AAAAAAA1',
+                    'x.s01e02.mkv': 'AAAAAAA2',
+                    'x.s01e03.mkv': 'AAAAAAA3',
+                },
+            )
+            t.assertEqual(new.verified_on, '2001-02-03')
+            t.assertEqual(problems, [])
+
+        with t.subTest('a line of an untagged name without an old value'):
+            line = 'shows/x/x.s01e02.mkv\t1\tAAAAAAA2\tCCCCCCC2\tmismatch\n'
+            no_values = info_of(entry('x.s01e01.mkv', '480p'), crc32='')
+            inputs = inputs_of(
+                t.base / 'u3',
+                no_values,
+                PLAIN_CATALOG,
+                SHOW_FILES,
+                {'crc32': line},
+            )
+
+            new, _ = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.crc32, {})
+
+        with t.subTest('a value without a date beside a carried date'):
+            names = [f'x.s01e0{n}.[AAAAAAA{n}].mkv' for n in (1, 2, 3)]
+            paths = [f'shows/x/{name}' for name in names]
+            old = info_of(
+                *(entry(f"'{name}'", '480p') for name in names),
+                crc32=(
+                    f"crc32:\n  '{names[0]}': 'AAAAAAA1'\n"
+                    f"  '{names[2]}': 'AAAAAAA3'\ncrc32_verified: 2001-01-01\n"
+                ),
+            )
+            tagged_files = ('shows/x/INFO.yaml', *paths)
+            inputs = inputs_of(t.base / 'o4', old, PLAIN_CATALOG, tagged_files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = inputs['catalog'].parent / 'plan/DISAGREEMENTS.txt'
+
+            t.assertEqual(len(new.crc32), 3)
+            t.assertEqual(new.verified_on, '')
+            t.assertEqual(problems, [])
+            t.assertIn(
+                'file: shows/x/INFO.yaml\ndate: no date\n'
+                'other date: 2001-01-01, values: 2\n',
+                report.read_text(),
+            )
+
+        with t.subTest('the plan with a test of each video passes'):
+            rows = {
+                'crc32': ''.join(
+                    f'{path}\t1\tAAAAAAA{n}\tAAAAAAA{n}\tok\n'
+                    for n, path in enumerate(paths, 1)
+                )
+            }
+            inputs = inputs_of(
+                t.base / 'o5', old, PLAIN_CATALOG, tagged_files, rows
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(len(new.crc32), 3)
+            t.assertEqual(new.verified_on, '2001-02-03')
+            t.assertEqual(problems, [])
+
+        with t.subTest('a carried value without a date beside a test'):
+            undated = info_of(
+                entry('x.s01e01.mkv', '480p'),
+                crc32="crc32:\n  x.s01e01.mkv: 'AAAAAAA1'\n",
+            )
+            line = f'shows/x/{tagged}\t1\tBBBBBBBB\tBBBBBBBB\tok\n'
+            tested = {'crc32': line}
+            inputs = inputs_of(
+                t.base / 'o7', undated, PLAIN_CATALOG, files, tested
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = inputs['catalog'].parent / 'plan/DISAGREEMENTS.txt'
+
+            t.assertEqual(len(new.crc32), 2)
+            t.assertEqual(new.verified_on, '')
+            t.assertEqual(problems, [])
+            t.assertIn(
+                'file: shows/x/INFO.yaml\ndate: no date\n'
+                'other date: 2001-02-03, values: 1\n',
+                report.read_text(),
+            )
+
+        with t.subTest('the undated plan without a --crc32 line passes'):
+            inputs = inputs_of(t.base / 'o7b', undated, PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(len(new.crc32), 2)
+            t.assertEqual(new.verified_on, '')
+            t.assertEqual(problems, [])
+
+        with t.subTest('a test beside no old value takes the date of the run'):
+            no_values = info_of(entry('x.s01e01.mkv', '480p'), crc32='')
+            inputs = inputs_of(
+                t.base / 'o8', no_values, PLAIN_CATALOG, files, tested
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = inputs['catalog'].parent / 'plan/DISAGREEMENTS.txt'
+
+            t.assertEqual(len(new.crc32), 1)
+            t.assertEqual(new.verified_on, '2001-02-03')
+            t.assertEqual(problems, [])
+            t.assertNotIn('CRC32 TEST DATES', report.read_text())
+
+        with t.subTest('the carried dates of two old files'):
+            merged = (
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.mkv',
+                'shows/y/INFO.yaml',
+                'shows/y/x.s01e02.mkv',
+            )
+            catalog = PLAIN_CATALOG + MERGE_RULES
+            first, second = (
+                info_of(
+                    entry(f'x.s01e0{n}.mkv', '480p'),
+                    crc32=(
+                        f"crc32:\n  x.s01e0{n}.mkv: 'AAAAAAA{n}'\n"
+                        f'crc32_verified: 2001-01-0{n}\n'
+                    ),
+                )
+                for n in (1, 2)
+            )
+            inputs = inputs_of(t.base / 'o6', first, catalog, merged)
+            copy = inputs['texts'] / 'shows/y/INFO.yaml'
+            copy.parent.mkdir()
+            copy.write_text(second)
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = inputs['catalog'].parent / 'plan/DISAGREEMENTS.txt'
+
+            t.assertEqual(len(new.crc32), 2)
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+            t.assertIn(
+                'file: shows/x/INFO.yaml\ndate: 2001-01-01\n'
+                'other date: 2001-01-02, values: 1\n',
+                report.read_text(),
+            )
+
+        with t.subTest('carried pairs of one date keep the date line'):
+            inputs = inputs_of(t.base / 'o3', OLD_INFO, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(len(new.crc32), 3)
+            t.assertEqual(new.verified_on, '2001-01-01')
             t.assertEqual(problems, [])
 
     def test_crc32_values(t) -> None:

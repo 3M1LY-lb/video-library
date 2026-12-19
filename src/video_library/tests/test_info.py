@@ -654,20 +654,58 @@ class InfoFileTests(TestCase):
             )
 
     def test__crc32_verified(t) -> None:
-        for dates, expected in (
-            ({'a.mkv': '2001-02-03', 'b.mkv': '2001-02-03'}, '2001-02-03'),
-            ({'a.mkv': '2001-02-03', 'b.mkv': '1999-01-01'}, ''),
-            ({'a.mkv': '2001-02-03', 'b.mkv': ''}, ''),
-            ({'a.mkv': ''}, ''),
-            ({}, ''),
-        ):
-            with t.subTest(str(dates)):
+        t.info_file._failed_names = []
+        for name, dates, carries, expected in (
+            ('takes one date',
+             {'a.mkv': '2001-02-03', 'b.mkv': '2001-02-03'}, False,
+             '2001-02-03'),
+            ('takes no date of two dates',
+             {'a.mkv': '2001-02-03', 'b.mkv': '1999-01-01'}, False, ''),
+            ('takes no date beside a value without one',
+             {'a.mkv': '2001-02-03', 'b.mkv': ''}, False, ''),
+            ('takes no date of a value without one', {'a.mkv': ''}, False, ''),
+            ('takes no date without a value', {}, False, ''),
+            ('takes the oldest date beside a carried value',
+             {'a.mkv': '2001-02-03', 'b.mkv': '1999-01-01'}, True,
+             '1999-01-01'),
+            ('takes no date beside a carried value without one',
+             {'a.mkv': '1999-01-01', 'b.mkv': ''}, True, ''),
+        ):  # fmt: skip
+            with t.subTest(name):
                 t.info_file._test_dates = dates
+                t.info_file._carries_crc32 = carries
                 t.info_file.__dict__.pop('_crc32_verified', None)
 
                 ret = t.info_file._crc32_verified
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('stops at a failed test beside a carried value'):
+            t.info_file._test_dates = {'a.mkv': '1999-01-01', 'b.mkv': ''}
+            t.info_file._carries_crc32 = True
+            t.info_file._failed_names = ['b.mkv', 'c.mkv']
+            t.info_file._library_folder = 'shows/x'
+            t.info_file.__dict__.pop('_crc32_verified', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_file._crc32_verified
+
+            t.assertEqual(
+                str(caught.exception),
+                'CRC32 test of this run of b.mkv in shows/x/INFO.yaml fails '
+                'the value of its name or reads another value than its old '
+                'value, and the file holds a carried CRC32 value',
+            )
+
+        with t.subTest('takes a failed test without a carried value'):
+            t.info_file._test_dates = {'a.mkv': '2001-02-03', 'b.mkv': ''}
+            t.info_file._carries_crc32 = False
+            t.info_file._failed_names = ['b.mkv']
+            t.info_file.__dict__.pop('_crc32_verified', None)
+
+            ret = t.info_file._crc32_verified
+
+            t.assertEqual(ret, '')
 
     def test__test_dates(t) -> None:
         t.info_file._items = [
@@ -697,6 +735,77 @@ class InfoFileTests(TestCase):
                 'k.mkv': '1999-01-01',
             },
         )
+
+    def test__carries_crc32(t) -> None:
+        for name, carried in (
+            ('holds a carried value', True),
+            ('holds no carried value', False),
+        ):
+            with t.subTest(name):
+                t.info_file._items = [
+                    InfoItem('a.mkv', None, {}, '0000000A', True),
+                    InfoItem(
+                        'b.mkv',
+                        None,
+                        {},
+                        '0000000B',
+                        False,
+                        crc32_carried=carried,
+                    ),
+                ]
+                t.info_file.__dict__.pop('_carries_crc32', None)
+
+                ret = t.info_file._carries_crc32
+
+                t.assertEqual(ret, carried)
+
+    def test__failed_names(t) -> None:
+        t.info_file._items = [
+            InfoItem('b.mkv', None, {}, '0000000B', False, crc32_failed=True),
+            InfoItem('a.mkv', None, {}, '0000000A', True),
+            InfoItem('c.mkv', None, {}, '0000000C', False, crc32_failed=True),
+        ]
+
+        ret = t.info_file._failed_names
+
+        t.assertEqual(ret, ['b.mkv', 'c.mkv'])
+
+    def test_crc32_dates(t) -> None:
+        t.info_file._crc32_verified = '1999-01-01'
+        for name, carries, others, expected in (
+            ('gives the dates beside a carried value',
+             True, {'2001-02-03': 1}, ('1999-01-01', {'2001-02-03': 1})),
+            ('gives none for one date', True, {}, None),
+            ('gives none without a carried value',
+             False, {'2001-02-03': 1}, None),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_file._carries_crc32 = carries
+                t.info_file._other_dates = others
+                t.info_file.__dict__.pop('crc32_dates', None)
+
+                ret = t.info_file.crc32_dates
+
+                t.assertEqual(ret, expected)
+
+    def test__other_dates(t) -> None:
+        for date, dates, expected in (
+            ('1999-01-01',
+             {'a.mkv': '2001-02-03', 'b.mkv': '1999-01-01',
+              'c.mkv': '2001-02-03'},
+             {'2001-02-03': 2}),
+            ('',
+             {'a.mkv': '2001-02-03', 'b.mkv': '', 'c.mkv': '1999-01-01'},
+             {'1999-01-01': 1, '2001-02-03': 1}),
+        ):  # fmt: skip
+            with t.subTest(date or 'no date'):
+                t.info_file._test_dates = dates
+                t.info_file._crc32_verified = date
+                t.info_file.__dict__.pop('_other_dates', None)
+
+                ret = t.info_file._other_dates
+
+                t.assertEqual(ret, expected)
 
     def test__continues(t) -> None:
         t.info_file._kept_spans = [((1, 4), (1, 5))]

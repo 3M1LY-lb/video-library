@@ -3937,10 +3937,11 @@ class LibraryTests(TestCase):
             ],
         )
 
+    @patch.object(Library, '_fails_crc32', autospec=True, return_value=False)
     @patch.object(Library, '_dropped_videos', autospec=True, return_value=[])
     @patch(f'{SRC}.InfoFile', autospec=True)
-    def test__info_files(
-        t, info_file_class: Mock, dropped_videos: Mock
+    def test__new_infos(
+        t, info_file_class: Mock, dropped_videos: Mock, fails_crc32: Mock
     ) -> None:
         info_file_class.return_value.text = 'text'
         t.library._leaving_entry_files = []
@@ -6257,6 +6258,118 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'shows/x/a.mkv': sentinel.x})
 
+    @patch.object(
+        Library,
+        '_new_infos',
+        new={'shows/x/INFO.yaml': Mock(spec=['text'], text='text')},
+    )
+    def test__info_files(t) -> None:
+        ret = t.library._info_files
+        t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+
+    @patch.object(
+        Library,
+        '_new_infos',
+        new={
+            'shows/x/INFO.yaml': Mock(
+                spec=['crc32_dates'],
+                crc32_dates=('1999-01-01', {'2001-02-03': 1}),
+            ),
+            'shows/y/INFO.yaml': Mock(spec=['crc32_dates'], crc32_dates=None),
+        },
+    )
+    def test_crc32_dates(t) -> None:
+        ret = t.library.crc32_dates
+        t.assertEqual(
+            ret, [('shows/x/INFO.yaml', '1999-01-01', {'2001-02-03': 1})]
+        )
+
+    def test__fails_crc32(t) -> None:
+        t.library._carried_crc32 = {'a.mkv': ('0000000A', '')}
+        for name, value, results, expected in (
+            ('fails a value that the test fails',
+             '0000000A', {'a.mkv': 'mismatch'}, True),
+            ('fails a tested value other than the old value',
+             '0000000B', {'a.mkv': 'ok'}, True),
+            ('passes a tested old value', '0000000A', {'a.mkv': 'ok'}, False),
+            ('passes an untested value', '0000000B', {}, False),
+            ('passes a test without a value of the names',
+             '', {'a.mkv': 'ok'}, False),
+            ('fails a failed test without a value of the names',
+             '', {'a.mkv': 'mismatch'}, True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library._placements = {
+                    'a.mkv': placement('episode', crc32=value),
+                }
+                t.crc32.results = results
+
+                ret = t.library._fails_crc32('a.mkv')
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('passes a tested value without an old value'):
+            t.library._carried_crc32 = {}
+            t.library._placements = {
+                'a.mkv': placement('episode', crc32='0000000B'),
+            }
+            t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.library._fails_crc32('a.mkv')
+
+            t.assertFalse(ret)
+
+        with t.subTest('fails a failed test without an old value'):
+            t.library._carried_crc32 = {}
+            t.library._placements = {
+                'a.mkv': placement('episode', crc32='0000000B'),
+            }
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.library._fails_crc32('a.mkv')
+
+            t.assertTrue(ret)
+
+        with t.subTest('passes a failed test without a value of any source'):
+            t.library._carried_crc32 = {}
+            t.library._placements = {'a.mkv': placement('episode', crc32='')}
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.library._fails_crc32('a.mkv')
+
+            t.assertFalse(ret)
+
+    def test__carries_crc32(t) -> None:
+        t.library._carried_crc32 = {'a.mkv': ('0000000A', '')}
+        for name, value, results, expected in (
+            ('takes no old pair for a passed name without a value',
+             '', {'a.mkv': 'ok'}, False),
+            ('carries the old pair for a failed name without a value',
+             '', {'a.mkv': 'mismatch'}, True),
+            ('carries the old pair for an untested name without a value',
+             '', {}, True),
+            ('carries the old pair over an untested name value',
+             '0000000B', {}, True),
+            ('takes no old pair over a tested name value',
+             '0000000B', {'a.mkv': 'mismatch'}, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library._placements = {
+                    'a.mkv': placement('episode', crc32=value)
+                }
+                t.crc32.results = results
+
+                ret = t.library._carries_crc32('a.mkv')
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('takes no old pair without one'):
+            t.library._carried_crc32 = {}
+
+            ret = t.library._carries_crc32('a.mkv')
+
+            t.assertFalse(ret)
+
     def test__crc32_of(t) -> None:
         t.library._placements = {
             'a.mkv': placement('episode', crc32='0000000B'),
@@ -6284,9 +6397,16 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
 
-        with t.subTest('takes the old pair for a name without a value'):
+        with t.subTest('dates the old value by a passed test of the name'):
             t.library._placements = {'a.mkv': placement('episode', crc32='')}
             t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.library._crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000A', True, ''))
+
+        with t.subTest('takes the old pair beside a failed test of the name'):
+            t.crc32.results = {'a.mkv': 'mismatch'}
 
             ret = t.library._crc32_of('a.mkv')
 
