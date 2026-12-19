@@ -1786,6 +1786,7 @@ class TidyTests(TestCase):
             tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
             tidy.counts = {'file': 1, 'ruling': 1}
             tidy.case_only_count = 2
+            tidy.renamed_count = 1
 
             ret = cli._tidy(arguments)
 
@@ -1805,6 +1806,7 @@ class TidyTests(TestCase):
                     call('files: 1'),
                     call('rulings: 1'),
                     call('case-only names: 2'),
+                    call('renamed: 1'),
                 ],
             )
 
@@ -1821,6 +1823,7 @@ class TidyTests(TestCase):
                     call('files: 1'),
                     call('rulings: 1'),
                     call('case-only names: 2'),
+                    call('renamed: 1'),
                     call('note: n'),
                 ],
             )

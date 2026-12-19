@@ -674,6 +674,13 @@ class _Tidy:
                 and row.old.casefold() == row.new.casefold()
         )  # fmt: skip
 
+    @cached_property
+    def _renamed(self) -> frozenset[str]:
+        """The path of each video that the plan of `_draft` moves to a new
+        name or a new folder, letter case ignored. It holds no path when the
+        plan stops (`note`)."""
+        raise NotImplementedError
+
     def _ruling_record(self, path: str) -> list[str]:
         """Return the fields of the `ruling` record of the file `path`."""
         case = self._steps[path].case
@@ -697,6 +704,12 @@ class _Tidy:
         target only in letter case, which the catalog keeps. Raises as
         `records` does."""
         return len(self._case_paths)
+
+    @property
+    def renamed_count(self) -> int:
+        """The count of the videos that the plan of `_draft` gives a new
+        name or a new folder. Raises as `records` does."""
+        raise NotImplementedError
 
     @property
     def _name(self) -> str:

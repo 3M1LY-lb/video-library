@@ -1406,6 +1406,11 @@ class TidyTests(TestCase):
         side_effect=lambda head, **values: [head, values],
     )
     @patch(
+        f'{SRC}.Tidy._renamed',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/s1/a.mkv'}),
+    )
+    @patch(
         f'{SRC}.Tidy._case_paths',
         new_callable=PropertyMock,
         return_value=frozenset({'shows/x/d.srt'}),
@@ -1419,6 +1424,7 @@ class TidyTests(TestCase):
         _recommendation: Mock,
         _steps: PropertyMock,
         _case_paths: PropertyMock,
+        _renamed: PropertyMock,
         record_fields: Mock,
     ) -> None:
         _steps.return_value = {
@@ -1438,6 +1444,7 @@ class TidyTests(TestCase):
                         'rule': 'removed',
                         'ruling': None,
                         'name': None,
+                        'renamed': None,
                     },
                 ],
                 [
@@ -1447,6 +1454,7 @@ class TidyTests(TestCase):
                         'rule': 'keep',
                         'ruling': None,
                         'name': 'differs from the target only in case',
+                        'renamed': None,
                     },
                 ],
                 [
@@ -1456,6 +1464,7 @@ class TidyTests(TestCase):
                         'rule': 'ruling',
                         'ruling': 'no-code.1',
                         'name': None,
+                        'renamed': 'yes',
                     },
                 ],
                 [
@@ -1549,6 +1558,36 @@ class TidyTests(TestCase):
 
         t.assertEqual(ret, frozenset({'shows/x/A'}))
 
+    @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock, return_value='')
+    @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
+    def test__renamed(
+        t, _draft_plan: PropertyMock, note: PropertyMock
+    ) -> None:
+        with t.subTest('holds each video that takes a new name or folder'):
+            _draft_plan.return_value = Mock(
+                spec=['rows'],
+                rows=[
+                    row_of('move', 'shows/x/a.mkv', 'shows/x/b.mkv'),
+                    row_of('move', 'shows/x/c.mkv', 'shows/x/s1/c.mkv'),
+                    row_of('move', 'shows/x/D.mkv', 'shows/x/d.mkv'),
+                    row_of('keep', 'shows/x/e.mkv', 'shows/x/e.mkv'),
+                    row_of('move', 'shows/x/f.srt', 'shows/x/g.srt'),
+                    row_of('remove', 'shows/x/h.mkv', '_removed/h.mkv'),
+                ],
+            )
+
+            ret = t.tidy._renamed
+
+            t.assertEqual(ret, frozenset({'shows/x/a.mkv', 'shows/x/c.mkv'}))
+
+        with t.subTest('holds no path when the plan stops'):
+            t.tidy.__dict__.pop('_renamed', None)
+            note.return_value = 'note: n'
+
+            ret = t.tidy._renamed
+
+            t.assertEqual(ret, frozenset())
+
     @patch(
         f'{SRC}.Tidy._case_paths',
         new_callable=PropertyMock,
@@ -1556,6 +1595,15 @@ class TidyTests(TestCase):
     )
     def test_case_only_count(t, _case_paths: PropertyMock) -> None:
         ret = t.tidy.case_only_count
+        t.assertEqual(ret, 2)
+
+    @patch(
+        f'{SRC}.Tidy._renamed',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/a.mkv', 'shows/x/b.mkv'}),
+    )
+    def test_renamed_count(t, _renamed: PropertyMock) -> None:
+        ret = t.tidy.renamed_count
         t.assertEqual(ret, 2)
 
 

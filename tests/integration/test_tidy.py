@@ -365,6 +365,7 @@ class TidyPlanTests(TestCase):
                 [f'file\tpath={path}\trule=keep\t{case}' for path in listed],
             )
             t.assertIn('case-only names: 2', printed.splitlines())
+            t.assertIn('renamed: 0', printed.splitlines())
             t.assertEqual([row for row in rows if row[3]], [])
             t.assertNotIn('ruling', tables)
 
@@ -409,6 +410,15 @@ class TidyPlanTests(TestCase):
                     ['keep', split[2], split[2]],
                 ],
             )
+            t.assertEqual(
+                [
+                    line.split('\t')[1]
+                    for line in printed.splitlines()
+                        if line.endswith('\trenamed=yes')
+                ],
+                [f'path={split[0]}'],
+            )  # fmt: skip
+            t.assertIn('renamed: 1', printed.splitlines())
 
         season = [
             f'{SHOW}/S01/show.x.s01e01.pilot.one.mkv',

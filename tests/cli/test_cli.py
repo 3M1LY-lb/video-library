@@ -5848,6 +5848,6 @@ class TidyCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'file\tpath=_removed/shows/x/x.s01e01.srt\trule=removed\n'
-            'file\tpath=shows/x/x.s01e01.mkv\trule=title\n'
-            'files: 2\nrulings: 0\ncase-only names: 0\n',
+            'file\tpath=shows/x/x.s01e01.mkv\trule=title\trenamed=yes\n'
+            'files: 2\nrulings: 0\ncase-only names: 0\nrenamed: 1\n',
         )
