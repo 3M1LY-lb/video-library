@@ -336,7 +336,10 @@ class _Tidy:
     def _info_question(self) -> str:
         """The question of a target folder that keeps its videos and
         loses its INFO.yaml: the rename of the folder (`_info_name`), else
-        the rename of the part of `_info_part`, or ''."""
+        the rename of the part of `_info_part`, or ''. It is '' when the
+        catalog keeps the INFO.yaml (`_info_kept`)."""
+        if self._info_kept:
+            return ''
         if self._info_name:
             return (
                 f'question: the name of {escaped(self._folder)} differs from '
@@ -360,7 +363,11 @@ class _Tidy:
         `_own_paths` holds each saved video below the target folder, and 1
         or more, so that the plan of the catalog places no video and writes
         no INFO.yaml."""
-        raise NotImplementedError
+        return any(is_video(path) for path in self._own_paths) and all(
+            path in self._own_paths
+            for path in self._placed_steps
+                if is_video(path)
+        )  # fmt: skip
 
     @property
     def _info_name(self) -> str:
@@ -538,9 +545,15 @@ class _Tidy:
     def _steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder, in the
         order of a walk: its placed step, or `keep` when the plan of the
-        placed steps moves the file onto its own path."""
+        placed steps moves the file onto its own path. The old INFO.yaml
+        also gets `keep` when `_info_kept` holds."""
         return {
-            path: _Step('keep', _KEEP) if path in self._own_paths else step
+            path: (
+                _Step('keep', _KEEP)
+                if path in self._own_paths
+                or (path == self._info_path and self._info_kept)
+                else step
+            )
             for path, step in self._placed_steps.items()
         }
 
