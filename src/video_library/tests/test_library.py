@@ -6241,9 +6241,7 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.entry_key', autospec=True, return_value=None)
     @patch.object(Library, '_old_item', autospec=True)
     @patch.object(Library, '_owns', autospec=True)
-    def test__old_entry(
-        t, owns: Mock, old_item: Mock, entry_key: Mock
-    ) -> None:
+    def test__old_key(t, owns: Mock, old_item: Mock, entry_key: Mock) -> None:
         info = Mock(
             spec=['attributes'],
             attributes={'a.mkv': {'group': 'x'}, 's01-s02': {'group': 'y'}},
@@ -6254,45 +6252,45 @@ class LibraryTests(TestCase):
         )
         t.library._kept_entries = {}
 
-        with t.subTest('takes the entry of the name that the video owns'):
+        with t.subTest('takes the name that the video owns'):
             owns.return_value = True
 
-            ret = t.library._old_entry('shows/x/a.mkv', info)
+            ret = t.library._old_key('shows/x/a.mkv', info)
 
-            t.assertEqual(ret, {'group': 'x'})
+            t.assertEqual(ret, 'a.mkv')
             owns.assert_called_once_with(t.library, 'shows/x/a.mkv')
 
-        with t.subTest('takes no entry of a name that it does not own'):
+        with t.subTest('takes no name that it does not own'):
             owns.return_value = False
 
-            ret = t.library._old_entry('shows/x/a.mkv', info)
+            ret = t.library._old_key('shows/x/a.mkv', info)
 
             t.assertIsNone(ret)
 
-        with t.subTest('takes no entry without the key of its name'):
+        with t.subTest('takes no name without its key'):
             owns.return_value = True
 
-            ret = t.library._old_entry('shows/x/b.mkv', info)
+            ret = t.library._old_key('shows/x/b.mkv', info)
 
             t.assertIsNone(ret)
 
-        with t.subTest('takes the entry of another key form of the video'):
+        with t.subTest('takes another key form of the video'):
             entry_key.return_value = 's01-s02'
 
-            ret = t.library._old_entry('shows/x/b.mkv', info)
+            ret = t.library._old_key('shows/x/b.mkv', info)
 
-            t.assertEqual(ret, {'group': 'y'})
+            t.assertEqual(ret, 's01-s02')
             old_item.assert_called_with(t.library, 'shows/x/b.mkv')
             entry_key.assert_called_with(
                 info.attributes, old_item.return_value
             )
 
-        with t.subTest('takes no entry of a key that the folder keeps'):
+        with t.subTest('takes no key that the folder keeps'):
             owns.return_value = False
             entry_key.return_value = 's01-s02'
             t.library._kept_entries = {'shows/x': {'s01-s02': '  s01-s02:'}}
 
-            ret = t.library._old_entry('shows/x/b.mkv', info)
+            ret = t.library._old_key('shows/x/b.mkv', info)
 
             t.assertIsNone(ret)
 
@@ -6333,14 +6331,16 @@ class LibraryTests(TestCase):
 
     @patch.object(
         Library,
-        '_old_entry',
+        '_old_key',
         autospec=True,
-        side_effect=lambda _, path, info: info.attributes.get(
+        side_effect=lambda _, path, info: (
             path.rpartition('/')[2]
+            if path.rpartition('/')[2] in info.attributes
+            else None
         ),
     )
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
-    def test__old_entries(t, escaped: Mock, old_entry: Mock) -> None:
+    def test__old_entries(t, escaped: Mock, old_key: Mock) -> None:
         with t.subTest('takes the entry of the old name of each video'):
             info = Mock(
                 spec=['attributes'],
@@ -6411,6 +6411,47 @@ class LibraryTests(TestCase):
                 str(caught.exception),
                 '<audio> of <a.mkv> in <shows/x/INFO.yaml> over 300 '
                 'characters: shorten the line in the old file and its copy',
+            )
+
+        with t.subTest('names the key of the old entry in the stop'):
+            vars(t.library).pop('_old_entries', None)
+            old_key.side_effect = None
+            old_key.return_value = 's01e01-s01e02'
+            odd = {'s01e01-s01e02': {'x': 'x'}}
+            t.library._old_video_infos = {
+                'shows/x/x.s01e01.mkv': Mock(
+                    spec=['attributes'], attributes=odd
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'key <x> of <s01e01-s01e02> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+
+        with t.subTest('cuts the key of the old entry in the stop'):
+            vars(t.library).pop('_old_entries', None)
+            old_key.return_value = 's' * 400
+            odd = {'s' * 400: {'x': 'x'}}
+            t.library._old_video_infos = {
+                'shows/x/x.s01e01.mkv': Mock(
+                    spec=['attributes'], attributes=odd
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                f'key <x> of <{"s" * 300}> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
             )
 
     def test__old_video_infos(t) -> None:

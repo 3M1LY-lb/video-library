@@ -1199,6 +1199,25 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+        with t.subTest('the stop names the range key of the old line'):
+            info = info_of(
+                entry('x.s01e01.mkv', '480p'),
+                '  s01e02-s01e03:\n    x: x',
+            )
+            inputs = inputs_of(t.base / 'kr', info, PLAIN_CATALOG)
+            out = t.base / 'kr/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'key x of s01e02-s01e03 in shows/x/INFO.yaml: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('a repeated key of the old file stops the plan'):
             info = info_of(
                 entry('x.s01e01.mkv', '480p'),

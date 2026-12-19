@@ -2651,6 +2651,13 @@ class Library:
             keys[folder] = frozenset(names - kept.keys())
         return keys
 
+    def _old_key(self, path: str, info: InfoText) -> str | None:
+        """Return the key of the old entry of one video in its old
+        INFO.yaml, or None: its old file name when the video owns that key
+        (`_owns`), else the key of one of its episode codes, of a range of
+        its episodes, or of its folder (`entry_key`)."""
+        raise NotImplementedError
+
     def _old_entry(self, path: str, info: InfoText) -> dict[str, str] | None:
         """Return the attributes of the old entry of one video in its old
         INFO.yaml, or None: the entry of its old file name when the video
