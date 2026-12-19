@@ -479,3 +479,32 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(new.crc32, {'x.s01e02.mkv': 'BBBBBBBB'})
             t.assertEqual(new.verified_on, '2001-02-03')
             t.assertEqual(problems, [])
+
+    def test_old_file_stops(t) -> None:
+        with t.subTest('an old INFO.yaml without a copy stops the plan'):
+            inputs = inputs_of(t.base / 'n', OLD_INFO, PLAIN_CATALOG)
+            copy = inputs['texts'] / 'shows/x/INFO.yaml'
+            copy.unlink()
+            out = t.base / 'n/plan'
+
+            with t.assertRaises(FileNotFoundError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(caught.exception.filename, str(copy))
+            t.assertFalse(out.exists())
+
+        with t.subTest('an old INFO.yaml over the byte limit stops the plan'):
+            value = 'x' * 1_048_576
+            info = f'files:\n  x.s01e01.mkv:\n    group: {value}\n'
+            inputs = inputs_of(t.base / 'h', info, PLAIN_CATALOG)
+            out = t.base / 'h/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'old INFO.yaml over 1048576 bytes: shows/x/INFO.yaml; shorten '
+                'the old file and its copy under the limit',
+            )
+            t.assertFalse(out.exists())

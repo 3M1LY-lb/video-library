@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from video_library.files import read_limited, table_lines
+from video_library.files import LimitError, read_limited, table_lines
 
 SRC = 'video_library.files'
 
@@ -30,7 +30,7 @@ class ReadLimitedTests(TestCase):
 
             t.assertEqual(ret, 'n\N{REPLACEMENT CHARACTER}')
         with t.subTest('stops past the limit with the escaped path'):
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(LimitError) as caught:
                 read_limited(BytesIO(b'notes'), 'a/b.nfo', 4)
 
             t.assertEqual(

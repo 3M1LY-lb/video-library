@@ -105,6 +105,10 @@ def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
     return data.decode(encoding, errors='replace')
 
 
+class LimitError(ValueError):
+    """A text file holds more bytes than the limit of its read."""
+
+
 class PlanFolder:
     """The output folder of a plan, with its preview tree."""
 

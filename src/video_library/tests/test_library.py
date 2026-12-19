@@ -4945,7 +4945,7 @@ class LibraryTests(TestCase):
         ret = t.library._kept_infos
 
         t.assertEqual(ret, {'shows/x': info_text_class.return_value})
-        t.read_text.assert_called_once_with('shows/x/INFO.yaml')
+        t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
         info_text_class.assert_called_once_with(
             sentinel.text, 'shows/x/INFO.yaml'
         )
@@ -5183,7 +5183,7 @@ class LibraryTests(TestCase):
                     'shows/x': info_text_class.return_value,
                 },
             )
-            t.read_text.assert_called_once_with('shows/x/INFO.yaml')
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
             info_text_class.assert_called_once_with(
                 sentinel.text, 'shows/x/INFO.yaml'
             )
@@ -5205,10 +5205,43 @@ class LibraryTests(TestCase):
                     'shows/w': info_text_class.return_value,
                 },
             )
-            t.read_text.assert_called_once_with('shows/w/INFO.yaml')
+            t.read_text.assert_called_once_with('shows/w/INFO.yaml', 1_048_576)
             info_text_class.assert_called_once_with(
                 sentinel.text, 'shows/w/INFO.yaml'
             )
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test__old_info(t, info_text_class: Mock) -> None:
+        with t.subTest('reads the copy with the limit'):
+            t.read_text.return_value = sentinel.text
+
+            ret = t.library._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(ret, info_text_class.return_value)
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/x/INFO.yaml'
+            )
+
+        with t.subTest('stops at a copy over the limit'):
+            t.read_text.side_effect = library.LimitError('text copy over')
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(
+                str(caught.exception),
+                'old INFO.yaml over 1048576 bytes: shows/x/INFO.yaml; shorten '
+                'the old file and its copy under the limit',
+            )
+
+        with t.subTest('keeps the text of another read error'):
+            t.read_text.side_effect = ValueError('path leaves the copies: x')
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(str(caught.exception), 'path leaves the copies: x')
 
     def test__read_folders(t) -> None:
         t.library._info_folders = frozenset({'shows/x', 'shows/k'})
