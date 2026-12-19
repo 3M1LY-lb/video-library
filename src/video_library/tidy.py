@@ -94,8 +94,9 @@ _CASE_NAME = 'differs from the target only in case'
 
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
-    folder and a film folder share. A subclass gives `_folders`,
-    `question`, `_entry`, `_title_table`, `_step` and `_case_only`."""
+    folder and a film folder share. A subclass gives `_folders`, `_entry`,
+    `_title_table`, `_step` and `_case_only`, and its `question` ends with
+    the question of `_Tidy`."""
 
     def __init__(self, folder: str, batch: SaveFile, cache: Cache) -> None:
         self._folder = folder
@@ -225,20 +226,43 @@ class _Tidy:
         """The question of a target folder that the plan of `_draft`
         splits, or '': the plan moves a file into the folder of
         `_split_name`. Raises as `_entry` does."""
-        raise NotImplementedError
+        if not self._split_name:
+            return ''
+        return (
+            f'question: the name of {escaped(self._folder)} differs from '
+            f'the target name {escaped(self._split_name)} only in letter '
+            'case, and the plan moves a file out of the folder: rename the '
+            f'folder to {escaped(self._split_name)}, then run '
+            "'inspect scan' and 'tidy' again"
+        )
 
     @property
     def _split_name(self) -> str:
         """The name of `_moved_names` that differs from the name of the
         target folder only in letter case, or ''."""
-        raise NotImplementedError
+        return next(
+            (
+                name
+                for name in self._moved_names
+                    if name != self._name
+                    and name.casefold() == self._name.casefold()
+            ),
+            '',
+        )  # fmt: skip
 
     @property
     def _moved_names(self) -> frozenset[str]:
         """The name of the title folder of each file that the plan of
         `_draft` moves by more than letter case. It holds no name
         when the plan stops (`note`)."""
-        raise NotImplementedError
+        if self.note:
+            return frozenset()
+        return frozenset(
+            row.new.split('/')[1]
+            for row in self._draft_plan.rows
+                if row.action == 'move'
+                and row.old.casefold() != row.new.casefold()
+        )  # fmt: skip
 
     @property
     def _catalog(self) -> str:
@@ -543,7 +567,8 @@ class Tidy(_Tidy):
 
     @property
     def question(self) -> str:
-        """The question of a show that the cache does not answer, or ''.
+        """The question of a show that the cache does not answer, or the
+        question of `_Tidy`.
 
         Raises
         ------
@@ -568,7 +593,7 @@ class Tidy(_Tidy):
                 f'{escaped(self._namesake)}: pin the show of each folder '
                 "with 'lookup pin'"
             )
-        return ''
+        return super().question
 
     @cached_property
     def _entry(self) -> Entry:
@@ -788,7 +813,8 @@ class FilmTidy(_Tidy):
 
     @property
     def question(self) -> str:
-        """The question of a film that the cache does not answer, or ''.
+        """The question of a film that the cache does not answer, or the
+        question of `_Tidy`.
 
         Raises
         ------
@@ -829,7 +855,7 @@ class FilmTidy(_Tidy):
                 f'{escaped(self._name_owner)}: pin the film of each folder '
                 "with 'lookup pin'"
             )
-        return ''
+        return super().question
 
     @cached_property
     def _entry(self) -> Entry:
