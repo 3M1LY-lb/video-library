@@ -107,7 +107,7 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
   listed folder. `find <folder> -printf '%y\t%s\t%P\n'` writes it.
 - `--batch <file>`: a save file of `inspect scan` or `inspect import`, in
   place of `--listing` for `plan` and `check`.
-- `--streams <file>`: a header line, then one row per video. The tool
+- `--streams <file>`: a header line, then 0 or 1 row per video. The tool
   reads these columns by name and skips the others:
   - `path`: the path as listed.
   - `container`: the `General` format. Empty opens `stream-unreadable`.

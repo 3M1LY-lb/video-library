@@ -640,7 +640,7 @@ changes no mode and no owner.
   A later step adds its data to `state` and to the `facts` of an entry
   without a new version, so the load accepts an unknown member there
   and refuses one elsewhere.
-- The stream table holds one `mediainfo` row per video, with a header line.
+- The stream table holds a header line, then 0 or 1 `mediainfo` row per video.
   A line feed ends each line, and no other character ends a line.
   A video whose `container` field is empty, or holds only white space and
   control characters, opens the case `stream-unreadable`.
