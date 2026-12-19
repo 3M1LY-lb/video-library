@@ -46,6 +46,8 @@ Its drive commands apply, verify, and undo that plan.
   folder `--out` from the `--batch` save file and the `--cache` folder
   alone. A cache miss prints `question:` and exits 0. See the README.
   `tidy movies/<x>` plans 1 film folder in the same way.
+  Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule
+  on that `INFO.yaml`.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
