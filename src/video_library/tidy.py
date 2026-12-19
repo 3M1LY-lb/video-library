@@ -280,6 +280,13 @@ class _Tidy:
         ]  # fmt: skip
 
     @property
+    def _unmoved_folders(self) -> frozenset[str]:
+        """Each folder, at every depth, of the old path of each row of the
+        plan of `_draft` whose new path differs from it at most in letter
+        case."""
+        raise NotImplementedError
+
+    @property
     def _info_question(self) -> str:
         """The question of a target folder that keeps its videos and
         loses its INFO.yaml (`_info_name`), or ''."""
@@ -332,6 +339,12 @@ class _Tidy:
             for row in self._draft_plan.rows
                 if row.new
         ]  # fmt: skip
+
+    @property
+    def _target_in_scan(self) -> bool:
+        """Whether the scan holds the target folder of a folder of
+        `_split_folders` beside that folder."""
+        raise NotImplementedError
 
     @property
     def _split_text(self) -> str:

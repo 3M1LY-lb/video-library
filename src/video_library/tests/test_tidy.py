@@ -65,53 +65,56 @@ class _TidyTests(TestCase):
         t.tidy = tidy._Tidy('shows/Show.X', sentinel.batch, sentinel.cache)
 
     @patch(f'{SRC}._Tidy._info_question', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._split_text', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._target_in_scan', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._clash', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
     def test_question(
         t,
         _split_folders: PropertyMock,
         _clash: PropertyMock,
+        _target_in_scan: PropertyMock,
+        _split_text: PropertyMock,
         _info_question: PropertyMock,
     ) -> None:
         _info_question.return_value = 'question: q'
-        split = (
-            'question: the plan puts a file into a folder whose name differs '
-            'only in letter case from a folder of the scan: shows/Show.X '
-            '(target name show.x)'
-        )
-        for label, folders, clash, question in (
+        _split_text.return_value = 'question: s'
+        for label, folders, clash, held, question in (
             (
                 'asks for the rename of each folder that the plan splits',
                 [('shows/Show.X', 'show.x')],
                 False,
-                (
-                    f'{split}; rename each folder to its target name, then '
-                    "run 'inspect scan' and 'tidy' again"
-                ),
-            ),
-            (
-                'names each folder of the scan in turn',
-                [('shows/Show.X', 'show.x'), ('shows/Show.X/S01', 's01')],
                 False,
                 (
-                    f'{split}, shows/Show.X/S01 (target name s01); rename '
-                    "each folder to its target name, then run 'inspect scan' "
-                    "and 'tidy' again"
+                    'question: s; rename each folder to its target name, '
+                    "then run 'inspect scan' and 'tidy' again"
                 ),
             ),
             (
                 'gives no remedy when 2 target paths clash',
                 [('shows/Show.X', 'show.x')],
                 True,
+                True,
                 (
-                    f'{split}; 2 or more files take target paths that differ '
-                    'only in letter case, so this version cannot tidy the '
-                    'folder'
+                    'question: s; 2 or more files take target paths that '
+                    'differ only in letter case, so this version cannot '
+                    'tidy the folder'
+                ),
+            ),
+            (
+                'gives no remedy when the scan holds the target folder',
+                [('shows/Show.X/S01', 's01')],
+                False,
+                True,
+                (
+                    'question: s; the scan holds a folder of the target '
+                    'name, so this version cannot tidy the folder'
                 ),
             ),
             (
                 'asks the INFO.yaml question when the plan splits no folder',
                 [],
+                False,
                 False,
                 'question: q',
             ),
@@ -119,37 +122,69 @@ class _TidyTests(TestCase):
             with t.subTest(label):
                 _split_folders.return_value = folders
                 _clash.return_value = clash
+                _target_in_scan.return_value = held
 
                 ret = t.tidy.question
 
                 t.assertEqual(ret, question)
 
+    @patch(f'{SRC}._Tidy._unmoved_folders', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._new_folders', new_callable=PropertyMock)
-    def test__split_folders(t, _new_folders: PropertyMock) -> None:
-        t.tidy._batch = Mock(
-            spec=['folders'],
-            folders=[
-                'shows',
-                'shows/Show.X',
-                'shows/Show.X/S01',
-                'shows/Show.X/s02',
-            ],
-        )
-        for label, folders, split in (
+    def test__split_folders(
+        t, _new_folders: PropertyMock, _unmoved_folders: PropertyMock
+    ) -> None:
+        saved = [
+            'shows',
+            'shows/Show.X',
+            'shows/Show.X/S01',
+            'shows/Show.X/s02',
+        ]
+        for label, twins, folders, unmoved, split in (
             (
                 'pairs each folder of another case with its target name',
+                [],
                 {
                     'shows/show.x/s02',
                     'shows/show.x/s01',
                     'shows/show.x',
                     'shows',
                 },
+                set(),
                 [('shows/Show.X', 'show.x'), ('shows/Show.X/S01', 's01')],
             ),
-            ('passes a folder of another name', {'shows/Show.X/S1'}, []),
+            (
+                'passes a folder of another name',
+                [],
+                {'shows/Show.X/S1'},
+                set(),
+                [],
+            ),
+            (
+                'passes a folder that no file stays in beside its target',
+                ['shows/Show.X/s01'],
+                {'shows/Show.X/s01'},
+                {'shows', 'shows/Show.X'},
+                [],
+            ),
+            (
+                'pairs a folder that a file stays in beside its target',
+                ['shows/Show.X/s01'],
+                {'shows/Show.X/s01'},
+                {'shows/Show.X/S01'},
+                [('shows/Show.X/S01', 's01')],
+            ),
+            (
+                'passes such a folder below a parent of another case',
+                ['shows/Show.X/s01'],
+                {'shows/show.x/s01'},
+                {'shows', 'shows/Show.X'},
+                [],
+            ),
         ):
             with t.subTest(label):
+                t.tidy._batch = Mock(spec=['folders'], folders=saved + twins)
                 _new_folders.return_value = frozenset(folders)
+                _unmoved_folders.return_value = frozenset(unmoved)
 
                 ret = t.tidy._split_folders
 
@@ -196,6 +231,23 @@ class _TidyTests(TestCase):
             ret = t.tidy._new_paths
 
             t.assertEqual(ret, [])
+
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    def test__unmoved_folders(t, _draft_plan: PropertyMock) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'm/X/S1/a.mkv', 'm/x/s1/A.mkv'),
+                row_of('keep', 'm/X/b.nfo', 'm/X/b.nfo'),
+                row_of('move', 'm/X/S2/c.mkv', 'm/x/s2/d.mkv'),
+                row_of('create', '', 'm/x/INFO.yaml'),
+                row_of('rmdir', 'm/X/S2', ''),
+            ],
+        )
+
+        ret = t.tidy._unmoved_folders
+
+        t.assertEqual(ret, frozenset({'m', 'm/X', 'm/X/S1'}))
 
     @patch(f'{SRC}._Tidy._info_name', new_callable=PropertyMock)
     def test__info_question(t, _info_name: PropertyMock) -> None:
@@ -290,20 +342,54 @@ class _TidyTests(TestCase):
         t.assertEqual(ret, ['m/x/a.srt', 'm/x/b.srt'])
 
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
+    def test__target_in_scan(t, _split_folders: PropertyMock) -> None:
+        _split_folders.return_value = [('shows/Show.X/S01', 's01')]
+        for label, saved, held in (
+            (
+                'holds when the scan holds the target folder',
+                ['shows/Show.X/s01'],
+                True,
+            ),
+            (
+                'passes a target folder outside the scan',
+                ['shows/Show.X/s02'],
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                t.tidy._batch = Mock(spec=['folders'], folders=saved)
+
+                ret = t.tidy._target_in_scan
+
+                t.assertEqual(ret, held)
+
+    @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
     def test__split_text(t, _split_folders: PropertyMock) -> None:
-        _split_folders.return_value = [
-            ('shows/Show.X', 'show.x'),
-            ('shows/Show.X/S01', 's01'),
-        ]
-
-        ret = t.tidy._split_text
-
-        t.assertEqual(
-            ret,
+        start = (
             'question: the plan puts a file into a folder whose name differs '
-            'only in letter case from a folder of the scan: shows/Show.X '
-            '(target name show.x), shows/Show.X/S01 (target name s01)',
+            'only in letter case from a folder of the scan: '
         )
+        for label, folders, text in (
+            (
+                'names each folder with its target name in turn',
+                [('shows/Show.X', 'show.x'), ('shows/Show.X/S01', 's01')],
+                (
+                    f'{start}shows/Show.X (target name show.x), '
+                    'shows/Show.X/S01 (target name s01)'
+                ),
+            ),
+            (
+                'escapes a control character of a folder name',
+                [('shows/Show\x07X', 'show\x07x')],
+                f'{start}shows/Show\\x07X (target name show\\x07x)',
+            ),
+        ):
+            with t.subTest(label):
+                _split_folders.return_value = folders
+
+                ret = t.tidy._split_text
+
+                t.assertEqual(ret, text)
 
 
 class TidyTests(TestCase):

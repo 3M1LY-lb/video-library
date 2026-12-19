@@ -241,7 +241,7 @@ EPISODE_NFO = (
     '<episode>1</episode></episodedetails>\n'
 )
 # The parts of the split question of tidy: the start before the folders,
-# the remedy, and the tail without a remedy.
+# the remedy, and the 2 tails without a remedy.
 SPLIT = (
     'question: the plan puts a file into a folder whose name differs only '
     'in letter case from a folder of the scan: '
@@ -253,6 +253,10 @@ RENAME = (
 CLASH = (
     '; 2 or more files take target paths that differ only in letter case, '
     'so this version cannot tidy the folder'
+)
+TWIN = (
+    '; the scan holds a folder of the target name, so this version cannot '
+    'tidy the folder'
 )
 
 
@@ -446,6 +450,71 @@ class TidyPlanTests(TestCase):
                     ],
                 ],
             )
+
+        twin = [
+            f'{SHOW}/S01/Show.X.S01E01-GRP.mkv',
+            f'{SHOW}/s01/show.x.s01e02.second.mkv',
+        ]
+        with t.subTest('(r) a season folder beside its target folder'):
+            base = t.base / 'r-twin'
+            base.mkdir()
+
+            codes, printed, rows, _ = proof_run(
+                base, SHOW, False, twin, seasons_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertEqual(
+                sorted(row[:3] for row in rows if '/s01' in row[1].casefold()),
+                [
+                    ['keep', twin[1], twin[1]],
+                    [
+                        'move',
+                        twin[0],
+                        f'{SHOW}/s01/show.x.s01e01.pilot.one.mkv',
+                    ],
+                    ['rmdir', f'{SHOW}/S01', ''],
+                ],
+            )
+
+        with t.subTest('(r) the same season with a file that stays'):
+            base = t.base / 'r-twin-split'
+            base.mkdir()
+            stays = [
+                f'{SHOW}/S01/show.x.s01e01.pilot.one.mkv',
+                f'{SHOW}/s01/Show.X.S01E02-GRP.mkv',
+            ]
+
+            codes, printed, _, tables = proof_run(
+                base, SHOW, False, stays, seasons_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [f'{SPLIT}{SHOW}/S01 (target name s01){TWIN}'],
+            )
+            t.assertEqual(tables, {})
+
+        with t.subTest('(r) a twin season below a folder of another case'):
+            base = t.base / 'r-twin-parent'
+            base.mkdir()
+            nested = [
+                f'{SHOW}/S01/Show.X.S01E01-GRP.mkv',
+                f'{SHOW}/s01/Show.X.S01E02-GRP.mkv',
+                f'{SHOW}/tvshow.nfo',
+            ]
+
+            codes, printed, _, tables = proof_run(
+                base, 'shows/Show.X', False, nested, seasons_document()
+            )
+
+            t.assertEqual(codes, [0], printed)
+            t.assertEqual(
+                printed.splitlines(),
+                [f'{SPLIT}shows/Show.X (target name show.x){RENAME}'],
+            )
+            t.assertEqual(tables, {})
 
         with t.subTest('(r) a folder of another case with an INFO.yaml'):
             base = t.base / 'r-info'
