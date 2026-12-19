@@ -1398,6 +1398,17 @@ class RangeSpansTests(TestCase):
     """Unit tests for video_library.info._range_spans."""
 
     def test__range_spans(t) -> None:
+        with t.subTest('takes no range key in other digits'):
+            digit = chr(0x661)
+            keys = [
+                f's{digit}e{digit}-s{digit}e{digit}',
+                f's{digit}-s{digit}',
+            ]
+
+            ret = info._range_spans(keys)
+
+            t.assertEqual(ret, [])
+
         keys = [
             's02e02-s02e08', 's03-s04', 'x.s05e010.title.mkv', 'extras',
             'x.clip.mkv', 's01e099-s01e100',
