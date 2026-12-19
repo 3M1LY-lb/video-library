@@ -864,18 +864,125 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(new.show, '')
             t.assertEqual(problems, [])
 
-        with t.subTest('the rule sets the show, collection, order of a film'):
-            inputs = inputs_of(
-                t.base / 't4', film_info, FILM_CATALOG, FILM_FILES
-            )
+        with t.subTest('a renamed film keeps the show, collection, order'):
+            catalog = FILM_CATALOG.replace("'x.2001'", "'y.2001'")
+            inputs = inputs_of(t.base / 't4', film_info, catalog, FILM_FILES)
 
-            new, problems = plan_of(inputs, 'movies/x.2001')
+            new, problems = plan_of(inputs, 'movies/y.2001')
 
             t.assertEqual(
-                (new.show, new.collection, new.order, new.tmdb),
-                ('', '', '', 1001),
+                (new.show, new.collection, new.order), ('x', 'x', '090.0')
             )
             t.assertEqual(problems, [])
+
+        with t.subTest('a rule key wins over the old value'):
+            catalog = FILM_CATALOG + "collection = 'y'\n"
+            inputs = inputs_of(t.base / 't5', film_info, catalog, FILM_FILES)
+
+            new, problems = plan_of(inputs, 'movies/y/x.2001')
+
+            t.assertEqual(
+                (new.show, new.collection, new.order), ('x', 'y', '090.0')
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a film that moves into a show takes no old key'):
+            catalog = FILM_CATALOG.replace(
+                "movie = 'x.2001'\n",
+                "show = 'x'\nregular_seasons = 1\nseason = 0\nepisode = 900\n"
+                "title = 'x'\nfilm_folder = 's01.x.2001'\n",
+            )
+            inputs = inputs_of(t.base / 't6', film_info, catalog, FILM_FILES)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual((new.show, new.collection, new.order), ('', '', ''))
+            t.assertEqual(problems, [])
+
+        with t.subTest('a film with kept entries keeps the old keys'):
+            catalog = FILM_CATALOG.replace("'x.2001'", "'y.2001'").replace(
+                "action = 'remove'\n",
+                "action = 'remove'\nkept_entries = ['x.2001.mkv']\n",
+            )
+            inputs = inputs_of(t.base / 't7', film_info, catalog, FILM_FILES)
+
+            new, problems = plan_of(inputs, 'movies/y.2001')
+
+            t.assertEqual(
+                (new.show, new.collection, new.order), ('x', 'x', '090.0')
+            )
+            t.assertEqual(problems, [])
+
+        two_films = (
+            *FILM_FILES,
+            'movies/z.2001/INFO.yaml',
+            'movies/z.2001/z.2001.mkv',
+        )
+        labelled = FILM_CATALOG.replace(
+            "movie = 'x.2001'\n", "movie = 'x.2001'\nlabel = 'en'\n"
+        ) + (
+            "\n[[rule]]\nmatch = '^movies/z\\.2001/INFO\\.yaml\\Z'\n"
+            "action = 'remove'\n\n[[rule]]\nmatch = '^movies/z\\.2001/'\n"
+            "movie = 'x.2001'\nlabel = 'ja'\n"
+        )
+        for number, (name, other, sets) in enumerate((
+            ('two films with two sets of film keys stop',
+             ('show: y\ncollection: y\norder: 091.0\ntmdb: 1001\n'
+              'files:\n  z.2001.mkv:\n    group: GRP\n'),
+             'x, x, 090.0; y, y, 091.0'),
+            ('a film without film keys beside one with them stops',
+             'tmdb: 1001\nfiles:\n  z.2001.mkv:\n    group: GRP\n',
+             'none, none, none; x, x, 090.0'),
+        )):  # fmt: skip
+            with t.subTest(name):
+                base = t.base / f'f{number}'
+                inputs = inputs_of(base, film_info, labelled, two_films)
+                copy = inputs['texts'] / 'movies/z.2001/INFO.yaml'
+                copy.parent.mkdir()
+                copy.write_text(other)
+                out = base / 'plan'
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'two sets of show, collection, order for '
+                    f'movies/x.2001/INFO.yaml: {sets}; correct the old files '
+                    'or the rules',
+                )
+                t.assertFalse(out.exists())
+
+        with t.subTest('a carried show over the value limit stops'):
+            info = film_info.replace('show: x', f'show: {"x" * 301}')
+            inputs = inputs_of(t.base / 't8', info, FILM_CATALOG, FILM_FILES)
+            out = t.base / 't8/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'show of movies/x.2001/INFO.yaml over 300 characters: shorten '
+                'the line in the old file and its copy',
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('a carried order without a collection stops'):
+            info = film_info.replace('collection: x\n', '')
+            inputs = inputs_of(t.base / 't9', info, FILM_CATALOG, FILM_FILES)
+            out = t.base / 't9/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'order 090.0 of movies/x.2001/INFO.yaml without a collection: '
+                'a new INFO.yaml cannot hold it; take the line out of the old '
+                'file and its copy',
+            )
+            t.assertFalse(out.exists())
 
     def test_crc32_values(t) -> None:
         with t.subTest('a placed video takes its old value and date'):

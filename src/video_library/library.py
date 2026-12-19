@@ -1502,6 +1502,13 @@ class Library:
             for folder in sorted(items)
         }
 
+    def _film_keys(self, path: str, folder: str) -> tuple[str, str, str]:
+        """Return the show, the collection, and the order of the new
+        INFO.yaml in `folder` of a placed film: the value of its rule, else
+        the value of its old INFO.yaml when its old and its new folder are
+        below `movies/`."""
+        raise NotImplementedError
+
     @cached_property
     def _leaving_entry_files(self) -> list[str]:
         """The old paths of the listed files that the plan takes out of the
