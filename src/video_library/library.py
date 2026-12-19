@@ -2853,6 +2853,14 @@ def _target_of(pair: tuple[str, InfoItem]) -> str:
     return pair[0]
 
 
+def _clashes(
+    first: tuple[str | None, ...], second: tuple[str | None, ...]
+) -> bool:
+    """Return whether two sets of film keys give two values to one key. A
+    key of None takes any value."""
+    raise NotImplementedError
+
+
 def _two_film_sets(
     folder: str, first: tuple[str, str, str], second: tuple[str, str, str]
 ) -> ValueError:
@@ -2870,6 +2878,15 @@ def _film_set(keys: tuple[str, str, str]) -> str:
     """Return the show, the collection, and the order of a new INFO.yaml
     for a message: none for an empty value."""
     return ', '.join(escaped(key[:VALUE_LIMIT]) or 'none' for key in keys)
+
+
+def _merged_set(
+    films: list[tuple[str, tuple[str | None, ...]]],
+) -> tuple[str, str, str]:
+    """Return the show, the collection, and the order of the new INFO.yaml
+    of one folder from the sets of its films: the value that a film gives
+    to each key, else an empty value."""
+    raise NotImplementedError
 
 
 def _covered_error(

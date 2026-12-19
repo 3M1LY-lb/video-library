@@ -3955,9 +3955,9 @@ class LibraryTests(TestCase):
             ('takes the values of the rule',
              ruled, 'movies/m.2001', 'movies/n.2001', ('x', 'y', '020.0')),
             ('takes no old value of a film that leaves movies/',
-             plain, 'movies/m.2001', 'shows/x', ('', '', '')),
+             plain, 'movies/m.2001', 'shows/x', (None, None, None)),
             ('takes no old value of a film from outside movies/',
-             plain, 'shows/x', 'movies/n.2001', ('', '', '')),
+             plain, 'shows/x', 'movies/n.2001', (None, None, None)),
         ):  # fmt: skip
             with t.subTest(name):
                 t.library._rules = {'m.mkv': film_rule}
@@ -3975,7 +3975,7 @@ class LibraryTests(TestCase):
 
             ret = t.library._film_keys('m.mkv', 'movies/n.2001')
 
-            t.assertEqual(ret, ('', '', ''))
+            t.assertEqual(ret, (None, None, None))
 
         with t.subTest('raises ValueError for a long old value'):
             t.library._old_infos = {
@@ -4321,35 +4321,66 @@ class LibraryTests(TestCase):
                 tmdb=None,
             )
 
-        with t.subTest('raises ValueError for two sets of film keys'):
-            info_file_class.reset_mock()
-            t.library.__dict__.pop('_info_files', None)
-            t.library._placements = {
-                'm.mkv': placement('movie', crc32=''),
-                'n.mkv': placement('movie', crc32=''),
-            }
-            t.library._rules = {
-                'm.mkv': rule(movie='m.2001', show='x'),
-                'n.mkv': rule(movie='m.2001'),
-            }
-            t.library._targets = {
-                'm.mkv': 'movies/m.2001/m.2001.en.mkv',
-                'n.mkv': 'movies/m.2001/m.2001.ja.mkv',
-            }
-            t.library._carried = {
-                'm.mkv': 'm.2001.en.mkv',
-                'n.mkv': 'm.2001.ja.mkv',
-            }
-            t.library._old_infos = {}
+        t.library._placements = {
+            'm.mkv': placement('movie', crc32=''),
+            'n.mkv': placement('movie', crc32=''),
+        }
+        t.library._rules = {
+            'm.mkv': rule(movie='m.2001'),
+            'n.mkv': rule(movie='m.2001'),
+        }
+        t.library._targets = {
+            'm.mkv': 'movies/m.2001/m.2001.en.mkv',
+            'n.mkv': 'movies/m.2001/m.2001.ja.mkv',
+        }
+        t.library._carried = {
+            'm.mkv': 'm.2001.en.mkv',
+            'n.mkv': 'm.2001.ja.mkv',
+        }
+        film_keys = patch.object(
+            type(t.library),
+            '_film_keys',
+            autospec=True,
+            side_effect=lambda *args: keys[args[1]],
+        )
+        for name, keys in (
+            ('a film without an old file joins the set of the folder',
+             {'m.mkv': ('x', 'x', '090.0'), 'n.mkv': (None, None, None)}),
+            ('a film without an old file before a film with one joins it',
+             {'m.mkv': (None, None, None), 'n.mkv': ('x', 'x', '090.0')}),
+            ('the rule values of two films join',
+             {'m.mkv': ('x', None, None), 'n.mkv': (None, 'x', '090.0')}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                info_file_class.reset_mock()
+                t.library.__dict__.pop('_info_files', None)
 
-            with t.assertRaises(ValueError) as caught:
+                with film_keys:
+                    t.library._info_files
+
+                kwargs = info_file_class.call_args.kwargs
+                t.assertEqual(
+                    (kwargs['show'], kwargs['collection'], kwargs['order']),
+                    ('x', 'x', '090.0'),
+                )
+
+        with t.subTest('raises the error of two sets of film keys'):
+            t.library.__dict__.pop('_info_files', None)
+            keys = {'m.mkv': ('x', 'x', '090.0'), 'n.mkv': ('y', None, None)}
+
+            with (
+                film_keys,
+                patch(f'{SRC}._two_film_sets', autospec=True) as two_sets,
+                t.assertRaises(ValueError) as caught,
+            ):
+                two_sets.return_value = ValueError('two')
                 t.library._info_files
 
-            t.assertEqual(
-                str(caught.exception),
-                'two sets of show, collection, order for '
-                'movies/m.2001/INFO.yaml: none, none, none; x, none, none; '
-                'correct the old files or the rules',
+            t.assertIs(caught.exception, two_sets.return_value)
+            two_sets.assert_called_once_with(
+                'movies/m.2001',
+                ('m.mkv', ('x', 'x', '090.0')),
+                ('n.mkv', ('y', None, None)),
             )
 
         with t.subTest('marks the item of a copy'):
@@ -7989,23 +8020,39 @@ class Is3dLabelTests(TestCase):
                 t.assertIs(ret, False)
 
 
+class ClashesTests(TestCase):
+    """Unit tests for video_library.library._clashes."""
+
+    def test__clashes(t) -> None:
+        for name, second, expected in (
+            ('two values of one key clash', ('x', 'y', ''), True),
+            ('an open key takes any value', ('x', None, None), False),
+            ('an equal set does not clash', ('x', '', ''), False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._clashes(('x', '', None), second)
+
+                t.assertIs(ret, expected)
+
+
 class TwoFilmSetsTests(TestCase):
     """Unit tests for video_library.library._two_film_sets."""
 
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
     @patch(f'{SRC}._film_set', autospec=True, side_effect=['y, y', 'x, x'])
     def test__two_film_sets(t, film_set: Mock, escaped: Mock) -> None:
-        first, second = ('y', 'y', 'y'), ('x', 'x', 'x')
+        first = ('m.mkv', ('y', 'y', 'y'))
+        second = ('n' * 400, ('x', None, 'x'))
 
         ret = library._two_film_sets('movies/m.2001', first, second)
 
         t.assertEqual(
             str(ret),
             'two sets of show, collection, order for '
-            '<movies/m.2001/INFO.yaml>: x, x; y, y; correct the old files or '
-            'the rules',
+            f'<movies/m.2001/INFO.yaml>: x, x of <{"n" * 300}>; y, y of '
+            '<m.mkv>; correct the old files or the rules',
         )
-        t.assertEqual(film_set.mock_calls, [call(first), call(second)])
+        t.assertEqual(film_set.mock_calls, [call(first[1]), call(second[1])])
 
 
 class FilmSetTests(TestCase):
@@ -8017,9 +8064,20 @@ class FilmSetTests(TestCase):
         side_effect=lambda text: text and f'<{text}>',
     )
     def test__film_set(t, escaped: Mock) -> None:
-        ret = library._film_set(('x' * 400, '', 'y'))
+        ret = library._film_set(('x' * 400, None, ''))
 
-        t.assertEqual(ret, f'<{"x" * 300}>, none, <y>')
+        t.assertEqual(ret, f'<{"x" * 300}>, none, none')
+
+
+class MergedSetTests(TestCase):
+    """Unit tests for video_library.library._merged_set."""
+
+    def test__merged_set(t) -> None:
+        films = [('m.mkv', (None, 'c', None)), ('n.mkv', ('s', 'c', None))]
+
+        ret = library._merged_set(films)
+
+        t.assertEqual(ret, ('s', 'c', ''))
 
 
 class CoveredErrorTests(TestCase):

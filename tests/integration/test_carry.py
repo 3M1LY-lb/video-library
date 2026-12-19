@@ -929,10 +929,12 @@ class CarriedValuesTests(TestCase):
             ('two films with two sets of film keys stop',
              ('show: y\ncollection: y\norder: 091.0\ntmdb: 1001\n'
               'files:\n  z.2001.mkv:\n    group: GRP\n'),
-             'x, x, 090.0; y, y, 091.0'),
+             ('x, x, 090.0 of movies/x.2001/x.2001.mkv',
+              'y, y, 091.0 of movies/z.2001/z.2001.mkv')),
             ('a film without film keys beside one with them stops',
              'tmdb: 1001\nfiles:\n  z.2001.mkv:\n    group: GRP\n',
-             'none, none, none; x, x, 090.0'),
+             ('none, none, none of movies/z.2001/z.2001.mkv',
+              'x, x, 090.0 of movies/x.2001/x.2001.mkv')),
         )):  # fmt: skip
             with t.subTest(name):
                 base = t.base / f'f{number}'
@@ -948,10 +950,27 @@ class CarriedValuesTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     'two sets of show, collection, order for '
-                    f'movies/x.2001/INFO.yaml: {sets}; correct the old files '
+                    f'movies/x.2001/INFO.yaml: {"; ".join(sets)}; correct the '
+                    'old files '
                     'or the rules',
                 )
                 t.assertFalse(out.exists())
+
+        with t.subTest('a film without an old file joins the old set'):
+            catalog = FILM_CATALOG.replace(
+                "movie = 'x.2001'\n", "movie = 'x.2001'\nlabel = 'en'\n"
+            ) + (
+                "\n[[rule]]\nmatch = '^New/'\nmovie = 'x.2001'\nlabel = 'ja'\n"
+            )
+            files = (*FILM_FILES, 'New/x.2001.mkv')
+            inputs = inputs_of(t.base / 'j1', film_info, catalog, files)
+
+            new, problems = plan_of(inputs, 'movies/x.2001')
+
+            t.assertEqual(
+                (new.show, new.collection, new.order), ('x', 'x', '090.0')
+            )
+            t.assertEqual(problems, [])
 
         with t.subTest('a carried show over the value limit stops'):
             info = film_info.replace('show: x', f'show: {"x" * 301}')
