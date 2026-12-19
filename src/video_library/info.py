@@ -529,6 +529,12 @@ class InfoText:
         return dict(self._keyed_entries)
 
     @property
+    def attributes(self) -> dict[str, dict[str, str]]:
+        """The attributes of each entry under `files`, by the key as
+        text."""
+        raise NotImplementedError
+
+    @property
     def repeated_keys(self) -> dict[str, int]:
         """The count of each key under `files` that the text holds more
         than one time."""

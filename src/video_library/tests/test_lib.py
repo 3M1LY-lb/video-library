@@ -164,6 +164,7 @@ class WritePlanTests(TestCase):
         library.ruled = sentinel.ruled
         library.disagreements = sentinel.disagreements
         library.overrides = sentinel.overrides
+        library.cleared_suspects = sentinel.cleared_suspects
         library.created = sentinel.created
         t.table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
@@ -215,7 +216,13 @@ class WritePlanTests(TestCase):
         )
         t.assertEqual(
             t.disagreements_text.mock_calls,
-            [call(sentinel.disagreements, sentinel.overrides)],
+            [
+                call(
+                    sentinel.disagreements,
+                    sentinel.overrides,
+                    sentinel.cleared_suspects,
+                )
+            ],
         )
 
 

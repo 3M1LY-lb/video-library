@@ -690,6 +690,33 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, [('a.mkv', 'shows/x/a.mkv')])
 
+    def test_cleared_suspects(t) -> None:
+        t.library._targets = {'c.mkv': 'shows/x/c.mkv', 'd.mkv': 'd.mkv'}
+        t.library._carried_suspects = frozenset({'d.mkv', 'c.mkv'})
+
+        ret = t.library.cleared_suspects
+
+        t.assertEqual(ret, [('c.mkv', 'shows/x/c.mkv'), ('d.mkv', 'd.mkv')])
+
+    def test__carried_suspects(t) -> None:
+        t.library._old_entries = {
+            'a.mkv': {'damaged': 'suspect'},
+            'b.mkv': {'damaged': 'suspect'},
+            'c.mkv': {'damaged': 'suspect'},
+            'd.mkv': {'damaged': 'truncated'},
+        }
+        t.damage.reasons = {'c.mkv': 'truncated'}
+        t.crc32.results = {
+            'a.mkv': 'ok',
+            'b.mkv': 'mismatch',
+            'c.mkv': 'ok',
+            'd.mkv': 'ok',
+        }
+
+        ret = t.library._carried_suspects
+
+        t.assertEqual(ret, frozenset({'a.mkv'}))
+
     @patch(f'{SRC}.Placement', autospec=True)
     def test__placements(t, placement_class: Mock) -> None:
         with t.subTest('leaves out the listed files under _removed'):
@@ -5899,7 +5926,9 @@ class LibraryTests(TestCase):
             'a.mkv': placement('episode', facts=facts),
             'b.mkv': placement('movie', facts=facts),
         }
+        t.library._rules = {'a.mkv': None, 'b.mkv': None}
         t.library._damage_of = {'b.mkv': 'truncated'}
+        t.damage.reasons = {'b.mkv': 'truncated'}
         stream = Mock(
             spec=[
                 'container', 'resolution', 'video', 'hdr', 'audio',
@@ -5913,36 +5942,191 @@ class LibraryTests(TestCase):
             languages='en',
         )  # fmt: skip
         t.streams.row.side_effect = {'a.mkv': stream, 'b.mkv': None}.get
+        old = {
+            'resolution': 'old', 'source': 'old', 'video': 'old',
+            'hdr': 'old', 'audio': 'old', 'languages': 'old',
+            'edition': 'old', 'group': 'old', 'damaged': 'old',
+        }  # fmt: skip
 
-        ret = t.library._attributes
+        with t.subTest('takes the values of the inputs and the names'):
+            t.library._old_entries = {}
 
-        t.assertEqual(
-            ret,
-            {
-                'a.mkv': {
-                    'resolution': '1080p',
-                    'source': 'WEB',
-                    'video': 'AVC',
-                    'hdr': '',
-                    'audio': 'AAC 2.0',
-                    'languages': 'en',
-                    'edition': '',
-                    'group': 'GRP',
-                    'damaged': '',
+            ret = t.library._attributes
+
+            t.assertEqual(
+                ret,
+                {
+                    'a.mkv': {
+                        'resolution': '1080p',
+                        'source': 'WEB',
+                        'video': 'AVC',
+                        'hdr': '',
+                        'audio': 'AAC 2.0',
+                        'languages': 'en',
+                        'edition': '',
+                        'group': 'GRP',
+                        'damaged': '',
+                    },
+                    'b.mkv': {
+                        'resolution': '',
+                        'source': 'WEB',
+                        'video': '',
+                        'hdr': '',
+                        'audio': '',
+                        'languages': '',
+                        'edition': '',
+                        'group': 'GRP',
+                        'damaged': 'truncated',
+                    },
                 },
-                'b.mkv': {
-                    'resolution': '',
-                    'source': 'WEB',
-                    'video': '',
-                    'hdr': '',
-                    'audio': '',
-                    'languages': '',
-                    'edition': '',
-                    'group': 'GRP',
-                    'damaged': 'truncated',
+            )
+
+        with t.subTest('carries each old value that no input sets'):
+            vars(t.library).pop('_attributes')
+            t.library._old_entries = {'a.mkv': old, 'b.mkv': old}
+
+            ret = t.library._attributes
+
+            t.assertEqual(
+                ret,
+                {
+                    'a.mkv': {
+                        'resolution': '1080p', 'source': 'old',
+                        'video': 'AVC', 'hdr': '', 'audio': 'AAC 2.0',
+                        'languages': 'en', 'edition': 'old',
+                        'group': 'old', 'damaged': 'old',
+                    },
+                    'b.mkv': old | {'damaged': 'truncated'},
                 },
-            },
+            )  # fmt: skip
+
+        with t.subTest(
+            'takes a rule key over the old value, also an empty one'
+        ):
+            vars(t.library).pop('_attributes')
+            t.library._old_entries = {'a.mkv': old, 'b.mkv': old}
+            t.library._placements['a.mkv'] = placement(
+                'episode', facts=facts | {'source': ''}
+            )
+            t.library._rules = {
+                'a.mkv': rule(source='', group='GRP'),
+                'b.mkv': None,
+            }
+
+            ret = t.library._attributes
+
+            t.assertEqual(
+                ret['a.mkv'],
+                {
+                    'resolution': '1080p', 'source': '', 'video': 'AVC',
+                    'hdr': '', 'audio': 'AAC 2.0', 'languages': 'en',
+                    'edition': 'old', 'group': 'GRP', 'damaged': 'old',
+                },
+            )  # fmt: skip
+
+        with t.subTest('clears a carried suspect value that passes'):
+            vars(t.library).pop('_attributes')
+            t.library._placements = {
+                'a.mkv': placement('episode', facts=facts),
+            }
+            t.library._rules = {'a.mkv': None}
+            t.library._old_entries = {'a.mkv': old | {'damaged': 'suspect'}}
+            t.library._carried_suspects = frozenset({'a.mkv'})
+            stream.container = ''
+            t.damage.reasons = {}
+
+            ret = t.library._attributes
+
+            t.assertEqual(ret, {'a.mkv': old | {'damaged': ''}})
+
+        with t.subTest('an unreadable row and a cleared record give way'):
+            vars(t.library).pop('_attributes')
+            t.library._placements = {
+                'a.mkv': placement('episode', facts=facts),
+                'b.mkv': placement('movie', facts=facts),
+            }
+            t.library._old_entries = {'a.mkv': old, 'b.mkv': old}
+            t.library._rules = {'a.mkv': None, 'b.mkv': None}
+            stream.container = ''
+            t.damage.reasons = {'a.mkv': 'suspect'}
+            t.library._damage_of = {}
+
+            ret = t.library._attributes
+
+            t.assertEqual(
+                ret,
+                {'a.mkv': old | {'damaged': ''}, 'b.mkv': old},
+            )
+
+    @patch.object(Library, '_owns', autospec=True)
+    def test__old_entry(t, owns: Mock) -> None:
+        info = Mock(spec=['attributes'], attributes={'a.mkv': {'group': 'x'}})
+
+        with t.subTest('takes the entry of the name that the video owns'):
+            owns.return_value = True
+
+            ret = t.library._old_entry('shows/x/a.mkv', info)
+
+            t.assertEqual(ret, {'group': 'x'})
+            owns.assert_called_once_with(t.library, 'shows/x/a.mkv')
+
+        with t.subTest('takes no entry of a name that it does not own'):
+            owns.return_value = False
+
+            ret = t.library._old_entry('shows/x/a.mkv', info)
+
+            t.assertIsNone(ret)
+
+        with t.subTest('takes no entry without the key of its name'):
+            owns.return_value = True
+
+            ret = t.library._old_entry('shows/x/b.mkv', info)
+
+            t.assertIsNone(ret)
+
+    @patch.object(
+        Library,
+        '_old_entry',
+        autospec=True,
+        side_effect=lambda _, path, info: info.attributes.get(
+            path.rpartition('/')[2]
+        ),
+    )
+    def test__old_entries(t, old_entry: Mock) -> None:
+        with t.subTest('takes the entry of the old name of each video'):
+            info = Mock(
+                spec=['attributes'],
+                attributes={'a.mkv': {'group': 'GRP'}, 'c.mkv': {}},
+            )
+            t.library._old_video_infos = {
+                'shows/x/a.mkv': info,
+                'shows/x/b.mkv': info,
+            }
+
+            ret = t.library._old_entries
+
+            t.assertEqual(ret, {'shows/x/a.mkv': {'group': 'GRP'}})
+
+    def test__old_video_infos(t) -> None:
+        folders = {
+            'shows/x/a.mkv': 'shows/x',
+            'shows/k/b.mkv': 'shows/k',
+            'shows/y/c.mkv': 'shows/y',
+            'New/d.mkv': '',
+        }
+        t.library._placements = {
+            path: placement('episode') for path in folders
+        }
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=folders[path]
         )
+        t.library._old_infos = {'shows/x': sentinel.x, 'shows/k': sentinel.k}
+        t.library._kept_infos = {'shows/k': sentinel.k}
+
+        ret = t.library._old_video_infos
+
+        t.assertEqual(ret, {'shows/x/a.mkv': sentinel.x})
 
     def test__damage_of(t) -> None:
         t.damage.reasons = {

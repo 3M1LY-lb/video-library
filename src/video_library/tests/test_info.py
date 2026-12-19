@@ -854,6 +854,26 @@ class InfoTextTests(TestCase):
 
             t.assertEqual(ret, {'a.mkv': 3})
 
+    def test_attributes(t) -> None:
+        with t.subTest('reads the attributes of each entry by its key'):
+            ret = t.info_text.attributes
+            t.assertEqual(
+                ret,
+                {
+                    's01e01-s01e02': {'resolution': '1080p', 'group': 'GRP'},
+                    "kept's.mkv": {'group': 'OLD'},
+                },
+            )
+
+        with t.subTest('reads a quoted value without its quotes'):
+            t.info_text._keyed_entries = [
+                ('a.mkv', "  a.mkv:\n    edition: 'it''s'")
+            ]
+
+            ret = t.info_text.attributes
+
+            t.assertEqual(ret, {'a.mkv': {'edition': "it's"}})
+
     def test_crc32(t) -> None:
         ret = t.info_text.crc32
         t.assertEqual(

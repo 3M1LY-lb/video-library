@@ -363,7 +363,11 @@ class DisagreementsTextTests(TestCase):
                          'none'),
         ]  # fmt: skip
 
-        ret = disagreements_text(found, [('b/B.mkv', 'shows/x/x.s01e02.mkv')])
+        ret = disagreements_text(
+            found,
+            [('b/B.mkv', 'shows/x/x.s01e02.mkv')],
+            [('c/C.mkv', 'shows/x/x.s01e03.mkv')],
+        )
 
         t.assertEqual(
             ret,
@@ -384,5 +388,13 @@ class DisagreementsTextTests(TestCase):
             'Their CRC32 test passed, so INFO.yaml marks no damage.\n'
             '\n'
             'file: <shows/x/x.s01e02.mkv>\n'
-            'was: <b/B.mkv>\n',
+            'was: <b/B.mkv>\n'
+            '\n'
+            'CARRIED DAMAGE MARK CLEARED\n'
+            '\n'
+            'The old INFO.yaml marks these files as suspect.\n'
+            'Their CRC32 test passed, so INFO.yaml marks no damage.\n'
+            '\n'
+            'file: <shows/x/x.s01e03.mkv>\n'
+            'was: <c/C.mkv>\n',
         )

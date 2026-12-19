@@ -1,0 +1,403 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from tests.integration.test_lib import (
+    STREAM_HEADER,
+    listing_of,
+    replacement_inputs,
+)
+from video_library.info import InfoText
+from video_library.lib import check_plan, write_plan
+
+SHOW_FILES = (
+    'shows/x/INFO.yaml',
+    'shows/x/x.s01e01.mkv',
+    'shows/x/x.s01e02.mkv',
+    'shows/x/x.s01e03.mkv',
+)
+FILM_FILES = ('movies/x.2001/INFO.yaml', 'movies/x.2001/x.2001.mkv')
+SHOW_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml\\Z'
+action = 'remove'{kept}
+
+[[rule]]
+match = '^shows/x/x\\.s01e01\\.'
+show = 'x'
+regular_seasons = 1
+title = 'x'{source}
+
+[[rule]]
+match = '^shows/x/'
+show = 'x'
+regular_seasons = 1{source}
+"""
+PLAIN_CATALOG = SHOW_CATALOG.format(kept='', source='')
+FILM_CATALOG = """
+[[rule]]
+match = '^movies/x\\.2001/INFO\\.yaml\\Z'
+action = 'remove'
+
+[[rule]]
+match = '^movies/x\\.2001/'
+movie = 'x.2001'
+"""
+CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
+STREAM_ROW = '\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t8\t\t\ten:AAC:2:\t\t\n'
+OLD_CRC32 = (
+    'crc32:\n'
+    "  x.s01e01.mkv: 'AAAAAAA1'\n"
+    "  x.s01e02.mkv: 'AAAAAAA2'\n"
+    "  x.s01e03.mkv: 'AAAAAAA3'\n"
+    'crc32_verified: 2001-01-01\n'
+)
+
+
+def entry(key: str, resolution: str, **values: str) -> str:
+    """Return the lines of one INFO.yaml entry: the value `x` of each
+    attribute, the group GRP, and `values` over them. An empty value
+    leaves its line out."""
+    attributes = {
+        'resolution': resolution,
+        'source': 'x',
+        'video': 'x',
+        'hdr': 'x',
+        'audio': 'x',
+        'languages': 'x',
+        'edition': 'x',
+        'group': 'GRP',
+        'damaged': 'x',
+    } | values
+    lines = [
+        f'    {name}: {value}'
+        for name, value in attributes.items()
+            if value
+    ]  # fmt: skip
+    return '\n'.join([f'  {key}:', *lines])
+
+
+def info_of(*entries: str, crc32: str = OLD_CRC32) -> str:
+    """Return the text of an INFO.yaml with the entries and the CRC32
+    section."""
+    return 'files:\n' + ''.join(f'{lines}\n' for lines in entries) + crc32
+
+
+OLD_INFO = info_of(
+    entry('x.s01e01.mkv', '480p'),
+    entry('x.s01e02.mkv', '576p'),
+    entry('x.s01e03.mkv', '720p'),
+)
+
+
+def inputs_of(
+    base: Path,
+    info: str,
+    catalog: str,
+    files: tuple[str, ...] = SHOW_FILES,
+    rows: dict[str, str] | None = None,
+) -> dict[str, Path]:
+    """Write the plan inputs of a library folder whose old INFO.yaml is
+    the first of `files`, with the rows of each input in `rows`, and
+    return their paths."""
+    base.mkdir()
+    rows = rows or {}
+    heads = {
+        'streams': f'{STREAM_HEADER}\n',
+        'damage': '',
+        'crc32': CRC32_HEADER,
+    }
+    paths = {name: base / f'{name}.tsv' for name in ('listing', *heads)}
+    for name, head in heads.items():
+        paths[name].write_text(head + rows.get(name, ''))
+    paths['listing'].write_text(listing_of(list(files)))
+    paths['catalog'] = base / 'catalog.toml'
+    paths['catalog'].write_text(catalog)
+    paths['texts'] = base / 'texts'
+    copy = paths['texts'] / files[0]
+    copy.parent.mkdir(parents=True)
+    copy.write_text(info)
+    return paths
+
+
+def batch_inputs(base: Path, info: str) -> dict[str, Path]:
+    """Write the plan inputs of a batch video that replaces the library
+    video shows/x/x.s01e01.mkv, with the old INFO.yaml `info`, and return
+    their paths."""
+    base.mkdir()
+    paths = replacement_inputs(base)
+    copy = paths['texts'] / 'shows/x/INFO.yaml'
+    copy.parent.mkdir(parents=True)
+    copy.write_text(info)
+    return paths
+
+
+def plan_of(
+    inputs: dict[str, Path], folder: str
+) -> tuple[InfoText, list[object]]:
+    """Write the plan of `inputs`, and return the new INFO.yaml of the
+    library folder `folder` and the problems of the check of the plan."""
+    out = inputs['catalog'].parent / 'plan'
+    write_plan(**inputs, verified_on='2001-02-03', out=out)
+    check = check_plan(
+        inputs['listing'], out / 'plan.tsv', catalog=inputs['catalog']
+    )
+    path = f'{folder}/INFO.yaml'
+    return InfoText((out / 'preview' / path).read_text(), path), check.problems
+
+
+class CarriedValuesTests(TestCase):
+    """Integration tests for video_library.lib.write_plan: the values of
+    the old INFO.yaml entry of a placed library video."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_entry_values(t) -> None:
+        with t.subTest('a placed video takes each value of its old entry'):
+            inputs = inputs_of(t.base / 'a', OLD_INFO, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '576p'),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '720p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a rule key wins over the old value'):
+            catalog = SHOW_CATALOG.format(kept='', source="\nsource = 'z'")
+            inputs = inputs_of(t.base / 'b', OLD_INFO, catalog)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry(
+                        'x.s01e01.x.mkv', '480p', source='z'
+                    ),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '576p', source='z'),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '720p', source='z'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('an old value wins over a tag of the name'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.mkv',
+                'shows/x/x.s01e02.x264-GRP.mkv',
+                'shows/x/x.s01e03.x264-GRP.mkv',
+            )
+            info = info_of(
+                entry('x.s01e01.mkv', '480p'),
+                entry('x.s01e02.x264-GRP.mkv', '576p', group='x'),
+                entry('x.s01e03.x264-GRP.mkv', '720p', group=''),
+                crc32='',
+            )
+            inputs = inputs_of(t.base / 'c', info, PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '576p', group='x'),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '720p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a row of the streams wins over the old values'):
+            rows = {'streams': f'shows/x/x.s01e02.mkv{STREAM_ROW}'}
+            inputs = inputs_of(
+                t.base / 'd', OLD_INFO, PLAIN_CATALOG, rows=rows
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                    'x.s01e02.mkv': entry(
+                        'x.s01e02.mkv',
+                        '720p',
+                        video='AVC',
+                        hdr='',
+                        audio='AAC 2.0',
+                        languages='en',
+                    ),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '720p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a damage record wins over the old value'):
+            rows = {'damage': 'shows/x/x.s01e02.mkv\t1\tname\tsuspect\n'}
+            inputs = inputs_of(
+                t.base / 'f', OLD_INFO, PLAIN_CATALOG, rows=rows
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                    'x.s01e02.mkv': entry(
+                        'x.s01e02.mkv', '576p', damaged='suspect'
+                    ),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '720p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a video without an old entry takes no old value'):
+            info = info_of(
+                entry('x.s01e01.mkv', '480p'), entry('x.s01e02.mkv', '576p')
+            )
+            inputs = inputs_of(t.base / 'g', info, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '576p'),
+                    'x.s01e03.mkv': '  x.s01e03.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a batch video takes no value of an old entry'):
+            # The first plan holds no old entry, and the second plan holds
+            # the old entry of the name that the batch video takes.
+            today = batch_inputs(t.base / 'today', 'files:\n')
+            info = info_of(entry('x.s01e01.mkv', '480p'), crc32='')
+            inputs = batch_inputs(t.base / 'batch', info)
+
+            expected, _ = plan_of(today, 'shows/x')
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.entries, expected.entries)
+            t.assertEqual(problems, [])
+
+        with t.subTest('a placed film takes each value of its old entry'):
+            info = info_of(entry('x.2001.mkv', '480p'), crc32='')
+            inputs = inputs_of(t.base / 'i', info, FILM_CATALOG, FILM_FILES)
+
+            new, problems = plan_of(inputs, 'movies/x.2001')
+
+            t.assertEqual(
+                new.entries, {'x.2001.mkv': entry('x.2001.mkv', '480p')}
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('an episode without a number below the folder stops'):
+            files = ('shows/x/INFO.yaml', 'shows/x/a/v.mkv', 'shows/x/b/v.mkv')
+            info = info_of(entry('v.mkv', '480p'), crc32='')
+            inputs = inputs_of(t.base / 'p', info, PLAIN_CATALOG, files)
+            out = t.base / 'p/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "episode without a number: shows/x/a/v.mkv; rule '^shows/x/'; "
+                'give it a copy of that rule that matches it alone and sets '
+                "season and episode, or a rule with action = 'keep' or "
+                "'remove', above each rule that fits it",
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('two copies of one file name take no value of it'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/a/x.s01e01.mkv',
+                'shows/x/b/x.s01e01.mkv',
+                'shows/x/x.s01e02.mkv',
+            )
+            info = info_of(entry('x.s01e01.mkv', '480p'), crc32='')
+            inputs = inputs_of(t.base / 'p2', info, PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.copy1.mkv': '  x.s01e01.copy1.mkv:',
+                    'x.s01e01.copy2.mkv': '  x.s01e01.copy2.mkv:',
+                    'x.s01e02.mkv': '  x.s01e02.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        suspect = info_of(
+            entry('x.s01e01.mkv', '480p'),
+            entry('x.s01e02.mkv', '576p', damaged='suspect'),
+            entry('x.s01e03.mkv', '720p'),
+            crc32='',
+        )
+
+        with t.subTest('a passed test clears a carried suspect value'):
+            line = 'shows/x/x.s01e02.mkv\t1\tAAAAAAA2\tAAAAAAA2\tok\n'
+            rows = {'crc32': line}
+            inputs = inputs_of(
+                t.base / 'q1', suspect, PLAIN_CATALOG, rows=rows
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = (t.base / 'q1/plan/DISAGREEMENTS.txt').read_text()
+
+            t.assertEqual(
+                new.entries['x.s01e02.mkv'],
+                entry('x.s01e02.mkv', '576p', damaged=''),
+            )
+            t.assertEqual(problems, [])
+            t.assertEqual(
+                report,
+                'DISAGREEMENTS\n\nThe old name and the stream data disagree '
+                'on these facts.\nINFO.yaml takes the stream data.\n\n'
+                'CARRIED DAMAGE MARK CLEARED\n\nThe old INFO.yaml marks '
+                'these files as suspect.\nTheir CRC32 test passed, so '
+                'INFO.yaml marks no damage.\n\nfile: shows/x/x.s01e02.mkv\n'
+                'was: shows/x/x.s01e02.mkv\n',
+            )
+
+        with t.subTest('a carried suspect value without a test stays'):
+            inputs = inputs_of(t.base / 'q2', suspect, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries['x.s01e02.mkv'],
+                entry('x.s01e02.mkv', '576p', damaged='suspect'),
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a kept entry carries as it stands'):
+            kept = "\nkept_entries = ['x.s01e01.mkv']"
+            catalog = SHOW_CATALOG.format(kept=kept, source='')
+            inputs = inputs_of(t.base / 'j', OLD_INFO, catalog)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    's01e02-s01e03': '  s01e02-s01e03:',
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '480p'),
+                },
+            )
+            t.assertEqual(problems, [])

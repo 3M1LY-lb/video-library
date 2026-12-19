@@ -284,6 +284,12 @@ class Library:
         return found
 
     @cached_property
+    def cleared_suspects(self) -> list[tuple[str, str]]:
+        """The videos with a carried suspect value that pass the CRC32
+        (`_carried_suspects`): the old and the new path of each."""
+        raise NotImplementedError
+
+    @cached_property
     def overrides(self) -> list[tuple[str, str]]:
         """The suspect files of the damage record that pass the CRC32. The
         list leaves out the kept files."""
@@ -2345,6 +2351,26 @@ class Library:
             else:
                 values[name] = str(facts[name])
         return values
+
+    @cached_property
+    def _carried_suspects(self) -> frozenset[str]:
+        """The old paths of the videos without a damage record whose old
+        entry holds `damaged: suspect` and that pass the CRC32 test of this
+        run."""
+        raise NotImplementedError
+
+    @cached_property
+    def _old_entries(self) -> dict[str, dict[str, str]]:
+        """The attributes of the entry of each video under its old file
+        name in its old INFO.yaml, by the old path of the video."""
+        raise NotImplementedError
+
+    @cached_property
+    def _old_video_infos(self) -> dict[str, InfoText]:
+        """The old INFO.yaml of the library folder of each video, by the
+        old path of the video. An old file whose rule keeps entries gives
+        none: its kept entries carry as they stand."""
+        raise NotImplementedError
 
     def _readme(self, paths: list[str]) -> str:
         """Return one README.md text from the release notes at `paths`."""
