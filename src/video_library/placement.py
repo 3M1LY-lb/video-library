@@ -387,7 +387,7 @@ class Placement:
         """The path of a show image or a season image in the show folder,
         in the lower-case name that Kodi reads, such as
         `season01-poster.jpg`, or an empty text."""
-        if self._in_actors or not self._show_artwork:
+        if self.in_actors or not self._show_artwork:
             return ''
         return f'{self._season_artwork}{self._artwork_word}.{self.extension}'
 
@@ -489,13 +489,13 @@ class Placement:
         word."""
         return (
             self.extension in IMAGES
-            and not self._in_actors
+            and not self.in_actors
             and bool(ARTWORK.search(self._stem))
             and self._artwork_owner in self._listed_videos
         )
 
     @property
-    def _in_actors(self) -> bool:
+    def in_actors(self) -> bool:
         """Whether the file is in a folder `.actors/`."""
         return '/.actors/' in f'/{self._path}'
 
@@ -510,7 +510,7 @@ class Placement:
         reads."""
         if self.extension not in IMAGES or not self._rule:
             return False
-        if self._in_actors:
+        if self.in_actors:
             return bool(self._rule.movie or self._rule.show)
         if self._rule.show:
             return bool(self.show_artwork_path)
@@ -559,7 +559,7 @@ class Placement:
         return (
             bool(self._rule and self._rule.show)
             and self.extension in IMAGES
-            and not self._in_actors
+            and not self.in_actors
             and self._stem.endswith('-thumb')
             and not self.show_artwork_path
             and self._artwork_owner not in self._listed_videos
