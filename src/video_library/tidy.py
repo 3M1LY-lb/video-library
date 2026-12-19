@@ -115,6 +115,13 @@ class _Tidy:
     `_title_table`, `_step` and `_case_only`, and its `question` ends with
     the question of `_Tidy`."""
 
+    # The remedy in a note of `long_name_notes`: the keys of the catalog
+    # that set the new names in a show folder.
+    _REMEDY = (
+        'set the key title of the rule of the video, or the key show of each '
+        'rule of the show, in catalog.toml to a shorter text'
+    )
+
     def __init__(self, folder: str, batch: SaveFile, cache: Cache) -> None:
         self._folder = folder
         self._batch = batch
@@ -822,6 +829,31 @@ class _Tidy:
         )  # fmt: skip
 
     @property
+    def long_name_notes(self) -> list[str]:
+        """The note of the hand step for each video of `_long_videos`,
+        with the remedy `_REMEDY`. Raises as `records` does."""
+        raise NotImplementedError
+
+    @property
+    def _long_videos(self) -> list[str]:
+        """The old path of each video of the plan of `_draft` whose new
+        path is long (`_is_long`), in plan order. It holds no path when
+        the plan stops (`note`)."""
+        raise NotImplementedError
+
+    def _is_long(self, new: str) -> bool:
+        """Return whether `_long_paths` holds the new path `new` of a video
+        or the new path of a file that follows it: the stem of `new`, then
+        `.` or `-`."""
+        raise NotImplementedError
+
+    @property
+    def _long_paths(self) -> list[str]:
+        """The new path of each row of the plan of `_draft` that holds a
+        name past `NAME_LIMIT` bytes, as `check` measures it."""
+        raise NotImplementedError
+
+    @property
     def _name(self) -> str:
         """The name of the target folder."""
         return self._folder.partition('/')[2]
@@ -1095,6 +1127,13 @@ class FilmTidy(_Tidy):
     """The tidy of 1 film folder of a library, such as `movies/x`: a folder
     directly in `movies/` that holds a video directly, from the save file
     of the library and the lookup cache."""
+
+    # The remedy in a note of `long_name_notes`: the key of the catalog
+    # that sets the new names in a film folder.
+    _REMEDY = (
+        'set the key movie of the rule of the film folder in catalog.toml to '
+        'a shorter name'
+    )
 
     @cached_property
     def _folders(self) -> tuple[str, str]:

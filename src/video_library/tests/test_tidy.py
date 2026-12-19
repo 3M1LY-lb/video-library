@@ -1,7 +1,14 @@
 from os import O_NOFOLLOW
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from video_library import tidy
 
@@ -729,6 +736,113 @@ class _TidyTests(TestCase):
         ret = t.tidy._kept_names
 
         t.assertEqual(ret, ['a.mkv', 'b.mkv'])
+
+    @patch(f'{SRC}._Tidy._long_videos', new_callable=PropertyMock)
+    def test_long_name_notes(t, _long_videos: PropertyMock) -> None:
+        for label, videos, notes in (
+            ('is empty without a long video', [], []),
+            (
+                'names each long video',
+                ['x/a.mkv', 'x/b.mkv'],
+                [
+                    (
+                        'note: a new name of x/a.mkv or of a file that '
+                        'follows it passes 255 bytes, which check refuses: '
+                        'set the key title of the rule of the video, or the '
+                        'key show of each rule of the show, in catalog.toml '
+                        'to a shorter text, then run plan again'
+                    ),
+                    (
+                        'note: a new name of x/b.mkv or of a file that '
+                        'follows it passes 255 bytes, which check refuses: '
+                        'set the key title of the rule of the video, or the '
+                        'key show of each rule of the show, in catalog.toml '
+                        'to a shorter text, then run plan again'
+                    ),
+                ],
+            ),
+        ):
+            with t.subTest(label):
+                _long_videos.return_value = videos
+
+                ret = t.tidy.long_name_notes
+
+                t.assertEqual(ret, notes)
+
+    @patch(f'{SRC}._Tidy._is_long', autospec=True)
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy.note', new_callable=PropertyMock, return_value='')
+    def test__long_videos(
+        t,
+        note: PropertyMock,
+        _draft_plan: PropertyMock,
+        _is_long: Mock,
+    ) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'x/a.mkv', 'x/s.a.mkv'),
+                row_of('move', 'x/b.mkv', 'x/s.b.mkv'),
+                row_of('move', 'x/b-thumb.jpg', 'x/s.b-thumb.jpg'),
+                row_of('move', 'x/c.mkv', 'x/s.c.mkv'),
+                row_of('move', 'x/d.srt', 'x/s.d.srt'),
+                row_of('create', '', 'x/INFO.yaml'),
+            ],
+        )
+        _is_long.side_effect = lambda _, new: new != 'x/s.c.mkv'
+
+        with t.subTest('holds each video of a long new name'):
+            ret = t.tidy._long_videos
+
+            t.assertEqual(ret, ['x/a.mkv', 'x/b.mkv'])
+
+        with t.subTest('holds no path when the plan stops'):
+            note.return_value = 'note: n'
+
+            ret = t.tidy._long_videos
+
+            t.assertEqual(ret, [])
+
+    @patch(f'{SRC}._Tidy._long_paths', new_callable=PropertyMock)
+    def test__is_long(t, _long_paths: PropertyMock) -> None:
+        for label, path, found in (
+            ('holds the new path of the video', 'x/s.copy1.mkv', True),
+            ('holds an .nfo file', 'x/s.copy1.nfo', True),
+            ('holds a subtitle with tags', 'x/s.copy1.en.forced.srt', True),
+            ('holds a thumb', 'x/s.copy1-thumb.jpg', True),
+            ('holds no path of copy 10 for copy 1', 'x/s.copy10.mkv', False),
+        ):
+            with t.subTest(label):
+                _long_paths.return_value = ['x/a.mkv', path]
+
+                ret = t.tidy._is_long('x/s.copy1.mkv')
+
+                t.assertIs(ret, found)
+
+    @patch(f'{SRC}.long_names', autospec=True)
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    def test__long_paths(
+        t, _draft_plan: PropertyMock, long_names: Mock
+    ) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'x/a.mkv', 'x/s.a.mkv'),
+                row_of('move', 'x/b.mkv', 'x/s.b.mkv'),
+                row_of('rmdir', 'x/Sample', ''),
+            ],
+        )
+        long_names.side_effect = lambda path: (
+            [path] if path == 'x/s.b.mkv' else []
+        )
+
+        ret = t.tidy._long_paths
+
+        t.assertEqual(ret, ['x/s.b.mkv'])
+        t.assertEqual(
+            long_names.mock_calls,
+            [call('x/s.a.mkv'), call('x/s.b.mkv'), call('')],
+        )
 
 
 class TidyTests(TestCase):
@@ -2795,6 +2909,24 @@ class FilmTidyTests(TestCase):
                 ret, 'place it by a hand row in the folder of the film'
             )
             starts_with_stem.assert_called_once_with('film.x', 'film.x')
+
+    @patch(f'{SRC}._Tidy._long_videos', new_callable=PropertyMock)
+    def test_long_name_notes(t, _long_videos: PropertyMock) -> None:
+        _long_videos.return_value = ['movies/x/a.mkv']
+
+        ret = t.tidy.long_name_notes
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'note: a new name of movies/x/a.mkv or of a file that '
+                    'follows it passes 255 bytes, which check refuses: set '
+                    'the key movie of the rule of the film folder in '
+                    'catalog.toml to a shorter name, then run plan again'
+                ),
+            ],
+        )
 
 
 class CasePartTests(TestCase):

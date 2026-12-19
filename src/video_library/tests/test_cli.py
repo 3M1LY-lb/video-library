@@ -1853,6 +1853,7 @@ class TidyTests(TestCase):
             tidy.question = ''
             tidy.note = ''
             tidy.entries_note = ''
+            tidy.long_name_notes = []
             tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
             tidy.counts = {'file': 1, 'ruling': 1}
             tidy.case_only_count = 2
@@ -1887,6 +1888,7 @@ class TidyTests(TestCase):
             _print.reset_mock()
             tidy.note = 'note: n'
             tidy.entries_note = 'note: e'
+            tidy.long_name_notes = ['note: f', 'note: g']
 
             ret = cli._tidy(arguments)
 
@@ -1900,6 +1902,8 @@ class TidyTests(TestCase):
                     call('renamed: 1'),
                     call('note: n'),
                     call('note: e'),
+                    call('note: f'),
+                    call('note: g'),
                     call(note),
                     call('video-library plan x'),
                 ],

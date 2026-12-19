@@ -954,28 +954,35 @@ def proof_run(
             )
         ]  # fmt: skip
         if (tidy / 'catalog.toml').exists():
-            codes += [
-                main(
-                    ['plan', '--listing', f'{tidy}/listing.tsv',
-                     '--streams', f'{base}/streams.tsv',
-                     '--damage', f'{base}/damage.tsv',
-                     '--crc32', f'{base}/crc32.tsv',
-                     '--texts', f'{base}/texts',
-                     '--catalog', f'{tidy}/catalog.toml',
-                     '--verified-on', '2001-02-03', '--out', str(plan)]
-                ),
-                main(
-                    ['check', '--listing', f'{tidy}/listing.tsv',
-                     '--plan', f'{plan}/plan.tsv',
-                     '--catalog', f'{tidy}/catalog.toml']
-                ),
-            ]  # fmt: skip
+            codes += plan_check(base, plan)
     table = plan / 'plan.tsv'
     lines = table.read_text().splitlines() if table.exists() else []
     rows = [line.split('\t') for line in lines]
     catalog = tidy / 'catalog.toml'
     tables = tomllib.loads(catalog.read_text()) if catalog.exists() else {}
     return codes, printed.getvalue(), rows, tables
+
+
+def plan_check(base: Path, plan: Path) -> list[int]:
+    """Run plan into the new folder `plan`, then check, on the files that
+    `proof_run` writes under `base`, and return the exit codes."""
+    tidy = base / 'tidy'
+    return [
+        main(
+            ['plan', '--listing', f'{tidy}/listing.tsv',
+             '--streams', f'{base}/streams.tsv',
+             '--damage', f'{base}/damage.tsv',
+             '--crc32', f'{base}/crc32.tsv',
+             '--texts', f'{base}/texts',
+             '--catalog', f'{tidy}/catalog.toml',
+             '--verified-on', '2001-02-03', '--out', str(plan)]
+        ),
+        main(
+            ['check', '--listing', f'{tidy}/listing.tsv',
+             '--plan', f'{plan}/plan.tsv',
+             '--catalog', f'{tidy}/catalog.toml']
+        ),
+    ]  # fmt: skip
 
 
 OLD = 'movies/Film X (2001)'
@@ -2375,7 +2382,7 @@ def info_rows(rows: list[list[str]]) -> list[list[str]]:
 class LongNamePlanTests(TestCase):
     """Integration tests for a new name past 255 bytes in the plan of the
     files of video_library.tidy.Tidy with video_library.cli.main: check
-    refuses it."""
+    refuses it, and tidy prints a note on it."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -2427,6 +2434,172 @@ class LongNamePlanTests(TestCase):
                         for tail, count in refused
                     ),
                 )
+
+    def test_long_name_notes(t) -> None:
+        stem = f'{SHOW}/show.x.s01e01'
+        both = ('.mkv', '.nfo')
+        note = (
+            f'note: a new name of {stem}.mkv or of a file that follows it '
+            'passes 255 bytes, which check refuses: set the key title of '
+            'the rule of the video, or the key show of each rule of the '
+            'show, in catalog.toml to a shorter text, then run plan again'
+        )
+        for label, size, tails, notes in (
+            ('notes no name of 255 bytes', 255, both, []),
+            ('notes a video name of 256 bytes', 256, both, [note]),
+            (
+                'notes a long name of a follower alone',
+                250, (*both, '-thumb.jpg'), [note],
+            ),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.base / str(size)
+                base.mkdir()
+                # The video name holds 18 characters beside the title:
+                # `show.x.s01e01.` and `.mkv`.
+                title = long_title(size - 18)
+
+                codes, printed, _, tables = proof_run(
+                    base,
+                    SHOW,
+                    False,
+                    [f'{stem}{tail}' for tail in tails],
+                    long_document(title),
+                )
+
+                found = [
+                    line
+                    for line in printed.splitlines()
+                        if line.startswith('note: a new name')
+                ]  # fmt: skip
+                t.assertEqual(codes[0], 0, printed)
+                t.assertIn('rule', tables)
+                t.assertEqual(found, notes)
+
+        with t.subTest('plan and check pass after the remedy of the note'):
+            base = t.base / 'remedy'
+            base.mkdir()
+            title = long_title(256 - 18)
+            # tidy prints the note, then plan and check run again on
+            # the catalog that the remedy as printed edits.
+            _, printed, _, _ = proof_run(
+                base,
+                SHOW,
+                False,
+                [f'{stem}{tail}' for tail in both],
+                long_document(title),
+            )
+            catalog = base / 'tidy' / 'catalog.toml'
+            catalog.write_text(
+                catalog.read_text().replace(
+                    f'title = "{title}"', 'title = "word"'
+                )
+            )
+
+            with redirect_stdout(StringIO()) as output:
+                codes = plan_check(base, base / 'replan')
+
+            t.assertIn(note, printed.splitlines())
+            t.assertEqual(codes, [0, 0], output.getvalue())
+
+        with t.subTest('plan and check pass after the remedy of a show'):
+            base = t.base / 'show'
+            base.mkdir()
+            show = long_title(252)
+            dotted = show.replace(' ', '.')
+            document = long_document('word')
+            document['facts']['title'] = show
+            # The show name of 252 bytes fits, and the video name that
+            # holds it does not, so a shorter title does not help.
+            _, printed, _, _ = proof_run(
+                base,
+                SHOW,
+                True,
+                [f'{stem}.mkv', f'{SHOW}/tvshow.nfo'],
+                document,
+            )
+            catalog = base / 'tidy' / 'catalog.toml'
+            catalog.write_text(
+                catalog.read_text().replace(
+                    f'show = "{dotted}"', 'show = "show.y"'
+                )
+            )
+
+            with redirect_stdout(StringIO()) as output:
+                codes = plan_check(base, base / 'replan')
+
+            t.assertIn(note, printed.splitlines())
+            t.assertEqual(codes, [0, 0], output.getvalue())
+
+        with t.subTest('plan and check pass after the remedy of a film'):
+            base = t.base / 'film'
+            film = long_title(252)
+            dotted = film.replace(' ', '.')
+            film_note = (
+                'note: a new name of movies/Film X (2001)/'
+                'Film.X.2001.1080p-GRP.mkv or of a file that follows it '
+                'passes 255 bytes, which check refuses: set the key movie of '
+                'the rule of the film folder in catalog.toml to a shorter '
+                'name, then run plan again'
+            )
+            run = film_run(
+                base,
+                OLD,
+                [f'{OLD}/{VIDEO}.mkv', f'{OLD}/{VIDEO}.srt'],
+                {},
+                films=[film_document({'title': film, 'year': 2001})],
+                pins=('Film X',),
+            )
+            catalog = run.tidy / 'catalog.toml'
+            catalog.write_text(
+                catalog.read_text().replace(
+                    f'movie = "{dotted}"', 'movie = "word"'
+                )
+            )
+
+            with redirect_stdout(StringIO()) as output:
+                codes = plan_check(base, base / 'replan')
+
+            t.assertIn(film_note, run.printed.splitlines())
+            t.assertEqual(codes, [0, 0], output.getvalue())
+
+        with t.subTest('plan and check pass after the remedy of copy 10'):
+            base = t.base / 'copies'
+            base.mkdir()
+            # The new name of copy 1 holds 255 bytes, and the new name of
+            # copy 10 holds 256.
+            title = long_title(249 - 18)
+            copy_note = (
+                f'note: a new name of {SHOW}/Show.X.S01E01.v9-GRP.mkv or of '
+                'a file that follows it passes 255 bytes, which check '
+                'refuses: set the key title of the rule of the video, or the '
+                'key show of each rule of the show, in catalog.toml to a '
+                'shorter text, then run plan again'
+            )
+            _, printed, _, _ = proof_run(
+                base,
+                SHOW,
+                False,
+                [f'{SHOW}/Show.X.S01E01.v{n}-GRP.mkv' for n in range(10)],
+                long_document(title),
+            )
+            found = [
+                line
+                for line in printed.splitlines()
+                    if line.startswith('note: a new name')
+            ]  # fmt: skip
+            catalog = base / 'tidy' / 'catalog.toml'
+            # The rule of copy 10 matches the video v9, the first `v9` of
+            # the catalog.
+            head, video, rule = catalog.read_text().partition('v9')
+            rule = rule.replace(f'title = "{title}"', 'title = "word"', 1)
+            catalog.write_text(f'{head}{video}{rule}')
+
+            with redirect_stdout(StringIO()) as output:
+                codes = plan_check(base, base / 'replan')
+
+            t.assertEqual(found, [copy_note])
+            t.assertEqual(codes, [0, 0], output.getvalue())
 
 
 def long_title(size: int) -> str:
