@@ -28,7 +28,7 @@ from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss
 from .wholefile import write_whole
 
-# The side folders whose title folders tidy plans.
+# The side folders whose title folders the show tidy plans.
 _SIDES = frozenset(('shows',))
 # A folder name in its slug form: the name, then a year word or nothing.
 _KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
@@ -694,14 +694,41 @@ class FilmTidy(_Tidy):
             no video of its own, or holds 2 or more videos outside a
             sample folder and outside `extras/`.
         """
-        raise NotImplementedError
+        if not self._name:
+            raise ValueError(
+                'tidy takes a film folder movies/<name>; a later version '
+                'plans movies'
+            )
+        if '/' in self._name:
+            raise ValueError(
+                f'{escaped(self._folder)} lies in a collection folder: a '
+                'later version plans it'
+            )
+        if not any(path.count('/') == 2 for path in self._copies):
+            raise ValueError(
+                f'{escaped(self._folder)} holds no video of its own, as a '
+                'collection folder: a later version plans it'
+            )
+        if len(self._copies) > 1:
+            raise ValueError(
+                f'{escaped(self._folder)} holds 2 or more videos: '
+                f'{", ".join(map(escaped, self._copies))}; a later version '
+                'plans such a folder'
+            )
+        return (self._folder, f'_removed/{self._folder}')
 
     @property
     def _copies(self) -> list[str]:
         """The path of each saved video below the target folder outside a
         sample folder and outside `extras/`, in the order of the save
         file."""
-        raise NotImplementedError
+        return [
+            file.path
+            for file in self._batch.files
+                if file.path.startswith(f'{self._folder}/')
+                and is_video(file.path)
+                and not _in_folder(file.path, ('sample', 'extras'))
+        ]  # fmt: skip
 
 
 class _Step(NamedTuple):
@@ -794,4 +821,4 @@ def _code(
 def _in_folder(path: str, names: Collection[str]) -> bool:
     """Return whether a folder below the title folder of the saved file
     `path` has a name of `names`, case ignored."""
-    raise NotImplementedError
+    return any(part.casefold() in names for part in path.split('/')[2:-1])
