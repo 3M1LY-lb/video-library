@@ -634,9 +634,10 @@ class _Tidy:
 
     def _file_record(self, path: str) -> list[str]:
         """Return the fields of the `file` record of the listed file
-        `path`: its step word, its ruling id when it has one, and the
-        `name` field of a file of `_case_paths`. A file of the twin folder
-        in `_removed/` has the step word `removed`."""
+        `path`: its step word, its ruling id when it has one, the `name`
+        field of a file of `_case_paths`, and the field `renamed=yes` of a
+        video of `_renamed`. A file of the twin folder in `_removed/` has
+        the step word `removed`."""
         step = self._steps.get(path, _Step('removed'))
         return record_fields(
             'file',
@@ -644,6 +645,7 @@ class _Tidy:
             rule=step.rule,
             ruling=self._rulings.get(path),
             name=_CASE_NAME if path in self._case_paths else None,
+            renamed='yes' if path in self._renamed else None,
         )
 
     @cached_property
@@ -679,7 +681,15 @@ class _Tidy:
         """The path of each video that the plan of `_draft` moves to a new
         name or a new folder, letter case ignored. It holds no path when the
         plan stops (`note`)."""
-        raise NotImplementedError
+        if self.note:
+            return frozenset()
+        return frozenset(
+            row.old
+            for row in self._draft_plan.rows
+                if row.action == 'move'
+                and is_video(row.old)
+                and row.old.casefold() != row.new.casefold()
+        )  # fmt: skip
 
     def _ruling_record(self, path: str) -> list[str]:
         """Return the fields of the `ruling` record of the file `path`."""
@@ -709,7 +719,7 @@ class _Tidy:
     def renamed_count(self) -> int:
         """The count of the videos that the plan of `_draft` gives a new
         name or a new folder. Raises as `records` does."""
-        raise NotImplementedError
+        return len(self._renamed)
 
     @property
     def _name(self) -> str:
