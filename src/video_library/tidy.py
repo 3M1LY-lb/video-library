@@ -19,7 +19,7 @@ from .controls import escaped
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
 from .kodi import clean_title
-from .library import SUBTITLE_FOLDERS, Library, starts_with_stem
+from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
 from .listing import Listing
 from .names import YEAR_WORD, slug
 from .paths import SHOW_NFO, is_video
@@ -94,8 +94,9 @@ _CASE_NAME = 'differs from the target only in case'
 
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
-    folder and a film folder share. A subclass gives `_folders`,
-    `question`, `_entry`, `_title_table`, `_step` and `_case_only`."""
+    folder and a film folder share. A subclass gives `_folders`, `_entry`,
+    `_title_table`, `_step` and `_case_only`, and its `question` ends with
+    the question of `_Tidy`."""
 
     def __init__(self, folder: str, batch: SaveFile, cache: Cache) -> None:
         self._folder = folder
@@ -225,19 +226,40 @@ class _Tidy:
         """The question of a target folder that the plan of `_draft`
         splits, or ''. The plan splits each folder of `_split_folders`.
         Raises as `_entry` does."""
-        raise NotImplementedError
+        if not self._split_folders:
+            return ''
+        if self._clash:
+            return (
+                f'{self._split_text}; 2 or more files take target paths that '
+                'differ only in letter case, so this version cannot tidy the '
+                'folder'
+            )
+        return (
+            f'{self._split_text}; rename each folder to its target name, '
+            "then run 'inspect scan' and 'tidy' again"
+        )
 
     @property
     def _split_folders(self) -> list[tuple[str, str]]:
         """Each pair of a saved folder and the name of a folder of
         `_new_folders`, in sorted order: the 2 paths differ only in letter
         case, and so do the 2 names."""
-        raise NotImplementedError
+        return sorted(
+            (folder, new.rpartition('/')[2])
+            for folder in self._batch.folders
+            for new in self._new_folders
+                if folder.casefold() == new.casefold()
+                and folder.rpartition('/')[2] != new.rpartition('/')[2]
+        )  # fmt: skip
 
     @property
     def _new_folders(self) -> frozenset[str]:
         """Each folder of each path of `_new_paths`, at every depth."""
-        raise NotImplementedError
+        return frozenset(
+            folder
+            for path in self._new_paths
+            for folder in folders_of(path)
+        )  # fmt: skip
 
     @property
     def _new_paths(self) -> list[str]:
@@ -246,25 +268,43 @@ class _Tidy:
         plan of the catalog writes no INFO.yaml for a folder whose videos
         the catalog keeps. The list is empty when the plan stops (`note`).
         """
-        raise NotImplementedError
+        if self.note:
+            return []
+        return [
+            row.new
+            for row in self._draft_plan.rows
+                if row.action in ('move', 'create')
+                and row.old.casefold() != row.new.casefold()
+                and not row.new.endswith('/INFO.yaml')
+        ]  # fmt: skip
 
     @property
     def _clash(self) -> bool:
         """Whether 2 or more rows of the plan of `_draft` take new paths
         that differ only in letter case."""
-        raise NotImplementedError
+        return len(set(self._target_keys)) < len(self._target_keys)
 
     @property
     def _target_keys(self) -> list[str]:
         """The new path of each row of the plan of `_draft` that has one,
         with its letter case folded."""
-        raise NotImplementedError
+        return [
+            row.new.casefold()
+            for row in self._draft_plan.rows
+                if row.new
+        ]  # fmt: skip
 
     @property
     def _split_text(self) -> str:
         """The split question up to its remedy: each folder of
         `_split_folders` with its target name."""
-        raise NotImplementedError
+        return (
+            'question: the plan puts a file into a folder whose name '
+            'differs only in letter case from a folder of the scan: '
+        ) + ', '.join(
+            f'{escaped(folder)} (target name {escaped(name)})'
+            for folder, name in self._split_folders
+        )
 
     @property
     def _catalog(self) -> str:
@@ -569,7 +609,8 @@ class Tidy(_Tidy):
 
     @property
     def question(self) -> str:
-        """The question of a show that the cache does not answer, or ''.
+        """The question of a show that the cache does not answer, or the
+        question of `_Tidy`.
 
         Raises
         ------
@@ -594,7 +635,7 @@ class Tidy(_Tidy):
                 f'{escaped(self._namesake)}: pin the show of each folder '
                 "with 'lookup pin'"
             )
-        return ''
+        return super().question
 
     @cached_property
     def _entry(self) -> Entry:
@@ -814,7 +855,8 @@ class FilmTidy(_Tidy):
 
     @property
     def question(self) -> str:
-        """The question of a film that the cache does not answer, or ''.
+        """The question of a film that the cache does not answer, or the
+        question of `_Tidy`.
 
         Raises
         ------
@@ -855,7 +897,7 @@ class FilmTidy(_Tidy):
                 f'{escaped(self._name_owner)}: pin the film of each folder '
                 "with 'lookup pin'"
             )
-        return ''
+        return super().question
 
     @cached_property
     def _entry(self) -> Entry:
