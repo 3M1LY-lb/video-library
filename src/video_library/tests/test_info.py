@@ -998,6 +998,32 @@ class InfoTextTests(TestCase):
 
             t.assertEqual(ret, {'a.mkv': {'edition': "it's"}})
 
+        with t.subTest('raises ValueError for a repeated key'):
+            t.info_text._keyed_entries = [('a.mkv', '  a.mkv:')] * 2
+            t.info_text._path = 'shows/x/INFO.yaml'
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_text.attributes
+
+            t.assertEqual(
+                str(caught.exception),
+                'key a.mkv more than once in shows/x/INFO.yaml: keep one '
+                'block of it in the old file and its copy',
+            )
+
+        with t.subTest('cuts a long repeated key'):
+            t.info_text._keyed_entries = [('a' * 400, '  a:')] * 2
+            t.info_text._path = 'shows/x/INFO.yaml'
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_text.attributes
+
+            t.assertEqual(
+                str(caught.exception),
+                f'key {"a" * 300} more than once in shows/x/INFO.yaml: keep '
+                'one block of it in the old file and its copy',
+            )
+
     def test_crc32(t) -> None:
         ret = t.info_text.crc32
         t.assertEqual(

@@ -933,3 +933,23 @@ class CarriedValuesTests(TestCase):
                 'copy',
             )
             t.assertFalse(out.exists())
+
+        with t.subTest('a repeated key of the old file stops the plan'):
+            info = info_of(
+                entry('x.s01e01.mkv', '480p'),
+                entry('x.s01e02.mkv', '576p'),
+                entry('x.s01e02.mkv', '720p'),
+                crc32='',
+            )
+            inputs = inputs_of(t.base / 'r', info, PLAIN_CATALOG)
+            out = t.base / 'r/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'key x.s01e02.mkv more than once in shows/x/INFO.yaml: keep '
+                'one block of it in the old file and its copy',
+            )
+            t.assertFalse(out.exists())
