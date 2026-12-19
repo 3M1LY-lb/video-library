@@ -18,6 +18,7 @@ from .catalog import Catalog, Rule
 from .controls import escaped
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
+from .kodi import clean_title
 from .library import SUBTITLE_FOLDERS, Library
 from .listing import Listing
 from .names import YEAR_WORD, slug
@@ -338,11 +339,19 @@ class _Tidy:
     @cached_property
     def records(self) -> list[list[str]]:
         """The fields of 1 `file` record per listed file, in listing order,
-        then of 1 `ruling` record per ruling. Raises as `_catalog` does."""
+        then of 1 `ruling` record per ruling, then of the records of the
+        title (`_title_records`). Raises as `_catalog` does."""
         return [
             *map(self._file_record, self._listed),
             *map(self._ruling_record, self._rulings),
+            *self._title_records,
         ]
+
+    @property
+    def _title_records(self) -> list[list[str]]:
+        """The fields of each record of the title: none, unless a
+        subclass gives them."""
+        return []
 
     @property
     def _listed(self) -> list[str]:
@@ -741,7 +750,39 @@ class FilmTidy(_Tidy):
         ValueError
             The cache holds a fault.
         """
-        raise NotImplementedError
+        try:
+            self._entry  # noqa: B018
+        except Miss:
+            return (
+                'question: the cache holds no single film for '
+                f'{escaped(self._folder)}: look up the film '
+                f"'{escaped(self._read_title)}'{self._of_year} and hand over "
+                "the answer with 'lookup take', or pin 1 film with "
+                "'lookup pin'"
+            )
+        if not self._title_name:
+            return (
+                f"question: the title '{escaped(self._entry.title)}' of the "
+                f'film of {escaped(self._folder)} gives no folder name, as '
+                'it holds no Latin letter and no digit: write the rule of '
+                'the film by hand'
+            )
+        if self._other_year:
+            return (
+                f'question: the cache holds no film of {self._year} for '
+                f'{escaped(self._folder)}, but the film '
+                f"'{escaped(self._entry.title)}'{self._other_year}: look up "
+                f'the film of {self._year} and hand over the answer with '
+                "'lookup take', or correct the year of the folder name"
+            )
+        if self._name_owner:
+            return (
+                f'question: the film of {escaped(self._folder)} takes the '
+                f'name {escaped(self._movie)} of the film folder '
+                f'{escaped(self._name_owner)}: pin the film of each folder '
+                "with 'lookup pin'"
+            )
+        return ''
 
     @cached_property
     def _entry(self) -> Entry:
@@ -756,35 +797,40 @@ class FilmTidy(_Tidy):
         ValueError
             The cache holds a fault.
         """
-        raise NotImplementedError
+        return self._cache.entry('movie', self._film_id)
 
     @property
     def _film_id(self) -> int:
         """The cache id of the film of the title and the year of the folder
         name, or of the title alone when no film of that year matches.
         Raises as `_entry` does."""
-        raise NotImplementedError
+        try:
+            return self._cache.find('movie', self._read_title, self._year)
+        except Miss:
+            if self._year is None:
+                raise
+        return self._cache.find('movie', self._read_title, None)
 
     @property
     def _read_title(self) -> str:
         """The title that Kodi reads from the name of the target folder."""
-        raise NotImplementedError
+        return self._name_read[0]
 
     @property
     def _name_read(self) -> tuple[str, str]:
         """The title and the year text that Kodi reads from the name of the
         target folder."""
-        raise NotImplementedError
+        return clean_title(self._name)
 
     @property
     def _year(self) -> int | None:
         """The year of the name of the target folder, or None."""
-        raise NotImplementedError
+        return int(self._name_read[1]) if self._name_read[1] else None
 
     @property
     def _of_year(self) -> str:
         """The words ` of <year>` of the year of `_year`, or ''."""
-        raise NotImplementedError
+        return '' if self._year is None else f' of {self._year}'
 
     @property
     def _other_year(self) -> str:
@@ -792,38 +838,58 @@ class FilmTidy(_Tidy):
         from the year of the folder name, ` without a year` when it has no
         year, or '': only the look-up by the title alone finds
         such a film. Raises as `_entry` does."""
-        raise NotImplementedError
+        if self._year is None or self._entry.year == self._year:
+            return ''
+        if self._entry.year is None:
+            return ' without a year'
+        return f' of {self._entry.year}'
 
     @property
     def _name_owner(self) -> str:
         """The other folder directly in `movies/` in the save file whose
         name is the library name of the film, case ignored, or ''."""
-        raise NotImplementedError
+        return self._owner(self._movie)
 
     @property
     def _title_table(self) -> str:
         """The rule of each file below the target folder that no other rule
         matches: the keys `movie` and `tmdb`. Raises as `_entry` does."""
-        raise NotImplementedError
+        return (
+            f'[[rule]]\nmatch = {self._pattern}\n'
+            f'movie = {toml_value(self._movie)}\ntmdb = {self._entry.id}\n'
+        )
 
     @cached_property
     def _movie(self) -> str:
         """The library name of the film: the name of the cache title, with
         the year of the film when another folder of `movies/` in the save
         file has that name (`_namesake`)."""
-        raise NotImplementedError
+        if self._entry.year and self._namesake:
+            return f'{self._title_name}.{self._entry.year}'
+        return self._title_name
 
     @property
     def _namesake(self) -> str:
         """The other folder of `movies/` in the save file whose title, as
         Kodi reads it, has the name of the cache title, or ''."""
-        raise NotImplementedError
+        return next(
+            (
+                folder
+                for folder in self._other_folders
+                    if _film_name(folder) == self._title_name
+            ),
+            '',
+        )  # fmt: skip
 
     @property
     def _title_records(self) -> list[list[str]]:
         """The fields of the `namesake` record when the film takes its year
         for a namesake: the name of the film and the other folder."""
-        raise NotImplementedError
+        if self._movie == self._title_name:
+            return []
+        return [
+            record_fields('namesake', movie=self._movie, folder=self._namesake)
+        ]
 
 
 class _Step(NamedTuple):
@@ -922,4 +988,5 @@ def _in_folder(path: str, names: Collection[str]) -> bool:
 def _film_name(folder: str) -> str:
     """Return the library name of the title that Kodi reads from the name
     of the folder `folder`."""
-    raise NotImplementedError
+    title = clean_title(folder.rpartition('/')[2])[0]
+    return slug(title)
