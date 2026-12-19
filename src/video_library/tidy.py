@@ -73,9 +73,10 @@ _FOLDER_NFO = re.compile(
 _CASE_NAME = 'differs from the target only in case'
 
 
-class Tidy:
-    """The tidy of 1 title folder of a library, such as `shows/x`, from the
-    save file of the library and the TMDb cache."""
+class _Tidy:
+    """The parts of the tidy of 1 title folder of a library that a show
+    folder and a film folder share. A subclass gives `_folders`,
+    `question`, `_entry`, `_title_table` and `_step`."""
 
     def __init__(self, folder: str, batch: SaveFile, cache: Cache) -> None:
         self._folder = folder
@@ -97,9 +98,8 @@ class Tidy:
             The save file or the cache cannot be read, or a write fails.
         ValueError
             `out` exists or lies inside the library root, the save file
-            names no root, the target is not
-            a show folder of the save file, or the save file or the cache
-            holds a fault.
+            names no root, the target is not a folder that the tidy
+            plans, or the save file or the cache holds a fault.
         """
         if out.exists(follow_symlinks=False):
             raise ValueError(
@@ -160,9 +160,9 @@ class Tidy:
         OSError
             The save file cannot be read.
         ValueError
-            The target is not a folder directly in `shows/`, the save file
-            holds no file below it, or the save file holds no valid
-            document.
+            The target is not a folder that the tidy plans (`_folders`),
+            the save file holds no file below it, or the save file holds
+            no valid document.
         """
         if not self._files:
             raise ValueError(
@@ -202,99 +202,12 @@ class Tidy:
         ]
 
     @property
-    def _folders(self) -> tuple[str, str]:
-        """The target folder and its twin in `_removed/`.
-
-        Raises
-        ------
-        ValueError
-            The target lies below `movies/`, or it is not a folder directly
-            in a side folder of `_SIDES`.
-        """
-        side, _, name = self._folder.partition('/')
-        if side == 'movies':
-            raise ValueError(f'tidy plans shows only: {escaped(self._folder)}')
-        if side not in _SIDES or not name or '/' in name:
-            raise ValueError(
-                f'tidy takes a folder shows/<name>: {escaped(self._folder)}'
-            )
-        return (self._folder, f'_removed/{self._folder}')
-
-    @property
-    def question(self) -> str:
-        """The question of a show that the cache does not answer, or ''.
-
-        Raises
-        ------
-        OSError
-            The cache cannot be read.
-        ValueError
-            The cache holds a fault.
-        """
-        try:
-            self._entry  # noqa: B018
-        except Miss:
-            return (
-                'question: the cache holds no single show for '
-                f'{escaped(self._folder)}: look up the show '
-                f"'{escaped(self._name)}' and hand over the answer with "
-                "'lookup take', or pin 1 show with 'lookup pin'"
-            )
-        if self._namesake:
-            return (
-                f'question: the show of {escaped(self._folder)} takes the '
-                f'name {escaped(self._show)} of the show folder '
-                f'{escaped(self._namesake)}: pin the show of each folder '
-                "with 'lookup pin'"
-            )
-        return ''
-
-    @cached_property
-    def _entry(self) -> Entry:
-        """The cache entry of the show of the target folder.
-
-        Raises
-        ------
-        Miss
-            The cache holds no entry of the show, or more than 1.
-        OSError
-            The cache cannot be read.
-        ValueError
-            The cache holds a fault.
-        """
-        return self._cache.entry('tv', self._show_id)
-
-    @property
-    def _show_id(self) -> int:
-        """The TMDb id of the show of the folder name and its year. Raises
-        as `_entry` does."""
-        return self._cache.find('tv', *_name_key(self._name))
-
-    @property
-    def _name(self) -> str:
-        """The name of the target folder."""
-        return self._folder.partition('/')[2]
-
-    @property
-    def _namesake(self) -> str:
-        """The other show folder of the save file whose name is the name of
-        the show, case ignored, or ''."""
-        return next(
-            (
-                folder
-                for folder in self._other_folders
-                    if slug(folder.partition('/')[2]) == self._show
-            ),
-            '',
-        )  # fmt: skip
-
-    @property
     def _catalog(self) -> str:
         """The catalog as TOML text: the ruling tables, the rule of each
-        file that needs a rule of its own, then the show rule. Raises as
-        `_entry` does."""
+        file that needs a rule of its own, then the rule of the title
+        folder. Raises as `_entry` does."""
         return '\n'.join(
-            [*self._ruling_tables, *self._file_tables, self._show_table]
+            [*self._ruling_tables, *self._file_tables, self._title_table]
         )
 
     @property
@@ -378,9 +291,9 @@ class Tidy:
     @property
     def _draft(self) -> str:
         """The catalog of the placed steps without rulings, as TOML text:
-        the rule of each file that needs a rule of its own, then the show
-        rule."""
-        return '\n'.join([*self._draft_tables, self._show_table])
+        the rule of each file that needs a rule of its own, then the rule
+        of the title folder."""
+        return '\n'.join([*self._draft_tables, self._title_table])
 
     @property
     def _draft_tables(self) -> list[str]:
@@ -401,106 +314,6 @@ class Tidy:
             for path in sorted(self._files, key=lambda path: path.split('/'))
         }
 
-    def _step(self, path: str) -> '_Step':
-        """Return the step of the saved file `path` below the target
-        folder."""
-        parts = path.split('/')[2:]
-        placement = self._placement(path)
-        if any(part.casefold() == 'sample' for part in parts[:-1]):
-            return _Step('ruling', _REMOVE, 'sample')
-        if parts == ['INFO.yaml']:
-            return _Step('remove', _REMOVE)
-        if (
-            len(parts) == 1
-            and self._stays
-            and (parts[0].lower() == SHOW_NFO or placement.kind == 'artwork')
-        ):
-            return _Step('keep', _KEEP)
-        if is_video(path):
-            return self._video_step(placement)
-        if placement.kind == 'unplanned':
-            return _Step('ruling', _REMOVE, 'unknown')
-        if self._orphan(path, placement):
-            return _Step('ruling', _REMOVE, 'orphan')
-        return _Step('show')
-
-    def _placement(self, path: str) -> Placement:
-        """Return the placement of the saved file `path` under the show
-        rule."""
-        return Placement(path, self._show_rule, listed_videos=self._videos)
-
-    @cached_property
-    def _show_rule(self) -> Rule | None:
-        """The rule of `_show_table`, as `plan` reads it."""
-        return Catalog(self._show_table).rule(f'{self._folder}/')
-
-    @cached_property
-    def _videos(self) -> frozenset[str]:
-        """The path of each saved video below the target folder without
-        its extension, the form of a listed video of `Placement`."""
-        return frozenset(
-            path.rpartition('.')[0]
-            for path in self._files
-                if is_video(path)
-        )  # fmt: skip
-
-    @property
-    def _stays(self) -> bool:
-        """Whether the show keeps the name of the target folder."""
-        return self._name == self._show
-
-    def _video_step(self, placement: Placement) -> '_Step':
-        """Return the step of a video from its `placement` under the show
-        rule."""
-        code = (placement.season, placement.episode)
-        if None in code:
-            return _Step('ruling', _REMOVE, 'no-code')
-        title = self._episodes.get(code)
-        if placement.episode_count > 1:
-            return _Step('ruling', self._title_keys(title), 'two-codes')
-        if title is None:
-            return _Step('ruling', self._show_keys, 'missing-code')
-        return _Step('title', self._title_keys(title))
-
-    @cached_property
-    def _episodes(self) -> dict[tuple[int, int], str]:
-        """The title of each episode of the show by its season number and
-        its episode number."""
-        return self._entry.episodes
-
-    def _title_keys(self, title: str | None) -> str:
-        """Return the show keys, with the key `title` when `title` is not
-        None."""
-        title_key = '' if title is None else f'title = {toml_value(title)}\n'
-        return f'{self._show_keys}{title_key}'
-
-    def _orphan(self, path: str, placement: Placement) -> bool:
-        """Return whether the saved file `path` of `placement` follows a
-        video that does not stand in its folder: a subtitle or a thumb
-        without a saved video of its episode, or an `.nfo` file without a
-        saved video of its stem that is neither `tvshow.nfo` nor the `.nfo`
-        file of a season."""
-        if path.lower().endswith('.nfo'):
-            return (
-                not _FOLDER_NFO.fullmatch(path.rpartition('/')[2])
-                and path.rpartition('.')[0] not in self._videos
-            )
-        code = _code(path, placement)
-        return (
-            placement.kind in _FOLLOWERS
-            and None not in code
-            and code not in self._video_codes
-        )
-
-    @cached_property
-    def _video_codes(self) -> frozenset[tuple[str, int | None, int | None]]:
-        """The `_code` of each saved video below the target folder."""
-        return frozenset(
-            _code(path, self._placement(path))
-            for path in self._files
-                if is_video(path)
-        )  # fmt: skip
-
     @cached_property
     def _own_videos(self) -> frozenset[str]:
         """The path without extension of each video that the plan of
@@ -519,62 +332,6 @@ class Tidy:
             _rule_table(path, step.keys, self._rulings.get(path, ''))
             for path, step in self._steps.items()
                 if step.keys
-        ]  # fmt: skip
-
-    @property
-    def _show_table(self) -> str:
-        """The rule of each file below the target folder that no other rule
-        matches: the show keys, without `rest`."""
-        return f'[[rule]]\nmatch = {self._pattern}\n{self._show_keys}'
-
-    @property
-    def _pattern(self) -> str:
-        """The match of each path below the target folder, as a TOML
-        value."""
-        return toml_value(f'^{re.escape(self._folder)}/')
-
-    @cached_property
-    def _show_keys(self) -> str:
-        """The keys `show`, `regular_seasons` and `tmdb` of a rule of the
-        show, 1 line each."""
-        return (
-            f'show = {toml_value(self._show)}\n'
-            f'regular_seasons = {self._entry.regular_seasons}\n'
-            f'tmdb = {self._entry.id}\n'
-        )
-
-    @cached_property
-    def _show(self) -> str:
-        """The library name of the show: the name of the cache title, with
-        the year of the show when another show folder of the save file has
-        that name."""
-        if self._entry.year and self._title_name in self._other_names:
-            return f'{self._title_name}.{self._entry.year}'
-        return self._title_name
-
-    @property
-    def _title_name(self) -> str:
-        """The library name of the cache title of the show."""
-        return slug(self._entry.title)
-
-    @property
-    def _other_names(self) -> set[str]:
-        """The name of each folder of `_other_folders`, without its
-        year."""
-        return {
-            _name_key(folder.partition('/')[2])[0]
-            for folder in self._other_folders
-        }
-
-    @property
-    def _other_folders(self) -> list[str]:
-        """Each other folder directly in `shows/` of the save file."""
-        return [
-            folder
-            for folder in self._batch.folders
-                if folder.count('/') == 1
-                and folder.startswith('shows/')
-                and folder != self._folder
         ]  # fmt: skip
 
     @cached_property
@@ -655,6 +412,270 @@ class Tidy:
         `records` does."""
         return len(self._case_paths)
 
+    @property
+    def _name(self) -> str:
+        """The name of the target folder."""
+        return self._folder.partition('/')[2]
+
+    @property
+    def _pattern(self) -> str:
+        """The match of each path below the target folder, as a TOML
+        value."""
+        return toml_value(f'^{re.escape(self._folder)}/')
+
+    @cached_property
+    def _videos(self) -> frozenset[str]:
+        """The path of each saved video below the target folder without
+        its extension, the form of a listed video of `Placement`."""
+        return frozenset(
+            path.rpartition('.')[0]
+            for path in self._files
+                if is_video(path)
+        )  # fmt: skip
+
+    def _owner(self, name: str) -> str:
+        """Return the other folder of `_other_folders` whose name has the
+        library name `name`, case ignored, or ''."""
+        return next(
+            (
+                folder
+                for folder in self._other_folders
+                    if _folder_name(folder) == name
+            ),
+            '',
+        )  # fmt: skip
+
+    @property
+    def _other_folders(self) -> list[str]:
+        """Each other folder of the save file directly in the side folder
+        of the target folder."""
+        return [
+            folder
+            for folder in self._batch.folders
+                if folder.count('/') == 1
+                and folder.startswith(f'{self._side}/')
+                and folder != self._folder
+        ]  # fmt: skip
+
+    @property
+    def _side(self) -> str:
+        """The side folder of the target folder, such as `shows`."""
+        return self._folder.partition('/')[0]
+
+    @property
+    def _title_name(self) -> str:
+        """The library name of the cache title of `_entry`."""
+        return slug(self._entry.title)
+
+
+class Tidy(_Tidy):
+    """The tidy of 1 show folder of a library, such as `shows/x`, from the
+    save file of the library and the TMDb cache."""
+
+    @property
+    def _folders(self) -> tuple[str, str]:
+        """The target folder and its twin in `_removed/`.
+
+        Raises
+        ------
+        ValueError
+            The target lies below `movies/`, or it is not a folder directly
+            in a side folder of `_SIDES`.
+        """
+        side, _, name = self._folder.partition('/')
+        if side == 'movies':
+            raise ValueError(f'tidy plans shows only: {escaped(self._folder)}')
+        if side not in _SIDES or not name or '/' in name:
+            raise ValueError(
+                f'tidy takes a folder shows/<name>: {escaped(self._folder)}'
+            )
+        return (self._folder, f'_removed/{self._folder}')
+
+    @property
+    def question(self) -> str:
+        """The question of a show that the cache does not answer, or ''.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        try:
+            self._entry  # noqa: B018
+        except Miss:
+            return (
+                'question: the cache holds no single show for '
+                f'{escaped(self._folder)}: look up the show '
+                f"'{escaped(self._name)}' and hand over the answer with "
+                "'lookup take', or pin 1 show with 'lookup pin'"
+            )
+        if self._namesake:
+            return (
+                f'question: the show of {escaped(self._folder)} takes the '
+                f'name {escaped(self._show)} of the show folder '
+                f'{escaped(self._namesake)}: pin the show of each folder '
+                "with 'lookup pin'"
+            )
+        return ''
+
+    @cached_property
+    def _entry(self) -> Entry:
+        """The cache entry of the show of the target folder.
+
+        Raises
+        ------
+        Miss
+            The cache holds no entry of the show, or more than 1.
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        return self._cache.entry('tv', self._show_id)
+
+    @property
+    def _show_id(self) -> int:
+        """The TMDb id of the show of the folder name and its year. Raises
+        as `_entry` does."""
+        return self._cache.find('tv', *_name_key(self._name))
+
+    @property
+    def _namesake(self) -> str:
+        """The other show folder of the save file whose name is the name of
+        the show, case ignored, or ''."""
+        return self._owner(self._show)
+
+    @property
+    def _title_table(self) -> str:
+        """The rule of the title folder: the show rule of `_show_table`."""
+        return self._show_table
+
+    def _step(self, path: str) -> '_Step':
+        """Return the step of the saved file `path` below the target
+        folder."""
+        parts = path.split('/')[2:]
+        placement = self._placement(path)
+        if any(part.casefold() == 'sample' for part in parts[:-1]):
+            return _Step('ruling', _REMOVE, 'sample')
+        if parts == ['INFO.yaml']:
+            return _Step('remove', _REMOVE)
+        if (
+            len(parts) == 1
+            and self._stays
+            and (parts[0].lower() == SHOW_NFO or placement.kind == 'artwork')
+        ):
+            return _Step('keep', _KEEP)
+        if is_video(path):
+            return self._video_step(placement)
+        if placement.kind == 'unplanned':
+            return _Step('ruling', _REMOVE, 'unknown')
+        if self._orphan(path, placement):
+            return _Step('ruling', _REMOVE, 'orphan')
+        return _Step('show')
+
+    def _placement(self, path: str) -> Placement:
+        """Return the placement of the saved file `path` under the show
+        rule."""
+        return Placement(path, self._show_rule, listed_videos=self._videos)
+
+    @cached_property
+    def _show_rule(self) -> Rule | None:
+        """The rule of `_show_table`, as `plan` reads it."""
+        return Catalog(self._show_table).rule(f'{self._folder}/')
+
+    @property
+    def _stays(self) -> bool:
+        """Whether the show keeps the name of the target folder."""
+        return self._name == self._show
+
+    def _video_step(self, placement: Placement) -> '_Step':
+        """Return the step of a video from its `placement` under the show
+        rule."""
+        code = (placement.season, placement.episode)
+        if None in code:
+            return _Step('ruling', _REMOVE, 'no-code')
+        title = self._episodes.get(code)
+        if placement.episode_count > 1:
+            return _Step('ruling', self._title_keys(title), 'two-codes')
+        if title is None:
+            return _Step('ruling', self._show_keys, 'missing-code')
+        return _Step('title', self._title_keys(title))
+
+    @cached_property
+    def _episodes(self) -> dict[tuple[int, int], str]:
+        """The title of each episode of the show by its season number and
+        its episode number."""
+        return self._entry.episodes
+
+    def _title_keys(self, title: str | None) -> str:
+        """Return the show keys, with the key `title` when `title` is not
+        None."""
+        title_key = '' if title is None else f'title = {toml_value(title)}\n'
+        return f'{self._show_keys}{title_key}'
+
+    def _orphan(self, path: str, placement: Placement) -> bool:
+        """Return whether the saved file `path` of `placement` follows a
+        video that does not stand in its folder: a subtitle or a thumb
+        without a saved video of its episode, or an `.nfo` file without a
+        saved video of its stem that is neither `tvshow.nfo` nor the `.nfo`
+        file of a season."""
+        if path.lower().endswith('.nfo'):
+            return (
+                not _FOLDER_NFO.fullmatch(path.rpartition('/')[2])
+                and path.rpartition('.')[0] not in self._videos
+            )
+        code = _code(path, placement)
+        return (
+            placement.kind in _FOLLOWERS
+            and None not in code
+            and code not in self._video_codes
+        )
+
+    @cached_property
+    def _video_codes(self) -> frozenset[tuple[str, int | None, int | None]]:
+        """The `_code` of each saved video below the target folder."""
+        return frozenset(
+            _code(path, self._placement(path))
+            for path in self._files
+                if is_video(path)
+        )  # fmt: skip
+
+    @property
+    def _show_table(self) -> str:
+        """The rule of each file below the target folder that no other rule
+        matches: the show keys, without `rest`."""
+        return f'[[rule]]\nmatch = {self._pattern}\n{self._show_keys}'
+
+    @cached_property
+    def _show_keys(self) -> str:
+        """The keys `show`, `regular_seasons` and `tmdb` of a rule of the
+        show, 1 line each."""
+        return (
+            f'show = {toml_value(self._show)}\n'
+            f'regular_seasons = {self._entry.regular_seasons}\n'
+            f'tmdb = {self._entry.id}\n'
+        )
+
+    @cached_property
+    def _show(self) -> str:
+        """The library name of the show: the name of the cache title, with
+        the year of the show when another show folder of the save file has
+        that name."""
+        if self._entry.year and self._title_name in self._other_names:
+            return f'{self._title_name}.{self._entry.year}'
+        return self._title_name
+
+    @property
+    def _other_names(self) -> set[str]:
+        """The name of each folder of `_other_folders`, without its
+        year."""
+        return {
+            _name_key(folder.partition('/')[2])[0]
+            for folder in self._other_folders
+        }
+
 
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
@@ -706,6 +727,11 @@ def _walk_key(entry: tuple[str, int, str]) -> list[str]:
     """Return the parts of the path of a listing entry, which sort as a
     walk lists them."""
     return entry[2].split('/')
+
+
+def _folder_name(folder: str) -> str:
+    """Return the library name of the name of the folder `folder`."""
+    return slug(folder.partition('/')[2])
 
 
 def _name_key(name: str) -> tuple[str, int | None]:

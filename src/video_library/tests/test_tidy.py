@@ -307,6 +307,40 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, 'show.x.2001')
 
+    @patch(f'{SRC}.Tidy._owner', autospec=True, return_value='shows/Show X')
+    @patch(
+        f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='show.x'
+    )
+    def test__namesake(t, _show: PropertyMock, _owner: Mock) -> None:
+        ret = t.tidy._namesake
+        t.assertEqual(ret, 'shows/Show X')
+        _owner.assert_called_once_with(t.tidy, 'show.x')
+
+    @patch(
+        f'{SRC}._folder_name',
+        autospec=True,
+        side_effect=lambda folder: folder.rpartition('/')[2],
+    )
+    @patch(
+        f'{SRC}.Tidy._other_folders',
+        new_callable=PropertyMock,
+        return_value=['shows/a', 'shows/b'],
+    )
+    def test__owner(
+        t, _other_folders: PropertyMock, _folder_name: Mock
+    ) -> None:
+        for label, name, owner in (
+            ('finds another folder of the name', 'b', 'shows/b'),
+            ('is empty without such a folder', 'c', ''),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._owner(name)
+                t.assertEqual(ret, owner)
+
+    def test__folder_name(t) -> None:
+        ret = tidy._folder_name('shows/Show X')
+        t.assertEqual(ret, 'show.x')
+
     @patch(
         f'{SRC}.Tidy._show_table',
         new_callable=PropertyMock,
