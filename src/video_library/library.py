@@ -2530,7 +2530,22 @@ class Library:
     def _old_video_infos(self) -> dict[str, InfoText]:
         """The old INFO.yaml of the library folder of each video, by the
         old path of the video. An old file whose rule keeps entries gives
-        none: its kept entries carry as they stand."""
+        none: its kept entries carry as they stand.
+
+        Raises
+        ------
+        ValueError
+            An old key names more than one file (`_shared_keys`).
+        """
+        if self._shared_keys:
+            key_path, videos = min(self._shared_keys.items())
+            folder, _, key = key_path.rpartition('/')
+            names = ', '.join(escaped(video) for video in sorted(videos))
+            info_path = escaped(Layout.of(folder).info)
+            raise ValueError(
+                f'old key {escaped(key)} of {info_path} names more than one '
+                f'file: {names}'
+            )
         infos = {}
         for path in self._videos:
             folder = self._tree.place(path).folder
@@ -2544,13 +2559,25 @@ class Library:
         own, by `<folder>/<key>`: a key of the old INFO.yaml of their
         folder (`_old_keys`) that is their file name, when
         `key_owner` gives no owner."""
-        raise NotImplementedError
+        shared: dict[str, list[str]] = {}
+        for path in self._placements:
+            folder = self._tree.place(path).folder
+            name = path.rpartition('/')[2]
+            if name in self._old_keys.get(folder, ()) and not key_owner(
+                self._placements, folder, name
+            ):
+                shared.setdefault(f'{folder}/{name}', []).append(path)
+        return shared
 
     @cached_property
     def _old_keys(self) -> dict[str, frozenset[str]]:
         """The keys under `files` and `crc32` of each old INFO.yaml whose
         rule does not keep entries, by the folder of that file."""
-        raise NotImplementedError
+        return {
+            folder: frozenset({*info.entries, *info.crc32})
+            for folder, info in self._old_infos.items()
+                if folder not in self._kept_infos
+        }  # fmt: skip
 
     def _old_entry(self, path: str, info: InfoText) -> dict[str, str] | None:
         """Return the attributes of the old entry of one video in its old
