@@ -2965,6 +2965,15 @@ cover: a video without an entry in the old `INFO.yaml` gets no stream
 keys, no damage mark, and no CRC32 value. The save file holds no text
 of an `INFO.yaml`, so the command cannot count such videos.
 
+Before that `note:` line, the command prints 1 `note:` line per video
+whose new name, or the new name of a file that follows it, such as its
+`.nfo` file or its thumb, passes 255 bytes in the plan of the planner
+run in memory. `check` refuses such a name. The line names the old path
+of the video and the remedy: in `catalog.toml`, set the key `title` of
+the rule of the video or the key `show` of each rule of the show to a
+shorter text, or for a film the key `movie` of the rule of the film
+folder, then run `plan` again.
+
 The last line is the `plan` command that reads the 5 files, with
 `--verified-on` set to the date of the run and the new plan folder
 `plan` in `--out`. Each option and its value form 1 word, such as

@@ -22,7 +22,7 @@ from .identity import toml_value
 from .kodi import clean_title
 from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
 from .listing import Listing
-from .names import YEAR_WORD, slug
+from .names import NAME_LIMIT, YEAR_WORD, long_names, slug
 from .paths import SHOW_NFO, is_video
 from .placement import (
     ARTWORK,
@@ -832,26 +832,43 @@ class _Tidy:
     def long_name_notes(self) -> list[str]:
         """The note of the hand step for each video of `_long_videos`,
         with the remedy `_REMEDY`. Raises as `records` does."""
-        raise NotImplementedError
+        return [
+            f'note: a new name of {escaped(video)} or of a file that follows '
+            f'it passes {NAME_LIMIT} bytes, which check refuses: '
+            f'{self._REMEDY}, then run plan again'
+            for video in self._long_videos
+        ]
 
     @property
     def _long_videos(self) -> list[str]:
         """The old path of each video of the plan of `_draft` whose new
         path is long (`_is_long`), in plan order. It holds no path when
         the plan stops (`note`)."""
-        raise NotImplementedError
+        if self.note:
+            return []
+        return [
+            row.old
+            for row in self._draft_plan.rows
+                if is_video(row.old) and self._is_long(row.new)
+        ]  # fmt: skip
 
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
         or the new path of a file that follows it: the stem of `new`, then
         `.` or `-`."""
-        raise NotImplementedError
+        stem = new.rpartition('.')[0]
+        prefixes = (f'{stem}.', f'{stem}-')
+        return any(path.startswith(prefixes) for path in self._long_paths)
 
-    @property
+    @cached_property
     def _long_paths(self) -> list[str]:
         """The new path of each row of the plan of `_draft` that holds a
         name past `NAME_LIMIT` bytes, as `check` measures it."""
-        raise NotImplementedError
+        return [
+            row.new
+            for row in self._draft_plan.rows
+                if long_names(row.new)
+        ]  # fmt: skip
 
     @property
     def _name(self) -> str:

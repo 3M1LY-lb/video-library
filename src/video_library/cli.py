@@ -717,6 +717,8 @@ def _tidy(arguments: Namespace) -> int:
             _print(tidy.note)
         if tidy.entries_note:
             _print(tidy.entries_note)
+        for note in tidy.long_name_notes:
+            _print(note)
         _print(TIDY_NOTE)
         _print(_plan_command(arguments.out))
     except CHECK_STOPS as stop:
