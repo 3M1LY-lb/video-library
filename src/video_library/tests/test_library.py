@@ -6125,7 +6125,8 @@ class LibraryTests(TestCase):
             path.rpartition('/')[2]
         ),
     )
-    def test__old_entries(t, old_entry: Mock) -> None:
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    def test__old_entries(t, escaped: Mock, old_entry: Mock) -> None:
         with t.subTest('takes the entry of the old name of each video'):
             info = Mock(
                 spec=['attributes'],
@@ -6139,6 +6140,48 @@ class LibraryTests(TestCase):
             ret = t.library._old_entries
 
             t.assertEqual(ret, {'shows/x/a.mkv': {'group': 'GRP'}})
+
+        with t.subTest('stops at an old key that no new entry holds'):
+            vars(t.library).pop('_old_entries')
+            odd = {'a.mkv': {'group': 'GRP', 'x': 'x', 'y': 'y'}}
+            t.library._old_video_infos = {
+                'shows/x/a.mkv': Mock(spec=['attributes'], attributes=odd),
+            }
+            t.library._tree = Mock(spec=['place'])
+            t.library._tree.place.return_value = Mock(
+                spec=['folder'], folder='shows/x'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'key <x> and 1 more of <a.mkv> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+
+        with t.subTest('cuts the first key of the stop'):
+            vars(t.library).pop('_old_entries', None)
+            odd = {'a.mkv': {'z' * 400: 'x'}}
+            t.library._old_video_infos = {
+                'shows/x/a.mkv': Mock(spec=['attributes'], attributes=odd),
+            }
+            t.library._tree = Mock(spec=['place'])
+            t.library._tree.place.return_value = Mock(
+                spec=['folder'], folder='shows/x'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                f'key <{"z" * 300}> of <a.mkv> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
 
     def test__old_video_infos(t) -> None:
         folders = {

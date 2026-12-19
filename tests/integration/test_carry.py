@@ -508,3 +508,23 @@ class CarriedValuesTests(TestCase):
                 'the old file and its copy under the limit',
             )
             t.assertFalse(out.exists())
+
+        with t.subTest('an old key that no new entry holds stops the plan'):
+            info = info_of(
+                entry('x.s01e01.mkv', '480p'),
+                entry('x.s01e02.mkv', '576p', x='x'),
+                entry('x.s01e03.mkv', '720p'),
+            )
+            inputs = inputs_of(t.base / 'k', info, PLAIN_CATALOG)
+            out = t.base / 'k/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'key x of x.s01e02.mkv in shows/x/INFO.yaml: a new INFO.yaml '
+                'cannot hold it; take the line out of the old file and its '
+                'copy',
+            )
+            t.assertFalse(out.exists())
