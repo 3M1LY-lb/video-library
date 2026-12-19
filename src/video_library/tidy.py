@@ -1424,9 +1424,10 @@ class FilmTidy(_Tidy):
         `movie.nfo` does so without a video of its stem, and a file in a
         subtitle folder when `_unmatched` holds. Elsewhere, a subtitle does
         so when it is no language name and `plan` matches it to no video,
-        and artwork when its stem without its artwork word is no video
-        stem. A file below another folder that is no subtitle folder counts
-        as a file of its name directly in the target folder."""
+        and artwork outside `.actors/` when its stem without its artwork
+        word is no video stem. A file below another folder that is no
+        subtitle folder counts as a file of its name directly in the target
+        folder."""
         stem = path.rpartition('.')[0]
         if path.lower().endswith('.nfo'):
             return (
@@ -1444,6 +1445,7 @@ class FilmTidy(_Tidy):
             )
         return (
             placement.kind == 'artwork'
+            and not placement.in_actors
             and ARTWORK.sub('', flat) not in self._videos
         )
 

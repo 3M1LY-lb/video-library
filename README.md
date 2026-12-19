@@ -3124,15 +3124,18 @@ The rules of the other files:
   - outside a subtitle folder, a subtitle whose stem is no language
     name and no video stem, alone or with subtitle tags such as `.en`
     or `_en`;
-  - outside a subtitle folder, artwork whose stem without its artwork
-    word is no video stem.
+  - outside a subtitle folder and outside `.actors/`, artwork whose
+    stem without its artwork word is no video stem.
 - A subtitle in a folder below a subtitle folder gets the same ruling
   when that folder name is no video stem of the folder above the
   subtitle folder and that folder holds a video, because `plan` matches
   such a subtitle to no video.
 - Each other file follows the film rule: the video, its subtitles, its
-  `.nfo` files, and its artwork. A file that the plan of the other rules
-  moves onto its own path gets `keep`, as on the show side.
+  `.nfo` files, its artwork, and each image in `.actors/`. `plan` places
+  such an image at `movies/<movie>/.actors/<name>`, and it keeps an image
+  that already stands at that path, letter case ignored. A file that
+  the plan of the other rules moves onto its own path gets `keep`, as on
+  the show side.
 
 The rulings `extra`, `picture`, `film-file`, and `film-orphan` offer to
 remove the file, or to place it by a hand row in the folder of the film.
