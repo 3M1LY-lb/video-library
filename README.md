@@ -2894,9 +2894,12 @@ answer with `lookup take`, or pin 1 show with `lookup pin`, then run
     path, letter case ignored, gets `keep`, and so does the episode
     `.nfo` file with the name of a video that this plan leaves at its
     own path.
-  - The old `INFO.yaml` gets `remove`. The plan writes a new one in
-    a folder where it places a video, but not for a video that a
-    `keep` rule holds.
+  - The old `INFO.yaml` gets `keep` when the plan keeps 1 or more
+    videos at their own paths, letter case ignored, and the catalog
+    keeps each other file of the folder: the plan then places no video,
+    writes no new `INFO.yaml`, and moves no file. Else it gets
+    `remove`. The plan writes a new one in a folder where it places a
+    video, but not for a video that a `keep` rule holds.
   - A file in a sample folder, a video without an episode code, and a
     file of a kind that `plan` does not place get `remove` and a
     ruling.
@@ -2991,19 +2994,43 @@ the scan holds a folder of the target name. When each file leaves the
 folder, the command asks no question, because the plan moves or
 removes each file and removes the folder.
 
-When the name of the folder differs from the target name only in letter
-case, and the folder holds an `INFO.yaml` and keeps its videos, the plan
-removes the old `INFO.yaml` and writes no new one. The command then
-prints 1 `question:` line that names the folder and the target name,
-and writes no catalog. Rename the folder to the target name, run
-`inspect scan` again, and then run `tidy` again. When the folder has
-the target name, and the plan keeps each video at a path that differs
-from its target only in letter case, the plan also removes the old
-`INFO.yaml` and writes no new one. The line then names the first part
-of the path of the first such video, a video name or a folder name,
-with its target name. Rename it, run `inspect scan` again, and then run
-`tidy` again. When the save file also holds a folder of that target
-name, the line gives no remedy. A film folder gets the same questions.
+When the catalog keeps the old `INFO.yaml` (see above), the command
+asks no letter-case question for the folder, and the plan keeps the
+folder as it stands. The records of the case-only files and the line
+`case-only names: <n>` stay.
+
+When the plan keeps each video at a path that differs from its target
+only in letter case, and the catalog places, moves, or removes another
+file of the folder, such as a subtitle in `Subs/`, the old `INFO.yaml`
+gets `remove` and the plan writes no new one. The command then prints 1
+`question:` line and writes no catalog. When the name of the folder
+differs from the target name only in letter case, the line names the
+folder and the target name: rename the folder to the target name. When
+the folder has the target name, the line names the first part of the
+path of the first such video, a video name or a folder name, with its
+target name. For a folder name, rename the folder. For a video name,
+rename the video and each other file of its stem to the target stem.
+Also rename the key of the video in the old `INFO.yaml` and in its
+text copy: under `crc32`, and under `files` when the entry of the video
+stands under that name. `plan` carries a CRC32 value, and an entry under
+a file name, only by the exact old file name. Then run `inspect
+scan` again, and then run `tidy` again. When the save file also holds a
+folder of that target name, the line gives no remedy. A film folder gets
+the same questions.
+
+When the plan places a video beside a video that keeps a path of another
+letter case, the plan writes a new `INFO.yaml`. `plan` then stops with
+`kept videos without kept entries: <paths>; kept_entries leaves out an
+entry of each` when the old file holds an entry of the kept video under
+its file name or under a range key. After the count lines, the command
+prints 1 `note:` line for that stop: add the key of the old entry of
+each kept video to `kept_entries` in the rule of the old `INFO.yaml` in
+`catalog.toml`, then run `plan` again. The key is the file name of the
+video, which the line names, the episode code, or a range key that
+covers only kept videos. A range key that also covers a placed video has
+no hand step: `plan` then stops with `kept entries cover new files`. The
+command reads no `INFO.yaml`, so it cannot name such a key, and it
+cannot tell whether `plan` stops.
 
 To find the files at their own paths, the command runs the planner of
 `plan` in memory on its listing and on its catalog without those
@@ -3050,9 +3077,9 @@ folder that already has the name with that year gives the question.
 
 The rules of the other files:
 
-- The old `INFO.yaml` gets `remove`. A file in a sample folder gets
-  `remove` and a ruling `sample.<n>`, and each file below `extras/` gets
-  `remove` and a ruling `extra.<n>`.
+- The old `INFO.yaml` gets `keep` or `remove` as in a show folder. A
+  file in a sample folder gets `remove` and a ruling `sample.<n>`, and
+  each file below `extras/` gets `remove` and a ruling `extra.<n>`.
 - A folder picture without the film stem, such as `poster.jpg`, gets
   `keep` when the folder keeps its name, letter case ignored. When the
   film moves to a folder of another name, the picture gets `remove` and
