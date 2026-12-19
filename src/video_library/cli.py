@@ -7,10 +7,12 @@ from collections import Counter
 from collections.abc import Iterator
 from datetime import (
     UTC,
+    date,
     datetime,
 )
 from pathlib import Path
 from re import error as PatternError
+from shlex import join
 
 from .addition import Addition, Arrival
 from .apply import DriveRun, RunStopped, counted
@@ -35,7 +37,7 @@ from .records import (
     print_fields,
     print_record,
 )
-from .tidy import FilmTidy, Tidy
+from .tidy import PLAN_FILES, FilmTidy, Tidy
 from .tmdb import (
     Cache,
     Miss,
@@ -95,11 +97,20 @@ COLLECTION_HELP = 'The collection folder of the film.'
 ORDER_HELP = 'The order of the film in its collection, such as 010.0.'
 TYPE_HELP = 'The kind of the title; a film without this flag.'
 TIDY_HELP = (
-    'write the listing and the catalog that tidy 1 show folder or 1 film '
-    'folder of the library; exit 0 when it writes the files, also with a '
-    'question or an open ruling, and 1 on a stop'
+    'write the listing, the catalog, and the inputs of plan without a row '
+    'that tidy 1 show folder or 1 film folder of the library, and print the '
+    'plan command; exit 0 when it writes the files, also with a question or '
+    'an open ruling, and 1 on a stop'
 )
-TIDY_OUT_HELP = 'The new folder of listing.tsv and catalog.toml.'
+TIDY_OUT_HELP = (
+    'The new folder of listing.tsv, catalog.toml, and the inputs of plan '
+    'without a row.'
+)
+TIDY_NOTE = (
+    'note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a '
+    'video without an entry in the old INFO.yaml gets no stream keys, no '
+    'damage mark and no CRC32 value'
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -704,6 +715,8 @@ def _tidy(arguments: Namespace) -> int:
         _print(f'renamed: {tidy.renamed_count}')
         if tidy.note:
             _print(tidy.note)
+        _print(TIDY_NOTE)
+        _print(_plan_command(arguments.out))
     except CHECK_STOPS as stop:
         _print(f'tidy stopped: {stop}')
         return 1
@@ -712,16 +725,21 @@ def _tidy(arguments: Namespace) -> int:
 
 def _plan_command(out: Path) -> str:
     """Return the `plan` command line of the files of a tidy in the folder
-    `out`, each word quoted for a shell: the placeholder `<texts>` for
-    `--texts`, the date of `_today` for `--verified-on`, and the new plan
-    folder `plan` in `out`."""
-    raise NotImplementedError
+    `out`, each option with its value as 1 word quoted for a shell, so that
+    a path that starts with `-` stays a value: the placeholder `<texts>`
+    for `--texts`, the date of `_today` for `--verified-on`, and the new
+    plan folder `plan` in `out`."""
+    files = [f'--{option}={out / name}' for option, name in PLAN_FILES.items()]
+    return join(
+        ['video-library', 'plan', *files, '--texts=<texts>']
+        + [f'--verified-on={_today()}', f'--out={out / "plan"}']
+    )
 
 
 def _today() -> str:
     """Return the date of the run in the local time zone, such as
     `2001-02-03`."""
-    raise NotImplementedError
+    return date.today().isoformat()
 
 
 def _drive(arguments: Namespace) -> int:

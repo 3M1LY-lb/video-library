@@ -1,4 +1,5 @@
-"""The listing and the catalog that tidy 1 folder of a library.
+"""The listing, the catalog, and the inputs of `plan` without a row that
+tidy 1 folder of a library.
 
 `tidy` reads only the save file and the TMDb cache. It does not walk a
 drive, and it does not use the network.
@@ -121,22 +122,31 @@ class _Tidy:
 
     def write(self, out: Path) -> None:
         """Write the files of the tidy into the new folder `out`:
-        `listing.tsv`, and `catalog.toml` when the tidy has no question.
+        `listing.tsv`, and `catalog.toml` and the inputs of `plan` without
+        a row when the tidy has no question.
 
         Parameters
         ----------
         out
-            A folder that does not exist, outside the library root.
+            A folder that does not exist, outside the library root, with a
+            path of printing characters.
 
         Raises
         ------
         OSError
             The save file or the cache cannot be read, or a write fails.
         ValueError
-            `out` exists or lies inside the library root, the save file
-            names no root, the target is not a folder that the tidy
-            plans, or the save file or the cache holds a fault.
+            `out` holds a character that does not print, exists, or lies
+            inside the library root, the save file names no root, the
+            target is not a folder that the tidy plans, or the save file
+            or the cache holds a fault.
         """
+        shown = escaped(str(out))
+        if shown != str(out):
+            raise ValueError(
+                f'--out holds a character that does not print: {shown}; '
+                'choose an --out path of printing characters'
+            )
         if out.exists(follow_symlinks=False):
             raise ValueError(
                 f'--out exists: {escaped(str(out))}; give a new folder'
@@ -178,11 +188,15 @@ class _Tidy:
     @cached_property
     def _outputs(self) -> dict[str, str]:
         """The text of each file of the tidy by its name: `listing.tsv`,
-        and `catalog.toml` when the tidy has no question. Raises as
-        `_listing` and `_catalog` do."""
+        and `catalog.toml` and the inputs of `plan` of `_NO_ROWS` when the
+        tidy has no question. Raises as `_listing` and `_catalog` do."""
         return {
             'listing.tsv': ''.join(f'{line}\n' for line in self._listing),
-            **({} if self.question else {'catalog.toml': self._catalog}),
+            **(
+                {}
+                if self.question
+                else {'catalog.toml': self._catalog, **_NO_ROWS}
+            ),
         }
 
     @property

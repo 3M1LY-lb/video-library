@@ -42,9 +42,11 @@ Its drive commands apply, verify, and undo that plan.
   `--label`, `--custom-collection`, `--order`, `--type`, `--replace` takes 1
   folder; `add --replace` moves the held film folder to `_removed/`.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals.
-- `tidy shows/<x>` writes `listing.tsv` and `catalog.toml` into the new
-  folder `--out` from the `--batch` save file and the `--cache` folder
-  alone. A cache miss prints `question:` and exits 0. See the README.
+- `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
+  `no-damage.tsv`, and `no-crc32.tsv` into the new folder `--out` from the
+  `--batch` save file and the `--cache` folder alone, then prints the
+  `plan` command for them; give the `--texts` folder in place of `<texts>`.
+  A cache miss prints `question:` and exits 0. See the README.
   `tidy movies/<x>` plans 1 film folder in the same way.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule
   on that `INFO.yaml`.
