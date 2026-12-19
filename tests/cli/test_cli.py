@@ -5718,7 +5718,7 @@ class AddCommandTests(TestCase):
             )  # fmt: skip
 
             t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
-            t.assertTrue(ret.stdout.endswith(note), ret.stdout)
+            t.assertIn(note, ret.stdout)
             t.assertNotIn('video: AVC', (out / info).read_text())
 
         with t.subTest('stops on a row of a file outside the arrivals'):

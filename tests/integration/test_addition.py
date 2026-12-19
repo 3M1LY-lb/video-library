@@ -1,10 +1,15 @@
+import shlex
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock
 
+from tests.integration.test_tidy import film_document, store
 from video_library.addition import Addition
 from video_library.catalog import Catalog
+from video_library.cli import main
 from video_library.identity import Identity
 from video_library.listing import Listing
 from video_library.reading import DriveScan
@@ -226,3 +231,72 @@ def to_folder(path: Path) -> None:
     """Replace the file at `path` with an empty folder."""
     path.unlink()
     path.mkdir()
+
+
+class NextCommandsTests(TestCase):
+    """Integration tests for video_library.cli._next_commands, through
+    main: add prints the commands, and check, preflight and the dry apply
+    run them as printed, with a journal in place of `<journal>`."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test__next_commands(t) -> None:
+        root = t.base / 'root'
+        (root / 'in/f1').mkdir(parents=True)
+        (root / 'in/f1/x.mkv').write_bytes(b'x')
+        store(t.base / 'cache', film_document())
+        with redirect_stdout(StringIO()):
+            main(['inspect', 'scan', '--root', str(root),
+                  '--batch', f'{t.base}/batch.json'])  # fmt: skip
+        add = ['add', '--plan', f'{root}/in/f1', '--id', '1001',
+               '--batch', f'{t.base}/batch.json',
+               '--cache', f'{t.base}/cache']  # fmt: skip
+        journal = f'{t.base}/plan.journal'
+
+        with t.subTest('check, preflight and the dry apply run the lines'):
+            # 2 execute steps: the second runs the lines that add prints.
+            with redirect_stdout(StringIO()) as printed:
+                codes = [main([*add, '--out', f'{t.base}/out'])]
+                lines = [
+                    line
+                    for line in printed.getvalue().splitlines()
+                        if line.startswith('video-library ')
+                ]  # fmt: skip
+                commands = [
+                    [word.replace('<journal>', journal) for word in words]
+                    for words in map(shlex.split, lines)
+                ]
+                codes += [main(words[1:]) for words in commands]
+
+            t.assertEqual(
+                [words[1] for words in commands],
+                ['check', 'preflight', 'apply'],
+                printed.getvalue(),
+            )
+            t.assertEqual(codes, [0, 0, 0, 0], printed.getvalue())
+            t.assertNotIn('--real', '\n'.join(lines))
+
+        for label, out in (
+            (
+                'prints the note for an --out with a no-break space',
+                f'{t.base}/o\xa0ut',
+            ),
+            (
+                'prints the note for an --out with a backslash',
+                f'{t.base}/o\\x',
+            ),
+        ):
+            with t.subTest(label):
+                with redirect_stdout(StringIO()) as printed:
+                    code = main([*add, '--out', out])
+
+                t.assertEqual(code, 0, printed.getvalue())
+                t.assertEqual(
+                    printed.getvalue().splitlines()[-1],
+                    'note: --out or the root holds a backslash or a '
+                    'character that does not print: add prints no next '
+                    'command',
+                )

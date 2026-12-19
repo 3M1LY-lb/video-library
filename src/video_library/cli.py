@@ -692,6 +692,15 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     return 0
 
 
+def _next_commands(out: Path, root: Path) -> list[str]:
+    """Return the `check`, `preflight`, and dry `apply` command lines of
+    the plan in the folder `out` on the root folder `root`. Each option
+    and its value form 1 word quoted for a shell, so that a path that
+    starts with `-` stays a value, and `<journal>` holds the value of
+    `--journal`."""
+    raise NotImplementedError
+
+
 def _tidy(arguments: Namespace) -> int:
     """Write the files of the tidy of 1 library folder, or report a stop
     without a traceback."""

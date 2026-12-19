@@ -1653,6 +1653,7 @@ class AddPlanTests(TestCase):
     Addition: Mock
     plan_addition: Mock
     print_plan: Mock
+    next_commands: Mock
     stdout: StringIO
 
     def setUp(t) -> None:
@@ -1660,6 +1661,7 @@ class AddPlanTests(TestCase):
             'Addition',
             'plan_addition',
             '_print_plan',
+            '_next_commands',
         ):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target.strip('_'), patcher.start())
@@ -1671,6 +1673,7 @@ class AddPlanTests(TestCase):
             batch=sentinel.batch, out=sentinel.out, streams=sentinel.streams
         )
         t.found = [Mock(spec=['root'], root=sentinel.root)]
+        t.next_commands.return_value = []
 
     def test__add_plan(t) -> None:
         with t.subTest('prints the skip lines, then the plan'):
@@ -1704,6 +1707,60 @@ class AddPlanTests(TestCase):
                 'note: no --streams file: the plan holds no stream facts\n',
             )
 
+        with t.subTest('prints the next commands after the note'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.arguments.streams = None
+            t.Addition.return_value.skipped = []
+            t.next_commands.reset_mock()
+            t.next_commands.return_value = ['check a', 'apply b']
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                t.stdout.getvalue(),
+                'note: no --streams file: the plan holds no stream facts\n'
+                'check a\napply b\n',
+            )
+            t.next_commands.assert_called_once_with(
+                sentinel.out, sentinel.root
+            )
+            t.next_commands.return_value = []
+
+        for label, commands in (
+            (
+                'prints a note for a line that does not print',
+                ['check a', 'apply o\xa0b'],
+            ),
+            (
+                'prints a note for a backslash in --out',
+                ['check o\\x', 'apply o\\x r'],
+            ),
+            (
+                'prints a note for a backslash in the root',
+                ['check o', 'apply o r\\x'],
+            ),
+        ):
+            with t.subTest(label):
+                t.stdout.seek(0)
+                t.stdout.truncate()
+                t.arguments.streams = None
+                t.Addition.return_value.skipped = []
+                t.next_commands.return_value = commands
+
+                ret = cli._add_plan(t.arguments, t.found)
+
+                t.assertEqual(ret, 0)
+                t.assertEqual(
+                    t.stdout.getvalue(),
+                    'note: no --streams file: the plan holds no stream facts\n'
+                    'note: --out or the root holds a backslash or a '
+                    'character that does not print: add prints no next '
+                    'command\n',
+                )
+                t.next_commands.return_value = []
+
         for label, target, stop, expected in (
             (
                 'reports a stop of the plan in its escape form',
@@ -1736,6 +1793,77 @@ class AddPlanTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(t.stdout.getvalue(), 'plan stopped: bad a\\x1b\n')
             t.print_plan.side_effect = None
+
+
+class NextCommandsTests(TestCase):
+    """Unit tests for video_library.cli._next_commands."""
+
+    def test__next_commands(t) -> None:
+        with t.subTest('names the plan files, the root and the journal'):
+            ret = cli._next_commands(Path('o'), Path('/r'))
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'video-library check --listing=o/listing.tsv '
+                        '--plan=o/plan.tsv --catalog=o/catalog.toml'
+                    ),
+                    (
+                        'video-library preflight --listing=o/listing.tsv '
+                        "--plan=o/plan.tsv --root=/r '--journal=<journal>' "
+                        '--catalog=o/catalog.toml'
+                    ),
+                    (
+                        'video-library apply --listing=o/listing.tsv '
+                        "--plan=o/plan.tsv --root=/r '--journal=<journal>' "
+                        '--catalog=o/catalog.toml'
+                    ),
+                ],
+            )
+
+        with t.subTest('quotes each option and its path as 1 shell word'):
+            ret = cli._next_commands(Path('a b'), Path('/r s'))
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        "video-library check '--listing=a b/listing.tsv' "
+                        "'--plan=a b/plan.tsv' '--catalog=a b/catalog.toml'"
+                    ),
+                    (
+                        "video-library preflight '--listing=a b/listing.tsv' "
+                        "'--plan=a b/plan.tsv' '--root=/r s' "
+                        "'--journal=<journal>' '--catalog=a b/catalog.toml'"
+                    ),
+                    (
+                        "video-library apply '--listing=a b/listing.tsv' "
+                        "'--plan=a b/plan.tsv' '--root=/r s' "
+                        "'--journal=<journal>' '--catalog=a b/catalog.toml'"
+                    ),
+                ],
+            )
+
+        with t.subTest('keeps a path that starts with - in its option word'):
+            ret = cli._next_commands(Path('-o'), Path('/r'))
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'video-library check --listing=-o/listing.tsv '
+                        '--plan=-o/plan.tsv --catalog=-o/catalog.toml'
+                    ),
+                    (
+                        'video-library preflight --listing=-o/listing.tsv '
+                        "--plan=-o/plan.tsv --root=/r '--journal=<journal>' "
+                        '--catalog=-o/catalog.toml'
+                    ),
+                    (
+                        'video-library apply --listing=-o/listing.tsv '
+                        "--plan=-o/plan.tsv --root=/r '--journal=<journal>' "
+                        '--catalog=-o/catalog.toml'
+                    ),
+                ],
+            )
 
 
 class PlanCommandTests(TestCase):
