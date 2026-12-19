@@ -5777,10 +5777,13 @@ class TidyCommandTests(TestCase):
                 'the save file holds no file below shows/y',
             ),
             (
-                'stops on a folder below movies/',
-                'movies/f1.2001',
+                'stops on the film side as a whole',
+                'movies',
                 t.base / 'f1',
-                'tidy plans shows only: movies/f1.2001',
+                (
+                    'tidy takes a film folder movies/<name>; a later '
+                    'version plans movies'
+                ),
             ),
         ):
             with t.subTest(label):

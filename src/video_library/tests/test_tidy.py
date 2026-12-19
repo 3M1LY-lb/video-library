@@ -122,11 +122,6 @@ class TidyTests(TestCase):
 
         for label, folder, message in (
             (
-                'stops below movies/',
-                'movies/f1.2001',
-                'tidy plans shows only: movies/f1.2001',
-            ),
-            (
                 'stops on a folder outside shows/',
                 'x/y',
                 'tidy takes a folder shows/<name>: x/y',
