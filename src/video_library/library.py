@@ -19,6 +19,7 @@ from .catalog import (
     Ruling,
 )
 from .controls import escaped
+from .episode_name import EpisodeName
 from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
@@ -27,6 +28,7 @@ from .info import (
     InfoItem,
     InfoText,
     covers,
+    entry_key,
     key_owner,
     rekeyed,
 )
@@ -2451,8 +2453,8 @@ class Library:
 
     @cached_property
     def _old_entries(self) -> dict[str, dict[str, str]]:
-        """The attributes of the entry of each video under its old file
-        name in its old INFO.yaml, by the old path of the video.
+        """The attributes of the old entry of each video (`_old_entry`), by
+        the old path of the video.
 
         Raises
         ------
@@ -2491,19 +2493,35 @@ class Library:
         return infos
 
     def _old_entry(self, path: str, info: InfoText) -> dict[str, str] | None:
-        """Return the attributes of the entry of the old file name of one
-        video in its old INFO.yaml, or None. A video that does not own the
-        key of its name (`_owns`) takes no entry of it."""
+        """Return the attributes of the old entry of one video in its old
+        INFO.yaml, or None: the entry of its old file name when the video
+        owns that key (`_owns`), else the entry of one of its episode
+        codes, of a range of its episodes, or of its folder (`entry_key`)."""
         name = path.rpartition('/')[2]
-        if self._owns(path) and name in info.attributes:
-            return info.attributes[name]
-        return None
+        attributes = info.attributes
+        if self._owns(path) and name in attributes:
+            return attributes[name]
+        key = entry_key(attributes, self._old_item(path))
+        return None if key is None else attributes[key]
 
     def _old_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one video at its old path: its old
-        file name, the code and the count of an episode, its old
-        sub-folder, and whether it is a copy."""
-        raise NotImplementedError
+        file name, the code and the count of an episode by its old file
+        name, its old sub-folder, and whether it is a copy. The keys of
+        the old file number the episodes as the old names do."""
+        name = path.rpartition('/')[2]
+        episode = self._placements[path].kind == 'episode'
+        codes = EpisodeName(name).codes if episode else []
+        return InfoItem(
+            name,
+            codes[0] if codes else None,
+            {},
+            '',
+            False,
+            self._tree.place(path).sub,
+            codes[-1][1] - codes[0][1] + 1 if codes else 1,
+            copy=path in self._copy_cases,
+        )
 
     def _readme(self, paths: list[str]) -> str:
         """Return one README.md text from the release notes at `paths`."""

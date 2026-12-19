@@ -500,7 +500,37 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     episode codes, else a range key of one of its episodes, else the key
     of its folder, or None. A copy of an episode takes only the key of
     its name."""
-    raise NotImplementedError
+    if item.copy:
+        return None
+    for spans_of in (_code_spans, _range_spans):
+        for key in keys:
+            if _holds_episode(spans_of([key]), item):
+                return key
+    if item.folder and item.folder in keys:
+        return item.folder
+    return None
+
+
+def _code_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
+    """Return the episode code that each episode code key of `keys`
+    covers: from the code up to the next code, without it."""
+    spans = []
+    for key in keys:
+        code = EPISODE_CODE.fullmatch(key)
+        if code:
+            season, episode = map(int, code.groups())
+            spans.append(((season, episode), (season, episode + 1)))
+    return spans
+
+
+def _holds_episode(spans: list[tuple[Code, Code]], item: InfoItem) -> bool:
+    """Return whether one of `spans` holds an episode of the file of
+    `item`."""
+    if not item.code:
+        return False
+    season, episode = item.last_code
+    high = (season, episode + 1)
+    return any(max(item.code, start) < min(high, end) for start, end in spans)
 
 
 def key_owner(paths: Collection[str], folder: str, key: str) -> str:
