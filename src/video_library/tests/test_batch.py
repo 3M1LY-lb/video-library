@@ -91,6 +91,17 @@ class SaveFileTests(TestCase):
 
         t.assertEqual(ret, ['a', 'a/c'])
 
+    def test_folder_sizes(t) -> None:
+        t.save_file._document = document(
+            entry('b.mkv', size=2),
+            entry('a', kind='d', size=4096),
+            entry('a/c', kind='d', size=0),
+        )
+
+        ret = t.save_file.folder_sizes
+
+        t.assertEqual(ret, {'a': 4096, 'a/c': 0})
+
     def test__entries(t) -> None:
         with t.subTest('returns the entries by path'):
             t.save_file._document = document(

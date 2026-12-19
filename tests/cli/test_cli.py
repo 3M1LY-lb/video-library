@@ -5824,9 +5824,9 @@ class TidyCommandTests(TestCase):
             t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
             t.assertEqual(
                 (out / 'listing.tsv').read_text(),
-                'd\t0\t_removed/shows/x\n'
+                'd\t10\t_removed/shows/x\n'
                 'f\t10\t_removed/shows/x/x.s01e01.srt\n'
-                'd\t0\tshows/x\n'
+                'd\t10\tshows/x\n'
                 'f\t10\tshows/x/x.s01e01.mkv\n',
             )
 

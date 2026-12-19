@@ -159,7 +159,7 @@ class TidyTests(TestCase):
 
             t.assertEqual(
                 (out / 'listing.tsv').read_text(),
-                'd\t0\tshows/x\nf\t1\tshows/x/a.mkv\n',
+                'd\t1\tshows/x\nf\t1\tshows/x/a.mkv\n',
             )
             t.assertEqual(
                 [path.name for path in out.iterdir()], ['listing.tsv']

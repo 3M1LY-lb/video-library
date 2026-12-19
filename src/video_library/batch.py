@@ -94,6 +94,20 @@ class SaveFile:
         ]  # fmt: skip
 
     @property
+    def folder_sizes(self) -> dict[str, int]:
+        """The size in bytes of each listed folder by its path, in document
+        order.
+
+        Raises
+        ------
+        OSError
+            The save file cannot be read.
+        ValueError
+            The save file holds no valid document.
+        """
+        raise NotImplementedError
+
+    @property
     def root(self) -> str | None:
         """The absolute path of the root folder of the listed paths, or
         None for a save file of a listing.

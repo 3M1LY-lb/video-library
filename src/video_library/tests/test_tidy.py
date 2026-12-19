@@ -849,14 +849,15 @@ class TidyTests(TestCase):
     """Unit tests for video_library.tidy.Tidy."""
 
     def setUp(t) -> None:
-        t.batch = Mock(spec=['files', 'folders', 'root'])
-        t.batch.folders = [
-            '_removed/shows/x',
-            'shows',
-            'shows/x',
-            'shows/x/s1',
-            'shows/xy',
-        ]
+        t.batch = Mock(spec=['files', 'folders', 'folder_sizes', 'root'])
+        t.batch.folder_sizes = {
+            '_removed/shows/x': 10,
+            'shows': 11,
+            'shows/x': 12,
+            'shows/x/s1': 13,
+            'shows/xy': 14,
+        }
+        t.batch.folders = list(t.batch.folder_sizes)
         t.batch.files = [
             listed('shows/x/s1/a.mkv', 3),
             listed('shows/xy/b.mkv', 4),
@@ -898,11 +899,11 @@ class TidyTests(TestCase):
             t.assertEqual(
                 ret,
                 [
-                    'd\t0\t_removed/shows/x',
+                    'd\t10\t_removed/shows/x',
                     'f\t5\t_removed/shows/x/c.srt',
-                    'd\t0\tshows/x',
+                    'd\t12\tshows/x',
                     'f\t6\tshows/x/d.srt',
-                    'd\t0\tshows/x/s1',
+                    'd\t13\tshows/x/s1',
                     'f\t3\tshows/x/s1/a.mkv',
                 ],
             )
@@ -1891,8 +1892,9 @@ class FilmTidyTests(TestCase):
     """Unit tests for video_library.tidy.FilmTidy."""
 
     def setUp(t) -> None:
-        t.batch = Mock(spec=['files', 'folders', 'root'])
-        t.batch.folders = ['movies', 'movies/x', 'movies/y']
+        t.batch = Mock(spec=['files', 'folders', 'folder_sizes', 'root'])
+        t.batch.folder_sizes = {'movies': 0, 'movies/x': 0, 'movies/y': 0}
+        t.batch.folders = list(t.batch.folder_sizes)
         t.batch.files = [
             listed('movies/x/a.mkv', 1),
             listed('movies/x/a.srt', 1),
