@@ -100,7 +100,9 @@ def _write_plan(library: Library, out: Path, inputs: dict[str, str]) -> None:
             'PLAN.txt': plan_text(library.rows),
             'RULINGS.txt': rulings_text(library.rulings, library.ruled),
             'DISAGREEMENTS.txt': disagreements_text(
-                library.disagreements, library.overrides
+                library.disagreements,
+                library.overrides,
+                library.cleared_suspects,
             ),
             **inputs,
         },

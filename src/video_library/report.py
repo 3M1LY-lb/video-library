@@ -40,6 +40,12 @@ OVERRIDES_HEAD = (
     'The damage record marks these files as suspect.\n'
     'Their CRC32 test passed, so INFO.yaml marks no damage.'
 )
+CLEARED_HEAD = (
+    'CARRIED DAMAGE MARK CLEARED\n'
+    '\n'
+    'The old INFO.yaml marks these files as suspect.\n'
+    'Their CRC32 test passed, so INFO.yaml marks no damage.'
+)
 DELETED = 'none, these files are deleted'
 EMPTIED = 'none, these old folders go when they are empty'
 NEW_FILE = 'nothing, this is a new file'
@@ -116,9 +122,12 @@ def rulings_text(entries: list[RulingEntry], ruled: list[Ruling]) -> str:
 
 
 def disagreements_text(
-    found: list[Disagreement], overrides: list[tuple[str, str]]
+    found: list[Disagreement],
+    overrides: list[tuple[str, str]],
+    cleared: list[tuple[str, str]],
 ) -> str:
-    """Return `DISAGREEMENTS.txt`: name claims that the streams refute."""
+    """Return `DISAGREEMENTS.txt`: name claims that the streams refute, the
+    overruled damage records, and the cleared carried suspect marks."""
     blocks = [DISAGREEMENTS_HEAD]
     blocks.extend(
         f'file: {escaped(item.new)}\n'
@@ -128,12 +137,13 @@ def disagreements_text(
         f'stream data says: {escaped(item.held)}'
         for item in found
     )
-    if overrides:
-        blocks.append(OVERRIDES_HEAD)
-        blocks.extend(
-            f'file: {escaped(new)}\nwas: {escaped(old)}'
-            for old, new in overrides
-        )
+    for head, pairs in ((OVERRIDES_HEAD, overrides), (CLEARED_HEAD, cleared)):
+        if pairs:
+            blocks.append(head)
+            blocks.extend(
+                f'file: {escaped(new)}\nwas: {escaped(old)}'
+                for old, new in pairs
+            )
     return '\n\n'.join(blocks) + '\n'
 
 

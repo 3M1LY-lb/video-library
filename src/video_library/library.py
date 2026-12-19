@@ -287,7 +287,10 @@ class Library:
     def cleared_suspects(self) -> list[tuple[str, str]]:
         """The videos with a carried suspect value that pass the CRC32
         (`_carried_suspects`): the old and the new path of each."""
-        raise NotImplementedError
+        return [
+            (path, self._targets[path])
+            for path in sorted(self._carried_suspects)
+        ]
 
     @cached_property
     def overrides(self) -> list[tuple[str, str]]:
@@ -2338,18 +2341,30 @@ class Library:
         return frozenset(moved)
 
     def _attributes_of(self, path: str) -> dict[str, str]:
-        """Return the INFO.yaml attributes of one video."""
+        """Return the INFO.yaml attributes of one video.
+
+        A rule key sets an attribute first, then a row of the streams or a
+        damage record, then the old entry of the video, then a tag of its
+        names.
+        """
         facts = self._placements[path].facts
         stream = self._streams.row(path)
         readable = stream is not None and bool(stream.container)
+        recorded = path in self._damage.reasons
+        rule = self._rules[path]
+        old = self._old_entries.get(path, {})
         values = {}
         for name in ATTRIBUTES:
-            if name == 'damaged':
-                values[name] = self._damage_of.get(path, '')
-            elif name in STREAM_ATTRIBUTES:
-                values[name] = getattr(stream, name) if readable else ''
-            else:
+            if getattr(rule, name, None) is not None:
                 values[name] = str(facts[name])
+            elif name == 'damaged' and recorded:
+                values[name] = self._damage_of.get(path, '')
+            elif name == 'damaged' and path in self._carried_suspects:
+                values[name] = ''
+            elif name in STREAM_ATTRIBUTES and readable:
+                values[name] = getattr(stream, name)
+            else:
+                values[name] = old.get(name) or str(facts.get(name, ''))
         return values
 
     @cached_property
@@ -2357,20 +2372,45 @@ class Library:
         """The old paths of the videos without a damage record whose old
         entry holds `damaged: suspect` and that pass the CRC32 test of this
         run."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path, entry in self._old_entries.items()
+                if entry.get('damaged') == 'suspect'
+                and path not in self._damage.reasons
+                and self._crc32.results.get(path) == 'ok'
+        )  # fmt: skip
 
     @cached_property
     def _old_entries(self) -> dict[str, dict[str, str]]:
         """The attributes of the entry of each video under its old file
         name in its old INFO.yaml, by the old path of the video."""
-        raise NotImplementedError
+        entries = {}
+        for path, info in self._old_video_infos.items():
+            attributes = self._old_entry(path, info)
+            if attributes is not None:
+                entries[path] = attributes
+        return entries
 
     @cached_property
     def _old_video_infos(self) -> dict[str, InfoText]:
         """The old INFO.yaml of the library folder of each video, by the
         old path of the video. An old file whose rule keeps entries gives
         none: its kept entries carry as they stand."""
-        raise NotImplementedError
+        infos = {}
+        for path in self._videos:
+            folder = self._tree.place(path).folder
+            if folder in self._old_infos and folder not in self._kept_infos:
+                infos[path] = self._old_infos[folder]
+        return infos
+
+    def _old_entry(self, path: str, info: InfoText) -> dict[str, str] | None:
+        """Return the attributes of the entry of the old file name of one
+        video in its old INFO.yaml, or None. A video that does not own the
+        key of its name (`_owns`) takes no entry of it."""
+        name = path.rpartition('/')[2]
+        if self._owns(path) and name in info.attributes:
+            return info.attributes[name]
+        return None
 
     def _readme(self, paths: list[str]) -> str:
         """Return one README.md text from the release notes at `paths`."""

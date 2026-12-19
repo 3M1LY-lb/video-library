@@ -532,7 +532,10 @@ class InfoText:
     def attributes(self) -> dict[str, dict[str, str]]:
         """The attributes of each entry under `files`, by the key as
         text."""
-        raise NotImplementedError
+        return {
+            key: dict(_attribute(line) for line in lines.splitlines()[1:])
+            for key, lines in self.entries.items()
+        }
 
     @property
     def repeated_keys(self) -> dict[str, int]:
@@ -646,6 +649,12 @@ def _readable(lines: list[str]) -> bool:
     if len(lines) == 2 and lines[1].startswith('    '):
         return False
     return bool(body_line.fullmatch(lines[-1]))
+
+
+def _attribute(line: str) -> tuple[str, str]:
+    """Return the name and the value of one attribute line of an entry."""
+    name, _, value = line.strip().partition(': ')
+    return name, _unquoted(value)
 
 
 def _unquoted(text: str) -> str:
