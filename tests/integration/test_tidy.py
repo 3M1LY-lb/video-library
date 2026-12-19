@@ -194,7 +194,7 @@ class RulingTableTests(TestCase):
     catalog reader."""
 
     def test__ruling_table(t) -> None:
-        ret = _ruling_table('no-code.1', 'shows/x/a"b.mkv', 'no-code')
+        ret = _ruling_table('no-code.1', 'shows/x/a"b.mkv', 'no-code', 'keep')
 
         ruling = Catalog(ret).rulings['no-code.1']
         t.assertEqual(
@@ -202,7 +202,7 @@ class RulingTableTests(TestCase):
             (
                 'shows/x/a"b.mkv: a video without an episode code',
                 ('remove', 'keep'),
-                'remove',
+                'keep',
             ),
         )
 
@@ -1060,6 +1060,10 @@ class TidyFilmPlanTests(TestCase):
                     (names[2], 'film-orphan.2'),
                     (names[3], 'film-orphan.3'),
                 ],
+            )
+            t.assertEqual(
+                [ruling['recommendation'] for ruling in run.tables['ruling']],
+                ['place it by a hand row in the folder of the film'] * 3,
             )
 
         with t.subTest('(w) a subtitle below another folder in Subs'):
