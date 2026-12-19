@@ -527,8 +527,18 @@ class TidyTests(TestCase):
     )
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
     @patch(f'{SRC}.toml_value', autospec=True, side_effect=lambda v: f'<{v}>')
+    @patch.object(
+        tidy.Tidy,
+        '_recommendation',
+        autospec=True,
+        side_effect=lambda _, path: path.rpartition('/')[2],
+    )
     def test__catalog(
-        t, toml_value: Mock, _steps: PropertyMock, _show_table: Mock
+        t,
+        _recommendation: Mock,
+        toml_value: Mock,
+        _steps: PropertyMock,
+        _show_table: Mock,
     ) -> None:
         _steps.return_value = {
             'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
@@ -543,10 +553,10 @@ class TidyTests(TestCase):
             ret,
             '[[ruling]]\nid = <no-code.1>\n'
             'case = <shows/x/a.mkv: a video without an episode code>\n'
-            'options = [<remove>, <keep>]\nrecommendation = <remove>\n'
+            'options = [<remove>, <keep>]\nrecommendation = <a.mkv>\n'
             '\n[[ruling]]\nid = <no-code.2>\n'
             'case = <shows/x/d.mkv: a video without an episode code>\n'
-            'options = [<remove>, <keep>]\nrecommendation = <remove>\n'
+            'options = [<remove>, <keep>]\nrecommendation = <d.mkv>\n'
             '\n[[rule]]\nmatch = <^shows/x/a\\.mkv\\Z>\n'
             'action = "remove"\nruling = <no-code.1>\n'
             '\n[[rule]]\nmatch = <^shows/x/c\\.mkv\\Z>\nshow = "x"\n'
@@ -1041,8 +1051,15 @@ class TidyTests(TestCase):
         return_value=frozenset({'shows/x/d.srt'}),
     )
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch.object(
+        tidy.Tidy, '_recommendation', autospec=True, return_value='keep'
+    )
     def test_records(
-        t, _steps: PropertyMock, _case_paths: PropertyMock, record_fields: Mock
+        t,
+        _recommendation: Mock,
+        _steps: PropertyMock,
+        _case_paths: PropertyMock,
+        record_fields: Mock,
     ) -> None:
         _steps.return_value = {
             'shows/x/d.srt': tidy._Step('keep', KEEP),
@@ -1087,11 +1104,21 @@ class TidyTests(TestCase):
                         'id': 'no-code.1',
                         'path': 'shows/x/s1/a.mkv',
                         'case': 'no-code',
-                        'recommendation': 'remove',
+                        'recommendation': 'keep',
                     },
                 ],
             ],
         )
+
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    def test__recommendation(t, _steps: PropertyMock) -> None:
+        _steps.return_value = {
+            'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code')
+        }
+
+        ret = t.tidy._recommendation('shows/x/a.mkv')
+
+        t.assertEqual(ret, 'remove')
 
     @patch(f'{SRC}.Tidy.records', new_callable=PropertyMock)
     def test_counts(t, records: PropertyMock) -> None:
@@ -2134,3 +2161,66 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy._case_only(path)
 
                 t.assertEqual(ret, case_only)
+
+    @patch(f'{SRC}._Tidy._recommendation', autospec=True, return_value='first')
+    @patch(f'{SRC}.starts_with_stem', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(f'{SRC}.FilmTidy._steps', new_callable=PropertyMock)
+    def test__recommendation(
+        t,
+        _steps: PropertyMock,
+        _movie: PropertyMock,
+        starts_with_stem: Mock,
+        _recommendation: Mock,
+    ) -> None:
+        for label, path, case, starts, recommended in (
+            (
+                'recommends the hand row for a file of the film stem',
+                'movies/x/Film.X.txt',
+                'film-file',
+                True,
+                'place it by a hand row in the folder of the film',
+            ),
+            (
+                'recommends the option of _Tidy for another stem',
+                'movies/x/b.txt',
+                'film-file',
+                False,
+                'first',
+            ),
+            (
+                'recommends the option of _Tidy for a case of other options',
+                'movies/x/Sample/film.x.mkv',
+                'sample',
+                True,
+                'first',
+            ),
+        ):
+            with t.subTest(label):
+                _steps.return_value = {
+                    path: tidy._Step('ruling', REMOVE, case)
+                }
+                starts_with_stem.return_value = starts
+
+                ret = t.tidy._recommendation(path)
+
+                t.assertEqual(ret, recommended)
+
+        with t.subTest('compares the stems without case or artwork word'):
+            path = 'movies/x/Film.X-poster.jpg'
+            _steps.return_value = {
+                path: tidy._Step('ruling', REMOVE, 'film-orphan')
+            }
+            starts_with_stem.reset_mock()
+            starts_with_stem.return_value = True
+
+            ret = t.tidy._recommendation(path)
+
+            t.assertEqual(
+                ret, 'place it by a hand row in the folder of the film'
+            )
+            starts_with_stem.assert_called_once_with('film.x', 'film.x')

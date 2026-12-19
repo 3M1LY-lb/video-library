@@ -430,6 +430,11 @@ class _Tidy:
                 and is_video(row.old)
         )  # fmt: skip
 
+    def _recommendation(self, path: str) -> str:
+        """Return the recommended option of the ruling of the saved file
+        `path`: the first option of its case."""
+        raise NotImplementedError
+
     @property
     def _file_tables(self) -> list[str]:
         """The rule of each file whose step has keys, with its ruling."""
@@ -1127,6 +1132,13 @@ class FilmTidy(_Tidy):
         differs from the film stem."""
         name = self._movie if self._in_place(path) else ''
         return not path.startswith(f'{self._side}/{self._movie}/{name}')
+
+    def _recommendation(self, path: str) -> str:
+        """Return the recommended option of the ruling of the saved file
+        `path`: the hand row of `_HAND` for a file whose stem, without its
+        artwork word, starts with the stem of the film, letter case
+        ignored, else the option of `_Tidy`."""
+        raise NotImplementedError
 
 
 class _Step(NamedTuple):
