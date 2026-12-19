@@ -90,13 +90,13 @@ def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
 
     Raises
     ------
-    ValueError
+    LimitError
         The file holds more than `limit` bytes.
     """
     size = -1 if limit is None else limit + 1
     data = stream.read(size)
     if limit is not None and len(data) > limit:
-        raise ValueError(
+        raise LimitError(
             f'text copy over {limit} bytes: {escaped(path)}; give it a rule '
             "with action = 'keep' (it stays at its path) or 'remove' "
             '(it moves under _removed/) above each rule that fits it'

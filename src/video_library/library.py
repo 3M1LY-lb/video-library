@@ -19,6 +19,7 @@ from .catalog import (
     Ruling,
 )
 from .controls import escaped
+from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
     InfoFile,
@@ -1616,10 +1617,27 @@ class Library:
         """The text of each old INFO.yaml whose rule keeps entries, by the
         folder of that file."""
         return {
-            path.rpartition('/')[0]: InfoText(self._read_text(path), path)
+            path.rpartition('/')[0]: self._old_info(path)
             for path, rule in sorted(self._rules.items())
                 if rule and rule.kept_entries
         }  # fmt: skip
+
+    def _old_info(self, path: str) -> InfoText:
+        """Return the text of the copy of the old INFO.yaml at `path`.
+
+        Raises
+        ------
+        ValueError
+            The copy holds more than `NFO_LIMIT` bytes.
+        """
+        try:
+            text = self._read_text(path, NFO_LIMIT)
+        except LimitError:
+            raise ValueError(
+                f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
+                'shorten the old file and its copy under the limit'
+            ) from None
+        return InfoText(text, path)
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
@@ -1708,7 +1726,7 @@ class Library:
             info_path = Layout.of(folder).info
             old = self._placements.get(info_path)
             if folder not in infos and old and old.kind != 'keep':
-                infos[folder] = InfoText(self._read_text(info_path), info_path)
+                infos[folder] = self._old_info(info_path)
         return infos
 
     @cached_property
