@@ -1776,6 +1776,7 @@ class TidyTests(TestCase):
 
         with t.subTest('writes the files'):
             tidy.question = ''
+            tidy.note = ''
             tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
             tidy.counts = {'file': 1, 'ruling': 1}
 
@@ -1793,6 +1794,18 @@ class TidyTests(TestCase):
             )
             t.assertEqual(
                 _print.mock_calls, [call('files: 1'), call('rulings: 1')]
+            )
+
+        with t.subTest('prints the note of the tidy'):
+            _print.reset_mock()
+            tidy.note = 'note: n'
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                _print.mock_calls,
+                [call('files: 1'), call('rulings: 1'), call('note: n')],
             )
 
         with t.subTest('reports a stop'):

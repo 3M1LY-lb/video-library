@@ -342,6 +342,7 @@ class TidyTests(TestCase):
             '\n[[rule]]\nshow\n',
         )
 
+    @patch.object(tidy.Tidy, '_orphan', autospec=True, return_value=False)
     @patch.object(tidy.Tidy, '_video_step', autospec=True)
     @patch(f'{SRC}.Placement', autospec=True)
     @patch(f'{SRC}.Tidy._show_rule', new_callable=PropertyMock)
@@ -352,6 +353,7 @@ class TidyTests(TestCase):
         _show_rule: PropertyMock,
         Placement: Mock,
         _video_step: Mock,
+        _orphan: Mock,
     ) -> None:
         t.batch.files = [listed('shows/x/x.s01e01.mkv', 1)]
 
@@ -436,6 +438,30 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, tidy._Step('show'))
 
+        with t.subTest('rules a file of an episode without its video'):
+            _orphan.reset_mock()
+            _orphan.return_value = True
+            Placement.return_value = placement_of('subtitle', 1, 9)
+
+            ret = t.tidy._step('shows/x/x.s01e09.srt')
+
+            t.assertEqual(ret, tidy._Step('ruling', REMOVE, 'orphan'))
+            _orphan.assert_called_once_with(
+                t.tidy, 'shows/x/x.s01e09.srt', Placement.return_value
+            )
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch(f'{SRC}.Tidy._show_rule', new_callable=PropertyMock)
+    def test__placement(t, _show_rule: PropertyMock, Placement: Mock) -> None:
+        ret = t.tidy._placement('shows/x/s1/a.srt')
+
+        t.assertEqual(ret, Placement.return_value)
+        Placement.assert_called_once_with(
+            'shows/x/s1/a.srt',
+            _show_rule.return_value,
+            listed_videos=frozenset({'shows/x/s1/a'}),
+        )
+
     @patch(
         f'{SRC}.Tidy._show_keys',
         new_callable=PropertyMock,
@@ -472,6 +498,101 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, step)
 
+    @patch(
+        f'{SRC}.Tidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/a'}),
+    )
+    @patch(
+        f'{SRC}.Tidy._video_codes',
+        new_callable=PropertyMock,
+        return_value=frozenset({('shows/x', 1, 1)}),
+    )
+    def test__orphan(
+        t, _video_codes: PropertyMock, _videos: PropertyMock
+    ) -> None:
+        for label, path, placement, orphan in (
+            (
+                'finds a subtitle without the video of its episode',
+                'shows/x/a.srt',
+                placement_of('subtitle', 1, 2),
+                True,
+            ),
+            (
+                'finds a thumb without the video of its episode',
+                'shows/x/a-thumb.jpg',
+                placement_of('thumb', 1, 2),
+                True,
+            ),
+            (
+                'finds an .nfo file without a video of its stem',
+                'shows/x/b.nfo',
+                placement_of('file', 1, 1),
+                True,
+            ),
+            (
+                'passes an .nfo file beside the video of its stem',
+                'shows/x/a.nfo',
+                placement_of('file', 1, 2),
+                False,
+            ),
+            (
+                'passes tvshow.nfo',
+                'shows/x/s1/TVShow.nfo',
+                placement_of('tvshow'),
+                False,
+            ),
+            (
+                'passes the .nfo file of a season',
+                'shows/x/s1/season.nfo',
+                placement_of('file'),
+                False,
+            ),
+            (
+                'finds the video of the episode only in the same folder',
+                'shows/x/s1/a.srt',
+                placement_of('subtitle', 1, 1),
+                True,
+            ),
+            (
+                'passes a subtitle beside the video of its episode',
+                'shows/x/a.srt',
+                placement_of('subtitle', 1, 1),
+                False,
+            ),
+            (
+                'passes a subtitle in a subtitle folder of that video',
+                'shows/x/Subs/a.srt',
+                placement_of('subtitle', 1, 1),
+                False,
+            ),
+            (
+                'passes a file without an episode code',
+                'shows/x/a.srt',
+                placement_of('subtitle', 1),
+                False,
+            ),
+            (
+                'passes a file that follows no video',
+                'shows/x/a.jpg',
+                placement_of('artwork', 1, 2),
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._orphan(path, placement)
+
+                t.assertEqual(ret, orphan)
+
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    def test__video_codes(t, _placement: Mock) -> None:
+        _placement.return_value = placement_of('episode', 1, 2)
+
+        ret = t.tidy._video_codes
+
+        t.assertEqual(ret, frozenset({('shows/x/s1', 1, 2)}))
+        _placement.assert_called_once_with(t.tidy, 'shows/x/s1/a.mkv')
+
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
     def test__steps(t, _placed_steps: PropertyMock, _own_paths: Mock) -> None:
@@ -491,6 +612,7 @@ class TidyTests(TestCase):
             },
         )
 
+    @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock, return_value='')
     @patch(
         f'{SRC}.Tidy._own_videos',
         new_callable=PropertyMock,
@@ -498,7 +620,10 @@ class TidyTests(TestCase):
     )
     @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
     def test__own_paths(
-        t, _draft_plan: PropertyMock, _own_videos: PropertyMock
+        t,
+        _draft_plan: PropertyMock,
+        _own_videos: PropertyMock,
+        note: PropertyMock,
     ) -> None:
         _draft_plan.return_value = Mock(
             spec=['rows'],
@@ -519,6 +644,39 @@ class TidyTests(TestCase):
             ret = t.tidy._own_paths
 
             t.assertEqual(ret, frozenset({'shows/x/a.srt', 'shows/x/d.nfo'}))
+
+        with t.subTest('holds no path when the plan stops'):
+            t.tidy.__dict__.pop('_own_paths', None)
+            note.return_value = 'note: n'
+
+            ret = t.tidy._own_paths
+
+            t.assertEqual(ret, frozenset())
+
+    @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
+    def test_note(t, _draft_plan: PropertyMock) -> None:
+        with t.subTest('is empty when the plan has its rows'):
+            _draft_plan.return_value = Mock(spec=['rows'], rows=[])
+
+            ret = t.tidy.note
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('carries the stop of the plan'):
+            t.tidy.__dict__.pop('note', None)
+            draft_plan = Mock(spec=['rows'])
+            type(draft_plan).rows = PropertyMock(
+                side_effect=ValueError('thumb without a video: shows/x/a.jpg')
+            )
+            _draft_plan.return_value = draft_plan
+
+            ret = t.tidy.note
+
+            t.assertEqual(
+                ret,
+                'note: tidy keeps no file at its own path, because the plan '
+                'of the catalog stops: thumb without a video: shows/x/a.jpg',
+            )
 
     @patch(f'{SRC}.Crc32Table', autospec=True)
     @patch(f'{SRC}.DamageRecord', autospec=True)
@@ -615,6 +773,30 @@ class TidyTests(TestCase):
         ret = tidy._no_text('shows/x/a.nfo', 10)
 
         t.assertEqual(ret, '')
+
+    def test__code(t) -> None:
+        placement = placement_of('subtitle', 1, 2)
+        for label, path, folder in (
+            (
+                'takes the folder of the file',
+                'shows/x/s1/a.srt',
+                'shows/x/s1',
+            ),
+            (
+                'takes the folder above a subtitle folder',
+                'shows/x/Subs/a.srt',
+                'shows/x',
+            ),
+            (
+                'takes the folder above a language folder of subtitles',
+                'shows/x/subs/en/a.srt',
+                'shows/x',
+            ),
+        ):
+            with t.subTest(label):
+                ret = tidy._code(path, placement)
+
+                t.assertEqual(ret, (folder, 1, 2))
 
     @patch(
         f'{SRC}.record_fields',

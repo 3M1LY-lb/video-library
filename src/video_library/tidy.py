@@ -53,7 +53,17 @@ _CASES = {
         'a video of 2 or more episodes',
         ('the title of the first episode', 'another title'),
     ),
+    'orphan': (
+        'a file of an episode without a video of that episode in its folder',
+        (
+            'remove it',
+            'keep it in place, because its video comes to this folder',
+        ),
+    ),
 }
+# The placement kinds of a file that follows the video of its episode,
+# besides an `.nfo` file.
+_FOLLOWERS = frozenset(('subtitle', 'thumb'))
 
 
 class Tidy:
@@ -333,6 +343,12 @@ class Tidy:
         )  # fmt: skip
 
     @cached_property
+    def note(self) -> str:
+        """The note of a plan of `_draft` that stops: `note:` and its stop
+        text, or ''."""
+        raise NotImplementedError
+
+    @cached_property
     def _draft_plan(self) -> Library:
         """The plan of the listing under `_draft`, as `plan` makes it
         without streams, CRC32 results and texts."""
@@ -395,6 +411,11 @@ class Tidy:
             return _Step('ruling', _REMOVE, 'unknown')
         return _Step('show')
 
+    def _placement(self, path: str) -> Placement:
+        """Return the placement of the saved file `path` under the show
+        rule."""
+        raise NotImplementedError
+
     @cached_property
     def _show_rule(self) -> Rule | None:
         """The rule of `_show_table`, as `plan` reads it."""
@@ -439,6 +460,17 @@ class Tidy:
         None."""
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
         return f'{self._show_keys}{title_key}'
+
+    def _orphan(self, path: str, placement: Placement) -> bool:
+        """Return whether the saved file `path` of `placement` follows the
+        video of an episode, as a subtitle, a thumb or an `.nfo` file does,
+        and no saved video of that episode stands in its folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _video_codes(self) -> frozenset[tuple[str, int | None, int | None]]:
+        """The `_code` of each saved video below the target folder."""
+        raise NotImplementedError
 
     @cached_property
     def _own_videos(self) -> frozenset[str]:
@@ -624,3 +656,12 @@ def _no_text(path: str, limit: int | None = None) -> str:
     """Return the empty text of the listed file at `path`: the plan of a
     tidy reads no file."""
     return ''
+
+
+def _code(
+    path: str, placement: Placement
+) -> tuple[str, int | None, int | None]:
+    """Return the folder of the video of the file `path`, with the season
+    and the episode of its `placement`: the folder of the file, or the
+    folder above its last subtitle folder."""
+    raise NotImplementedError

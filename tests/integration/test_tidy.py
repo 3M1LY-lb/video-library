@@ -385,6 +385,97 @@ class TidyPlanTests(TestCase):
                     sorted(row[1] for row in rows if row[0] == 'keep'), kept
                 )
 
+        for label, document, names, rulings in (
+            (
+                'a thumb without a video of its episode',
+                proof_document(),
+                [
+                    f'{SHOW}/Show.X.S01E01.Pilot.720p-GRP.mkv',
+                    f'{SHOW}/Show.X.S01E09-thumb.jpg',
+                ],
+                [(f'{SHOW}/Show.X.S01E09-thumb.jpg', 'orphan.1')],
+            ),
+            (
+                'files of an episode at new paths before their video',
+                seasons_document(),
+                [
+                    f'{SHOW}/Show.X.S01E01.Pilot.720p-GRP.mkv',
+                    f'{SHOW}/Show.X.S02E01-GRP.mkv',
+                    f'{SHOW}/s01/show.x.s01e01.pilot.one-thumb.jpg',
+                    f'{SHOW}/s01/show.x.s01e01.pilot.one.srt',
+                ],
+                [
+                    (
+                        f'{SHOW}/s01/show.x.s01e01.pilot.one-thumb.jpg',
+                        'orphan.1',
+                    ),
+                    (f'{SHOW}/s01/show.x.s01e01.pilot.one.srt', 'orphan.2'),
+                ],
+            ),
+            (
+                '.nfo files without a video of their stem',
+                proof_document(),
+                [
+                    f'{SHOW}/Show.X.S01E02.Second-GRP.mkv',
+                    f'{SHOW}/Show.X.S01E02.nfo',
+                    f'{SHOW}/extra.nfo',
+                ],
+                [
+                    (f'{SHOW}/Show.X.S01E02.nfo', 'orphan.1'),
+                    (f'{SHOW}/extra.nfo', 'orphan.2'),
+                ],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+
+                codes, printed, rows, tables = proof_run(
+                    base, SHOW, False, names, document
+                )
+
+                t.assertEqual(set(codes), {0}, printed)
+                t.assertEqual(
+                    sorted((row[1], row[3]) for row in rows if row[3]), rulings
+                )
+                t.assertEqual(
+                    [ruling['id'] for ruling in tables['ruling']],
+                    [ruling for _, ruling in rulings],
+                )
+
+        with t.subTest('a plan of the catalog that stops'):
+            base = t.base / 'stop'
+            base.mkdir()
+            names = [
+                f'{SHOW}/Show.X.S01E01.Pilot.720p-GRP.mkv',
+                f'{SHOW}/Subs/2_English.srt',
+                f'{SHOW}/show.x.s01e02.second.mkv',
+            ]
+            stop = (
+                f'subtitle without a video: {SHOW}/Subs/2_English.srt; no '
+                'video matches it'
+            )
+
+            codes, printed, _, _ = proof_run(
+                base, SHOW, False, names, proof_document()
+            )
+
+            t.assertEqual(codes[:2], [0, 1], printed)
+            t.assertEqual(
+                [
+                    line
+                    for line in printed.splitlines()
+                        if line.startswith(('note:', 'plan stopped:'))
+                ],
+                [
+                    (
+                        'note: tidy keeps no file at its own path, because '
+                        f'the plan of the catalog stops: {stop}'
+                    ),
+                    f'plan stopped: {stop}',
+                ],
+            )  # fmt: skip
+
 
 def proof_run(
     base: Path,
