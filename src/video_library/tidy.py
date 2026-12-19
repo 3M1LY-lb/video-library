@@ -43,11 +43,12 @@ _KEEP = 'action = "keep"\n'
 # The tables of a plan without streams and CRC32 results: a header alone.
 _NO_STREAMS = ['path']
 _NO_CRC32 = ['path\tsize\texpected\tactual\tresult']
-# The options of a ruling on a file of a film that no rule places, the
-# recommended option first.
+# The options of a ruling on a file of a film that no rule places.
+# `FilmTidy._recommendation` recommends the second for a file of the film
+# stem.
 _HAND = ('remove it', 'place it by a hand row in the folder of the film')
-# The text of each case of a ruling, and its options, the recommended
-# option first.
+# The text of each case of a ruling, and its options, the default
+# recommendation first.
 _CASES = {
     'sample': ('a file in a sample folder', ('remove', 'keep')),
     'no-code': ('a video without an episode code', ('remove', 'keep')),
@@ -277,7 +278,12 @@ class _Tidy:
     def _ruling_tables(self) -> list[str]:
         """The `[[ruling]]` table of each file of `_rulings`."""
         return [
-            _ruling_table(ruling, path, self._steps[path].case)
+            _ruling_table(
+                ruling,
+                path,
+                self._steps[path].case,
+                self._recommendation(path),
+            )
             for path, ruling in self._rulings.items()
         ]
 
@@ -391,7 +397,7 @@ class _Tidy:
     def _recommendation(self, path: str) -> str:
         """Return the recommended option of the ruling of the saved file
         `path`: the first option of its case."""
-        raise NotImplementedError
+        return _CASES[self._steps[path].case][1][0]
 
     @property
     def _file_tables(self) -> list[str]:
@@ -478,7 +484,7 @@ class _Tidy:
             id=self._rulings[path],
             path=path,
             case=case,
-            recommendation=_CASES[case][1][0],
+            recommendation=self._recommendation(path),
         )
 
     @cached_property
@@ -1096,7 +1102,11 @@ class FilmTidy(_Tidy):
         `path`: the hand row of `_HAND` for a file whose stem, without its
         artwork word, starts with the stem of the film, letter case
         ignored, else the option of `_Tidy`."""
-        raise NotImplementedError
+        name = ARTWORK.sub('', path.rpartition('/')[2].rpartition('.')[0])
+        hand = _CASES[self._steps[path].case][1] == _HAND and starts_with_stem(
+            name.casefold(), self._movie.casefold()
+        )
+        return _HAND[1] if hand else super()._recommendation(path)
 
 
 class _Step(NamedTuple):
@@ -1116,16 +1126,18 @@ def _rule_table(path: str, keys: str, ruling: str) -> str:
     return f'[[rule]]\nmatch = {pattern}\n{keys}{ruled}'
 
 
-def _ruling_table(ruling: str, path: str, case: str) -> str:
+def _ruling_table(
+    ruling: str, path: str, case: str, recommendation: str
+) -> str:
     """Return the `[[ruling]]` table with the id `ruling` of the file
-    `path` of the case `case` of `_CASES`. It recommends the first
-    option."""
+    `path` of the case `case` of `_CASES`, which recommends the option
+    `recommendation`."""
     text, options = _CASES[case]
     return (
         f'[[ruling]]\nid = {toml_value(ruling)}\n'
         f'case = {toml_value(f"{path}: {text}")}\n'
         f'options = [{", ".join(map(toml_value, options))}]\n'
-        f'recommendation = {toml_value(options[0])}\n'
+        f'recommendation = {toml_value(recommendation)}\n'
     )
 
 
