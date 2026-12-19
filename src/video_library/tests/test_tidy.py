@@ -908,19 +908,51 @@ class TidyTests(TestCase):
 
         t.assertEqual(ret, {'file': 2, 'ruling': 1})
 
+    @patch(f'{SRC}.Tidy._case_only', autospec=True)
+    @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._case_stems', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
     def test__case_paths(
-        t, _own_paths: PropertyMock, _case_stems: PropertyMock
+        t,
+        _own_paths: PropertyMock,
+        _case_stems: PropertyMock,
+        _placed_steps: PropertyMock,
+        _case_only: Mock,
     ) -> None:
         _own_paths.return_value = frozenset(
             {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/b.srt'}
         )
         _case_stems.return_value = frozenset({'shows/x/A'})
+        _placed_steps.return_value = {
+            'shows/x/A.nfo': tidy._Step('show'),
+            'shows/x/fanart.jpg': tidy._Step('keep'),
+            'shows/x/poster.jpg': tidy._Step('keep'),
+        }
+        _case_only.side_effect = lambda _, path: path == 'shows/x/poster.jpg'
 
         ret = t.tidy._case_paths
 
-        t.assertEqual(ret, frozenset({'shows/x/A.nfo', 'shows/x/A.srt'}))
+        t.assertEqual(
+            ret,
+            frozenset(
+                {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/poster.jpg'}
+            ),
+        )
+        t.assertEqual(
+            [made.args[1] for made in _case_only.call_args_list],
+            ['shows/x/fanart.jpg', 'shows/x/poster.jpg'],
+        )
+
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
+    def test__case_only(t, _show: PropertyMock) -> None:
+        for label, show, case_only in (
+            ('finds a folder name in another case', 'X', True),
+            ('passes a folder of the show name', 'x', False),
+        ):
+            with t.subTest(label):
+                _show.return_value = show
+                ret = t.tidy._case_only('shows/x/poster.jpg')
+                t.assertEqual(ret, case_only)
 
     @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
     def test__case_stems(t, _draft_plan: PropertyMock) -> None:
@@ -1433,3 +1465,473 @@ class FilmTidyTests(TestCase):
 
         t.assertEqual(ret, 'film.x')
         clean_title.assert_called_once_with('Film X (1990)')
+
+    @patch.object(
+        tidy.FilmTidy, '_in_place', autospec=True, return_value=False
+    )
+    @patch.object(tidy.FilmTidy, '_orphan', autospec=True, return_value=False)
+    @patch.object(tidy.FilmTidy, '_unplanned_step', autospec=True)
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch(f'{SRC}.FilmTidy._film_rule', new_callable=PropertyMock)
+    def test__step(
+        t,
+        _film_rule: PropertyMock,
+        Placement: Mock,
+        _unplanned_step: Mock,
+        _orphan: Mock,
+        _in_place: Mock,
+    ) -> None:
+        with t.subTest('reads the placement under the film rule'):
+            Placement.return_value = Mock(spec=['kind'], kind='movie')
+
+            ret = t.tidy._step('movies/x/a.mkv')
+
+            t.assertEqual(ret, tidy._Step('movie'))
+            Placement.assert_called_once_with(
+                'movies/x/a.mkv',
+                _film_rule.return_value,
+                listed_videos=VIDEOS,
+            )
+
+        for label, path, kind, step in (
+            (
+                'rules a file in a sample folder',
+                'movies/x/Sample/s.mkv',
+                'movie',
+                tidy._Step('ruling', REMOVE, 'sample'),
+            ),
+            (
+                'removes the old INFO.yaml',
+                'movies/x/INFO.yaml',
+                'unplanned',
+                tidy._Step('remove', REMOVE),
+            ),
+            (
+                'rules a file below extras/',
+                'movies/x/Extras/e.mkv',
+                'extra',
+                tidy._Step('ruling', REMOVE, 'extra'),
+            ),
+        ):
+            with t.subTest(label):
+                Placement.return_value = Mock(spec=['kind'], kind=kind)
+
+                ret = t.tidy._step(path)
+
+                t.assertEqual(ret, step)
+
+        with t.subTest('gives a file that plan does not place its step'):
+            placement = Mock(spec=['kind'], kind='unplanned')
+            Placement.return_value = placement
+
+            ret = t.tidy._step('movies/x/poster.jpg')
+
+            t.assertEqual(ret, _unplanned_step.return_value)
+            _unplanned_step.assert_called_once_with(
+                t.tidy, 'movies/x/poster.jpg', placement
+            )
+
+        with t.subTest('keeps a file of the film stem at its own path'):
+            _in_place.return_value = True
+            Placement.return_value = Mock(spec=['kind'], kind='subtitle')
+
+            ret = t.tidy._step('movies/x/film.x.en.srt')
+
+            t.assertEqual(ret, tidy._Step('keep', KEEP))
+            _in_place.assert_called_with(t.tidy, 'movies/x/film.x.en.srt')
+
+        with t.subTest('rules a file of the film without its video'):
+            _in_place.return_value = False
+            _orphan.return_value = True
+            placement = Mock(spec=['kind'], kind='subtitle')
+            Placement.return_value = placement
+
+            ret = t.tidy._step('movies/x/b.srt')
+
+            t.assertEqual(ret, tidy._Step('ruling', REMOVE, 'film-orphan'))
+            _orphan.assert_called_with(t.tidy, 'movies/x/b.srt', placement)
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch(f'{SRC}.FilmTidy._film_rule', new_callable=PropertyMock)
+    def test__placement(t, _film_rule: PropertyMock, Placement: Mock) -> None:
+        ret = t.tidy._placement('movies/x/a.srt')
+
+        t.assertEqual(ret, Placement.return_value)
+        Placement.assert_called_once_with(
+            'movies/x/a.srt', _film_rule.return_value, listed_videos=VIDEOS
+        )
+
+    @patch(f'{SRC}.Catalog', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._title_table',
+        new_callable=PropertyMock,
+        return_value='[[rule]]\nmovie\n',
+    )
+    def test__film_rule(t, _title_table: Mock, Catalog: Mock) -> None:
+        ret = t.tidy._film_rule
+
+        t.assertEqual(ret, Catalog.return_value.rule.return_value)
+        Catalog.assert_called_once_with('[[rule]]\nmovie\n')
+        Catalog.return_value.rule.assert_called_once_with('movies/x/')
+
+    @patch(f'{SRC}.FilmTidy._stays', new_callable=PropertyMock)
+    def test__unplanned_step(t, _stays: PropertyMock) -> None:
+        for label, path, extension, stays, step in (
+            (
+                'keeps a folder picture of a folder that stays',
+                'movies/x/poster.jpg',
+                'jpg',
+                True,
+                tidy._Step('keep', KEEP),
+            ),
+            (
+                'rules a folder picture of a folder that moves',
+                'movies/x/fanart.png',
+                'png',
+                False,
+                tidy._Step('ruling', REMOVE, 'picture'),
+            ),
+            (
+                'rules a picture in a folder below the target',
+                'movies/x/a/poster.jpg',
+                'jpg',
+                True,
+                tidy._Step('ruling', REMOVE, 'film-file'),
+            ),
+            (
+                'rules a file of another kind',
+                'movies/x/notes.txt',
+                'txt',
+                True,
+                tidy._Step('ruling', REMOVE, 'film-file'),
+            ),
+        ):
+            with t.subTest(label):
+                _stays.return_value = stays
+                placement = Mock(spec=['extension'], extension=extension)
+
+                ret = t.tidy._unplanned_step(path, placement)
+
+                t.assertEqual(ret, step)
+
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
+    def test__stays(t, _movie: PropertyMock) -> None:
+        for label, movie, stays in (
+            ('stays when the film has the folder name', 'x', True),
+            ('stays when the names differ only in case', 'X', True),
+            ('moves when the film has another name', 'film.x', False),
+        ):
+            with t.subTest(label):
+                _movie.return_value = movie
+
+                ret = t.tidy._stays
+
+                t.assertEqual(ret, stays)
+
+    @patch(f'{SRC}.starts_with_stem', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'movies/x/a'}),
+    )
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(f'{SRC}.FilmTidy._stays', new_callable=PropertyMock)
+    def test__in_place(
+        t,
+        _stays: PropertyMock,
+        _movie: PropertyMock,
+        _videos: PropertyMock,
+        starts_with_stem: Mock,
+    ) -> None:
+        for label, path, stays, follows, in_place in (
+            (
+                'takes a file of the film stem',
+                'movies/x/film.x.en.srt',
+                True,
+                [True, False],
+                True,
+            ),
+            (
+                'passes a file of another stem',
+                'movies/x/b.srt',
+                True,
+                [False],
+                False,
+            ),
+            (
+                'passes a folder that moves',
+                'movies/x/film.x.en.srt',
+                False,
+                [],
+                False,
+            ),
+            (
+                'passes a file in another folder',
+                'movies/x/a/film.x.en.srt',
+                True,
+                [],
+                False,
+            ),
+            (
+                'passes a follower of a video',
+                'movies/x/film.x.en.srt',
+                True,
+                [True, True],
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                _stays.return_value = stays
+                starts_with_stem.reset_mock()
+                starts_with_stem.side_effect = follows
+
+                ret = t.tidy._in_place(path)
+
+                t.assertEqual(ret, in_place)
+                t.assertEqual(starts_with_stem.call_count, len(follows))
+
+        with t.subTest('compares the film stem without case or artwork word'):
+            _stays.return_value = True
+            starts_with_stem.reset_mock()
+            starts_with_stem.side_effect = [True, False]
+
+            ret = t.tidy._in_place('movies/x/Film.X-poster.jpg')
+
+            t.assertTrue(ret)
+            t.assertEqual(
+                [made.args for made in starts_with_stem.call_args_list],
+                [
+                    ('movies/x/film.x', 'movies/x/film.x'),
+                    ('movies/x/Film.X', 'movies/x/a'),
+                ],
+            )
+
+    @patch(f'{SRC}.FilmTidy._unmatched', autospec=True, return_value=False)
+    @patch(f'{SRC}.starts_with_stem', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'movies/x/a'}),
+    )
+    def test__orphan(
+        t, _videos: PropertyMock, starts_with_stem: Mock, _unmatched: Mock
+    ) -> None:
+        for label, path, kind, follows, orphan in (
+            (
+                'passes movie.nfo',
+                'movies/x/Movie.NFO',
+                'nfo',
+                False,
+                False,
+            ),
+            (
+                'passes an .nfo file of a video',
+                'movies/x/a.nfo',
+                'nfo',
+                False,
+                False,
+            ),
+            (
+                'finds an .nfo file without a video of its stem',
+                'movies/x/b/b.nfo',
+                'nfo',
+                False,
+                True,
+            ),
+            (
+                'passes a subtitle that follows the video',
+                'movies/x/a.srt',
+                'subtitle',
+                True,
+                False,
+            ),
+            (
+                'passes a subtitle of a language name',
+                'movies/x/English.srt',
+                'subtitle',
+                False,
+                False,
+            ),
+            (
+                'finds a subtitle that follows no video',
+                'movies/x/ab.srt',
+                'subtitle',
+                False,
+                True,
+            ),
+            (
+                'passes a subtitle in a subtitle folder',
+                'movies/x/Subs/b.srt',
+                'subtitle',
+                False,
+                False,
+            ),
+            (
+                'finds a subtitle in another folder that follows no video',
+                'movies/x/art/b.srt',
+                'subtitle',
+                False,
+                True,
+            ),
+            (
+                'passes artwork of the video',
+                'movies/x/a-poster.jpg',
+                'artwork',
+                False,
+                False,
+            ),
+            (
+                'finds artwork of another stem',
+                'movies/x/b-thumb.jpg',
+                'artwork',
+                False,
+                True,
+            ),
+            (
+                'passes artwork of the video in another folder',
+                'movies/x/art/a-poster.jpg',
+                'artwork',
+                False,
+                False,
+            ),
+            (
+                'finds artwork of another stem in another folder',
+                'movies/x/art/Other-poster.jpg',
+                'artwork',
+                False,
+                True,
+            ),
+            (
+                'passes the video',
+                'movies/x/a.mkv',
+                'movie',
+                False,
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                starts_with_stem.return_value = follows
+                placement = Mock(spec=['kind'], kind=kind)
+
+                ret = t.tidy._orphan(path, placement)
+
+                t.assertEqual(ret, orphan)
+
+        with t.subTest('asks whether a subtitle follows the video by name'):
+            starts_with_stem.reset_mock()
+            starts_with_stem.return_value = False
+            placement = Mock(spec=['kind'], kind='subtitle')
+
+            ret = t.tidy._orphan('movies/x/art/b.srt', placement)
+
+            t.assertTrue(ret)
+            starts_with_stem.assert_called_once_with(
+                'movies/x/b', 'movies/x/a'
+            )
+
+        with t.subTest('asks plan for a file in a subtitle folder'):
+            _unmatched.reset_mock()
+            _unmatched.return_value = True
+            placement = Mock(spec=['kind'], kind='subtitle')
+
+            ret = t.tidy._orphan('movies/x/Subs/b/b.srt', placement)
+
+            t.assertTrue(ret)
+            _unmatched.assert_called_once_with(
+                t.tidy, 'movies/x/Subs/b/b.srt', placement
+            )
+
+    @patch(
+        f'{SRC}.FilmTidy._videos',
+        new_callable=PropertyMock,
+        return_value=frozenset({'movies/x/a'}),
+    )
+    def test__unmatched(t, _videos: PropertyMock) -> None:
+        for label, path, kind, unmatched in (
+            (
+                'passes a subtitle directly in a subtitle folder',
+                'movies/x/Subs/b.srt',
+                'subtitle',
+                False,
+            ),
+            (
+                'passes a subtitle in a folder of a video stem',
+                'movies/x/Subs/a/b.srt',
+                'subtitle',
+                False,
+            ),
+            (
+                'finds a subtitle in a folder of another name',
+                'movies/x/Subs/Other/zz.srt',
+                'subtitle',
+                True,
+            ),
+            (
+                'passes a subtitle of a folder without a video',
+                'movies/x/b/Subs/Other/zz.srt',
+                'subtitle',
+                False,
+            ),
+            (
+                'passes a file of another kind',
+                'movies/x/Subs/Other/zz.jpg',
+                'artwork',
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                placement = Mock(
+                    spec=['kind', 'season', 'episode'],
+                    kind=kind,
+                    season=None,
+                    episode=None,
+                )
+
+                ret = t.tidy._unmatched(path, placement)
+
+                t.assertEqual(ret, unmatched)
+
+    @patch(f'{SRC}.FilmTidy._in_place', autospec=True)
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
+    def test__case_only(t, _movie: PropertyMock, _in_place: Mock) -> None:
+        for label, movie, path, in_place, case_only in (
+            (
+                'finds a folder name in another case',
+                'X',
+                'movies/x/poster.jpg',
+                False,
+                True,
+            ),
+            (
+                'passes a folder of the film name',
+                'x',
+                'movies/x/poster.jpg',
+                False,
+                False,
+            ),
+            (
+                'finds a film stem in another case',
+                'x',
+                'movies/x/X.en.srt',
+                True,
+                True,
+            ),
+            (
+                'passes a file of the film stem',
+                'x',
+                'movies/x/x.en.srt',
+                True,
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                _movie.return_value = movie
+                _in_place.return_value = in_place
+
+                ret = t.tidy._case_only(path)
+
+                t.assertEqual(ret, case_only)
