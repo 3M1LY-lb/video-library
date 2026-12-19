@@ -221,6 +221,26 @@ class _Tidy:
         ]
 
     @property
+    def question(self) -> str:
+        """The question of a target folder that the plan of `_draft`
+        splits, or '': the plan moves a file into the folder of
+        `_split_name`. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _split_name(self) -> str:
+        """The name of `_moved_names` that differs from the name of the
+        target folder only in letter case, or ''."""
+        raise NotImplementedError
+
+    @property
+    def _moved_names(self) -> frozenset[str]:
+        """The name of the title folder of each file that the plan of
+        `_draft` moves by more than letter case. It holds no name
+        when the plan stops (`note`)."""
+        raise NotImplementedError
+
+    @property
     def _catalog(self) -> str:
         """The catalog as TOML text: the ruling tables, the rule of each
         file that needs a rule of its own, then the rule of the title

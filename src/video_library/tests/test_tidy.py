@@ -58,6 +58,81 @@ def row_of(action: str, old: str, new: str) -> Mock:
     return Mock(spec=['action', 'old', 'new'], action=action, old=old, new=new)
 
 
+class _TidyTests(TestCase):
+    """Unit tests for video_library.tidy._Tidy."""
+
+    def setUp(t) -> None:
+        t.tidy = tidy._Tidy(
+            'shows/Show.X',
+            Mock(spec=['files', 'folders', 'root']),
+            Mock(spec=['find', 'entry']),
+        )
+
+    @patch(f'{SRC}._Tidy._split_name', new_callable=PropertyMock)
+    def test_question(t, _split_name: PropertyMock) -> None:
+        with t.subTest('asks for the rename of a folder that the plan splits'):
+            _split_name.return_value = 'show.x'
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the name of shows/Show.X differs from the target '
+                'name show.x only in letter case, and the plan moves a file '
+                'out of the folder: rename the folder to show.x, then run '
+                "'inspect scan' and 'tidy' again",
+            )
+
+        with t.subTest('is empty when the plan splits no folder'):
+            _split_name.return_value = ''
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, '')
+
+    @patch(f'{SRC}._Tidy._moved_names', new_callable=PropertyMock)
+    def test__split_name(t, _moved_names: PropertyMock) -> None:
+        for label, names, name in (
+            ('takes a name of another case', {'show.x', 'z'}, 'show.x'),
+            ('passes the name of the folder', {'Show.X'}, ''),
+            ('passes another name', {'show.y'}, ''),
+        ):
+            with t.subTest(label):
+                _moved_names.return_value = frozenset(names)
+
+                ret = t.tidy._split_name
+
+                t.assertEqual(ret, name)
+
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy.note', new_callable=PropertyMock)
+    def test__moved_names(
+        t, note: PropertyMock, _draft_plan: PropertyMock
+    ) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'shows/Show.X/a.mkv', 'shows/show.x/b.mkv'),
+                row_of('move', 'shows/Y/c.nfo', 'shows/y/C.nfo'),
+                row_of('create', '', 'shows/w/tvshow.nfo'),
+                row_of('remove', 'shows/Show.X/e.txt', '_removed/shows/e.txt'),
+            ],
+        )
+        with t.subTest('holds the folder of each move to a new path'):
+            note.return_value = ''
+
+            ret = t.tidy._moved_names
+
+            t.assertEqual(ret, frozenset({'show.x'}))
+
+        with t.subTest('is empty when the plan stops'):
+            note.return_value = 'note: n'
+
+            ret = t.tidy._moved_names
+
+            t.assertEqual(ret, frozenset())
+
+
 class TidyTests(TestCase):
     """Unit tests for video_library.tidy.Tidy."""
 
@@ -215,10 +290,20 @@ class TidyTests(TestCase):
             t.assertEqual(ret, {'listing.tsv': 'a\nb\n'})
 
     @patch(
+        f'{SRC}._Tidy.question',
+        new_callable=PropertyMock,
+        return_value='question: q',
+    )
+    @patch(
         f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='show.x'
     )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test_question(t, _entry: PropertyMock, _show: PropertyMock) -> None:
+    def test_question(
+        t,
+        _entry: PropertyMock,
+        _show: PropertyMock,
+        base_question: PropertyMock,
+    ) -> None:
         with t.subTest('asks for a show that the cache lacks'):
             _entry.side_effect = tidy.Miss('miss: tv x')
 
@@ -226,13 +311,13 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, QUESTION)
 
-        with t.subTest('is empty when the cache holds the show'):
+        with t.subTest('asks the question of _Tidy for a show of the cache'):
             _entry.side_effect = None
             _entry.return_value = entry_of('Show X', 2001)
 
             ret = t.tidy.question
 
-            t.assertEqual(ret, '')
+            t.assertEqual(ret, 'question: q')
 
         with t.subTest('asks for a show name of another show folder'):
             t.batch.folders = ['shows/x', 'shows/Show.X']
@@ -1081,6 +1166,11 @@ class FilmTidyTests(TestCase):
 
                 t.assertEqual(ret, found)
 
+    @patch(
+        f'{SRC}._Tidy.question',
+        new_callable=PropertyMock,
+        return_value='question: q',
+    )
     @patch(f'{SRC}.FilmTidy._name_owner', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._other_year', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._title_name', new_callable=PropertyMock)
@@ -1109,6 +1199,7 @@ class FilmTidyTests(TestCase):
         _title_name: PropertyMock,
         _other_year: PropertyMock,
         _name_owner: PropertyMock,
+        base_question: PropertyMock,
     ) -> None:
         for label, of_year, question in (
             (
@@ -1190,12 +1281,12 @@ class FilmTidyTests(TestCase):
                 ),
             ),
             (
-                'is empty when the cache holds the film',
+                'asks the question of _Tidy for a film of the cache',
                 'Film X',
                 'film.x',
                 '',
                 '',
-                '',
+                'question: q',
             ),
         ):
             with t.subTest(label):
