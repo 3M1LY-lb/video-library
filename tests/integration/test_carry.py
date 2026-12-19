@@ -1136,6 +1136,21 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(problems, [])
 
     def test_old_file_stops(t) -> None:
+        with t.subTest('a carried value over the value limit stops'):
+            info = info_of(entry('x.s01e01.mkv', '480p', audio='x' * 301))
+            inputs = inputs_of(t.base / 'long1', info, PLAIN_CATALOG)
+            out = t.base / 'long1/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'audio of x.s01e01.mkv in shows/x/INFO.yaml over 300 '
+                'characters: shorten the line in the old file and its copy',
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('an old INFO.yaml without a copy stops the plan'):
             inputs = inputs_of(t.base / 'n', OLD_INFO, PLAIN_CATALOG)
             copy = inputs['texts'] / 'shows/x/INFO.yaml'

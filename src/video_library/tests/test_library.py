@@ -6397,6 +6397,22 @@ class LibraryTests(TestCase):
                 'and its copy',
             )
 
+        with t.subTest('stops at an old value over the value limit'):
+            vars(t.library).pop('_old_entries', None)
+            odd = {'a.mkv': {'group': 'GRP', 'audio': 'x' * 301}}
+            t.library._old_video_infos = {
+                'shows/x/a.mkv': Mock(spec=['attributes'], attributes=odd),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                '<audio> of <a.mkv> in <shows/x/INFO.yaml> over 300 '
+                'characters: shorten the line in the old file and its copy',
+            )
+
     def test__old_video_infos(t) -> None:
         folders = {
             'shows/x/a.mkv': 'shows/x',
