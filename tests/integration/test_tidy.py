@@ -2000,6 +2000,48 @@ class TidyInfoTests(TestCase):
                 t.assertEqual(info_rows(rows), [['keep', files[0], files[0]]])
                 t.assertEqual(new, '')
 
+    def test_moved(t) -> None:
+        for label, files, document, question in (
+            (
+                'a film subtitle that moves',
+                [
+                    f'{NEW}/INFO.yaml',
+                    f'{NEW}/Film.X.mkv',
+                    f'{NEW}/Subs/2_English.srt',
+                ],
+                film_document(),
+                (
+                    f'question: the name of {NEW}/Film.X.mkv differs from '
+                    'the target name film.x.mkv only in letter case, and '
+                    f'the plan removes {NEW}/INFO.yaml without a new one'
+                ),
+            ),
+            (
+                'a video that moves',
+                [
+                    f'{SHOW}/INFO.yaml',
+                    f'{SHOW}/Show.X.S01E01-GRP.mkv',
+                    f'{SHOW}/S01/show.x.s01e02.second.mkv',
+                ],
+                seasons_document(),
+                f'{SPLIT}{SHOW}/S01 (target name s01){RENAME}',
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                info = old_info(
+                    *(path for path in files if path.endswith('.mkv'))
+                )
+
+                codes, printed, rows, _ = info_run(base, files, info, document)
+
+                t.assertEqual(codes, [0], printed)
+                t.assertEqual(
+                    [line[: len(question)] for line in printed.splitlines()],
+                    [question],
+                )
+                t.assertEqual(rows, [])
+
 
 def old_info(*videos: str) -> str:
     """Return the text of an old INFO.yaml with 1 entry per video of

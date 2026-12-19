@@ -335,6 +335,15 @@ class _TidyTests(TestCase):
                 set(),
                 False,
             ),
+            (
+                'fails for another file that the catalog places',
+                {
+                    'shows/Show.X/a.mkv': title,
+                    'shows/Show.X/a.srt': tidy._Step('show'),
+                },
+                {'shows/Show.X/a.mkv'},
+                False,
+            ),
         ):
             with t.subTest(label):
                 _placed_steps.return_value = info | steps
