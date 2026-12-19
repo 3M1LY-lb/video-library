@@ -617,8 +617,9 @@ class Tidy(_Tidy):
 
     @property
     def _stays(self) -> bool:
-        """Whether the show keeps the name of the target folder."""
-        return self._name == self._show
+        """Whether the show keeps the name of the target folder, letter
+        case ignored."""
+        return self._name.casefold() == self._show.casefold()
 
     def _video_step(self, placement: Placement) -> '_Step':
         """Return the step of a video from its `placement` under the show
