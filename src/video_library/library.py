@@ -2312,6 +2312,32 @@ class Library:
             width=width,
         )
 
+    def _crc32_of(self, path: str) -> tuple[str, bool, str]:
+        """Return the CRC32 value of one video, whether it passed the test
+        of this run, and the date of the test of an old value.
+
+        A value of the names that the CRC32 table tests comes first, then
+        the old value with its date, then a value of the names.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _carried_crc32(self) -> dict[str, tuple[str, str]]:
+        """The CRC32 value of the old entry of each video and the date of
+        its test in the old file, by the old path of the video."""
+        raise NotImplementedError
+
+    def _old_date(self, path: str, info: InfoText) -> str:
+        """Return the date of the CRC32 test in the old INFO.yaml of one
+        video, or ''.
+
+        Raises
+        ------
+        ValueError
+            The date is not a date of the calendar.
+        """
+        raise NotImplementedError
+
     @cached_property
     def _unkeyed(self) -> frozenset[str]:
         """The old paths of the videos that stay in their library folder

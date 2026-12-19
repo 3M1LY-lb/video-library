@@ -401,3 +401,81 @@ class CarriedValuesTests(TestCase):
                 },
             )
             t.assertEqual(problems, [])
+
+    def test_crc32_values(t) -> None:
+        with t.subTest('a placed video takes its old value and date'):
+            inputs = inputs_of(t.base / 'a', OLD_INFO, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.crc32,
+                {
+                    'x.s01e01.x.mkv': 'AAAAAAA1',
+                    'x.s01e02.mkv': 'AAAAAAA2',
+                    'x.s01e03.mkv': 'AAAAAAA3',
+                },
+            )
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('two copies of one file name take no value of it'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/a/x.s01e01.mkv',
+                'shows/x/b/x.s01e01.mkv',
+                'shows/x/x.s01e02.mkv',
+            )
+            inputs = inputs_of(t.base / 'p', info_of(), PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.crc32, {'x.s01e02.mkv': 'AAAAAAA2'})
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('an old date outside the calendar stops the plan'):
+            info = OLD_INFO.replace('2001-01-01', '2001-13-01')
+            inputs = inputs_of(t.base / 's', info, PLAIN_CATALOG)
+            out = t.base / 's/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-13-01 of shows/x/INFO.yaml: no date of '
+                'the calendar; correct the line in the old file and its copy',
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('a placed film takes its old value and date'):
+            info = info_of(
+                entry('x.2001.mkv', '480p'),
+                crc32="crc32:\n  x.2001.mkv: 'AAAAAAA1'\n"
+                'crc32_verified: 2001-01-01\n',
+            )
+            inputs = inputs_of(t.base / 'i', info, FILM_CATALOG, FILM_FILES)
+
+            new, problems = plan_of(inputs, 'movies/x.2001')
+
+            t.assertEqual(new.crc32, {'x.2001.mkv': 'AAAAAAA1'})
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('a tested value of the name wins over the old pair'):
+            tagged = 'x.s01e02.[BBBBBBBB].mkv'
+            files = (*SHOW_FILES[:2], f'shows/x/{tagged}', SHOW_FILES[3])
+            info = info_of(
+                crc32=f"crc32:\n  '{tagged}': 'AAAAAAA2'\n"
+                'crc32_verified: 2001-01-01\n'
+            )
+            line = f'shows/x/{tagged}\t1\tBBBBBBBB\tBBBBBBBB\tok\n'
+            rows = {'crc32': line}
+            inputs = inputs_of(t.base / 'e', info, PLAIN_CATALOG, files, rows)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.crc32, {'x.s01e02.mkv': 'BBBBBBBB'})
+            t.assertEqual(new.verified_on, '2001-02-03')
+            t.assertEqual(problems, [])

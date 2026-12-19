@@ -6128,6 +6128,105 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'shows/x/a.mkv': sentinel.x})
 
+    def test__crc32_of(t) -> None:
+        t.library._placements = {
+            'a.mkv': placement('episode', crc32='0000000B'),
+        }
+        t.library._carried_crc32 = {'a.mkv': ('0000000A', '2000-01-01')}
+
+        with t.subTest('takes the name value that the CRC32 test passes'):
+            t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.library._crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000B', True, ''))
+
+        with t.subTest('takes the name value that the CRC32 test fails'):
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.library._crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000B', False, ''))
+
+        with t.subTest('takes the old pair over an untested name value'):
+            t.crc32.results = {}
+
+            ret = t.library._crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
+
+        with t.subTest('takes the old pair for a name without a value'):
+            t.library._placements = {'a.mkv': placement('episode', crc32='')}
+            t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.library._crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
+
+        with t.subTest('takes the name value without an old value'):
+            t.library._placements = {
+                'a.mkv': placement('episode', crc32='0000000B'),
+            }
+            t.library._carried_crc32 = {}
+            t.crc32.results = {}
+
+            ret = t.library._crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000B', False, ''))
+
+    @patch.object(
+        Library,
+        '_old_date',
+        autospec=True,
+        side_effect=lambda _, path, info: info.verified_on,
+    )
+    @patch.object(Library, '_owns', autospec=True)
+    def test__carried_crc32(t, owns: Mock, old_date: Mock) -> None:
+        owns.side_effect = lambda _, path: path != 'shows/x/c.mkv'
+        info = Mock(
+            spec=['crc32', 'verified_on'],
+            crc32={'a.mkv': '0000000A', 'c.mkv': '0000000C'},
+            verified_on='2000-01-01',
+        )
+        t.library._old_video_infos = {
+            'shows/x/a.mkv': info,
+            'shows/x/b.mkv': info,
+            'shows/x/c.mkv': info,
+        }
+
+        ret = t.library._carried_crc32
+
+        t.assertEqual(ret, {'shows/x/a.mkv': ('0000000A', '2000-01-01')})
+
+    def test__old_date(t) -> None:
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.return_value = Mock(
+            spec=['folder'], folder='shows/x'
+        )
+        for name, text in (
+            ('returns the date of the old file', '2001-01-01'),
+            ('returns no date for an old file without one', ''),
+        ):
+            with t.subTest(name):
+                info = Mock(spec=['verified_on'], verified_on=text)
+
+                ret = t.library._old_date('shows/x/a.mkv', info)
+
+                t.assertEqual(ret, text)
+
+        with t.subTest('stops at a date outside the calendar'):
+            info = Mock(spec=['verified_on'], verified_on='2001-13-01')
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_date('shows/x/a.mkv', info)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-13-01 of shows/x/INFO.yaml: no date of '
+                'the calendar; correct the line in the old file and its copy',
+            )
+            t.library._tree.place.assert_called_with('shows/x/a.mkv')
+
     def test__damage_of(t) -> None:
         t.damage.reasons = {
             'a.mkv': 'truncated',

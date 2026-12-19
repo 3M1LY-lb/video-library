@@ -673,6 +673,14 @@ class InfoFileTests(TestCase):
             InfoItem('a.mkv', None, {}, '0000000A', True),
             InfoItem('b.mkv', None, {}, '0000000B', False),
             item('c.mkv', None, {}),
+            InfoItem(
+                'd.mkv',
+                None,
+                {},
+                '0000000D',
+                False,
+                crc32_verified='2000-01-01',
+            ),
         ]
         t.info_file._kept_crc32 = {'k.mkv': '0000000C'}
         t.info_file._kept_verified_on = '1999-01-01'
@@ -680,7 +688,13 @@ class InfoFileTests(TestCase):
         ret = t.info_file._test_dates
 
         t.assertEqual(
-            ret, {'a.mkv': '2001-02-03', 'b.mkv': '', 'k.mkv': '1999-01-01'}
+            ret,
+            {
+                'a.mkv': '2001-02-03',
+                'b.mkv': '',
+                'd.mkv': '2000-01-01',
+                'k.mkv': '1999-01-01',
+            },
         )
 
     def test__continues(t) -> None:
@@ -1032,6 +1046,10 @@ class InfoTextTests(TestCase):
             ('a date of another form', 'crc32_verified: 3 May\n',
              ("cannot read line 1 of shows/x/INFO.yaml: "
               "'crc32_verified: 3 May'")),
+            ('a date in other digits',
+             'crc32_verified: \N{ARABIC-INDIC DIGIT TWO}001-01-01\n',
+             ('cannot read line 1 of shows/x/INFO.yaml: '
+              "'crc32_verified: \N{ARABIC-INDIC DIGIT TWO}001-01-01'")),
             ('a collection of another form', 'collection: X\n',
              "cannot read line 1 of shows/x/INFO.yaml: 'collection: X'"),
             ('a library root as a collection', 'collection: movies\n',
