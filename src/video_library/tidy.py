@@ -38,6 +38,9 @@ _KEEP = 'action = "keep"\n'
 # The tables of a plan without streams and CRC32 results: a header alone.
 _NO_STREAMS = ['path']
 _NO_CRC32 = ['path\tsize\texpected\tactual\tresult']
+# The options of a ruling on a file of a film that no rule places, the
+# recommended option first.
+_HAND = ('remove it', 'place it by a hand row in the folder of the film')
 # The text of each case of a ruling, and its options, the recommended
 # option first.
 _CASES = {
@@ -61,6 +64,13 @@ _CASES = {
             'remove it',
             'keep it in place, because its video comes to this folder',
         ),
+    ),
+    'picture': ('a folder picture that the film leaves behind', _HAND),
+    'extra': ('a file below extras/ that no rule places', _HAND),
+    'film-file': ('a file of a kind that plan does not place', _HAND),
+    'film-orphan': (
+        'a file of a film without a video of its stem in its folder',
+        _HAND,
     ),
 }
 # The placement kinds of a file that follows the video of its episode.
@@ -686,6 +696,12 @@ class Tidy(_Tidy):
             for folder in self._other_folders
         }
 
+    def _case_only(self, path: str) -> bool:
+        """Return whether the saved file `path`, which its own step keeps,
+        differs from its target only in letter case: the folder name
+        differs from the show name."""
+        raise NotImplementedError
+
 
 class FilmTidy(_Tidy):
     """The tidy of 1 film folder of a library, such as `movies/x`: a folder
@@ -890,6 +906,66 @@ class FilmTidy(_Tidy):
         return [
             record_fields('namesake', movie=self._movie, folder=self._namesake)
         ]
+
+    def _step(self, path: str) -> '_Step':
+        """Return the step of the saved file `path` below the target
+        folder."""
+        raise NotImplementedError
+
+    def _placement(self, path: str) -> Placement:
+        """Return the placement of the saved file `path` under the film
+        rule."""
+        raise NotImplementedError
+
+    @cached_property
+    def _film_rule(self) -> Rule | None:
+        """The rule of `_title_table`, as `plan` reads it."""
+        raise NotImplementedError
+
+    def _unplanned_step(self, path: str, placement: Placement) -> '_Step':
+        """Return the step of the saved file `path` of `placement` that
+        `plan` does not place: `keep` for a folder picture of a folder that
+        keeps its name, else `remove` and a ruling."""
+        raise NotImplementedError
+
+    @property
+    def _stays(self) -> bool:
+        """Whether the film keeps the name of the target folder, letter
+        case ignored."""
+        raise NotImplementedError
+
+    def _in_place(self, path: str) -> bool:
+        """Return whether the saved file `path` stands at its own path as a
+        file of the film: directly in a target folder that keeps its name,
+        with a stem that takes the stem of the film once its artwork word
+        goes, and that follows no video. `plan` matches no subtitle of that
+        stem to a video of an old name."""
+        raise NotImplementedError
+
+    def _orphan(self, path: str, placement: Placement) -> bool:
+        """Return whether the saved file `path` of `placement` follows a
+        video that does not stand in its folder. An `.nfo` file other than
+        `movie.nfo` does so without a video of its stem, and a file in a
+        subtitle folder when `_unmatched` holds. Elsewhere, a subtitle does
+        so when it is no language name and `plan` matches it to no video,
+        and artwork when its stem without its artwork word is no video
+        stem. A file below another folder that is no subtitle folder counts
+        as a file of its name directly in the target folder."""
+        raise NotImplementedError
+
+    def _unmatched(self, path: str, placement: Placement) -> bool:
+        """Return whether `plan` matches the subtitle `path` of `placement`
+        in a subtitle folder to no video: the file lies in a folder below
+        the subtitle folder whose name is no video stem, and the folder
+        above the subtitle folder holds a video."""
+        raise NotImplementedError
+
+    def _case_only(self, path: str) -> bool:
+        """Return whether the saved file `path`, which its own step keeps,
+        differs from its target only in letter case: the folder name
+        differs from the film name, or the stem of a file of `_in_place`
+        differs from the film stem."""
+        raise NotImplementedError
 
 
 class _Step(NamedTuple):
