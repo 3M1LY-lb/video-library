@@ -2499,8 +2499,19 @@ The copies have these limits:
   shows `was: here, this file stays`.
 - `RULINGS.txt`: each open case, its options, the recommendation, and the
   old paths that it holds back.
-- `DISAGREEMENTS.txt`: each fact that an old name claims and the stream
-  data contradicts.
+- `DISAGREEMENTS.txt`: these blocks, the first always and each other one
+  only when it holds a file:
+  - `DISAGREEMENTS`: each fact that an old name claims and the stream
+    data contradicts. `INFO.yaml` takes the stream data.
+  - `DAMAGE RECORD OVERRULED`: each file that the damage record marks as
+    suspect and whose CRC32 test passes. Its `INFO.yaml` entry marks no
+    damage.
+  - `CARRIED DAMAGE MARK CLEARED`: each file that the old `INFO.yaml`
+    marks as suspect and whose CRC32 test passes. Its new entry marks no
+    damage.
+  - `CRC32 TEST DATES`: each new `INFO.yaml` with CRC32 values of more
+    than 1 test date. The file holds the oldest date, or no date when a
+    value has none.
 - `preview/`: each `INFO.yaml`, `README.md` and `.nomedia` file that the
   apply step creates. The plan creates an empty `.nomedia` in each extras
   folder that gets a new extra and holds no kept one, so that Kodi does
