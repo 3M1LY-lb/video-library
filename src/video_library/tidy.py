@@ -19,11 +19,16 @@ from .controls import escaped
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
 from .kodi import clean_title
-from .library import SUBTITLE_FOLDERS, Library
+from .library import SUBTITLE_FOLDERS, Library, starts_with_stem
 from .listing import Listing
 from .names import YEAR_WORD, slug
 from .paths import SHOW_NFO, is_video
-from .placement import Placement
+from .placement import (
+    ARTWORK,
+    IMAGES,
+    LANGUAGE_NAME,
+    Placement,
+)
 from .records import record_fields
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss
@@ -80,6 +85,8 @@ _FOLLOWERS = frozenset(('subtitle', 'thumb'))
 _FOLDER_NFO = re.compile(
     rf'{re.escape(SHOW_NFO)}|season[0-9]*\.nfo', re.IGNORECASE
 )
+# The name of the Kodi `.nfo` file of a film, which follows no video stem.
+_MOVIE_NFO = 'movie.nfo'
 # The `name` value of the record of a file whose name differs from its
 # plan target only in letter case.
 _CASE_NAME = 'differs from the target only in case'
@@ -88,7 +95,7 @@ _CASE_NAME = 'differs from the target only in case'
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
     folder and a film folder share. A subclass gives `_folders`,
-    `question`, `_entry`, `_title_table` and `_step`."""
+    `question`, `_entry`, `_title_table`, `_step` and `_case_only`."""
 
     def __init__(self, folder: str, batch: SaveFile, cache: Cache) -> None:
         self._folder = folder
@@ -389,12 +396,18 @@ class _Tidy:
     @cached_property
     def _case_paths(self) -> frozenset[str]:
         """The path of each file of `_own_paths` whose stem is in
-        `_case_stems`. The plan target of such a file, or of its video for
-        an `.nfo` file, differs from it only in letter case."""
+        `_case_stems`, and of each file that its own step keeps where
+        `_case_only` holds. The plan target of such a file, or of its video
+        for an `.nfo` file, differs from it only in letter case."""
         return frozenset(
             path
             for path in self._own_paths
                 if path.rpartition('.')[0] in self._case_stems
+        ).union(
+            path
+            for path, step in self._placed_steps.items()
+                if step.rule == 'keep'
+                and self._case_only(path)
         )  # fmt: skip
 
     @cached_property
@@ -700,7 +713,7 @@ class Tidy(_Tidy):
         """Return whether the saved file `path`, which its own step keeps,
         differs from its target only in letter case: the folder name
         differs from the show name."""
-        raise NotImplementedError
+        return self._name != self._show
 
 
 class FilmTidy(_Tidy):
@@ -910,29 +923,50 @@ class FilmTidy(_Tidy):
     def _step(self, path: str) -> '_Step':
         """Return the step of the saved file `path` below the target
         folder."""
-        raise NotImplementedError
+        placement = self._placement(path)
+        if _in_folder(path, ('sample',)):
+            return _Step('ruling', _REMOVE, 'sample')
+        if path == f'{self._folder}/INFO.yaml':
+            return _Step('remove', _REMOVE)
+        if _in_folder(path, ('extras',)):
+            return _Step('ruling', _REMOVE, 'extra')
+        if placement.kind == 'unplanned':
+            return self._unplanned_step(path, placement)
+        if self._in_place(path):
+            return _Step('keep', _KEEP)
+        if self._orphan(path, placement):
+            return _Step('ruling', _REMOVE, 'film-orphan')
+        return _Step('movie')
 
     def _placement(self, path: str) -> Placement:
         """Return the placement of the saved file `path` under the film
         rule."""
-        raise NotImplementedError
+        return Placement(path, self._film_rule, listed_videos=self._videos)
 
     @cached_property
     def _film_rule(self) -> Rule | None:
         """The rule of `_title_table`, as `plan` reads it."""
-        raise NotImplementedError
+        return Catalog(self._title_table).rule(f'{self._folder}/')
 
     def _unplanned_step(self, path: str, placement: Placement) -> '_Step':
         """Return the step of the saved file `path` of `placement` that
         `plan` does not place: `keep` for a folder picture of a folder that
         keeps its name, else `remove` and a ruling."""
-        raise NotImplementedError
+        picture = (
+            path.rpartition('/')[0] == self._folder
+            and placement.extension in IMAGES
+        )
+        if not picture:
+            return _Step('ruling', _REMOVE, 'film-file')
+        if self._stays:
+            return _Step('keep', _KEEP)
+        return _Step('ruling', _REMOVE, 'picture')
 
     @property
     def _stays(self) -> bool:
         """Whether the film keeps the name of the target folder, letter
         case ignored."""
-        raise NotImplementedError
+        return self._name.casefold() == self._movie.casefold()
 
     def _in_place(self, path: str) -> bool:
         """Return whether the saved file `path` stands at its own path as a
@@ -940,7 +974,17 @@ class FilmTidy(_Tidy):
         with a stem that takes the stem of the film once its artwork word
         goes, and that follows no video. `plan` matches no subtitle of that
         stem to a video of an old name."""
-        raise NotImplementedError
+        stem = ARTWORK.sub('', path.rpartition('.')[0])
+        return (
+            self._stays
+            and path.rpartition('/')[0] == self._folder
+            and starts_with_stem(
+                stem.casefold(), f'{self._folder}/{self._movie}'.casefold()
+            )
+            and not any(
+                starts_with_stem(stem, video) for video in self._videos
+            )
+        )
 
     def _orphan(self, path: str, placement: Placement) -> bool:
         """Return whether the saved file `path` of `placement` follows a
@@ -951,21 +995,52 @@ class FilmTidy(_Tidy):
         and artwork when its stem without its artwork word is no video
         stem. A file below another folder that is no subtitle folder counts
         as a file of its name directly in the target folder."""
-        raise NotImplementedError
+        stem = path.rpartition('.')[0]
+        if path.lower().endswith('.nfo'):
+            return (
+                path.rpartition('/')[2].lower() != _MOVIE_NFO
+                and stem not in self._videos
+            )
+        if _in_folder(path, SUBTITLE_FOLDERS):
+            return self._unmatched(path, placement)
+        name = stem.rpartition('/')[2]
+        flat = f'{self._folder}/{name}'
+        if placement.kind == 'subtitle':
+            return not (
+                LANGUAGE_NAME.fullmatch(name)
+                or any(starts_with_stem(flat, video) for video in self._videos)
+            )
+        return (
+            placement.kind == 'artwork'
+            and ARTWORK.sub('', flat) not in self._videos
+        )
 
     def _unmatched(self, path: str, placement: Placement) -> bool:
         """Return whether `plan` matches the subtitle `path` of `placement`
         in a subtitle folder to no video: the file lies in a folder below
         the subtitle folder whose name is no video stem, and the folder
         above the subtitle folder holds a video."""
-        raise NotImplementedError
+        base = _code(path, placement)[0]
+        parts = path.removeprefix(f'{base}/').split('/')
+        stems = {
+            video.rpartition('/')[2]
+            for video in self._videos
+                if video.rpartition('/')[0] == base
+        }  # fmt: skip
+        return (
+            placement.kind == 'subtitle'
+            and len(parts) > 2
+            and bool(stems)
+            and parts[1] not in stems
+        )
 
     def _case_only(self, path: str) -> bool:
         """Return whether the saved file `path`, which its own step keeps,
         differs from its target only in letter case: the folder name
         differs from the film name, or the stem of a file of `_in_place`
         differs from the film stem."""
-        raise NotImplementedError
+        name = self._movie if self._in_place(path) else ''
+        return not path.startswith(f'{self._side}/{self._movie}/{name}')
 
 
 class _Step(NamedTuple):
