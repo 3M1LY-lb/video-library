@@ -1437,9 +1437,12 @@ class Library:
                 continue
             rule = self._rules[path]
             if rule and rule.movie:
-                shows[folder] = rule.show
-                collections[folder] = rule.collection
-                orders[folder] = rule.order
+                film_keys = self._film_keys(path, folder)
+                if folder in shows:
+                    seen = (shows[folder], collections[folder], orders[folder])
+                    if seen != film_keys:
+                        raise _two_film_sets(folder, seen, film_keys)
+                shows[folder], collections[folder], orders[folder] = film_keys
             # A folder keeps its INFO.yaml when all its videos carry entries.
             items.setdefault(folder, [])
             if path not in self._carried:
@@ -1506,8 +1509,44 @@ class Library:
         """Return the show, the collection, and the order of the new
         INFO.yaml in `folder` of a placed film: the value of its rule, else
         the value of its old INFO.yaml when its old and its new folder are
-        below `movies/`."""
-        raise NotImplementedError
+        below `movies/`.
+
+        Raises
+        ------
+        ValueError
+            An old value that the film takes is longer than `VALUE_LIMIT`,
+            or an old order stands without a collection.
+        """
+        rule = self._rules[path]
+        old_folder = self._tree.place(path).folder
+        old = self._old_infos.get(old_folder)
+        if (
+            old is None
+            or not folder.startswith('movies/')
+            or not old_folder.startswith('movies/')
+        ):
+            return rule.show, rule.collection, rule.order
+        info_path = escaped(Layout.of(old_folder).info)
+        long = [
+            key
+            for key in ('show', 'collection')
+                if not getattr(rule, key)
+                and len(getattr(old, key)) > VALUE_LIMIT
+        ]  # fmt: skip
+        if long:
+            raise ValueError(
+                f'{long[0]} of {info_path} over {VALUE_LIMIT} characters: '
+                'shorten the line in the old file and its copy'
+            )
+        collection = rule.collection or old.collection
+        order = rule.order or old.order
+        if order and not collection:
+            raise ValueError(
+                f'order {escaped(order)} of {info_path} without a collection: '
+                'a new INFO.yaml cannot hold it; take the line out of the old '
+                'file and its copy'
+            )
+        return rule.show or old.show, collection, order
 
     @cached_property
     def _leaving_entry_files(self) -> list[str]:
@@ -2812,6 +2851,25 @@ class Library:
 def _target_of(pair: tuple[str, InfoItem]) -> str:
     """Return the sort key of an INFO.yaml item: its new path alone."""
     return pair[0]
+
+
+def _two_film_sets(
+    folder: str, first: tuple[str, str, str], second: tuple[str, str, str]
+) -> ValueError:
+    """Return the error of two sets of show, collection and order for the
+    new INFO.yaml of one folder."""
+    texts = sorted([_film_set(first), _film_set(second)])
+    return ValueError(
+        'two sets of show, collection, order for '
+        f'{escaped(Layout.of(folder).info)}: {"; ".join(texts)}; correct the '
+        'old files or the rules'
+    )
+
+
+def _film_set(keys: tuple[str, str, str]) -> str:
+    """Return the show, the collection, and the order of a new INFO.yaml
+    for a message: none for an empty value."""
+    return ', '.join(escaped(key[:VALUE_LIMIT]) or 'none' for key in keys)
 
 
 def _covered_error(
