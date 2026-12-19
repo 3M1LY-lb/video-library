@@ -359,14 +359,16 @@ class _Tidy:
 
     @property
     def _info_kept(self) -> bool:
-        """Whether the catalog keeps the old INFO.yaml at `_info_path`:
-        `_own_paths` holds each saved video below the target folder, and 1
-        or more, so that the plan of the catalog places no video and writes
-        no INFO.yaml."""
+        """Whether `_own_paths` holds 1 or more saved videos below the
+        target folder, and the catalog keeps each file there but the
+        INFO.yaml, by `_own_paths` or by its placed step. The catalog then
+        keeps the old INFO.yaml at `_info_path`, where the folder holds
+        one. Its plan places no video, writes no INFO.yaml, and moves no
+        file."""
         return any(is_video(path) for path in self._own_paths) and all(
-            path in self._own_paths
-            for path in self._placed_steps
-                if is_video(path)
+            path in self._own_paths or step.rule == 'keep'
+            for path, step in self._placed_steps.items()
+                if path != self._info_path
         )  # fmt: skip
 
     @property
