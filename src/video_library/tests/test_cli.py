@@ -1743,17 +1743,27 @@ class MainTidyTests(TestCase):
 
     @patch(f'{SRC}._tidy', autospec=True)
     def test_main(t, _tidy: Mock) -> None:
-        ret = main(
-            ['tidy', 'shows/x', '--batch', 'b.json', '--cache', 'c',
-             '--out', 'o']
-        )  # fmt: skip
+        with t.subTest('passes the options'):
+            ret = main(
+                ['tidy', 'shows/x', '--batch', 'b.json', '--cache', 'c',
+                 '--out', 'o']
+            )  # fmt: skip
 
-        (arguments,) = _tidy.call_args.args
-        t.assertEqual(ret, _tidy.return_value)
-        t.assertEqual(
-            (arguments.folder, arguments.cache, arguments.out),
-            ('shows/x', Path('c'), Path('o')),
-        )
+            (arguments,) = _tidy.call_args.args
+            t.assertEqual(ret, _tidy.return_value)
+            t.assertEqual(
+                (arguments.folder, arguments.cache, arguments.out),
+                ('shows/x', Path('c'), Path('o')),
+            )
+
+        with t.subTest('passes no cache folder without --cache'):
+            _tidy.reset_mock()
+
+            ret = main(['tidy', 'shows/x', '--batch', 'b.json', '--out', 'o'])
+
+            (arguments,) = _tidy.call_args.args
+            t.assertEqual(ret, _tidy.return_value)
+            t.assertIsNone(arguments.cache)
 
 
 class TidyTests(TestCase):
@@ -1859,8 +1869,20 @@ class TidyTests(TestCase):
             t.assertEqual(ret, 1)
             _print.assert_called_once_with('tidy stopped: bad cache entry')
 
+        with t.subTest('reports a home folder that is unknown'):
+            _print.reset_mock()
+            _cache.side_effect = RuntimeError('no home')
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 1)
+            _print.assert_called_once_with(
+                'tidy stopped: no home folder; give --cache <folder>'
+            )
+
         with t.subTest('picks FilmTidy for a folder of movies/'):
             _print.reset_mock()
+            _cache.side_effect = None
             Tidy.reset_mock()
             arguments.folder = 'movies/x'
             FilmTidy.return_value.question = 'question: q'

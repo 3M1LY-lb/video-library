@@ -6,10 +6,12 @@ import tomllib
 from contextlib import redirect_stdout
 from datetime import UTC, datetime, timedelta
 from io import StringIO
+from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest import TestCase
+from unittest.mock import patch
 
 from video_library.batch import SaveFile
 from video_library.catalog import Catalog
@@ -153,6 +155,32 @@ class TidyTests(TestCase):
                 'regular_seasons = 1\ntmdb = 1001\n',
                 (out / 'catalog.toml').read_text(),
             )
+
+
+class MainTidyTests(TestCase):
+    """Integration tests for video_library.cli.main with the tidy command:
+    the default cache folder of lookup."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        home = patch.dict(environ, {'HOME': f'{t.base}/home'})
+        home.start()
+        t.addCleanup(home.stop)
+
+    def test_main(t) -> None:
+        write_save_file(t.base / 'lib.json', t.base / 'drive', ENTRIES)
+        store(t.base / 'home/.cache/video-library/tmdb', show_document())
+
+        with redirect_stdout(StringIO()) as printed:
+            ret = main(
+                ['tidy', 'shows/x', '--batch', f'{t.base}/lib.json',
+                 '--out', f'{t.base}/tidy']
+            )  # fmt: skip
+
+        t.assertEqual(ret, 0, printed.getvalue())
+        t.assertIn('tmdb = 1001\n', (t.base / 'tidy/catalog.toml').read_text())
 
 
 class RuleTableTests(TestCase):
