@@ -45,6 +45,7 @@ Its drive commands apply, verify, and undo that plan.
 - `tidy shows/<x>` writes `listing.tsv` and `catalog.toml` into the new
   folder `--out` from the `--batch` save file and the `--cache` folder
   alone. A cache miss prints `question:` and exits 0. See the README.
+  `tidy movies/<x>` plans 1 film folder in the same way.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line
