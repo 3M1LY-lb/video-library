@@ -11,6 +11,7 @@ from .catalog import (
 )
 from .episode_name import EpisodeName
 from .info import (
+    VALUE_LIMIT,
     BadLine,
     Code,
     InfoText,
@@ -55,8 +56,6 @@ _FILM_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
 # A folder name after the season words of the folder of a film of a show,
 # `s<NN>.` or `s<NN>.<k>.`, as `catalog.FILM_FOLDER` gives them.
 _SHOW_FILM = re.compile(r'(?:s[0-9]{2}[.](?:[0-9]+[.])?)?(.+)')
-# The most characters of a value of an `INFO.yaml` text that `Info` prints.
-_VALUE_LIMIT = 300
 # The Kodi artwork word of a file of a video, before the extension.
 _ARTWORK = re.compile(rf'-(?:{ARTWORK_WORDS})(?=\.[^./]*$)')
 
@@ -718,7 +717,7 @@ class Info:
     def _state(self) -> str:
         """`absent` without a reader of the text copies or without a copy,
         `unreadable` when the copy or its text does not read (`_problem`)
-        or a value passes `_VALUE_LIMIT` characters (`_long`), else
+        or a value passes `VALUE_LIMIT` characters (`_long`), else
         `read`."""
         if self._texts is None or isinstance(self._problem, FileNotFoundError):
             return 'absent'
@@ -751,10 +750,10 @@ class Info:
     @cached_property
     def _long(self) -> bool:
         """Whether a value of the text that `records` prints passes
-        `_VALUE_LIMIT` characters: the show, the collection, the order, or
+        `VALUE_LIMIT` characters: the show, the collection, the order, or
         a key of an entry."""
         return any(
-            len(value) > _VALUE_LIMIT
+            len(value) > VALUE_LIMIT
             for value in (
                 self._text.show,
                 self._text.collection,

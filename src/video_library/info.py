@@ -23,6 +23,9 @@ SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
+# The most characters of a value of an `INFO.yaml` text that `Info` or a
+# stop prints.
+VALUE_LIMIT = 300
 # The film key lines hold the values that the catalog accepts, plain or
 # quoted.
 COLLECTION_LINE = re.compile(
