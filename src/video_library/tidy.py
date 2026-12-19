@@ -225,10 +225,10 @@ class _Tidy:
     @property
     def question(self) -> str:
         """The question of a target folder that the plan of `_draft`
-        splits, or ''. The plan splits each folder of `_split_folders`.
-        Raises as `_entry` does."""
+        splits, else the question of `_info_question`. The plan splits
+        each folder of `_split_folders`. Raises as `_entry` does."""
         if not self._split_folders:
-            return ''
+            return self._info_question
         if self._clash:
             return (
                 f'{self._split_text}; 2 or more files take target paths that '
@@ -283,7 +283,15 @@ class _Tidy:
     def _info_question(self) -> str:
         """The question of a target folder that keeps its videos and
         loses its INFO.yaml (`_info_name`), or ''."""
-        raise NotImplementedError
+        if not self._info_name:
+            return ''
+        return (
+            f'question: the name of {escaped(self._folder)} differs from '
+            f'the target name {escaped(self._info_name)} only in letter '
+            'case, and the plan removes its INFO.yaml without a new one: '
+            f'rename the folder to {escaped(self._info_name)}, then run '
+            "'inspect scan' and 'tidy' again"
+        )
 
     @property
     def _info_name(self) -> str:
@@ -292,7 +300,17 @@ class _Tidy:
         or ''. The catalog keeps each video of such a folder, so the plan
         of the catalog writes no INFO.yaml there. The name is empty when
         the plan stops (`note`)."""
-        raise NotImplementedError
+        if self.note or self._info_path not in self._files:
+            return ''
+        return next(
+            (
+                row.new.split('/')[1]
+                for row in self._draft_plan.rows
+                    if row.new != self._info_path
+                    and row.new.casefold() == self._info_path.casefold()
+            ),
+            '',
+        )  # fmt: skip
 
     @property
     def _info_path(self) -> str:
