@@ -1408,18 +1408,14 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    def test__long_names(t) -> None:
-        for label, path, expected in (
-            ('returns a name past 255 bytes', f'movies/{"é" * 128}/f.mkv', ['é' * 128]),
-            ('returns no name of 255 bytes', f'movies/{"x" * 255}', []),
-        ):  # fmt: skip
-            with t.subTest(label):
-                vars(t.identity).pop('_long_names', None)
-                t.identity.new_path = path
+    @patch(f'{SRC}.long_names', autospec=True)
+    def test__long_names(t, long_names: Mock) -> None:
+        t.identity.new_path = 'movies/f1/f1.mkv'
 
-                ret = t.identity._long_names
+        ret = t.identity._long_names
 
-                t.assertEqual(ret, expected)
+        t.assertIs(ret, long_names.return_value)
+        long_names.assert_called_once_with('movies/f1/f1.mkv')
 
     def test__fit_questions(t) -> None:
         for label, fits, expected in (

@@ -18,7 +18,7 @@ from .catalog import Catalog, Rule
 from .controls import escaped
 from .kodi import clean_title
 from .listing import ListedFile, Listing
-from .names import slug
+from .names import NAME_LIMIT, long_names, slug
 from .paths import Layout, is_video
 from .placement import IMAGES, SUBTITLES, Film
 from .reading import DriveScan
@@ -843,15 +843,15 @@ class Identity:
 
     @cached_property
     def _path_questions(self) -> list[list[str]]:
-        """The question of a new path with a name past 255 bytes, and of a
-        film path that the library lists outside a held folder, without
-        `--replace`."""
+        """The question of a new path with a name past `NAME_LIMIT` bytes,
+        and of a film path that the library lists outside a held folder,
+        without `--replace`."""
         if self._long_names:
             return [
                 [
                     (
-                        'question: a name of the new path passes 255 bytes: '
-                        'write the rule by hand'
+                        'question: a name of the new path passes '
+                        f'{NAME_LIMIT} bytes: write the rule by hand'
                     )
                 ]
             ]
@@ -870,12 +870,8 @@ class Identity:
 
     @cached_property
     def _long_names(self) -> list[str]:
-        """The names of the new path past 255 bytes."""
-        return [
-            name
-            for name in self.new_path.split('/')
-                if len(name.encode()) > 255
-        ]  # fmt: skip
+        """The names of the new path past `NAME_LIMIT` bytes."""
+        return long_names(self.new_path)
 
     @cached_property
     def _fit_questions(self) -> list[list[str]]:

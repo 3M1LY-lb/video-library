@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from video_library.names import padded, slug
+from video_library.names import long_names, name_size, padded, slug
 
 
 class SlugTests(TestCase):
@@ -58,4 +58,36 @@ class PaddedTests(TestCase):
         ):
             with t.subTest(name):
                 ret = padded(name, width)
+                t.assertEqual(ret, expected)
+
+
+class LongNamesTests(TestCase):
+    """Unit tests for video_library.names.long_names."""
+
+    def test_limit(t) -> None:
+        for label, path, expected in (
+            ('returns a name of 256 bytes', f'a/{"x" * 256}/b', ['x' * 256]),
+            ('counts a character in UTF-8', f'a/{"é" * 128}', ['é' * 128]),
+            (
+                'returns each long name in path order',
+                f'{"x" * 256}/a/{"y" * 300}',
+                ['x' * 256, 'y' * 300],
+            ),
+            ('returns no name of 255 bytes', f'a/{"x" * 255}', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = long_names(path)
+                t.assertEqual(ret, expected)
+
+
+class NameSizeTests(TestCase):
+    """Unit tests for video_library.names.name_size."""
+
+    def test_utf8(t) -> None:
+        for label, name, expected in (
+            ('counts 1 byte of an ASCII character', 'x', 1),
+            ('counts 2 bytes of a character in UTF-8', 'é', 2),
+        ):
+            with t.subTest(label):
+                ret = name_size(name)
                 t.assertEqual(ret, expected)

@@ -1,5 +1,5 @@
-"""Name rules of the library: lower case words joined by dots. It also
-holds the range of a TMDb id."""
+"""Name rules of the library: lower case words joined by dots, and the
+most bytes of 1 name of a path. It also holds the range of a TMDb id."""
 
 import re
 from unicodedata import combining, normalize
@@ -12,6 +12,9 @@ NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 TMDB_IDS = range(1, 1000000000)
+# The limit of common filesystems: 1 name of a path holds at most this
+# many bytes in UTF-8.
+NAME_LIMIT = 255
 
 
 def slug(text: str) -> str:
@@ -52,3 +55,40 @@ def padded(name: str, width: int) -> str:
         The padded name.
     """
     return NUMBER_WORD.sub(lambda word: word[0].zfill(width), name)
+
+
+def long_names(path: str) -> list[str]:
+    """Return each name of `path` past `NAME_LIMIT` bytes.
+
+    Parameters
+    ----------
+    path
+        Names joined by `/`.
+
+    Returns
+    -------
+    list[str]
+        Each name of `path` whose `name_size` passes `NAME_LIMIT`, in
+        path order.
+    """
+    return [
+        name
+        for name in path.split('/')
+            if name_size(name) > NAME_LIMIT
+    ]  # fmt: skip
+
+
+def name_size(name: str) -> int:
+    """Return the bytes of `name` in UTF-8.
+
+    Parameters
+    ----------
+    name
+        1 name of a path.
+
+    Returns
+    -------
+    int
+        The count of the bytes of `name`, encoded as UTF-8.
+    """
+    return len(name.encode())
