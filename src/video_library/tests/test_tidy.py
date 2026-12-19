@@ -502,6 +502,29 @@ class _TidyTests(TestCase):
 
                 t.assertEqual(ret, remedy)
 
+        with t.subTest('asks for the rename of a video and of its key'):
+            _info_target.return_value = 'shows/Show.X/a.x.mkv'
+            _info_part.return_value = ('shows/Show.X/A.X.mkv', 'a.x.mkv')
+
+            ret = t.tidy._info_remedy
+
+            t.assertEqual(
+                ret,
+                ': rename it to a.x.mkv and each other file of the stem A.X '
+                'to the stem a.x, rename the key A.X.mkv to a.x.mkv in '
+                'shows/Show.X/INFO.yaml and in its text copy, under crc32 '
+                'and also under files when files holds that key, then run '
+                "'inspect scan' and 'tidy' again",
+            )
+
+    @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
+    def test__part_name(t, _info_part: PropertyMock) -> None:
+        _info_part.return_value = ('shows/Show.X/A.X.mkv', 'a.x.mkv')
+
+        ret = t.tidy._part_name
+
+        t.assertEqual(ret, 'A.X.mkv')
+
     @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
     def test__info_target(t, _info_part: PropertyMock) -> None:
         _info_part.return_value = ('shows/x/S01', 's01')

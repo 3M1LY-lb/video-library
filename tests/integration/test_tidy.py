@@ -2042,6 +2042,80 @@ class TidyInfoTests(TestCase):
                 )
                 t.assertEqual(rows, [])
 
+    def test_remedy(t) -> None:
+        film = [
+            f'{NEW}/INFO.yaml',
+            f'{NEW}/Film.X.mkv',
+            f'{NEW}/Subs/2_English.srt',
+        ]
+        film_renamed = [film[0], f'{NEW}/film.x.mkv', film[2]]
+        show = [
+            f'{SHOW}/INFO.yaml',
+            f'{SHOW}/s01/Show.X.S01E01.Pilot.One.mkv',
+            f'{SHOW}/x.txt',
+        ]
+        show_renamed = [
+            show[0],
+            f'{SHOW}/s01/show.x.s01e01.pilot.one.mkv',
+            show[2],
+        ]
+        for label, files, renamed, infos, document, question in (
+            (
+                'an entry under the file name',
+                film,
+                film_renamed,
+                (old_info(film[1]), old_info(film_renamed[1])),
+                film_document(),
+                (
+                    f'question: the name of {NEW}/Film.X.mkv differs from '
+                    'the target name film.x.mkv only in letter case, and the '
+                    f'plan removes {NEW}/INFO.yaml without a new one: rename '
+                    'it to film.x.mkv and each other file of the stem Film.X '
+                    'to the stem film.x, rename the key Film.X.mkv to '
+                    f'film.x.mkv in {NEW}/INFO.yaml and in its text copy, '
+                    'under crc32 and also under files when files holds that '
+                    "key, then run 'inspect scan' and 'tidy' again"
+                ),
+            ),
+            (
+                'an entry under a range key',
+                show,
+                show_renamed,
+                (range_info(show[1]), range_info(show_renamed[1])),
+                seasons_document(),
+                (
+                    f'question: the name of {show[1]} differs from the '
+                    'target name show.x.s01e01.pilot.one.mkv only in letter '
+                    f'case, and the plan removes {SHOW}/INFO.yaml without a '
+                    'new one: rename it to show.x.s01e01.pilot.one.mkv and '
+                    'each other file of the stem Show.X.S01E01.Pilot.One to '
+                    'the stem show.x.s01e01.pilot.one, rename the key '
+                    'Show.X.S01E01.Pilot.One.mkv to '
+                    f'show.x.s01e01.pilot.one.mkv in {SHOW}/INFO.yaml and in '
+                    'its text copy, under crc32 and also under files when '
+                    "files holds that key, then run 'inspect scan' and "
+                    "'tidy' again"
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+
+                # Two cycles, because the remedy changes the folder: tidy
+                # asks the question, and the plan after the remedy passes.
+                codes, printed, _, _ = info_run(
+                    base / 'asked', files, infos[0], document
+                )
+
+                t.assertEqual(codes, [0], printed)
+                t.assertEqual(printed.splitlines(), [question])
+
+                after = info_run(base / 'renamed', renamed, infos[1], document)
+
+                t.assertEqual(after[0], [0, 0, 0], after[1])
+                t.assertEqual(values(after[3]), values(infos[0]))
+
 
 def old_info(*videos: str) -> str:
     """Return the text of an old INFO.yaml with 1 entry per video of
@@ -2055,6 +2129,20 @@ def old_info(*videos: str) -> str:
     return info_of(
         *(entry(name, sizes[count % 4]) for count, name in enumerate(names)),
         crc32=f'crc32:\n{values}crc32_verified: 2001-01-01\n',
+    )
+
+
+def range_info(*videos: str) -> str:
+    """Return the text of an old INFO.yaml with 1 entry under the range
+    key s01e01-s01e02, and the CRC32 value of each video of `videos`
+    under its file name."""
+    crc32 = ''.join(
+        f"  {video.rpartition('/')[2]}: '0000000{count}'\n"
+        for count, video in enumerate(videos, 1)
+    )
+    return info_of(
+        entry('s01e01-s01e02', '1080p'),
+        crc32=f'crc32:\n{crc32}crc32_verified: 2001-01-01\n',
     )
 
 
@@ -2144,6 +2232,14 @@ def info_run(
     )  # fmt: skip
     preview = tidy / 'plan/preview' / new
     return codes, printed.getvalue(), rows, preview.read_text() if new else ''
+
+
+def values(text: str) -> tuple[list[str], list[str], str]:
+    """Return the sorted lines of the entries of the INFO.yaml text
+    `text` without their keys, its sorted CRC32 values, and its CRC32
+    date."""
+    lines, crc32, date = carried(InfoText(text, 'INFO.yaml'))
+    return sorted(lines), sorted(crc32), date
 
 
 def info_rows(rows: list[list[str]]) -> list[list[str]]:

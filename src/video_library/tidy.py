@@ -450,6 +450,11 @@ class _Tidy:
         return self._info_part[0].rpartition('/')[0] + '/' + self._info_part[1]
 
     @property
+    def _part_name(self) -> str:
+        """The name of the part of `_info_part`."""
+        raise NotImplementedError
+
+    @property
     def _clash(self) -> bool:
         """Whether 2 or more rows of the plan of `_draft` take paths that
         differ only in letter case: 2 keys of `_target_keys` are equal, or
