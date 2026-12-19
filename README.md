@@ -2874,9 +2874,9 @@ input of `plan`. A folder line holds the size 0.
 
 The command finds the show in the cache by the folder name and its
 year. When the cache holds no single show of that name, it prints 1
-`question:` line, writes no catalog, and exits 0. Hand over the TMDb
-answer with `lookup take`, or pin 1 show with `lookup pin`, then run
-`tidy` again into a new folder.
+`question:` line, writes only `listing.tsv` into `--out`, and exits 0.
+Hand over the TMDb answer with `lookup take`, or pin 1 show with
+`lookup pin`, then run `tidy` again into a new folder.
 
 `catalog.toml` holds these tables, in this order:
 
@@ -2972,7 +2972,7 @@ library: replace `<texts>` with the folder of the text copies, as
 `plan` reads it (see "Inputs"). Like `listing.tsv` and `catalog.toml`,
 each of the 3 files is a new file in the new folder `--out`: the
 command writes over no file and follows no link. A run with a question
-writes none of the 3 files and prints no command.
+writes only `listing.tsv` and prints no command.
 
 The planner of `plan` does not rename a file whose new name differs
 from its name only in letter case. So `tidy` keeps such a file at its
