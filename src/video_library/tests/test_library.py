@@ -6091,9 +6091,16 @@ class LibraryTests(TestCase):
                 {'a.mkv': old | {'damaged': ''}, 'b.mkv': old},
             )
 
+    @patch(f'{SRC}.entry_key', autospec=True, return_value=None)
+    @patch.object(Library, '_old_item', autospec=True)
     @patch.object(Library, '_owns', autospec=True)
-    def test__old_entry(t, owns: Mock) -> None:
-        info = Mock(spec=['attributes'], attributes={'a.mkv': {'group': 'x'}})
+    def test__old_entry(
+        t, owns: Mock, old_item: Mock, entry_key: Mock
+    ) -> None:
+        info = Mock(
+            spec=['attributes'],
+            attributes={'a.mkv': {'group': 'x'}, 's01-s02': {'group': 'y'}},
+        )
 
         with t.subTest('takes the entry of the name that the video owns'):
             owns.return_value = True
@@ -6116,6 +6123,52 @@ class LibraryTests(TestCase):
             ret = t.library._old_entry('shows/x/b.mkv', info)
 
             t.assertIsNone(ret)
+
+        with t.subTest('takes the entry of another key form of the video'):
+            entry_key.return_value = 's01-s02'
+
+            ret = t.library._old_entry('shows/x/b.mkv', info)
+
+            t.assertEqual(ret, {'group': 'y'})
+            old_item.assert_called_with(t.library, 'shows/x/b.mkv')
+            entry_key.assert_called_with(
+                info.attributes, old_item.return_value
+            )
+
+    def test__old_item(t) -> None:
+        t.library._placements = {
+            'shows/x/x.s01e02e03.mkv': Mock(spec=['kind'], kind='episode'),
+            'shows/x/x.pilot.mkv': Mock(spec=['kind'], kind='episode'),
+            'shows/x/s/x.s01e04.mkv': Mock(spec=['kind'], kind='extra'),
+        }
+        t.library._copy_cases = {'shows/x/x.s01e02e03.mkv': 'x'}
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.return_value = Mock(spec=['sub'], sub='s')
+
+        with t.subTest('takes the code and the count of the old name'):
+            ret = t.library._old_item('shows/x/x.s01e02e03.mkv')
+
+            t.assertEqual(
+                ret,
+                library.InfoItem(
+                    'x.s01e02e03.mkv', (1, 2), {}, '', False, 's', 2, copy=True
+                ),
+            )
+            t.library._tree.place.assert_called_with('shows/x/x.s01e02e03.mkv')
+
+        with t.subTest('takes no code for an old name without one'):
+            ret = t.library._old_item('shows/x/x.pilot.mkv')
+
+            t.assertEqual(
+                ret, library.InfoItem('x.pilot.mkv', None, {}, '', False, 's')
+            )
+
+        with t.subTest('takes no code for a file of another kind'):
+            ret = t.library._old_item('shows/x/s/x.s01e04.mkv')
+
+            t.assertEqual(
+                ret, library.InfoItem('x.s01e04.mkv', None, {}, '', False, 's')
+            )
 
     @patch.object(
         Library,

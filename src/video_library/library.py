@@ -2499,6 +2499,12 @@ class Library:
             return info.attributes[name]
         return None
 
+    def _old_item(self, path: str) -> InfoItem:
+        """Return the INFO.yaml item of one video at its old path: its old
+        file name, the code and the count of an episode, its old
+        sub-folder, and whether it is a copy."""
+        raise NotImplementedError
+
     def _readme(self, paths: list[str]) -> str:
         """Return one README.md text from the release notes at `paths`."""
         texts = [_clean_text(self._read_text(path)) for path in paths]

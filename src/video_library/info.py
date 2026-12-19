@@ -20,6 +20,7 @@ NON_TEXT = re.compile(
 )
 EPISODE_RANGE = re.compile(r's(\d+)e(\d+)-s(\d+)e(\d+)')
 SEASON_RANGE = re.compile(r's(\d+)-s(\d+)')
+EPISODE_CODE = re.compile('s([0-9]+)e([0-9]+)')
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
@@ -491,6 +492,15 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
         max(item.code, start) < min(high, end)
         for start, end in _range_spans(keys)
     )
+
+
+def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
+    """Return the key of `keys`, other than the name of the file of `item`,
+    whose entry holds the values of that file: the key of one of its
+    episode codes, else a range key of one of its episodes, else the key
+    of its folder, or None. A copy of an episode takes only the key of
+    its name."""
+    raise NotImplementedError
 
 
 def key_owner(paths: Collection[str], folder: str, key: str) -> str:

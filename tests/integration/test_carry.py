@@ -402,6 +402,149 @@ class CarriedValuesTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+    def test_key_forms(t) -> None:
+        with t.subTest('a range key that a plan wrote carries again'):
+            same = info_of(
+                entry('x.s01e01.mkv', '480p'),
+                entry('x.s01e02.mkv', '480p'),
+                entry('x.s01e03.mkv', '480p'),
+            )
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.x.mkv',
+                'shows/x/x.s01e02.mkv',
+                'shows/x/x.s01e03.mkv',
+            )
+            catalog = PLAIN_CATALOG.replace(
+                "[[rule]]\nmatch = '^shows/x/'\n",
+                "[[rule]]\nmatch = '^shows/x/x\\.s01e02\\.'\nshow = 'x'\n"
+                "regular_seasons = 1\ntitle = 'y'\n\n"
+                "[[rule]]\nmatch = '^shows/x/'\n",
+            )
+            first, _ = plan_of(
+                inputs_of(t.base / 'l1', same, PLAIN_CATALOG), 'shows/x'
+            )
+            text = (t.base / 'l1/plan/preview/shows/x/INFO.yaml').read_text()
+            inputs = inputs_of(t.base / 'l2', text, catalog, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            range_entry = {'s01e01-s01e03': entry('s01e01-s01e03', '480p')}
+            t.assertEqual(first.entries, range_entry)
+            t.assertEqual(new.entries, range_entry)
+            t.assertEqual(
+                new.crc32,
+                {
+                    'x.s01e01.x.mkv': 'AAAAAAA1',
+                    'x.s01e02.y.mkv': 'AAAAAAA2',
+                    'x.s01e03.mkv': 'AAAAAAA3',
+                },
+            )
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('an episode code key carries'):
+            info = info_of(entry('s01e02', '576p'), crc32='')
+            inputs = inputs_of(t.base / 'm1', info, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': '  x.s01e01.x.mkv:',
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '576p'),
+                    'x.s01e03.mkv': '  x.s01e03.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a code key takes the code of the old name'):
+            info = info_of(entry('s01e02', '576p'), crc32='')
+            catalog = SHOW_CATALOG.format(
+                kept='', source='\nepisode_offset = 10'
+            )
+            inputs = inputs_of(t.base / 'm3', info, catalog)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e11.x.mkv': '  x.s01e11.x.mkv:',
+                    'x.s01e12.mkv': entry('x.s01e12.mkv', '576p'),
+                    'x.s01e13.mkv': '  x.s01e13.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a folder key carries'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e01.mkv',
+                'shows/x/extras/x.one.mkv',
+                'shows/x/extras/x.two.mkv',
+            )
+            catalog = PLAIN_CATALOG.replace(
+                "[[rule]]\nmatch = '^shows/x/'\n",
+                "[[rule]]\nmatch = '^shows/x/extras/'\nshow = 'x'\n"
+                'regular_seasons = 1\nextra = true\n\n'
+                "[[rule]]\nmatch = '^shows/x/'\n",
+            )
+            info = info_of(entry('extras', '576p'), crc32='')
+            inputs = inputs_of(t.base / 'm2', info, catalog, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': '  x.s01e01.x.mkv:',
+                    'extras': entry('extras', '576p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('the entry of a file name replaces a range entry'):
+            info = info_of(
+                entry('s01e01-s01e03', '576p'),
+                entry('x.s01e02.mkv', '720p', group=''),
+                crc32='',
+            )
+            inputs = inputs_of(t.base / 'n1', info, PLAIN_CATALOG)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry('x.s01e01.x.mkv', '576p'),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '720p', group=''),
+                    'x.s01e03.mkv': entry('x.s01e03.mkv', '576p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a rule key wins over a range entry'):
+            info = info_of(entry('s01e01-s01e03', '576p'), crc32='')
+            catalog = PLAIN_CATALOG.replace(
+                "title = 'x'\n", "title = 'x'\nsource = 'z'\n"
+            )
+            inputs = inputs_of(t.base / 'n2', info, catalog)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.mkv': entry(
+                        'x.s01e01.x.mkv', '576p', source='z'
+                    ),
+                    's01e02-s01e03': entry('s01e02-s01e03', '576p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
     def test_crc32_values(t) -> None:
         with t.subTest('a placed video takes its old value and date'):
             inputs = inputs_of(t.base / 'a', OLD_INFO, PLAIN_CATALOG)

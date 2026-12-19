@@ -7,6 +7,7 @@ from video_library.info import (
     InfoItem,
     InfoText,
     covers,
+    entry_key,
     key_owner,
     rekeyed,
     scalar,
@@ -1305,6 +1306,53 @@ class CoversTests(TestCase):
                 t.assertEqual(ret, expected)
 
         range_spans.assert_called_with(keys)
+
+
+class EntryKeyTests(TestCase):
+    """Unit tests for video_library.info.entry_key."""
+
+    def test_entry_key(t) -> None:
+        with t.subTest('takes the first of two keys of one form'):
+            new = InfoItem('x.s01e03.mkv', (1, 3), {}, '', False)
+
+            ret = entry_key(['s01-s02', 's01e01-s01e04'], new)
+
+            t.assertEqual(ret, 's01-s02')
+
+        keys = ['s01e02', 's01e02-s01e05', 's03-s04', 'extras', 'x.s09e09.mkv']
+        for name, new, expected in (
+            ('takes the key of an episode code over a range key',
+             InfoItem('x.s01e02.mkv', (1, 2), {}, '', False),
+             's01e02'),
+            ('takes the key of the last episode code of a file',
+             InfoItem('x.s01e01e02.mkv', (1, 1), {}, '', False, count=2),
+             's01e02'),
+            ('takes a range key of an episode',
+             InfoItem('x.s01e04.mkv', (1, 4), {}, '', False),
+             's01e02-s01e05'),
+            ('takes a range key over the key of its folder',
+             InfoItem('x.s01e04.mkv', (1, 4), {}, '', False, 'extras'),
+             's01e02-s01e05'),
+            ('takes a season range key of an episode',
+             InfoItem('x.s04e09.mkv', (4, 9), {}, '', False),
+             's03-s04'),
+            ('takes the key of the folder of a file without a code',
+             InfoItem('x.clip.mkv', None, {}, '', False, 'extras'),
+             'extras'),
+            ('takes no key for a copy of an episode',
+             InfoItem('x.s01e02.copy1.mkv', (1, 2), {}, '', False, copy=True),
+             None),
+            ('takes no key of another file',
+             InfoItem('x.s09e10.mkv', (9, 10), {}, '', False),
+             None),
+            ('takes no key without a code or a key of its folder',
+             InfoItem('x.trailer.mkv', None, {}, '', False, 'other'),
+             None),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = entry_key(keys, new)
+
+                t.assertEqual(ret, expected)
 
 
 class KeyOwnerTests(TestCase):
