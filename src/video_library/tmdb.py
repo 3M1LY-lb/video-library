@@ -83,6 +83,9 @@ _PIN_FORM = (
 )
 _DAY = '%Y-%m-%d'
 _TIME = '%Y-%m-%dT%H:%M:%SZ'
+_MOST_SEASONS = 500
+# An answer names the page of the show and the page of each season.
+_MOST_PAGES = 1 + _MOST_SEASONS
 # The rule of a member: whether the entry form requires the member, and the
 # rule of its value. A value rule is a range of whole numbers, a tuple of
 # the allowed values, `date` or `datetime` for a text in that form, `dict`
@@ -105,7 +108,7 @@ _FACTS = {
         'title': (True, ''),
         'original_title': (False, ''),
         'year': (False, range(1870, 2200)),
-        'seasons': (True, [_SEASON, 500]),
+        'seasons': (True, [_SEASON, _MOST_SEASONS]),
     },
     'movie': {
         'title': (True, ''),
@@ -122,7 +125,7 @@ _ENTRY = {
     'language': (True, ('en-US',)),
     'fetched': (True, datetime),
     'feeder': (True, ('website',)),
-    'pages': (True, ['https://www.themoviedb.org/', 10]),
+    'pages': (True, ['https://www.themoviedb.org/', _MOST_PAGES]),
     'facts': (True, dict),
 }
 
