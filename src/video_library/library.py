@@ -2564,22 +2564,35 @@ class Library:
         ------
         ValueError
             An old entry holds a key that a new entry cannot hold.
+            An old value is longer than `VALUE_LIMIT`.
         """
         entries = {}
         for path, info in self._old_video_infos.items():
             attributes = self._old_entry(path, info)
             if attributes is not None:
                 unknown = sorted(attributes.keys() - ATTRIBUTES)
-                if unknown:
-                    info_path = Layout.of(self._tree.place(path).folder).info
-                    first = escaped(unknown[0][:VALUE_LIMIT])
-                    more = len(unknown) - 1
-                    others = f' and {more} more' if more else ''
+                long = sorted(
+                    key
+                    for key, value in attributes.items()
+                        if len(value) > VALUE_LIMIT
+                )  # fmt: skip
+                if unknown or long:
+                    folder = self._tree.place(path).folder
+                    info_path = escaped(Layout.of(folder).info)
                     name = escaped(path.rpartition('/')[2])
+                    if unknown:
+                        first = escaped(unknown[0][:VALUE_LIMIT])
+                        more = len(unknown) - 1
+                        others = f' and {more} more' if more else ''
+                        raise ValueError(
+                            f'key {first}{others} of {name} in {info_path}: '
+                            'a new INFO.yaml cannot hold it; take the line '
+                            'out of the old file and its copy'
+                        )
                     raise ValueError(
-                        f'key {first}{others} of {name} in '
-                        f'{escaped(info_path)}: a new INFO.yaml cannot hold '
-                        'it; take the line out of the old file and its copy'
+                        f'{escaped(long[0])} of {name} in {info_path} over '
+                        f'{VALUE_LIMIT} characters: shorten the line in the '
+                        'old file and its copy'
                     )
                 entries[path] = attributes
         return entries
