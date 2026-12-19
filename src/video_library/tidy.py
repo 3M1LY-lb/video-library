@@ -512,13 +512,10 @@ class Tidy(_Tidy):
         Raises
         ------
         ValueError
-            The target lies below `movies/`, or it is not a folder directly
-            in a side folder of `_SIDES`.
+            The target is not a folder directly in a side folder of
+            `_SIDES`.
         """
-        side, _, name = self._folder.partition('/')
-        if side == 'movies':
-            raise ValueError(f'tidy plans shows only: {escaped(self._folder)}')
-        if side not in _SIDES or not name or '/' in name:
+        if self._side not in _SIDES or not self._name or '/' in self._name:
             raise ValueError(
                 f'tidy takes a folder shows/<name>: {escaped(self._folder)}'
             )
