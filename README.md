@@ -1445,11 +1445,11 @@ changes no mode and no owner.
   To pass both stops for a kept episode outside `extras`, give it a rule
   that places it under another name, such as with `label`, and leave the
   key out of `kept_entries`. `plan` then writes a new entry for that video
-  and drops the lines of the old entry. A rule that places the video at
+  with the values of the old entry. A rule that places the video at
   the path that it has is a way out too, also under `extras`, such as a
   rule with `extra = true`: `plan` then writes a `keep` row and a new
-  entry for that video. The stop applies also to a `remove` or `delete`
-  rule without `kept_entries`.
+  entry for that video, also with the values of the old entry. The stop
+  applies also to a `remove` or `delete` rule without `kept_entries`.
   For such a rule, `plan` reads the old file from its text copy when the folder
   holds a kept video and gets a new `INFO.yaml`, and a missing or
   unreadable copy stops `plan`. `plan` then cannot tell which entries the
@@ -1528,6 +1528,67 @@ changes no mode and no owner.
   The new `INFO.yaml` takes `show`, `collection` and `order` from the rule
   of its folder, because each old value is part of the old path that the
   plan row shows.
+  A placed film below `movies/` is the exception: it keeps these old
+  values unless its rule sets the key.
+  The entry of a video that the plan places from the library takes each
+  value from the first of these sources that holds it:
+
+  1. a rule key: `source`, `edition` or `group`, also an empty one;
+  2. an input of the run: a readable row of `--streams` for the stream
+     keys, also with an empty value, a damage record for `damaged`, or a
+     CRC32 value of the file name that a line of `--crc32` tests;
+  3. the old entry of the video in the old `INFO.yaml`;
+  4. a tag of the file name.
+
+  The old entry is the entry of the old file name when the video owns
+  that key, else the entry of its episode code (`s01e02`), of a range key
+  of its episodes (`s01e01-s01e03`, `s01-s02`), or of its folder, in this
+  order. The first key found gives the whole entry: a narrower entry
+  replaces a wider one, and the two do not merge. A copy of an episode
+  takes only the key of its file name, and a video that does not own the
+  key of its file name takes no value of that key. `plan` stops when
+  more than one listed file of the folder has the file name of an old
+  key under `files` or `crc32` and none of them owns it, and names the
+  old file, the key, and the files. A CRC32 test of the
+  run that passes clears a carried `damaged: suspect`, as it clears a
+  suspect damage record. `DISAGREEMENTS.txt` lists such a video under its
+  own heading, `CARRIED DAMAGE MARK CLEARED`.
+  An old CRC32 value carries with the `crc32_verified` date of its old
+  file. Beside a carried value, the new file holds the oldest date of its
+  values, or no `crc32_verified` line when a value has no date: each
+  value passed its test on that date or later. `DISAGREEMENTS.txt` names
+  the file, its date, and the count of the values of each other date
+  under `CRC32 TEST DATES`. A line of `--crc32` tests a video also when
+  its name holds no CRC32 value: a passed test gives its old value the
+  date of the run. `plan` stops when a test of the run beside a carried
+  value fails, or when the name of the video gives another value than
+  the old value.
+  In a folder whose rule sets `kept_entries`, each kept entry stands as
+  it is. Each other placed video of the folder carries its old entry and
+  its old CRC32 value as in a folder without `kept_entries`, also under a
+  new name or in a new folder.
+  `plan` stops at an old entry key that a new entry cannot hold, at an
+  old entry value over 300 characters, at a key under `files` or `crc32`
+  that the old file holds more than once, at a
+  `crc32_verified` date outside the calendar, and at an old `INFO.yaml`
+  over 1048576 bytes. Another error of the read of the old file stops
+  `plan` with its own text.
+  The new `INFO.yaml` of a placed film below `movies/` keeps the old
+  `show`, `collection` and `order` of the film, also in a renamed
+  folder and when the rule of the old file sets `kept_entries`, unless
+  the rule of the film sets the key. An empty rule key reads as an
+  absent key and does not clear the old value. A film that moves into
+  a show folder takes no old `show`, `collection` or `order`: the new
+  file of the show takes the values of the rules. A film without an old
+  `INFO.yaml` gives only the keys that its rule sets, and joins the set
+  of its folder. `plan` stops when the films of one new folder give two
+  values to one of the 3 keys, an old file without them beside an old
+  file with them included, with `two sets of show, collection, order for
+  <folder>/INFO.yaml: <set> of <old path>; <set> of <old path>; correct
+  the old files or the rules`. It also stops at an old `show` or
+  `collection` over 300 characters, and at an old `order` without a
+  `collection`, because the new file writes an order only under a
+  collection.
   The line `tmdb: <id>` holds the TMDb id of a show folder or a film
   folder: 1 to 999999999 in ASCII digits, without a leading zero, after
   `order` and before `files`. The new `INFO.yaml` takes the id from the

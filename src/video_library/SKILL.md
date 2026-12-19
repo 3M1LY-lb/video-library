@@ -185,7 +185,7 @@ Rule keys:
 - `subtitle_folder`: `true` makes the folder of each subtitle of the rule
   a subtitle folder of the folder above, only with `show` or `movie`.
 - `source`, `group`, `edition`: the field of that name in the
-  `INFO.yaml` entry. Without the key, `plan` reads it from the old name.
+  `INFO.yaml` entry. Without it, `plan` reads the old entry, then the old name.
 - `readme`: `true` makes the file the release notes of its new folder.
 - `kept_entries`: a list of the keys of an old `INFO.yaml` that the new
   file keeps. Put it on the `remove` rule of that old file.
