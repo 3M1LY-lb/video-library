@@ -2779,7 +2779,7 @@ def _matching_video(
     prefixes = [
         name
         for name in stems
-            if _starts_with_stem(stem, name)
+            if starts_with_stem(stem, name)
     ]  # fmt: skip
     if prefixes:
         return stems[max(prefixes, key=len)]
@@ -2798,7 +2798,7 @@ def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:
     return ''
 
 
-def _starts_with_stem(stem: str, name: str) -> bool:
+def starts_with_stem(stem: str, name: str) -> bool:
     """Whether `stem` is `name`, alone or then a dot or subtitle tags."""
     if not stem.startswith(name):
         return False
