@@ -2726,11 +2726,22 @@ class FilmTidyTests(TestCase):
         ):
             with t.subTest(label):
                 starts_with_stem.return_value = follows
-                placement = Mock(spec=['kind'], kind=kind)
+                placement = Mock(
+                    spec=['kind', 'in_actors'], kind=kind, in_actors=False
+                )
 
                 ret = t.tidy._orphan(path, placement)
 
                 t.assertEqual(ret, orphan)
+
+        with t.subTest('passes an image in .actors/'):
+            placement = Mock(
+                spec=['kind', 'in_actors'], kind='artwork', in_actors=True
+            )
+
+            ret = t.tidy._orphan('movies/x/.actors/Some_Actor.jpg', placement)
+
+            t.assertFalse(ret)
 
         with t.subTest('asks whether a subtitle follows the video by name'):
             starts_with_stem.reset_mock()

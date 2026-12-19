@@ -1556,6 +1556,39 @@ class TidyFilmPlanTests(TestCase):
                 [row[2] for row in run.rows if row[0] == 'move'],
             )
 
+        with t.subTest('(ae) an actor image in a folder with an old name'):
+            names = [f'{OLD}/{VIDEO}.mkv', f'{OLD}/.actors/Some_Actor.jpg']
+
+            run = film_run(t.base / 'ae', OLD, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(run.rulings, [])
+            t.assertIn(
+                ['move', names[1], f'{NEW}/.actors/Some_Actor.jpg', ''],
+                run.rows,
+            )
+
+        for label, folder in (
+            (
+                '(af) an actor image in a folder of another case',
+                'movies/Film.X',
+            ),
+            ('(ag) an actor image in a tidy film folder', NEW),
+        ):
+            with t.subTest(label):
+                names = [
+                    f'{folder}/.actors/Some_Actor.jpg',
+                    f'{folder}/film.x.mkv',
+                ]
+
+                run = film_run(t.base / label, folder, names, {})
+
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertEqual(run.faults, [])
+                t.assertEqual(run.rulings, [])
+                t.assertEqual(run.kept, names)
+
         for label, films, question in (
             (
                 '(q) 1 film of the title of another year',
