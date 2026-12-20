@@ -1573,8 +1573,8 @@ changes no mode and no owner.
   its old CRC32 value as in a folder without `kept_entries`, also under a
   new name or in a new folder.
   `plan` stops at an old entry key that a new entry cannot hold, at an
-  old entry value over 300 characters, at a key under `files` or `crc32`
-  that the old file holds more than once, at a
+  old entry value over 300 characters that the new entry takes, at a
+  key under `files` or `crc32` that the old file holds more than once, at a
   `crc32_verified` date outside the calendar, and at an old `INFO.yaml`
   over 1048576 bytes. Another error of the read of the old file stops
   `plan` with its own text.

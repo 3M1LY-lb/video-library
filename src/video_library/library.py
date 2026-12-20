@@ -2468,20 +2468,19 @@ class Library:
         names.
         """
         facts = self._placements[path].facts
+        given = self._given_by(path)
         stream = self._streams.row(path)
-        readable = stream is not None and bool(stream.container)
-        recorded = path in self._damage.reasons
-        rule = self._rules[path]
         old = self._old_entries.get(path, {})
         values = {}
         for name in ATTRIBUTES:
-            if getattr(rule, name, None) is not None:
+            source = given.get(name)
+            if source == 'rule':
                 values[name] = str(facts[name])
-            elif name == 'damaged' and recorded:
+            elif source == 'damage':
                 values[name] = self._damage_of.get(path, '')
             elif name == 'damaged' and path in self._carried_suspects:
                 values[name] = ''
-            elif name in STREAM_ATTRIBUTES and readable:
+            elif source == 'streams':
                 values[name] = getattr(stream, name)
             else:
                 values[name] = old.get(name) or str(facts.get(name, ''))
@@ -2492,7 +2491,19 @@ class Library:
         gives: 'rule' for a rule key, then 'damage' for a damage record,
         then 'streams' for a readable row of the streams. Its new entry
         does not take an old value of these attributes."""
-        raise NotImplementedError
+        stream = self._streams.row(path)
+        readable = stream is not None and bool(stream.container)
+        recorded = path in self._damage.reasons
+        rule = self._rules[path]
+        given: dict[str, str] = {}
+        for name in ATTRIBUTES:
+            if getattr(rule, name, None) is not None:
+                given[name] = 'rule'
+            elif name == 'damaged' and recorded:
+                given[name] = 'damage'
+            elif name in STREAM_ATTRIBUTES and readable:
+                given[name] = 'streams'
+        return given
 
     @cached_property
     def _carried_suspects(self) -> frozenset[str]:
@@ -2516,7 +2527,8 @@ class Library:
         ------
         ValueError
             An old entry holds a key that a new entry cannot hold.
-            An old value is longer than `VALUE_LIMIT`.
+            An old value that the new entry takes is longer than
+            `VALUE_LIMIT`.
         """
         entries = {}
         for path, info in self._old_video_infos.items():
@@ -2528,6 +2540,7 @@ class Library:
                     key
                     for key, value in attributes.items()
                         if len(value) > VALUE_LIMIT
+                        and key not in self._given_by(path)
                 )  # fmt: skip
                 if unknown or long:
                     folder = self._tree.place(path).folder
