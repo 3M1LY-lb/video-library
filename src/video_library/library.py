@@ -2415,6 +2415,11 @@ class Library:
                 ) from None
         return info.verified_on
 
+    @cached_property
+    def _run_date(self) -> date:
+        """The date of this run: the value of `--verified-on`."""
+        raise NotImplementedError
+
     def _carries_crc32(self, path: str) -> bool:
         """Return whether one video takes the old CRC32 pair of its old
         entry (`_crc32_of`): without a test of this run, or with a failed

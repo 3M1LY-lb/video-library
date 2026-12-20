@@ -6790,8 +6790,10 @@ class LibraryTests(TestCase):
         t.library._tree.place.return_value = Mock(
             spec=['folder'], folder='shows/x'
         )
+        t.library._run_date = library.date(2001, 1, 2)
         for name, text in (
             ('returns the date of the old file', '2001-01-01'),
+            ('returns the date of this run', '2001-01-02'),
             ('returns no date for an old file without one', ''),
         ):
             with t.subTest(name):
@@ -6813,6 +6815,25 @@ class LibraryTests(TestCase):
                 'the calendar; correct the line in the old file and its copy',
             )
             t.library._tree.place.assert_called_with('shows/x/a.mkv')
+
+        with t.subTest('stops at a date after the date of this run'):
+            info = Mock(spec=['verified_on'], verified_on='2001-01-03')
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._old_date('shows/x/a.mkv', info)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-01-03 of shows/x/INFO.yaml: after the '
+                'date of this run; correct the line in the old file and its '
+                'copy',
+            )
+            t.library._tree.place.assert_called_with('shows/x/a.mkv')
+
+    def test__run_date(t) -> None:
+        t.library._verified_on = '2001-01-02'
+        ret = t.library._run_date
+        t.assertEqual(ret, library.date(2001, 1, 2))
 
     def test__damage_of(t) -> None:
         t.damage.reasons = {

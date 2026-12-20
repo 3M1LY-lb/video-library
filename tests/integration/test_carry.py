@@ -1328,3 +1328,21 @@ class CarriedValuesTests(TestCase):
                 'keep one line of it in the old file and its copy',
             )
             t.assertFalse(out.exists())
+
+        with t.subTest('a CRC32 date after the date of this run stops'):
+            info = OLD_INFO.replace(
+                'crc32_verified: 2001-01-01', 'crc32_verified: 2001-02-04'
+            )
+            inputs = inputs_of(t.base / 'd', info, PLAIN_CATALOG)
+            out = t.base / 'd/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-02-04 of shows/x/INFO.yaml: after the '
+                'date of this run; correct the line in the old file and its '
+                'copy',
+            )
+            t.assertFalse(out.exists())
