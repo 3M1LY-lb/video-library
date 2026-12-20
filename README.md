@@ -2866,7 +2866,7 @@ film folder of the library with old names, such as `shows/x` or
 `movies/x`, and 3 more inputs of `plan` without a row. It reads only
 the save file and the TMDb cache. It does not walk a drive, and it does
 not use the network. It then prints the `plan` command that reads the 5
-files.
+files, unless it asks a question or the plan of its catalog stops.
 
 ```sh
 video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
@@ -2980,11 +2980,12 @@ the rule of the video or the key `show` of each rule of the show to a
 shorter text, or for a film the key `movie` of the rule of the film
 folder, then run `plan` again.
 
-The last line is the `plan` command that reads the 5 files, with
-`--verified-on` set to the date of the run and the new plan folder
-`plan` in `--out`. Each option and its value form 1 word, such as
-`--listing=tidy-x/listing.tsv`, quoted for a shell, so that a path that
-starts with `-` stays a value. Wrapped here, it reads:
+When the plan of the catalog does not stop, the last line is the
+`plan` command that reads the 5 files, with `--verified-on` set to the
+date of the run and the new plan folder `plan` in `--out`. Each option
+and its value form 1 word, such as `--listing=tidy-x/listing.tsv`,
+quoted for a shell, so that a path that starts with `-` stays a value.
+Wrapped here, it reads:
 
 ```sh
 video-library plan --listing=tidy-x/listing.tsv \
@@ -3067,9 +3068,10 @@ To find the files at their own paths, the command runs the planner of
 `keep` rules. When that plan stops, the command still writes the
 catalog, without a `keep` rule for a file at its own path, and prints
 1 line `note: ...` after the count lines, with the stop text of that
-plan. That plan reads no file text, so a stop of `plan` on the text of
-an `.nfo` file prints no `note:` line. The `orphan.<n>` ruling of an
-`.nfo` file without a video of its stem prevents that stop.
+plan, and no `plan` command. That plan reads no file text, so a stop of
+`plan` on the text of an `.nfo` file prints no `note:` line. The
+`orphan.<n>` ruling of an `.nfo` file without a video of its stem
+prevents that stop.
 
 #### A film folder
 

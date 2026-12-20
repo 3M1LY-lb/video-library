@@ -100,8 +100,9 @@ TYPE_HELP = 'The kind of the title; a film without this flag.'
 TIDY_HELP = (
     'write the listing, the catalog, and the inputs of plan without a row '
     'that tidy 1 show folder or 1 film folder of the library, and print the '
-    'plan command; exit 0 when it writes the files, also with a question or '
-    'an open ruling, and 1 on a stop'
+    'plan command unless it asks a question or the plan of the catalog '
+    'stops; exit 0 when it writes the files, also with a question or an '
+    'open ruling, and 1 on a stop'
 )
 TIDY_OUT_HELP = (
     'The new folder of listing.tsv, catalog.toml, and the inputs of plan '
@@ -731,7 +732,9 @@ def _next_commands(out: Path, root: Path) -> list[str]:
 
 def _tidy(arguments: Namespace) -> int:
     """Write the files of the tidy of 1 library folder, or report a stop
-    without a traceback."""
+    without a traceback. Print the `plan` command only when the plan of
+    the catalog does not stop, because that `plan` stops with the same
+    text."""
     kind = FilmTidy if arguments.folder.partition('/')[0] == 'movies' else Tidy
     try:
         cache = _cache(arguments.cache)
@@ -757,7 +760,8 @@ def _tidy(arguments: Namespace) -> int:
         for note in tidy.long_name_notes:
             _print(note)
         _print(TIDY_NOTE)
-        _print(_plan_command(arguments.out))
+        if not tidy.note:
+            _print(_plan_command(arguments.out))
     except CHECK_STOPS as stop:
         _print(f'tidy stopped: {stop}')
         return 1
