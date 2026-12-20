@@ -5098,11 +5098,11 @@ class LibraryTests(TestCase):
             sentinel.text, 'shows/x/INFO.yaml'
         )
 
-    @patch(f'{SRC}.covers', autospec=True)
-    def test__dropped_videos(t, covers: Mock) -> None:
-        # The double of covers finds the name of an item among the keys,
+    @patch(f'{SRC}._has_entry', autospec=True)
+    def test__dropped_videos(t, has_entry: Mock) -> None:
+        # The double of _has_entry finds the name of an item among the keys,
         # and the key 'range' covers each item.
-        covers.side_effect = lambda keys, item: (
+        has_entry.side_effect = lambda keys, item: (
             item.name in keys or 'range' in keys
         )
         t.library._kept_videos = {
@@ -5133,7 +5133,7 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, ['shows/x/lost.mkv'])
 
         with t.subTest('returns each covered video without kept entries'):
-            covers.reset_mock()
+            has_entry.reset_mock()
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
             old_info.entries = dict.fromkeys(
                 ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
@@ -5145,8 +5145,22 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
 
+        with t.subTest('returns each video under a key of _has_entry'):
+            has_entry.reset_mock()
+            t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
+            old_info.entries = {'range': ''}
+            t.library._old_infos = {'shows/x': old_info}
+            t.library._kept_entries = {}
+
+            ret = t.library._dropped_videos('shows/x')
+
+            t.assertEqual(
+                ret,
+                ['shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv'],
+            )
+
         with t.subTest('returns each kept video whose own key is left out'):
-            covers.reset_mock()
+            has_entry.reset_mock()
             t.library._placements = {'shows/x/INFO.yaml': placement('remove')}
             t.library._old_infos = {'shows/x': old_info}
             old_info.entries = dict.fromkeys(
@@ -7980,6 +7994,45 @@ class Is3dLabelTests(TestCase):
             with t.subTest(repr(label)):
                 ret = is_3d_label(label)
                 t.assertIs(ret, False)
+
+
+class HasEntryTests(TestCase):
+    """Unit tests for video_library.library._has_entry."""
+
+    covers: Mock
+    entry_key: Mock
+
+    def setUp(t) -> None:
+        for target in ('covers', 'entry_key'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.keys = {'key': ''}
+
+    def test_covered_file(t) -> None:
+        t.covers.return_value = True
+
+        ret = library._has_entry(t.keys, sentinel.item)
+
+        t.assertIs(ret, True)
+        t.covers.assert_called_once_with(t.keys, sentinel.item)
+
+    def test_episode_code_key(t) -> None:
+        t.covers.return_value = False
+        t.entry_key.return_value = 's01e02'
+
+        ret = library._has_entry(t.keys, sentinel.item)
+
+        t.assertIs(ret, True)
+        t.entry_key.assert_called_once_with(t.keys, sentinel.item)
+
+    def test_file_without_an_entry(t) -> None:
+        t.covers.return_value = False
+        t.entry_key.return_value = None
+
+        ret = library._has_entry(t.keys, sentinel.item)
+
+        t.assertIs(ret, False)
 
 
 class CoveredErrorTests(TestCase):

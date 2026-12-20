@@ -5266,6 +5266,77 @@ class WritePlanTests(TestCase):
             )
             t.assertFalse(t.out.exists())
 
+    def test_kept_video_under_an_episode_code_key(t) -> None:
+        folders = ['', 'shows', 'shows/x', 'shows/x/s01']
+        files = [
+            'shows/x/INFO.yaml',
+            'shows/x/Show.X.S01E01-GRP.mkv',
+            'shows/x/s01/Show.X.S01E02.Second.mkv',
+        ]
+        t.inputs['listing'].write_text(
+            ''.join(f'd\t0\t{name}\n' for name in folders)
+            + ''.join(f'f\t1\t{path}\n' for path in files)
+        )
+        old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        old_info.parent.mkdir(parents=True)
+        old_info.write_text(
+            'files:\n'
+            '  Show.X.S01E01-GRP.mkv:\n'
+            '    group: GRP\n'
+            '  s01e02:\n'
+            '    group: OLD\n'
+            'crc32:\n'
+            "  s01e02: '0A0B0C0D'\n"
+            'crc32_verified: 2001-01-02\n'
+        )
+        catalog = (
+            '[[rule]]\n'
+            "match = '^shows/x/INFO\\.yaml$'\n"
+            "action = 'remove'\n"
+            '{kept}\n'
+            '[[rule]]\n'
+            "match = '^shows/x/Show\\.X\\.S01E01'\n"
+            "show = 'x'\n"
+            'regular_seasons = 1\n'
+            '[[rule]]\n'
+            "match = '^shows/'\n"
+            "action = 'keep'\n"
+        )
+
+        with t.subTest('a rule without the key stops the plan'):
+            t.inputs['catalog'].write_text(catalog.format(kept=''))
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos without kept entries: '
+                'shows/x/s01/Show.X.S01E02.Second.mkv'
+                '; kept_entries leaves out an entry of each',
+            )
+            t.assertFalse(t.out.exists())
+
+        with t.subTest('a kept key carries the entry and its CRC32 value'):
+            t.inputs['catalog'].write_text(
+                catalog.format(kept="kept_entries = ['s01e02']")
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            text = (t.out / 'preview/shows/x/INFO.yaml').read_text()
+
+            t.assertEqual(
+                text,
+                'files:\n'
+                '  x.s01e01.grp.mkv:\n'
+                '    group: GRP\n'
+                '  s01e02:\n'
+                '    group: OLD\n'
+                'crc32:\n'
+                "  s01e02: '0A0B0C0D'\n"
+                'crc32_verified: 2001-01-02\n',
+            )
+
     def test_kept_entry_of_a_file_that_leaves(t) -> None:
         old = 'shows/x/x.s01e02.mkv'
         files = ['shows/x/INFO.yaml', old, NEW]

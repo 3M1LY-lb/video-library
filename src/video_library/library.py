@@ -2813,6 +2813,12 @@ def _target_of(pair: tuple[str, InfoItem]) -> str:
     return pair[0]
 
 
+def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
+    """Return whether `covers` or `entry_key` finds a key of `keys` for
+    the file of `item`, such as the key of one of its episode codes."""
+    raise NotImplementedError
+
+
 def _covered_error(
     names: list[str], keys: dict[str, set[str]], word: str
 ) -> ValueError:
