@@ -4540,6 +4540,18 @@ class LookupCommandTests(TestCase):
                 json.loads(answer.read_text()),
             )
 
+        for label, value in (('an empty', ''), ('a relative', 'home')):
+            with t.subTest(f'lookup stops on {label} HOME'):
+                os.environ['HOME'] = value
+
+                ret = run('lookup', 'show', '--name', 'x', cwd=t.root)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    'lookup stopped: no home folder; give --cache <folder>\n',
+                )
+
 
 def recent() -> str:
     """Return the time of 1 day ago, in the form of `fetched`."""

@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 from errno import EACCES, ELOOP, ENOENT, ENOTDIR
-from os import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY
+from os import O_CLOEXEC, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, environ
 from pathlib import Path
 from time import perf_counter
 from unittest import TestCase
@@ -58,20 +58,41 @@ class CacheTests(TestCase):
     def setUp(t) -> None:
         t.cache = Cache(Path('cache'), NOW)
 
+    @patch.dict(environ, {'HOME': '/home'})
     @patch(f'{SRC}.Path', autospec=True)
     def test_default(t, path: Mock) -> None:
         path.home.return_value = Path('home')
 
-        ret = Cache.default(NOW)
+        with t.subTest('opens the cache folder in the home folder'):
+            ret = Cache.default(NOW)
 
-        t.assertEqual(
-            ret._folder, Path('home', '.cache', 'video-library', 'tmdb')
-        )
-        t.assertIs(ret._now, NOW)
-        t.assertEqual(
-            ret._parents,
-            (Path('home', '.cache'), Path('home', '.cache', 'video-library')),
-        )
+            t.assertEqual(
+                ret._folder, Path('home', '.cache', 'video-library', 'tmdb')
+            )
+            t.assertIs(ret._now, NOW)
+            t.assertEqual(
+                ret._parents,
+                (
+                    Path('home', '.cache'),
+                    Path('home', '.cache', 'video-library'),
+                ),
+            )
+
+        with t.subTest('opens the cache folder without HOME'):
+            del environ['HOME']
+
+            ret = Cache.default(NOW)
+
+            t.assertEqual(
+                ret._folder, Path('home', '.cache', 'video-library', 'tmdb')
+            )
+
+        for label, home in (('an empty', ''), ('a relative', 'home')):
+            with t.subTest(f'raises RuntimeError on {label} HOME'):
+                environ['HOME'] = home
+
+                with t.assertRaises(RuntimeError):
+                    Cache.default(NOW)
 
     @patch.object(Cache, '_make', autospec=True)
     @patch(f'{SRC}.write_whole', autospec=True)
