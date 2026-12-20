@@ -4034,11 +4034,44 @@ class LibraryTests(TestCase):
             {'shows/x': [1001], 'shows/y': [1002], 'shows/z': [1001, 1002]},
         )
 
+    def test__info_shows(t) -> None:
+        with t.subTest('gives the show of each folder'):
+            t.library._info_titles = {
+                'shows/y': Mock(spec=['show'], show='y'),
+                'shows/x': Mock(spec=['show'], show='x'),
+            }
+
+            ret = t.library._info_shows
+
+            t.assertEqual(ret, {'shows/x': 'x', 'shows/y': 'y'})
+
+        with t.subTest('raises the stop of the first folder by name'):
+            t.library.__dict__.pop('_info_shows', None)
+            titles = {
+                folder: Mock(spec=['show'])
+                for folder in ('shows/x', 'movies/m.2001')
+            }
+            for folder, title in titles.items():
+                type(title).show = PropertyMock(side_effect=ValueError(folder))
+            t.library._info_titles = titles
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._info_shows
+
+            t.assertEqual(str(caught.exception), 'movies/m.2001')
+
     @patch.object(Library, '_fails_crc32', autospec=True, return_value=False)
     @patch.object(Library, '_dropped_videos', autospec=True, return_value=[])
+    @patch.object(Library, '_kept_crc32', new_callable=PropertyMock)
+    @patch.object(Library, '_info_shows', new_callable=PropertyMock)
     @patch(f'{SRC}.InfoFile', autospec=True)
     def test__new_infos(
-        t, info_file_class: Mock, dropped_videos: Mock, fails_crc32: Mock
+        t,
+        info_file_class: Mock,
+        info_shows: PropertyMock,
+        kept_crc32: PropertyMock,
+        dropped_videos: Mock,
+        fails_crc32: Mock,
     ) -> None:
         info_file_class.return_value.text = 'text'
         t.library._leaving_entry_files = []
@@ -4070,23 +4103,22 @@ class LibraryTests(TestCase):
         t.library._carried_entries = {'shows/x': sentinel.kept}
         t.library._carried = {}
         t.library._left_without_entry = frozenset()
-        t.library._kept_crc32 = {'shows/x': sentinel.kept_crc32}
+        kept_crc32.return_value = {'shows/x': sentinel.kept_crc32}
         t.library._kept_dates = {'shows/x': '1999-01-01'}
         t.library._kept_files = {'shows/x': sentinel.kept_files}
         t.library._copy_cases = {}
         t.library._unkeyed = frozenset()
         t.library._moved = frozenset()
         t.crc32.results = {'m.mkv': 'ok'}
+        info_shows.return_value = defaultdict(str, {'movies/m.2001': 'x'})
         t.library._info_titles = defaultdict(
             lambda: Mock(
-                spec=['show', 'collection', 'order', 'tmdb'],
-                show='',
+                spec=['collection', 'order', 'tmdb'],
                 collection='',
                 order='',
                 tmdb=None,
             )
         )
-        t.library._info_titles['movies/m.2001'].show = 'x'
         t.library._info_titles['shows/x'].tmdb = 1001
         t.library._id_folders = {}
         t.library._old_video_infos = {}
@@ -4160,44 +4192,20 @@ class LibraryTests(TestCase):
             )
             show.width.assert_called_once_with('shows/x')
 
-        with t.subTest('raises the stop of the first folder by name'):
-            t.library.__dict__.pop('_info_files', None)
-            titles = {
-                folder: Mock(spec=['show', 'collection', 'order', 'tmdb'])
-                for folder in ('shows/x', 'movies/m.2001')
-            }
-            for folder, title in titles.items():
-                type(title).show = PropertyMock(side_effect=ValueError(folder))
-
-            with (
-                patch.dict(t.library._info_titles, titles),
-                t.assertRaises(ValueError) as caught,
-            ):
-                t.library._info_files
-
-            t.assertEqual(str(caught.exception), 'movies/m.2001')
-
         with t.subTest('raises the title stops before the kept values'):
             t.library.__dict__.pop('_info_files', None)
-            title = Mock(spec=['show', 'collection', 'order', 'tmdb'])
-            type(title).show = PropertyMock(side_effect=ValueError('x'))
+            info_shows.side_effect = ValueError('x')
+            kept_crc32.side_effect = ValueError('kept crc32')
 
-            with (
-                patch.dict(t.library._info_titles, {'shows/x': title}),
-                patch.object(
-                    Library,
-                    '_kept_crc32',
-                    new_callable=PropertyMock,
-                    side_effect=ValueError('kept crc32'),
-                ),
-                t.assertRaises(ValueError) as caught,
-            ):
+            with t.assertRaises(ValueError) as caught:
                 t.library._info_files
 
             t.assertEqual(str(caught.exception), 'x')
 
         with t.subTest('keeps both files of a shared target in order'):
             info_file_class.reset_mock()
+            info_shows.reset_mock(side_effect=True)
+            kept_crc32.reset_mock(side_effect=True)
             t.library.__dict__.pop('_info_files', None)
             t.library._placements = {
                 'a.mkv': placement('movie', crc32=''),
@@ -4252,7 +4260,7 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for kept values without a file'):
             t.library.__dict__.pop('_info_files', None)
             t.library._carried_entries = {'shows/y': {}}
-            t.library._kept_crc32 = {'shows/y': {'u.mkv': '0000000A'}}
+            kept_crc32.return_value = {'shows/y': {'u.mkv': '0000000A'}}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._info_files
@@ -4268,7 +4276,7 @@ class LibraryTests(TestCase):
             t.library.__dict__.pop('_info_files', None)
             t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
             t.library._kept_files = {'shows/y': sentinel.files}
-            t.library._kept_crc32 = {'shows/y': sentinel.crc32}
+            kept_crc32.return_value = {'shows/y': sentinel.crc32}
             t.library._kept_dates = {'shows/y': sentinel.date}
 
             ret = t.library._info_files
@@ -4287,7 +4295,7 @@ class LibraryTests(TestCase):
             t.library._carried_entries = {'shows/y': {'b.mkv': 'b'}}
             t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
             t.library._kept_files = {'shows/y': sentinel.files}
-            t.library._kept_crc32 = {'shows/y': sentinel.crc32}
+            kept_crc32.return_value = {'shows/y': sentinel.crc32}
             t.library._kept_dates = {'shows/y': sentinel.date}
 
             ret = t.library._info_files

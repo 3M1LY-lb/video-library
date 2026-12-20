@@ -1500,14 +1500,10 @@ class Library:
                 f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
                 'no new INFO.yaml; keep the old file'
             )
-        # A read of the show reads every title fact of its folder.
-        shows = {
-            folder: self._info_titles[folder].show for folder in sorted(items)
-        }
         return {
             Layout.of(folder).info: InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],
-                show=shows[folder],
+                show=self._info_shows[folder],
                 verified_on=self._verified_on,
                 kept_entries=self._carried_entries.get(folder, {}),
                 kept_crc32=self._kept_crc32.get(folder, {}),
@@ -1519,6 +1515,15 @@ class Library:
                 tmdb=self._info_titles[folder].tmdb,
             )
             for folder in sorted(items)
+        }
+
+    @cached_property
+    def _info_shows(self) -> dict[str, str]:
+        """The show of each new INFO.yaml, by its folder, in sorted folder
+        order. A read of a show reads every title fact of its folder."""
+        return {
+            folder: self._info_titles[folder].show
+            for folder in sorted(self._info_titles)
         }
 
     @cached_property
