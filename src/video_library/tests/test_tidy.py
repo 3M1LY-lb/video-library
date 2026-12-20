@@ -899,20 +899,35 @@ class TidyTests(TestCase):
     def test_write(
         t, _outputs: PropertyMock, _inside_root: Mock, write_whole: Mock
     ) -> None:
-        out = MagicMock(spec=Path)
-        out.exists.return_value = False
+        with t.subTest('writes each file into the new folder'):
+            out = MagicMock(spec=Path)
+            out.exists.return_value = False
 
-        t.tidy.write(out)
+            t.tidy.write(out)
 
-        out.mkdir.assert_called_once_with(parents=True)
-        out.__truediv__.assert_called_once_with('listing.tsv')
-        write_whole.assert_called_once_with(
-            out.__truediv__.return_value,
-            b'd\t0\tshows/x\n',
-            'listing.tsv',
-            new=True,
-            flags=O_NOFOLLOW,
-        )
+            out.mkdir.assert_called_once_with(parents=True)
+            out.__truediv__.assert_called_once_with('listing.tsv')
+            write_whole.assert_called_once_with(
+                out.__truediv__.return_value,
+                b'd\t0\tshows/x\n',
+                'listing.tsv',
+                new=True,
+                flags=O_NOFOLLOW,
+            )
+
+        with t.subTest('stops on a character of --out that does not print'):
+            out = MagicMock(spec=Path)
+            out.__str__.return_value = 'a\x1bb'
+
+            with t.assertRaises(ValueError) as caught:
+                t.tidy.write(out)
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out holds a character that does not print: a\\x1bb; '
+                'choose an --out path of printing characters',
+            )
+            out.mkdir.assert_not_called()
 
     def test__listing(t) -> None:
         with t.subTest('lists each entry of the folder and of its twin'):
