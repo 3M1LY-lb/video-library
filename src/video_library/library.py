@@ -307,8 +307,8 @@ class Library:
         found = []
         for path, info in self._new_infos.items():
             if info.crc32_dates:
-                date, others = info.crc32_dates
-                found.append((path, date, others))
+                verified_on, others = info.crc32_dates
+                found.append((path, verified_on, others))
         return found
 
     @cached_property
@@ -2018,7 +2018,7 @@ class Library:
         }  # fmt: skip
         for folder, values in self._moved_crc32.items():
             dates.setdefault(folder, set()).update(
-                date for _, date in values.values()
+                verified_on for _, verified_on in values.values()
             )
         return {
             folder: days.pop() if len(days) == 1 else ''
