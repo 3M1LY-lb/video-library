@@ -2367,13 +2367,14 @@ class Library:
         test of a name without a value gives the old value the date of
         this run.
         """
+        if self._carries_crc32(path):
+            crc32, verified_on = self._carried_crc32[path]
+            return crc32, False, verified_on
         value = self._placements[path].crc32
         result = self._crc32.results.get(path)
         old = self._carried_crc32.get(path)
         if old and not value and result == 'ok':
             return old[0], True, ''
-        if old and not (value and result):
-            return old[0], False, old[1]
         return value, result == 'ok', ''
 
     @cached_property
