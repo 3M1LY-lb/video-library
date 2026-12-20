@@ -1410,8 +1410,9 @@ class Library:
         value under the new name of a renamed or moved file when a folder with
         kept entries carries none of them, kept entries or CRC32 values without
         a new file, a kept video that loses its old entry, the TMDb id of a
-        collection folder, a TMDb id that reaches 2 new files, and a TMDb id
-        that reaches no new file; a stop of an old INFO.yaml (a kept key
+        collection folder, a TMDb id that reaches 2 new files, a TMDb id that
+        reaches no new file, and a kept video that loses its old entry without
+        a new INFO.yaml; a stop of an old INFO.yaml (a kept key
         without an entry, a size over the limit, or a CRC32 date of a carried
         or moved value that is no date or after the date of this run) comes
         where the plan first reads that value. The title facts stop in 1 pass:
@@ -1428,6 +1429,7 @@ class Library:
             The kept entries or CRC32 values of an old INFO.yaml have no
             new file.
             A new INFO.yaml drops the old entry of a kept video.
+            A kept video loses its old entry without a new INFO.yaml.
             A kept entry names a file that leaves the library.
             Two new videos take one file name in one INFO.yaml.
             A film takes an old show longer than `VALUE_LIMIT`.
@@ -1500,6 +1502,17 @@ class Library:
             raise ValueError(
                 f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
                 'no new INFO.yaml; keep the old file'
+            )
+        without_file = sorted(
+            video
+            for folder in sorted(self._kept_videos.keys() - items.keys())
+            for video in self._dropped_videos(folder)
+        )  # fmt: skip
+        if without_file:
+            names = ', '.join(without_file)
+            raise ValueError(
+                f'kept videos that lose their entries: {names}; '
+                'keep the old INFO.yaml'
             )
         return {
             Layout.of(folder).info: InfoFile(
@@ -1721,7 +1734,7 @@ class Library:
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
-        when a new INFO.yaml replaces the old one.
+        when the old INFO.yaml goes, with or without a new INFO.yaml.
 
         A kept video loses its entry when the old file holds an entry of
         it and no kept entry is an entry of it (`_has_entry`), or when

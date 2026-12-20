@@ -1455,11 +1455,16 @@ changes no mode and no owner.
   rule with `extra = true`: `plan` then writes a `keep` row and a new
   entry for that video, also with the values of the old entry. The stop
   applies also to a `remove` or `delete` rule without `kept_entries`.
-  For such a rule, `plan` reads the old file from its text copy when the folder
-  holds a kept video and gets a new `INFO.yaml`, and a missing or
-  unreadable copy stops `plan`. `plan` then cannot tell which entries the
-  plan drops. Add the copy, or correct the old file on the drive and its
-  copy to the lines that the tool writes, and run `plan` again. When the
+  When the folder of such a rule gets no new `INFO.yaml`, `plan` stops
+  with `kept videos that lose their entries: <paths>; keep the old
+  INFO.yaml` for each kept video that the old file holds an entry of.
+  To pass the stop, give the old file a rule with `action = 'keep'`.
+  For a `remove` or `delete` rule without `kept_entries`, `plan` reads
+  the old file from its text copy when the folder holds a kept video,
+  and a missing or unreadable copy stops `plan`. `plan` then cannot tell
+  which entries the plan drops. Add the copy, or correct the old file on
+  the drive and its copy to the lines that the tool writes, and run
+  `plan` again. When the
   rule of `shows/x/INFO.yaml` in the second recipe of "Two copies of an
   episode" leaves out `kept_entries`, `plan` stops
   with `kept videos without kept entries: shows/x/x.s01e02.second.mkv;
