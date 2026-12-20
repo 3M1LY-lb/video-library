@@ -593,6 +593,23 @@ class TidyPlanTests(TestCase):
             )
             t.assertEqual(tables, {})
 
+        with t.subTest('(r) a top folder beside its twin of another case'):
+            base = t.base / 'r-twin-top'
+            base.mkdir()
+            beside = [
+                f'{SHOW}/Show.X.S01E01.Pilot.720p-GRP.mkv',
+                f'{SHOW}/show.x.s01e02.second.mkv',
+                'Shows/a.txt',
+            ]
+
+            codes, printed, _, tables = proof_run(
+                base, SHOW, False, beside, proof_document()
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertNotIn('question:', printed)
+            t.assertNotEqual(tables, {})
+
         with t.subTest('(r) a folder of another case with an INFO.yaml'):
             base = t.base / 'r-info'
             base.mkdir()

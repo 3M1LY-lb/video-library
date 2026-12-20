@@ -187,6 +187,13 @@ class _TidyTests(TestCase):
                 {'shows', 'shows/Show.X'},
                 [],
             ),
+            (
+                'passes a top folder that no file stays in beside its target',
+                ['Shows'],
+                {'shows'},
+                {'shows', 'shows/Show.X'},
+                [],
+            ),
         ):
             with t.subTest(label):
                 t.tidy._batch = Mock(spec=['folders'], folders=saved + twins)
@@ -534,11 +541,18 @@ class _TidyTests(TestCase):
 
     @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
     def test__info_target(t, _info_part: PropertyMock) -> None:
-        _info_part.return_value = ('shows/x/S01', 's01')
-
-        ret = t.tidy._info_target
-
-        t.assertEqual(ret, 'shows/x/s01')
+        for label, part, target in (
+            (
+                'takes the folder of the part',
+                ('shows/x/S01', 's01'),
+                'shows/x/s01',
+            ),
+            ('takes a part at the top of the scan', ('X', 'x'), 'x'),
+        ):
+            with t.subTest(label):
+                _info_part.return_value = part
+                ret = t.tidy._info_target
+                t.assertEqual(ret, target)
 
     @patch(f'{SRC}._Tidy._kept_keys', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._target_keys', new_callable=PropertyMock)
@@ -629,20 +643,28 @@ class _TidyTests(TestCase):
 
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
     def test__target_in_scan(t, _split_folders: PropertyMock) -> None:
-        _split_folders.return_value = [('shows/Show.X/S01', 's01')]
-        for label, saved, held in (
+        for label, split, saved, held in (
             (
                 'holds when the scan holds the target folder',
+                [('shows/Show.X/S01', 's01')],
                 ['shows/Show.X/s01'],
                 True,
             ),
             (
+                'holds a target folder at the top of the scan',
+                [('Shows', 'shows')],
+                ['Shows', 'shows'],
+                True,
+            ),
+            (
                 'passes a target folder outside the scan',
+                [('shows/Show.X/S01', 's01')],
                 ['shows/Show.X/s02'],
                 False,
             ),
         ):
             with t.subTest(label):
+                _split_folders.return_value = split
                 t.tidy._batch = Mock(spec=['folders'], folders=saved)
 
                 ret = t.tidy._target_in_scan
@@ -2940,6 +2962,19 @@ class FilmTidyTests(TestCase):
                 ),
             ],
         )
+
+
+class SiblingTests(TestCase):
+    """Unit tests for video_library.tidy._sibling."""
+
+    def test__sibling(t) -> None:
+        for label, path, sibling in (
+            ('takes the folder of the entry', 'shows/X', 'shows/x'),
+            ('takes an entry at the top of the scan', 'X', 'x'),
+        ):
+            with t.subTest(label):
+                ret = tidy._sibling(path, 'x')
+                t.assertEqual(ret, sibling)
 
 
 class CasePartTests(TestCase):

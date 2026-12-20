@@ -1600,6 +1600,12 @@ def _film_name(folder: str) -> str:
     return slug(title)
 
 
+def _sibling(path: str, name: str) -> str:
+    """Return the path of the entry `name` in the folder of the entry
+    `path`: `name` alone for an entry at the top of the scan."""
+    raise NotImplementedError
+
+
 def _case_part(old: str, new: str) -> tuple[str, str]:
     """Return the path of the first part of the path `old` whose name
     differs from the name of the part of the path `new` at the same place,
