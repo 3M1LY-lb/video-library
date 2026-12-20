@@ -2876,7 +2876,9 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 folder of `lookup`, `~/.cache/video-library/tmdb`.
 
 `--out` names a new folder outside the library root of the save file.
-The command stops on an `--out` path with a character that does not print.
+The command stops on an `--out` path with a backslash or a character
+that does not print, because a shell that reads a backslash inside
+single quotes as an escape splits the printed `plan` command.
 The command stops when that folder exists or lies inside the root, when
 the save file holds no file below the target folder, and for a folder
 that is not directly in `shows/` or `movies/`. It also stops on a save
