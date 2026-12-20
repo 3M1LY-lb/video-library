@@ -68,6 +68,15 @@ regular_seasons = 1
 match = '^shows/'
 action = 'keep'
 """
+KEPT_VIDEO_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml\\Z'
+action = '{action}'
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+"""
 CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
 STREAM_ROW = '\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t8\t\t\ten:AAC:2:\t\t\n'
 OLD_CRC32 = (
@@ -1346,3 +1355,53 @@ class CarriedValuesTests(TestCase):
                 'copy',
             )
             t.assertFalse(out.exists())
+
+    def test_kept_video_entries(t) -> None:
+        files = ('shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv')
+        info = info_of(entry('x.s01e01.mkv', '480p'), crc32='')
+
+        with t.subTest('a kept video that loses its entry stops'):
+            catalog = KEPT_VIDEO_CATALOG.format(action='remove')
+            inputs = inputs_of(t.base / 'r', info, catalog, files)
+            out = t.base / 'r/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos that lose their entries: shows/x/x.s01e01.mkv; '
+                'keep the old INFO.yaml',
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('the remedy: a kept old INFO.yaml passes the check'):
+            catalog = KEPT_VIDEO_CATALOG.format(action='keep')
+            inputs = inputs_of(t.base / 'k', info, catalog, files)
+            out = t.base / 'k/plan'
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+            check = check_plan(
+                inputs['listing'], out / 'plan.tsv', catalog=inputs['catalog']
+            )
+
+            t.assertEqual(check.problems, [])
+            t.assertEqual(
+                (out / 'plan.tsv').read_text(),
+                'keep\tshows/x/INFO.yaml\tshows/x/INFO.yaml\t\n'
+                'keep\tshows/x/x.s01e01.mkv\tshows/x/x.s01e01.mkv\t\n',
+            )
+
+        with t.subTest('a kept entry that reaches a new INFO.yaml passes'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/Show.X.S01E01-GRP.mkv',
+                'shows/x/s01/Show.X.S01E02.Second.mkv',
+            )
+            info = 'files:\n  s01e02:\n    group: OLD\n'
+            inputs = inputs_of(t.base / 'n', info, KEPT_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertIn('s01e02', new.entries)
+            t.assertEqual(problems, [])

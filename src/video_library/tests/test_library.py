@@ -4103,6 +4103,7 @@ class LibraryTests(TestCase):
         t.library._carried_entries = {'shows/x': sentinel.kept}
         t.library._carried = {}
         t.library._left_without_entry = frozenset()
+        t.library._kept_videos = {}
         kept_crc32.return_value = {'shows/x': sentinel.kept_crc32}
         t.library._kept_dates = {'shows/x': '1999-01-01'}
         t.library._kept_files = {'shows/x': sentinel.kept_files}
@@ -4611,6 +4612,39 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 dropped_videos.mock_calls,
                 [call(t.library, 'movies/m.2001'), call(t.library, 'shows/x')],
+            )
+
+        with t.subTest('raises ValueError for kept videos without a new file'):
+            t.library.__dict__.pop('_new_infos', None)
+            t.library._kept_videos = {
+                'shows/x': ['shows/x/x.mkv'],
+                'shows/y': ['shows/y/y.mkv'],
+                'shows/z': ['shows/z/a.mkv', 'shows/z/b.mkv'],
+            }
+            dropped_videos.reset_mock()
+            dropped_videos.side_effect = lambda library, folder: {
+                'movies/m.2001': [],
+                'shows/x': [],
+                'shows/y': [],
+                'shows/z': ['shows/z/b.mkv', 'shows/z/a.mkv'],
+            }[folder]  # fmt: skip
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._new_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos that lose their entries: shows/z/a.mkv, '
+                'shows/z/b.mkv; keep the old INFO.yaml',
+            )
+            t.assertEqual(
+                dropped_videos.mock_calls,
+                [
+                    call(t.library, 'movies/m.2001'),
+                    call(t.library, 'shows/x'),
+                    call(t.library, 'shows/y'),
+                    call(t.library, 'shows/z'),
+                ],
             )
 
         with t.subTest('raises ValueError for kept entries of leaving files'):
