@@ -53,6 +53,21 @@ action = 'remove'
 match = '^movies/x\\.2001/'
 movie = 'x.2001'
 """
+KEPT_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml\\Z'
+action = 'remove'
+kept_entries = ['s01e02']
+
+[[rule]]
+match = '^shows/x/Show\\.X\\.S01E01-GRP'
+show = 'x'
+regular_seasons = 1
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+"""
 CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
 STREAM_ROW = '\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t8\t\t\ten:AAC:2:\t\t\n'
 OLD_CRC32 = (
@@ -618,6 +633,31 @@ class CarriedValuesTests(TestCase):
                 },
             )
             t.assertEqual(problems, [])
+
+    def test_kept_dates(t) -> None:
+        files = (
+            'shows/x/INFO.yaml',
+            'shows/x/Show.X.S01E01-GRP.mkv',
+            'shows/x/s01/Show.X.S01E02.Second.mkv',
+        )
+        info = (
+            'files:\n  s01e02:\n    group: OLD\n'
+            "crc32:\n  s01e02: '0A0B0C0D'\ncrc32_verified: 2001-02-30\n"
+        )
+
+        with t.subTest('a kept value with a date outside the calendar stops'):
+            inputs = inputs_of(t.base / 'k1', info, KEPT_CATALOG, files)
+            out = t.base / 'k1/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-02-30 of shows/x/INFO.yaml: no date of '
+                'the calendar; correct the line in the old file and its copy',
+            )
+            t.assertFalse(out.exists())
 
     def test_crc32_dates(t) -> None:
         tagged = 'x.s01e02.[BBBBBBBB].mkv'

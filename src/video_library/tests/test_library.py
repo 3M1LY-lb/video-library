@@ -5824,8 +5824,14 @@ class LibraryTests(TestCase):
                 t.library, 'shows/x/s01/x.s01e99.d.mkv'
             )
 
+    @patch.object(
+        Library,
+        '_old_date',
+        autospec=True,
+        return_value='2001-01-01',
+    )
     @patch.object(Library, '_owns', autospec=True, return_value=True)
-    def test__moved_crc32(t, owns: Mock) -> None:
+    def test__moved_crc32(t, owns: Mock, old_date: Mock) -> None:
         t.library._kept_infos = {
             'movies/m': Mock(
                 spec=['crc32', 'verified_on'],
@@ -5851,9 +5857,24 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 ret,
                 {
-                    'movies/m': {'m.en.mkv': ('0000000A', '2001-02-03')},
-                    'shows/y': {'y.s01e01.mkv': ('0000000B', '2002-03-04')},
+                    'movies/m': {'m.en.mkv': ('0000000A', '2001-01-01')},
+                    'shows/y': {'y.s01e01.mkv': ('0000000B', '2001-01-01')},
                 },
+            )
+            t.assertCountEqual(
+                old_date.mock_calls,
+                [
+                    call(
+                        t.library,
+                        'movies/m/m.mkv',
+                        t.library._kept_infos['movies/m'],
+                    ),
+                    call(
+                        t.library,
+                        'shows/x/s01/x.s01e01.mkv',
+                        t.library._kept_infos['shows/x'],
+                    ),
+                ],
             )
 
         with t.subTest('leaves out a video whose old name has no value'):
@@ -5887,7 +5908,7 @@ class LibraryTests(TestCase):
             ret = t.library._moved_crc32
 
             t.assertEqual(
-                ret, {'movies/m': {'m.en.mkv': ('0000000A', '2001-02-03')}}
+                ret, {'movies/m': {'m.en.mkv': ('0000000A', '2001-01-01')}}
             )
 
         with t.subTest('moves the value of a renamed kept video'):
@@ -5903,24 +5924,43 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 ret,
-                {'shows/x': {'x.s01e001.mkv': ('0000000B', '2002-03-04')}},
+                {'shows/x': {'x.s01e001.mkv': ('0000000B', '2001-01-01')}},
             )
             owns.assert_called_once_with(t.library, 'shows/x/s01/x.s01e01.mkv')
 
-    def test__kept_dates(t) -> None:
+    @patch.object(
+        Library,
+        '_old_date',
+        autospec=True,
+        return_value='2001-01-01',
+    )
+    def test__kept_dates(t, old_date: Mock) -> None:
         t.library._kept_infos = {
             'shows/x': Mock(spec=['verified_on'], verified_on='2001-02-03'),
         }
         t.library._old_crc32 = {'shows/x': {'x.s01e01.mkv': '0000000A'}}
 
+        with t.subTest('checks the date of each old file with a value'):
+            t.library._moved_crc32 = {}
+
+            ret = t.library._kept_dates
+
+            t.assertEqual(ret, {'shows/x': '2001-01-01'})
+            old_date.assert_called_once_with(
+                t.library,
+                'shows/x/INFO.yaml',
+                t.library._kept_infos['shows/x'],
+            )
+
         with t.subTest('returns the date of each old file with a value'):
+            t.library.__dict__.pop('_kept_dates', None)
             t.library._moved_crc32 = {
-                'shows/x': {'x.s01e02.mkv': ('0000000A', '2001-02-03')},
+                'shows/x': {'x.s01e02.mkv': ('0000000A', '2001-01-01')},
             }
 
             ret = t.library._kept_dates
 
-            t.assertEqual(ret, {'shows/x': '2001-02-03'})
+            t.assertEqual(ret, {'shows/x': '2001-01-01'})
 
         with t.subTest('returns the one date of the moved values'):
             t.library.__dict__.pop('_kept_dates', None)
@@ -5934,7 +5974,7 @@ class LibraryTests(TestCase):
             ret = t.library._kept_dates
 
             t.assertEqual(
-                ret, {'shows/x': '2001-02-03', 'shows/y': '2002-03-04'}
+                ret, {'shows/x': '2001-01-01', 'shows/y': '2002-03-04'}
             )
 
         with t.subTest("returns '' for the values of two dates"):
