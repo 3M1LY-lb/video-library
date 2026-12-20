@@ -2012,11 +2012,33 @@ class TidyTests(TestCase):
             )
             _plan_command.assert_called_once_with(Path('out'))
 
-        with t.subTest('prints the note of the tidy'):
+        with t.subTest('prints the notes of the tidy'):
             _print.reset_mock()
-            tidy.note = 'note: n'
+            tidy.note = ''
             tidy.entries_note = 'note: e'
             tidy.long_name_notes = ['note: f', 'note: g']
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                _print.mock_calls,
+                [
+                    call('files: 1'),
+                    call('rulings: 1'),
+                    call('case-only names: 2'),
+                    call('renamed: 1'),
+                    call('note: e'),
+                    call('note: f'),
+                    call('note: g'),
+                    call(note),
+                    call('video-library plan x'),
+                ],
+            )
+
+        with t.subTest('prints no plan command after a plan that stops'):
+            _print.reset_mock()
+            tidy.note = 'note: n'
 
             ret = cli._tidy(arguments)
 
@@ -2033,7 +2055,6 @@ class TidyTests(TestCase):
                     call('note: f'),
                     call('note: g'),
                     call(note),
-                    call('video-library plan x'),
                 ],
             )
 

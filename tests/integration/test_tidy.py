@@ -875,7 +875,9 @@ class TidyPlanTests(TestCase):
                 [
                     line
                     for line in printed.splitlines()
-                        if line.startswith(('note:', 'plan stopped:'))
+                        if line.startswith(
+                            ('note:', 'plan stopped:', 'video-library')
+                        )
                 ],
                 [
                     (
