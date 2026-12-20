@@ -4073,7 +4073,7 @@ class LibraryTests(TestCase):
         dropped_videos: Mock,
         fails_crc32: Mock,
     ) -> None:
-        info_file_class.return_value.text = 'text'
+        info_file = info_file_class.return_value
         t.library._leaving_entry_files = []
         t.library._new_namesakes = []
         t.library._placements = {
@@ -4124,13 +4124,13 @@ class LibraryTests(TestCase):
         t.library._old_video_infos = {}
 
         with t.subTest('writes the info file of each folder'):
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
             t.assertEqual(
                 ret,
                 {
-                    'movies/m.2001/INFO.yaml': 'text',
-                    'shows/x/INFO.yaml': 'text',
+                    'movies/m.2001/INFO.yaml': info_file,
+                    'shows/x/INFO.yaml': info_file,
                 },
             )
             t.assertEqual(
@@ -4193,12 +4193,12 @@ class LibraryTests(TestCase):
             show.width.assert_called_once_with('shows/x')
 
         with t.subTest('raises the title stops before the kept values'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             info_shows.side_effect = ValueError('x')
             kept_crc32.side_effect = ValueError('kept crc32')
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(str(caught.exception), 'x')
 
@@ -4206,7 +4206,7 @@ class LibraryTests(TestCase):
             info_file_class.reset_mock()
             info_shows.reset_mock(side_effect=True)
             kept_crc32.reset_mock(side_effect=True)
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'a.mkv': placement('movie', crc32=''),
                 'b.mkv': placement('movie', crc32=''),
@@ -4225,9 +4225,9 @@ class LibraryTests(TestCase):
             }
             t.library._kept_entries = {}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': info_file})
             items = info_file_class.call_args.args[0]
             t.assertEqual(
                 [item.attributes for item in items],
@@ -4235,13 +4235,13 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for kept entries without a file'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._kept_entries = {'shows/y': {'a.mkv': 'a', 'b.mkv': 'b'}}
             t.library._carried_entries = {'shows/y': {'b.mkv': 'b'}}
             t.library._kept_videos = {}
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
@@ -4250,20 +4250,20 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes no file for kept entries that all leave'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = {'shows/y': {}}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': info_file})
 
         with t.subTest('raises ValueError for kept values without a file'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = {'shows/y': {}}
             kept_crc32.return_value = {'shows/y': {'u.mkv': '0000000A'}}
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
@@ -4273,38 +4273,38 @@ class LibraryTests(TestCase):
 
         with t.subTest('writes a file for a kept video whose entries leave'):
             info_file_class.reset_mock()
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
             t.library._kept_files = {'shows/y': sentinel.files}
             kept_crc32.return_value = {'shows/y': sentinel.crc32}
             t.library._kept_dates = {'shows/y': sentinel.date}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
             t.assertEqual(
                 ret,
                 {
-                    'movies/m.2001/INFO.yaml': 'text',
-                    'shows/y/INFO.yaml': 'text',
+                    'movies/m.2001/INFO.yaml': info_file,
+                    'shows/y/INFO.yaml': info_file,
                 },
             )
 
         with t.subTest('writes a file for the entries of a kept video'):
             info_file_class.reset_mock()
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = {'shows/y': {'b.mkv': 'b'}}
             t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
             t.library._kept_files = {'shows/y': sentinel.files}
             kept_crc32.return_value = {'shows/y': sentinel.crc32}
             t.library._kept_dates = {'shows/y': sentinel.date}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
             t.assertEqual(
                 ret,
                 {
-                    'movies/m.2001/INFO.yaml': 'text',
-                    'shows/y/INFO.yaml': 'text',
+                    'movies/m.2001/INFO.yaml': info_file,
+                    'shows/y/INFO.yaml': info_file,
                 },
             )
             info_file_class.assert_called_with(
@@ -4322,27 +4322,27 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes a file for a kept video that a video leaves'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = t.library._kept_entries
             t.library._left_without_entry = frozenset({'shows/y'})
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
             t.assertEqual(
                 ret,
                 {
-                    'movies/m.2001/INFO.yaml': 'text',
-                    'shows/y/INFO.yaml': 'text',
+                    'movies/m.2001/INFO.yaml': info_file,
+                    'shows/y/INFO.yaml': info_file,
                 },
             )
 
         with t.subTest('raises ValueError when a kept video loses no entry'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = t.library._kept_entries
             t.library._left_without_entry = frozenset()
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
@@ -4351,20 +4351,20 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('leaves out a video outside the Kodi libraries'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'o.mp4': placement('other')}
             t.library._rules = {'o.mp4': rule(other='other/pack')}
             t.library._targets = {'o.mp4': 'other/pack/o.mp4'}
             t.library._attributes = {'o.mp4': sentinel.o}
             t.library._kept_entries = {}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
             t.assertEqual(ret, {})
 
         with t.subTest('computes no item for a video with a carried entry'):
             info_file_class.reset_mock()
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'m.mkv': placement('movie', crc32='')}
             t.library._rules = {'m.mkv': rule(movie='m.2001', show='x')}
             t.library._targets = {'m.mkv': 'movies/m.2001/m.2001.en.mkv'}
@@ -4372,9 +4372,9 @@ class LibraryTests(TestCase):
             t.library._kept_entries = {'movies/m.2001': sentinel.kept}
             t.library._carried_entries = {'movies/m.2001': sentinel.carried}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': info_file})
             info_file_class.assert_called_once_with(
                 [],
                 library_folder='movies/m.2001',
@@ -4390,7 +4390,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of a copy'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'c.mkv': placement(
                     'episode', season=1, episode=1, episode_count=1, crc32=''
@@ -4402,9 +4402,9 @@ class LibraryTests(TestCase):
             t.library._kept_entries = {}
             t.library._copy_cases = {'c.mkv': 'copies-x.s01e01'}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'shows/x/INFO.yaml': info_file})
             items = info_file_class.call_args.args[0]
             t.assertEqual(
                 items,
@@ -4423,7 +4423,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of an episode in a film folder'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'f.mkv': placement(
                     'episode',
@@ -4442,9 +4442,9 @@ class LibraryTests(TestCase):
             t.library._kept_entries = {}
             t.library._copy_cases = {}
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'shows/x/INFO.yaml': info_file})
             items = info_file_class.call_args.args[0]
             t.assertEqual(
                 items,
@@ -4464,7 +4464,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of a video in its folder under no key'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'shows/x/c.mkv': placement(
                     'episode', season=1, episode=1, episode_count=1, crc32=''
@@ -4476,9 +4476,9 @@ class LibraryTests(TestCase):
             t.library._copy_cases = {'shows/x/c.mkv': 'copies-x.s01e01'}
             t.library._unkeyed = frozenset({'shows/x/c.mkv'})
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'shows/x/INFO.yaml': info_file})
             items = info_file_class.call_args.args[0]
             t.assertEqual(
                 items,
@@ -4499,7 +4499,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('marks the item of a video that the plan moves'):
             info_file_class.reset_mock()
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'shows/x/r.mkv': placement(
                     'episode', season=1, episode=2, episode_count=1, crc32=''
@@ -4512,9 +4512,9 @@ class LibraryTests(TestCase):
             t.library._unkeyed = frozenset()
             t.library._moved = frozenset({'shows/x/r.mkv'})
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+            t.assertEqual(ret, {'shows/x/INFO.yaml': info_file})
             items = info_file_class.call_args.args[0]
             t.assertEqual(
                 items,
@@ -4536,7 +4536,7 @@ class LibraryTests(TestCase):
             t.catalog.collections = dict.fromkeys(['saga'])
             t.library.__dict__.pop('_tree', None)
             info_file_class.reset_mock()
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'c.mkv': placement('movie', crc32='')}
             t.library._rules = {
                 'c.mkv': rule(movie='m.2001', collection='saga', order='020.0')
@@ -4552,9 +4552,11 @@ class LibraryTests(TestCase):
             t.library._copy_cases = {}
             t.library._unkeyed = frozenset()
 
-            ret = t.library._info_files
+            ret = t.library._new_infos
 
-            t.assertEqual(ret, {'movies/saga/020.0.m.2001/INFO.yaml': 'text'})
+            t.assertEqual(
+                ret, {'movies/saga/020.0.m.2001/INFO.yaml': info_file}
+            )
             info_file_class.assert_called_once_with(
                 [library.InfoItem('m.2001.mkv', None, sentinel.c, '', False)],
                 library_folder='movies/saga/020.0.m.2001',
@@ -4571,7 +4573,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for kept videos that lose entries'):
             t.library._moved = frozenset()
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'e.mkv': placement(
                     'episode', season=1, episode=1, episode_count=1, crc32=''
@@ -4598,7 +4600,7 @@ class LibraryTests(TestCase):
             }[folder]  # fmt: skip
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
@@ -4612,11 +4614,11 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for kept entries of leaving files'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._leaving_entry_files = ['shows/y/a.mkv', 'shows/y/b.mkv']
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
@@ -4625,14 +4627,14 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for new videos of one name'):
-            t.library.__dict__.pop('_info_files', None)
+            t.library.__dict__.pop('_new_infos', None)
             t.library._leaving_entry_files = []
             t.library._new_namesakes = [
                 ('shows/y/INFO.yaml', ['a.mkv', 'b.mkv'])
             ]
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
@@ -4640,7 +4642,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError on an old id without a new file'):
-            vars(t.library).pop('_info_files', None)
+            vars(t.library).pop('_new_infos', None)
             t.library._new_namesakes = []
             dropped_videos.return_value = []
             dropped_videos.side_effect = None
@@ -4648,7 +4650,7 @@ class LibraryTests(TestCase):
             t.library._old_infos = {'movies/old': Mock(spec=['tmdb'], tmdb=7)}
 
             with t.assertRaises(ValueError) as caught:
-                t.library._info_files
+                t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),

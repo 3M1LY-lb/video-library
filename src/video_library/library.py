@@ -1400,7 +1400,7 @@ class Library:
         """The text of each new INFO.yaml, by its path (`_new_infos`)."""
         return {path: info.text for path, info in self._new_infos.items()}
 
-    @property
+    @cached_property
     def _new_infos(self) -> dict[str, InfoFile]:
         """The new INFO.yaml of each library folder, by its path.
 
