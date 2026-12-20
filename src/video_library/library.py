@@ -1413,13 +1413,14 @@ class Library:
         collection folder, a TMDb id that reaches 2 new files, and a TMDb id
         that reaches no new file; a stop of an old INFO.yaml (a kept key
         without an entry, a size over the limit, or a CRC32 date of a carried
-        or moved value that is no date) comes where the plan first reads that
-        value. The title facts stop in 1 pass: folder by folder in sorted
-        order; in 1 folder, the films stop in old-path order before the TMDb
-        ids, and the old ids before the rule ids. After the pass, an old CRC32
-        value under the new name of a renamed or moved file stops, then a
-        `crc32_verified` of kept values that is no date, and then the text of a
-        new INFO.yaml stops on a kept entry that covers a new file.
+        or moved value that is no date or after the date of this run) comes
+        where the plan first reads that value. The title facts stop in 1 pass:
+        folder by folder in sorted order; in 1 folder, the films stop in
+        old-path order before the TMDb ids, and the old ids before the rule
+        ids. After the pass, an old CRC32 value under the new name of a renamed
+        or moved file stops, then a `crc32_verified` of kept values that is no
+        date or after the date of this run, and then the text of a new
+        INFO.yaml stops on a kept entry that covers a new file.
 
         Raises
         ------
@@ -2015,6 +2016,7 @@ class Library:
         ------
         ValueError
             The date of an old file is not a date of the calendar.
+            The date is after the date of this run.
         """
         dates = {
             folder: {self._old_date(Layout.of(folder).info, info)}
@@ -2402,23 +2404,30 @@ class Library:
         ------
         ValueError
             The date is not a date of the calendar.
+            The date is after the date of this run (`_run_date`).
         """
         if info.verified_on:
+            info_path = Layout.of(self._tree.place(path).folder).info
             try:
-                date.fromisoformat(info.verified_on)
+                tested = date.fromisoformat(info.verified_on)
             except ValueError:
-                info_path = Layout.of(self._tree.place(path).folder).info
                 raise ValueError(
                     f'crc32_verified {escaped(info.verified_on)} of '
                     f'{escaped(info_path)}: no date of the calendar; correct '
                     'the line in the old file and its copy'
                 ) from None
+            if tested > self._run_date:
+                raise ValueError(
+                    f'crc32_verified {escaped(info.verified_on)} of '
+                    f'{escaped(info_path)}: after the date of this run; '
+                    'correct the line in the old file and its copy'
+                )
         return info.verified_on
 
     @cached_property
     def _run_date(self) -> date:
         """The date of this run: the value of `--verified-on`."""
-        raise NotImplementedError
+        return date.fromisoformat(self._verified_on)
 
     def _carries_crc32(self, path: str) -> bool:
         """Return whether one video takes the old CRC32 pair of its old

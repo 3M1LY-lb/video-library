@@ -1576,7 +1576,10 @@ changes no mode and no owner.
   old entry value over 300 characters that the new entry takes, at a
   key under `files` or `crc32` that the old file holds more than once, at a
   `crc32_verified` date outside the calendar, and at an old `INFO.yaml`
-  over 1048576 bytes. Another error of the read of the old file stops
+  over 1048576 bytes. `plan` also stops at a `crc32_verified` date after
+  the date of the run, `--verified-on`, with `crc32_verified <date> of
+  <old INFO.yaml>: after the date of this run; correct the line in the
+  old file and its copy`. Another error of the read of the old file stops
   `plan` with its own text.
   The new `INFO.yaml` of a placed film below `movies/` keeps the old
   `show`, `collection` and `order` of the film, also in a renamed
