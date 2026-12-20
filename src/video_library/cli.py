@@ -87,6 +87,7 @@ CACHE_HELP = (
     '~/.cache/video-library/tmdb. The cache holds the titles of a library, '
     'so it stays outside each repo.'
 )
+_NO_HOME = 'no home folder; give --cache <folder>'
 LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
 PIN_KINDS = {'tv': 'tv', 'film': 'movie'}
 FLAG_KEYS = ('tmdb', 'label', 'collection', 'order')
@@ -518,7 +519,7 @@ def _lookup(arguments: Namespace) -> int:
     try:
         cache = _cache(arguments.cache)
     except RuntimeError:
-        _print('lookup stopped: no home folder; give --cache <folder>')
+        _print(f'lookup stopped: {_NO_HOME}')
         return 1
     try:
         lines = _lookup_lines(cache, arguments)
@@ -633,7 +634,7 @@ def _identified(
             replace=arguments.replace,
         )
     except RuntimeError:
-        _print(f'{command} stopped: no home folder; give --cache <folder>')
+        _print(f'{command} stopped: {_NO_HOME}')
         return None
     except CHECK_STOPS as stop:
         _print(f'{command} stopped: {stop}')
@@ -735,7 +736,7 @@ def _tidy(arguments: Namespace) -> int:
     try:
         cache = _cache(arguments.cache)
     except RuntimeError:
-        _print('tidy stopped: no home folder; give --cache <folder>')
+        _print(f'tidy stopped: {_NO_HOME}')
         return 1
     tidy = kind(arguments.folder, arguments.batch, cache)
     try:
