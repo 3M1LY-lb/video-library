@@ -3022,10 +3022,14 @@ no remedy and says that this version cannot tidy the folder. 2 files
 that both keep their paths do not count, because both stay. When the
 save file also holds a folder of the target name beside the folder, a
 rename onto it fails.
-When a file stays in the folder, the line gives no remedy and says that
-the scan holds a folder of the target name. When each file leaves the
-folder, the command asks no question, because the plan moves or
-removes each file and removes the folder.
+When the plan keeps a file of the folder at its path, letter case
+ignored, the line gives no remedy and says that the scan holds a folder
+of the target name. When each file leaves the folder, the command asks
+no question, because the plan moves or removes each file and removes
+the folder. When the plan holds no file of the folder, such as `Shows/`
+beside `shows/`, the top folder of the target `shows/show.x`, the
+command asks no question for that folder, and the plan leaves it as it
+stands.
 
 When the catalog keeps the old `INFO.yaml` (see above), the command
 asks no letter-case question for the folder, and the plan keeps the

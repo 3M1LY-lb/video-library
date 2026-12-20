@@ -305,7 +305,7 @@ class _Tidy:
                 if folder.casefold() == new.casefold()
                 and folder.rpartition('/')[2] != new.rpartition('/')[2]
                 and (
-                    folder.rpartition('/')[0] + '/' + new.rpartition('/')[2]
+                    _sibling(folder, new.rpartition('/')[2])
                     not in self._batch.folders
                     or folder in self._unmoved_folders
                 )
@@ -477,7 +477,7 @@ class _Tidy:
     @property
     def _info_target(self) -> str:
         """The target path of the part of `_info_part`."""
-        return self._info_part[0].rpartition('/')[0] + '/' + self._info_part[1]
+        return _sibling(*self._info_part)
 
     @property
     def _part_name(self) -> str:
@@ -528,7 +528,7 @@ class _Tidy:
         """Whether the scan holds the target folder of a folder of
         `_split_folders` beside that folder."""
         return any(
-            (folder.rpartition('/')[0] + '/' + name) in self._batch.folders
+            _sibling(folder, name) in self._batch.folders
             for folder, name in self._split_folders
         )
 
@@ -1603,7 +1603,8 @@ def _film_name(folder: str) -> str:
 def _sibling(path: str, name: str) -> str:
     """Return the path of the entry `name` in the folder of the entry
     `path`: `name` alone for an entry at the top of the scan."""
-    raise NotImplementedError
+    folder, slash, _ = path.rpartition('/')
+    return f'{folder}{slash}{name}'
 
 
 def _case_part(old: str, new: str) -> tuple[str, str]:
