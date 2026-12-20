@@ -1438,8 +1438,9 @@ changes no mode and no owner.
   entry of a kept video, and no key in `kept_entries` is an entry of that
   video. A kept episode in a file type that the tool does not list as a
   video, such as `.webm`, is not a kept video for this stop. An entry of a
-  video is its own key, the key of its folder, such as `extras`, or a range
-  key of one of its episodes. When the old file holds the own key of the
+  video is its own key, the key of one of its episode codes, such as
+  `s01e02`, the key of its folder, such as `extras`, or a range key of
+  one of its episodes. When the old file holds the own key of the
   video, `kept_entries` must keep that key, also when a kept range key
   covers the video. The old key of the file name of a kept video is the
   entry of that video, also when another file of the folder has that name.

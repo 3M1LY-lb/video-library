@@ -1716,9 +1716,10 @@ class Library:
         """Return the kept videos of a library folder that lose their entry
         when a new INFO.yaml replaces the old one.
 
-        A kept video loses its entry when the old file covers it and no
-        kept entry covers it, or when the kept entries leave out the old
-        key of its file name, also under a kept range key.
+        A kept video loses its entry when the old file holds an entry of
+        it and no kept entry is an entry of it (`_has_entry`), or when
+        the kept entries leave out the old key of its file name, also
+        under a kept range key.
         """
         path = Layout.of(folder).info
         videos = self._kept_videos.get(folder, [])
@@ -1732,7 +1733,7 @@ class Library:
         return [
             video
             for video, item in items.items()
-                if (covers(entries, item) and not covers(kept, item))
+                if (_has_entry(entries, item) and not _has_entry(kept, item))
                 or item.name in left_out
         ]  # fmt: skip
 
@@ -2816,7 +2817,7 @@ def _target_of(pair: tuple[str, InfoItem]) -> str:
 def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
     """Return whether `covers` or `entry_key` finds a key of `keys` for
     the file of `item`, such as the key of one of its episode codes."""
-    raise NotImplementedError
+    return covers(keys, item) or entry_key(keys, item) is not None
 
 
 def _covered_error(
