@@ -659,6 +659,39 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+    def test_long_old_values(t) -> None:
+        long = 'x' * 301
+
+        with t.subTest('a rule key over a long old value passes'):
+            info = info_of(
+                entry('x.s01e01.mkv', '480p', group=long),
+                entry('x.s01e02.mkv', '576p'),
+                entry('x.s01e03.mkv', '720p'),
+            )
+            catalog = PLAIN_CATALOG.replace(
+                "title = 'x'", "title = 'x'\ngroup = 'GRP'"
+            )
+            inputs = inputs_of(t.base / 'l1', info, catalog)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertNotIn(long, str(new.attributes))
+            t.assertEqual(problems, [])
+
+        with t.subTest('a stream row over a long old value passes'):
+            info = info_of(
+                entry('x.s01e01.mkv', '480p', audio=long),
+                entry('x.s01e02.mkv', '576p'),
+                entry('x.s01e03.mkv', '720p'),
+            )
+            rows = {'streams': f'shows/x/x.s01e01.mkv{STREAM_ROW}'}
+            inputs = inputs_of(t.base / 'l2', info, PLAIN_CATALOG, rows=rows)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertNotIn(long, str(new.attributes))
+            t.assertEqual(problems, [])
+
     def test_crc32_dates(t) -> None:
         tagged = 'x.s01e02.[BBBBBBBB].mkv'
         files = (*SHOW_FILES[:2], f'shows/x/{tagged}', SHOW_FILES[3])

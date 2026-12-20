@@ -2487,6 +2487,13 @@ class Library:
                 values[name] = old.get(name) or str(facts.get(name, ''))
         return values
 
+    def _given_by(self, path: str) -> dict[str, str]:
+        """Return the source of each attribute of one video that an input
+        gives: 'rule' for a rule key, then 'damage' for a damage record,
+        then 'streams' for a readable row of the streams. Its new entry
+        does not take an old value of these attributes."""
+        raise NotImplementedError
+
     @cached_property
     def _carried_suspects(self) -> frozenset[str]:
         """The old paths of the videos without a damage record whose old

@@ -6270,7 +6270,17 @@ class LibraryTests(TestCase):
         ),
     )
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
-    def test__old_entries(t, escaped: Mock, old_key: Mock) -> None:
+    @patch.object(
+        Library,
+        '_given_by',
+        autospec=True,
+        side_effect=lambda _, path: (
+            {'audio': 'streams'} if path == 'shows/x/g.mkv' else {}
+        ),
+    )
+    def test__old_entries(
+        t, given_by: Mock, escaped: Mock, old_key: Mock
+    ) -> None:
         with t.subTest('takes the entry of the old name of each video'):
             info = Mock(
                 spec=['attributes'],
@@ -6342,6 +6352,17 @@ class LibraryTests(TestCase):
                 '<audio> of <a.mkv> in <shows/x/INFO.yaml> over 300 '
                 'characters: shorten the line in the old file and its copy',
             )
+
+        with t.subTest('takes a long old value of a given name'):
+            vars(t.library).pop('_old_entries', None)
+            given = {'g.mkv': {'group': 'GRP', 'audio': 'x' * 301}}
+            t.library._old_video_infos = {
+                'shows/x/g.mkv': Mock(spec=['attributes'], attributes=given),
+            }
+
+            ret = t.library._old_entries
+
+            t.assertEqual(ret, {'shows/x/g.mkv': given['g.mkv']})
 
         with t.subTest('names the key of the old entry in the stop'):
             vars(t.library).pop('_old_entries', None)
@@ -6667,6 +6688,92 @@ class LibraryTests(TestCase):
         ret = t.library._carried_crc32
 
         t.assertEqual(ret, {'shows/x/a.mkv': ('0000000A', '2000-01-01')})
+
+    def test__given_by(t) -> None:
+        t.library._rules = {'shows/x/a.mkv': Mock(spec=['group'], group='')}
+        t.library._streams = Mock(spec=['row'])
+        row = Mock(spec=['container'], container='Matroska')
+
+        with t.subTest('returns rule for each rule key'):
+            t.library._damage = Mock(spec=['reasons'], reasons={})
+            t.library._streams.row.return_value = None
+
+            ret = t.library._given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {'group': 'rule'})
+            t.library._streams.row.assert_called_once_with('shows/x/a.mkv')
+
+        with t.subTest('returns damage for a damage record'):
+            t.library._damage = Mock(
+                spec=['reasons'], reasons={'shows/x/a.mkv': 'x'}
+            )
+            t.library._streams.row.return_value = None
+
+            ret = t.library._given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {'group': 'rule', 'damaged': 'damage'})
+
+        with t.subTest('returns streams for a readable row'):
+            t.library._damage = Mock(spec=['reasons'], reasons={})
+            t.library._streams.row.return_value = row
+
+            ret = t.library._given_by('shows/x/a.mkv')
+
+            t.assertEqual(
+                ret,
+                {
+                    'group': 'rule',
+                    'audio': 'streams',
+                    'hdr': 'streams',
+                    'languages': 'streams',
+                    'resolution': 'streams',
+                    'video': 'streams',
+                },
+            )
+
+        with t.subTest('returns no stream name for a row without a container'):
+            t.library._damage = Mock(spec=['reasons'], reasons={})
+            t.library._streams.row.return_value = Mock(
+                spec=['container'], container=''
+            )
+
+            ret = t.library._given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {'group': 'rule'})
+
+        with t.subTest('returns rule over a damage record and a readable row'):
+            t.library._rules = {
+                'shows/x/a.mkv': Mock(
+                    spec=['damaged', 'audio'], damaged='', audio=''
+                ),
+            }
+            t.library._damage = Mock(
+                spec=['reasons'], reasons={'shows/x/a.mkv': 'x'}
+            )
+            t.library._streams.row.return_value = row
+
+            ret = t.library._given_by('shows/x/a.mkv')
+
+            t.assertEqual(
+                ret,
+                {
+                    'damaged': 'rule',
+                    'audio': 'rule',
+                    'hdr': 'streams',
+                    'languages': 'streams',
+                    'resolution': 'streams',
+                    'video': 'streams',
+                },
+            )
+
+        with t.subTest('returns no name for a path without a rule'):
+            t.library._rules = {'shows/x/a.mkv': None}
+            t.library._damage = Mock(spec=['reasons'], reasons={})
+            t.library._streams.row.return_value = None
+
+            ret = t.library._given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {})
 
     def test__old_date(t) -> None:
         t.library._tree = Mock(spec=['place'])
