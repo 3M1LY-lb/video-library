@@ -1412,13 +1412,14 @@ class Library:
         a new file, a kept video that loses its old entry, the TMDb id of a
         collection folder, a TMDb id that reaches 2 new files, and a TMDb id
         that reaches no new file; a stop of an old INFO.yaml (a kept key
-        without an entry, a size over the limit, or a CRC32 date that is no
-        date) comes where the plan first reads that value. The title facts stop
-        in 1 pass: folder by folder in sorted order; in 1 folder, the films
-        stop in old-path order before the TMDb ids, and the old ids before the
-        rule ids. After the pass, an old CRC32 value under the new name of a
-        renamed or moved file stops, and then the text of a new INFO.yaml stops
-        on a kept entry that covers a new file.
+        without an entry, a size over the limit, or a CRC32 date of a carried
+        or moved value that is no date) comes where the plan first reads that
+        value. The title facts stop in 1 pass: folder by folder in sorted
+        order; in 1 folder, the films stop in old-path order before the TMDb
+        ids, and the old ids before the rule ids. After the pass, an old CRC32
+        value under the new name of a renamed or moved file stops, then a
+        `crc32_verified` of kept values that is no date, and then the text of a
+        new INFO.yaml stops on a kept entry that covers a new file.
 
         Raises
         ------
@@ -1980,7 +1981,13 @@ class Library:
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
         """The old CRC32 value and its test date that follow each renamed
         or moved video and each renamed kept file that owns its old file
-        name to its new file name, by its new library folder."""
+        name to its new file name, by its new library folder.
+
+        Raises
+        ------
+        ValueError
+            The date of the old file is not a date of the calendar.
+        """
         moved: dict[str, dict[str, tuple[str, str]]] = {}
         for path, target in self._retargeted.items():
             old = path.rpartition('/')[2]
@@ -1988,7 +1995,7 @@ class Library:
             if info and old in info.crc32 and self._owns(path):
                 folder = self._tree.place(target).folder
                 name = target.rpartition('/')[2]
-                value = (info.crc32[old], info.verified_on)
+                value = (info.crc32[old], self._old_date(path, info))
                 moved.setdefault(folder, {})[name] = value
         return moved
 
@@ -1997,9 +2004,15 @@ class Library:
         """The date of the CRC32 test of the kept values of each new
         INFO.yaml, by its folder: '' when the old files of these values
         hold two dates. An old file without a value in its folder gives no
-        date."""
+        date.
+
+        Raises
+        ------
+        ValueError
+            The date of an old file is not a date of the calendar.
+        """
         dates = {
-            folder: {info.verified_on}
+            folder: {self._old_date(Layout.of(folder).info, info)}
             for folder, info in self._kept_infos.items()
                 if self._old_crc32[folder]
         }  # fmt: skip
@@ -2376,8 +2389,8 @@ class Library:
         return pairs
 
     def _old_date(self, path: str, info: InfoText) -> str:
-        """Return the date of the CRC32 test in the old INFO.yaml of one
-        video, or ''.
+        """Return the date of the CRC32 test in the old INFO.yaml of the
+        library folder of one path, or ''.
 
         Raises
         ------
