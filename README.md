@@ -3241,9 +3241,12 @@ expired, so write the time of your own read.
   seasons and corrects air dates, so an old entry asks for a new website
   answer.
 - The cache folder is `~/.cache/video-library/tmdb` in the home folder of
-  the user who runs the tool. `--cache <folder>` is the 1 way to choose
-  another folder. No environment variable and no config file names the
-  folder, and the tool does not read `XDG_CACHE_HOME`. `lookup take` and
+  the user who runs the tool. An empty or relative `HOME` stops each
+  command that reads that folder with the line
+  `<command> stopped: no home folder; give --cache <folder>`.
+  `--cache <folder>` is the 1 way to choose another folder. No
+  environment variable and no config file names the folder, and the
+  tool does not read `XDG_CACHE_HOME`. `lookup take` and
   `lookup pin` make each missing folder of the default path with mode 700;
   a folder that exists keeps its mode.
 - The cache holds the titles of your library, so keep it outside each

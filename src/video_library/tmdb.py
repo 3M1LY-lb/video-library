@@ -21,11 +21,12 @@ from os import (
     O_NOFOLLOW,
     O_RDONLY,
     close,
+    environ,
     fchmod,
     unlink,
 )
 from os import open as os_open
-from os.path import realpath
+from os.path import isabs, realpath
 from pathlib import Path
 from typing import Any
 
@@ -167,8 +168,12 @@ class Cache:
         Raises
         ------
         RuntimeError
-            No home folder resolves.
+            No home folder resolves, or `HOME` holds an empty or relative
+            path.
         """
+        home = environ.get('HOME')
+        if home is not None and not isabs(home):
+            raise RuntimeError(f'HOME holds no absolute path: {home!r}')
         tool_folder = Path.home() / '.cache' / 'video-library'
         return cls(
             tool_folder / 'tmdb',
