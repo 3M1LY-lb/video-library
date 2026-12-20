@@ -152,6 +152,19 @@ class TidyTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+        with t.subTest('stops on a backslash in --out'):
+            out = t.base / 'a\\b'
+
+            with t.assertRaises(ValueError) as caught:
+                t.tidy.write(out)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'--out holds a backslash: {t.base}/a\\b; choose an --out '
+                'path without a backslash',
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('writes the listing'):
             out = t.base / 'tidy'
 
