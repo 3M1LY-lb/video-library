@@ -1456,3 +1456,20 @@ class CarriedValuesTests(TestCase):
 
             t.assertIn('s01e02', new.entries)
             t.assertEqual(problems, [])
+
+        with t.subTest('the stop escapes the path of a kept video'):
+            files = ('shows/x/INFO.yaml', 'shows/x/x\xa0.s01e01.mkv')
+            info = info_of(entry('s01e01', '480p'), crc32='')
+            catalog = KEPT_VIDEO_CATALOG.format(action='remove')
+            inputs = inputs_of(t.base / 'e', info, catalog, files)
+            out = t.base / 'e/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos that lose their entries: '
+                'shows/x/x\\xa0.s01e01.mkv; keep the old INFO.yaml',
+            )
+            t.assertFalse(out.exists())

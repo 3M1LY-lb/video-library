@@ -4641,7 +4641,7 @@ class LibraryTests(TestCase):
             dropped_videos.reset_mock()
             dropped_videos.side_effect = lambda library, folder: {
                 'movies/m.2001': ['movies/m.2001/m.mkv'],
-                'shows/x': ['shows/x/b.mkv', 'shows/x/a.mkv'],
+                'shows/x': ['shows/x/b.mkv', 'shows/x/a\tb.mkv'],
             }[folder]  # fmt: skip
 
             with t.assertRaises(ValueError) as caught:
@@ -4650,7 +4650,7 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept videos without kept entries: movies/m.2001/m.mkv, '
-                'shows/x/a.mkv, shows/x/b.mkv'
+                'shows/x/a\\tb.mkv, shows/x/b.mkv'
                 '; kept_entries leaves out an entry of each',
             )
             t.assertEqual(
@@ -4672,7 +4672,7 @@ class LibraryTests(TestCase):
                 'movies/m.2001': [],
                 'shows/x': [],
                 'shows/y': [],
-                'shows/z': ['shows/z/b.mkv', 'shows/z/a.mkv'],
+                'shows/z': ['shows/z/b\tc.mkv', 'shows/z/a.mkv'],
             }[folder]  # fmt: skip
 
             with t.assertRaises(ValueError) as caught:
@@ -4681,7 +4681,7 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept videos that lose their entries: shows/z/a.mkv, '
-                'shows/z/b.mkv; keep the old INFO.yaml',
+                'shows/z/b\\tc.mkv; keep the old INFO.yaml',
             )
             t.assertEqual(
                 dropped_videos.mock_calls,
@@ -4695,22 +4695,9 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for kept entries of leaving files'):
             t.library.__dict__.pop('_new_infos', None)
-            t.library._leaving_entry_files = ['shows/y/a.mkv', 'shows/y/b.mkv']
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept entries of files that leave their folder: '
-                'shows/y/a.mkv, shows/y/b.mkv',
-            )
-
-        with t.subTest('raises ValueError for new videos of one name'):
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._leaving_entry_files = []
-            t.library._new_namesakes = [
-                ('shows/y/INFO.yaml', ['a.mkv', 'b.mkv'])
+            t.library._leaving_entry_files = [
+                'shows/y/a\tb.mkv',
+                'shows/y/b.mkv',
             ]
 
             with t.assertRaises(ValueError) as caught:
@@ -4718,7 +4705,23 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'files of one name in shows/y/INFO.yaml: a.mkv, b.mkv',
+                'kept entries of files that leave their folder: '
+                'shows/y/a\\tb.mkv, shows/y/b.mkv',
+            )
+
+        with t.subTest('raises ValueError for new videos of one name'):
+            t.library.__dict__.pop('_new_infos', None)
+            t.library._leaving_entry_files = []
+            t.library._new_namesakes = [
+                ('shows/y\tz/INFO.yaml', ['a\tb.mkv', 'b.mkv'])
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._new_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'files of one name in shows/y\\tz/INFO.yaml: a\\tb.mkv, b.mkv',
             )
 
         with t.subTest('raises ValueError on an old id without a new file'):
@@ -4728,16 +4731,33 @@ class LibraryTests(TestCase):
             t.library._new_namesakes = []
             dropped_videos.return_value = []
             dropped_videos.side_effect = None
-            t.library._id_folders = {'movies/old': {'movies/old'}}
-            t.library._old_infos = {'movies/old': Mock(spec=['tmdb'], tmdb=7)}
+            t.library._id_folders = {'movies/o\tld': {'movies/o\tld'}}
+            t.library._old_infos = {
+                'movies/o\tld': Mock(spec=['tmdb'], tmdb=7)
+            }
 
             with t.assertRaises(ValueError) as caught:
                 t.library._new_infos
 
             t.assertEqual(
                 str(caught.exception),
-                'TMDb id 7 of movies/old/INFO.yaml reaches no new INFO.yaml; '
+                'TMDb id 7 of movies/o\\tld/INFO.yaml reaches no new '
+                'INFO.yaml; '
                 'keep the old file',
+            )
+
+        with t.subTest('raises ValueError for kept entries of a new folder'):
+            vars(t.library).pop('_new_infos', None)
+            t.library._kept_entries = {'shows/y\tz': {'a.mkv': 'a'}}
+            t.library._carried_entries = {'shows/y\tz': {'a.mkv': 'a'}}
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._new_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries without a new file: shows/y\\tz/INFO.yaml; '
+                'no new INFO.yaml there',
             )
 
     def test__unkeyed(t) -> None:
@@ -5375,12 +5395,12 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError on one old id for two new files'):
             vars(t.library).pop('_id_folders', None)
-            t.library._old_infos = {'shows/x': Mock(spec=['tmdb'], tmdb=8)}
+            t.library._old_infos = {'shows/x\ty': Mock(spec=['tmdb'], tmdb=8)}
             t.library._retargeted_folders = {
-                'shows/x/x.s01e01.mkv': ('shows/x', 'shows/z'),
-                'shows/x/x.s01e03.mkv': ('shows/x', 'shows/w'),
+                'shows/x\ty/x.s01e01.mkv': ('shows/x\ty', 'shows/z'),
+                'shows/x\ty/x.s01e03.mkv': ('shows/x\ty', 'shows/w\tv'),
             }
-            t.library._info_folders = frozenset({'shows/z', 'shows/w'})
+            t.library._info_folders = frozenset({'shows/z', 'shows/w\tv'})
             t.library._kept_videos = {}
             t.library._collection_folders = frozenset()
 
@@ -5389,27 +5409,28 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'TMDb id 8 of shows/x/INFO.yaml reaches 2 new files: '
-                'shows/w/INFO.yaml, shows/z/INFO.yaml; take the tmdb line '
-                'out of the old file and its copy, and give each rule its '
-                'tmdb',
+                'TMDb id 8 of shows/x\\ty/INFO.yaml reaches 2 new files: '
+                'shows/w\\tv/INFO.yaml, shows/z/INFO.yaml; take the tmdb '
+                'line out of the old file and its copy, and give each rule '
+                'its tmdb',
             )
 
         with t.subTest('raises ValueError on an id of a collection folder'):
             vars(t.library).pop('_id_folders', None)
-            t.library._old_infos = {'movies/c': Mock(spec=['tmdb'], tmdb=7)}
+            t.library._old_infos = {'movies/c\td': Mock(spec=['tmdb'], tmdb=7)}
             t.library._retargeted_folders = {}
             t.library._info_folders = frozenset()
             t.library._kept_videos = {}
-            t.library._collection_folders = frozenset({'movies/c'})
+            t.library._collection_folders = frozenset({'movies/c\td'})
 
             with t.assertRaises(ValueError) as caught:
                 t.library._id_folders
 
             t.assertEqual(
                 str(caught.exception),
-                'TMDb id 7 of movies/c/INFO.yaml: a collection folder holds '
-                'no id; take the tmdb line out of the old file and its copy',
+                'TMDb id 7 of movies/c\\td/INFO.yaml: a collection folder '
+                'holds no id; take the tmdb line out of the old file and its '
+                'copy',
             )
 
     @patch(f'{SRC}.InfoText', autospec=True)
