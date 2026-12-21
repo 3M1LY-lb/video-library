@@ -581,14 +581,15 @@ class _Tidy:
     @cached_property
     def _steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder, in the
-        order of a walk: its placed step, or `keep` when the plan of the
-        placed steps moves the file onto its own path. The old INFO.yaml
-        also gets `keep` when `_info_kept` holds."""
+        order of a walk: `keep` when the plan of the placed steps moves
+        the file onto its own path, `_info_step` for the old INFO.yaml,
+        and else its placed step."""
         return {
             path: (
                 _Step('keep', _KEEP)
                 if path in self._own_paths
-                or (path == self._info_path and self._info_kept)
+                else self._info_step
+                if path == self._info_path
                 else step
             )
             for path, step in self._placed_steps.items()
@@ -684,12 +685,18 @@ class _Tidy:
         """The step of the old INFO.yaml: `keep` when `_info_kept` holds,
         and else `_placed_info_step`. Where `_entries_line` is not '', the
         keys of that placed step end with that line as a TOML comment."""
-        raise NotImplementedError
+        if self._info_kept:
+            return _Step('keep', _KEEP)
+        if not self._entries_line:
+            return self._placed_info_step
+        return self._placed_info_step._replace(
+            keys=f'{self._placed_info_step.keys}# {self._entries_line}\n'
+        )
 
     @property
     def _placed_info_step(self) -> '_Step':
         """The placed step of the old INFO.yaml."""
-        raise NotImplementedError
+        return self._placed_steps[self._info_path]
 
     def _recommendation(self, path: str) -> str:
         """Return the recommended option of the ruling of the saved file
@@ -822,23 +829,17 @@ class _Tidy:
 
     @property
     def entries_note(self) -> str:
-        """The note of the hand step for each video of `_kept_names` when
-        the catalog removes the old INFO.yaml: the key of its old entry in
-        `kept_entries`, or ''. Raises as `records` does."""
-        if (
-            self._info_kept
-            or self._info_path not in self._files
-            or not self._kept_names
-        ):
+        """The note that tells the user to remove the # before the line of
+        `_entries_line` in catalog.toml, or ''. Raises as `records` does."""
+        if not self._entries_line:
             return ''
         return (
-            'note: when plan stops on kept videos without kept entries, add '
-            'the key of the old entry of each kept video to kept_entries of '
-            f'the rule of {escaped(self._info_path)} in catalog.toml, then '
-            'run plan again: the key is the file name '
-            f'({", ".join(map(escaped, self._kept_names))}), the episode '
-            'code, or a range key that covers only kept videos; a range key '
-            'that also covers a placed video has no hand step'
+            'note: if plan stops on kept videos without kept entries, '
+            f'remove the # before {self._entries_line} in the rule of '
+            f'{escaped(self._info_path)} in catalog.toml, then run plan '
+            'again; where the old entry has an episode code or a range key '
+            'over kept videos only, put that key in place of the file name; '
+            'a range key that also covers a placed video has no hand step'
         )
 
     @property
@@ -846,7 +847,17 @@ class _Tidy:
         """The `kept_entries` line with the file name of each video of
         `_kept_names` as a TOML text. It is '' when the catalog keeps the
         old INFO.yaml, the folder holds none, or no video keeps its path."""
-        raise NotImplementedError
+        if (
+            self._info_kept
+            or self._info_path not in self._files
+            or not self._kept_names
+        ):
+            return ''
+        return (
+            'kept_entries = ['
+            + ', '.join(map(toml_value, self._kept_names))
+            + ']'
+        )
 
     @property
     def _kept_names(self) -> list[str]:
