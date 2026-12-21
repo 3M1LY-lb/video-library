@@ -159,7 +159,7 @@ def _parser() -> ArgumentParser:
     for name in PLAN_INPUTS:
         if name != 'listing':
             plan.add_argument(f'--{name}', type=Path, required=True)
-    plan.add_argument('--verified-on', required=True)
+    plan.add_argument('--verified-on', type=_date, required=True)
     plan.add_argument('--out', type=Path, required=True)
     check = commands.add_parser('check', help='check a plan table')
     _add_listing(check)
@@ -392,7 +392,17 @@ def _date(text: str) -> str:
     ArgumentTypeError
         The text is no date of the calendar in that form.
     """
-    raise NotImplementedError
+    try:
+        form = date.fromisoformat(text).isoformat()
+    except ValueError:
+        form = None
+    if form != text:
+        raise ArgumentTypeError(
+            'no date of the calendar in the form 2001-02-03: '
+            f'{escaped(repr(text))}; give the date of the CRC32 test in '
+            'that form'
+        )
+    return text
 
 
 def _plan(arguments: Namespace) -> int:

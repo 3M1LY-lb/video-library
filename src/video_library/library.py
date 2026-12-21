@@ -2438,7 +2438,13 @@ class Library:
 
     @cached_property
     def _run_date(self) -> date:
-        """The date of this run: the value of `--verified-on`."""
+        """The date of this run: the value of `verified_on`.
+
+        Raises
+        ------
+        ValueError
+            `verified_on` is no date in the ISO form.
+        """
         return date.fromisoformat(self._verified_on)
 
     def _carries_crc32(self, path: str) -> bool:

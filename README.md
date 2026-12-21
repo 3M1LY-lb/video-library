@@ -70,6 +70,13 @@ python3 -I bin/video-library check \
   [--catalog <catalog.toml that plan read>]
 ```
 
+`--verified-on` takes a date of the calendar in the form `2001-02-03`.
+At another value, `plan` stops before it reads an input, with exit code 2
+and `argument --verified-on: no date of the calendar in the form
+2001-02-03: '<value>'; give the date of the CRC32 test in that form`.
+The stop shows the value in quotes, with each character that does not
+print, or that shows as a blank, in its escape form.
+
 `plan` and `check` take `--batch <batch.json>` in place of `--listing`:
 they then read the listed paths from the save file of a batch (see
 "Inputs"). One input gives the same plan by `--listing` and by `--batch`.
