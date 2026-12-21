@@ -699,32 +699,51 @@ class _TidyTests(TestCase):
 
                 t.assertEqual(ret, text)
 
+    @patch(f'{SRC}._Tidy._entries_line', new_callable=PropertyMock)
+    def test_entries_note(t, _entries_line: PropertyMock) -> None:
+        for label, line, note in (
+            (
+                'gives the hand step of the line of _entries_line',
+                '<entries line>',
+                (
+                    'note: if plan stops on kept videos without kept '
+                    'entries, remove the # before <entries line> in the '
+                    'rule of shows/Show.X/INFO.yaml in catalog.toml, then '
+                    'run plan again; where the old entry has an episode '
+                    'code or a range key over kept videos only, put that '
+                    'key in place of the file name; a range key that also '
+                    'covers a placed video has no hand step'
+                ),
+            ),
+            ('is empty without the line of _entries_line', '', ''),
+        ):
+            with t.subTest(label):
+                _entries_line.return_value = line
+
+                ret = t.tidy.entries_note
+
+                t.assertEqual(ret, note)
+
+    @patch(f'{SRC}.toml_value', autospec=True, side_effect=lambda v: f'<{v}>')
     @patch(f'{SRC}._Tidy._kept_names', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
-    def test_entries_note(
+    def test__entries_line(
         t,
         _info_kept: PropertyMock,
         _files: PropertyMock,
         _kept_names: PropertyMock,
+        toml_value: MagicMock,
     ) -> None:
         info = ['shows/Show.X/INFO.yaml']
-        for label, kept, files, names, note in (
+        for label, kept, files, names, line, calls in (
             (
-                'names the file name of each kept video',
+                'names the file name of each kept video as a TOML text',
                 False,
                 info,
                 ['a.mkv', 'b.mkv'],
-                (
-                    'note: when plan stops on kept videos without kept '
-                    'entries, add the key of the old entry of each kept '
-                    'video to kept_entries of the rule of '
-                    'shows/Show.X/INFO.yaml in catalog.toml, then run plan '
-                    'again: the key is the file name (a.mkv, b.mkv), the '
-                    'episode code, or a range key that covers only kept '
-                    'videos; a range key that also covers a placed video has '
-                    'no hand step'
-                ),
+                'kept_entries = [<a.mkv>, <b.mkv>]',
+                [call('a.mkv'), call('b.mkv')],
             ),
             (
                 'is empty when the catalog keeps the INFO.yaml',
@@ -732,18 +751,28 @@ class _TidyTests(TestCase):
                 info,
                 ['a.mkv'],
                 '',
+                [],
             ),
-            ('is empty without an old INFO.yaml', False, [], ['a.mkv'], ''),
-            ('is empty without a kept video', False, info, [], ''),
+            (
+                'is empty without an old INFO.yaml',
+                False,
+                [],
+                ['a.mkv'],
+                '',
+                [],
+            ),
+            ('is empty without a kept video', False, info, [], '', []),
         ):
             with t.subTest(label):
+                toml_value.reset_mock()
                 _info_kept.return_value = kept
                 _files.return_value = files
                 _kept_names.return_value = names
 
-                ret = t.tidy.entries_note
+                ret = t.tidy._entries_line
 
-                t.assertEqual(ret, note)
+                t.assertEqual(ret, line)
+                t.assertEqual(toml_value.mock_calls, calls)
 
     @patch(f'{SRC}._Tidy._own_paths', new_callable=PropertyMock)
     def test__kept_names(t, _own_paths: PropertyMock) -> None:
@@ -1476,14 +1505,14 @@ class TidyTests(TestCase):
         t.assertEqual(ret, frozenset({('shows/x/s1', 1, 2)}))
         _placement.assert_called_once_with(t.tidy, 'shows/x/s1/a.mkv')
 
-    @patch(f'{SRC}.Tidy._info_kept', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._info_step', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
     def test__steps(
         t,
         _placed_steps: PropertyMock,
         _own_paths: PropertyMock,
-        _info_kept: PropertyMock,
+        _info_step: PropertyMock,
     ) -> None:
         _placed_steps.return_value = {
             'shows/x/INFO.yaml': tidy._Step('remove', 'r'),
@@ -1491,24 +1520,57 @@ class TidyTests(TestCase):
             'shows/x/b.srt': tidy._Step('show'),
         }
         _own_paths.return_value = frozenset({'shows/x/a.srt'})
-        for label, kept, info in (
-            ('keeps the INFO.yaml of _info_kept', True, ('keep', KEEP)),
-            ('removes the INFO.yaml', False, ('remove', 'r')),
+        _info_step.return_value = tidy._Step('<info step>')
+
+        ret = t.tidy._steps
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/INFO.yaml': tidy._Step('<info step>'),
+                'shows/x/a.srt': tidy._Step('keep', KEEP),
+                'shows/x/b.srt': tidy._Step('show'),
+            },
+        )
+
+    @patch(f'{SRC}.Tidy._entries_line', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._info_kept', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._placed_info_step', new_callable=PropertyMock)
+    def test__info_step(
+        t,
+        _placed_info_step: PropertyMock,
+        _info_kept: PropertyMock,
+        _entries_line: PropertyMock,
+    ) -> None:
+        _placed_info_step.return_value = tidy._Step('<rule>', '<keys>')
+        for label, kept, line, step in (
+            ('keeps the INFO.yaml of _info_kept', True, '', ('keep', KEEP)),
+            ('gives the placed step', False, '', ('<rule>', '<keys>')),
+            (
+                'writes the line of _entries_line as a comment',
+                False,
+                '<entries line>',
+                ('<rule>', '<keys># <entries line>\n'),
+            ),
         ):
             with t.subTest(label):
                 _info_kept.return_value = kept
-                t.tidy.__dict__.pop('_steps', None)
+                _entries_line.return_value = line
 
-                ret = t.tidy._steps
+                ret = t.tidy._info_step
 
-                t.assertEqual(
-                    ret,
-                    {
-                        'shows/x/INFO.yaml': tidy._Step(*info),
-                        'shows/x/a.srt': tidy._Step('keep', KEEP),
-                        'shows/x/b.srt': tidy._Step('show'),
-                    },
-                )
+                t.assertEqual(ret, tidy._Step(*step))
+
+    @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
+    def test__placed_info_step(t, _placed_steps: PropertyMock) -> None:
+        _placed_steps.return_value = {
+            'shows/x/INFO.yaml': tidy._Step('<info step>'),
+            'shows/x/a.srt': tidy._Step('<other step>'),
+        }
+
+        ret = t.tidy._placed_info_step
+
+        t.assertEqual(ret, tidy._Step('<info step>'))
 
     @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock, return_value='')
     @patch(

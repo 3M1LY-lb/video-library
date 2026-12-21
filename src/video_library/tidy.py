@@ -679,6 +679,18 @@ class _Tidy:
                 and is_video(row.old)
         )  # fmt: skip
 
+    @property
+    def _info_step(self) -> '_Step':
+        """The step of the old INFO.yaml: `keep` when `_info_kept` holds,
+        and else `_placed_info_step`. Where `_entries_line` is not '', the
+        keys of that placed step end with that line as a TOML comment."""
+        raise NotImplementedError
+
+    @property
+    def _placed_info_step(self) -> '_Step':
+        """The placed step of the old INFO.yaml."""
+        raise NotImplementedError
+
     def _recommendation(self, path: str) -> str:
         """Return the recommended option of the ruling of the saved file
         `path`: the first option of its case."""
@@ -828,6 +840,13 @@ class _Tidy:
             'code, or a range key that covers only kept videos; a range key '
             'that also covers a placed video has no hand step'
         )
+
+    @property
+    def _entries_line(self) -> str:
+        """The `kept_entries` line with the file name of each video of
+        `_kept_names` as a TOML text. It is '' when the catalog keeps the
+        old INFO.yaml, the folder holds none, or no video keeps its path."""
+        raise NotImplementedError
 
     @property
     def _kept_names(self) -> list[str]:

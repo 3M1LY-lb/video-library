@@ -2196,11 +2196,12 @@ class TidyInfoTests(TestCase):
             f'{SHOW}/s02/Show.X.S02E01.Last.mkv',
         ]
         note = (
-            'note: when plan stops on kept videos without kept entries, add '
-            'the key of the old entry of each kept video to kept_entries of '
-            f'the rule of {SHOW}/INFO.yaml in catalog.toml, then run plan '
-            'again: the key is the file name (Show.X.S02E01.Last.mkv), the '
-            'episode code, or a range key that covers only kept videos; a '
+            'note: if plan stops on kept videos without kept entries, '
+            'remove the # before kept_entries = '
+            '["Show.X.S02E01.Last.mkv"] in the rule of '
+            f'{SHOW}/INFO.yaml in catalog.toml, then run plan again; '
+            'where the old entry has an episode code or a range key over '
+            'kept videos only, put that key in place of the file name; a '
             'range key that also covers a placed video has no hand step'
         )
         stop = (
@@ -2217,13 +2218,17 @@ class TidyInfoTests(TestCase):
             entry('s02e01-s02e02', '720p'),
             crc32=f'crc32:\n{crc32}crc32_verified: 2001-01-01\n',
         )
-        for label, info, key in (
+        for label, info, edit in (
             (
                 'an entry under the file name',
                 old_info(*files[1:]),
-                'Show.X.S02E01.Last.mkv',
+                uncommented,
             ),
-            ('an entry under a range key', ranged, 's02e01-s02e02'),
+            (
+                'an entry under a range key',
+                ranged,
+                kept_entry('s02e01-s02e02'),
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')
@@ -2244,7 +2249,7 @@ class TidyInfoTests(TestCase):
                     files,
                     info,
                     seasons_document(),
-                    kept_entry(key),
+                    edit,
                 )
 
                 t.assertEqual(after[0], [0, 0, 0], after[1])
@@ -2258,7 +2263,7 @@ class TidyInfoTests(TestCase):
             ]
             info = range_info(*covered[1:])
             named = note.replace(
-                '(Show.X.S02E01.Last.mkv)', '(Show.X.S01E02.Second.mkv)'
+                '["Show.X.S02E01.Last.mkv"]', '["Show.X.S01E02.Second.mkv"]'
             )
             cover = 'plan stopped: kept entries cover new files: '
 
@@ -2423,6 +2428,12 @@ def kept_entry(key: str) -> Callable[[str], str]:
     `key` in `kept_entries` of the `remove` rule of the old INFO.yaml."""
     rule = 'INFO\\\\.yaml\\\\Z"\naction = "remove"\n'
     return lambda text: text.replace(rule, f'{rule}kept_entries = ["{key}"]\n')
+
+
+def uncommented(text: str) -> str:
+    """Return the catalog `text` after the hand step of the note of tidy:
+    without the # before its kept_entries line."""
+    return text.replace('\n# kept_entries = ', '\nkept_entries = ')
 
 
 def values(text: str) -> tuple[list[str], list[str], str]:
