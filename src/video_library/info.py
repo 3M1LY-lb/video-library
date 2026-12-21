@@ -106,7 +106,7 @@ class InfoFile:
         verified_on: str,
         kept_entries: Mapping[str, str],
         kept_crc32: Mapping[str, str],
-        kept_verified_on: str,
+        kept_verified_on: Mapping[str, str],
         kept_files: Sequence[InfoItem],
         library_folder: str,
         collection: str = '',
@@ -306,8 +306,8 @@ class InfoFile:
     @cached_property
     def _crc32_verified(self) -> str:
         """The test date of the listed CRC32 values, or '': their one date,
-        else beside a carried value the oldest date when each value has a
-        date.
+        else the oldest date when the file merges dates (`_merges_dates`)
+        and each value has a date.
 
         Raises
         ------
@@ -325,7 +325,7 @@ class InfoFile:
         dates = set(self._test_dates.values())
         if len(dates) == 1:
             return dates.pop()
-        if self._carries_crc32 and '' not in dates:
+        if self._merges_dates and '' not in dates:
             return min(dates)
         return ''
 
@@ -333,7 +333,7 @@ class InfoFile:
     def _test_dates(self) -> dict[str, str]:
         """The date on which each listed CRC32 value passed the test, by
         file name: '' for a value that failed or has no date."""
-        kept = dict.fromkeys(self._kept_crc32, self._kept_verified_on)
+        kept = dict(self._kept_verified_on)
         return kept | {
             item.name: (
                 item.crc32_verified
@@ -363,14 +363,17 @@ class InfoFile:
     def _merges_dates(self) -> bool:
         """Whether the file takes the oldest date of its values: beside a
         carried value, or with kept values of more than one date."""
-        raise NotImplementedError
+        return (
+            self._carries_crc32
+            or len({*self._kept_verified_on.values()} - {''}) > 1
+        )
 
     @cached_property
     def crc32_dates(self) -> tuple[str, dict[str, int]] | None:
         """The test date of the file and the count of the CRC32 values of
-        each other test date, when a value carries and the values hold
-        more than one date; else None."""
-        if self._carries_crc32 and self._other_dates:
+        each other test date, when the file merges dates (`_merges_dates`)
+        and the values hold more than one date; else None."""
+        if self._merges_dates and self._other_dates:
             return self._crc32_verified, self._other_dates
         return None
 

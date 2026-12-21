@@ -302,8 +302,8 @@ class Library:
     @cached_property
     def crc32_dates(self) -> list[tuple[str, str, dict[str, int]]]:
         """The path, the test date, and the count of the CRC32 values of
-        each other test date of each new INFO.yaml with more than one date
-        beside a carried value (`InfoFile.crc32_dates`)."""
+        each other test date of each new INFO.yaml that merges values of
+        more than one date (`InfoFile.crc32_dates`)."""
         found = []
         for path, info in self._new_infos.items():
             if info.crc32_dates:
@@ -1521,7 +1521,7 @@ class Library:
                 verified_on=self._verified_on,
                 kept_entries=self._carried_entries.get(folder, {}),
                 kept_crc32=self._kept_crc32.get(folder, {}),
-                kept_verified_on=self._kept_dates.get(folder, ''),
+                kept_verified_on=self._kept_dates.get(folder, {}),
                 kept_files=self._kept_files.get(folder, []),
                 library_folder=folder,
                 collection=self._info_titles[folder].collection,
@@ -2019,11 +2019,10 @@ class Library:
         return moved
 
     @cached_property
-    def _kept_dates(self) -> dict[str, str]:
-        """The date of the CRC32 test of the kept values of each new
-        INFO.yaml, by its folder: '' when the old files of these values
-        hold two dates. An old file without a value in its folder gives no
-        date.
+    def _kept_dates(self) -> dict[str, dict[str, str]]:
+        """The date of the CRC32 test of each kept value of each new
+        INFO.yaml: by the folder of the new file, then by file name. An old
+        file without a value in its folder gives no date.
 
         Raises
         ------
@@ -2031,19 +2030,19 @@ class Library:
             The date of an old file is not a date of the calendar.
             The date is after the date of this run.
         """
-        dates = {
-            folder: {self._old_date(Layout.of(folder).info, info)}
-            for folder, info in self._kept_infos.items()
-                if self._old_crc32[folder]
-        }  # fmt: skip
+        dates: dict[str, dict[str, str]] = {}
+        for folder, info in self._kept_infos.items():
+            if self._old_crc32[folder]:
+                verified_on = self._old_date(Layout.of(folder).info, info)
+                dates[folder] = dict.fromkeys(
+                    self._old_crc32[folder], verified_on
+                )
         for folder, values in self._moved_crc32.items():
-            dates.setdefault(folder, set()).update(
-                verified_on for _, verified_on in values.values()
-            )
-        return {
-            folder: days.pop() if len(days) == 1 else ''
-            for folder, days in dates.items()
-        }
+            moved = {
+                name: verified_on for name, (_, verified_on) in values.items()
+            }
+            dates[folder] = dates.get(folder, {}) | moved
+        return dates
 
     @cached_property
     def _kept_files(self) -> dict[str, list[InfoItem]]:

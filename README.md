@@ -1529,9 +1529,9 @@ changes no mode and no owner.
   it names `crc32 <name>` for a CRC32 value. The entries of several old
   folders that move into one folder, such as two copies of one film, land
   in one `INFO.yaml`, after its new entries and in the order of the old
-  paths. A new `INFO.yaml` holds no `crc32_verified` when its kept values
-  come with two dates, or when some values have a date and others have
-  none. Each old `INFO.yaml` moves to `_removed/` with its date, and it
+  paths. A new `INFO.yaml` holds no `crc32_verified` when some values
+  have a date and others have none. Each old `INFO.yaml` moves to
+  `_removed/` with its date, and it
   stays there until the user empties that folder. The CRC32 value of a
   video that a rule moves to `_removed/` leaves with that video, and the
   old `INFO.yaml` in `_removed/` holds it.
@@ -1564,9 +1564,10 @@ changes no mode and no owner.
   suspect damage record. `DISAGREEMENTS.txt` lists such a video under its
   own heading, `CARRIED DAMAGE MARK CLEARED`.
   An old CRC32 value carries with the `crc32_verified` date of its old
-  file. Beside a carried value, the new file holds the oldest date of its
-  values, or no `crc32_verified` line when a value has no date: each
-  value passed its test on that date or later. `DISAGREEMENTS.txt` names
+  file. Beside a carried value, and when its kept values come with two or
+  more dates, the new file holds the oldest date of its values, or no
+  `crc32_verified` line when a value has no date: each value passed its
+  test on that date or later. `DISAGREEMENTS.txt` names
   the file, its date, and the count of the values of each other date
   under `CRC32 TEST DATES`. A line of `--crc32` tests a video also when
   its name holds no CRC32 value: a passed test gives its old value the
