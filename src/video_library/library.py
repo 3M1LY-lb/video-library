@@ -1444,14 +1444,14 @@ class Library:
             A rule gives another TMDb id than the old file.
         """
         if self._leaving_entry_files:
-            names = ', '.join(self._leaving_entry_files)
+            names = escaped(', '.join(self._leaving_entry_files))
             raise ValueError(
                 f'kept entries of files that leave their folder: {names}'
             )
         if self._new_namesakes:
             path, videos = self._new_namesakes[0]
-            names = ', '.join(videos)
-            raise ValueError(f'files of one name in {path}: {names}')
+            names = escaped(', '.join(videos))
+            raise ValueError(f'files of one name in {escaped(path)}: {names}')
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         for path in self._videos:
             target = self._targets[path]
@@ -1476,7 +1476,8 @@ class Library:
             else:
                 orphans.append(folder)
         if orphans:
-            names = ', '.join(Layout.of(folder).info for folder in orphans)
+            paths = [Layout.of(folder).info for folder in orphans]
+            names = escaped(', '.join(paths))
             raise ValueError(
                 f'kept entries without a new file: {names}; '
                 'no new INFO.yaml there'
@@ -1487,7 +1488,7 @@ class Library:
             for video in self._dropped_videos(folder)
         )  # fmt: skip
         if dropped:
-            names = ', '.join(dropped)
+            names = escaped(', '.join(dropped))
             raise ValueError(
                 f'kept videos without kept entries: {names}; '
                 'kept_entries leaves out an entry of each'
@@ -1498,7 +1499,7 @@ class Library:
                 if not reached & items.keys()
         ]  # fmt: skip
         if lost:
-            path = Layout.of(lost[0]).info
+            path = escaped(Layout.of(lost[0]).info)
             raise ValueError(
                 f'TMDb id {self._old_infos[lost[0]].tmdb} of {path} reaches '
                 'no new INFO.yaml; keep the old file'
@@ -1509,7 +1510,7 @@ class Library:
             for video in self._dropped_videos(folder)
         )  # fmt: skip
         if without_file:
-            names = ', '.join(without_file)
+            names = escaped(', '.join(without_file))
             raise ValueError(
                 f'kept videos that lose their entries: {names}; '
                 'keep the old INFO.yaml'
@@ -1780,7 +1781,7 @@ class Library:
             if folder in self._collection_folders:
                 raise ValueError(
                     f'TMDb id {self._old_infos[folder].tmdb} of '
-                    f'{Layout.of(folder).info}: a collection folder '
+                    f'{escaped(Layout.of(folder).info)}: a collection folder '
                     'holds no id; take the tmdb line out of the old file '
                     'and its copy'
                 )
@@ -1799,10 +1800,10 @@ class Library:
                 for folder in sorted(reached & self._info_folders)
             ]
             if len(files) > 1:
-                names = ', '.join(files)
+                names = escaped(', '.join(files))
                 raise ValueError(
                     f'TMDb id {self._old_infos[old].tmdb} of '
-                    f'{Layout.of(old).info} '
+                    f'{escaped(Layout.of(old).info)} '
                     f'reaches {len(files)} new files: {names}; take the tmdb '
                     'line out of the old file and its copy, and give each '
                     'rule its tmdb'
