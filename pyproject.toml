@@ -54,6 +54,8 @@ default = ['test']
 [tool.pixi.tasks]
 unit = 'python3 -I -m unittest discover -s src -t src'
 integration = 'PYTHONPATH=src python3 -m unittest discover -s tests -t .'
+# The trial of tests/examples alone. The integration task runs it too.
+e2e = 'python3 -I -m unittest discover -s tests/e2e -t .'
 # Ruff reads a file without the .py suffix only when the command names it.
 lint = 'ruff check src tests bin/video-library'
 format-check = 'ruff format --check src tests bin/video-library'

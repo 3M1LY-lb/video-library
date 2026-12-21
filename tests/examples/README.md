@@ -289,3 +289,11 @@ the trial, remove the folder that step 1 made with `mktemp -d`.
 - `shows/show.y/` holds library names, and `Show.Y.S01E03.Third.mkv`
   keeps its name.
 - `_removed/` holds the 2 old `INFO.yaml` files and the sample.
+
+## The end-to-end test
+
+`tests/e2e/test_examples.py` runs this trial on a copy in a temporary
+folder and compares the end state with `expected-tree.txt`. Run it with
+`pixi run e2e`. When a change of the tool changes the end state on
+purpose, write the output of the step 12 pipeline before `diff` into
+`expected-tree.txt`.
