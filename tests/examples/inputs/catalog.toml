@@ -1,0 +1,69 @@
+# The rules of leg 1. No rule gives the subtitle of case b a language,
+# so the first plan opens 1 ruling.
+
+# i, j: the held show. tidy reads it in leg 2.
+[[rule]]
+match = '^shows/show[.]y/'
+action = 'keep'
+
+# f: the old INFO.yaml of the held film. Its entry and CRC32 value stay.
+[[rule]]
+match = '^movies/film[.]a[.]2001/INFO[.]yaml$'
+action = 'remove'
+kept_entries = ['film.a.2001.mkv']
+
+# f: the held copy.
+[[rule]]
+match = '^movies/film[.]a[.]2001/'
+action = 'keep'
+
+# f: the arrival copy, with a label.
+[[rule]]
+match = '^in/Film[.]A[.]2001[.]Extended'
+movie = 'film.a.2001'
+label = 'extended'
+
+# e: a film of the show.
+[[rule]]
+match = '^in/Show[.]X[.]Film[.]X'
+show = 'show.x'
+season = 0
+film_folder = 's00.film.x'
+episode = 2
+regular_seasons = 2
+
+# d: an extra.
+[[rule]]
+match = '^in/Show[.]X[.]Behind'
+show = 'show.x'
+regular_seasons = 2
+extra = true
+
+# a, b, c: the episodes, the subtitle, and the special.
+[[rule]]
+match = '^in/Show[.]X[.]'
+show = 'show.x'
+regular_seasons = 2
+
+# g: 2 films of a collection, with order tags.
+[[rule]]
+match = '^in/C[.]Collection/Film[.]B'
+collection = 'c'
+movie = 'film.b.2002'
+order = '001.0'
+
+[[rule]]
+match = '^in/C[.]Collection/Film[.]C'
+collection = 'c'
+movie = 'film.c.2003'
+order = '002.0'
+
+# h: the old INFO.yaml of an arrival needs a rule with an action.
+[[rule]]
+match = '^in/Film[.]E[.]2005/INFO[.]yaml$'
+action = 'remove'
+
+# h: the arrival film and its subtitle.
+[[rule]]
+match = '^in/Film[.]E[.]2005/'
+movie = 'film.e.2005'

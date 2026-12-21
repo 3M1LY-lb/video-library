@@ -1,0 +1,25 @@
+{
+  "format": "video-library-tmdb",
+  "version": 1,
+  "kind": "tv",
+  "id": 1001,
+  "language": "en-US",
+  "fetched": "FETCHED",
+  "feeder": "website",
+  "pages": ["https://www.themoviedb.org/tv/1001"],
+  "facts": {
+    "title": "Show Y",
+    "year": 2001,
+    "seasons": [
+      {
+        "number": 1,
+        "name": "Season 1",
+        "episodes": [
+          {"number": 1, "title": "Pilot"},
+          {"number": 2, "title": "Second"},
+          {"number": 3, "title": "Third"}
+        ]
+      }
+    ]
+  }
+}

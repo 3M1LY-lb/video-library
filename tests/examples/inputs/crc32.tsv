@@ -1,0 +1,4 @@
+path	size	expected	actual	result
+in/Film.A.2001.Extended.1080p-GRP.[00000000].mkv	0	00000000	00000000	ok
+in/Film.E.2005/Film.E.2005.1080p-GRP.[00000000].mkv	0	00000000	00000000	ok
+in/Film.E.2005/Film.E.2005.1080p-GRP.[00000000].en.srt	0	00000000	00000000	ok

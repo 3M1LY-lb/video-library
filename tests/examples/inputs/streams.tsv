@@ -1,0 +1,12 @@
+path	container	video_format	width	height	bit_depth	hdr_format	audio
+in/Show.X.S01E01.Pilot.720p-GRP.mkv	Matroska	AVC	1280	720	8		English:AAC:2:
+in/Show.X.S01E02.Second.720p-GRP.mkv	Matroska	AVC	1280	720	8		English:AAC:2:
+in/Show.X.S02E01.Third.720p-GRP.mkv	Matroska	AVC	1280	720	8		English:AAC:2:
+in/Show.X.S00E01.Special.720p-GRP.mkv	Matroska	AVC	1280	720	8		English:AAC:2:
+in/Show.X.Behind.The.Scenes.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+in/Show.X.Film.X.2001.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+in/Film.A.2001.Extended.1080p-GRP.[00000000].mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+in/C.Collection/Film.B.2002.1080p-GRP.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+in/C.Collection/Film.C.2003.1080p-GRP.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+in/Film.E.2005/Film.E.2005.1080p-GRP.[00000000].mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
+movies/film.a.2001/film.a.2001.mkv	Matroska	AVC	1920	1080	8		English:AAC:2:
