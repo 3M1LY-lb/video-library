@@ -4193,7 +4193,21 @@ class LibraryTests(TestCase):
             )
             show.width.assert_called_once_with('shows/x')
 
+        with t.subTest('builds the files once for two reads'):
+            info_file_class.reset_mock()
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
+            t.library.__dict__.pop('_new_infos', None)
+
+            first = t.library._new_infos
+            ret = t.library._new_infos
+
+            t.assertIs(ret, first)
+            t.assertEqual(info_file_class.call_count, 2)
+
         with t.subTest('raises the title stops before the kept values'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             info_shows.side_effect = ValueError('x')
             kept_crc32.side_effect = ValueError('kept crc32')
@@ -4236,6 +4250,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for kept entries without a file'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._kept_entries = {'shows/y': {'a.mkv': 'a', 'b.mkv': 'b'}}
             t.library._carried_entries = {'shows/y': {'b.mkv': 'b'}}
@@ -4251,6 +4267,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes no file for kept entries that all leave'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = {'shows/y': {}}
 
@@ -4259,6 +4277,8 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {'movies/m.2001/INFO.yaml': info_file})
 
         with t.subTest('raises ValueError for kept values without a file'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = {'shows/y': {}}
             kept_crc32.return_value = {'shows/y': {'u.mkv': '0000000A'}}
@@ -4273,6 +4293,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes a file for a kept video whose entries leave'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
@@ -4291,6 +4313,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes a file for the entries of a kept video'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = {'shows/y': {'b.mkv': 'b'}}
@@ -4323,6 +4347,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes a file for a kept video that a video leaves'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = t.library._kept_entries
             t.library._left_without_entry = frozenset({'shows/y'})
@@ -4338,6 +4364,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError when a kept video loses no entry'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._carried_entries = t.library._kept_entries
             t.library._left_without_entry = frozenset()
@@ -4352,6 +4380,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('leaves out a video outside the Kodi libraries'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'o.mp4': placement('other')}
             t.library._rules = {'o.mp4': rule(other='other/pack')}
@@ -4364,6 +4394,8 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, {})
 
         with t.subTest('computes no item for a video with a carried entry'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'m.mkv': placement('movie', crc32='')}
@@ -4391,6 +4423,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of a copy'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'c.mkv': placement(
@@ -4424,6 +4458,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of an episode in a film folder'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'f.mkv': placement(
@@ -4465,6 +4501,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of a video in its folder under no key'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
                 'shows/x/c.mkv': placement(
@@ -4499,6 +4537,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('marks the item of a video that the plan moves'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
@@ -4534,6 +4574,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('writes the INFO.yaml of a film in a collection'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.catalog.collections = dict.fromkeys(['saga'])
             t.library.__dict__.pop('_tree', None)
             info_file_class.reset_mock()
@@ -4573,6 +4615,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for kept videos that lose entries'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library._moved = frozenset()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {
@@ -4615,6 +4659,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError for kept videos without a new file'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._kept_videos = {
                 'shows/x': ['shows/x/x.mkv'],
@@ -4676,6 +4722,8 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('raises ValueError on an old id without a new file'):
+            info_shows.reset_mock()
+            kept_crc32.reset_mock()
             vars(t.library).pop('_new_infos', None)
             t.library._new_namesakes = []
             dropped_videos.return_value = []

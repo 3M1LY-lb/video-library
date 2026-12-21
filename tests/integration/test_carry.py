@@ -1381,6 +1381,7 @@ class CarriedValuesTests(TestCase):
             out = t.base / 'k/plan'
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
+
             check = check_plan(
                 inputs['listing'], out / 'plan.tsv', catalog=inputs['catalog']
             )
