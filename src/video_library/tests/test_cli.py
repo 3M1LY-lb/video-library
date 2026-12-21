@@ -819,6 +819,32 @@ class SkipTests(TestCase):
                 )
 
 
+class DateTests(TestCase):
+    """Unit tests for video_library.cli._date."""
+
+    def test_returns_a_date(t) -> None:
+        ret = cli._date('2001-02-03')
+        t.assertEqual(ret, '2001-02-03')
+
+    def test_refuses_a_text_other_than_a_date(t) -> None:
+        for text, shown in (
+            ('2001-02-30', "'2001-02-30'"),
+            ('20010203', "'20010203'"),
+            ('2001-W05-3', "'2001-W05-3'"),
+            ('2001-02-03\t', "'2001-02-03\\t'"),
+            ('2001-02-03\u3164', "'2001-02-03\\u3164'"),
+            ('', "''"),
+        ):
+            with t.subTest(text):
+                with t.assertRaises(ArgumentTypeError) as caught:
+                    cli._date(text)
+                t.assertEqual(
+                    str(caught.exception),
+                    'no date of the calendar in the form 2001-02-03: '
+                    f'{shown}; give the date of the CRC32 test in that form',
+                )
+
+
 class InspectLinesTests(TestCase):
     """Unit tests for video_library.cli._inspect_lines."""
 

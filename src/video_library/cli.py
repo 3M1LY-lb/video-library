@@ -384,6 +384,17 @@ def _value(text: str) -> str:
     return text
 
 
+def _date(text: str) -> str:
+    """Return a date of the calendar in the form `2001-02-03`.
+
+    Raises
+    ------
+    ArgumentTypeError
+        The text is no date of the calendar in that form.
+    """
+    raise NotImplementedError
+
+
 def _plan(arguments: Namespace) -> int:
     """Write the plan and print its counts, or report a stop without a
     traceback."""

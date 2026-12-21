@@ -529,6 +529,21 @@ class PlanCommandTests(TestCase):
             '--out', str(t.out),
         )  # fmt: skip
 
+    def test_verified_on(t) -> None:
+        arguments = list(t.plan_arguments)
+        arguments[arguments.index('2001-02-03')] = '20010203'
+
+        ret = run(*arguments)
+
+        t.assertEqual(ret.returncode, 2)
+        t.assertIn(
+            'argument --verified-on: no date of the calendar in the form '
+            "2001-02-03: '20010203'; give the date of the CRC32 test in "
+            'that form\n',
+            ret.stderr,
+        )
+        t.assertFalse(t.out.exists())
+
     def test_plan(t) -> None:
         ret = run(*t.plan_arguments)
 
