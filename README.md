@@ -3076,15 +3076,18 @@ When the plan places a video beside a video that keeps a path of another
 letter case, the plan writes a new `INFO.yaml`. `plan` then stops with
 `kept videos without kept entries: <paths>; kept_entries leaves out an
 entry of each` when the old file holds an entry of the kept video under
-its file name or under a range key. After the count lines, the command
-prints 1 `note:` line for that stop: add the key of the old entry of
-each kept video to `kept_entries` in the rule of the old `INFO.yaml` in
-`catalog.toml`, then run `plan` again. The key is the file name of the
-video, which the line names, the episode code, or a range key that
-covers only kept videos. A range key that also covers a placed video has
-no hand step: `plan` then stops with `kept entries cover new files`. The
-command reads no `INFO.yaml`, so it cannot name such a key, and it
-cannot tell whether `plan` stops.
+its file name, its episode code, or a range key. For that stop, the
+rule of the old `INFO.yaml` in `catalog.toml` holds the line
+`kept_entries = [<names>]` as a comment, with the file name of each
+kept video as a TOML text. After the count lines, the command prints 1
+`note:` line with that line: remove the `#` before it, then run `plan`
+again. Where the old entry has an episode code or a range key over kept
+videos only, put that key in place of the file name. A range key that
+also covers a placed video has no hand step: `plan` then stops with
+`kept entries cover new files`. The command reads no `INFO.yaml`, so it
+cannot name such a key, and it cannot tell whether `plan` stops. The
+line stays a comment, because a file name that is not a key of the old
+file stops `plan` with `no entry <name> in <INFO.yaml>`.
 
 To find the files at their own paths, the command runs the planner of
 `plan` in memory on its listing and on its catalog without those
