@@ -4105,7 +4105,7 @@ class LibraryTests(TestCase):
         t.library._left_without_entry = frozenset()
         t.library._kept_videos = {}
         kept_crc32.return_value = {'shows/x': sentinel.kept_crc32}
-        t.library._kept_dates = {'shows/x': '1999-01-01'}
+        t.library._kept_dates = {'shows/x': {'k.mkv': '1999-01-01'}}
         t.library._kept_files = {'shows/x': sentinel.kept_files}
         t.library._copy_cases = {}
         t.library._unkeyed = frozenset()
@@ -4152,7 +4152,7 @@ class LibraryTests(TestCase):
                         verified_on='2001-02-03',
                         kept_entries={},
                         kept_crc32={},
-                        kept_verified_on='',
+                        kept_verified_on={},
                         kept_files=[],
                         collection='',
                         order='',
@@ -4183,7 +4183,7 @@ class LibraryTests(TestCase):
                         verified_on='2001-02-03',
                         kept_entries=sentinel.kept,
                         kept_crc32=sentinel.kept_crc32,
-                        kept_verified_on='1999-01-01',
+                        kept_verified_on={'k.mkv': '1999-01-01'},
                         kept_files=sentinel.kept_files,
                         collection='',
                         order='',
@@ -4415,7 +4415,7 @@ class LibraryTests(TestCase):
                 verified_on='2001-02-03',
                 kept_entries=sentinel.carried,
                 kept_crc32={},
-                kept_verified_on='',
+                kept_verified_on={},
                 kept_files=[],
                 collection='',
                 order='',
@@ -4607,7 +4607,7 @@ class LibraryTests(TestCase):
                 verified_on='2001-02-03',
                 kept_entries={},
                 kept_crc32={},
-                kept_verified_on='',
+                kept_verified_on={},
                 kept_files=[],
                 collection='saga',
                 order='020.0',
@@ -6037,49 +6037,36 @@ class LibraryTests(TestCase):
 
             ret = t.library._kept_dates
 
-            t.assertEqual(ret, {'shows/x': '2001-01-01'})
+            t.assertEqual(ret, {'shows/x': {'x.s01e01.mkv': '2001-01-01'}})
             old_date.assert_called_once_with(
                 t.library,
                 'shows/x/INFO.yaml',
                 t.library._kept_infos['shows/x'],
             )
 
-        with t.subTest('returns the date of each old file with a value'):
+        with t.subTest('gives each moved value its own date'):
+            old_date.reset_mock()
             t.library.__dict__.pop('_kept_dates', None)
             t.library._moved_crc32 = {
-                'shows/x': {'x.s01e02.mkv': ('0000000A', '2001-01-01')},
-            }
-
-            ret = t.library._kept_dates
-
-            t.assertEqual(ret, {'shows/x': '2001-01-01'})
-
-        with t.subTest('returns the one date of the moved values'):
-            t.library.__dict__.pop('_kept_dates', None)
-            t.library._moved_crc32 = {
-                'shows/y': {
-                    'y.s01e01.mkv': ('0000000B', '2002-03-04'),
-                    'y.s01e02.mkv': ('0000000C', '2002-03-04'),
-                },
+                'shows/x': {'x.s01e02.mkv': ('0000000B', '2002-03-04')},
+                'shows/y': {'y.s01e01.mkv': ('0000000C', '2002-03-04')},
             }
 
             ret = t.library._kept_dates
 
             t.assertEqual(
-                ret, {'shows/x': '2001-01-01', 'shows/y': '2002-03-04'}
+                ret,
+                {
+                    'shows/x': {
+                        'x.s01e01.mkv': '2001-01-01',
+                        'x.s01e02.mkv': '2002-03-04',
+                    },
+                    'shows/y': {'y.s01e01.mkv': '2002-03-04'},
+                },
             )
 
-        with t.subTest("returns '' for the values of two dates"):
-            t.library.__dict__.pop('_kept_dates', None)
-            t.library._moved_crc32 = {
-                'shows/x': {'x.s01e03.mkv': ('0000000D', '2002-03-04')},
-            }
-
-            ret = t.library._kept_dates
-
-            t.assertEqual(ret, {'shows/x': ''})
-
         with t.subTest('leaves out the date of an old file without a value'):
+            old_date.reset_mock()
             t.library.__dict__.pop('_kept_dates', None)
             t.library._old_crc32 = {'shows/x': {}}
             t.library._moved_crc32 = {
@@ -6088,7 +6075,7 @@ class LibraryTests(TestCase):
 
             ret = t.library._kept_dates
 
-            t.assertEqual(ret, {'shows/x': '2002-03-04'})
+            t.assertEqual(ret, {'shows/x': {'x.s01e03.mkv': '2002-03-04'}})
 
         with t.subTest('returns no date for an old file whose values leave'):
             t.library.__dict__.pop('_kept_dates', None)

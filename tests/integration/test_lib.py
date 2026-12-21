@@ -6968,7 +6968,8 @@ class WritePlanTests(TestCase):
                 '    group: TWO\n'
                 'crc32:\n'
                 "  film.three.2003.4k.mkv: 'AABBCCDD'\n"
-                "  film.three.2003.cut.mkv: '11223344'\n",
+                "  film.three.2003.cut.mkv: '11223344'\n"
+                'crc32_verified: 2000-01-01\n',
             )
 
         with t.subTest('keeps the date of a value that moves in'):

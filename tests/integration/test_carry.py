@@ -77,6 +77,26 @@ action = '{action}'
 match = '^shows/'
 action = 'keep'
 """
+KEPT_MOVE_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml\\Z'
+action = 'remove'
+kept_entries = ['s01e02']
+
+[[rule]]
+match = '^shows/y/INFO\\.yaml\\Z'
+action = 'remove'
+kept_entries = ['x.s01e01.mkv']
+
+[[rule]]
+match = '^shows/y/'
+show = 'x'
+regular_seasons = 1
+
+[[rule]]
+match = '^shows/'
+action = 'keep'
+"""
 CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
 STREAM_ROW = '\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t8\t\t\ten:AAC:2:\t\t\n'
 OLD_CRC32 = (
@@ -928,6 +948,36 @@ class CarriedValuesTests(TestCase):
                 for n in (1, 2)
             )
             inputs = inputs_of(t.base / 'o6', first, catalog, merged)
+            copy = inputs['texts'] / 'shows/y/INFO.yaml'
+            copy.parent.mkdir()
+            copy.write_text(second)
+
+            new, problems = plan_of(inputs, 'shows/x')
+            report = inputs['catalog'].parent / 'plan/DISAGREEMENTS.txt'
+
+            t.assertEqual(len(new.crc32), 2)
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+            t.assertIn(
+                'file: shows/x/INFO.yaml\ndate: 2001-01-01\n'
+                'other date: 2001-01-02, values: 1\n',
+                report.read_text(),
+            )
+
+        with t.subTest('the kept dates of two old files'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/s01/x.s01e02.mkv',
+                'shows/y/INFO.yaml',
+                'shows/y/x.s01e01.mkv',
+            )
+            first, second = (
+                f'files:\n  {key}:\n    group: GRP\n'
+                f"crc32:\n  {key}: '0000000{n}'\n"
+                f'crc32_verified: 2001-01-0{n}\n'
+                for n, key in ((1, 's01e02'), (2, 'x.s01e01.mkv'))
+            )
+            inputs = inputs_of(t.base / 'k6', first, KEPT_MOVE_CATALOG, files)
             copy = inputs['texts'] / 'shows/y/INFO.yaml'
             copy.parent.mkdir()
             copy.write_text(second)

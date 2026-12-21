@@ -112,7 +112,7 @@ class InfoFileTests(TestCase):
             verified_on='2001-02-03',
             kept_entries={},
             kept_crc32={},
-            kept_verified_on='',
+            kept_verified_on={},
             kept_files=[],
             library_folder='',
             # Default: collection='',
@@ -655,7 +655,7 @@ class InfoFileTests(TestCase):
 
     def test__crc32_verified(t) -> None:
         t.info_file._failed_names = []
-        for name, dates, carries, expected in (
+        for name, dates, merges, expected in (
             ('takes one date',
              {'a.mkv': '2001-02-03', 'b.mkv': '2001-02-03'}, False,
              '2001-02-03'),
@@ -665,15 +665,15 @@ class InfoFileTests(TestCase):
              {'a.mkv': '2001-02-03', 'b.mkv': ''}, False, ''),
             ('takes no date of a value without one', {'a.mkv': ''}, False, ''),
             ('takes no date without a value', {}, False, ''),
-            ('takes the oldest date beside a carried value',
+            ('takes the oldest date of merged dates',
              {'a.mkv': '2001-02-03', 'b.mkv': '1999-01-01'}, True,
              '1999-01-01'),
-            ('takes no date beside a carried value without one',
+            ('takes no date of merged dates beside a value without one',
              {'a.mkv': '1999-01-01', 'b.mkv': ''}, True, ''),
         ):  # fmt: skip
             with t.subTest(name):
                 t.info_file._test_dates = dates
-                t.info_file._carries_crc32 = carries
+                t.info_file._merges_dates = merges
                 t.info_file.__dict__.pop('_crc32_verified', None)
 
                 ret = t.info_file._crc32_verified
@@ -700,6 +700,7 @@ class InfoFileTests(TestCase):
         with t.subTest('takes a failed test without a carried value'):
             t.info_file._test_dates = {'a.mkv': '2001-02-03', 'b.mkv': ''}
             t.info_file._carries_crc32 = False
+            t.info_file._merges_dates = False
             t.info_file._failed_names = ['b.mkv']
             t.info_file.__dict__.pop('_crc32_verified', None)
 
@@ -721,8 +722,11 @@ class InfoFileTests(TestCase):
                 crc32_verified='2000-01-01',
             ),
         ]
-        t.info_file._kept_crc32 = {'k.mkv': '0000000C'}
-        t.info_file._kept_verified_on = '1999-01-01'
+        t.info_file._kept_crc32 = {'k.mkv': '0000000C', 'l.mkv': '0000000E'}
+        t.info_file._kept_verified_on = {
+            'k.mkv': '1999-01-01',
+            'l.mkv': '1999-01-02',
+        }
 
         ret = t.info_file._test_dates
 
@@ -733,6 +737,7 @@ class InfoFileTests(TestCase):
                 'b.mkv': '',
                 'd.mkv': '2000-01-01',
                 'k.mkv': '1999-01-01',
+                'l.mkv': '1999-01-02',
             },
         )
 
@@ -770,17 +775,36 @@ class InfoFileTests(TestCase):
 
         t.assertEqual(ret, ['b.mkv', 'c.mkv'])
 
+    def test__merges_dates(t) -> None:
+        for name, carried, kept, expected in (
+            ('merges beside a carried value', True, {}, True),
+            ('merges kept values of two dates',
+             False, {'a.mkv': '1999-01-01', 'b.mkv': '2001-01-01'}, True),
+            ('merges no kept values of one date',
+             False, {'a.mkv': '1999-01-01', 'b.mkv': '1999-01-01'}, False),
+            ('merges no kept value of one date beside one without a date',
+             False, {'a.mkv': '1999-01-01', 'b.mkv': ''}, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_file._carries_crc32 = carried
+                t.info_file._kept_verified_on = kept
+                t.info_file.__dict__.pop('_merges_dates', None)
+
+                ret = t.info_file._merges_dates
+
+                t.assertEqual(ret, expected)
+
     def test_crc32_dates(t) -> None:
         t.info_file._crc32_verified = '1999-01-01'
-        for name, carries, others, expected in (
-            ('gives the dates beside a carried value',
+        for name, merges, others, expected in (
+            ('gives the dates of merged dates',
              True, {'2001-02-03': 1}, ('1999-01-01', {'2001-02-03': 1})),
             ('gives none for one date', True, {}, None),
-            ('gives none without a carried value',
+            ('gives none without merged dates',
              False, {'2001-02-03': 1}, None),
         ):  # fmt: skip
             with t.subTest(name):
-                t.info_file._carries_crc32 = carries
+                t.info_file._merges_dates = merges
                 t.info_file._other_dates = others
                 t.info_file.__dict__.pop('crc32_dates', None)
 

@@ -360,6 +360,12 @@ class InfoFile:
         ]  # fmt: skip
 
     @cached_property
+    def _merges_dates(self) -> bool:
+        """Whether the file takes the oldest date of its values: beside a
+        carried value, or with kept values of more than one date."""
+        raise NotImplementedError
+
+    @cached_property
     def crc32_dates(self) -> tuple[str, dict[str, int]] | None:
         """The test date of the file and the count of the CRC32 values of
         each other test date, when a value carries and the values hold
