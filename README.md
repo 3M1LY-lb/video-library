@@ -3339,9 +3339,15 @@ PYTHONPATH=src python3 -m unittest discover -s tests -t .
 ```
 
 The first command runs the unit tests beside the code. The second runs the
-integration tests, the command-line tests, and the oracle tests under
-`tests/`. The oracle tests pin the outputs of `plan` and `check`, and
-`tests/oracle/README.md` states how to record them again.
+integration tests, the command-line tests, the end-to-end test, and the
+oracle tests under `tests/`. The oracle tests pin the outputs of `plan`
+and `check`, and `tests/oracle/README.md` states how to record them again.
+
+`tests/examples/` holds an example library of mostly empty files with
+synthetic names, its inputs, and its expected end state. Its `README.md`
+guides one full trial of the tool on a copy. The end-to-end test
+`tests/e2e/test_examples.py` runs that trial on a copy in a temporary
+folder and compares the end state; `pixi run e2e` runs it alone.
 
 ## Pixi environment
 
