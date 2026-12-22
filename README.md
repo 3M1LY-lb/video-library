@@ -8,21 +8,25 @@ act as the plan says. A command changes the drive only with `--real`.
 ## Safety model
 
 - `plan` changes no file on the drive. `preflight`, `apply`, and `delete`
-  run the independent plan check first, and they stop when a row fails.
+  run the independent plan check first, and they stop when a row fails
+  (group [0001](docs/decisions/0000-foundational/0001-plan-and-records/)).
 - A drive command that changes the drive is a dry run unless you give
   `--real`. A `remove` row moves its file to `_removed/`, and a journal
   off the drive lets `undo` reverse the moves of an `apply` run.
-  `delete --real` deletes a file, and `undo` cannot reverse a delete.
+  `delete --real` deletes a file, and `undo` cannot reverse a delete
+  (group [0013](docs/decisions/0000-foundational/0013-drive-safety/)).
 - The tool does not trust its inputs: it refuses a path that holds a
-  control character or that leaves the root of a run.
+  control character or that leaves the root of a run
+  (group [0019](docs/decisions/0000-foundational/0019-untrusted-input/)).
 - The tool does not need a third-party package at run time. Start a drive
   run as `python3 -I bin/video-library`, so that no file in the current
-  folder takes the place of a module.
+  folder takes the place of a module
+  ([0041](docs/decisions/0000-foundational/0037-development-process/0041-stdlib-only.md)).
 
 ## Status
 
 video-library is in development. The add workflow for new films is in
-progress.
+progress ([0047](docs/decisions/0047-add-workflow.md)).
 
 ## Who built what
 
@@ -47,6 +51,10 @@ done
 ## License
 
 MIT: see [LICENSE](LICENSE).
+
+## Decisions
+
+[docs/decisions/](docs/decisions/) records the decisions and their reasons.
 
 ## Commands
 
