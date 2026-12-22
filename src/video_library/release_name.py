@@ -78,7 +78,6 @@ EDITION = re.compile(
 )
 EDITION_NAMES = {'imax': 'IMAX'}
 LEADING_GROUP = re.compile(r'^\[([^\]]+)\]')
-BRACKET_TEXT = re.compile(r'\[([^\]]*)\]')
 TRAILING_GROUP = re.compile(r'-([a-z0-9]+(?:\.[a-z0-9]+)*)$', re.IGNORECASE)
 # A group can also follow a dot after a codec, a channel pair, or both, at
 # the end of the name, such as `x264.5.1.GRP`. This form goes first, because
@@ -270,7 +269,7 @@ class ReleaseName:
             return leading.group(1)
         bracketed = [
             text
-            for text in BRACKET_TEXT.findall(self._bare)
+            for text in _bracket_texts(self._bare)
                 if _group_like(text)
         ]  # fmt: skip
         if bracketed:
@@ -457,7 +456,10 @@ def _group_like(text: str) -> bool:
 def _bracket_texts(text: str) -> list[str]:
     """Return the text inside each `[` group of `text`, as
     `_bracket_spans` reads the groups of `[` alone."""
-    raise NotImplementedError
+    return [
+        text[start + 1 : stop - 1]
+        for start, stop in _bracket_spans(text, _SQUARE_CLOSERS)
+    ]
 
 
 def _tags_only(text: str) -> bool:
