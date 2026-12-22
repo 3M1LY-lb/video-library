@@ -366,13 +366,14 @@ class Identity:
     def _ruled(self) -> Rule | str | None:
         """The rule of `_table` as the catalog reads it, or the refusal of
         the catalog; None without the facts of a rule: a folder below the
-        root, a name form of a cache entry, a walk that does not stop, and a
-        folder name in UTF-8."""
+        root, a name form of a cache entry, a walk that does not stop, a
+        folder name in UTF-8, and no question of a show folder."""
         if (
             not self.place
             or not self._name_form
             or self._walk.stop
             or self._name_questions
+            or self._show_questions
         ):
             return None
         try:
@@ -446,25 +447,29 @@ class Identity:
     @cached_property
     def _name_form(self) -> str:
         """The library name of the title: the name of the `FilmTitle` of a
-        film; for a show the slug of the cache title, with the year of the
-        cache, or else of the name, after a dot; an empty text without a
-        cache entry."""
+        film or of the `ShowTitle` of a show; an empty text without a cache
+        entry."""
         if self._answer.entry is None:
             return ''
         if self._kind.key == 'movie':
             return FilmTitle(
                 self._answer.entry.title, self._answer.entry.year, self._year
             ).name
-        words = slug(self._answer.entry.title)
-        year = self._answer.entry.year or self._year
-        if words and year:
-            return f'{words}.{year}'
-        return words
+        return ShowTitle(
+            self._answer.entry.title,
+            self._answer.entry.year,
+            self._year,
+            self._other_shows,
+        ).name
 
     @cached_property
     def _other_shows(self) -> list[str]:
         """The name of each folder of `_show_folders` of another show."""
-        raise NotImplementedError
+        return [
+            name
+            for name, holds in self._show_folders.items()
+                if holds is False
+        ]  # fmt: skip
 
     @cached_property
     def _show_folders(self) -> dict[str, bool | None]:
@@ -472,37 +477,63 @@ class Identity:
         the show of the cache entry, with or without its year word, and
         whether it holds that show, as `_holds_show` gives it; empty for a
         film and without a cache entry."""
-        raise NotImplementedError
+        if self._kind.key != 'show' or self._answer.entry is None:
+            return {}
+        return {
+            name: self._holds_show(name)
+            for name in self._library_shows
+                if self._show_names & {slug(name), name_key(name)[0]}
+        }  # fmt: skip
 
     @cached_property
     def _library_shows(self) -> list[str]:
         """The name of each folder directly in `shows/`."""
-        raise NotImplementedError
+        return [
+            folder.path.removeprefix('shows/')
+            for folder in self._tree.sub_folders.get('shows', [])
+        ]
 
     @cached_property
     def _show_names(self) -> set[str]:
         """The names by which the cache finds the show of its entry: the
         slug of each title, and the name of each pin."""
-        raise NotImplementedError
+        pins = self._cache.pin_names('tv', self._answer.entry.id)
+        return self._answer.entry.names.union(pins)
 
     def _holds_show(self, name: str) -> bool | None:
         """Return whether the show folder `name` holds the show of the cache
         entry: the cache finds the id of that show for the folder, and no
         other year. Where the cache finds no single show, `_same_year`
         decides. None stands for a folder that can hold another show."""
-        raise NotImplementedError
+        words, year = name_key(name)
+        same = self._same_year(words, year)
+        try:
+            ident = self._cache.find('tv', words, year)
+        except ValueError:
+            # Also a pin of the name to a show of another year.
+            return same
+        if ident != self._answer.entry.id:
+            return False
+        if None in (year, self._show_year) or year == self._show_year:
+            return True
+        return same
 
     def _same_year(self, words: str, year: int | None) -> bool | None:
         """Return whether the year word `year` of a show folder of the name
         `words` is the year of the show. None stands for a year that is not
         known, and for `words` that are no title of the show: the year word
         can then be the last word of the title."""
-        raise NotImplementedError
+        if words not in self._answer.entry.names or None in (
+            year,
+            self._show_year,
+        ):
+            return None
+        return year == self._show_year
 
     @cached_property
     def _show_year(self) -> int | None:
         """The year of the show: of the cache entry, or else of the name."""
-        raise NotImplementedError
+        return self._answer.entry.year or self._year
 
     @cached_property
     def _table(self) -> str:
@@ -610,8 +641,8 @@ class Identity:
     @cached_property
     def _found_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
-        library, the cache, the rule, the new path, the match, and the
-        other arrivals."""
+        library, the cache, the show folders, the rule, the new path, the
+        match, and the other arrivals."""
         return [
             *self._walk_questions,
             *self._name_questions,
@@ -621,6 +652,7 @@ class Identity:
             *self._held_questions,
             *self._namesake_questions,
             *self._answer_questions,
+            *self._show_questions,
             *self._rule_questions,
             *self._path_questions,
             *self._fit_questions,
@@ -875,26 +907,74 @@ class Identity:
         folder that holds the show at another name than the rule gives,
         and of the folder of another show at the name of the rule; none
         without a name form."""
-        raise NotImplementedError
+        if not self._name_form:
+            return []
+        if self._unclear_shows:
+            return [
+                record_fields(
+                    self._unclear_question(name), path=f'shows/{name}'
+                )
+                for name in self._unclear_shows
+            ]
+        return [
+            *(
+                record_fields(
+                    self._other_name_question(name), path=f'shows/{name}'
+                )
+                for name, holds in self._show_folders.items()
+                    if holds and name != self._name_form
+            ),
+            *(
+                record_fields(
+                    'question: another show holds the folder of this name: '
+                    'write the rule by hand',
+                    path=f'shows/{name}',
+                )
+                for name in self._other_shows
+                    if slug(name) == self._name_form
+            ),
+        ]  # fmt: skip
 
     def _unclear_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` of
         `_unclear_shows`: a pin, or also a rename when the year word of
         the folder can be the last word of the title. A folder at the name of
         the rule gets the pin."""
-        raise NotImplementedError
+        words = name_key(name)[0]
+        if words in self._answer.entry.names or name == self._name_form:
+            return (
+                'question: the cache does not tell the show of a folder of '
+                f'this name: lookup pin --name {words}, then '
+                f'--id {self._answer.entry.id}'
+            )
+        return (
+            'question: the year word of a folder does not tell its show: '
+            f'rename it to {self._name_form}, or lookup pin --name {words} '
+            'for another show'
+        )
 
     def _other_name_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` that holds
         the show at another name than the rule gives: `tidy`, or the way out
         where `tidy` keeps the name."""
-        raise NotImplementedError
+        if self._show_year is None and name_key(name)[1]:
+            way = 'add its year to the arrival name'
+        else:
+            way = 'merge its 2 folders by hand'
+        return (
+            'question: the library holds the show at another name: run tidy '
+            f'on it first, or {way}'
+        )
 
     @cached_property
     def _unclear_shows(self) -> list[str]:
         """The name of each folder of `_show_folders` that can hold the show
         of the cache entry or another show."""
-        raise NotImplementedError
+        return [
+            name
+            for name, holds in self._show_folders.items()
+                if holds is None
+        ]  # fmt: skip
 
     @cached_property
     def _rule_questions(self) -> list[list[str]]:

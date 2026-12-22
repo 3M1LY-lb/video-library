@@ -456,7 +456,7 @@ class Cache:
         ValueError
             The pin file cannot be read or breaks its form.
         """
-        raise NotImplementedError
+        return self._pins.names(kind, ident)
 
     def unpin(self, kind: str, name: str) -> list[str]:
         """Remove the pin of the name `name` of `kind` from the pin file.
