@@ -1,10 +1,161 @@
+"""Tests of the writer module, and the guard that no other module of the
+package writes a file.
+"""
+
+import ast
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+import video_library
 from video_library.wholefile import BadTarget, append_flushed
+
+PACKAGE = Path(video_library.__file__).parent
+WRITER = 'wholefile.py'
+# Each write outside the writer, with its reason.
+EXCEPTIONS = {
+    ('apply.py', 'DriveRun._write_partial'): (
+        'It makes the scratch file of a create row on the drive. A write '
+        'on the drive is a step of the journal, not a file of the tool.'
+    ),
+    ('apply.py', 'DriveRun._scratch_file'): (
+        'It makes an empty file of the rename probe on the drive, and the '
+        'probe removes it.'
+    ),
+}
+WRITE_CALLS = frozenset(
+    (
+        'write_text', 'write_bytes', 'touch', 'mkstemp',
+        'NamedTemporaryFile', 'copyfile', 'copyfileobj', 'copy2', 'copytree',
+    )
+)  # fmt: skip
+# The last name alone does not tell these calls from a copy of a dict.
+SHUTIL_CALLS = frozenset(('copy', 'move', 'shutil.copy', 'shutil.move'))
+# An os.open for a write names one of these flags.
+WRITE_FLAGS = frozenset(
+    ('O_WRONLY', 'O_RDWR', 'O_CREAT', 'O_APPEND', 'O_TRUNC', 'O_TMPFILE')
+)
+
+
+class WriterTests(TestCase):
+    """The guard on the modules of the package video_library. It cannot
+    see a flag, a mode or a function that only a run knows, such as flags
+    from another module."""
+
+    def test_modules(t) -> None:
+        found = {
+            (str(path.relative_to(PACKAGE)), place)
+            for path in PACKAGE.rglob('*.py')
+                if path.name != WRITER
+                and 'tests' not in path.relative_to(PACKAGE).parts
+            for place in write_places(ast.parse(path.read_text()))
+        }  # fmt: skip
+
+        t.assertEqual(found, set(EXCEPTIONS))
+
+    def test_write_places(t) -> None:
+        for source in (
+            "path.write_text('x')",
+            "path.write_bytes(b'x')",
+            "path.open('ab')",
+            "path.open(mode='r+')",
+            'path.open(mode)',
+            "open(path, 'w')",
+            "open(path, mode='x')",
+            'open(path, mode)',
+            "os.fdopen(descriptor, 'wb')",
+            "fdopen(descriptor, 'a')",
+            'os.open(path, os.O_RDWR)',
+            'os_open(path, FLAGS | O_CREAT)',
+            'from os import O_WRONLY as FLAG',
+            'path.touch()',
+            'mkstemp(dir=folder)',
+            'NamedTemporaryFile(dir=folder)',
+            'shutil.copyfile(old, new)',
+            'shutil.copyfileobj(source, target)',
+            'shutil.copy(old, new)',
+            'shutil.copy2(old, new)',
+            'shutil.copytree(old, new)',
+            'shutil.move(old, new)',
+            'move(old, new)',
+        ):
+            with t.subTest(source, kind='a write'):
+                tree = ast.parse(f'class A:\n def b(t):\n  {source}')
+
+                ret = list(write_places(tree))
+
+                t.assertEqual(ret, ['A.b'])
+        for source in (
+            'path.open()',
+            "path.open('rb')",
+            'open(path)',
+            'words.copy()',
+            "open(path, 'r', encoding='utf-8')",
+            "os.fdopen(descriptor, 'rb', closefd=False)",
+            'os.open(path, os.O_RDONLY | flags, dir_fd=folder)',
+        ):
+            with t.subTest(source, kind='a read'):
+                ret = list(write_places(ast.parse(source)))
+
+                t.assertEqual(ret, [])
+
+
+def write_places(node: ast.AST, place: str = '') -> Iterator[str]:
+    """Yield the class and function path of each write of a file in the
+    syntax tree `node`, which lies at `place`."""
+    for child in ast.iter_child_nodes(node):
+        if writes(child):
+            yield place
+        if isinstance(child, ast.ClassDef | ast.FunctionDef):
+            yield from write_places(child, f'{place}.{child.name}'.strip('.'))
+        else:
+            yield from write_places(child, place)
+
+
+def writes(node: ast.AST) -> bool:
+    """Return whether `node` itself writes a file: a call that writes,
+    makes or copies a file, an open in a write mode, or the name of a
+    write flag."""
+    if isinstance(node, ast.alias):
+        return node.name in WRITE_FLAGS
+    if not isinstance(node, ast.Call):
+        return name_of(node) in WRITE_FLAGS
+    name = name_of(node.func)
+    return (
+        name in WRITE_CALLS
+        or ast.unparse(node.func) in SHUTIL_CALLS
+        or (name in ('open', 'fdopen') and mode_writes(node))
+    )
+
+
+def name_of(node: ast.AST) -> str:
+    """Return the last name of a name or an attribute, or no text."""
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return node.id if isinstance(node, ast.Name) else ''
+
+
+def mode_writes(call: ast.Call) -> bool:
+    """Return whether the mode of an open is a write mode. A mode that is
+    not a text in the source counts as one."""
+    if ast.unparse(call.func) == 'os.open':
+        # It takes flags, not a mode.
+        return False
+    # The mode is the first argument of a path method, and the second one
+    # of open and of fdopen.
+    path_method = isinstance(call.func, ast.Attribute) and (
+        call.func.attr == 'open'
+    )
+    modes = [word.value for word in call.keywords if word.arg == 'mode']
+    modes += call.args[0 if path_method else 1 :][:1]
+    return any(
+        not isinstance(mode, ast.Constant)
+        or set(str(mode.value)) & set('wax+')
+        for mode in modes
+    )
 
 
 class AppendFlushedTests(TestCase):
