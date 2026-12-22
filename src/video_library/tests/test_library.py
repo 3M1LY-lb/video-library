@@ -716,7 +716,7 @@ class LibraryTests(TestCase):
     def test_cleared_suspects(t) -> None:
         t.library._carryover = Mock(spec=library.Carryover)
         t.library._targets = {'c.mkv': 'shows/x/c.mkv', 'd.mkv': 'd.mkv'}
-        t.library._carryover.carried_suspects = frozenset({'d.mkv', 'c.mkv'})
+        t.library._carryover.suspects = frozenset({'d.mkv', 'c.mkv'})
 
         ret = t.library.cleared_suspects
 
@@ -3991,7 +3991,7 @@ class LibraryTests(TestCase):
         )
         t.library._info_videos = {'movies/g.2001': [sentinel.video]}
         t.library._carryover.old_infos = {'shows/x': sentinel.old_info}
-        t.library._carryover.folder_old_ids = {'shows/x': [1001]}
+        t.library._carryover.old_ids = {'shows/x': [1001]}
         info_title.return_value = sentinel.info_title
 
         ret = t.library._info_titles
@@ -4107,7 +4107,7 @@ class LibraryTests(TestCase):
             crc32_facts, {'m.mkv': crc32_facts('0000ABCD', True, carried=True)}
         )
         info_file = info_file_class.return_value
-        t.library._carryover.leaving_entry_files = []
+        t.library._carryover.leaving_files = []
         t.library._new_namesakes = []
         t.library._placements = {
             'e.mkv': placement(
@@ -4136,7 +4136,7 @@ class LibraryTests(TestCase):
         t.library._carryover.carried_entries = {'shows/x': sentinel.kept}
         t.library._carryover.carried = {}
         kept_crc32.return_value = {'shows/x': sentinel.kept_crc32}
-        t.library._carryover.kept_dates = {'shows/x': {'k.mkv': '1999-01-01'}}
+        t.library._carryover.dates = {'shows/x': {'k.mkv': '1999-01-01'}}
         t.library._carryover.kept_files = {'shows/x': sentinel.kept_files}
         t.library._copy_cases = {}
         t.library._carryover.unkeyed = frozenset()
@@ -4286,7 +4286,7 @@ class LibraryTests(TestCase):
             t.library._carryover.kept_folders = frozenset({'shows/y'})
             t.library._carryover.kept_files = {'shows/y': sentinel.files}
             kept_crc32.return_value = {'shows/y': sentinel.crc32}
-            t.library._carryover.kept_dates = {'shows/y': sentinel.date}
+            t.library._carryover.dates = {'shows/y': sentinel.date}
 
             ret = t.library._new_infos
 
@@ -4307,7 +4307,7 @@ class LibraryTests(TestCase):
             t.library._carryover.carried_entries = {'shows/y': {'b.mkv': 'b'}}
             t.library._carryover.kept_files = {'shows/y': sentinel.files}
             kept_crc32.return_value = {'shows/y': sentinel.crc32}
-            t.library._carryover.kept_dates = {'shows/y': sentinel.date}
+            t.library._carryover.dates = {'shows/y': sentinel.date}
 
             ret = t.library._new_infos
 
@@ -4573,7 +4573,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for kept entries of leaving files'):
             t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.leaving_entry_files = [
+            t.library._carryover.leaving_files = [
                 'shows/y/a\tb.mkv',
                 'shows/y/b.mkv',
             ]
@@ -4589,7 +4589,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for new videos of one name'):
             t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.leaving_entry_files = []
+            t.library._carryover.leaving_files = []
             t.library._new_namesakes = [
                 ('shows/y\tz/INFO.yaml', ['a\tb.mkv', 'b.mkv'])
             ]
@@ -4617,7 +4617,7 @@ class LibraryTests(TestCase):
                 'f.mkv': ('0000000F', False, '2000-01-06', True, True),
             }
             t.library._new_namesakes = []
-            t.library._carryover.leaving_entry_files = []
+            t.library._carryover.leaving_files = []
             t.library._carryover.carried = {}
             t.library._placements = {
                 path: placement(
@@ -4675,7 +4675,7 @@ class LibraryTests(TestCase):
             t.library.__dict__.pop('_new_infos', None)
             t.library.__dict__.pop('_videos', None)
             t.library._new_namesakes = []
-            t.library._carryover.leaving_entry_files = []
+            t.library._carryover.leaving_files = []
             t.library._carryover.carried = {}
             t.library._placements = {
                 'e.mkv': placement(
@@ -4812,7 +4812,7 @@ class LibraryTests(TestCase):
             'a.mkv': streamed,
             'b.mkv': {'damaged': 'damage'},
         }.get
-        t.library._carryover.carried_suspects = frozenset()
+        t.library._carryover.suspects = frozenset()
         facts = {
             'source': 'WEB',
             'edition': '',
@@ -4928,7 +4928,7 @@ class LibraryTests(TestCase):
             t.library._carryover.old_entries = {
                 'a.mkv': old | {'damaged': 'suspect'}
             }
-            t.library._carryover.carried_suspects = frozenset({'a.mkv'})
+            t.library._carryover.suspects = frozenset({'a.mkv'})
             given_by.side_effect = {'a.mkv': {}}.get
 
             ret = t.library._attributes

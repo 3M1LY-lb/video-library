@@ -68,7 +68,7 @@ class Carryover:
         self._episode_code = episode_code
 
     @cached_property
-    def carried_suspects(self) -> frozenset[str]:
+    def suspects(self) -> frozenset[str]:
         """The old paths of the videos without a damage record whose old
         entry holds `damaged: suspect` and that pass the CRC32 test of this
         run."""
@@ -81,7 +81,7 @@ class Carryover:
         )  # fmt: skip
 
     @cached_property
-    def leaving_entry_files(self) -> list[str]:
+    def leaving_files(self) -> list[str]:
         """The old paths of the listed files that the plan takes out of the
         library roots. The name of each file is a key of the kept entries
         of its library folder, and the file owns that key, or no staying
@@ -367,7 +367,7 @@ class Carryover:
         return infos
 
     @cached_property
-    def kept_dates(self) -> dict[str, dict[str, str]]:
+    def dates(self) -> dict[str, dict[str, str]]:
         """The date of the CRC32 test of each kept value of each new
         INFO.yaml: by the folder of the new file, then by file name. An old
         file without a value in its folder gives no date.
@@ -401,7 +401,7 @@ class Carryover:
         }
 
     @cached_property
-    def folder_old_ids(self) -> dict[str, list[int]]:
+    def old_ids(self) -> dict[str, list[int]]:
         """The TMDb ids that the old files give each new INFO.yaml, by its
         folder, in the order of the old folders."""
         ids: dict[str, list[int]] = {}

@@ -63,7 +63,7 @@ class CarryoverTests(TestCase):
             episode_code=sentinel.episode_code,
         )
 
-    def test__carried_suspects(t) -> None:
+    def test__suspects(t) -> None:
         t.carryover.old_entries = {
             'a.mkv': {'damaged': 'suspect'},
             'b.mkv': {'damaged': 'suspect'},
@@ -78,11 +78,11 @@ class CarryoverTests(TestCase):
             'd.mkv': 'ok',
         }
 
-        ret = t.carryover.carried_suspects
+        ret = t.carryover.suspects
 
         t.assertEqual(ret, frozenset({'a.mkv'}))
 
-    def test__folder_old_ids(t) -> None:
+    def test__old_ids(t) -> None:
         t.carryover._id_folders = {
             'shows/y': {'shows/y', 'shows/z'},
             'shows/x': {'shows/x', 'shows/z'},
@@ -92,7 +92,7 @@ class CarryoverTests(TestCase):
             'shows/y': Mock(spec=['tmdb'], tmdb=1002),
         }
 
-        ret = t.carryover.folder_old_ids
+        ret = t.carryover.old_ids
 
         t.assertEqual(
             ret,
@@ -258,7 +258,7 @@ class CarryoverTests(TestCase):
                 )
 
     @patch.object(Carryover, '_owns', autospec=True, return_value=False)
-    def test__leaving_entry_files(t, owns: Mock) -> None:
+    def test__leaving_files(t, owns: Mock) -> None:
         t.carryover._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
 
         with t.subTest('returns a file with a kept key that leaves'):
@@ -269,25 +269,25 @@ class CarryoverTests(TestCase):
                 'shows/y/x.s01e02.mkv': '',
             }
 
-            ret = t.carryover.leaving_entry_files
+            ret = t.carryover.leaving_files
 
             t.assertEqual(
                 ret, ['shows/x/s01/x.s01e02.mkv', 'shows/x/x.s01e02.mkv']
             )
 
         with t.subTest('leaves out a key that a staying owner holds'):
-            t.carryover.__dict__.pop('leaving_entry_files', None)
+            t.carryover.__dict__.pop('leaving_files', None)
             t.carryover._targets = {
                 'shows/x/extras/x.s01e02.mkv': '',
                 'shows/x/x.s01e02.mkv': 'shows/x/x.s01e02.mkv',
             }
 
-            ret = t.carryover.leaving_entry_files
+            ret = t.carryover.leaving_files
 
             t.assertEqual(ret, [])
 
         with t.subTest('returns an owner that leaves while a namesake stays'):
-            t.carryover.__dict__.pop('leaving_entry_files', None)
+            t.carryover.__dict__.pop('leaving_files', None)
             owns.reset_mock()
             owns.return_value = True
             t.carryover._targets = {
@@ -295,18 +295,18 @@ class CarryoverTests(TestCase):
                 'shows/x/x.s01e02.mkv': '',
             }
 
-            ret = t.carryover.leaving_entry_files
+            ret = t.carryover.leaving_files
 
             t.assertEqual(ret, ['shows/x/x.s01e02.mkv'])
             owns.assert_called_once_with(t.carryover, 'shows/x/x.s01e02.mkv')
 
         with t.subTest('leaves out a file that moves to another folder'):
-            t.carryover.__dict__.pop('leaving_entry_files', None)
+            t.carryover.__dict__.pop('leaving_files', None)
             t.carryover._targets = {
                 'shows/x/x.s01e02.mkv': 'shows/z/z.s01e02.mkv'
             }
 
-            ret = t.carryover.leaving_entry_files
+            ret = t.carryover.leaving_files
 
             t.assertEqual(ret, [])
 
@@ -1283,7 +1283,7 @@ class CarryoverTests(TestCase):
         autospec=True,
         return_value='2001-01-01',
     )
-    def test__kept_dates(t, old_date: Mock) -> None:
+    def test__dates(t, old_date: Mock) -> None:
         t.carryover._kept_infos = {
             'shows/x': Mock(spec=['verified_on'], verified_on='2001-02-03'),
         }
@@ -1292,7 +1292,7 @@ class CarryoverTests(TestCase):
         with t.subTest('checks the date of each old file with a value'):
             t.carryover._moved_crc32 = {}
 
-            ret = t.carryover.kept_dates
+            ret = t.carryover.dates
 
             t.assertEqual(ret, {'shows/x': {'x.s01e01.mkv': '2001-01-01'}})
             old_date.assert_called_once_with(
@@ -1303,13 +1303,13 @@ class CarryoverTests(TestCase):
 
         with t.subTest('gives each moved value its own date'):
             old_date.reset_mock()
-            t.carryover.__dict__.pop('kept_dates', None)
+            t.carryover.__dict__.pop('dates', None)
             t.carryover._moved_crc32 = {
                 'shows/x': {'x.s01e02.mkv': ('0000000B', '2002-03-04')},
                 'shows/y': {'y.s01e01.mkv': ('0000000C', '2002-03-04')},
             }
 
-            ret = t.carryover.kept_dates
+            ret = t.carryover.dates
 
             t.assertEqual(
                 ret,
@@ -1324,22 +1324,22 @@ class CarryoverTests(TestCase):
 
         with t.subTest('leaves out the date of an old file without a value'):
             old_date.reset_mock()
-            t.carryover.__dict__.pop('kept_dates', None)
+            t.carryover.__dict__.pop('dates', None)
             t.carryover._old_crc32 = {'shows/x': {}}
             t.carryover._moved_crc32 = {
                 'shows/x': {'x.s01e03.mkv': ('0000000D', '2002-03-04')},
             }
 
-            ret = t.carryover.kept_dates
+            ret = t.carryover.dates
 
             t.assertEqual(ret, {'shows/x': {'x.s01e03.mkv': '2002-03-04'}})
 
         with t.subTest('returns no date for an old file whose values leave'):
-            t.carryover.__dict__.pop('kept_dates', None)
+            t.carryover.__dict__.pop('dates', None)
             t.carryover._old_crc32 = {'shows/x': {}}
             t.carryover._moved_crc32 = {}
 
-            ret = t.carryover.kept_dates
+            ret = t.carryover.dates
 
             t.assertEqual(ret, {})
 

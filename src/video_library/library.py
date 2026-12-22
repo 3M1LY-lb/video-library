@@ -279,10 +279,10 @@ class Library:
     @cached_property
     def cleared_suspects(self) -> list[tuple[str, str]]:
         """The videos with a carried suspect value that pass the CRC32
-        (`Carryover.carried_suspects`): the old and the new path of each."""
+        (`Carryover.suspects`): the old and the new path of each."""
         return [
             (path, self._targets[path])
-            for path in sorted(self._carryover.carried_suspects)
+            for path in sorted(self._carryover.suspects)
         ]
 
     @cached_property
@@ -1428,8 +1428,8 @@ class Library:
             Two rules give two TMDb ids to one new file.
             A rule gives another TMDb id than the old file.
         """
-        if self._carryover.leaving_entry_files:
-            names = escaped(', '.join(self._carryover.leaving_entry_files))
+        if self._carryover.leaving_files:
+            names = escaped(', '.join(self._carryover.leaving_files))
             raise ValueError(
                 f'kept entries of files that leave their folder: {names}'
             )
@@ -1457,7 +1457,7 @@ class Library:
                 verified_on=self._verified_on,
                 kept_entries=self._carryover.carried_entries.get(folder, {}),
                 kept_crc32=self._carryover.kept_crc32.get(folder, {}),
-                kept_verified_on=self._carryover.kept_dates.get(folder, {}),
+                kept_verified_on=self._carryover.dates.get(folder, {}),
                 kept_files=self._carryover.kept_files.get(folder, []),
                 library_folder=folder,
                 collection=self._info_titles[folder].collection,
@@ -1484,7 +1484,7 @@ class Library:
                 folder,
                 self._info_videos.get(folder, []),
                 self._carryover.old_infos,
-                self._carryover.folder_old_ids.get(folder, []),
+                self._carryover.old_ids.get(folder, []),
             )
             for folder in self._carryover.info_folders
         }
@@ -1901,9 +1901,7 @@ class Library:
                 values[name] = str(facts[name])
             elif source == 'damage':
                 values[name] = self._damage_of.get(path, '')
-            elif (
-                name == 'damaged' and path in self._carryover.carried_suspects
-            ):
+            elif name == 'damaged' and path in self._carryover.suspects:
                 values[name] = ''
             elif source == 'streams':
                 values[name] = getattr(stream, name)
