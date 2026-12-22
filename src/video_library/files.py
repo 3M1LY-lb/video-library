@@ -3,7 +3,7 @@
 import os
 import shutil
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from errno import ELOOP, ENXIO
 from pathlib import Path, PurePosixPath
 from stat import S_ISLNK, S_ISREG
@@ -303,10 +303,12 @@ class PlanFolder:
         Raises
         ------
         ValueError
-            A path leaves the plan folder.
+            A path leaves the plan folder, or a folder of the preview tree
+            is a link. The plan folder itself can be a link.
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
+        self._check_folders(preview)
         self._folder(self._path)
         for name, text in files.items():
             self._file(self._path / name, text)
@@ -316,7 +318,27 @@ class PlanFolder:
             target = self._preview / name
             for folder in reversed(target.relative_to(self._path).parents):
                 self._folder(self._path / folder)
-            write_whole(target, text.encode(), 'preview file')
+            write_whole(
+                target, text.encode(), 'preview file', flags=os.O_NOFOLLOW
+            )
+
+    def _check_folders(self, preview: dict[str, str]) -> None:
+        """Raise BadFile when the preview folder, or a folder of a path of
+        `preview`, is a link."""
+        top = PurePosixPath('preview')
+        folders = [top, *((top / name).parent for name in preview)]
+        for folder in dict.fromkeys(folders):
+            try:
+                # The write makes a folder that is missing.
+                with (
+                    suppress(FileNotFoundError, NotADirectoryError),
+                    _folder_below(self._path, folder),
+                ):
+                    pass
+            except BadFile as error:
+                raise BadFile(
+                    f'bad plan folder {escaped(str(self._path))}: {error}'
+                ) from error
 
     @property
     def _preview(self) -> Path:
