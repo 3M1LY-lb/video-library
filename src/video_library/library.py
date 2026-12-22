@@ -23,6 +23,8 @@ from .episode_name import EpisodeName
 from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
+    ATTRIBUTES,
+    STREAM_ATTRIBUTES,
     VALUE_LIMIT,
     InfoFile,
     InfoItem,
@@ -87,13 +89,6 @@ ACTIONS = {
     'readme': 'remove',
     'keep': 'keep',
 }
-ATTRIBUTES = (
-    'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
-    'edition', 'group', 'damaged',
-)  # fmt: skip
-STREAM_ATTRIBUTES = frozenset(
-    ('resolution', 'video', 'hdr', 'audio', 'languages')
-)
 TRAILING_SPACE = re.compile(r'[ \t]+$', re.MULTILINE)
 AUTO_RULINGS = {
     'subtitles': Ruling(

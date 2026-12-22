@@ -28,6 +28,15 @@ NO_LINE = (NEVER, NEVER)
 # The most characters of a value of an `INFO.yaml` text that `Info` or a
 # stop prints.
 VALUE_LIMIT = 300
+# The attribute keys of a video entry of an `INFO.yaml`.
+ATTRIBUTES = (
+    'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
+    'edition', 'group', 'damaged',
+)  # fmt: skip
+# The attributes of a video entry that a row of the streams table gives.
+STREAM_ATTRIBUTES = frozenset(
+    ('resolution', 'video', 'hdr', 'audio', 'languages')
+)
 # The film key lines hold the values that the catalog accepts, plain or
 # quoted.
 COLLECTION_LINE = re.compile(
