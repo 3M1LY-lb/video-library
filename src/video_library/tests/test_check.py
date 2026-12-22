@@ -4117,6 +4117,9 @@ class ResolvePreviewTests(TestCase):
     """Unit tests for video_library.check.resolve_preview."""
 
     def setUp(t) -> None:
+        patcher = patch(f'{SRC}.access', autospec=True, return_value=True)
+        t.access = patcher.start()
+        t.addCleanup(patcher.stop)
         t.path = MagicMock(spec=Path)
         t.path.__str__.return_value = 'other'
         t.path.is_symlink.return_value = False
@@ -4159,9 +4162,8 @@ class ResolvePreviewTests(TestCase):
             str(caught.exception), 'preview folder is not a folder: other'
         )
 
-    @patch(f'{SRC}.access', autospec=True)
-    def test_refuses_a_folder_that_it_cannot_enter(t, access: Mock) -> None:
-        access.return_value = False
+    def test_refuses_a_folder_that_it_cannot_enter(t) -> None:
+        t.access.return_value = False
 
         with t.assertRaises(ValueError) as caught:
             resolve_preview(t.path, t.own)
@@ -4169,7 +4171,7 @@ class ResolvePreviewTests(TestCase):
         t.assertEqual(
             str(caught.exception), 'preview folder cannot be entered: other'
         )
-        access.assert_called_once_with(t.path, X_OK)
+        t.access.assert_called_once_with(t.path, X_OK)
 
     def test_refuses_an_overlap(t) -> None:
         for name, resolved in (

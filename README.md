@@ -387,8 +387,13 @@ read. No other test reads the second folder.
 before any other test. Each refusal prints its reason after
 `check stopped:` and exits with 1:
 
-- `preview folder not found: <path>`: the path is not there, or it is not
-  a folder. Give the `preview` folder of the other plan part.
+- `preview folder not found: <path>`: the path is not there. Give the
+  `preview` folder of the other plan part.
+- `preview folder is not a folder: <path>`: the path is a file, or another
+  entry that is not a folder. Give the `preview` folder of the other plan
+  part.
+- `preview folder cannot be entered: <path>`: the tool has no permission
+  to enter the folder. Give the tool execute permission on the folder.
 - `preview folder is a link: <path>`: give the folder that the link
   names.
 - `preview folder overlaps the preview of the plan: <path>`: the path is

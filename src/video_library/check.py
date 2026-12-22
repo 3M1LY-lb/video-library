@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Container
 from functools import cached_property
+from os import X_OK, access
 from pathlib import Path
 
 from .apply import counted
@@ -1251,13 +1252,17 @@ def resolve_preview(path: Path, own: Path) -> Path:
     Raises
     ------
     ValueError
-        `path` is a link, is not a folder, or equals, lies in or holds
-        `own`.
+        `path` is a link, is missing, is not a folder, is a folder that
+        the tool cannot enter, or equals, lies in or holds `own`.
     """
     if path.is_symlink():
         raise ValueError(f'preview folder is a link: {path}')
-    if not path.is_dir():
+    if not path.exists():
         raise ValueError(f'preview folder not found: {path}')
+    if not path.is_dir():
+        raise ValueError(f'preview folder is not a folder: {path}')
+    if not access(path, X_OK):
+        raise ValueError(f'preview folder cannot be entered: {path}')
     folder = path.resolve()
     own_folder = own.resolve()
     if folder.is_relative_to(own_folder) or own_folder.is_relative_to(folder):
