@@ -169,11 +169,11 @@ class InfoFile:
             A kept entry covers a new file.
         """
         if self._covered:
-            names = ', '.join(self._covered)
-            keys = ', '.join(self._cover_keys)
+            names = escaped(', '.join(self._covered))
+            keys = escaped(', '.join(self._cover_keys))
             raise ValueError(
                 f'kept entries cover new files: {names}; '
-                f'folder {self._library_folder}: key {keys}'
+                f'folder {escaped(self._library_folder)}: key {keys}'
             )
         entries: list[tuple[str, dict[str, str]]] = []
         run: list[InfoItem] = []
@@ -562,16 +562,16 @@ class InfoTitle:
         for ident in self._rule_ids:
             if ident != self._rule_ids[0]:
                 raise ValueError(
-                    f'two TMDb ids for {self._info}: '
+                    f'two TMDb ids for {escaped(self._info)}: '
                     f'{min(self._rule_ids[0], ident)}, '
                     f'{max(self._rule_ids[0], ident)}; '
                     'give each rule of the folder the same tmdb'
                 )
             if self._old_id not in (None, ident):
                 raise ValueError(
-                    f'other TMDb id for {self._info}: the old file holds '
-                    f'{self._old_id}, the rule gives {ident}; give the rule '
-                    f'tmdb = {self._old_id}, or correct the old file'
+                    f'other TMDb id for {escaped(self._info)}: the old file '
+                    f'holds {self._old_id}, the rule gives {ident}; give the '
+                    f'rule tmdb = {self._old_id}, or correct the old file'
                 )
         return next(iter(self._rule_ids), None)
 
@@ -587,7 +587,7 @@ class InfoTitle:
         for ident in self._old_ids:
             if ident != self._old_ids[0]:
                 raise ValueError(
-                    f'two old TMDb ids for {self._info}: '
+                    f'two old TMDb ids for {escaped(self._info)}: '
                     f'{min(self._old_ids[0], ident)}, '
                     f'{max(self._old_ids[0], ident)}; correct the old files'
                 )

@@ -416,7 +416,8 @@ class Carryover:
             blocks = self._kept_infos[folder].entries
             missing = [key for key in rule.kept_entries if key not in blocks]
             if missing:
-                raise ValueError(f'no entry {", ".join(missing)} in {path}')
+                keys = escaped(', '.join(missing))
+                raise ValueError(f'no entry {keys} in {escaped(path)}')
             kept[folder] = {key: blocks[key] for key in rule.kept_entries}
         return kept
 
@@ -960,7 +961,9 @@ def _covered_error(
         f'folder {folder}: {word} {", ".join(sorted(keys[folder]))}'
         for folder in sorted(keys)
     )
-    return ValueError(f'kept entries cover new files: {listed}; {parts}')
+    return ValueError(
+        f'kept entries cover new files: {escaped(listed)}; {escaped(parts)}'
+    )
 
 
 class _VideoCrc32(NamedTuple):

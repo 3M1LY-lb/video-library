@@ -351,8 +351,8 @@ class Library:
             if len(rows) > 1:
                 sources = sorted(map(self._source, rows))
                 problems.append(
-                    f'new path used {len(rows)} times: {path}; '
-                    f'{" and ".join(sources)}'
+                    f'new path used {len(rows)} times: {escaped(path)}; '
+                    f'{escaped(" and ".join(sources))}'
                 )
         return problems
 
@@ -550,7 +550,7 @@ class Library:
                 )
         ]  # fmt: skip
         if unplanned:
-            paths = ', '.join(unplanned)
+            paths = escaped(', '.join(unplanned))
             raise ValueError(_UNPLANNED_STOP.format(paths))
         if self._collection_problems:
             raise ValueError(self._collection_problems[0])
@@ -599,9 +599,10 @@ class Library:
         """The collections of the catalog that name a folder of `movies/`
         with a listed video directly inside it."""
         return [
-            f'collection in the rule {rule.match.pattern!r} names a folder '
-            f'of movies/ with a video: {name!r}; give the collection another '
-            'name'
+            'collection in the rule '
+            f'{escaped(repr(rule.match.pattern))} names a folder of movies/ '
+            f'with a video: {escaped(repr(name))}; give the collection '
+            'another name'
             for name, rule in self._catalog.collections.items()
                 if name in self._listed_movie_folders
         ]  # fmt: skip
@@ -645,7 +646,8 @@ class Library:
             if rule and rule.show and placement.kind in ('episode', 'extra'):
                 if rule.regular_seasons is None:
                     raise ValueError(
-                        f'show rule without regular_seasons: {rule.show}'
+                        'show rule without regular_seasons: '
+                        f'{escaped(rule.show)}'
                     )
                 digits = rule.episode_digits
                 if digits and placement.kind == 'episode':
@@ -655,8 +657,9 @@ class Library:
                     if last >= 10**digits:
                         raise ValueError(
                             f'episode number {last} needs more than {digits} '
-                            f'digits for {rule.show} in the rule '
-                            f'{rule.match.pattern!r}: {path}'
+                            f'digits for {escaped(rule.show)} in the rule '
+                            f'{escaped(repr(rule.match.pattern))}: '
+                            f'{escaped(path)}'
                         )
                 members.setdefault(rule.show, []).append(placement)
         return members
@@ -837,7 +840,7 @@ class Library:
             ):
                 unmoved.append(path)
         if unmoved:
-            paths = ', '.join(unmoved)
+            paths = escaped(', '.join(unmoved))
             raise ValueError(_UNPLANNED_STOP.format(paths))
         return targets
 
@@ -861,15 +864,15 @@ class Library:
             owner = placement.image_owner
             found = self._episode_videos(owner, path)
             if len(found) > 1:
-                copies = ', '.join(found)
+                copies = escaped(', '.join(found))
                 raise ValueError(
-                    f'cannot choose a copy for the {placement.kind}: {path}; '
-                    f'{copies}'
+                    f'cannot choose a copy for the {placement.kind}: '
+                    f'{escaped(path)}; {copies}'
                 )
             if not found:
                 raise ValueError(
-                    f'{placement.kind} without a video: {path}; give it an '
-                    'action rule above each rule that fits it'
+                    f'{placement.kind} without a video: {escaped(path)}; '
+                    'give it an action rule above each rule that fits it'
                 )
             videos[path] = found[0]
         return videos
@@ -1121,14 +1124,16 @@ class Library:
                     if copy.folder == folder
             ]  # fmt: skip
         if len(videos) > 1:
-            copies = ', '.join(sorted(videos))
+            names = sorted(videos)
+            copies = escaped(', '.join(names))
             raise ValueError(
-                f'cannot choose a copy for the .nfo file: {path}; {copies}'
+                'cannot choose a copy for the .nfo file: '
+                f'{escaped(path)}; {copies}'
             )
         if not videos:
             raise ValueError(
-                f'.nfo file without a video: {path}; give it a rule with '
-                "action = 'keep' (it stays at its path) or 'remove' "
+                f'.nfo file without a video: {escaped(path)}; give it a rule '
+                "with action = 'keep' (it stays at its path) or 'remove' "
                 '(it moves under _removed/) above each rule that fits it'
             )
         return videos[0]
@@ -1613,16 +1618,16 @@ class Library:
         kind = placement.kind
         if path in self._mislabelled_copies:
             raise ValueError(
-                f'kept copy without its label: {path}; keep rule label '
-                f"'{rule.label}'"
+                f'kept copy without its label: {escaped(path)}; keep rule '
+                f"label '{escaped(rule.label)}'"
             )
         if path in self._reused_labels:
             raise ValueError(
-                f'copy with the label of a kept copy: {path}; kept copy '
-                f'{self._label_holders(path)}'
+                f'copy with the label of a kept copy: {escaped(path)}; kept '
+                f'copy {escaped(self._label_holders(path))}'
             )
         if path in self._unlabelled_copies:
-            raise ValueError(f'copy without a label: {path}')
+            raise ValueError(f'copy without a label: {escaped(path)}')
         if kind == 'delete':
             return ''
         if kind == 'keep':
@@ -1635,17 +1640,19 @@ class Library:
             and placement.episode is not None
         ):
             raise ValueError(
-                f'episode {placement.episode} without a season: {path}; '
-                f"rule '{rule.match.pattern}'; give it a copy of that rule "
-                'that matches it alone and sets season, or a rule with '
-                "action = 'keep' or 'remove', above each rule that fits it"
+                f'episode {placement.episode} without a season: '
+                f"{escaped(path)}; rule '{escaped(rule.match.pattern)}'; "
+                'give it a copy of that rule that matches it alone and sets '
+                "season, or a rule with action = 'keep' or 'remove', above "
+                'each rule that fits it'
             )
         if kind == 'episode' and None in (placement.season, placement.episode):
             raise ValueError(
-                f'episode without a number: {path}; rule '
-                f"'{rule.match.pattern}'; give it a copy of that rule that "
-                'matches it alone and sets season and episode, or a rule with '
-                "action = 'keep' or 'remove', above each rule that fits it"
+                f'episode without a number: {escaped(path)}; rule '
+                f"'{escaped(rule.match.pattern)}'; give it a copy of that "
+                'rule that matches it alone and sets season and episode, '
+                "or a rule with action = 'keep' or 'remove', above each rule "
+                'that fits it'
             )
         if kind == 'extra' and not rule.show:
             return extra_path(
@@ -1659,29 +1666,30 @@ class Library:
                 return new
             if part_3d and not placement.title:
                 raise ValueError(
-                    f'3D copy of an episode without a title: {path}'
+                    f'3D copy of an episode without a title: {escaped(path)}'
                 )
             if is_3d_label(f'.{label}') and count_3d_parts(placement.title):
                 raise ValueError(
                     '3D copy of an episode with a 3D part in its title: '
-                    f'{path}: set the key title in the rule'
+                    f'{escaped(path)}: set the key title in the rule'
                 )
             if placement.title_holds_label:
                 raise ValueError(
                     'episode name that holds the label of its rule: '
-                    f'{path}: set the key title in the rule'
+                    f'{escaped(path)}: set the key title in the rule'
                 )
             if placement.title_holds_code:
                 raise ValueError(
                     'episode title that holds an episode code: '
-                    f'{path}: set the key title in the rule'
+                    f'{escaped(path)}: set the key title in the rule'
                 )
             _, read = episodes(new)
             if any(sub_episode for _, _, sub_episode in read):
                 name = new.rpartition('/')[2]
                 raise ValueError(
                     'episode name that Kodi reads as a sub-episode in the '
-                    f'rule {rule.match.pattern!r}: {name}'
+                    f'rule {escaped(repr(rule.match.pattern))}: '
+                    f'{escaped(name)}'
                 )
             return new
         if kind == 'movie':
@@ -1991,17 +1999,19 @@ class Library:
             return found
         if path.lower().endswith('.nfo'):
             raise ValueError(
-                f'.nfo file without a video: {path}; give it a rule with '
-                "action = 'keep' (it stays at its path) or 'remove' "
+                f'.nfo file without a video: {escaped(path)}; give it a rule '
+                "with action = 'keep' (it stays at its path) or 'remove' "
                 '(it moves under _removed/) above each rule that fits it'
             )
         candidates = [] if videos else sorted(self._rule_videos(path, placed))
         suffix = (
-            'videos that match it: ' + ', '.join(candidates)
+            'videos that match it: ' + escaped(', '.join(candidates))
             if candidates
             else 'no video matches it'
         )
-        raise ValueError(f'subtitle without a video: {path}; {suffix}')
+        raise ValueError(
+            f'subtitle without a video: {escaped(path)}; {suffix}'
+        )
 
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
