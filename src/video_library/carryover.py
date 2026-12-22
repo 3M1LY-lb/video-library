@@ -389,14 +389,14 @@ class Carryover:
         path."""
         return {
             path: _VideoCrc32(
-                *self.crc32_of(path),
-                self.carries_crc32(path),
-                self.fails_crc32(path),
+                *self._crc32_of(path),
+                self._carries_crc32(path),
+                self._fails_crc32(path),
             )
             for path in self._videos
         }
 
-    def crc32_of(self, path: str) -> tuple[str, bool, str]:
+    def _crc32_of(self, path: str) -> tuple[str, bool, str]:
         """Return the CRC32 value of one video, whether it passed the test
         of this run, and the date of the test of an old value.
 
@@ -405,7 +405,7 @@ class Carryover:
         test of a name without a value gives the old value the date of
         this run.
         """
-        if self.carries_crc32(path):
+        if self._carries_crc32(path):
             crc32, verified_on = self._carried_crc32[path]
             return crc32, False, verified_on
         value = self._placements[path].crc32
@@ -428,9 +428,9 @@ class Carryover:
                 unkeyed.add(path)
         return frozenset(unkeyed)
 
-    def carries_crc32(self, path: str) -> bool:
+    def _carries_crc32(self, path: str) -> bool:
         """Return whether one video takes the old CRC32 pair of its old
-        entry (`crc32_of`): without a test of this run, or with a failed
+        entry (`_crc32_of`): without a test of this run, or with a failed
         test of a name without a value."""
         value = self._placements[path].crc32
         result = self._crc32.results.get(path)
@@ -438,7 +438,7 @@ class Carryover:
             return path in self._carried_crc32
         return path in self._carried_crc32 and not value and result != 'ok'
 
-    def fails_crc32(self, path: str) -> bool:
+    def _fails_crc32(self, path: str) -> bool:
         """Return whether the CRC32 test of this run of one video fails the
         value of its names or of its old entry, or reads another value
         than its old value."""
@@ -842,7 +842,7 @@ def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
 
 class _VideoCrc32(NamedTuple):
     """The CRC32 facts of the new entry of one video: the 3 values of
-    `crc32_of`, then `carries_crc32` and `fails_crc32`."""
+    `_crc32_of`, then `_carries_crc32` and `_fails_crc32`."""
 
     value: str
     verified: bool

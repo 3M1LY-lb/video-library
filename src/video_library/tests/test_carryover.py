@@ -1715,7 +1715,7 @@ class CarryoverTests(TestCase):
                 }
                 t.crc32.results = results
 
-                ret = t.carryover.fails_crc32('a.mkv')
+                ret = t.carryover._fails_crc32('a.mkv')
 
                 t.assertEqual(ret, expected)
 
@@ -1726,7 +1726,7 @@ class CarryoverTests(TestCase):
             }
             t.crc32.results = {'a.mkv': 'ok'}
 
-            ret = t.carryover.fails_crc32('a.mkv')
+            ret = t.carryover._fails_crc32('a.mkv')
 
             t.assertFalse(ret)
 
@@ -1737,7 +1737,7 @@ class CarryoverTests(TestCase):
             }
             t.crc32.results = {'a.mkv': 'mismatch'}
 
-            ret = t.carryover.fails_crc32('a.mkv')
+            ret = t.carryover._fails_crc32('a.mkv')
 
             t.assertTrue(ret)
 
@@ -1746,7 +1746,7 @@ class CarryoverTests(TestCase):
             t.carryover._placements = {'a.mkv': placement('episode', crc32='')}
             t.crc32.results = {'a.mkv': 'mismatch'}
 
-            ret = t.carryover.fails_crc32('a.mkv')
+            ret = t.carryover._fails_crc32('a.mkv')
 
             t.assertFalse(ret)
 
@@ -1770,33 +1770,33 @@ class CarryoverTests(TestCase):
                 }
                 t.crc32.results = results
 
-                ret = t.carryover.carries_crc32('a.mkv')
+                ret = t.carryover._carries_crc32('a.mkv')
 
                 t.assertEqual(ret, expected)
 
         with t.subTest('takes no old pair without one'):
             t.carryover._carried_crc32 = {}
 
-            ret = t.carryover.carries_crc32('a.mkv')
+            ret = t.carryover._carries_crc32('a.mkv')
 
             t.assertFalse(ret)
 
-    @patch.object(Carryover, 'fails_crc32', autospec=True)
-    @patch.object(Carryover, 'carries_crc32', autospec=True)
-    @patch.object(Carryover, 'crc32_of', autospec=True)
+    @patch.object(Carryover, '_fails_crc32', autospec=True)
+    @patch.object(Carryover, '_carries_crc32', autospec=True)
+    @patch.object(Carryover, '_crc32_of', autospec=True)
     def test_video_crc32(
-        t, crc32_of: Mock, carries_crc32: Mock, fails_crc32: Mock
+        t, _crc32_of: Mock, _carries_crc32: Mock, _fails_crc32: Mock
     ) -> None:
         t.carryover._videos = ['a.mkv', 'b.mkv']
         # An old pair of b.mkv under another date, which video_crc32 does
         # not read.
         t.carryover._carried_crc32 = {'b.mkv': ('0000000B', '1999-12-31')}
-        crc32_of.side_effect = lambda _, path: {
+        _crc32_of.side_effect = lambda _, path: {
             'a.mkv': ('0000000A', True, ''),
             'b.mkv': ('0000000B', False, '2000-01-01'),
         }[path]
-        carries_crc32.side_effect = lambda _, path: path == 'b.mkv'
-        fails_crc32.side_effect = lambda _, path: path == 'a.mkv'
+        _carries_crc32.side_effect = lambda _, path: path == 'b.mkv'
+        _fails_crc32.side_effect = lambda _, path: path == 'a.mkv'
 
         ret = t.carryover.video_crc32
 
@@ -1829,21 +1829,21 @@ class CarryoverTests(TestCase):
         with t.subTest('takes the name value that the CRC32 test passes'):
             t.crc32.results = {'a.mkv': 'ok'}
 
-            ret = t.carryover.crc32_of('a.mkv')
+            ret = t.carryover._crc32_of('a.mkv')
 
             t.assertEqual(ret, ('0000000B', True, ''))
 
         with t.subTest('takes the name value that the CRC32 test fails'):
             t.crc32.results = {'a.mkv': 'mismatch'}
 
-            ret = t.carryover.crc32_of('a.mkv')
+            ret = t.carryover._crc32_of('a.mkv')
 
             t.assertEqual(ret, ('0000000B', False, ''))
 
         with t.subTest('takes the old pair over an untested name value'):
             t.crc32.results = {}
 
-            ret = t.carryover.crc32_of('a.mkv')
+            ret = t.carryover._crc32_of('a.mkv')
 
             t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
 
@@ -1851,14 +1851,14 @@ class CarryoverTests(TestCase):
             t.carryover._placements = {'a.mkv': placement('episode', crc32='')}
             t.crc32.results = {'a.mkv': 'ok'}
 
-            ret = t.carryover.crc32_of('a.mkv')
+            ret = t.carryover._crc32_of('a.mkv')
 
             t.assertEqual(ret, ('0000000A', True, ''))
 
         with t.subTest('takes the old pair beside a failed test of the name'):
             t.crc32.results = {'a.mkv': 'mismatch'}
 
-            ret = t.carryover.crc32_of('a.mkv')
+            ret = t.carryover._crc32_of('a.mkv')
 
             t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
 
@@ -1869,7 +1869,7 @@ class CarryoverTests(TestCase):
             t.carryover._carried_crc32 = {}
             t.crc32.results = {}
 
-            ret = t.carryover.crc32_of('a.mkv')
+            ret = t.carryover._crc32_of('a.mkv')
 
             t.assertEqual(ret, ('0000000B', False, ''))
 
