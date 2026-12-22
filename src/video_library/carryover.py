@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import date
 from functools import cached_property
+from typing import NamedTuple
 
 from .catalog import Rule
 from .controls import escaped
@@ -381,6 +382,19 @@ class Carryover:
             self._tree.place(self._targets[path]).folder
             for path in self._videos
         ]
+
+    @cached_property
+    def video_crc32(self) -> dict[str, '_VideoCrc32']:
+        """The CRC32 facts of the new entry of each video, by its old
+        path."""
+        return {
+            path: _VideoCrc32(
+                *self.crc32_of(path),
+                self.carries_crc32(path),
+                self.fails_crc32(path),
+            )
+            for path in self._videos
+        }
 
     def crc32_of(self, path: str) -> tuple[str, bool, str]:
         """Return the CRC32 value of one video, whether it passed the test
@@ -824,3 +838,14 @@ def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
     """Return whether `covers` or `entry_key` finds a key of `keys` for
     the file of `item`, such as the key of one of its episode codes."""
     return covers(keys, item) or entry_key(keys, item) is not None
+
+
+class _VideoCrc32(NamedTuple):
+    """The CRC32 facts of the new entry of one video: the 3 values of
+    `crc32_of`, then `carries_crc32` and `fails_crc32`."""
+
+    value: str
+    verified: bool
+    verified_on: str
+    carried: bool
+    failed: bool

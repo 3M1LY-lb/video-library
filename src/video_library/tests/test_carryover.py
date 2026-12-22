@@ -1781,6 +1781,45 @@ class CarryoverTests(TestCase):
 
             t.assertFalse(ret)
 
+    @patch.object(Carryover, 'fails_crc32', autospec=True)
+    @patch.object(Carryover, 'carries_crc32', autospec=True)
+    @patch.object(Carryover, 'crc32_of', autospec=True)
+    def test_video_crc32(
+        t, crc32_of: Mock, carries_crc32: Mock, fails_crc32: Mock
+    ) -> None:
+        t.carryover._videos = ['a.mkv', 'b.mkv']
+        # An old pair of b.mkv under another date, which video_crc32 does
+        # not read.
+        t.carryover._carried_crc32 = {'b.mkv': ('0000000B', '1999-12-31')}
+        crc32_of.side_effect = lambda _, path: {
+            'a.mkv': ('0000000A', True, ''),
+            'b.mkv': ('0000000B', False, '2000-01-01'),
+        }[path]
+        carries_crc32.side_effect = lambda _, path: path == 'b.mkv'
+        fails_crc32.side_effect = lambda _, path: path == 'a.mkv'
+
+        ret = t.carryover.video_crc32
+
+        t.assertEqual(
+            ret,
+            {
+                'a.mkv': carryover._VideoCrc32(
+                    value='0000000A',
+                    verified=True,
+                    verified_on='',
+                    carried=False,
+                    failed=True,
+                ),
+                'b.mkv': carryover._VideoCrc32(
+                    value='0000000B',
+                    verified=False,
+                    verified_on='2000-01-01',
+                    carried=True,
+                    failed=False,
+                ),
+            },
+        )
+
     def test__crc32_of(t) -> None:
         t.carryover._placements = {
             'a.mkv': placement('episode', crc32='0000000B'),
