@@ -3531,6 +3531,7 @@ class ApplyCommandTests(TestCase):
             )
         )
 
+    @skipIf(os.geteuid() == 0, 'the root user reads each file')
     def test_apply_stops_at_unreadable_preview(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
         preview.chmod(0)
@@ -3542,7 +3543,8 @@ class ApplyCommandTests(TestCase):
         t.assertEqual(ret.stderr, '')
         t.assertEqual(
             ret.stdout,
-            f"run stopped: [Errno 13] Permission denied: '{preview}'\n",
+            'check stopped: cannot read shows/show.one/INFO.yaml: '
+            'permission denied; let the tool read the file\n',
         )
 
     def test_apply_refuses_a_linked_preview(t) -> None:
@@ -3804,6 +3806,21 @@ class ApplyCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             f'check stopped: preview folder cannot be entered: {shut}\n',
+        )
+
+    @skipIf(os.geteuid() == 0, 'the root user reads each file')
+    def test_check_stops_at_a_shut_preview_file(t) -> None:
+        info = t.out / 'preview/shows/show.one/INFO.yaml'
+        info.chmod(0o000)
+        t.addCleanup(info.chmod, 0o644)
+
+        ret = run('check', *t.common[:4])
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'check stopped: cannot read shows/show.one/INFO.yaml: '
+            'permission denied; let the tool read the file\n',
         )
 
     def test_check_refuses_a_link_out_of_the_own_preview(t) -> None:

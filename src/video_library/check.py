@@ -502,6 +502,8 @@ class PlanCheck:
         ------
         ValueError
             A preview file is not UTF-8, or holds more than `NFO_LIMIT` bytes.
+            The tool cannot read a preview file, or cannot enter a folder on
+            its path.
         """
         return self._preview_folder.read_texts()
 
@@ -661,7 +663,8 @@ class PlanCheck:
         Raises
         ------
         ValueError
-            A file is not UTF-8, or holds more than `NFO_LIMIT` bytes.
+            A file is not UTF-8, or holds more than `NFO_LIMIT` bytes. The
+            tool cannot read a file, or cannot enter a folder on its path.
         """
         if not self._second_folder.files:
             return {}
@@ -1205,7 +1208,8 @@ class _PreviewFolder:
         Raises
         ------
         ValueError
-            A file is not UTF-8, or holds more than `NFO_LIMIT` bytes.
+            A file is not UTF-8, or holds more than `NFO_LIMIT` bytes. The
+            tool cannot read a file, or cannot enter a folder on its path.
         """
         return {
             path: _read_info(self._folder / path, path)
@@ -1216,12 +1220,18 @@ class _PreviewFolder:
     @cached_property
     def files(self) -> list[str]:
         """The paths that the folder holds as files. A path of
-        `leaving_paths` is left out."""
+        `leaving_paths` is left out.
+
+        Raises
+        ------
+        ValueError
+            The tool cannot enter a folder on the path of a file.
+        """
         return [
             path
             for path in self._paths
                 if path not in self.leaving_paths
-                and (self._folder / path).is_file()
+                and self._holds_file(path)
         ]  # fmt: skip
 
     @cached_property
@@ -1242,7 +1252,13 @@ class _PreviewFolder:
         ValueError
             The tool cannot enter a folder of `path`.
         """
-        raise NotImplementedError
+        try:
+            return (self._folder / path).is_file()
+        except PermissionError as error:
+            raise ValueError(
+                f'cannot read {escaped(path)}: permission denied; '
+                'let the tool enter each folder of the path'
+            ) from error
 
 
 def resolve_preview(path: Path, own: Path) -> Path:
@@ -1407,10 +1423,17 @@ def _read_info(file: Path, path: str) -> InfoText:
     Raises
     ------
     ValueError
-        The file holds more than `NFO_LIMIT` bytes, or is not UTF-8.
+        The file holds more than `NFO_LIMIT` bytes, or is not UTF-8. The
+        tool cannot read the file.
     """
-    with file.open('rb') as stream:
-        data = stream.read(NFO_LIMIT + 1)
+    try:
+        with file.open('rb') as stream:
+            data = stream.read(NFO_LIMIT + 1)
+    except PermissionError as error:
+        raise ValueError(
+            f'cannot read {escaped(path)}: permission denied; '
+            'let the tool read the file'
+        ) from error
     if len(data) > NFO_LIMIT:
         raise ValueError(
             f'cannot read {escaped(path)}: over {NFO_LIMIT} bytes; '
