@@ -159,4 +159,4 @@ class PlanFolder:
 def _check_inside(path: str, place: str) -> None:
     """Raise ValueError when a relative path leaves its folder."""
     if PurePosixPath(path).is_absolute() or '..' in path.split('/'):
-        raise ValueError(f'path leaves the {place}: {path!r}')
+        raise ValueError(f'path leaves the {place}: {escaped(path)}')

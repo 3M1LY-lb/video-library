@@ -14,6 +14,7 @@ from .catalog import (
     RULING_ID,
     Catalog,
 )
+from .controls import escaped
 from .info import (
     Code,
     InfoItem,
@@ -1400,7 +1401,7 @@ def _read_info(file: Path, path: str) -> InfoText:
     try:
         text = file.read_text(encoding='utf-8')
     except UnicodeDecodeError as error:
-        raise ValueError(f'cannot read {path}: not UTF-8') from error
+        raise ValueError(f'cannot read {escaped(path)}: not UTF-8') from error
     return InfoText(text, path)
 
 
