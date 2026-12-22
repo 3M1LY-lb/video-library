@@ -1560,6 +1560,28 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_subtitle_of_a_key_folder(t) -> None:
+        subtitle = 'staging/Subs/Show.X.S01E02/2_English.srt'
+        sizes = {
+            'staging/Show.W.S01E02.x.mkv': 10,
+            'staging/Show.X.S01E02.x.mkv': 10,
+            subtitle: 1,
+        }
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = 'Show\\.W\\.'\nshow = 'w'\n"
+            'regular_seasons = 1\n\n'
+            "[[rule]]\nmatch = 'Show\\.X\\.'\nshow = 'x'\n"
+            'regular_seasons = 1\n'
+        )
+        t.inputs['listing'].write_text(_actor_listing(sizes))
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        t.assertIn(f'move\t{subtitle}\tshows/x/x.s01e02.x.en.srt\t', rows)
+
     def test_check_actor_namesakes(t) -> None:
         first = 'staging/one/.actors/Some_Actor.jpg'
         second = 'staging/two/.actors/Some_Actor.jpg'

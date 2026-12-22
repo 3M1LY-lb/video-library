@@ -7108,6 +7108,69 @@ class LibraryTests(TestCase):
                 'no video matches it',
             )
 
+        with t.subTest('pairs by its key code a video of its own show'):
+            t.library._placements = {
+                'F/Show.W.S01E02.x.mkv': placement('episode'),
+                'F/Show.X.S01E02.x.mkv': placement('episode'),
+            }
+            t.library._rules = {
+                'F/Show.W.S01E02.x.mkv': rule(show='w'),
+                'F/Show.X.S01E02.x.mkv': rule(show='x'),
+                'F/Subs/Show.X.S01E02/2_English.srt': rule(show='x'),
+            }
+
+            ret = t.library._video_of('F/Subs/Show.X.S01E02/2_English.srt')
+
+            t.assertEqual(ret, 'F/Show.X.S01E02.x.mkv')
+
+        with t.subTest('pairs by its key code no video of another show'):
+            t.library._placements = {
+                'F/Show.W.S01E02.x.mkv': placement('episode'),
+                'F/Subs/Show.X.S01E02/2_English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Show.W.S01E02.x.mkv': rule(show='w'),
+                'F/Subs/Show.X.S01E02/2_English.srt': rule(show='x'),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._video_of('F/Subs/Show.X.S01E02/2_English.srt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'subtitle without a video: '
+                'F/Subs/Show.X.S01E02/2_English.srt; no video matches it',
+            )
+
+        with t.subTest('pairs by its key code a video of its own film'):
+            t.library._placements = {
+                'F/Film.W.S01E02.x.mkv': placement('movie'),
+                'F/Film.X.S01E02.x.mkv': placement('movie'),
+            }
+            t.library._rules = {
+                'F/Film.W.S01E02.x.mkv': rule(movie='w'),
+                'F/Film.X.S01E02.x.mkv': rule(movie='x'),
+                'F/Subs/Film.X.S01E02/2_English.srt': rule(movie='x'),
+            }
+
+            ret = t.library._video_of('F/Subs/Film.X.S01E02/2_English.srt')
+
+            t.assertEqual(ret, 'F/Film.X.S01E02.x.mkv')
+
+        with t.subTest('takes a video of another show that its key names'):
+            t.library._placements = {
+                'F/Show.W.S01E02.x.mkv': placement('episode'),
+                'F/Subs/Show.W.S01E02.x/2_English.srt': placement('subtitle'),
+            }
+            t.library._rules = {
+                'F/Show.W.S01E02.x.mkv': rule(show='w'),
+                'F/Subs/Show.W.S01E02.x/2_English.srt': rule(show='x'),
+            }
+
+            ret = t.library._video_of('F/Subs/Show.W.S01E02.x/2_English.srt')
+
+            t.assertEqual(ret, 'F/Show.W.S01E02.x.mkv')
+
         with t.subTest('pairs no video of another film above a rule folder'):
             t.library._placements = {
                 'F/Film.mkv': placement('movie'),
