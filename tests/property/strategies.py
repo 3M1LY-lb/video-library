@@ -66,6 +66,9 @@ NO_ENTRY = 'no entry'
 MISSING_KEY = 's01e00'
 # The show that a departure moves into. No drawn name takes its letter.
 DEPARTURE_SHOW = 'xx'
+# The TMDb ids of the old INFO.yaml of the show and of its neighbour.
+SHOW_TMDB = 1002
+NEIGHBOUR_TMDB = 1001
 
 
 def held_show_inputs() -> st.SearchStrategy['Show']:
@@ -96,6 +99,7 @@ def parity_inputs() -> st.SearchStrategy['Show']:
         .flatmap(crc32_tests)
         .flatmap(old_keys)
         .flatmap(neighbours)
+        .flatmap(tmdb_ids)
         .flatmap(overrides)
         .flatmap(faults)
         .flatmap(missing_keys)
@@ -246,29 +250,56 @@ def old_keys(show: 'Show') -> st.SearchStrategy['Show']:
 
 @st.composite
 def neighbours(draw: st.DrawFn, show: 'Show') -> 'Show':
-    """Draw `show` with no `Neighbour`, or with 1 of 1 or 2 videos, each
-    with a group of its own and a number that no video of `show` takes."""
+    """Draw `show` with no `Neighbour`, or with 1 of 1 or 2 videos and, in
+    a few draws (`one_in`), 1 or 2 stays (`neighbour_episodes`), so that
+    the stops of the stays hide the outputs of few draws. No 2 videos of
+    `show` and its neighbour share an episode number."""
     if not draw(st.booleans()):
         return show
     taken = [
         episode.number for episode in (*show.kept, *show.moved, *show.arrivals)
     ]
-    number_lists = st.lists(
-        KEPT_NUMBERS.filter(lambda number: number not in taken),
-        min_size=1,
-        max_size=2,
-        unique=True,
-    )
-    videos = tuple(
-        Episode(number, draw(TITLES), draw(st.booleans()), draw(groups()))
-        for number in draw(number_lists)
-    )
+    videos = draw(neighbour_episodes(taken, (1, 2)))
+    with_stays = draw(one_in(4))
+    numbers = [*taken, *(episode.number for episode in videos)]
     neighbour = Neighbour(
         name=draw(names().filter(lambda name: name != show.name)),
         videos=videos,
         verified=draw(st.sampled_from(VERIFIED_DATES)),
+        stays=draw(neighbour_episodes(numbers, (1, 2))) if with_stays else (),
     )
     return show._replace(neighbour=neighbour)
+
+
+@st.composite
+def neighbour_episodes(
+    draw: st.DrawFn, taken: list[int], sizes: tuple[int, int]
+) -> tuple[Episode, ...]:
+    """Draw a number of episodes in the range `sizes`, each with a number
+    outside `taken`, with or without an old CRC32 value, and with a group
+    of its own."""
+    number_lists = st.lists(
+        KEPT_NUMBERS.filter(lambda number: number not in taken),
+        min_size=sizes[0],
+        max_size=sizes[1],
+        unique=True,
+    )
+    return tuple(
+        Episode(number, draw(TITLES), draw(st.booleans()), draw(groups()))
+        for number in draw(number_lists)
+    )
+
+
+@st.composite
+def tmdb_ids(draw: st.DrawFn, show: 'Show') -> 'Show':
+    """Draw `show` with `SHOW_TMDB` in its old INFO.yaml in a few draws
+    (`one_in`), and its neighbour with `NEIGHBOUR_TMDB` in a few draws."""
+    tmdb = SHOW_TMDB if draw(one_in(8)) else None
+    if show.neighbour is None:
+        return show._replace(tmdb=tmdb)
+    neighbour_tmdb = NEIGHBOUR_TMDB if draw(one_in(8)) else None
+    neighbour = show.neighbour._replace(tmdb=neighbour_tmdb)
+    return show._replace(tmdb=tmdb, neighbour=neighbour)
 
 
 def overrides(show: 'Show') -> st.SearchStrategy['Show']:
@@ -381,24 +412,49 @@ class Neighbour(NamedTuple):
     """A second show folder of the library with 1 old INFO.yaml, whose
     videos a rule moves into the season folder of the show. `verified` is
     the CRC32 test date of its old INFO.yaml, or '' for none. With `kept`,
-    the catalog removes that file with the file name of each video in
-    `kept_entries`, else without `kept_entries`."""
+    the catalog removes that file with the file name of each video and
+    each stay in `kept_entries`, else without `kept_entries`. `stays`
+    holds the videos of its folder `s02`, which no rule moves. `tmdb` is
+    the TMDb id of its old INFO.yaml, or None."""
 
     name: str
     videos: tuple[Episode, ...]
     verified: str = ''
     kept: bool = False
+    stays: tuple[Episode, ...] = ()
+    tmdb: int | None = None
 
     @property
     def paths(self) -> list[str]:
         """The path of each video in its season folder."""
-        return self._folder.kept_paths
+        return self._folder.kept_paths[: len(self.videos)]
 
     @property
     def _folder(self) -> 'Show':
-        """The show of this folder: each video is a kept video, with the
-        test date `verified`."""
-        return Show(self.name, '', self.videos, (), verified=self.verified)
+        """The show of this folder: each video and each stay is a kept
+        video, with the test date `verified` and the TMDb id `tmdb`."""
+        return Show(
+            self.name,
+            '',
+            (*self.videos, *self.stays),
+            (),
+            verified=self.verified,
+            tmdb=self.tmdb,
+        )
+
+    @property
+    def stay_paths(self) -> list[str]:
+        """The path of each stay in the folder `s02`, under the library
+        name of a video of the first season."""
+        return [
+            path.replace('/s01/', '/s02/')
+            for path in self._folder.kept_paths[len(self.videos) :]
+        ]
+
+    @property
+    def names(self) -> list[str]:
+        """The file name of each video, then of each stay."""
+        return [path.rpartition('/')[2] for path in self._folder.kept_paths]
 
     @property
     def info_path(self) -> str:
@@ -407,8 +463,9 @@ class Neighbour(NamedTuple):
 
     @property
     def info(self) -> str:
-        """The text of the old INFO.yaml: 1 entry per video with its group,
-        then the CRC32 values of the videos that hold one."""
+        """The text of the old INFO.yaml: the line of `tmdb`, 1 entry per
+        video and per stay with its group, then the CRC32 values of those
+        that hold one."""
         return self._folder.info
 
 
@@ -432,7 +489,8 @@ class Show(NamedTuple):
     the moved videos set, or '' for none. `old_streams` states whether
     each old entry holds `OLD_RESOLUTION`. `faults` holds the faults of
     the show (`FAULTS`, `NO_ENTRY`). `departures` holds the videos of its
-    season folder that a rule moves into the show `DEPARTURE_SHOW`."""
+    season folder that a rule moves into the show `DEPARTURE_SHOW`.
+    `tmdb` is the TMDb id of the old INFO.yaml, or None."""
 
     name: str
     group: str
@@ -446,6 +504,7 @@ class Show(NamedTuple):
     old_streams: bool = False
     faults: frozenset[str] = frozenset()
     departures: tuple[Episode, ...] = ()
+    tmdb: int | None = None
 
     def write(self, work: Path) -> None:
         """Write the drive into `work/library`, and the inputs of `plan`
@@ -480,11 +539,12 @@ class Show(NamedTuple):
     @property
     def _videos(self) -> list[str]:
         """The path of each video: the kept videos, the moved videos, the
-        videos of the neighbour, then the arrivals."""
+        videos and the stays of the neighbour, then the arrivals."""
         return [
             *self.kept_paths,
             *self._moved_paths,
             *self._neighbour.paths,
+            *self._neighbour.stay_paths,
             *self._departure_paths,
             *self._arrival_paths,
         ]
@@ -547,6 +607,7 @@ class Show(NamedTuple):
             *self.kept,
             *self.moved,
             *self._neighbour.videos,
+            *self._neighbour.stays,
             *self.departures,
             *self.arrivals,
         ]
@@ -567,9 +628,14 @@ class Show(NamedTuple):
 
     @property
     def info(self) -> str:
-        """The text of the old INFO.yaml: 1 entry per kept or moved video,
-        then the CRC32 values of these videos."""
-        return f'files:\n{self._entries}{self._crc32_lines}'
+        """The text of the old INFO.yaml: the line of `tmdb`, 1 entry per
+        kept or moved video, then the CRC32 values of these videos."""
+        return f'{self._tmdb_line}files:\n{self._entries}{self._crc32_lines}'
+
+    @property
+    def _tmdb_line(self) -> str:
+        """The `tmdb` line of the old INFO.yaml, or '' without `tmdb`."""
+        return f'tmdb: {self.tmdb}\n' if self.tmdb else ''
 
     @property
     def _entries(self) -> str:
@@ -734,12 +800,10 @@ class Show(NamedTuple):
     def _neighbour_entries(self) -> str:
         """The `kept_entries` line of the rule that removes the old
         INFO.yaml of the neighbour: the file name of each of its videos
-        when it keeps them, else ''."""
+        and stays when it keeps them, else ''."""
         if not self._neighbour.kept:
             return ''
-        names = ', '.join(
-            f"'{path.rpartition('/')[2]}'" for path in self._neighbour.paths
-        )
+        names = ', '.join(f"'{name}'" for name in self._neighbour.names)
         return f'kept_entries = [{names}]\n'
 
     @property

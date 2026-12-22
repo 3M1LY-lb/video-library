@@ -35,6 +35,7 @@ from tests.property.strategies import (
     parity_inputs,
     plan_options,
     shows,
+    tmdb_ids,
 )
 
 NAME = re.compile(r'[jkqvz]{2,4}(?:[.][jkqvz]{2,4})?')
@@ -125,6 +126,18 @@ NEIGHBOUR_RULES = [
     {'match': '^shows/qq/INFO[.]yaml$', 'action': 'remove'},
     {'match': '^shows/qq/s01/', 'show': 'jk.qv', 'regular_seasons': 2},
 ]
+# NEIGHBOUR with a stay and a TMDb id.
+STAYING = NEIGHBOUR._replace(stays=(Episode(5, 'kk', group='HH'),), tmdb=1001)
+STAY = 'shows/qq/s02/qq.s01e05.kk.mkv'
+STAYING_INFO = (
+    'tmdb: 1001\n'
+    'files:\n'
+    '  qq.s01e03.jj.mkv:\n    group: HH\n'
+    '  qq.s01e05.kk.mkv:\n    group: HH\n'
+    'crc32:\n'
+    "  qq.s01e03.jj.mkv: '00000003'\n"
+    'crc32_verified: 2000-06-15\n'
+)
 # 2 kept videos under 1 range key, the second with a group of its own.
 RANGE = SHOW._replace(
     kept=(Episode(1, 'kk', True), Episode(4, 'jj', group='QQ')),
@@ -335,6 +348,19 @@ class ShowTests(TestCase):
                     'shows/qq/INFO.yaml': NEIGHBOUR_INFO.encode(),
                 },
             )
+        with t.subTest('a neighbour with a stay'):
+            ret = SHOW._replace(neighbour=STAYING).drive
+            t.assertEqual(
+                ret,
+                {
+                    KEPT: bytes([1]) * 10,
+                    NEIGHBOUR_VIDEO: bytes([3]) * 10,
+                    STAY: bytes([5]) * 10,
+                    ARRIVAL: bytes([102]) * 10,
+                    'shows/jk.qv/INFO.yaml': INFO.encode(),
+                    'shows/qq/INFO.yaml': STAYING_INFO.encode(),
+                },
+            )
         with t.subTest('a departure'):
             ret = SHOW._replace(departures=(Episode(5, 'jj'),)).drive
             t.assertEqual(
@@ -465,6 +491,19 @@ class ShowTests(TestCase):
                     REMOVE_RULE,
                     NEIGHBOUR_RULES[0]
                     | {'kept_entries': ['qq.s01e03.jj.mkv']},
+                    NEIGHBOUR_RULES[1],
+                    KEEP_RULE,
+                ],
+            ),
+            'a neighbour that keeps the entries of its stays': (
+                SHOW._replace(
+                    neighbour=STAYING._replace(videos=(), kept=True),
+                    arrivals=(),
+                ),
+                [
+                    REMOVE_RULE,
+                    NEIGHBOUR_RULES[0]
+                    | {'kept_entries': ['qq.s01e05.kk.mkv']},
                     NEIGHBOUR_RULES[1],
                     KEEP_RULE,
                 ],
@@ -654,19 +693,38 @@ class NeighboursTests(TestCase):
         for name, condition in conditions.items():
             with t.subTest(name):
                 find(drawn, condition, settings=REACH)
+        shapes = {
+            'a neighbour with a stay': lambda show: (
+                show.neighbour is not None and show.neighbour.stays
+            ),
+        }
+        with t.subTest('the share of each shape over 500 draws'):
+            ret = shares(drawn, shapes)
+            t.assertGreaterEqual(ret['a neighbour with a stay'], 0.02)
 
 
 def shares_with_show(show: Show) -> bool:
     """Whether the neighbour of `show` takes the name of `show`, a number
-    of a video of `show`, or no group."""
+    of another video of `show` or of the neighbour, or no group."""
     if show.neighbour is None:
         return False
-    numbers = {
-        episode.number for episode in (*show.kept, *show.moved, *show.arrivals)
-    }
-    return show.neighbour.name == show.name or any(
-        episode.number in numbers or not episode.group
-        for episode in show.neighbour.videos
+    numbers = [
+        episode.number
+        for episode in (
+            *show.kept,
+            *show.moved,
+            *show.arrivals,
+            *show.neighbour.videos,
+            *show.neighbour.stays,
+        )
+    ]
+    return (
+        show.neighbour.name == show.name
+        or len(set(numbers)) < len(numbers)
+        or not all(
+            episode.group
+            for episode in (*show.neighbour.videos, *show.neighbour.stays)
+        )
     )
 
 
@@ -680,6 +738,37 @@ def two_dates(show: Show) -> bool:
         and '' not in {show.verified, show.neighbour.verified}
         and show.verified != show.neighbour.verified
     )
+
+
+class TmdbIdsTests(TestCase):
+    """Tests for tests.property.strategies.tmdb_ids, through
+    held_show_inputs and neighbours, over 500 draws."""
+
+    def test_tmdb_ids(t) -> None:
+        drawn = held_show_inputs().flatmap(neighbours).flatmap(tmdb_ids)
+        conditions = {
+            'each TMDb id 1002 of the show or 1001 of the neighbour': (
+                lambda show: (
+                    show.tmdb in {None, 1002}
+                    and (
+                        show.neighbour is None
+                        or show.neighbour.tmdb in {None, 1001}
+                    )
+                )
+            ),
+            'a TMDb id of the show': lambda show: show.tmdb is not None,
+            'a TMDb id of the neighbour': lambda show: (
+                show.neighbour is not None and show.neighbour.tmdb is not None
+            ),
+        }
+
+        ret = shares(drawn, conditions)
+
+        t.assertEqual(
+            ret['each TMDb id 1002 of the show or 1001 of the neighbour'], 1
+        )
+        t.assertGreaterEqual(ret['a TMDb id of the show'], 0.02)
+        t.assertGreaterEqual(ret['a TMDb id of the neighbour'], 0.01)
 
 
 class OverridesTests(TestCase):
@@ -880,8 +969,16 @@ class NeighbourTests(TestCase):
     """Unit tests for tests.property.strategies.Neighbour."""
 
     def test_paths(t) -> None:
-        ret = NEIGHBOUR.paths
+        ret = STAYING.paths
         t.assertEqual(ret, [NEIGHBOUR_VIDEO])
+
+    def test_stay_paths(t) -> None:
+        ret = STAYING.stay_paths
+        t.assertEqual(ret, [STAY])
+
+    def test_names(t) -> None:
+        ret = STAYING.names
+        t.assertEqual(ret, ['qq.s01e03.jj.mkv', 'qq.s01e05.kk.mkv'])
 
     def test_info_path(t) -> None:
         ret = NEIGHBOUR.info_path
@@ -894,6 +991,7 @@ class NeighbourTests(TestCase):
                 NEIGHBOUR._replace(verified=''),
                 NEIGHBOUR_INFO.replace('crc32_verified: 2000-06-15\n', ''),
             ),
+            'a stay and a TMDb id': (STAYING, STAYING_INFO),
             'no CRC32 value': (
                 NEIGHBOUR._replace(videos=(Episode(3, 'jj', group='HH'),)),
                 'files:\n  qq.s01e03.jj.mkv:\n    group: HH\n',
@@ -959,6 +1057,14 @@ class ParityInputsTests(TestCase):
             ),
             'a rule group beside a moved video, no fault': lambda show: (
                 not show.faults and show.rule_group and show.moved
+            ),
+            'a stay of a neighbour': lambda show: (
+                show.neighbour is not None and show.neighbour.stays
+            ),
+            'the TMDb ids of the show and of its neighbour': lambda show: (
+                show.tmdb is not None
+                and show.neighbour is not None
+                and show.neighbour.tmdb is not None
             ),
         }
         for name, condition in conditions.items():

@@ -69,6 +69,87 @@ CARRIED_SUSPECT = RUN_DATE._replace(
 FAILED_ROW = RUN_DATE._replace(
     moved=(Episode(2, 'kk', True, result='mismatch'),)
 )
+# A neighbour that keeps the entry of the video that stays in its folder,
+# which no new INFO.yaml takes, and a kept video whose entry the fault
+# `left out` drops: kept entries without a new file, then a dropped kept
+# video.
+HELD_NEIGHBOUR = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'), Episode(3, 'kk')),
+    arrivals=(Episode(2, 'jj'),),
+    neighbour=Neighbour(
+        'qq', (), stays=(Episode(5, 'kk', group='HH'),), kept=True
+    ),
+    faults=frozenset({'left out'}),
+)
+# A departure, and a neighbour without a new video, whose old INFO.yaml
+# files keep the entries of their kept videos: 2 folders of kept entries
+# without a new file.
+TWO_HELD_FOLDERS = HELD_NEIGHBOUR._replace(
+    kept=(Episode(1, 'kk'),),
+    arrivals=(),
+    departures=(Episode(4, 'jj'),),
+    faults=frozenset(),
+)
+# The 2 kept videos of 1 range key, which the fault `left out` drops.
+DROPPED_RANGE = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'), Episode(3, 'kk')),
+    arrivals=(Episode(2, 'jj'),),
+    old_keys='range',
+    faults=frozenset({'left out'}),
+)
+# A neighbour whose old INFO.yaml holds a TMDb id and the entries of the 2
+# videos that stay in its folder, without kept entries: an id that
+# reaches no new INFO.yaml, then 2 kept videos that lose their entries.
+LOST_ID = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'),),
+    arrivals=(Episode(2, 'jj'),),
+    neighbour=Neighbour(
+        'qq',
+        (),
+        stays=(Episode(5, 'kk', group='HH'), Episode(6, 'kk', group='HH')),
+        tmdb=1001,
+    ),
+)
+# LOST_ID with a kept video whose entry the fault `left out` drops: a
+# dropped kept video, then the id.
+DROPPED_AND_LOST = LOST_ID._replace(
+    kept=(Episode(1, 'kk'), Episode(3, 'kk')),
+    faults=frozenset({'left out'}),
+)
+# A departure, and the TMDb ids of the old INFO.yaml files of the show and
+# of its neighbour, which reach no new INFO.yaml: 2 lost ids.
+TWO_LOST_IDS = LOST_ID._replace(
+    arrivals=(),
+    departures=(Episode(4, 'jj'),),
+    tmdb=1002,
+    faults=frozenset({'left out'}),
+)
+# LOST_ID without the TMDb id: 2 kept videos of the neighbour that lose
+# their entries without a new INFO.yaml.
+TWO_WITHOUT_FILE = LOST_ID._replace(
+    neighbour=Neighbour(
+        'qq',
+        (),
+        stays=(Episode(5, 'kk', group='HH'), Episode(6, 'kk', group='HH')),
+    ),
+)
+# Pins the stop of a dropped kept video before the 2 TMDb ids of 1 file.
+DROPPED_AND_TWO_IDS = LOST_ID._replace(
+    kept=(Episode(1, 'kk'), Episode(3, 'kk')),
+    tmdb=1002,
+    neighbour=Neighbour('qq', (Episode(7, 'jj', group='HH'),), tmdb=1001),
+    faults=frozenset({'left out'}),
+)
+# Pins the sort of the kept videos of 2 folders that lose their entries.
+TWO_FOLDERS_WITHOUT_FILE = TWO_LOST_IDS._replace(
+    tmdb=None, neighbour=TWO_WITHOUT_FILE.neighbour
+)
 # A commit hash of 40 hex digits.
 COMMIT = 'a' * 40
 # The source of a module with a class Library.
@@ -86,6 +167,15 @@ class PlanParityTests(TestCase):
     @example(MERGED_DATES)
     @example(CARRIED_SUSPECT)
     @example(FAILED_ROW)
+    @example(HELD_NEIGHBOUR)
+    @example(TWO_HELD_FOLDERS)
+    @example(DROPPED_RANGE)
+    @example(LOST_ID)
+    @example(DROPPED_AND_LOST)
+    @example(TWO_LOST_IDS)
+    @example(TWO_WITHOUT_FILE)
+    @example(TWO_FOLDERS_WITHOUT_FILE)
+    @example(DROPPED_AND_TWO_IDS)
     def test_plan(t, show: Show) -> None:
         """With the candidate, `plan` gives the exit code, the printed
         lines, and each file of the plan folder that it gives with the
