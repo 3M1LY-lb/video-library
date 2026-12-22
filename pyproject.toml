@@ -71,6 +71,12 @@ PYTHONPATH=src python3 -m unittest discover -s tests/e2e -t .
 '''
 # The trial of tests/examples alone. The integration task runs it too.
 e2e = 'python3 -I -m unittest discover -s tests/e2e -t .'
+# The property suite, at the budget of the profile that HYPOTHESIS_PROFILE
+# names (tests/property/__init__.py). HYPOTHESIS_NO_PLUGINS=1 stops
+# Hypothesis from loading a plugin of another installed package.
+property = '''
+HYPOTHESIS_NO_PLUGINS=1 python3 -I -m unittest discover -s tests/property -t .
+'''
 # Ruff reads a file without the .py suffix only when the command names it.
 lint = 'ruff check src tests bin/video-library'
 format-check = 'ruff format --check src tests bin/video-library'
@@ -84,7 +90,9 @@ coverage report
 '''
 
 [tool.pixi.tasks.matrix]
-depends-on = ['unit', 'integration', 'lint', 'format-check', 'coverage']
+depends-on = [
+    'unit', 'integration', 'property', 'lint', 'format-check', 'coverage',
+]
 
 [tool.ruff]
 line-length = 79

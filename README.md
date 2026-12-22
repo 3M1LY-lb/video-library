@@ -3357,9 +3357,10 @@ done
 
 The first command runs the unit tests beside the code. The loop runs the
 integration tests, the command-line tests, the oracle tests, and the
-end-to-end test, 1 folder of `tests/` per run. The oracle tests pin the
-outputs of `plan` and `check`, and `tests/oracle/README.md` states how to
-record them again.
+end-to-end test, 1 folder of `tests/` per run, because a run over all of
+`tests/` also imports `tests/property/`, which needs Hypothesis. The
+oracle tests pin the outputs of `plan` and `check`, and
+`tests/oracle/README.md` states how to record them again.
 
 `tests/examples/` holds an example library of mostly empty files with
 synthetic names, its inputs, and its expected end state. Its `README.md`
@@ -3370,17 +3371,19 @@ folder and compares the end state; `pixi run e2e` runs it alone.
 ## Pixi environment
 
 The repo defines a [pixi](https://pixi.sh) environment for development. It
-holds Python 3.12, the oldest version that the tool supports, with ruff and
-coverage, and it installs the tool in editable mode. The tool and its tests
-do not need pixi. Each task runs one gate:
+holds Python 3.12, the oldest version that the tool supports, with ruff,
+coverage, and Hypothesis, and it installs the tool in editable mode.
+The tool and its tests do not need pixi, but the property tests need
+Hypothesis. Each task runs one gate:
 
 ```bash
 pixi run unit          # the first test command above
 pixi run integration   # the loop above
+pixi run property      # tests/property at the profile dev
 pixi run lint          # ruff check
 pixi run format-check  # ruff format --check
 pixi run coverage      # the unit tests and the loop under coverage
-pixi run matrix        # the five tasks in this order
+pixi run matrix        # the six tasks in this order
 ```
 
 `matrix` stops at the first task that fails. `coverage` fails when the
