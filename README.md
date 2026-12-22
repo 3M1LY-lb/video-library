@@ -39,7 +39,9 @@ third-party package at run time. Run the tests from the checkout:
 
 ```bash
 python3 -I -m unittest discover -s src -t src
-PYTHONPATH=src python3 -m unittest discover -s tests -t .
+for suite in integration cli oracle e2e; do
+  PYTHONPATH=src python3 -m unittest discover -s "tests/$suite" -t .
+done
 ```
 
 ## License
@@ -3348,13 +3350,16 @@ This product uses TMDB data but is not endorsed or certified by TMDB.
 
 ```bash
 python3 -I -m unittest discover -s src -t src
-PYTHONPATH=src python3 -m unittest discover -s tests -t .
+for suite in integration cli oracle e2e; do
+  PYTHONPATH=src python3 -m unittest discover -s "tests/$suite" -t .
+done
 ```
 
-The first command runs the unit tests beside the code. The second runs the
-integration tests, the command-line tests, the end-to-end test, and the
-oracle tests under `tests/`. The oracle tests pin the outputs of `plan`
-and `check`, and `tests/oracle/README.md` states how to record them again.
+The first command runs the unit tests beside the code. The loop runs the
+integration tests, the command-line tests, the oracle tests, and the
+end-to-end test, 1 folder of `tests/` per run. The oracle tests pin the
+outputs of `plan` and `check`, and `tests/oracle/README.md` states how to
+record them again.
 
 `tests/examples/` holds an example library of mostly empty files with
 synthetic names, its inputs, and its expected end state. Its `README.md`
@@ -3371,10 +3376,10 @@ do not need pixi. Each task runs one gate:
 
 ```bash
 pixi run unit          # the first test command above
-pixi run integration   # the second test command above
+pixi run integration   # the loop above
 pixi run lint          # ruff check
 pixi run format-check  # ruff format --check
-pixi run coverage      # both suites under coverage
+pixi run coverage      # the unit tests and the loop under coverage
 pixi run matrix        # the five tasks in this order
 ```
 

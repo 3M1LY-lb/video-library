@@ -60,7 +60,15 @@ default = ['test']
 
 [tool.pixi.tasks]
 unit = 'python3 -I -m unittest discover -s src -t src'
-integration = 'PYTHONPATH=src python3 -m unittest discover -s tests -t .'
+# Each suite under tests/ but property. A discovery of tests/ imports
+# each package below it, and tests/property needs Hypothesis and the
+# environment of its own task.
+integration = '''
+PYTHONPATH=src python3 -m unittest discover -s tests/integration -t . &&
+PYTHONPATH=src python3 -m unittest discover -s tests/cli -t . &&
+PYTHONPATH=src python3 -m unittest discover -s tests/oracle -t . &&
+PYTHONPATH=src python3 -m unittest discover -s tests/e2e -t .
+'''
 # The trial of tests/examples alone. The integration task runs it too.
 e2e = 'python3 -I -m unittest discover -s tests/e2e -t .'
 # Ruff reads a file without the .py suffix only when the command names it.
@@ -68,7 +76,10 @@ lint = 'ruff check src tests bin/video-library'
 format-check = 'ruff format --check src tests bin/video-library'
 coverage = '''
 python3 -I -m coverage run -m unittest discover -s src -t src &&
-PYTHONPATH=src coverage run --append -m unittest discover -s tests -t . &&
+PYTHONPATH=src coverage run --append -m unittest discover -s tests/integration -t . &&
+PYTHONPATH=src coverage run --append -m unittest discover -s tests/cli -t . &&
+PYTHONPATH=src coverage run --append -m unittest discover -s tests/oracle -t . &&
+PYTHONPATH=src coverage run --append -m unittest discover -s tests/e2e -t . &&
 coverage report
 '''
 
