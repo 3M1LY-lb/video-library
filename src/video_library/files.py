@@ -48,19 +48,31 @@ def table_lines(path: Path, limit: int = TABLE_LIMIT) -> list[str]:
         The file is a link, is not a regular file, holds more than
         `limit` bytes, or is not UTF-8.
     """
-    data = _input(path, limit, 'table')
+    text = _input(path, limit, 'table')
     # Path.read_text turns each CR and each CR LF into a LF.
-    *lines, last = data.decode('utf-8').split('\n')
+    *lines, last = text.split('\n')
     return [*lines, last] if last else lines
 
 
-def _input(path: Path, most: int, noun: str) -> bytes:
-    """Return the bytes of the input file at `path`: a regular file and
-    not a link. The stop of a refusal names the file."""
+def _input(path: Path, most: int, noun: str) -> str:
+    """Return the UTF-8 text of the input file at `path`: a regular file
+    and not a link. The stop of a refusal names the file."""
     try:
-        return read_whole(path, most, noun, os.O_NOFOLLOW)
+        return _decoded(read_whole(path, most, noun, os.O_NOFOLLOW))
     except BadFile as error:
         raise BadFile(f'bad {noun} {escaped(str(path))}: {error}') from error
+
+
+def _decoded(data: bytes) -> str:
+    """Return the UTF-8 text of `data`. The stop of a refusal names the
+    first line that is not UTF-8."""
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError as error:
+        line = data.count(b'\n', 0, error.start) + 1
+        raise BadFile(
+            f'line {line} is not UTF-8; save the file as UTF-8'
+        ) from error
 
 
 def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
@@ -153,7 +165,7 @@ def catalog_text(path: Path) -> str:
         The file is a link, is not a regular file, holds more than
         `TABLE_LIMIT` bytes, or is not UTF-8.
     """
-    text = _input(path, TABLE_LIMIT, 'catalog').decode('utf-8')
+    text = _input(path, TABLE_LIMIT, 'catalog')
     return text.replace('\r\n', '\n').replace('\r', '\n')
 
 
