@@ -186,6 +186,21 @@ def full_path(folder: int, name: bytes) -> Path:
     return Path(f'/proc/self/fd/{folder}').resolve() / os.fsdecode(name)
 
 
+def on_other_device(folder: Path) -> AbstractContextManager[object]:
+    """Return a patch of os.stat that gives `folder`, and each path that is
+    below it at this call, another device than the drive."""
+    stat = os.stat
+    others = {path.stat().st_ino for path in (folder, *folder.rglob('*'))}
+
+    def stand_in(path: object, **options: object) -> os.stat_result:
+        facts = stat(path, **options)
+        if facts.st_ino not in others:
+            return facts
+        return os.stat_result((*facts[:2], facts.st_dev + 1, *facts[3:]))
+
+    return patch.object(os, 'stat', autospec=True, side_effect=stand_in)
+
+
 def entry_line(state: str, row: Row) -> str:
     """Return the journal line of one entry."""
     return f'{state}\t{row.action}\t{row.old}\t{row.new}\n'
@@ -773,12 +788,13 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    @patch('video_library.apply.DriveRun._device', autospec=True)
-    def test_failures_device(t, device: object) -> None:
-        device.side_effect = lambda run, path: 2 if 'Old' in str(path) else 1
+    def test_failures_device(t) -> None:
+        other_device = on_other_device(t.root / 'Old')
 
         with t.subTest('names a new folder that the run makes'):
-            ret = t.drive_run.failures
+            with other_device:
+                ret = t.drive_run.failures
+
             t.assertIn(
                 'other device: Old/a.mkv; new folder shows/x, and a rename '
                 'cannot move a file to another device',
@@ -788,7 +804,8 @@ class DriveRunTests(TestCase):
         with t.subTest('names a new folder that exists'):
             (t.root / 'shows/x').mkdir(parents=True)
 
-            ret = t.make(ROWS).failures
+            with other_device:
+                ret = t.make(ROWS).failures
 
             t.assertIn(
                 'other device: Old/a.mkv; new folder shows/x, and a rename '
@@ -797,7 +814,9 @@ class DriveRunTests(TestCase):
             )
 
         with t.subTest('names a new path in the root'):
-            ret = t.make([Row('move', 'Old/a.mkv', 'a.mkv', '')]).failures
+            with other_device:
+                ret = t.make([Row('move', 'Old/a.mkv', 'a.mkv', '')]).failures
+
             t.assertIn(
                 'other device: Old/a.mkv; new path a.mkv in the root, and a '
                 'rename cannot move a file to another device',
@@ -807,11 +826,9 @@ class DriveRunTests(TestCase):
         with t.subTest('names the new folder of a path that a step empties'):
             t.reset()
             rows = replacement_drive(t.root)
-            device.side_effect = lambda run, path: (
-                2 if 'New' in path.parts else 1
-            )
 
-            ret = t.make(rows).failures
+            with on_other_device(t.root / 'New'):
+                ret = t.make(rows).failures
 
             t.assertIn(
                 'other device: New/x.s01e01.mkv; new folder shows/x, and a '
