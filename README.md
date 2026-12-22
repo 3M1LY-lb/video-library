@@ -697,7 +697,8 @@ changes no mode and no owner.
   1 MiB, and a text copy holds at most 1 MiB. A stop names the file, such
   as `bad table listing.tsv: a symbolic link; put the file itself in place
   of the link`. The stop at a table or a catalog that is not UTF-8 also
-  names its first line that is not UTF-8.
+  names its first line that is not UTF-8. The read of a text copy also stops
+  at a symbolic link in place of a folder below the folder of the copies.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film or

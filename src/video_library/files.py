@@ -17,6 +17,7 @@ from .nfo import NFO_LIMIT
 FILE_MODE = 0o664
 FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
+_FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY
 TABLE_LIMIT = 33_554_432
 """The most bytes that the read of a table or of the catalog takes:
 32 MiB."""
@@ -109,11 +110,14 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
 
 
 @contextmanager
-def _regular_file(path: Path, flags: int = 0) -> Iterator[BinaryIO]:
+def _regular_file(
+    path: str | Path, flags: int = 0, folder: int | None = None
+) -> Iterator[BinaryIO]:
     """Open the regular file at `path` for a binary read without a block,
     for the length of a `with` block. A stat refuses a file that is not
     regular before the open, and a check after the open refuses a file
-    that changes in between.
+    that changes in between. A relative `path` starts at the open folder
+    `folder`, or at the current folder without one.
 
     Raises
     ------
@@ -123,14 +127,18 @@ def _regular_file(path: Path, flags: int = 0) -> Iterator[BinaryIO]:
         `path` is not a regular file, or is a link and `flags` hold
         `O_NOFOLLOW`.
     """
-    mode = os.stat(path, follow_symlinks=not flags & os.O_NOFOLLOW).st_mode
+    mode = os.stat(
+        path, dir_fd=folder, follow_symlinks=not flags & os.O_NOFOLLOW
+    ).st_mode
     if S_ISLNK(mode):
         raise BadFile(_LINK)
     if not S_ISREG(mode):
         raise BadFile(_NOT_REGULAR)
     try:
         descriptor = os.open(
-            path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | flags
+            path,
+            os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | flags,
+            dir_fd=folder,
         )
     except OSError as error:
         # After the stat, a link fails an open with O_NOFOLLOW with ELOOP,
@@ -190,15 +198,59 @@ class TextCopies:
         OSError
             The copy cannot be read.
         ValueError
-            The path leaves the folder of the copies, or the copy is a
-            link, is not a regular file, or holds more than `limit` bytes.
+            The path leaves the folder of the copies, a folder of the path
+            is a link, or the copy is a link, is not a regular file, or
+            holds more than `limit` bytes.
         """
         _check_inside(path, 'copies')
+        copy = PurePosixPath(path)
         try:
-            with _regular_file(self._root / path, os.O_NOFOLLOW) as copy:
-                return read_limited(copy, path, limit)
+            with (
+                _folder_below(self._root, copy.parent) as folder,
+                _regular_file(copy.name, os.O_NOFOLLOW, folder) as file,
+            ):
+                return read_limited(file, path, limit)
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
+        except OSError as error:
+            # The error of a call by descriptor names 1 part of the path.
+            raise OSError(
+                error.errno, error.strerror, str(self._root / path)
+            ) from error
+
+
+@contextmanager
+def _folder_below(root: Path, path: PurePosixPath) -> Iterator[int]:
+    """Open the folder at the relative `path` below `root`, and yield its
+    descriptor for the length of a `with` block. Each folder opens by the
+    descriptor of its parent, so that a swap for a link cannot lead out of
+    `root`. `root` itself can be a link.
+
+    Raises
+    ------
+    OSError
+        A folder does not open.
+    BadFile
+        A folder below `root` is a link.
+    """
+    descriptor = os.open(root, _FOLDER_FLAGS)
+    try:
+        for count, part in enumerate(path.parts, start=1):
+            status = os.stat(part, dir_fd=descriptor, follow_symlinks=False)
+            if S_ISLNK(status.st_mode):
+                folder = '/'.join(path.parts[:count])
+                raise BadFile(
+                    f'folder {escaped(folder)} is a symbolic link; put '
+                    'the folder itself in place of the link'
+                )
+            above = descriptor
+            descriptor = os.open(
+                part, _FOLDER_FLAGS | os.O_NOFOLLOW, dir_fd=above
+            )
+            os.close(above)
+        yield descriptor
+    finally:
+        os.close(descriptor)
 
 
 def read_limited(stream: BinaryIO, path: str, limit: int) -> str:
