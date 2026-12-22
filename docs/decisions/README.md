@@ -56,7 +56,7 @@ decisions, grouped as the folders are.
 | [0036](0000-foundational/0024-library-format/0036-actor-images.md) | Count 2 actor images of 1 name and 1 size as 1 picture | Accepted | 2026-12-01 |
 | [0053](0000-foundational/0024-library-format/0053-film-year-always.md) | Give each film folder name the year of the film | Accepted | 2026-12-22 |
 | [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Proposed | 2026-12-22 |
-| [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Name each film and each show through 1 object | Proposed | 2026-12-22 |
+| [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Proposed | 2026-12-22 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |

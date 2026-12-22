@@ -1,4 +1,4 @@
-# Name each film and each show through 1 object
+# Give each name of a film and of a show 1 builder
 
 Date: 2026-12-22
 Status: Proposed
@@ -11,17 +11,27 @@ for the year of a show.
 
 ## Decision
 
-1 demand-driven class (0010) represents a film, and another class
-represents a show. The object gives the folder name and the file names of
-its title. `tidy` and `add` read each name from it.
+2 classes per kind name a film or a show, and each name has exactly 1
+builder:
+
+- A title class (0010), `FilmTitle` or `ShowTitle`, gives the catalog key:
+  the name that `tidy` and `identify` write into a rule.
+- `Film` and `Show` build each folder name and each file name from the keys
+  of the catalog.
 
 ## Options considered
 
-### 1 object per kind (chosen)
+### A title class and a catalog class per kind (chosen)
 
 - 2 commands cannot disagree on a name. [pro]
-- A test reads each name from the object, without a command. [pro]
-- Each command needs a change to read the object. [con]
+- A hand edit of a key in the catalog changes each name. [pro]
+- A reader meets 2 classes for 1 film or 1 show. [con]
+
+### 1 class with the title cache that gives each name
+
+- 1 class holds each rule of a name. [pro]
+- A hand edit of a key then changes no name. [con]
+- `plan` needs the title cache. [con]
 
 ### 1 shared function per rule
 
@@ -36,13 +46,13 @@ its title. `tidy` and `add` read each name from it.
 
 ## Rationale
 
-The rule of a name belongs to the title, not to the command that asks for
-it.
+A person can edit a key in the catalog, and `plan` reads the catalog
+without a title cache. The key is thus the border between the 2 classes.
 
 ## Consequences
 
-- `FilmTitle` gives the folder name of a film (0053): the first step.
-- Not built yet: the file names, and the class of a show (0054). Both
-  follow a design read.
+- `FilmTitle` gives the key of a film (0053), and `ShowTitle` the key of a
+  show (0054).
+- Not built yet: `Film` and `Show` as the only builders of file names.
 - `check` keeps its own readers (0003).
-- Evidence: 0b13b27b, 96b60d15.
+- Evidence: 0b13b27b, 96b60d15, 4cff20c8, 7ba4e500.

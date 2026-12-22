@@ -21,4 +21,4 @@ that gives each name.
 | 0036 | [Count 2 actor images of 1 name and 1 size as 1 picture](0036-actor-images.md) |
 | 0053 | [Give each film folder name the year of the film](0053-film-year-always.md) |
 | 0054 | [Give a show folder a year only when the library holds 2 shows of 1 name](0054-show-year-for-namesakes.md) |
-| 0057 | [Name each film and each show through 1 object](0057-one-name-object-per-title.md) |
+| 0057 | [Give each name of a film and of a show 1 builder](0057-one-name-object-per-title.md) |
