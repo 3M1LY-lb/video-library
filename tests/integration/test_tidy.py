@@ -1018,7 +1018,7 @@ def plan_check(base: Path, plan: Path) -> list[int]:
 
 
 OLD = 'movies/Film X (2001)'
-NEW = 'movies/film.x'
+NEW = 'movies/film.x.2001'
 VIDEO = 'Film.X.2001.1080p-GRP'
 KODI_NFO = '<movie><title>Film X</title></movie>\n'
 
@@ -1058,7 +1058,7 @@ class TidyFilmPlanTests(TestCase):
                 f'{OLD}/fanart.jpg',
                 f'{OLD}/notes.txt',
                 f'{OLD}/INFO.yaml',
-                f'{OLD}/Sample/film.x.sample.mkv',
+                f'{OLD}/Sample/film.x.2001.sample.mkv',
             ]
             texts = {
                 f'{OLD}/movie.nfo': KODI_NFO,
@@ -1071,13 +1071,13 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.codes, [0, 0, 0], run.printed)
             t.assertEqual(run.faults, [])
             t.assertIn(
-                ['move', f'{OLD}/{VIDEO}.mkv', f'{NEW}/film.x.mkv', ''],
+                ['move', f'{OLD}/{VIDEO}.mkv', f'{NEW}/film.x.2001.mkv', ''],
                 run.rows,
             )
             t.assertEqual(
                 run.rulings,
                 [
-                    (f'{OLD}/Sample/film.x.sample.mkv', 'sample.1'),
+                    (f'{OLD}/Sample/film.x.2001.sample.mkv', 'sample.1'),
                     (f'{OLD}/fanart.jpg', 'picture.1'),
                     (f'{OLD}/notes.txt', 'film-file.1'),
                     (f'{OLD}/poster.jpg', 'picture.2'),
@@ -1087,12 +1087,12 @@ class TidyFilmPlanTests(TestCase):
 
         with t.subTest('(b) a film folder that is tidy in full'):
             names = [
-                f'{NEW}/film.x-poster.jpg',
-                f'{NEW}/film.x.mkv',
-                f'{NEW}/film.x.nfo',
-                f'{NEW}/film.x.srt',
+                f'{NEW}/film.x.2001-poster.jpg',
+                f'{NEW}/film.x.2001.mkv',
+                f'{NEW}/film.x.2001.nfo',
+                f'{NEW}/film.x.2001.srt',
             ]
-            texts = {f'{NEW}/film.x.nfo': KODI_NFO}
+            texts = {f'{NEW}/film.x.2001.nfo': KODI_NFO}
 
             run = film_run(t.base / 'b', NEW, names, texts)
 
@@ -1105,9 +1105,9 @@ class TidyFilmPlanTests(TestCase):
 
         with t.subTest('(b1) a tidy film folder without a .nfo file'):
             names = [
-                f'{NEW}/film.x-poster.jpg',
-                f'{NEW}/film.x.mkv',
-                f'{NEW}/film.x.srt',
+                f'{NEW}/film.x.2001-poster.jpg',
+                f'{NEW}/film.x.2001.mkv',
+                f'{NEW}/film.x.2001.srt',
             ]
 
             run = film_run(t.base / 'b1', NEW, names, {})
@@ -1118,16 +1118,22 @@ class TidyFilmPlanTests(TestCase):
                 {
                     'rule': [
                         {
-                            'match': r'^movies/film\.x/film\.x\-poster\.jpg\Z',
+                            'match': (
+                                r'^movies/film\.x\.2001/'
+                                r'film\.x\.2001\-poster\.jpg\Z'
+                            ),
                             'action': 'keep',
                         },
                         {
-                            'match': r'^movies/film\.x/film\.x\.srt\Z',
+                            'match': (
+                                r'^movies/film\.x\.2001/'
+                                r'film\.x\.2001\.srt\Z'
+                            ),
                             'action': 'keep',
                         },
                         {
-                            'match': r'^movies/film\.x/',
-                            'movie': 'film.x',
+                            'match': r'^movies/film\.x\.2001/',
+                            'movie': 'film.x.2001',
                             'tmdb': 1001,
                         },
                     ]
@@ -1147,17 +1153,17 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.faults, [])
             t.assertEqual(run.kept, names[1:])
             t.assertIn(
-                ['move', f'{NEW}/{VIDEO}.mkv', f'{NEW}/film.x.mkv', ''],
+                ['move', f'{NEW}/{VIDEO}.mkv', f'{NEW}/film.x.2001.mkv', ''],
                 run.rows,
             )
 
         with t.subTest('(d) names that differ from their targets in case'):
             names = [
-                f'{NEW}/Film.X.mkv',
-                f'{NEW}/Film.X.nfo',
-                f'{NEW}/Film.X.srt',
+                f'{NEW}/Film.X.2001.mkv',
+                f'{NEW}/Film.X.2001.nfo',
+                f'{NEW}/Film.X.2001.srt',
             ]
-            texts = {f'{NEW}/Film.X.nfo': KODI_NFO}
+            texts = {f'{NEW}/Film.X.2001.nfo': KODI_NFO}
 
             run = film_run(t.base / 'd', NEW, names, texts)
 
@@ -1271,10 +1277,10 @@ class TidyFilmPlanTests(TestCase):
         with t.subTest('(n) followers that take the name of the film'):
             names = [
                 f'{NEW}/{VIDEO}.mkv',
-                f'{NEW}/film.x.en.srt',
-                f'{NEW}/film.x.nfo',
+                f'{NEW}/film.x.2001.en.srt',
+                f'{NEW}/film.x.2001.nfo',
             ]
-            texts = {f'{NEW}/film.x.nfo': KODI_NFO}
+            texts = {f'{NEW}/film.x.2001.nfo': KODI_NFO}
 
             run = film_run(t.base / 'n', NEW, names, texts)
 
@@ -1284,7 +1290,10 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.kept, names[1:])
 
         with t.subTest('(t) a longer video name of the film stem'):
-            names = [f'{NEW}/film.x.1080p.mkv', f'{NEW}/film.x.1080p.en.srt']
+            names = [
+                f'{NEW}/film.x.2001.1080p.mkv',
+                f'{NEW}/film.x.2001.1080p.en.srt',
+            ]
 
             run = film_run(t.base / 't', NEW, names, {})
 
@@ -1294,9 +1303,9 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.kept, [])
 
         with t.subTest('(o) a folder name that differs only in case'):
-            folder = 'movies/Film.X'
+            folder = 'movies/Film.X.2001'
             names = [
-                f'{folder}/Film.X.mkv',
+                f'{folder}/Film.X.2001.mkv',
                 f'{folder}/fanart.jpg',
                 f'{folder}/poster.jpg',
             ]
@@ -1310,27 +1319,27 @@ class TidyFilmPlanTests(TestCase):
             t.assertIn('case-only names: 3', run.printed.splitlines())
 
         with t.subTest('(u) a film stem that differs only in case'):
-            folder = 'movies/Film.X'
+            folder = 'movies/Film.X.2001'
             names = [
                 f'{folder}/{VIDEO}.mkv',
-                f'{folder}/Film.X-poster.jpg',
-                f'{folder}/Film.X.en.srt',
-                f'{folder}/Film.X.nfo',
+                f'{folder}/Film.X.2001-poster.jpg',
+                f'{folder}/Film.X.2001.en.srt',
+                f'{folder}/Film.X.2001.nfo',
             ]
-            texts = {f'{folder}/Film.X.nfo': KODI_NFO}
+            texts = {f'{folder}/Film.X.2001.nfo': KODI_NFO}
 
             run = film_run(t.base / 'u', folder, names, texts)
 
             t.assertEqual(run.codes, [0], run.printed)
             t.assertEqual(
                 run.printed.splitlines(),
-                [f'{SPLIT}{folder} (target name film.x){RENAME}'],
+                [f'{SPLIT}{folder} (target name film.x.2001){RENAME}'],
             )
             t.assertEqual(run.tables, {})
 
         with t.subTest('(u) the same files after a rename of the folder'):
             names = [name.replace(folder, NEW) for name in names]
-            texts = {f'{NEW}/Film.X.nfo': KODI_NFO}
+            texts = {f'{NEW}/Film.X.2001.nfo': KODI_NFO}
 
             run = film_run(t.base / 'u-renamed', NEW, names, texts)
 
@@ -1343,11 +1352,11 @@ class TidyFilmPlanTests(TestCase):
         with t.subTest(
             '(aa) a subtitle of the film stem in Subs and beside it'
         ):
-            folder = 'movies/Film.X'
+            folder = 'movies/Film.X.2001'
             names = [
                 f'{folder}/{VIDEO}.mkv',
-                f'{folder}/Film.X.en.srt',
-                f'{folder}/Subs/Film.X.en.srt',
+                f'{folder}/Film.X.2001.en.srt',
+                f'{folder}/Subs/Film.X.2001.en.srt',
             ]
 
             run = film_run(t.base / 'aa', folder, names, {})
@@ -1355,7 +1364,7 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.codes, [0], run.printed)
             t.assertEqual(
                 run.printed.splitlines(),
-                [f'{SPLIT}{folder} (target name film.x){CLASH}'],
+                [f'{SPLIT}{folder} (target name film.x.2001){CLASH}'],
             )
             t.assertEqual(run.tables, {})
 
@@ -1366,17 +1375,18 @@ class TidyFilmPlanTests(TestCase):
 
             t.assertEqual(run.codes, [0, 0, 1], run.printed)
             t.assertIn(
-                'new paths differ only in case: movies/film.x/Film.X.en.srt '
-                'and movies/film.x/film.x.en.srt',
+                'new paths differ only in case: movies/film.x.2001/'
+                'Film.X.2001.en.srt '
+                'and movies/film.x.2001/film.x.2001.en.srt',
                 run.printed.splitlines(),
             )
 
         with t.subTest('(ac) 2 kept subtitles that differ only in case'):
-            folder = 'movies/Film.X'
+            folder = 'movies/Film.X.2001'
             names = [
-                f'{folder}/film.x.mkv',
-                f'{folder}/Film.X.en.srt',
-                f'{folder}/film.x.en.srt',
+                f'{folder}/film.x.2001.mkv',
+                f'{folder}/Film.X.2001.en.srt',
+                f'{folder}/film.x.2001.en.srt',
                 f'{folder}/Subs/2_French.srt',
             ]
 
@@ -1385,7 +1395,7 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.codes, [0], run.printed)
             t.assertEqual(
                 run.printed.splitlines(),
-                [f'{SPLIT}{folder} (target name film.x){RENAME}'],
+                [f'{SPLIT}{folder} (target name film.x.2001){RENAME}'],
             )
             t.assertEqual(run.tables, {})
 
@@ -1398,8 +1408,8 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.faults, [])
 
         with t.subTest('(ad) a video name of another case with an INFO.yaml'):
-            names = [f'{NEW}/Film.X.mkv', f'{NEW}/INFO.yaml']
-            texts = {names[1]: 'files:\n  Film.X.mkv:\n    source: x\n'}
+            names = [f'{NEW}/Film.X.2001.mkv', f'{NEW}/INFO.yaml']
+            texts = {names[1]: 'files:\n  Film.X.2001.mkv:\n    source: x\n'}
 
             run = film_run(t.base / 'ad', NEW, names, texts)
 
@@ -1408,7 +1418,7 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.faults, [])
 
         with t.subTest('(ad) the same files after a rename of the video'):
-            names = [f'{NEW}/film.x.mkv', f'{NEW}/INFO.yaml']
+            names = [f'{NEW}/film.x.2001.mkv', f'{NEW}/INFO.yaml']
 
             run = film_run(t.base / 'ad-renamed', NEW, names, texts)
 
@@ -1416,7 +1426,7 @@ class TidyFilmPlanTests(TestCase):
             t.assertIn(['create', '', names[1]], [row[:3] for row in run.rows])
 
         with t.subTest('(ab) a subtitle in Subs of a folder of another case'):
-            folder = 'movies/Film.X'
+            folder = 'movies/Film.X.2001'
             names = [f'{folder}/{VIDEO}.mkv', f'{folder}/Subs/2_English.srt']
 
             run = film_run(t.base / 'ab', folder, names, {})
@@ -1424,7 +1434,7 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.codes, [0], run.printed)
             t.assertEqual(
                 run.printed.splitlines(),
-                [f'{SPLIT}{folder} (target name film.x){RENAME}'],
+                [f'{SPLIT}{folder} (target name film.x.2001){RENAME}'],
             )
             t.assertEqual(run.tables, {})
 
@@ -1436,18 +1446,18 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.codes, [0, 0, 0], run.printed)
             t.assertEqual(run.faults, [])
             t.assertIn(
-                ['move', names[1], f'{NEW}/film.x.en.srt', ''], run.rows
+                ['move', names[1], f'{NEW}/film.x.2001.en.srt', ''], run.rows
             )
 
         with t.subTest('(v) the same files in a folder of another name'):
             folder = 'movies/Other Name'
             names = [
                 f'{folder}/{VIDEO}.mkv',
-                f'{folder}/Film.X-poster.jpg',
-                f'{folder}/Film.X.en.srt',
-                f'{folder}/Film.X.nfo',
+                f'{folder}/Film.X.2001-poster.jpg',
+                f'{folder}/Film.X.2001.en.srt',
+                f'{folder}/Film.X.2001.nfo',
             ]
-            texts = {f'{folder}/Film.X.nfo': KODI_NFO}
+            texts = {f'{folder}/Film.X.2001.nfo': KODI_NFO}
 
             run = film_run(
                 t.base / 'v', folder, names, texts, pins=('Other Name',)
@@ -1469,7 +1479,7 @@ class TidyFilmPlanTests(TestCase):
             )
 
         with t.subTest('(w) a subtitle below another folder in Subs'):
-            names = [f'{NEW}/film.x.mkv', f'{NEW}/Subs/Other/zz.srt']
+            names = [f'{NEW}/film.x.2001.mkv', f'{NEW}/Subs/Other/zz.srt']
 
             run = film_run(t.base / 'w', NEW, names, {})
 
@@ -1479,7 +1489,7 @@ class TidyFilmPlanTests(TestCase):
 
         with t.subTest('(x) a language name and a numbered name in Subs'):
             names = [
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 f'{NEW}/Subs/2_French.srt',
                 f'{NEW}/Subs/English.srt',
             ]
@@ -1492,8 +1502,8 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(
                 moved,
                 [
-                    ['move', names[1], f'{NEW}/film.x.fr.srt'],
-                    ['move', names[2], f'{NEW}/film.x.en.srt'],
+                    ['move', names[1], f'{NEW}/film.x.2001.fr.srt'],
+                    ['move', names[2], f'{NEW}/film.x.2001.en.srt'],
                 ],
             )
 
@@ -1530,7 +1540,7 @@ class TidyFilmPlanTests(TestCase):
                     f'{NEW}/{low}.nfo',
                 ],
                 (),
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 [],
                 [f'{NEW}/{low}.en.srt', f'{NEW}/{low}.nfo'],
             ),
@@ -1539,7 +1549,7 @@ class TidyFilmPlanTests(TestCase):
                 OLD,
                 [f'{OLD}/{VIDEO}.mkv', f'{OLD}/{low}.nfo'],
                 (),
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 [(f'{OLD}/{low}.nfo', 'film-orphan.1')],
                 [],
             ),
@@ -1548,7 +1558,7 @@ class TidyFilmPlanTests(TestCase):
                 OLD,
                 [f'{OLD}/{VIDEO}.mkv', f'{OLD}/{low}.en.srt'],
                 (),
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 [(f'{OLD}/{low}.en.srt', 'film-orphan.1')],
                 [],
             ),
@@ -1557,7 +1567,7 @@ class TidyFilmPlanTests(TestCase):
                 OLD,
                 [f'{OLD}/{VIDEO}.mkv', f'{OLD}/{low}-poster.jpg'],
                 (),
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 [(f'{OLD}/{low}-poster.jpg', 'film-orphan.1')],
                 [],
             ),
@@ -1566,24 +1576,24 @@ class TidyFilmPlanTests(TestCase):
                 OLD,
                 [f'{OLD}/{VIDEO}.mkv', f'{OLD}/Subs/{low}/English.srt'],
                 (),
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 [(f'{OLD}/Subs/{low}/English.srt', 'film-orphan.1')],
                 [],
             ),
             (
                 '(z) an INFO.yaml file of another case',
                 NEW,
-                [f'{NEW}/film.x.mkv', f'{NEW}/info.yaml'],
+                [f'{NEW}/film.x.2001.mkv', f'{NEW}/info.yaml'],
                 (),
-                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.2001.mkv',
                 [(f'{NEW}/info.yaml', 'film-file.1')],
-                [f'{NEW}/film.x.mkv'],
+                [f'{NEW}/film.x.2001.mkv'],
             ),
             (
-                '(z) a folder of the film name in another case',
+                '(z) a folder of the title name without the year',
                 'movies/Film.X',
                 ['movies/Film.X/Film.X.mkv'],
-                (f'{NEW}/film.x.mkv',),
+                ('movies/film.x/film.x.mkv',),
                 'movies/film.x.2001/film.x.2001.mkv',
                 [],
                 [],
@@ -1615,7 +1625,7 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.faults, [])
             t.assertEqual(run.rulings, [(names[1], 'film-orphan.1')])
             t.assertNotIn(
-                f'{NEW}/film.x-poster.jpg',
+                f'{NEW}/film.x.2001-poster.jpg',
                 [row[2] for row in run.rows if row[0] == 'move'],
             )
 
@@ -1635,14 +1645,14 @@ class TidyFilmPlanTests(TestCase):
         for label, folder in (
             (
                 '(af) an actor image in a folder of another case',
-                'movies/Film.X',
+                'movies/Film.X.2001',
             ),
             ('(ag) an actor image in a tidy film folder', NEW),
         ):
             with t.subTest(label):
                 names = [
                     f'{folder}/.actors/Some_Actor.jpg',
-                    f'{folder}/film.x.mkv',
+                    f'{folder}/film.x.2001.mkv',
                 ]
 
                 run = film_run(t.base / label, folder, names, {})
@@ -1748,14 +1758,53 @@ class TidyFilmPlanTests(TestCase):
                 [rule.get('movie') for rule in run.tables['rule']],
                 ['film.x.2001'],
             )
-            t.assertIn(
-                'namesake\tmovie=film.x.2001\tfolder=movies/Film X (1990)',
-                run.printed.splitlines(),
+            t.assertNotIn(
+                'namesake',
+                [line.split('\t')[0] for line in run.printed.splitlines()],
             )
             t.assertIn(
                 [
                     'move',
                     f'{OLD}/{VIDEO}.mkv',
+                    'movies/film.x.2001/film.x.2001.mkv',
+                    '',
+                ],
+                run.rows,
+            )
+
+        with t.subTest('(ah) a film folder of the year without a namesake'):
+            names = [f'{NEW}/Film.X.2001.mkv', f'{NEW}/INFO.yaml']
+            texts = {f'{NEW}/INFO.yaml': 'files:\n  Film.X.2001.mkv: {}\n'}
+
+            run = film_run(t.base / 'ah', NEW, names, texts)
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertEqual(
+                {
+                    row[2].rpartition('/')[0]
+                    for row in run.rows
+                        if row[0] in ('move', 'keep', 'create')
+                },
+                {NEW},
+            )  # fmt: skip
+            t.assertNotIn(
+                'namesake',
+                [line.split('\t')[0] for line in run.printed.splitlines()],
+            )
+
+        with t.subTest('(ai) a film folder without a year'):
+            folder = 'movies/Film X'
+            names = [f'{folder}/Film.X.mkv']
+
+            run = film_run(t.base / 'ai', folder, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.faults, [])
+            t.assertIn(
+                [
+                    'move',
+                    f'{folder}/Film.X.mkv',
                     'movies/film.x.2001/film.x.2001.mkv',
                     '',
                 ],
@@ -2076,16 +2125,19 @@ class TidyInfoTests(TestCase):
             ),
             (
                 'a film folder',
-                ['movies/Film.X/INFO.yaml', 'movies/Film.X/film.x.mkv'],
+                [
+                    'movies/Film.X.2001/INFO.yaml',
+                    'movies/Film.X.2001/film.x.2001.mkv',
+                ],
                 film_document(),
             ),
             (
                 'a film video with its subtitle and its nfo file',
                 [
                     f'{NEW}/INFO.yaml',
-                    f'{NEW}/Film.X.mkv',
-                    f'{NEW}/Film.X.en.srt',
-                    f'{NEW}/Film.X.nfo',
+                    f'{NEW}/Film.X.2001.mkv',
+                    f'{NEW}/Film.X.2001.en.srt',
+                    f'{NEW}/Film.X.2001.nfo',
                 ],
                 film_document(),
             ),
@@ -2110,13 +2162,14 @@ class TidyInfoTests(TestCase):
                 'a film subtitle that moves',
                 [
                     f'{NEW}/INFO.yaml',
-                    f'{NEW}/Film.X.mkv',
+                    f'{NEW}/Film.X.2001.mkv',
                     f'{NEW}/Subs/2_English.srt',
                 ],
                 film_document(),
                 (
-                    f'question: the name of {NEW}/Film.X.mkv differs from '
-                    'the target name film.x.mkv only in letter case, and '
+                    f'question: the name of {NEW}/Film.X.2001.mkv differs '
+                    f'from '
+                    'the target name film.x.2001.mkv only in letter case, and '
                     f'the plan removes {NEW}/INFO.yaml without a new one'
                 ),
             ),
@@ -2149,10 +2202,10 @@ class TidyInfoTests(TestCase):
     def test_remedy(t) -> None:
         film = [
             f'{NEW}/INFO.yaml',
-            f'{NEW}/Film.X.mkv',
+            f'{NEW}/Film.X.2001.mkv',
             f'{NEW}/Subs/2_English.srt',
         ]
-        film_renamed = [film[0], f'{NEW}/film.x.mkv', film[2]]
+        film_renamed = [film[0], f'{NEW}/film.x.2001.mkv', film[2]]
         show = [
             f'{SHOW}/INFO.yaml',
             f'{SHOW}/s01/Show.X.S01E01.Pilot.One.mkv',
@@ -2171,12 +2224,17 @@ class TidyInfoTests(TestCase):
                 (old_info(film[1]), old_info(film_renamed[1])),
                 film_document(),
                 (
-                    f'question: the name of {NEW}/Film.X.mkv differs from '
-                    'the target name film.x.mkv only in letter case, and the '
+                    f'question: the name of {NEW}/Film.X.2001.mkv differs '
+                    f'from '
+                    'the target name film.x.2001.mkv only in letter case, and '
+                    'the '
                     f'plan removes {NEW}/INFO.yaml without a new one: rename '
-                    'it to film.x.mkv and each other file of the stem Film.X '
-                    'to the stem film.x, rename the key Film.X.mkv to '
-                    f'film.x.mkv in {NEW}/INFO.yaml and in its text copy, '
+                    'it to film.x.2001.mkv and each other file of the stem '
+                    'Film.X.2001 '
+                    'to the stem film.x.2001, rename the key Film.X.2001.mkv '
+                    'to '
+                    f'film.x.2001.mkv in {NEW}/INFO.yaml and in its text '
+                    f'copy, '
                     'under crc32 and also under files when files holds that '
                     "key, then run 'inspect scan' and 'tidy' again"
                 ),
@@ -2661,7 +2719,7 @@ class LongNamePlanTests(TestCase):
             catalog = run.tidy / 'catalog.toml'
             catalog.write_text(
                 catalog.read_text().replace(
-                    f'movie = "{dotted}"', 'movie = "word"'
+                    f'movie = "{dotted}.2001"', 'movie = "word"'
                 )
             )
 

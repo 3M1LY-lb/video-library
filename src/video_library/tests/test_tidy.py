@@ -2382,22 +2382,20 @@ class FilmTidyTests(TestCase):
             '[[rule]]\nmatch = "^movies/x/"\nmovie = "film.x"\ntmdb = 1001\n',
         )
 
-    @patch(f'{SRC}.FilmTidy._namesake', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTitle', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._year', new_callable=PropertyMock, return_value=2003
+    )
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
-    def test__movie(t, _entry: PropertyMock, _namesake: PropertyMock) -> None:
-        for label, year, namesake, movie in (
-            ('takes the name of the cache title', 2001, '', 'film.x'),
-            ('adds the year for a namesake', 2001, 'movies/y', 'film.x.2001'),
-            ('adds no year that the cache lacks', None, 'movies/y', 'film.x'),
-        ):
-            with t.subTest(label):
-                t.tidy.__dict__.pop('_movie', None)
-                _entry.return_value = entry_of('Film X', year)
-                _namesake.return_value = namesake
+    def test__movie(
+        t, _entry: PropertyMock, _year: PropertyMock, film_title: Mock
+    ) -> None:
+        _entry.return_value = entry_of('Film X', 2001)
 
-                ret = t.tidy._movie
+        ret = t.tidy._movie
 
-                t.assertEqual(ret, movie)
+        t.assertEqual(ret, film_title.return_value.name)
+        film_title.assert_called_once_with('Film X', 2001, 2003)
 
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     def test__title_name(t, _entry: PropertyMock) -> None:
