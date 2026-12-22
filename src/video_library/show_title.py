@@ -36,9 +36,10 @@ class ShowTitle:
     @property
     def name(self) -> str:
         """The folder name of the show: the slug of the title, then a dot
-        and the year when another show has the same name; the slug alone
-        without a year, and an empty text for an empty slug."""
-        if self._words and self._folder_year and self._has_namesake:
+        and the year when another show has the same name or the slug ends
+        in a year word; the slug alone without a year, and an empty text
+        for an empty slug."""
+        if self._words and self._folder_year and self._takes_year:
             return f'{self._words}.{self._folder_year}'
         return self._words
 
@@ -54,10 +55,15 @@ class ShowTitle:
         return self._year or self._name_year
 
     @property
+    def _takes_year(self) -> bool:
+        """Whether the name needs the year of the show."""
+        return self._ends_in_year or self._has_namesake
+
+    @property
     def _ends_in_year(self) -> bool:
         """Whether a reader of the slug of the title takes its last word
         for the year of the show, as in `show.1999`."""
-        raise NotImplementedError
+        return name_key(self._words)[1] is not None
 
     @property
     def _has_namesake(self) -> bool:
