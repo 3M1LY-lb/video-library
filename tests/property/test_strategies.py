@@ -7,17 +7,24 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from hypothesis import find, given
+from hypothesis import Phase, find, given, settings
 from hypothesis.errors import NoSuchExample
 
 from tests.cli.test_cli import STREAM_HEADER, tree_bytes
 from tests.property.strategies import (
     Episode,
+    Neighbour,
     Show,
     arrival_inputs,
     carry_inputs,
+    crc32_block,
+    crc32_tests,
+    faults,
     held_show_inputs,
     names,
+    neighbours,
+    old_keys,
+    overrides,
     plan_options,
     shows,
 )
@@ -64,7 +71,7 @@ CARRY = Show(
     name='jk.qv',
     group='ZZ',
     kept=(Episode(1, 'kk', True),),
-    arrivals=(Episode(102, 'vz.jj', True),),
+    arrivals=(Episode(102, 'vz.jj', True, result='ok'),),
     moved=(Episode(2, 'kk', True, 'QQ'),),
     verified='2000-01-01',
 )
@@ -86,6 +93,34 @@ MOVED_RULE = {
 }
 # The test dates of the old INFO.yaml.
 DATES = ('', '2000-01-01', '2000-06-15', '2001-02-03')
+# The budget of a reach sub-case: `find` returns the first draw of its
+# shape, without a shrink of that draw.
+REACH = settings(max_examples=2000, phases=[Phase.generate])
+# A neighbour of SHOW with 1 video and its CRC32 value.
+NEIGHBOUR = Neighbour('qq', (Episode(3, 'jj', True, 'HH'),), '2000-06-15')
+NEIGHBOUR_VIDEO = 'shows/qq/s01/qq.s01e03.jj.mkv'
+NEIGHBOUR_INFO = (
+    'files:\n'
+    '  qq.s01e03.jj.mkv:\n    group: HH\n'
+    'crc32:\n'
+    "  qq.s01e03.jj.mkv: '00000003'\n"
+    'crc32_verified: 2000-06-15\n'
+)
+NEIGHBOUR_RULES = [
+    {'match': '^shows/qq/INFO[.]yaml$', 'action': 'remove'},
+    {'match': '^shows/qq/s01/', 'show': 'jk.qv', 'regular_seasons': 2},
+]
+# 2 kept videos under 1 range key, the second with a group of its own.
+RANGE = SHOW._replace(
+    kept=(Episode(1, 'kk', True), Episode(4, 'jj', group='QQ')),
+    old_keys='range',
+)
+RANGE_INFO = (
+    'files:\n'
+    '  s01e01-s01e04:\n    group: ZZ\n'
+    'crc32:\n'
+    "  jk.qv.s01e01.kk.mkv: '00000001'\n"
+)
 
 
 class NamesTests(TestCase):
@@ -203,6 +238,14 @@ class EpisodeTests(TestCase):
             ret = Episode(102, 'kk', True).crc32_tag
             t.assertEqual(ret, '.[00000066]')
 
+    def test_actual(t) -> None:
+        with t.subTest('a passed row'):
+            ret = Episode(102, 'kk', result='ok').actual
+            t.assertEqual(ret, '00000066')
+        with t.subTest('a failed row'):
+            ret = Episode(102, 'kk', result='mismatch').actual
+            t.assertEqual(ret, 'FFFFFFFF')
+
 
 class ShowTests(TestCase):
     """Unit tests for tests.property.strategies.Show."""
@@ -258,10 +301,46 @@ class ShowTests(TestCase):
                     'shows/jk.qv/INFO.yaml': CARRY_INFO.encode(),
                 },
             )
+        with t.subTest('a neighbour'):
+            ret = SHOW._replace(neighbour=NEIGHBOUR).drive
+            t.assertEqual(
+                ret,
+                {
+                    KEPT: bytes([1]) * 10,
+                    NEIGHBOUR_VIDEO: bytes([3]) * 10,
+                    ARRIVAL: bytes([102]) * 10,
+                    'shows/jk.qv/INFO.yaml': INFO.encode(),
+                    'shows/qq/INFO.yaml': NEIGHBOUR_INFO.encode(),
+                },
+            )
 
     def test_info(t) -> None:
         cases = {
             'kept videos': (SHOW, INFO),
+            'kept entries under episode codes': (
+                CARRY._replace(old_keys='code'),
+                CARRY_INFO.replace(
+                    '  jk.qv.s01e01.kk.mkv:\n    group',
+                    '  s01e01:\n    group',
+                ),
+            ),
+            'kept entries under 1 range key': (RANGE, RANGE_INFO),
+            'the fault late date': (
+                CARRY._replace(faults=frozenset({'late date'})),
+                CARRY_INFO.replace('2000-01-01', '2001-02-04'),
+            ),
+            'old streams and a suspect value': (
+                CARRY._replace(
+                    moved=(Episode(2, 'kk', True, 'QQ', suspect=True),),
+                    old_streams=True,
+                ),
+                CARRY_INFO.replace(
+                    'group: ZZ\n', 'group: ZZ\n    resolution: 720p\n'
+                ).replace(
+                    'group: QQ\n',
+                    'group: QQ\n    resolution: 720p\n    damaged: suspect\n',
+                ),
+            ),
             'CRC32 values with a test date': (CARRY, CARRY_INFO),
             'CRC32 values without a test date': (
                 CARRY._replace(verified=''),
@@ -288,10 +367,21 @@ class ShowTests(TestCase):
                 f'{STREAM_HEADER}\n{KEPT}{STREAM_ROW}\n{MOVED}{STREAM_ROW}\n'
                 f'{TAGGED}{STREAM_ROW}\n',
             )
+        with t.subTest('a neighbour'):
+            ret = SHOW._replace(neighbour=NEIGHBOUR).streams
+            t.assertEqual(
+                ret,
+                f'{STREAM_HEADER}\n{KEPT}{STREAM_ROW}\n'
+                f'{NEIGHBOUR_VIDEO}{STREAM_ROW}\n{ARRIVAL}{STREAM_ROW}\n',
+            )
 
     def test_crc32_table(t) -> None:
         cases = {
             'no CRC32 tag': (SHOW, ''),
+            'a failed row of a kept video': (
+                SHOW._replace(kept=(Episode(1, 'kk', result='mismatch'),)),
+                f'{KEPT}\t10\t00000001\tFFFFFFFF\tmismatch\n',
+            ),
             'an arrival with a CRC32 tag': (
                 CARRY,
                 f'{TAGGED}\t10\t00000066\t00000066\tok\n',
@@ -309,6 +399,33 @@ class ShowTests(TestCase):
                 [REMOVE_RULE, KEEP_RULE, ARRIVAL_RULE],
             ),
             'kept only': (SHOW._replace(arrivals=()), [KEEP_RULE]),
+            'kept entries under episode codes': (
+                SHOW._replace(old_keys='code'),
+                [
+                    REMOVE_RULE | {'kept_entries': ['s01e01']},
+                    KEEP_RULE,
+                    ARRIVAL_RULE,
+                ],
+            ),
+            'the fault left out': (
+                SHOW._replace(faults=frozenset({'left out'})),
+                [REMOVE_RULE | {'kept_entries': []}, KEEP_RULE, ARRIVAL_RULE],
+            ),
+            'a neighbour': (
+                SHOW._replace(neighbour=NEIGHBOUR, arrivals=()),
+                [REMOVE_RULE, *NEIGHBOUR_RULES, KEEP_RULE],
+            ),
+            'a rule group': (
+                CARRY._replace(neighbour=NEIGHBOUR, rule_group='RR'),
+                [
+                    REMOVE_RULE,
+                    NEIGHBOUR_RULES[0],
+                    NEIGHBOUR_RULES[1] | {'group': 'RR'},
+                    MOVED_RULE | {'group': 'RR'},
+                    KEEP_RULE,
+                    ARRIVAL_RULE,
+                ],
+            ),
             'arrivals only': (SHOW._replace(kept=()), [ARRIVAL_RULE]),
             'moved videos': (
                 CARRY,
@@ -343,3 +460,255 @@ class PlanOptionsTests(TestCase):
                     '--verified-on', '2001-02-03', '--out', 'w/out1',
                 ],
             )  # fmt: skip
+
+
+class Crc32BlockTests(TestCase):
+    """Tests for tests.property.strategies.crc32_block."""
+
+    def test_crc32_block(t) -> None:
+        cases = {
+            'no value': ('', '2000-01-01', ''),
+            'a value without a test date': (
+                "  vv.mkv: '00000001'\n",
+                '',
+                "crc32:\n  vv.mkv: '00000001'\n",
+            ),
+            'a value with a test date': (
+                "  vv.mkv: '00000001'\n",
+                '2000-01-01',
+                "crc32:\n  vv.mkv: '00000001'\ncrc32_verified: 2000-01-01\n",
+            ),
+        }
+        for name, (values, verified, text) in cases.items():
+            with t.subTest(name):
+                ret = crc32_block(values, verified)
+                t.assertEqual(ret, text)
+
+
+class Crc32TestsTests(TestCase):
+    """Tests for tests.property.strategies.crc32_tests, through
+    held_show_inputs. A sub-case of a shape passes when `find` draws an
+    example of it."""
+
+    def test_crc32_tests(t) -> None:
+        drawn = held_show_inputs().flatmap(crc32_tests)
+        with (
+            t.subTest('each row holds the result of a CRC32 test'),
+            t.assertRaises(NoSuchExample),
+        ):
+            find(
+                drawn,
+                lambda show: results(show) - {'', 'ok', 'mismatch'},
+                settings=settings(),
+            )
+
+        # 1 test per strategy: first the bound of each draw, then the
+        # reach of each shape.
+        conditions = {
+            'a passed row of a kept video': lambda show: any(
+                episode.result == 'ok' for episode in show.kept
+            ),
+            'a failed row of a moved video with an old CRC32 value': (
+                lambda show: any(
+                    episode.result == 'mismatch' and episode.crc32
+                    for episode in show.moved
+                )
+            ),
+            'a failed row of an arrival with a CRC32 tag': lambda show: any(
+                episode.result == 'mismatch' and episode.crc32
+                for episode in show.arrivals
+            ),
+            'a suspect moved video with a passed row': lambda show: any(
+                episode.suspect and episode.result == 'ok'
+                for episode in show.moved
+            ),
+        } | {
+            f'a row {result} of a video of {part}': (
+                lambda show, part=part, result=result: any(
+                    episode.result == result
+                    for episode in getattr(show, part)
+                )
+            )
+            for part in ('kept', 'moved', 'arrivals')
+            for result in ('ok', 'mismatch')
+        }  # fmt: skip
+        for name, condition in conditions.items():
+            with t.subTest(name):
+                find(drawn, condition, settings=REACH)
+
+
+def results(show: Show) -> set[str]:
+    """The result of the CRC32 row of each video of `show`, or '' for no
+    row."""
+    return {
+        episode.result for episode in (*show.kept, *show.moved, *show.arrivals)
+    }
+
+
+class OldKeysTests(TestCase):
+    """Tests for tests.property.strategies.old_keys, through
+    held_show_inputs."""
+
+    def test_old_keys(t) -> None:
+        drawn = held_show_inputs().flatmap(old_keys)
+        with (
+            t.subTest('a range key only with 2 kept videos or more'),
+            t.assertRaises(NoSuchExample),
+        ):
+            find(
+                drawn,
+                lambda show: show.old_keys == 'range' and len(show.kept) < 2,
+                settings=settings(),
+            )
+
+        # 1 test per strategy: first the bound of each draw, then the
+        # reach of each shape.
+        for key in ('name', 'code', 'range'):
+            with t.subTest(f'the key {key!r}'):
+                find(
+                    drawn,
+                    lambda show, key=key: show.old_keys == key,
+                    settings=REACH,
+                )
+
+
+class NeighboursTests(TestCase):
+    """Tests for tests.property.strategies.neighbours, through
+    held_show_inputs."""
+
+    def test_neighbours(t) -> None:
+        drawn = held_show_inputs().flatmap(neighbours)
+        with (
+            t.subTest('a neighbour of its own name, numbers, and groups'),
+            t.assertRaises(NoSuchExample),
+        ):
+            find(drawn, shares_with_show, settings=settings())
+
+        # 1 test per strategy: first the bound of each draw, then the
+        # reach of each shape.
+        conditions = {
+            'no neighbour': lambda show: show.neighbour is None,
+            'a neighbour of 2 videos': lambda show: (
+                show.neighbour is not None and len(show.neighbour.videos) == 2
+            ),
+            '2 old files with 2 test dates beside CRC32 values': two_dates,
+        }
+        for name, condition in conditions.items():
+            with t.subTest(name):
+                find(drawn, condition, settings=REACH)
+
+
+def shares_with_show(show: Show) -> bool:
+    """Whether the neighbour of `show` takes the name of `show`, a number
+    of a video of `show`, or no group."""
+    if show.neighbour is None:
+        return False
+    numbers = {
+        episode.number for episode in (*show.kept, *show.moved, *show.arrivals)
+    }
+    return show.neighbour.name == show.name or any(
+        episode.number in numbers or not episode.group
+        for episode in show.neighbour.videos
+    )
+
+
+def two_dates(show: Show) -> bool:
+    """Whether the old INFO.yaml of `show` and of its neighbour each hold a
+    CRC32 value, under 2 different test dates."""
+    return (
+        show.neighbour is not None
+        and old_crc32(show)
+        and any(episode.crc32 for episode in show.neighbour.videos)
+        and '' not in {show.verified, show.neighbour.verified}
+        and show.verified != show.neighbour.verified
+    )
+
+
+class OverridesTests(TestCase):
+    """Tests for tests.property.strategies.overrides, through
+    held_show_inputs."""
+
+    def test_overrides(t) -> None:
+        drawn = held_show_inputs().flatmap(overrides)
+        with (
+            t.subTest('a rule group of RULE_GROUP or none'),
+            t.assertRaises(NoSuchExample),
+        ):
+            find(
+                drawn,
+                lambda show: show.rule_group not in ('', 'RR'),
+                settings=settings(),
+            )
+
+        # 1 test per strategy: first the bound of each draw, then the
+        # reach of each shape.
+        conditions = {
+            'a rule group with a moved video': lambda show: (
+                show.rule_group and show.moved
+            ),
+            'old streams with a moved video': lambda show: (
+                show.old_streams and show.moved
+            ),
+        }
+        for name, condition in conditions.items():
+            with t.subTest(name):
+                find(drawn, condition, settings=REACH)
+
+
+class NeighbourTests(TestCase):
+    """Unit tests for tests.property.strategies.Neighbour."""
+
+    def test_paths(t) -> None:
+        ret = NEIGHBOUR.paths
+        t.assertEqual(ret, [NEIGHBOUR_VIDEO])
+
+    def test_info_path(t) -> None:
+        ret = NEIGHBOUR.info_path
+        t.assertEqual(ret, 'shows/qq/INFO.yaml')
+
+    def test_info(t) -> None:
+        cases = {
+            'CRC32 values with a test date': (NEIGHBOUR, NEIGHBOUR_INFO),
+            'CRC32 values without a test date': (
+                NEIGHBOUR._replace(verified=''),
+                NEIGHBOUR_INFO.replace('crc32_verified: 2000-06-15\n', ''),
+            ),
+            'no CRC32 value': (
+                NEIGHBOUR._replace(videos=(Episode(3, 'jj', group='HH'),)),
+                'files:\n  qq.s01e03.jj.mkv:\n    group: HH\n',
+            ),
+        }
+        for name, (neighbour, text) in cases.items():
+            with t.subTest(name):
+                ret = neighbour.info
+                t.assertEqual(ret, text)
+
+
+class FaultsTests(TestCase):
+    """Tests for tests.property.strategies.faults, through
+    held_show_inputs."""
+
+    def test_faults(t) -> None:
+        drawn = held_show_inputs().flatmap(faults)
+        with t.subTest('each fault of FAULTS'), t.assertRaises(NoSuchExample):
+            find(
+                drawn,
+                lambda show: show.faults - {'late date', 'left out'},
+                settings=settings(),
+            )
+
+        # 1 test per strategy: first the bound of each draw, then the
+        # reach of each shape.
+        conditions = {
+            'no fault': lambda show: not show.faults,
+            'the fault late date beside a CRC32 value': lambda show: (
+                'late date' in show.faults and old_crc32(show)
+            ),
+            'the fault left out beside a remove rule': lambda show: (
+                'left out' in show.faults and (show.arrivals or show.moved)
+            ),
+            '2 faults': lambda show: len(show.faults) == 2,
+        }
+        for name, condition in conditions.items():
+            with t.subTest(name):
+                find(drawn, condition, settings=REACH)

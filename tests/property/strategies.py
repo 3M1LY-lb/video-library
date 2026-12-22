@@ -1,16 +1,18 @@
 """Hypothesis strategies for the inputs of `plan`: a show folder of the
 library and the videos that arrive for it.
 
-Each drawn input is valid by construction, so `plan` writes a plan for
-each one and stops at none: each file fits a rule of the catalog, each
-video has 1 stream row, no 2 videos share an episode number, and the
-catalog holds a `remove` rule with `kept_entries` for the old INFO.yaml
-only when a video arrives or moves. The strategies draw episodes of
-season 1 only, with no subtitle, film, or image. The old INFO.yaml holds
-the CRC32 values of some of its videos, with 1 test date or none, and
-the CRC32 table holds 1 passed row per arrival with a CRC32 tag. Each
-name takes its letters from a small synthetic alphabet that no release
-tag uses.
+The strategies `held_show_inputs`, `carry_inputs`, and `arrival_inputs`
+draw valid inputs only, so `plan` writes a plan for each one and stops at
+none: each file fits a rule of the catalog, each video has 1 stream row,
+no 2 videos share an episode number, and the catalog holds a `remove` rule
+with `kept_entries` for the old INFO.yaml only when a video arrives or
+moves. They draw episodes of season 1 only, with no subtitle, film, or
+image. The old INFO.yaml holds the CRC32 values of some of its videos,
+with 1 test date or none, and the CRC32 table holds 1 passed row per
+arrival with a CRC32 tag. Each other strategy widens 1 part of a drawn
+show, and `plan` stops on some of the shows that these strategies draw.
+Each name takes its letters from a small synthetic alphabet that no
+release tag uses.
 """
 
 import re
@@ -40,6 +42,23 @@ VERIFIED_ON = '2001-02-03'
 # The test date of the old INFO.yaml: none, 2 dates before the run, or
 # the date of the run.
 VERIFIED_DATES = ('', '2000-01-01', '2000-06-15', VERIFIED_ON)
+# The result of a CRC32 row: the test passes, or it reads another value.
+RESULTS = ('ok', 'mismatch')
+# The value that a failed CRC32 test reads. No drawn video holds it.
+FAILED_CRC32 = 'FFFFFFFF'
+# The key of the old entries of the kept videos: the file name, the
+# episode code, or 1 range key from the first to the last kept video.
+OLD_KEYS = ('name', 'code', 'range')
+# The group that a rule sets. No drawn group takes its letters.
+RULE_GROUP = 'RR'
+# The resolution of an old entry, which the stream row does not give.
+OLD_RESOLUTION = '720p'
+# The faults that stop `plan` where it reads them: a test date after the
+# date of the run (`LATE_DATE`), and a `kept_entries` that leaves out the
+# key of the first kept video.
+FAULTS = ('late date', 'left out')
+# The day after the date of the run.
+LATE_DATE = '2001-02-04'
 
 
 def held_show_inputs() -> st.SearchStrategy['Show']:
@@ -70,7 +89,8 @@ def shows(
 ) -> 'Show':
     """Draw a show with a number of kept videos in the range `kept`, of
     moved videos in the range `moved`, and of arrivals in the range
-    `arrivals`. No 2 videos share an episode number."""
+    `arrivals`. No 2 videos share an episode number. Each arrival with a
+    CRC32 tag passes its CRC32 row."""
     kept_lists = st.lists(
         KEPT_NUMBERS, min_size=kept[0], max_size=kept[1], unique=True
     )
@@ -97,9 +117,10 @@ def shows(
     )
     # '' takes the group of the show, so that some old entries share it.
     # An arrival has no old entry, so nothing reads its group.
-    groups = st.one_of(st.just(''), words().map(str.upper))
     group_lists = st.lists(
-        groups, min_size=len(numbers), max_size=len(numbers)
+        st.one_of(st.just(''), groups()),
+        min_size=len(numbers),
+        max_size=len(numbers),
     )
     episodes = [
         Episode(*row)
@@ -109,9 +130,12 @@ def shows(
     ]
     return Show(
         name=draw(names()),
-        group=draw(words()).upper(),
+        group=draw(groups()),
         kept=tuple(episodes[: len(kept_numbers)]),
-        arrivals=tuple(episodes[len(library_numbers) :]),
+        arrivals=tuple(
+            episode._replace(result='ok' if episode.crc32 else '')
+            for episode in episodes[len(library_numbers) :]
+        ),
         moved=tuple(episodes[len(kept_numbers) : len(library_numbers)]),
         verified=draw(st.sampled_from(VERIFIED_DATES)),
     )
@@ -121,12 +145,17 @@ class Episode(NamedTuple):
     """1 video of season 1 of the show. `crc32` states whether the video
     holds a CRC32 value: in the old INFO.yaml for a video of the library,
     in a tag of its name for an arrival. `group` is the group of the old
-    entry of a video of the library, or '' for the group of the show."""
+    entry of a video of the library, or '' for the group of the show.
+    `result` is the result of the CRC32 row of this run for the video
+    (`RESULTS`), or '' for no row. `suspect` states whether the old entry
+    holds `damaged: suspect`."""
 
     number: int
     title: str
     crc32: bool = False
     group: str = ''
+    result: str = ''
+    suspect: bool = False
 
     @property
     def crc32_value(self) -> str:
@@ -140,6 +169,12 @@ class Episode(NamedTuple):
         value."""
         return f'.[{self.crc32_value}]' if self.crc32 else ''
 
+    @property
+    def actual(self) -> str:
+        """The value that the CRC32 row of this run reads: the CRC32 value
+        when the test passes, else `FAILED_CRC32`."""
+        return self.crc32_value if self.result == 'ok' else FAILED_CRC32
+
 
 def names() -> st.SearchStrategy[str]:
     """A name of 1 or 2 words, joined by a dot."""
@@ -151,12 +186,140 @@ def words() -> st.SearchStrategy[str]:
     return st.text(LETTERS, min_size=2, max_size=4)
 
 
+def groups() -> st.SearchStrategy[str]:
+    """A group: a word in capital letters."""
+    return words().map(str.upper)
+
+
+@st.composite
+def crc32_tests(draw: st.DrawFn, show: 'Show') -> 'Show':
+    """Draw `show` with a CRC32 row of this run for some of its videos,
+    which passes or fails, and `damaged: suspect` in some old entries."""
+    return show._replace(
+        kept=tuple(draw(tested(episode)) for episode in show.kept),
+        moved=tuple(draw(tested(episode)) for episode in show.moved),
+        arrivals=tuple(draw(tested(episode)) for episode in show.arrivals),
+    )
+
+
+def tested(episode: Episode) -> st.SearchStrategy[Episode]:
+    """`episode` with no CRC32 row in about half of the draws, else with a
+    row of `RESULTS`, and with or without `damaged: suspect`."""
+    return st.builds(
+        episode._replace,
+        result=st.one_of(st.just(''), st.sampled_from(RESULTS)),
+        suspect=st.booleans(),
+    )
+
+
+def old_keys(show: 'Show') -> st.SearchStrategy['Show']:
+    """`show` with a key of `OLD_KEYS` for its kept entries, the range key
+    only with 2 kept videos or more."""
+    keys = OLD_KEYS if len(show.kept) > 1 else OLD_KEYS[:2]
+    return st.sampled_from(keys).map(lambda key: show._replace(old_keys=key))
+
+
+@st.composite
+def neighbours(draw: st.DrawFn, show: 'Show') -> 'Show':
+    """Draw `show` with no `Neighbour`, or with 1 of 1 or 2 videos, each
+    with a group of its own and a number that no video of `show` takes."""
+    if not draw(st.booleans()):
+        return show
+    taken = [
+        episode.number for episode in (*show.kept, *show.moved, *show.arrivals)
+    ]
+    number_lists = st.lists(
+        KEPT_NUMBERS.filter(lambda number: number not in taken),
+        min_size=1,
+        max_size=2,
+        unique=True,
+    )
+    videos = tuple(
+        Episode(number, draw(TITLES), draw(st.booleans()), draw(groups()))
+        for number in draw(number_lists)
+    )
+    neighbour = Neighbour(
+        name=draw(names().filter(lambda name: name != show.name)),
+        videos=videos,
+        verified=draw(st.sampled_from(VERIFIED_DATES)),
+    )
+    return show._replace(neighbour=neighbour)
+
+
+def overrides(show: 'Show') -> st.SearchStrategy['Show']:
+    """`show` with or without `RULE_GROUP` on the rules that place its
+    moved videos and the videos of its neighbour, and with or without
+    `OLD_RESOLUTION` in each of its old entries."""
+    return st.builds(
+        show._replace,
+        rule_group=st.sampled_from(('', RULE_GROUP)),
+        old_streams=st.booleans(),
+    )
+
+
+def faults(show: 'Show') -> st.SearchStrategy['Show']:
+    """`show` with no fault in about half of the draws, else with 1 or 2
+    faults of `FAULTS`, so that a stop hides the outputs of fewer draws."""
+    drawn = st.one_of(
+        st.just(frozenset()),
+        st.frozensets(st.sampled_from(FAULTS), min_size=1),
+    )
+    return drawn.map(lambda found: show._replace(faults=found))
+
+
+class Neighbour(NamedTuple):
+    """A second show folder of the library with 1 old INFO.yaml, whose
+    videos a rule moves into the season folder of the show. `verified` is
+    the CRC32 test date of its old INFO.yaml, or '' for none. The catalog
+    removes that file without `kept_entries`."""
+
+    name: str
+    videos: tuple[Episode, ...]
+    verified: str = ''
+
+    @property
+    def paths(self) -> list[str]:
+        """The path of each video in its season folder."""
+        return self._folder.kept_paths
+
+    @property
+    def _folder(self) -> 'Show':
+        """The show of this folder: each video is a kept video, with the
+        test date `verified`."""
+        return Show(self.name, '', self.videos, (), verified=self.verified)
+
+    @property
+    def info_path(self) -> str:
+        """The path of the old INFO.yaml of the folder."""
+        return self._folder.info_path
+
+    @property
+    def info(self) -> str:
+        """The text of the old INFO.yaml: 1 entry per video with its group,
+        then the CRC32 values of the videos that hold one."""
+        return self._folder.info
+
+
+def crc32_block(values: str, verified: str) -> str:
+    """Return the `crc32:` block of an old INFO.yaml with the CRC32 value
+    lines `values` and the test date `verified`, or '' without a value."""
+    if not values:
+        return ''
+    date = f'crc32_verified: {verified}\n' if verified else ''
+    return f'crc32:\n{values}{date}'
+
+
 class Show(NamedTuple):
     """A show folder of the library, the videos that it keeps, the videos
     that arrive for it, and the videos that a rule moves into its season
     folder. `group` is the group of each old entry whose video holds no
     group of its own. `verified` is the CRC32 test date of the old
-    INFO.yaml, or '' for none."""
+    INFO.yaml, or '' for none. `old_keys` is the key of the kept entries
+    (`OLD_KEYS`). `neighbour` is a second show folder whose videos move
+    into this one, or None. `rule_group` is the group that the rules of
+    the moved videos set, or '' for none. `old_streams` states whether
+    each old entry holds `OLD_RESOLUTION`. `faults` holds the faults of
+    the show (`FAULTS`)."""
 
     name: str
     group: str
@@ -164,6 +327,11 @@ class Show(NamedTuple):
     arrivals: tuple[Episode, ...]
     moved: tuple[Episode, ...] = ()
     verified: str = ''
+    old_keys: str = 'name'
+    neighbour: Neighbour | None = None
+    rule_group: str = ''
+    old_streams: bool = False
+    faults: frozenset[str] = frozenset()
 
     def write(self, work: Path) -> None:
         """Write the drive into `work/library`, and the inputs of `plan`
@@ -179,10 +347,10 @@ class Show(NamedTuple):
         (work / 'crc32.tsv').write_text(self.crc32_table)
         (work / 'catalog.toml').write_text(self.catalog)
         (work / 'texts').mkdir()
-        if self.kept:
-            text = work / 'texts' / self._info_path
-            text.parent.mkdir(parents=True)
-            text.write_text(self.info)
+        for path, text in self._old_files.items():
+            copy = work / 'texts' / path
+            copy.parent.mkdir(parents=True)
+            copy.write_text(text)
 
     @property
     def drive(self) -> dict[str, bytes]:
@@ -192,18 +360,22 @@ class Show(NamedTuple):
             path: bytes([episode.number]) * VIDEO_SIZE
             for path, episode in zip(self._videos, self._episodes)
         }
-        if self.kept:
-            files[self._info_path] = self.info.encode()
-        return files
+        old = {path: text.encode() for path, text in self._old_files.items()}
+        return files | old
 
     @property
     def _videos(self) -> list[str]:
-        """The path of each video: the kept videos, the moved videos, then
-        the arrivals."""
-        return [*self._kept_paths, *self._moved_paths, *self._arrival_paths]
+        """The path of each video: the kept videos, the moved videos, the
+        videos of the neighbour, then the arrivals."""
+        return [
+            *self.kept_paths,
+            *self._moved_paths,
+            *self._neighbour.paths,
+            *self._arrival_paths,
+        ]
 
     @property
-    def _kept_paths(self) -> list[str]:
+    def kept_paths(self) -> list[str]:
         """The path of each kept video in its season folder."""
         return [f'shows/{self.name}/s01/{name}' for name in self._kept_names]
 
@@ -226,6 +398,11 @@ class Show(NamedTuple):
         ]
 
     @property
+    def _neighbour(self) -> Neighbour:
+        """The neighbour, or a neighbour without videos."""
+        return self.neighbour or Neighbour('', ())
+
+    @property
     def _arrival_paths(self) -> list[str]:
         """The path of each arrival: a release name in title case, with
         the CRC32 tag of the arrival."""
@@ -243,10 +420,24 @@ class Show(NamedTuple):
     @property
     def _episodes(self) -> list[Episode]:
         """Each episode, in the order of `_videos`."""
-        return [*self.kept, *self.moved, *self.arrivals]
+        return [
+            *self.kept,
+            *self.moved,
+            *self._neighbour.videos,
+            *self.arrivals,
+        ]
 
     @property
-    def _info_path(self) -> str:
+    def _old_files(self) -> dict[str, str]:
+        """The text of each old INFO.yaml, by its path: of the show folder
+        when it keeps a video, and of the neighbour."""
+        files = {self.info_path: self.info} if self.kept else {}
+        if self.neighbour:
+            files[self.neighbour.info_path] = self.neighbour.info
+        return files
+
+    @property
+    def info_path(self) -> str:
         """The path of the old INFO.yaml of the show folder."""
         return f'shows/{self.name}/INFO.yaml'
 
@@ -258,13 +449,13 @@ class Show(NamedTuple):
 
     @property
     def _entries(self) -> str:
-        """The lines of the entry of each kept or moved video, with the
-        group of that video, else the group of the show."""
-        return ''.join(
-            f'  {self._library_name(episode)}:\n'
-            f'    group: {episode.group or self.group}\n'
-            for episode in self._old_episodes
-        )
+        """The lines of the old entry of each key (`_old_key`). The kept
+        videos under 1 range key share the entry of the first of them."""
+        entries: dict[str, str] = {}
+        for episode in self._old_episodes:
+            key = self._old_key(episode)
+            entries.setdefault(key, self._entry_lines(episode))
+        return ''.join(f'  {key}:\n{lines}' for key, lines in entries.items())
 
     @property
     def _old_episodes(self) -> list[Episode]:
@@ -272,13 +463,36 @@ class Show(NamedTuple):
         moved videos."""
         return [*self.kept, *self.moved]
 
+    def _old_key(self, episode: Episode) -> str:
+        """The key of the old entry of the video of `episode`: by
+        `old_keys` for a kept video, else its library name."""
+        if episode not in self.kept or self.old_keys == 'name':
+            return self._library_name(episode)
+        if self.old_keys == 'code':
+            return f's01e{episode.number:02}'
+        return self._range_key
+
+    @property
+    def _range_key(self) -> str:
+        """The range key from the first to the last kept video."""
+        numbers = [episode.number for episode in self.kept]
+        return f's01e{min(numbers):02}-s01e{max(numbers):02}'
+
+    def _entry_lines(self, episode: Episode) -> str:
+        """The value lines of the old entry of the video of `episode`: its
+        group, else the group of the show, then `OLD_RESOLUTION` with
+        `old_streams`, then `damaged: suspect` for a suspect video."""
+        lines = [f'    group: {episode.group or self.group}\n']
+        if self.old_streams:
+            lines.append(f'    resolution: {OLD_RESOLUTION}\n')
+        if episode.suspect:
+            lines.append('    damaged: suspect\n')
+        return ''.join(lines)
+
     @property
     def _crc32_lines(self) -> str:
-        """The `crc32:` block of the old INFO.yaml, or '' when no kept or
-        moved video holds a CRC32 value."""
-        if not self._crc32_values:
-            return ''
-        return f'crc32:\n{self._crc32_values}{self._verified_line}'
+        """The `crc32:` block of the old INFO.yaml (`crc32_block`)."""
+        return crc32_block(self._crc32_values, self._verified)
 
     @property
     def _crc32_values(self) -> str:
@@ -291,11 +505,10 @@ class Show(NamedTuple):
         )  # fmt: skip
 
     @property
-    def _verified_line(self) -> str:
-        """The line of the test date `verified`, or '' without a date."""
-        if not self.verified:
-            return ''
-        return f'crc32_verified: {self.verified}\n'
+    def _verified(self) -> str:
+        """The test date of the old INFO.yaml: `LATE_DATE` under the fault
+        `late date`, else `verified`."""
+        return LATE_DATE if 'late date' in self.faults else self.verified
 
     @property
     def streams(self) -> str:
@@ -306,23 +519,26 @@ class Show(NamedTuple):
 
     @property
     def crc32_table(self) -> str:
-        """The CRC32 table: 1 passed row per arrival with a CRC32 tag."""
+        """The CRC32 table: 1 row per video with a `result`. The expected
+        value of each row is the CRC32 value of its video."""
         return CRC32_HEADER + ''.join(
             f'{path}\t{VIDEO_SIZE}\t{episode.crc32_value}\t'
-            f'{episode.crc32_value}\tok\n'
-            for path, episode in zip(self._arrival_paths, self.arrivals)
-                if episode.crc32
+            f'{episode.actual}\t{episode.result}\n'
+            for path, episode in zip(self._videos, self._episodes)
+                if episode.result
         )  # fmt: skip
 
     @property
     def catalog(self) -> str:
         """The catalog: a `remove` rule with `kept_entries` for the old
-        INFO.yaml when a video arrives or moves, a rule that places each
-        moved video, a `keep` rule for the library folder, and a rule that
-        places each arrival."""
+        INFO.yaml when a video arrives or moves, the rules of the
+        neighbour, a rule that places each moved video, a `keep` rule for
+        the library folder, and a rule that places each arrival."""
         rules = []
-        if self.kept and (self.arrivals or self.moved):
+        if self.kept and (self.arrivals or self.moved or self.neighbour):
             rules.append(self._remove_rule)
+        if self.neighbour:
+            rules.append(self._neighbour_rules)
         if self.moved:
             rules.append(self._moved_rule)
         if self.kept:
@@ -344,8 +560,44 @@ class Show(NamedTuple):
 
     @property
     def _kept_entries(self) -> str:
-        """The items of the TOML array `kept_entries`."""
-        return ', '.join(f"'{name}'" for name in self._kept_names)
+        """The items of the TOML array `kept_entries` (`_listed_keys`)."""
+        return ', '.join(f"'{key}'" for key in self._listed_keys)
+
+    @property
+    def _listed_keys(self) -> list[str]:
+        """The keys that `kept_entries` lists: each key of `_kept_keys`,
+        without the first one under the fault `left out`."""
+        if 'left out' in self.faults:
+            return self._kept_keys[1:]
+        return self._kept_keys
+
+    @property
+    def _kept_keys(self) -> list[str]:
+        """The key of each kept video (`_old_key`), once."""
+        return list(dict.fromkeys(map(self._old_key, self.kept)))
+
+    @property
+    def _neighbour_rules(self) -> str:
+        """The rule that removes the old INFO.yaml of the neighbour without
+        `kept_entries`, and the rule that places its videos in the show."""
+        folder = re.escape(self._neighbour.name)
+        return (
+            '[[rule]]\n'
+            f"match = '^shows/{folder}/INFO[.]yaml$'\n"
+            "action = 'remove'\n"
+            '\n'
+            '[[rule]]\n'
+            f"match = '^shows/{folder}/s01/'\n"
+            f"show = '{self.name}'\n"
+            'regular_seasons = 2\n'
+            f'{self._group_line}'
+        )
+
+    @property
+    def _group_line(self) -> str:
+        """The `group` line of a rule that places an old video, or ''
+        without `rule_group`."""
+        return f"group = '{self.rule_group}'\n" if self.rule_group else ''
 
     @property
     def _moved_rule(self) -> str:
@@ -355,6 +607,7 @@ class Show(NamedTuple):
             f"match = '^shows/{re.escape(self.name)}/[^/]*[.]mkv$'\n"
             f"show = '{self.name}'\n"
             'regular_seasons = 2\n'
+            f'{self._group_line}'
         )
 
     @property
