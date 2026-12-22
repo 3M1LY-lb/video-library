@@ -5,6 +5,7 @@ from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
+from .apply import counted
 from .catalog import (
     ORDER,
     ORDER_FORM,
@@ -124,7 +125,7 @@ class PlanCheck:
     def _line_problems(self) -> list[str]:
         """Lines of the table without exactly four fields."""
         return [
-            f'bad line {number}: {len(fields)} fields'
+            f'bad line {number}: {counted(len(fields), "field")}'
             for number, fields in enumerate(self._fields, start=1)
                 if len(fields) != len(Row._fields)
         ]  # fmt: skip

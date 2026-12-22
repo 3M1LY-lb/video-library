@@ -136,7 +136,7 @@ class DriveRun:
         failures = self.delete_failures
         if failures:
             raise RunStopped(
-                f'delete not started: {len(failures)} rows fail the check'
+                f'delete not started: {_failing_rows_text(failures)}'
             )
         self._resume()
         for row in self._delete_rows:
@@ -367,7 +367,7 @@ class DriveRun:
         if self._deleted(row):
             return f'done before: {row.old}'
         size = self._path(row.old).stat().st_size
-        return f'delete: {row.old} ({size} bytes)'
+        return f'delete: {row.old} ({counted(size, "byte")})'
 
     def _delete_failure(self, row: Row) -> str:
         """Return why a delete row fails the check, or ''."""
@@ -792,7 +792,9 @@ def _step_text(row: Row) -> str:
 def _failing_rows_text(failures: list[str]) -> str:
     """Return the count of the rows that fail the check of a delete,
     with a verb that agrees with it."""
-    raise NotImplementedError
+    if len(failures) == 1:
+        return '1 row fails the check'
+    return f'{len(failures)} rows fail the check'
 
 
 class _DriveModel:
