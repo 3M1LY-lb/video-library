@@ -1121,4 +1121,11 @@ class ParityInputsTests(TestCase):
         }
         for name, condition in conditions.items():
             with t.subTest(name):
-                find(parity_inputs(), condition, settings=REACH)
+                # The search takes a fixed seed, because a random search
+                # can miss the rare show in which the show and its
+                # neighbour each hold a TMDb id.
+                find(
+                    parity_inputs(),
+                    condition,
+                    settings=settings(REACH, derandomize=True),
+                )
