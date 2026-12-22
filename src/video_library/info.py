@@ -1002,9 +1002,15 @@ class InfoText:
         return sections
 
     def _unreadable(self, number: int, line: str) -> ValueError:
-        """Return the error of a line that `InfoFile` does not write."""
+        """Return the error of a line that `InfoFile` does not write, with
+        the first `VALUE_LIMIT` characters of the line in quotes, and `...`
+        after the quotes when the line holds more."""
+        shown = escaped(repr(line[:VALUE_LIMIT]))
+        cut = '...' if len(line) > VALUE_LIMIT else ''
         return BadLine(
-            f'cannot read line {number} of {self._path}: {line!r}', number
+            f'cannot read line {number} of {escaped(self._path)}: '
+            f'{shown}{cut}',
+            number,
         )
 
 
