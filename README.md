@@ -703,7 +703,10 @@ changes no mode and no owner.
   `episode_count`, `episode_offset` or `pad`, stops it, such as
   `show = 5` with `bad show in the rule '^New/': 5; a text`. A false value of
   another type, such as `title = 0`, and a boolean in place of an
-  integer, such as `season = true`, stop it too.
+  integer, such as `season = true`, stop it too. A value other than
+  `true` or `false` in `extra`, `tagless`, `subtitle_folder` or `readme`
+  stops it, such as `tagless = 'no'` with
+  `bad tagless in the rule '^New/': 'no'; true or false`.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
   `_removed/`, `delete` gives the file a delete row, and `keep` leaves the

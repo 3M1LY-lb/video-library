@@ -99,6 +99,8 @@ VALUE_TYPES = {
 }
 # The words of each type of `VALUE_TYPES` in a stop line.
 _TYPE_FORMS = {str: 'a text', int: 'an integer'}
+# The rule keys that take a truth value.
+_TRUTH_KEYS = ('extra', 'tagless', 'subtitle_folder', 'readme')
 
 
 class Rule(NamedTuple):
@@ -206,6 +208,8 @@ class Catalog:
             A rule holds a key of `VALUE_TYPES` with a value of another
             type, also a false value, or a boolean in place of an
             integer.
+            A rule holds a key of `_TRUTH_KEYS` with a value other than
+            true or false.
             A collection table holds a name that no rule holds as its
             collection, or a fault that `collection_tables` names.
             A collection table holds a sort_prefix, and a rule of its
@@ -393,6 +397,15 @@ class Catalog:
                 f'bad match in the rule table {number}: {match!r}; '
                 'a regular expression'
             )
+        # A bad truth value stops before the tests that read the key by its
+        # truth, such as the role test of a tagless rule.
+        for key in _TRUTH_KEYS:
+            value = table.get(key)
+            if key in table and type(value) is not bool:
+                raise ValueError(
+                    f'bad {key} in the rule {match!r}: {value!r}; '
+                    'true or false'
+                )
         ruling = table.get('ruling', '')
         if ruling != '' and not _is_ruling_id(ruling):
             raise ValueError(
