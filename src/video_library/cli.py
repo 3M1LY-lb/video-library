@@ -793,19 +793,14 @@ def _plan_command(out: Path) -> str:
     """Return the `plan` command line of the files of a tidy in the folder
     `out`, each option with its value as 1 word quoted for a shell, so that
     a path that starts with `-` stays a value: the placeholder `<texts>`
-    for `--texts`, the date of `_today` for `--verified-on`, and the new
-    plan folder `plan` in `out`."""
+    for `--texts`, the date of the run in the local time zone for
+    `--verified-on`, and the new plan folder `plan` in `out`."""
     files = [f'--{option}={out / name}' for option, name in PLAN_FILES.items()]
+    today = date.today().isoformat()
     return join(
         ['video-library', 'plan', *files, '--texts=<texts>']
-        + [f'--verified-on={_today()}', f'--out={out / "plan"}']
+        + [f'--verified-on={today}', f'--out={out / "plan"}']
     )
-
-
-def _today() -> str:
-    """Return the date of the run in the local time zone, such as
-    `2001-02-03`."""
-    return date.today().isoformat()
 
 
 def _drive(arguments: Namespace) -> int:

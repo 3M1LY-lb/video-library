@@ -6,14 +6,14 @@ import shlex
 import tomllib
 from collections.abc import Callable
 from contextlib import redirect_stdout
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from tests.integration.test_carry import entry, info_of
 from video_library.batch import SaveFile
@@ -1966,10 +1966,7 @@ class PlanCommandTests(TestCase):
         t.addCleanup(folder.cleanup)
         t.base = Path(folder.name)
 
-    @patch(
-        'video_library.cli._today', autospec=True, return_value='2001-02-03'
-    )
-    def test__plan_command(t, _today: Mock) -> None:
+    def test__plan_command(t) -> None:
         for label, folder, video, resolution, document in (
             (
                 'a show folder',
@@ -1986,6 +1983,8 @@ class PlanCommandTests(TestCase):
                     crc32=f"crc32:\n  {video}: 'AAAAAAA1'\n"
                     'crc32_verified: 2001-01-01\n',
                 )
+                # The tool reads its date between the 2 reads of this test.
+                before = date.today().isoformat()
 
                 codes, printed, _, text = info_run(
                     t.base / label,
@@ -1993,11 +1992,13 @@ class PlanCommandTests(TestCase):
                     info,
                     document,
                 )
+                after = date.today().isoformat()
 
                 new = InfoText(text, 'INFO.yaml')
                 old = InfoText(info, f'{folder}/INFO.yaml')
+                day = printed.partition(' --verified-on=')[2].partition(' ')[0]
                 t.assertEqual(codes, [0, 0, 0], printed)
-                t.assertIn(' --verified-on=2001-02-03 ', printed)
+                t.assertIn(day, (before, after))
                 t.assertEqual(carried(new), carried(old))
 
 

@@ -1895,8 +1895,10 @@ class NextCommandsTests(TestCase):
 class PlanCommandTests(TestCase):
     """Unit tests for video_library.cli._plan_command."""
 
-    @patch(f'{SRC}._today', autospec=True, return_value='2001-02-03')
-    def test__plan_command(t, _today: Mock) -> None:
+    @patch(f'{SRC}.date', autospec=True)
+    def test__plan_command(t, date: Mock) -> None:
+        date.today.return_value.isoformat.return_value = '2001-02-03'
+
         with t.subTest('names each file of the tidy and the date'):
             ret = cli._plan_command(Path('o'))
             t.assertEqual(
@@ -1926,18 +1928,6 @@ class PlanCommandTests(TestCase):
                 '--crc32=-o/no-crc32.tsv --catalog=-o/catalog.toml '
                 "'--texts=<texts>' --verified-on=2001-02-03 --out=-o/plan",
             )
-
-
-class TodayTests(TestCase):
-    """Unit tests for video_library.cli._today."""
-
-    @patch(f'{SRC}.date', autospec=True)
-    def test__today(t, date: Mock) -> None:
-        date.today.return_value.isoformat.return_value = '2001-02-03'
-
-        ret = cli._today()
-
-        t.assertEqual(ret, '2001-02-03')
 
 
 class MainTidyTests(TestCase):
