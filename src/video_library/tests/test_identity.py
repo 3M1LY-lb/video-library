@@ -578,17 +578,30 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test__name_form(t) -> None:
+    @patch(f'{SRC}.FilmTitle', autospec=True)
+    def test__name_form(t, film_title: Mock) -> None:
+        with t.subTest('a film takes the name of its FilmTitle'):
+            entry = Mock(spec=identity.Entry, title='f1', year=2002)
+            t.identity._answer = identity._Answer([], entry, '')
+            t.identity._kind = identity.KINDS['film']
+            t.identity._year = 2001
+
+            ret = t.identity._name_form
+
+            t.assertEqual(ret, film_title.return_value.name)
+            film_title.assert_called_once_with('f1', 2002, 2001)
+
         for label, title, stated, year, expected in (
             ('the cache year', 'F1: Part/2', 2002, 2001, 'f1.part.2.2002'),
             ('the year of the name', 'f1', None, 2001, 'f1.2001'),
             ('no year', 'f1', None, None, 'f1'),
             ('no letter or digit', 'あ', 2002, 2001, ''),
         ):
-            with t.subTest(label):
+            with t.subTest(f'a show: {label}'):
                 vars(t.identity).pop('_name_form', None)
                 entry = Mock(spec=identity.Entry, title=title, year=stated)
                 t.identity._answer = identity._Answer([], entry, '')
+                t.identity._kind = identity.KINDS['series']
                 t.identity._year = year
 
                 ret = t.identity._name_form

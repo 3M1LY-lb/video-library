@@ -16,6 +16,7 @@ from typing import NamedTuple
 from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
+from .film_title import FilmTitle
 from .kodi import clean_title
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, long_names, slug
@@ -443,11 +444,16 @@ class Identity:
 
     @cached_property
     def _name_form(self) -> str:
-        """The library name of the title: the slug of the cache title, with
-        the year of the cache, or else of the name, after a dot; an empty
-        text without a cache entry."""
+        """The library name of the title: the name of the `FilmTitle` of a
+        film; for a show the slug of the cache title, with the year of the
+        cache, or else of the name, after a dot; an empty text without a
+        cache entry."""
         if self._answer.entry is None:
             return ''
+        if self._kind.key == 'movie':
+            return FilmTitle(
+                self._answer.entry.title, self._answer.entry.year, self._year
+            ).name
         words = slug(self._answer.entry.title)
         year = self._answer.entry.year or self._year
         if words and year:
