@@ -5881,24 +5881,29 @@ class TidyCommandTests(TestCase):
     def test_records(t) -> None:
         out = t.base / 'tidy'
         store(t.cache, tmdb_show(recent()))
+        # The tool reads its date between the 2 reads of this test.
+        before = date.today().isoformat()
 
         ret = run(
             'tidy', 'shows/x', '--batch', str(t.batch),
             '--cache', str(t.cache), '--out', str(out),
         )  # fmt: skip
+        after = date.today().isoformat()
 
         t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
-        t.assertEqual(
+        t.assertIn(
             ret.stdout,
-            'file\tpath=_removed/shows/x/x.s01e01.srt\trule=removed\n'
-            'file\tpath=shows/x/x.s01e01.mkv\trule=title\trenamed=yes\n'
-            'files: 2\nrulings: 0\ncase-only names: 0\nrenamed: 1\n'
-            'note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no '
-            'row: a video without an entry in the old INFO.yaml gets no '
-            'stream keys, no damage mark and no CRC32 value\n'
-            f'video-library plan --listing={out}/listing.tsv '
-            f'--streams={out}/no-streams.tsv --damage={out}/no-damage.tsv '
-            f'--crc32={out}/no-crc32.tsv --catalog={out}/catalog.toml '
-            f"'--texts=<texts>' --verified-on={date.today().isoformat()} "
-            f'--out={out}/plan\n',
+            [
+                'file\tpath=_removed/shows/x/x.s01e01.srt\trule=removed\n'
+                'file\tpath=shows/x/x.s01e01.mkv\trule=title\trenamed=yes\n'
+                'files: 2\nrulings: 0\ncase-only names: 0\nrenamed: 1\n'
+                'note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold '
+                'no row: a video without an entry in the old INFO.yaml gets '
+                'no stream keys, no damage mark and no CRC32 value\n'
+                f'video-library plan --listing={out}/listing.tsv '
+                f'--streams={out}/no-streams.tsv --damage={out}/no-damage.tsv '
+                f'--crc32={out}/no-crc32.tsv --catalog={out}/catalog.toml '
+                f"'--texts=<texts>' --verified-on={day} --out={out}/plan\n"
+                for day in (before, after)
+            ],
         )
