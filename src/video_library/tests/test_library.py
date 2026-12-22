@@ -4097,7 +4097,9 @@ class LibraryTests(TestCase):
             'm.mkv': ('0000ABCD', True, ''),
             'x.mkv': ('', False, ''),
         }.get(path, ('', False, ''))
-        t.library._carryover.carries_crc32.return_value = False
+        t.library._carryover.carries_crc32.side_effect = lambda path: (
+            path == 'm.mkv'
+        )
         info_file = info_file_class.return_value
         t.library._carryover.leaving_entry_files = []
         t.library._new_namesakes = []
@@ -4168,6 +4170,7 @@ class LibraryTests(TestCase):
                                 sentinel.m,
                                 '0000ABCD',
                                 True,
+                                crc32_carried=True,
                             )
                         ],
                         library_folder='movies/m.2001',
@@ -4803,6 +4806,65 @@ class LibraryTests(TestCase):
                 str(caught.exception),
                 'kept entries without a new file: shows/y\\tz/INFO.yaml; '
                 'no new INFO.yaml there',
+            )
+
+        with t.subTest('copies the CRC32 facts of each video'):
+            info_file_class.reset_mock()
+            info_shows.reset_mock(side_effect=True)
+            kept_crc32.reset_mock(side_effect=True)
+            t.library.__dict__.pop('_new_infos', None)
+            t.library.__dict__.pop('_videos', None)
+            facts = {
+                'a.mkv': ('0000000A', False, '', False, False),
+                'b.mkv': ('0000000B', True, '', False, False),
+                'c.mkv': ('0000000C', False, '', False, True),
+                'd.mkv': ('0000000D', True, '', False, True),
+                'e.mkv': ('0000000E', False, '2000-01-05', True, False),
+                'f.mkv': ('0000000F', False, '2000-01-06', True, True),
+            }
+            t.library._new_namesakes = []
+            t.library._carryover.leaving_entry_files = []
+            t.library._carryover.carried = {}
+            t.library._placements = {
+                path: placement(
+                    'episode', season=1, episode=number, episode_count=1
+                )
+                for number, path in enumerate(facts, 1)
+            }
+            t.library._rules = dict.fromkeys(facts, rule(show='x'))
+            t.library._targets = {
+                path: f'shows/x/x.s01e0{number}.mkv'
+                for number, path in enumerate(facts, 1)
+            }
+            t.library._attributes = dict.fromkeys(facts, sentinel.attributes)
+            t.library._copy_cases = {}
+            t.library._carryover.unkeyed = frozenset()
+            t.library._moved = frozenset()
+            t.library._carryover.kept_entries = {}
+            t.library._carryover.id_folders = {}
+            t.library._carryover.dropped_videos.side_effect = lambda _: []
+            t.library._kept_videos = {}
+            carryover = t.library._carryover
+            carryover.crc32_of.side_effect = lambda path: facts[path][:3]
+            carryover.carries_crc32.side_effect = lambda path: facts[path][3]
+            carryover.fails_crc32.side_effect = lambda path: facts[path][4]
+
+            ret = t.library._new_infos
+
+            t.assertEqual(ret, {'shows/x/INFO.yaml': info_file})
+            items = info_file_class.call_args.args[0]
+            t.assertEqual(
+                [
+                    (
+                        item.crc32,
+                        item.verified,
+                        item.crc32_verified,
+                        item.crc32_carried,
+                        item.crc32_failed,
+                    )
+                    for item in items
+                ],
+                list(facts.values()),
             )
 
     def test__new_namesakes(t) -> None:

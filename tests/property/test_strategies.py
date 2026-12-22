@@ -697,10 +697,30 @@ class NeighboursTests(TestCase):
             'a neighbour with a stay': lambda show: (
                 show.neighbour is not None and show.neighbour.stays
             ),
+            'a CRC32 row of a video of the neighbour': lambda show: (
+                show.neighbour is not None
+                and any(episode.result for episode in show.neighbour.videos)
+            ),
+            'a passed row of an old neighbour CRC32 value': (
+                lambda show: (
+                    show.neighbour is not None
+                    and any(
+                        episode.crc32 and episode.result == 'ok'
+                        for episode in show.neighbour.videos
+                    )
+                )
+            ),
         }
         with t.subTest('the share of each shape over 500 draws'):
             ret = shares(drawn, shapes)
+
             t.assertGreaterEqual(ret['a neighbour with a stay'], 0.02)
+            t.assertGreaterEqual(
+                ret['a CRC32 row of a video of the neighbour'], 0.05
+            )
+            t.assertGreaterEqual(
+                ret['a passed row of an old neighbour CRC32 value'], 0.02
+            )
 
 
 def shares_with_show(show: Show) -> bool:
@@ -1065,6 +1085,13 @@ class ParityInputsTests(TestCase):
                 show.tmdb is not None
                 and show.neighbour is not None
                 and show.neighbour.tmdb is not None
+            ),
+            'a passed row of an old neighbour CRC32 value': lambda show: (
+                show.neighbour is not None
+                and any(
+                    episode.crc32 and episode.result == 'ok'
+                    for episode in show.neighbour.videos
+                )
             ),
         }
         for name, condition in conditions.items():

@@ -253,7 +253,8 @@ def neighbours(draw: st.DrawFn, show: 'Show') -> 'Show':
     """Draw `show` with no `Neighbour`, or with 1 of 1 or 2 videos and, in
     a few draws (`one_in`), 1 or 2 stays (`neighbour_episodes`), so that
     the stops of the stays hide the outputs of few draws. No 2 videos of
-    `show` and its neighbour share an episode number."""
+    `show` and its neighbour share an episode number. Each video of
+    the neighbour takes a CRC32 row of this run or none (`tested`)."""
     if not draw(st.booleans()):
         return show
     taken = [
@@ -264,7 +265,7 @@ def neighbours(draw: st.DrawFn, show: 'Show') -> 'Show':
     numbers = [*taken, *(episode.number for episode in videos)]
     neighbour = Neighbour(
         name=draw(names().filter(lambda name: name != show.name)),
-        videos=videos,
+        videos=tuple(draw(tested(video)) for video in videos),
         verified=draw(st.sampled_from(VERIFIED_DATES)),
         stays=draw(neighbour_episodes(numbers, (1, 2))) if with_stays else (),
     )

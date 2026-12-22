@@ -150,6 +150,24 @@ DROPPED_AND_TWO_IDS = LOST_ID._replace(
 TWO_FOLDERS_WITHOUT_FILE = TWO_LOST_IDS._replace(
     tmdb=None, neighbour=TWO_WITHOUT_FILE.neighbour
 )
+# Pins the date of a passed row of a neighbour video with an old CRC32.
+NEIGHBOUR_ROW = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'),),
+    arrivals=(),
+    neighbour=Neighbour(
+        'qq', (Episode(3, 'jj', True, 'HH', 'ok'),), '2000-06-15'
+    ),
+)
+# Pins the carried CRC32 flag: 2 moved videos, 1 untested and 1 passed.
+CARRIED_AND_PASSED = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(3, 'jj'),),
+    arrivals=(),
+    moved=(Episode(1, 'jj', True), Episode(2, 'jj', True, result='ok')),
+)
 # A commit hash of 40 hex digits.
 COMMIT = 'a' * 40
 # The source of a module with a class Library.
@@ -176,6 +194,8 @@ class PlanParityTests(TestCase):
     @example(TWO_WITHOUT_FILE)
     @example(TWO_FOLDERS_WITHOUT_FILE)
     @example(DROPPED_AND_TWO_IDS)
+    @example(NEIGHBOUR_ROW)
+    @example(CARRIED_AND_PASSED)
     def test_plan(t, show: Show) -> None:
         """With the candidate, `plan` gives the exit code, the printed
         lines, and each file of the plan folder that it gives with the
