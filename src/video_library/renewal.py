@@ -54,6 +54,11 @@ class InfoRenewal:
         self._overruled = overruled
 
     @cached_property
+    def info_files(self) -> dict[str, str]:
+        """The text of each new INFO.yaml, by its path (`_new_infos`)."""
+        return {path: info.text for path, info in self._new_infos.items()}
+
+    @cached_property
     def cleared_suspects(self) -> list[tuple[str, str]]:
         """The videos with a carried suspect value that pass the CRC32
         (`Carryover.suspects`): the old and the new path of each."""
@@ -73,11 +78,6 @@ class InfoRenewal:
                 verified_on, others = info.crc32_dates
                 found.append((path, verified_on, others))
         return found
-
-    @cached_property
-    def info_files(self) -> dict[str, str]:
-        """The text of each new INFO.yaml, by its path (`_new_infos`)."""
-        return {path: info.text for path, info in self._new_infos.items()}
 
     @cached_property
     def _new_infos(self) -> dict[str, InfoFile]:
@@ -162,42 +162,6 @@ class InfoRenewal:
         }
 
     @cached_property
-    def _info_shows(self) -> dict[str, str]:
-        """The show of each new INFO.yaml, by its folder, in sorted folder
-        order. A read of a show reads every title fact of its folder."""
-        return {
-            folder: self._info_titles[folder].show
-            for folder in sorted(self._info_titles)
-        }
-
-    @cached_property
-    def _info_titles(self) -> dict[str, InfoTitle]:
-        """The title facts of each new INFO.yaml, by its folder."""
-        return {
-            folder: InfoTitle(
-                folder,
-                self._info_videos.get(folder, []),
-                self._carryover.old_infos,
-                self._carryover.old_ids.get(folder, []),
-            )
-            for folder in self._carryover.info_folders
-        }
-
-    @cached_property
-    def _info_videos(self) -> dict[str, list[InfoVideo]]:
-        """The videos with a rule of each new INFO.yaml, by its folder, in
-        old-path order."""
-        videos: dict[str, list[InfoVideo]] = {}
-        for path, folder in zip(
-            self._videos, self._carryover.new_folders, strict=True
-        ):
-            rule = self._rules[path]
-            if folder and rule:
-                video = InfoVideo(path, rule, self._tree.place(path).folder)
-                videos.setdefault(folder, []).append(video)
-        return videos
-
-    @cached_property
     def _new_namesakes(self) -> list[tuple[str, list[str]]]:
         """The old paths of the new videos that take one file name in one
         new INFO.yaml, with the path of that file."""
@@ -213,20 +177,6 @@ class InfoRenewal:
             for (folder, _), paths in sorted(groups.items())
                 if len(paths) > 1
         ]  # fmt: skip
-
-    @cached_property
-    def _attributes(self) -> dict[str, dict[str, str]]:
-        """The INFO.yaml attributes of each video."""
-        return {path: self._attributes_of(path) for path in self._videos}
-
-    @cached_property
-    def _damage_of(self) -> dict[str, str]:
-        """The damage reason of each damaged file."""
-        return {
-            path: reason
-            for path, reason in self._damage.reasons.items()
-                if not self._overruled(path)
-        }  # fmt: skip
 
     def _info_item(self, path: str, target: str) -> InfoItem:
         """Return the INFO.yaml item of one video."""
@@ -262,6 +212,33 @@ class InfoRenewal:
         )
 
     @cached_property
+    def _info_shows(self) -> dict[str, str]:
+        """The show of each new INFO.yaml, by its folder, in sorted folder
+        order. A read of a show reads every title fact of its folder."""
+        return {
+            folder: self._info_titles[folder].show
+            for folder in sorted(self._info_titles)
+        }
+
+    @cached_property
+    def _info_titles(self) -> dict[str, InfoTitle]:
+        """The title facts of each new INFO.yaml, by its folder."""
+        return {
+            folder: InfoTitle(
+                folder,
+                self._info_videos.get(folder, []),
+                self._carryover.old_infos,
+                self._carryover.old_ids.get(folder, []),
+            )
+            for folder in self._carryover.info_folders
+        }
+
+    @cached_property
+    def _attributes(self) -> dict[str, dict[str, str]]:
+        """The INFO.yaml attributes of each video."""
+        return {path: self._attributes_of(path) for path in self._videos}
+
+    @cached_property
     def _moved(self) -> frozenset[str]:
         """The old paths of the listed videos that the plan moves to another
         path in their library folder."""
@@ -275,6 +252,20 @@ class InfoRenewal:
             if in_folder and target != path:
                 moved.add(path)
         return frozenset(moved)
+
+    @cached_property
+    def _info_videos(self) -> dict[str, list[InfoVideo]]:
+        """The videos with a rule of each new INFO.yaml, by its folder, in
+        old-path order."""
+        videos: dict[str, list[InfoVideo]] = {}
+        for path, folder in zip(
+            self._videos, self._carryover.new_folders, strict=True
+        ):
+            rule = self._rules[path]
+            if folder and rule:
+                video = InfoVideo(path, rule, self._tree.place(path).folder)
+                videos.setdefault(folder, []).append(video)
+        return videos
 
     def _attributes_of(self, path: str) -> dict[str, str]:
         """Return the INFO.yaml attributes of one video.
@@ -301,6 +292,15 @@ class InfoRenewal:
             else:
                 values[name] = old.get(name) or str(facts.get(name, ''))
         return values
+
+    @cached_property
+    def _damage_of(self) -> dict[str, str]:
+        """The damage reason of each damaged file."""
+        return {
+            path: reason
+            for path, reason in self._damage.reasons.items()
+                if not self._overruled(path)
+        }  # fmt: skip
 
 
 def _target_of(pair: tuple[str, InfoItem]) -> str:
