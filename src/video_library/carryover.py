@@ -293,7 +293,7 @@ class Carryover:
     def info_folders(self) -> frozenset[str]:
         """The library folders that get a new INFO.yaml: the new folder of
         each video, and each folder with kept entries and a kept video.
-        The second term is wider than `Library._info_files`, which stops on
+        The second term is wider than `InfoRenewal.info_files`, which stops on
         such a folder unless an entry leaves it."""
         return self._video_folders | (
             self._kept_entries.keys() & self._kept_videos.keys()
