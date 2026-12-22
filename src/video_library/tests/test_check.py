@@ -1,3 +1,4 @@
+from os import X_OK
 from pathlib import Path, PurePosixPath
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -4120,6 +4121,7 @@ class ResolvePreviewTests(TestCase):
         t.path.__str__.return_value = 'other'
         t.path.is_symlink.return_value = False
         t.path.is_dir.return_value = True
+        t.path.exists.return_value = True
         t.path.resolve.return_value = PurePosixPath('/plans/other')
         t.own = Mock(spec=Path)
         t.own.resolve.return_value = PurePosixPath('/plans/own/preview')
@@ -4139,12 +4141,35 @@ class ResolvePreviewTests(TestCase):
         t.path.resolve.assert_not_called()
 
     def test_refuses_a_missing_folder(t) -> None:
+        t.path.exists.return_value = False
         t.path.is_dir.return_value = False
 
         with t.assertRaises(ValueError) as caught:
             resolve_preview(t.path, t.own)
 
         t.assertEqual(str(caught.exception), 'preview folder not found: other')
+
+    def test_refuses_a_file(t) -> None:
+        t.path.is_dir.return_value = False
+
+        with t.assertRaises(ValueError) as caught:
+            resolve_preview(t.path, t.own)
+
+        t.assertEqual(
+            str(caught.exception), 'preview folder is not a folder: other'
+        )
+
+    @patch(f'{SRC}.access', autospec=True)
+    def test_refuses_a_folder_that_it_cannot_enter(t, access: Mock) -> None:
+        access.return_value = False
+
+        with t.assertRaises(ValueError) as caught:
+            resolve_preview(t.path, t.own)
+
+        t.assertEqual(
+            str(caught.exception), 'preview folder cannot be entered: other'
+        )
+        access.assert_called_once_with(t.path, X_OK)
 
     def test_refuses_an_overlap(t) -> None:
         for name, resolved in (

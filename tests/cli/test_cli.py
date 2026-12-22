@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
-from unittest import TestCase
+from unittest import TestCase, skipIf
 from unittest.mock import patch
 
 COMMAND = Path(__file__).resolve().parents[2] / 'bin' / 'video-library'
@@ -3751,8 +3751,10 @@ class ApplyCommandTests(TestCase):
     def test_commands_stop_at_a_bad_second_preview(t) -> None:
         missing = t.out.parent / 'missing'
         link = t.out.parent / 'link'
+        file = t.out.parent / 'file'
         (t.out.parent / 'second').mkdir()
         link.symlink_to(t.out.parent / 'second')
+        file.write_text('x')
 
         for stop, arguments, line in (
             ('folder not found',
@@ -3765,12 +3767,30 @@ class ApplyCommandTests(TestCase):
              ('preflight', *t.common, '--preview', str(t.out)),
              ('check stopped: preview folder overlaps the preview of the '
               f'plan: {t.out}\n')),
+            ('path is a file',
+             ('check', *t.common[:4], '--preview', str(file)),
+             f'check stopped: preview folder is not a folder: {file}\n'),
         ):  # fmt: skip
             with t.subTest(stop):
                 ret = run(*arguments)
 
                 t.assertEqual(ret.returncode, 1, ret.stderr)
                 t.assertEqual(ret.stdout, line)
+
+    @skipIf(os.geteuid() == 0, 'the root user enters each folder')
+    def test_apply_stops_at_a_shut_second_preview(t) -> None:
+        shut = t.out.parent / 'shut'
+        shut.mkdir()
+        shut.chmod(0o600)
+        t.addCleanup(shut.chmod, 0o755)
+
+        ret = run('apply', *t.common, '--preview', str(shut))
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            f'check stopped: preview folder cannot be entered: {shut}\n',
+        )
 
     def test_check_refuses_a_link_out_of_the_own_preview(t) -> None:
         info = t.out / 'preview/shows/show.one/INFO.yaml'
