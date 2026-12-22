@@ -1447,61 +1447,9 @@ class Library:
             items.setdefault(folder, [])
             if path not in self._carryover.carried:
                 items[folder].append((target, self._info_item(path, target)))
-        orphans = []
-        for folder, kept in self._carryover.kept_entries.items():
-            held = self._carryover.carried_entries[folder]
-            facts = held or self._carryover.kept_crc32.get(folder)
-            if folder in items or not (facts or folder in self._kept_videos):
-                continue
-            if folder in self._kept_videos and (
-                len(held) < len(kept)
-                or folder in self._carryover.left_without_entry
-            ):
-                # A kept video keeps the entries that stay in its folder.
-                items[folder] = []
-            else:
-                orphans.append(folder)
-        if orphans:
-            paths = [Layout.of(folder).info for folder in orphans]
-            names = escaped(', '.join(paths))
-            raise ValueError(
-                f'kept entries without a new file: {names}; '
-                'no new INFO.yaml there'
-            )
-        dropped = sorted(
-            video
-            for folder in sorted(items)
-            for video in self._carryover.dropped_videos(folder)
-        )  # fmt: skip
-        if dropped:
-            names = escaped(', '.join(dropped))
-            raise ValueError(
-                f'kept videos without kept entries: {names}; '
-                'kept_entries leaves out an entry of each'
-            )
-        lost = [
-            folder
-            for folder, reached in sorted(self._carryover.id_folders.items())
-                if not reached & items.keys()
-        ]  # fmt: skip
-        if lost:
-            path = escaped(Layout.of(lost[0]).info)
-            raise ValueError(
-                f'TMDb id {self._carryover.old_infos[lost[0]].tmdb} of '
-                f'{path} reaches '
-                'no new INFO.yaml; keep the old file'
-            )
-        without_file = sorted(
-            video
-            for folder in sorted(self._kept_videos.keys() - items.keys())
-            for video in self._carryover.dropped_videos(folder)
-        )  # fmt: skip
-        if without_file:
-            names = escaped(', '.join(without_file))
-            raise ValueError(
-                f'kept videos that lose their entries: {names}; '
-                'keep the old INFO.yaml'
-            )
+        for folder in self._carryover.kept_folders:
+            # A kept video keeps the entries that stay in its folder.
+            items[folder] = []
         return {
             Layout.of(folder).info: InfoFile(
                 [item for _, item in sorted(items[folder], key=_target_of)],

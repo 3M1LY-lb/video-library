@@ -4103,8 +4103,6 @@ class LibraryTests(TestCase):
         t.library._carryover = Mock(spec=library.Carryover)
         kept_crc32 = PropertyMock()
         type(t.library._carryover).kept_crc32 = kept_crc32
-        dropped_videos = t.library._carryover.dropped_videos
-        dropped_videos.return_value = []
         t.library._carryover.video_crc32 = defaultdict(
             crc32_facts, {'m.mkv': crc32_facts('0000ABCD', True, carried=True)}
         )
@@ -4134,11 +4132,9 @@ class LibraryTests(TestCase):
         t.library._attributes = {
             'e.mkv': sentinel.e, 'm.mkv': sentinel.m, 'x.mkv': sentinel.x,
         }  # fmt: skip
-        t.library._carryover.kept_entries = {'shows/x': sentinel.kept}
+        t.library._carryover.kept_folders = frozenset()
         t.library._carryover.carried_entries = {'shows/x': sentinel.kept}
         t.library._carryover.carried = {}
-        t.library._carryover.left_without_entry = frozenset()
-        t.library._kept_videos = {}
         kept_crc32.return_value = {'shows/x': sentinel.kept_crc32}
         t.library._carryover.kept_dates = {'shows/x': {'k.mkv': '1999-01-01'}}
         t.library._carryover.kept_files = {'shows/x': sentinel.kept_files}
@@ -4155,7 +4151,6 @@ class LibraryTests(TestCase):
             )
         )
         t.library._info_titles['shows/x'].tmdb = 1001
-        t.library._carryover.id_folders = {}
 
         with t.subTest('writes the info file of each folder'):
             ret = t.library._new_infos
@@ -4273,7 +4268,6 @@ class LibraryTests(TestCase):
                 'a.mkv': {'video': 'B'},
                 'b.mkv': {'video': 'A'},
             }
-            t.library._carryover.kept_entries = {}
 
             ret = t.library._new_infos
 
@@ -4284,57 +4278,12 @@ class LibraryTests(TestCase):
                 [{'video': 'B'}, {'video': 'A'}],
             )
 
-        with t.subTest('raises ValueError for kept entries without a file'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.kept_entries = {
-                'shows/y': {'a.mkv': 'a', 'b.mkv': 'b'}
-            }
-            t.library._carryover.carried_entries = {'shows/y': {'b.mkv': 'b'}}
-            t.library._kept_videos = {}
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept entries without a new file: shows/y/INFO.yaml'
-                '; no new INFO.yaml there',
-            )
-
-        with t.subTest('writes no file for kept entries that all leave'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.carried_entries = {'shows/y': {}}
-
-            ret = t.library._new_infos
-
-            t.assertEqual(ret, {'movies/m.2001/INFO.yaml': info_file})
-
-        with t.subTest('raises ValueError for kept values without a file'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.carried_entries = {'shows/y': {}}
-            kept_crc32.return_value = {'shows/y': {'u.mkv': '0000000A'}}
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept entries without a new file: shows/y/INFO.yaml'
-                '; no new INFO.yaml there',
-            )
-
-        with t.subTest('writes a file for a kept video whose entries leave'):
+        with t.subTest('writes a file for each kept folder'):
             info_shows.reset_mock()
             kept_crc32.reset_mock()
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
-            t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
+            t.library._carryover.kept_folders = frozenset({'shows/y'})
             t.library._carryover.kept_files = {'shows/y': sentinel.files}
             kept_crc32.return_value = {'shows/y': sentinel.crc32}
             t.library._carryover.kept_dates = {'shows/y': sentinel.date}
@@ -4354,8 +4303,8 @@ class LibraryTests(TestCase):
             kept_crc32.reset_mock()
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
+            t.library._carryover.kept_folders = frozenset({'shows/y'})
             t.library._carryover.carried_entries = {'shows/y': {'b.mkv': 'b'}}
-            t.library._kept_videos = {'shows/y': ['shows/y/b.mkv']}
             t.library._carryover.kept_files = {'shows/y': sentinel.files}
             kept_crc32.return_value = {'shows/y': sentinel.crc32}
             t.library._carryover.kept_dates = {'shows/y': sentinel.date}
@@ -4383,43 +4332,6 @@ class LibraryTests(TestCase):
                 tmdb=None,
             )
 
-        with t.subTest('writes a file for a kept video that a video leaves'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.carried_entries = (
-                t.library._carryover.kept_entries
-            )
-            t.library._carryover.left_without_entry = frozenset({'shows/y'})
-
-            ret = t.library._new_infos
-
-            t.assertEqual(
-                ret,
-                {
-                    'movies/m.2001/INFO.yaml': info_file,
-                    'shows/y/INFO.yaml': info_file,
-                },
-            )
-
-        with t.subTest('raises ValueError when a kept video loses no entry'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._carryover.carried_entries = (
-                t.library._carryover.kept_entries
-            )
-            t.library._carryover.left_without_entry = frozenset()
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept entries without a new file: shows/y/INFO.yaml'
-                '; no new INFO.yaml there',
-            )
-
         with t.subTest('leaves out a video outside the Kodi libraries'):
             info_shows.reset_mock()
             kept_crc32.reset_mock()
@@ -4429,7 +4341,7 @@ class LibraryTests(TestCase):
             t.library._rules = {'o.mp4': rule(other='other/pack')}
             t.library._targets = {'o.mp4': 'other/pack/o.mp4'}
             t.library._attributes = {'o.mp4': sentinel.o}
-            t.library._carryover.kept_entries = {}
+            t.library._carryover.kept_folders = frozenset()
 
             ret = t.library._new_infos
 
@@ -4445,9 +4357,6 @@ class LibraryTests(TestCase):
             t.library._rules = {'m.mkv': rule(movie='m.2001', show='x')}
             t.library._targets = {'m.mkv': 'movies/m.2001/m.2001.en.mkv'}
             t.library._carryover.carried = {'m.mkv': 'm.2001.en.mkv'}
-            t.library._carryover.kept_entries = {
-                'movies/m.2001': sentinel.kept
-            }
             t.library._carryover.carried_entries = {
                 'movies/m.2001': sentinel.carried
             }
@@ -4482,7 +4391,6 @@ class LibraryTests(TestCase):
             t.library._rules = {'c.mkv': rule(show='x')}
             t.library._targets = {'c.mkv': 'shows/x/x.s01e01.copy1.mkv'}
             t.library._attributes = {'c.mkv': sentinel.c}
-            t.library._carryover.kept_entries = {}
             t.library._copy_cases = {'c.mkv': 'copies-x.s01e01'}
 
             ret = t.library._new_infos
@@ -4524,7 +4432,6 @@ class LibraryTests(TestCase):
                 'f.mkv': 'shows/x/s01.film.one/x.s00e900.mkv'
             }
             t.library._attributes = {'f.mkv': sentinel.f}
-            t.library._carryover.kept_entries = {}
             t.library._copy_cases = {}
 
             ret = t.library._new_infos
@@ -4642,7 +4549,6 @@ class LibraryTests(TestCase):
             title.collection = 'saga'
             title.order = '020.0'
             t.library._attributes = {'c.mkv': sentinel.c}
-            t.library._carryover.kept_entries = {}
             t.library._copy_cases = {}
             t.library._carryover.unkeyed = frozenset()
 
@@ -4663,86 +4569,6 @@ class LibraryTests(TestCase):
                 collection='saga',
                 order='020.0',
                 tmdb=None,
-            )
-
-        with t.subTest('raises ValueError for kept videos that lose entries'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library._moved = frozenset()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._placements = {
-                'e.mkv': placement(
-                    'episode', season=1, episode=1, episode_count=1
-                ),
-                'm.mkv': placement('movie'),
-            }
-            t.library.__dict__.pop('_videos', None)
-            t.library._rules = {
-                'e.mkv': rule(show='x'),
-                'm.mkv': rule(movie='m.2001'),
-            }
-            t.library._targets = {
-                'e.mkv': 'shows/x/x.s01e01.mkv',
-                'm.mkv': 'movies/m.2001/m.2001.mkv',
-            }
-            t.library._attributes = {'e.mkv': sentinel.e, 'm.mkv': sentinel.m}
-            t.library._carryover.carried = {}
-            t.library._carryover.kept_entries = {}
-            t.library._copy_cases = {}
-            t.library._carryover.unkeyed = frozenset()
-            dropped_videos.reset_mock()
-            dropped_videos.side_effect = lambda folder: {
-                'movies/m.2001': ['movies/m.2001/m.mkv'],
-                'shows/x': ['shows/x/b.mkv', 'shows/x/a\tb.mkv'],
-            }[folder]  # fmt: skip
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept videos without kept entries: movies/m.2001/m.mkv, '
-                'shows/x/a\\tb.mkv, shows/x/b.mkv'
-                '; kept_entries leaves out an entry of each',
-            )
-            t.assertEqual(
-                dropped_videos.mock_calls,
-                [call('movies/m.2001'), call('shows/x')],
-            )
-
-        with t.subTest('raises ValueError for kept videos without a new file'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            t.library.__dict__.pop('_new_infos', None)
-            t.library._kept_videos = {
-                'shows/x': ['shows/x/x.mkv'],
-                'shows/y': ['shows/y/y.mkv'],
-                'shows/z': ['shows/z/a.mkv', 'shows/z/b.mkv'],
-            }
-            dropped_videos.reset_mock()
-            dropped_videos.side_effect = lambda folder: {
-                'movies/m.2001': [],
-                'shows/x': [],
-                'shows/y': [],
-                'shows/z': ['shows/z/b\tc.mkv', 'shows/z/a.mkv'],
-            }[folder]  # fmt: skip
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept videos that lose their entries: shows/z/a.mkv, '
-                'shows/z/b\\tc.mkv; keep the old INFO.yaml',
-            )
-            t.assertEqual(
-                dropped_videos.mock_calls,
-                [
-                    call('movies/m.2001'),
-                    call('shows/x'),
-                    call('shows/y'),
-                    call('shows/z'),
-                ],
             )
 
         with t.subTest('raises ValueError for kept entries of leaving files'):
@@ -4774,46 +4600,6 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'files of one name in shows/y\\tz/INFO.yaml: a\\tb.mkv, b.mkv',
-            )
-
-        with t.subTest('raises ValueError on an old id without a new file'):
-            info_shows.reset_mock()
-            kept_crc32.reset_mock()
-            vars(t.library).pop('_new_infos', None)
-            t.library._new_namesakes = []
-            dropped_videos.return_value = []
-            dropped_videos.side_effect = None
-            t.library._carryover.id_folders = {
-                'movies/o\tld': {'movies/o\tld'}
-            }
-            t.library._carryover.old_infos = {
-                'movies/o\tld': Mock(spec=['tmdb'], tmdb=7)
-            }
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'TMDb id 7 of movies/o\\tld/INFO.yaml reaches no new '
-                'INFO.yaml; '
-                'keep the old file',
-            )
-
-        with t.subTest('raises ValueError for kept entries of a new folder'):
-            vars(t.library).pop('_new_infos', None)
-            t.library._carryover.kept_entries = {'shows/y\tz': {'a.mkv': 'a'}}
-            t.library._carryover.carried_entries = {
-                'shows/y\tz': {'a.mkv': 'a'}
-            }
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._new_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'kept entries without a new file: shows/y\\tz/INFO.yaml; '
-                'no new INFO.yaml there',
             )
 
         with t.subTest('copies the CRC32 facts of each video'):
@@ -4848,10 +4634,7 @@ class LibraryTests(TestCase):
             t.library._copy_cases = {}
             t.library._carryover.unkeyed = frozenset()
             t.library._moved = frozenset()
-            t.library._carryover.kept_entries = {}
-            t.library._carryover.id_folders = {}
-            t.library._carryover.dropped_videos.side_effect = lambda _: []
-            t.library._kept_videos = {}
+            t.library._carryover.kept_folders = frozenset()
             fields = ['value', 'verified', 'verified_on', 'carried', 'failed']
             t.library._carryover.video_crc32 = {
                 path: Mock(spec=fields, **dict(zip(fields, row, strict=True)))
@@ -4875,6 +4658,44 @@ class LibraryTests(TestCase):
                 ],
                 list(facts.values()),
             )
+
+        with (
+            t.subTest('raises the kept-folder stops after the item stops'),
+            patch.object(
+                type(t.library._carryover),
+                'kept_folders',
+                new_callable=PropertyMock,
+                create=True,
+                side_effect=ValueError('kept folders'),
+            ),
+        ):
+            info_file_class.reset_mock()
+            info_shows.reset_mock(side_effect=True)
+            show.width.reset_mock()
+            t.library.__dict__.pop('_new_infos', None)
+            t.library.__dict__.pop('_videos', None)
+            t.library._new_namesakes = []
+            t.library._carryover.leaving_entry_files = []
+            t.library._carryover.carried = {}
+            t.library._placements = {
+                'e.mkv': placement(
+                    'episode', season=1, episode=2, episode_count=1
+                ),
+            }
+            t.library._rules = {'e.mkv': rule(show='x')}
+            t.library._targets = {'e.mkv': 'shows/x/x.s01e02.mkv'}
+            t.library._attributes = {'e.mkv': sentinel.e}
+            t.library._copy_cases = {}
+            t.library._carryover.unkeyed = frozenset()
+            t.library._moved = frozenset()
+            t.library._carryover.video_crc32 = defaultdict(crc32_facts)
+            info_shows.side_effect = ValueError('x')
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._new_infos
+
+            t.assertEqual(str(caught.exception), 'kept folders')
+            show.width.assert_called_once_with('shows/x')
 
     def test__new_namesakes(t) -> None:
         t.library._placements = {
