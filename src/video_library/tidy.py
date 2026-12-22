@@ -1149,8 +1149,16 @@ class Tidy(_Tidy):
         """The library name of the show (`ShowTitle`). Raises as `_entry`
         does."""
         return ShowTitle(
-            self._entry.title, self._entry.year, None, self._other_names
+            self._entry.title,
+            self._entry.year,
+            self._name_year,
+            self._other_names,
         ).name
+
+    @property
+    def _name_year(self) -> int | None:
+        """The year word of the name of the target folder, or None."""
+        return name_key(self._name)[1]
 
     @property
     def _other_names(self) -> list[str]:
