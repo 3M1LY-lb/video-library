@@ -2,6 +2,7 @@ import os
 import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from tracemalloc import get_traced_memory, start, stop
 from unittest import TestCase
 
 from video_library.files import (
@@ -217,6 +218,67 @@ class TextCopiesTests(TestCase):
                 'bad text copy release/fifo.txt: not a regular file; '
                 'a regular file',
             )
+
+    def test_refuses_a_folder_that_is_a_link(t) -> None:
+        elsewhere = TemporaryDirectory()
+        t.addCleanup(elsewhere.cleanup)
+        (Path(elsewhere.name) / 'sub').mkdir()
+        (Path(elsewhere.name) / 'sub' / 'notes.txt').write_bytes(b'notes')
+        (t.root / 'link').symlink_to(elsewhere.name)
+        (t.root / 'release').mkdir()
+        (t.root / 'release' / 'link').symlink_to(elsewhere.name)
+        for label, path, folder in (
+            ('refuses a link as the first folder',
+             'link/sub/notes.txt', 'link'),
+            ('refuses a link below a folder',
+             'release/link/sub/notes.txt', 'release/link'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                with t.assertRaises(ValueError) as caught:
+                    t.text_copies.read(path)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad text copy {path}: folder {folder} is a symbolic '
+                    'link; put the folder itself in place of the link',
+                )
+
+    def test_names_the_whole_path_of_a_copy_that_does_not_open(t) -> None:
+        (t.root / 'file').write_bytes(b'x')
+        for label, path, expected in (
+            ('a missing copy', 'notes.txt',
+             '[Errno 2] No such file or directory'),
+            ('a missing folder', 'release/notes.txt',
+             '[Errno 2] No such file or directory'),
+            ('a file in place of a folder', 'file/notes.txt',
+             '[Errno 20] Not a directory'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                with t.assertRaises(OSError) as caught:
+                    t.text_copies.read(path)
+
+                t.assertEqual(
+                    str(caught.exception), f"{expected}: '{t.root / path}'"
+                )
+
+    def test_reads_a_path_of_many_folders_in_little_memory(t) -> None:
+        start()
+        t.addCleanup(stop)
+
+        with t.assertRaises(FileNotFoundError):
+            t.text_copies.read('x/' * 5000 + 'notes.txt')
+
+        _, peak = get_traced_memory()
+        t.assertLess(peak, 4_194_304)
+
+    def test_reads_below_a_root_that_is_a_link(t) -> None:
+        (t.root / 'real' / 'release').mkdir(parents=True)
+        (t.root / 'real' / 'release' / 'notes.txt').write_bytes(b'notes')
+        (t.root / 'copies').symlink_to(t.root / 'real')
+
+        ret = TextCopies(t.root / 'copies').read('release/notes.txt')
+
+        t.assertEqual(ret, 'notes')
 
 
 class PlanFolderTests(TestCase):
