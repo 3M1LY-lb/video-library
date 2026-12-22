@@ -5,18 +5,19 @@ by tabs. A run appends a line before a step and a line after it, and
 flushes each line to disk.
 """
 
-import os
 from pathlib import Path
 from typing import NamedTuple
 
 from .library import Row
+from .wholefile import BadTarget, append_flushed
 
 STATES = frozenset(('start', 'done', 'undo', 'undone'))
 ACTIONS = frozenset(('move', 'remove', 'create', 'rmdir', 'delete', 'mkdir'))
 
 
 class JournalError(Exception):
-    """A line of the journal is not a complete entry."""
+    """A line of the journal is not a complete entry, or the journal is
+    not a file that takes an append."""
 
 
 class Entry(NamedTuple):
@@ -57,14 +58,14 @@ class Journal:
         Raises
         ------
         JournalError
-            A line of the journal is torn or malformed: the entry is not
-            appended.
+            A line of the journal is torn or malformed, or the journal is
+            a link or not a regular file: the entry is not appended.
         """
         entry = Entry(len(self.entries) + 1, state, row)
-        with self.path.open('ab') as journal:
-            journal.write(_line(entry))
-            journal.flush()
-            os.fsync(journal.fileno())
+        try:
+            append_flushed(self.path, _line(entry), 'journal')
+        except BadTarget as error:
+            raise JournalError(str(error)) from error
 
     @property
     def _data(self) -> bytes:
