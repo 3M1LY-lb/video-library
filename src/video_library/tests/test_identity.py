@@ -692,6 +692,7 @@ class IdentityTests(TestCase):
         entry = Mock(spec=identity.Entry, id=1001)
         t.identity._answer = identity._Answer([], entry, '')
         miss = identity.Miss('miss: tv s1')
+        shows = identity.Miss('candidate 1', 'candidate 2')
         clash = ValueError('pin tv:s1 holds id 1002 of year 2011')
         for label, found, same, show_year, expected in (
             ('the id of another show', [1002], True, 2001, False),
@@ -703,6 +704,8 @@ class IdentityTests(TestCase):
             ('no id and the year of the show', miss, True, 2001, True),
             ('no id and another year', miss, False, 2011, False),
             ('no id and a year that is not clear', miss, None, 2001, None),
+            ('2 shows of the year of the show', shows, True, 2001, None),
+            ('2 shows of another year', shows, False, 2011, False),
             ('a pin of another year', clash, True, 2001, True),
         ):
             with t.subTest(label):

@@ -301,6 +301,32 @@ class IdentityShowTests(TestCase):
                 'another show\tpath=shows/show.1999',
             )
 
+        with t.subTest('a folder of 1 of 2 shows of 1 year'):
+            base = t.base / 'same-year'
+            base.mkdir()
+            write_library(
+                base, ['show.x.2001'], [*shows, show(1005, 'Show X', 2001)]
+            )
+
+            # Two cycles, because the remedy changes the cache.
+            question = identified(base, 'Show.X.2001.S02', '--id', '1005')
+
+            t.assertEqual(
+                question,
+                'question: the cache does not tell the show of a folder of '
+                'this name: lookup pin --name show.x, then --id 1005'
+                '\tpath=shows/show.x.2001',
+            )
+
+            pin(base, 'show.x', 1001)
+            question = identified(base, 'Show.X.2001.S02', '--id', '1005')
+
+            t.assertEqual(
+                question,
+                'question: another show holds the folder of this name: write '
+                'the rule by hand\tpath=shows/show.x.2001',
+            )
+
         with t.subTest('a cache title without a letter or digit'):
             base = t.base / 'empty'
             base.mkdir()
