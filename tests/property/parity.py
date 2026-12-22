@@ -29,7 +29,7 @@ from tests.property.tool import call, work_folder
 
 # The commit of the reference library.py: HEAD or a commit hash of 40 hex
 # digits.
-REFERENCE = 'HEAD'
+REFERENCE = 'b55fdca649b0772c6793cc9ee65aabbf5e2ae255'
 # The path of the reference module in the repository.
 SOURCE = 'src/video_library/library.py'
 # The name that `plan` reads to build its Library.
