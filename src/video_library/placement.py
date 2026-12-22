@@ -1085,18 +1085,17 @@ class Media:
         list[str]
             The old paths of the kept copies, in the order of the copies.
         """
-        return [
-            copy.source
-            for copy in self.copies
-                if copy.kept
-                and copy.codes[0] == code
-        ]  # fmt: skip
+        return self._kept_episodes.get(code, [])
 
     @cached_property
     def _kept_episodes(self) -> dict[tuple[int | None, int], list[str]]:
         """The old paths of the kept copies, in the order of the copies, by
         the code of their first episode."""
-        raise NotImplementedError
+        episodes: dict[tuple[int | None, int], list[str]] = {}
+        for copy in self.copies:
+            if copy.kept:
+                episodes.setdefault(copy.codes[0], []).append(copy.source)
+        return episodes
 
 
 class StagedCopy(NamedTuple):
