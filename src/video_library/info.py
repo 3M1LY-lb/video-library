@@ -989,7 +989,14 @@ class InfoText:
         """
         sections: dict[str, list[str]] = {}
         lines: list[str] = []
-        for number, line in enumerate(self._text.splitlines(), start=1):
+        for number, line in enumerate(self._lines, start=1):
+            if CONTROLS.search(line):
+                raise self._unreadable(
+                    number,
+                    line,
+                    '; remove the raw control character from the file and '
+                    'each copy of it',
+                )
             key = line.partition(':')[0]
             if line.startswith(' '):
                 lines.append(line)
@@ -1005,17 +1012,22 @@ class InfoText:
     def _lines(self) -> list[str]:
         """The lines of the text, each without its line end: a line feed,
         a CR LF, a CR, or the end of the text."""
-        raise NotImplementedError
+        *lines, last = (
+            self._text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+        )
+        return [*lines, last] if last else lines
 
-    def _unreadable(self, number: int, line: str) -> ValueError:
+    def _unreadable(
+        self, number: int, line: str, way_out: str = ''
+    ) -> ValueError:
         """Return the error of a line that `InfoFile` does not write, with
         the first `VALUE_LIMIT` characters of the line in quotes, and `...`
-        after the quotes when the line holds more."""
+        after the quotes when the line holds more. `way_out` ends the text."""
         shown = escaped(repr(line[:VALUE_LIMIT]))
         cut = '...' if len(line) > VALUE_LIMIT else ''
         return BadLine(
             f'cannot read line {number} of {escaped(self._path)}: '
-            f'{shown}{cut}',
+            f'{shown}{cut}{way_out}',
             number,
         )
 

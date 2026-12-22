@@ -1443,8 +1443,7 @@ def _read_info(file: Path, path: str) -> InfoText:
         text = data.decode('utf-8')
     except UnicodeDecodeError as error:
         raise ValueError(f'cannot read {escaped(path)}: not UTF-8') from error
-    # As Path.read_text does, turn each CR LF and each CR into a LF.
-    return InfoText(text.replace('\r\n', '\n').replace('\r', '\n'), path)
+    return InfoText(text, path)
 
 
 def _info_item(path: str) -> InfoItem:
