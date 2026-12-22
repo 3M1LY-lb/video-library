@@ -3420,10 +3420,8 @@ moves into its season folder, their old `INFO.yaml` with CRC32 values,
 and the videos that arrive for it, some with a CRC32 tag that the run
 tests. Each test states an invariant that holds for each drawn input,
 such as that `undo --real` after `apply --real` gives back the drive
-byte for byte. A refactor of `plan` can compare the old and the new
-code on the same strategies. The suite needs Hypothesis, which the pixi
-environment holds. The environment variable `HYPOTHESIS_PROFILE` picks
-the budget:
+byte for byte. The suite needs Hypothesis, which the pixi environment
+holds. The environment variable `HYPOTHESIS_PROFILE` picks the budget:
 
 ```bash
 pixi run property                        # dev: 100 examples per test
@@ -3436,6 +3434,30 @@ branch goes to review. The profile `dev` keeps each failing example in
 The profile `ci` draws the same examples in each run and keeps no
 failing example. The coverage task does not run the property tests, so
 the coverage floor rests on the other suites.
+
+The parity test `tests/property/test_parity.py` guards a refactor of the
+carry of old `INFO.yaml` values. It runs `plan` 2 times on each drawn
+input, in 1 process: with the `Library` of `library.py` at the commit
+that `REFERENCE` in `tests/property/parity.py` names, which it reads from
+git, and with the `Library` of the work tree. The 2 runs must give the
+same exit code, the same printed lines, and the same files in the plan
+folder, byte for byte. `REFERENCE` is `HEAD`, so the reference is the
+committed `library.py`: the 2 runs start from the same code only while
+the work tree holds no uncommitted edit of that file. A refactor sets
+`REFERENCE` to the commit before its change. The inputs of the parity
+test widen the show folder: CRC32 rows that pass or fail,
+`damaged: suspect`, kept entries under an episode code or a range key, a
+second show folder whose videos move into the show, with or without the
+kept entries of its old file, a video that moves out into another show,
+a rule group and an old resolution that the rule and the stream row of a
+moved video override, and the faults that stop `plan`: a late test date,
+a kept key that `kept_entries` leaves out, and a key of `kept_entries`
+that the old file lacks. Some of these inputs stop `plan`, and then the
+2 runs must stop with the same text. Only `library.py` comes from
+`REFERENCE`: each other module is the module of the tree in both runs,
+so a change of another module reaches both runs. The parity test sits
+in `tests/property/`. It needs git and the commit `REFERENCE` in the
+object store of the repository.
 
 ## Pixi environment
 
