@@ -176,13 +176,13 @@ class LibraryTests(TestCase):
             moved: 'b/one.jpg by rule one',
             kept: 'x/poster.jpg kept',
             placed: 'a/one.jpg by rule two',
-            follower: 'c/one.nfo by its video',
+            follower: 'c/one\t.nfo by its video',
             created: 'the new file',
             alone: 'd/one.mkv by rule three',
         }
         t.library._new_path_rows = {
             'x/poster.jpg': [moved, kept, placed],
-            'w/one.nfo': [follower, created],
+            'w/one\t.nfo': [follower, created],
             'y/one.mkv': [alone],
         }
         source.side_effect = lambda _, row: sources[row]
@@ -193,8 +193,8 @@ class LibraryTests(TestCase):
             ret,
             [
                 (
-                    'new path used 2 times: w/one.nfo; c/one.nfo by its video '
-                    'and the new file'
+                    'new path used 2 times: w/one\\t.nfo; '
+                    'c/one\\t.nfo by its video and the new file'
                 ),
                 (
                     'new path used 3 times: x/poster.jpg; a/one.jpg by rule '
@@ -797,7 +797,7 @@ class LibraryTests(TestCase):
             t.library._listed_videos = sentinel.videos
             names = (
                 'k/A.pdf', 'm/B.pdf', 'n/NOTES.txt', 'x/a.pdf', 'x/b.pdf',
-                'x/c.pdf', 'x/d.mkv', 'x/e.pdf', 'm/C.pdf', 'x/f.pdf',
+                'x/c.pdf', 'x/d.mkv', 'x/e.pdf', 'm/C.pdf', 'x/f\t.pdf',
             )  # fmt: skip
             t.listing.files = [
                 Mock(spec=['path'], path=name) for name in names
@@ -826,8 +826,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'unplanned files: x/a.pdf, x/b.pdf, x/e.pdf, x/f.pdf; give '
-                'each an action rule above each rule that fits it',
+                'unplanned files: x/a.pdf, x/b.pdf, x/e.pdf, x/f\\t.pdf; '
+                'give each an action rule above each rule that fits it',
             )
 
         with t.subTest('raises ValueError for an unplanned file'):
@@ -1297,9 +1297,12 @@ class LibraryTests(TestCase):
     def test__collection_problems(t) -> None:
         t.catalog.collections = {
             name: rule(match=re.compile(pattern))
-            for name, pattern in (('x', '^x/'), ('saga', '^staging/'))
+            for name, pattern in (
+                ('x', '^x/'),
+                ('sa\u3164ga', '^staging\u3164/'),
+            )
         }
-        t.library._listed_movie_folders = {'saga', 'film.2001'}
+        t.library._listed_movie_folders = {'sa\u3164ga', 'film.2001'}
 
         ret = t.library._collection_problems
 
@@ -1307,9 +1310,9 @@ class LibraryTests(TestCase):
             ret,
             [
                 (
-                    "collection in the rule '^staging/' names a folder of "
-                    "movies/ with a video: 'saga'; give the collection "
-                    'another name'
+                    "collection in the rule '^staging\\u3164/' names a "
+                    "folder of movies/ with a video: 'sa\\u3164ga'; "
+                    'give the collection another name'
                 )
             ],
         )
@@ -1401,13 +1404,14 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a rule without the number'):
             t.library.__dict__.pop('_show_members', None)
             t.library._placements = {'b.mkv': placement('extra')}
-            t.library._rules = {'b.mkv': rule(show='x', extra=True)}
+            t.library._rules = {'b.mkv': rule(show='x\ty', extra=True)}
 
             with t.assertRaises(ValueError) as caught:
                 t.library._show_members
 
             t.assertEqual(
-                str(caught.exception), 'show rule without regular_seasons: x'
+                str(caught.exception),
+                'show rule without regular_seasons: x\\ty',
             )
 
         with t.subTest('groups episodes whose numbers fit the digits'):
@@ -1432,13 +1436,16 @@ class LibraryTests(TestCase):
             ):
                 t.library.__dict__.pop('_show_members', None)
                 t.library._placements = {
-                    'a.mkv': placement(
+                    'a\t.mkv': placement(
                         'episode', episode=episode_number, episode_count=count
                     )
                 }
                 t.library._rules = {
-                    'a.mkv': rule(
-                        show='x', regular_seasons=1, episode_digits=2
+                    'a\t.mkv': rule(
+                        match=re.compile('^\u3164'),
+                        show='x\ty',
+                        regular_seasons=1,
+                        episode_digits=2,
                     )
                 }
 
@@ -1447,8 +1454,8 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    'episode number 100 needs more than 2 digits for x in the '
-                    "rule '^': a.mkv",
+                    'episode number 100 needs more than 2 digits for '
+                    "x\\ty in the rule '^\\u3164': a\\t.mkv",
                 )
 
     @patch.object(Library, '_staged', autospec=True)
@@ -1753,10 +1760,10 @@ class LibraryTests(TestCase):
                 t.library.__dict__.pop('_targets', None)
                 t.library.__dict__.pop('_video_targets', None)
                 t.library._placements = {
-                    'n.mkv': placement('episode', **numbers)
+                    'n\t.mkv': placement('episode', **numbers)
                 }
                 t.library._rules = {
-                    'n.mkv': rule(match=re.compile('^n'), show='x')
+                    'n\t.mkv': rule(match=re.compile('^n\t'), show='x')
                 }
                 t.library._subtitles = {}
                 t.library._nfo_targets = {}
@@ -1767,18 +1774,20 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    "episode without a number: n.mkv; rule '^n'; give it a "
-                    'copy of that rule that matches it alone and sets season '
-                    "and episode, or a rule with action = 'keep' or "
+                    "episode without a number: n\\t.mkv; rule '^n\\t'; give "
+                    'it a copy of that rule that matches it alone and sets '
+                    "season and episode, or a rule with action = 'keep' or "
                     "'remove', above each rule that fits it",
                 )
 
         with t.subTest('raises ValueError for an episode without a season'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            t.library._placements = {'n.mkv': placement('episode', episode=5)}
+            t.library._placements = {
+                'n\t.mkv': placement('episode', episode=5)
+            }
             t.library._rules = {
-                'n.mkv': rule(match=re.compile('^n'), show='x')
+                'n\t.mkv': rule(match=re.compile('^n\t'), show='x')
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -1786,10 +1795,10 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "episode 5 without a season: n.mkv; rule '^n'; give it a "
-                'copy of that rule that matches it alone and sets season, '
-                "or a rule with action = 'keep' or 'remove', above each "
-                'rule that fits it',
+                "episode 5 without a season: n\\t.mkv; rule '^n\\t'; give "
+                'it a copy of that rule that matches it alone and sets '
+                "season, or a rule with action = 'keep' or 'remove', above "
+                'each rule that fits it',
             )
 
         with t.subTest('gives a copy its provisional label'):
@@ -1812,56 +1821,59 @@ class LibraryTests(TestCase):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
             t.library._placements = {
-                'kept.mkv': placement('keep', season=1, episode=1),
+                'kept\t.mkv': placement('keep', season=1, episode=1),
                 'placed.mkv': placement('episode', season=1, episode=1),
             }
             t.library._rules = {
-                'kept.mkv': rule(action='keep'),
+                'kept\t.mkv': rule(action='keep'),
                 'placed.mkv': rule(show='x'),
             }
             t.library._unlabelled_copies = frozenset({
-                'placed.mkv', 'kept.mkv',
+                'placed.mkv', 'kept\t.mkv',
             })  # fmt: skip
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
 
             t.assertEqual(
-                str(caught.exception), 'copy without a label: kept.mkv'
+                str(caught.exception), 'copy without a label: kept\\t.mkv'
             )
 
         with t.subTest('raises ValueError for a kept copy without its label'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
             t.library._placements = {
-                'kept.mkv': placement('keep', season=1, episode=1),
+                'kept\t.mkv': placement('keep', season=1, episode=1),
             }
-            t.library._rules = {'kept.mkv': rule(action='keep', label='en')}
+            t.library._rules = {
+                'kept\t.mkv': rule(action='keep', label='e\tn')
+            }
             t.library._unlabelled_copies = frozenset()
-            t.library._mislabelled_copies = frozenset({'kept.mkv'})
+            t.library._mislabelled_copies = frozenset({'kept\t.mkv'})
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
 
             t.assertEqual(
                 str(caught.exception),
-                "kept copy without its label: kept.mkv; keep rule label 'en'",
+                'kept copy without its label: kept\\t.mkv; keep rule label '
+                "'e\\tn'",
             )
 
         with t.subTest('raises ValueError for a copy with a kept label'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
             t.library._placements = {
-                'placed.mkv': placement('episode', season=1, episode=1),
+                'placed\t.mkv': placement('episode', season=1, episode=1),
             }
-            t.library._rules = {'placed.mkv': rule(show='x', label='en')}
+            t.library._rules = {'placed\t.mkv': rule(show='x', label='en')}
             t.library._unlabelled_copies = frozenset()
             t.library._mislabelled_copies = frozenset()
-            t.library._reused_labels = frozenset({'placed.mkv'})
-            placed_copy = staged('placed.mkv', 'x', ['s01e01'], label='en')
-            t.library._copies = {'placed.mkv': placed_copy}
+            t.library._reused_labels = frozenset({'placed\t.mkv'})
+            placed_copy = staged('placed\t.mkv', 'x', ['s01e01'], label='en')
+            t.library._copies = {'placed\t.mkv': placed_copy}
             holders_media = Mock(spec=['kept_holders'])
-            holders_media.kept_holders.return_value = ['kept.mkv']
+            holders_media.kept_holders.return_value = ['kept\t.mkv']
             t.library._media = {'x': holders_media}
 
             with t.assertRaises(ValueError) as caught:
@@ -1869,8 +1881,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'copy with the label of a kept copy: placed.mkv; '
-                'kept copy kept.mkv',
+                'copy with the label of a kept copy: placed\\t.mkv; '
+                'kept copy kept\\t.mkv',
             )
 
         with t.subTest('raises ValueError for a name with a sub-episode'):
@@ -1879,7 +1891,7 @@ class LibraryTests(TestCase):
             episodes.reset_mock()
             episodes.return_value = ('', [(1, 1, 3)])
             show = Mock(spec=['path'])
-            show.path.return_value = 'shows/x/x.s01e01.3d.mkv'
+            show.path.return_value = 'shows/x/x.s01e01\t.3d.mkv'
             t.library._shows = {'x': show}
             t.library._subtitles = {}
             t.library._nfo_targets = {}
@@ -1888,7 +1900,7 @@ class LibraryTests(TestCase):
                 'e.mkv': placement('episode', season=1, episode=1),
             }
             t.library._rules = {
-                'e.mkv': rule(match=re.compile('^e'), show='x'),
+                'e.mkv': rule(match=re.compile('^e\u3164'), show='x'),
             }
             t.library._reused_labels = frozenset()
 
@@ -1898,9 +1910,9 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'episode name that Kodi reads as a sub-episode in the rule '
-                "'^e': x.s01e01.3d.mkv",
+                "'^e\\u3164': x.s01e01\\t.3d.mkv",
             )
-            episodes.assert_called_once_with('shows/x/x.s01e01.3d.mkv')
+            episodes.assert_called_once_with('shows/x/x.s01e01\t.3d.mkv')
 
         with t.subTest('passes the lead and the 3D part to the show'):
             t.library.__dict__.pop('_targets', None)
@@ -1940,9 +1952,9 @@ class LibraryTests(TestCase):
             named = placement(
                 'episode', season=1, episode=1, title_holds_label=True
             )
-            t.library._placements = {'S/X.S01E01.En.Pilot.mkv': named}
+            t.library._placements = {'S/X.S01E01.En\t.Pilot.mkv': named}
             t.library._rules = {
-                'S/X.S01E01.En.Pilot.mkv': rule(show='x', label='en'),
+                'S/X.S01E01.En\t.Pilot.mkv': rule(show='x', label='en'),
             }
             t.library._reused_labels = frozenset()
             is_3d_label.return_value = False
@@ -1953,7 +1965,7 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'episode name that holds the label of its rule: '
-                'S/X.S01E01.En.Pilot.mkv: set the key title in the rule',
+                'S/X.S01E01.En\\t.Pilot.mkv: set the key title in the rule',
             )
             is_3d_label.assert_called_once_with('.en')
 
@@ -1970,8 +1982,8 @@ class LibraryTests(TestCase):
             named = placement(
                 'episode', season=1, episode=1, title_holds_code=True
             )
-            t.library._placements = {'S/X.S01E01E03.Pilot.mkv': named}
-            t.library._rules = {'S/X.S01E01E03.Pilot.mkv': rule(show='x')}
+            t.library._placements = {'S/X.S01E01E03\t.Pilot.mkv': named}
+            t.library._rules = {'S/X.S01E01E03\t.Pilot.mkv': rule(show='x')}
             t.library._reused_labels = frozenset()
             is_3d_label.return_value = False
 
@@ -1981,7 +1993,7 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'episode title that holds an episode code: '
-                'S/X.S01E01E03.Pilot.mkv: set the key title in the rule',
+                'S/X.S01E01E03\\t.Pilot.mkv: set the key title in the rule',
             )
 
         with t.subTest('raises the label stop first for a name with both'):
@@ -2060,8 +2072,8 @@ class LibraryTests(TestCase):
             t.library._nfo_targets = {}
             t.library._thumb_targets = {}
             untitled = placement('episode', season=1, episode=1, title='')
-            t.library._placements = {'e.mkv': untitled}
-            t.library._rules = {'e.mkv': rule(show='x', label='ja.3d.hsbs')}
+            t.library._placements = {'e\t.mkv': untitled}
+            t.library._rules = {'e\t.mkv': rule(show='x', label='ja.3d.hsbs')}
             t.library._reused_labels = frozenset()
 
             with t.assertRaises(ValueError) as caught:
@@ -2069,7 +2081,7 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '3D copy of an episode without a title: e.mkv',
+                '3D copy of an episode without a title: e\\t.mkv',
             )
 
         with t.subTest('raises ValueError for a 3D part in a title'):
@@ -2086,8 +2098,8 @@ class LibraryTests(TestCase):
             titled = placement(
                 'episode', season=1, episode=1, title='hsbs.3d.pilot'
             )
-            t.library._placements = {'e.mkv': titled}
-            t.library._rules = {'e.mkv': rule(show='x', label='3d.hsbs')}
+            t.library._placements = {'e\t.mkv': titled}
+            t.library._rules = {'e\t.mkv': rule(show='x', label='3d.hsbs')}
             t.library._reused_labels = frozenset()
             is_3d_label.return_value = True
 
@@ -2096,7 +2108,7 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '3D copy of an episode with a 3D part in its title: e.mkv: '
+                '3D copy of an episode with a 3D part in its title: e\\t.mkv: '
                 'set the key title in the rule',
             )
             is_3d_label.assert_called_once_with('.3d.hsbs')
@@ -2828,17 +2840,19 @@ class LibraryTests(TestCase):
         with t.subTest('stops an image at its new path, case ignored'):
             t.library.__dict__.pop('_thumb_targets', None)
             t.library._thumb_videos = {
-                'm/f.jpg': 'm/f.mkv',
-                'm/f.Art.jpg': 'm/f.mkv',
-                'm/f-thumb.jpg': 'm/f.mkv',
+                'm/f\t.jpg': 'm/f\t.mkv',
+                'm/f\t.Art.jpg': 'm/f\t.mkv',
+                'm/f\t-thumb.jpg': 'm/f\t.mkv',
             }
-            t.library._video_targets = {'m/f.mkv': 'm/f.mkv'}
+            t.library._video_targets = {'m/f\t.mkv': 'm/f\t.mkv'}
             t.library._placements = {
-                'm/f.jpg': placement('image', extension='jpg', image_tail=''),
-                'm/f.Art.jpg': placement(
+                'm/f\t.jpg': placement(
+                    'image', extension='jpg', image_tail=''
+                ),
+                'm/f\t.Art.jpg': placement(
                     'image', extension='jpg', image_tail='.art'
                 ),
-                'm/f-thumb.jpg': placement(
+                'm/f\t-thumb.jpg': placement(
                     'thumb', extension='jpg', image_tail='-thumb'
                 ),
             }
@@ -2848,8 +2862,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'unplanned files: m/f.jpg, m/f.Art.jpg; give each an action '
-                'rule above each rule that fits it',
+                'unplanned files: m/f\\t.jpg, m/f\\t.Art.jpg; give each an '
+                'action rule above each rule that fits it',
             )
 
     @patch.object(Library, '_rule_video', autospec=True)
@@ -2857,7 +2871,7 @@ class LibraryTests(TestCase):
         t.library._videos_by_stem = {
             's/a': ['s/a.mkv'],
             's/b': ['s/b.mp4'],
-            's/e': ['s/e.mkv', 's/e.mp4'],
+            's/e': ['s/e\t.mkv', 's/e.mp4'],
         }
         t.library._listed_videos = frozenset({'s/a', 's/b', 's/c', 's/e'})
         rule_video.return_value = 'shows/x/x.s01e01.mkv'
@@ -2884,7 +2898,7 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for an image without a video'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
-                's/c.jpg': placement('image', image_owner='s/c'),
+                's/c\t.jpg': placement('image', image_owner='s/c'),
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -2892,14 +2906,14 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'image without a video: s/c.jpg; '
+                'image without a video: s/c\\t.jpg; '
                 'give it an action rule above each rule that fits it',
             )
 
         with t.subTest('raises ValueError for an image of two videos'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
-                's/e.jpg': placement('image', image_owner='s/e'),
+                's/e\t.jpg': placement('image', image_owner='s/e'),
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -2907,8 +2921,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'cannot choose a copy for the image: s/e.jpg; '
-                's/e.mkv, s/e.mp4',
+                'cannot choose a copy for the image: s/e\\t.jpg; '
+                's/e\\t.mkv, s/e.mp4',
             )
 
         with t.subTest('raises ValueError for a thumb without a video'):
@@ -2938,7 +2952,7 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'cannot choose a copy for the thumb: s/e-thumb.jpg; '
-                's/e.mkv, s/e.mp4',
+                's/e\\t.mkv, s/e.mp4',
             )
 
         with t.subTest('takes the kept video of a late thumb'):
@@ -3151,19 +3165,19 @@ class LibraryTests(TestCase):
             t.library._film_media = film_media(
                 {
                     'movies/x/010.0.f': {
-                        's/f.mkv': 'movies/x/010.0.f/f.mkv',
+                        's/f\t.mkv': 'movies/x/010.0.f/f.mkv',
                         'movies/x/010.0.f/k.mkv': 'movies/x/010.0.f/k.mkv',
                     },
                 }
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.library._nfo_video('s/Movie.nfo')
+                t.library._nfo_video('s\tt/Movie.nfo')
 
             t.assertEqual(
                 str(caught.exception),
-                'cannot choose a copy for the .nfo file: s/Movie.nfo; '
-                'movies/x/010.0.f/k.mkv, s/f.mkv',
+                'cannot choose a copy for the .nfo file: s\\tt/Movie.nfo; '
+                'movies/x/010.0.f/k.mkv, s/f\\t.mkv',
             )
 
         with t.subTest('raises ValueError for a film folder without a video'):
@@ -3174,11 +3188,11 @@ class LibraryTests(TestCase):
             )
 
             with t.assertRaises(ValueError) as caught:
-                t.library._nfo_video('s/Movie.nfo')
+                t.library._nfo_video('s\tt/Movie.nfo')
 
             t.assertEqual(
                 str(caught.exception),
-                '.nfo file without a video: s/Movie.nfo'
+                '.nfo file without a video: s\\tt/Movie.nfo'
                 "; give it a rule with action = 'keep' "
                 '(it stays at its path) or '
                 "'remove' (it moves under _removed/) "
@@ -5035,27 +5049,28 @@ class LibraryTests(TestCase):
     def test__video_of(t) -> None:
         with t.subTest('raises ValueError when no video matches'):
             t.library._placements = {'S/Show.mkv': placement('episode')}
-            t.library._rules = {'S/Other.srt': None}
+            t.library._rules = {'S/Other\t.srt': None}
 
             with t.assertRaises(ValueError) as caught:
-                t.library._video_of('S/Other.srt')
+                t.library._video_of('S/Other\t.srt')
 
             t.assertEqual(
                 str(caught.exception),
-                'subtitle without a video: S/Other.srt; no video matches it',
+                'subtitle without a video: S/Other\\t.srt; '
+                'no video matches it',
             )
 
         with t.subTest('names a .nfo file without a video'):
             t.library._placements = {'S/Show.mkv': placement('episode')}
             t.library.__dict__.pop('_videos', None)
-            t.library._rules = {'S/Other.nfo': None}
+            t.library._rules = {'S/Other\t.nfo': None}
 
             with t.assertRaises(ValueError) as caught:
-                t.library._video_of('S/Other.nfo')
+                t.library._video_of('S/Other\t.nfo')
 
             t.assertEqual(
                 str(caught.exception),
-                '.nfo file without a video: S/Other.nfo'
+                '.nfo file without a video: S/Other\\t.nfo'
                 "; give it a rule with action = 'keep' "
                 '(it stays at its path) or '
                 "'remove' (it moves under _removed/) "
@@ -5399,7 +5414,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('names the videos that a rule with a label fits'):
             t.library._placements = {
-                'S/p.en.mkv': placement('movie'),
+                'S/p\t.en.mkv': placement('movie'),
                 'S/p.en.mp4': placement('movie'),
             }
             t.library.__dict__.pop('_videos', None)
@@ -5409,7 +5424,7 @@ class LibraryTests(TestCase):
                 {
                     'movies/p': {
                         'S/p.en.mp4': 'movies/p/p.en.mp4',
-                        'S/p.en.mkv': 'movies/p/p.en.mkv',
+                        'S/p\t.en.mkv': 'movies/p/p.en.mkv',
                     }
                 }
             )
@@ -5420,7 +5435,7 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'subtitle without a video: L/b.srt; videos that match it: '
-                'S/p.en.mkv, S/p.en.mp4',
+                'S/p\\t.en.mkv, S/p.en.mp4',
             )
 
     def test__rule_videos(t) -> None:

@@ -1283,6 +1283,20 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+        with t.subTest('a kept key that the old file lacks stops'):
+            catalog = KEPT_CATALOG.replace("'s01e02'", "'s01e02\xa0'")
+            inputs = inputs_of(t.base / 'lacks', OLD_INFO, catalog)
+            out = t.base / 'lacks/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'no entry s01e02\\xa0 in shows/x/INFO.yaml',
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('an old INFO.yaml without a copy stops the plan'):
             inputs = inputs_of(t.base / 'n', OLD_INFO, PLAIN_CATALOG)
             copy = inputs['texts'] / 'shows/x/INFO.yaml'

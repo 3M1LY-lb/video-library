@@ -416,12 +416,12 @@ class InfoFileTests(TestCase):
         with t.subTest('raises ValueError for a kept entry of a new file'):
             t.info_file._items = [
                 item('x.s01e01.mkv', (1, 1), PLAIN),
-                item('x.s01e02.mkv', (1, 2), PLAIN),
+                item('x.s01e02\t.mkv', (1, 2), PLAIN),
             ]
-            t.info_file._kept_entries = {'x.s01e02.mkv': '  x.s01e02.mkv:'}
+            t.info_file._kept_entries = {'x.s01e02\t.mkv': '  x.s01e02\t.mkv:'}
             t.info_file._kept_spans = [((1, 2), (1, 3))]
-            t.info_file._library_folder = 'shows/x'
-            t.info_file._cover_keys = ['x.s01e02.mkv']
+            t.info_file._library_folder = 'shows/x\ty'
+            t.info_file._cover_keys = ['x.s01e02\t.mkv']
             t.info_file.__dict__.pop('_entries', None)
 
             with t.assertRaises(ValueError) as caught:
@@ -429,8 +429,8 @@ class InfoFileTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'kept entries cover new files: x.s01e02.mkv; '
-                'folder shows/x: key x.s01e02.mkv',
+                'kept entries cover new files: x.s01e02\\t.mkv; '
+                'folder shows/x\\ty: key x.s01e02\\t.mkv',
             )
 
         with t.subTest('gives no entry to a copy under a kept range key'):
@@ -1044,13 +1044,14 @@ class InfoTitleTests(TestCase):
             t.info_title.__dict__.pop('_rule_id', None)
             rule_ids.return_value = [1002, 1001]
             old_id.return_value = None
+            t.info_title._folder = 'movies/g\t.2001'
 
             with t.assertRaises(ValueError) as caught:
                 t.info_title._rule_id
 
             t.assertEqual(
                 str(caught.exception),
-                'two TMDb ids for movies/g.2001/INFO.yaml: 1001, 1002; '
+                'two TMDb ids for movies/g\\t.2001/INFO.yaml: 1001, 1002; '
                 'give each rule of the folder the same tmdb',
             )
 
@@ -1060,14 +1061,15 @@ class InfoTitleTests(TestCase):
             t.info_title.__dict__.pop('_rule_id', None)
             rule_ids.return_value = [1002]
             old_id.return_value = 1001
+            t.info_title._folder = 'movies/g\t.2001'
 
             with t.assertRaises(ValueError) as caught:
                 t.info_title._rule_id
 
             t.assertEqual(
                 str(caught.exception),
-                'other TMDb id for movies/g.2001/INFO.yaml: the old file '
-                'holds 1001, the rule gives 1002; give the rule tmdb = '
+                'other TMDb id for movies/g\\t.2001/INFO.yaml: the old '
+                'file holds 1001, the rule gives 1002; give the rule tmdb = '
                 '1001, or correct the old file',
             )
 
@@ -1099,13 +1101,14 @@ class InfoTitleTests(TestCase):
         with t.subTest('raises ValueError on two ids'):
             t.info_title.__dict__.pop('_old_id', None)
             t.info_title._old_ids = [1001, 1001, 1003, 1002]
+            t.info_title._folder = 'movies/g\t.2001'
 
             with t.assertRaises(ValueError) as caught:
                 t.info_title._old_id
 
             t.assertEqual(
                 str(caught.exception),
-                'two old TMDb ids for movies/g.2001/INFO.yaml: 1001, 1003; '
+                'two old TMDb ids for movies/g\\t.2001/INFO.yaml: 1001, 1003; '
                 'correct the old files',
             )
 

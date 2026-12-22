@@ -400,9 +400,12 @@ class CarryoverTests(TestCase):
         with t.subTest('raises ValueError for a key that the file lacks'):
             t.carryover.__dict__.pop('_kept_entries', None)
             t.carryover._rules = {
-                'shows/x/INFO.yaml': rule(
-                    action='remove', kept_entries=['s03e01-s03e02']
+                'shows/x\ty/INFO.yaml': rule(
+                    action='remove', kept_entries=['s03e01\t-s03e02']
                 ),
+            }
+            t.carryover._kept_infos = {
+                'shows/x\ty': Mock(spec=['entries'], entries={})
             }
 
             with t.assertRaises(ValueError) as caught:
@@ -410,7 +413,7 @@ class CarryoverTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'no entry s03e01-s03e02 in shows/x/INFO.yaml',
+                'no entry s03e01\\t-s03e02 in shows/x\\ty/INFO.yaml',
             )
 
     @patch(f'{SRC}.InfoText', autospec=True)
@@ -2315,4 +2318,18 @@ class CoveredErrorTests(TestCase):
             'kept entries cover new files: b.mkv, a.mkv, c.mkv; '
             'folder movies/m: crc32 a.mkv; '
             'folder shows/y: crc32 b.mkv, c.mkv',
+        )
+
+    def test_escapes_the_names_folders_and_keys(t) -> None:
+        ret = carryover._covered_error(
+            ['b\t.mkv', 'a.mkv'],
+            {'shows/y\tz': {'b\t.mkv'}, 'movies/m': {'a.mkv'}},
+            'key',
+        )
+
+        t.assertEqual(
+            str(ret),
+            'kept entries cover new files: b\\t.mkv, a.mkv; '
+            'folder movies/m: key a.mkv; '
+            'folder shows/y\\tz: key b\\t.mkv',
         )
