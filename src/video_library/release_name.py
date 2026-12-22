@@ -19,7 +19,6 @@ EXTENSION = re.compile(
     re.IGNORECASE,
 )
 SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)
-BRACKETS = re.compile(r'\[[^\]]*\]|\([^)]*\)')
 _BRACKET_MARKS = re.compile(r'[][()]')
 _CLOSERS = {'[': ']', '(': ')'}
 CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
@@ -308,7 +307,7 @@ class ReleaseName:
     @property
     def _framed(self) -> str:
         """The stem without a site prefix, each bracket group as a bar."""
-        return BRACKETS.sub(' | ', self._bare)
+        return _replace_brackets(self._bare, ' | ')
 
     @property
     def _group_match(self) -> re.Match[str] | None:
@@ -339,7 +338,7 @@ class ReleaseName:
     def _core(self) -> str:
         """The stem without a site prefix, its bracket groups and its
         trailing separators."""
-        return LINE_END.sub('', BRACKETS.sub('', self._bare))
+        return LINE_END.sub('', _replace_brackets(self._bare, ''))
 
     @property
     def _marker(self) -> re.Match[str] | None:
@@ -495,7 +494,12 @@ def _channels(text: str) -> str:
 def _replace_brackets(text: str, mark: str) -> str:
     """Return `text` with each bracket group of `_bracket_spans` replaced
     by `mark`."""
-    raise NotImplementedError
+    pieces: list[str] = []
+    end = 0
+    for start, stop in _bracket_spans(text, _CLOSERS):
+        pieces += [text[end:start], mark]
+        end = stop
+    return ''.join(pieces) + text[end:]
 
 
 def _bracket_spans(
@@ -504,7 +508,18 @@ def _bracket_spans(
     """Yield the start and the end of each bracket group of `text` in 1
     pass. A group runs from the first opener of `closers` that its closer
     follows to the first closer of its kind."""
-    raise NotImplementedError
+    last_closers = {
+        opener: text.rfind(closer) for opener, closer in closers.items()
+    }
+    awaited = ''
+    start = 0
+    for bracket in _BRACKET_MARKS.finditer(text):
+        char, index = bracket[0], bracket.start()
+        if not awaited and index < last_closers.get(char, -1):
+            start, awaited = index, closers[char]
+        elif char == awaited:
+            yield start, index + 1
+            awaited = ''
 
 
 def _lead_pair(text: str) -> re.Match[str] | None:
