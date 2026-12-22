@@ -3580,6 +3580,20 @@ class ApplyCommandTests(TestCase):
                     'not UTF-8\n',
                 )
 
+    def test_preflight_stops_at_a_planned_info_over_the_limit(t) -> None:
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        preview.write_bytes(b'x' * 1048577)
+
+        ret = run('preflight', *t.common)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'check stopped: cannot read shows/show.one/INFO.yaml: over '
+            '1048576 bytes; shorten the file under the limit\n',
+        )
+
     def test_apply_prints_a_note_before_the_run(t) -> None:
         (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
 

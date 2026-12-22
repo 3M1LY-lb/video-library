@@ -1,7 +1,15 @@
 from os import X_OK
 from pathlib import Path, PurePosixPath
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    mock_open,
+    patch,
+    sentinel,
+)
 
 from video_library.check import (
     InfoItem,
@@ -3498,8 +3506,8 @@ class PreviewFolderTests(TestCase):
 
     @patch(f'{SRC}.InfoText', autospec=True)
     def test_read_texts(t, info_text: Mock) -> None:
-        held = Mock(spec=['read_text'])
-        skipped = Mock(spec=['read_text'])
+        held = Mock(spec=['open'])
+        skipped = Mock(spec=['open'])
         t.folder.__truediv__.side_effect = {
             'shows/held/INFO.yaml': held,
             'shows/skipped/INFO.yaml': skipped,
@@ -3508,8 +3516,8 @@ class PreviewFolderTests(TestCase):
             'shows/held/INFO.yaml',
             'shows/skipped/INFO.yaml',
         ]
-        held.read_text.return_value = 'held text'
-        skipped.read_text.return_value = 'skipped text'
+        held.open = mock_open(read_data=b'held text')
+        skipped.open = mock_open(read_data=b'skipped text')
 
         with t.subTest('default parameters'):
             ret = t.preview_folder.read_texts()
@@ -3528,7 +3536,7 @@ class PreviewFolderTests(TestCase):
                     call('skipped text', 'shows/skipped/INFO.yaml'),
                 ],
             )
-            held.read_text.assert_called_once_with(encoding='utf-8')
+            held.open.assert_called_once_with('rb')
 
         with t.subTest('leaves out a skipped path unread'):
             info_text.reset_mock()
@@ -3546,9 +3554,7 @@ class PreviewFolderTests(TestCase):
         with t.subTest('raises ValueError for a file not in UTF-8'):
             held.reset_mock()
             info_text.reset_mock()
-            held.read_text.side_effect = UnicodeDecodeError(
-                'utf-8', b'\xff', 0, 1, 'invalid start byte'
-            )
+            held.open = mock_open(read_data=b'\xff')
 
             with t.assertRaises(ValueError) as caught:
                 t.preview_folder.read_texts()
@@ -4090,22 +4096,44 @@ class ReadInfoTests(TestCase):
 
     @patch(f'{SRC}.InfoText', autospec=True)
     def test_reads_a_file(t, info_text: Mock) -> None:
+        for name, data, text in (
+            ('a short file', b'text', 'text'),
+            ('a file of 1048576 bytes', b'x' * 1048576, 'x' * 1048576),
+            ('a file with a CR LF and a CR', b'a\r\nb\rc\n', 'a\nb\nc\n'),
+        ):  # fmt: skip
+            with t.subTest('returns the text of the file', file=name):
+                info_text.reset_mock()
+                file = Mock(spec=Path)
+                file.open = mock_open(read_data=data)
+
+                ret = _read_info(file, 'a/INFO.yaml')
+
+                t.assertIs(ret, info_text.return_value)
+                info_text.assert_called_once_with(text, 'a/INFO.yaml')
+                file.open.assert_called_once_with('rb')
+                file.open.return_value.read.assert_called_once_with(1048577)
+
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test_refuses_a_file_over_the_limit(t, escaped: Mock) -> None:
+        escaped.return_value = '<escaped>'
         file = Mock(spec=Path)
-        file.read_text.return_value = 'text'
+        file.open = mock_open(read_data=b'x' * 1048577)
 
-        ret = _read_info(file, 'a/INFO.yaml')
+        with t.assertRaises(ValueError) as caught:
+            _read_info(file, 'a/INFO.yaml')
 
-        t.assertIs(ret, info_text.return_value)
-        info_text.assert_called_once_with('text', 'a/INFO.yaml')
-        file.read_text.assert_called_once_with(encoding='utf-8')
+        t.assertEqual(
+            str(caught.exception),
+            'cannot read <escaped>: over 1048576 bytes; '
+            'shorten the file under the limit',
+        )
+        escaped.assert_called_once_with('a/INFO.yaml')
 
     @patch(f'{SRC}.escaped', autospec=True)
     def test_refuses_a_file_not_in_utf_8(t, escaped: Mock) -> None:
         escaped.return_value = '<escaped>'
         file = Mock(spec=Path)
-        file.read_text.side_effect = UnicodeDecodeError(
-            'utf-8', b'\xff', 0, 1, 'invalid start byte'
-        )
+        file.open = mock_open(read_data=b'\xff')
 
         with t.assertRaises(ValueError) as caught:
             _read_info(file, 'a/INFO.yaml')
