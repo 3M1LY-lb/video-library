@@ -1805,12 +1805,10 @@ movies/film.2001/film.2001.de.forced.srt      film.2001.en.de.forced.srt
 The two subtitles of the first copy follow their video (see Inputs). The
 new `INFO.yaml` holds the old entry of `film.2001.mp4` under
 `film.2001.en.mp4`, with its CRC32 value, and a new entry for
-`film.2001.ja.mkv`. When the library folder holds a `.actors/` folder, a
-keep rule for it, such as `match = '^movies/film\.2001/\.actors/'` with
-`action = 'keep'`, stands before the rule of the library folder. Without
-it, each file there gets a `move` row onto its own path, and `check`
-refuses the row with
-`move row onto its own path: <path>: give the file a keep rule`.
+`film.2001.ja.mkv`. Each other file of the library folder whose new
+path is its old path gets a `keep` row: an image of a `.actors/` folder,
+and a subtitle, an artwork file or a Kodi `.nfo` file of a video that
+stays in its place.
 
 When a folder rule with `action = 'remove'` moves one copy out, the
 poster and the fanart of that copy leave with it. A rule for those
@@ -2553,10 +2551,10 @@ The copies have these limits:
   and no created
   file reads it, so it gets no `INFO.yaml` entry of its own, no case and
   no `DISAGREEMENTS.txt` line. `kept_entries` carries its old entry when
-  the old `INFO.yaml` holds one. A video whose rule places it at the path
+  the old `INFO.yaml` holds one. A file whose rule places it at the path
   that it has also gets a `keep` row, and `plan` writes a new entry for
-  it when the path is in a Kodi library. A folder that holds a kept file
-  gets no `rmdir` row.
+  such a video when the path is in a Kodi library. A folder that holds a
+  kept file gets no `rmdir` row.
 - `PLAN.txt`: the same plan grouped by new folder, for review. A kept file
   shows `was: here, this file stays`.
 - `RULINGS.txt`: each open case, its options, the recommendation, and the
@@ -2975,7 +2973,7 @@ Hand over the TMDb answer with `lookup take`, or pin 1 show with
   - `tvshow.nfo` and the show artwork directly in the show folder get
     `keep` when the show keeps the name of the folder, letter case
     ignored.
-  - Each other file that the plan of the other rules moves onto its own
+  - Each other file that the plan of the other rules leaves at its own
     path, letter case ignored, gets `keep`, and so does the episode
     `.nfo` file with the name of a video that this plan leaves at its
     own path.
@@ -3213,7 +3211,7 @@ The rules of the other files:
   `.nfo` files, its artwork, and each image in `.actors/`. `plan` places
   such an image at `movies/<movie>/.actors/<name>`, and it keeps an image
   that already stands at that path, letter case ignored. A file that
-  the plan of the other rules moves onto its own path gets `keep`, as on
+  the plan of the other rules leaves at its own path gets `keep`, as on
   the show side.
 
 The rulings `extra`, `picture`, `film-file`, and `film-orphan` offer to

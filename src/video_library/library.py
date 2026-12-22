@@ -424,10 +424,9 @@ class Library:
             return 'remove'
         if path in self._reflowed:
             return 'move'
-        placement = self._placements[path]
-        if placement.kind in VIDEO_KINDS and self._targets[path] == path:
+        if self._targets[path] == path:
             return 'keep'
-        return ACTIONS.get(placement.kind, 'move')
+        return ACTIONS.get(self._placements[path].kind, 'move')
 
     @cached_property
     def _reflowed(self) -> dict[str, str]:

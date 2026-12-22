@@ -581,8 +581,8 @@ class _Tidy:
     @cached_property
     def _steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder, in the
-        order of a walk: `keep` when the plan of the placed steps moves
-        the file onto its own path, `_info_step` for the old INFO.yaml,
+        order of a walk: `keep` when the plan of the placed steps leaves
+        the file at its own path, `_info_step` for the old INFO.yaml,
         and else its placed step."""
         return {
             path: (
@@ -598,17 +598,19 @@ class _Tidy:
     @cached_property
     def _own_paths(self) -> frozenset[str]:
         """The path of each file that the plan of `_draft` moves onto its
-        own path, letter case ignored, and of each saved `.nfo` file with
-        the name of a video of `_own_videos`. It holds no path when the
-        plan stops (`note`).
+        own path, letter case ignored, of each file except a video that it
+        keeps at its own path, and of each saved `.nfo` file with the name
+        of a video of `_own_videos`. It holds no path when the plan stops
+        (`note`).
         """
         if self.note:
             return frozenset()
         return frozenset(
             row.old
             for row in self._draft_plan.rows
-                if row.action == 'move'
+                if row.action in ('move', 'keep')
                 and row.old.casefold() == row.new.casefold()
+                and (row.action == 'move' or not is_video(row.old))
         ).union(
             path
             for path in self._files
