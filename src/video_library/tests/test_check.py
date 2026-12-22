@@ -3564,6 +3564,37 @@ class PreviewFolderTests(TestCase):
                 'cannot read shows/held/INFO.yaml: not UTF-8',
             )
 
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test__holds_file(t, escaped: Mock) -> None:
+        file = Mock(spec=['is_file'])
+        t.folder.__truediv__.return_value = file
+        escaped.return_value = '<escaped>'
+
+        with t.subTest('returns whether the folder holds a file at the path'):
+            file.is_file.return_value = False
+
+            ret = t.preview_folder._holds_file('shows/held/INFO.yaml')
+
+            t.assertIs(ret, False)
+            t.folder.__truediv__.assert_called_once_with(
+                'shows/held/INFO.yaml'
+            )
+
+        with t.subTest('raises a stop for a folder that it cannot enter'):
+            file.reset_mock()
+            escaped.reset_mock()
+            file.is_file.side_effect = PermissionError(13, 'Permission denied')
+
+            with t.assertRaises(ValueError) as caught:
+                t.preview_folder._holds_file('shows/held/INFO.yaml')
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read <escaped>: permission denied; '
+                'let the tool enter each folder of the path',
+            )
+            escaped.assert_called_once_with('shows/held/INFO.yaml')
+
 
 class LabelledBesidePlainTests(TestCase):
     """Unit tests for video_library.check._labelled_beside_plain."""
@@ -4140,6 +4171,24 @@ class ReadInfoTests(TestCase):
 
         t.assertEqual(
             str(caught.exception), 'cannot read <escaped>: not UTF-8'
+        )
+        escaped.assert_called_once_with('a/INFO.yaml')
+
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test_refuses_a_file_that_the_tool_cannot_read(
+        t, escaped: Mock
+    ) -> None:
+        escaped.return_value = '<escaped>'
+        file = Mock(spec=Path)
+        file.open.side_effect = PermissionError(13, 'Permission denied')
+
+        with t.assertRaises(ValueError) as caught:
+            _read_info(file, 'a/INFO.yaml')
+
+        t.assertEqual(
+            str(caught.exception),
+            'cannot read <escaped>: permission denied; '
+            'let the tool read the file',
         )
         escaped.assert_called_once_with('a/INFO.yaml')
 

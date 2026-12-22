@@ -1234,6 +1234,16 @@ class _PreviewFolder:
                 if not resolves_inside(self._folder, path)
         ]  # fmt: skip
 
+    def _holds_file(self, path: str) -> bool:
+        """Return whether the folder holds a file at `path`.
+
+        Raises
+        ------
+        ValueError
+            The tool cannot enter a folder of `path`.
+        """
+        raise NotImplementedError
+
 
 def resolve_preview(path: Path, own: Path) -> Path:
     """Return the preview folder of another plan part, resolved.
