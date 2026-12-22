@@ -177,7 +177,8 @@ class Episode(NamedTuple):
     entry of a video of the library, or '' for the group of the show.
     `result` is the result of the CRC32 row of this run for the video
     (`RESULTS`), or '' for no row. `suspect` states whether the old entry
-    holds `damaged: suspect`."""
+    holds `damaged: suspect`. `damage` is the evidence of the damage row of
+    the video, or '' for no row."""
 
     number: int
     title: str
@@ -185,6 +186,7 @@ class Episode(NamedTuple):
     group: str = ''
     result: str = ''
     suspect: bool = False
+    damage: str = ''
 
     @property
     def crc32_value(self) -> str:
@@ -517,7 +519,7 @@ class Show(NamedTuple):
             target.write_bytes(data)
         (work / 'listing.tsv').write_text(listing_of(library))
         (work / 'streams.tsv').write_text(self.streams)
-        (work / 'damage.tsv').write_text('')
+        (work / 'damage.tsv').write_text(self.damage_table)
         (work / 'crc32.tsv').write_text(self.crc32_table)
         (work / 'catalog.toml').write_text(self.catalog)
         (work / 'texts').mkdir()
@@ -707,6 +709,15 @@ class Show(NamedTuple):
         return f'{STREAM_HEADER}\n' + ''.join(
             f'{path}{STREAM_FACTS}\n' for path in self._videos
         )
+
+    @property
+    def damage_table(self) -> str:
+        """The damage table: 1 row per video with a `damage`."""
+        return ''.join(
+            f'{path}\t{VIDEO_SIZE}\tname\t{episode.damage}\n'
+            for path, episode in zip(self._videos, self._episodes)
+                if episode.damage
+        )  # fmt: skip
 
     @property
     def crc32_table(self) -> str:

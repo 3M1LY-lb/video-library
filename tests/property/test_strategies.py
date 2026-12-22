@@ -434,6 +434,19 @@ class ShowTests(TestCase):
                 f'{NEIGHBOUR_VIDEO}{STREAM_ROW}\n{ARRIVAL}{STREAM_ROW}\n',
             )
 
+    def test_damage_table(t) -> None:
+        cases = {
+            'no damage': (SHOW, ''),
+            'a damaged kept video': (
+                SHOW._replace(kept=(Episode(1, 'kk', damage='bad'),)),
+                f'{KEPT}\t10\tname\tbad\n',
+            ),
+        }
+        for name, (show, rows) in cases.items():
+            with t.subTest(name):
+                ret = show.damage_table
+                t.assertEqual(ret, rows)
+
     def test_crc32_table(t) -> None:
         cases = {
             'no CRC32 tag': (SHOW, ''),
