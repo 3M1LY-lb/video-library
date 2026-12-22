@@ -1127,24 +1127,26 @@ class TidyTests(TestCase):
         t.assertEqual(ret, t.cache.entry.return_value)
         t.cache.entry.assert_called_once_with('tv', 1001)
 
-    def test__show_id(t) -> None:
-        for label, folder, lookup in (
-            ('finds the show of the folder name', 'shows/x', ('x', None)),
-            (
-                'finds the show of the name and the year',
-                'shows/Show X (2001)',
-                ('show.x', 2001),
-            ),
-        ):
-            with t.subTest(label):
-                t.cache.reset_mock()
-                t.tidy._folder = folder
-                t.cache.find.return_value = 1001
+    @patch(f'{SRC}.Tidy._target_name', new_callable=PropertyMock)
+    def test__show_id(t, _target_name: PropertyMock) -> None:
+        _target_name.return_value = Mock(
+            spec=['words', 'year'], words='show.x', year=2001
+        )
+        t.cache.find.return_value = 1001
 
-                ret = t.tidy._show_id
+        ret = t.tidy._show_id
 
-                t.assertEqual(ret, 1001)
-                t.cache.find.assert_called_once_with('tv', *lookup)
+        t.assertEqual(ret, 1001)
+        t.cache.find.assert_called_once_with('tv', 'show.x', 2001)
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__target_name(t, folder_name: Mock) -> None:
+        t.tidy._folder = 'shows/Show X (2001)'
+
+        ret = t.tidy._target_name
+
+        t.assertIs(ret, folder_name.return_value)
+        folder_name.assert_called_once_with('Show X (2001)')
 
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show_table(t, _entry: PropertyMock) -> None:
@@ -1159,8 +1161,15 @@ class TidyTests(TestCase):
         )
 
     @patch(f'{SRC}.ShowTitle', autospec=True)
+    @patch(
+        f'{SRC}.Tidy._target_name',
+        new_callable=PropertyMock,
+        return_value=Mock(spec=['year'], year=2003),
+    )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test__show(t, _entry: PropertyMock, show_title: Mock) -> None:
+    def test__show(
+        t, _entry: PropertyMock, _target_name: PropertyMock, show_title: Mock
+    ) -> None:
         _entry.return_value = entry_of('Show X', 2001)
         t.tidy._folder = 'shows/x.2003'
         t.batch.folders = ['shows/x.2003', 'shows/Show.X', 'shows/Show.X/s01']

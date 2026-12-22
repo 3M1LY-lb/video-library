@@ -18,12 +18,13 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
 from .film_title import FilmTitle
+from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
 from .kodi import clean_title
 from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
 from .listing import Listing
-from .names import NAME_LIMIT, long_names, name_key, slug
+from .names import NAME_LIMIT, long_names, slug
 from .paths import SHOW_NFO, is_video
 from .placement import (
     ARTWORK,
@@ -1024,7 +1025,15 @@ class Tidy(_Tidy):
     def _show_id(self) -> int:
         """The TMDb id of the show of the folder name and its year. Raises
         as `_entry` does."""
-        return self._cache.find('tv', *name_key(self._name))
+        return self._cache.find(
+            'tv', self._target_name.words, self._target_name.year
+        )
+
+    @property
+    def _target_name(self) -> FolderName:
+        """The name of the target folder, read for its words and its
+        year."""
+        return FolderName(self._name)
 
     @property
     def _namesake(self) -> str:
@@ -1151,14 +1160,9 @@ class Tidy(_Tidy):
         return ShowTitle(
             self._entry.title,
             self._entry.year,
-            self._name_year,
+            self._target_name.year,
             self._other_names,
         ).name
-
-    @property
-    def _name_year(self) -> int | None:
-        """The year word of the name of the target folder, or None."""
-        return name_key(self._name)[1]
 
     @property
     def _other_names(self) -> list[str]:
