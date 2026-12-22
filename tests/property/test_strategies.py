@@ -23,6 +23,7 @@ from tests.property.strategies import (
     crc32_block,
     crc32_tests,
     departures,
+    fault_pairs,
     faults,
     held_show_inputs,
     missing_keys,
@@ -785,6 +786,41 @@ class DeparturesTests(TestCase):
         )
         t.assertGreaterEqual(
             ret['a departure from a folder with kept videos'], 0.02
+        )
+
+
+class FaultPairsTests(TestCase):
+    """Tests for tests.property.strategies.fault_pairs, through
+    held_show_inputs, old_keys, and faults, over 500 draws."""
+
+    def test_fault_pairs(t) -> None:
+        drawn = (
+            held_show_inputs()
+            .flatmap(old_keys)
+            .flatmap(faults)
+            .flatmap(fault_pairs)
+        )
+        conditions = {
+            'each fault of FAULTS': lambda show: (
+                show.faults <= {'late date', 'left out'}
+            ),
+            'both faults beside a kept CRC32 value and a remove rule': (
+                lambda show: (
+                    show.faults == {'late date', 'left out'}
+                    and len(show.kept) > 1
+                    and show.old_keys != 'range'
+                    and any(episode.crc32 for episode in show.kept)
+                    and (show.arrivals or show.moved)
+                )
+            ),
+        }
+
+        ret = shares(drawn, conditions)
+
+        t.assertEqual(ret['each fault of FAULTS'], 1)
+        t.assertGreaterEqual(
+            ret['both faults beside a kept CRC32 value and a remove rule'],
+            0.05,
         )
 
 

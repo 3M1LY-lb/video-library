@@ -291,6 +291,22 @@ def one_in(count: int) -> st.SearchStrategy[bool]:
 
 
 @st.composite
+def fault_pairs(draw: st.DrawFn, show: 'Show') -> 'Show':
+    """Draw `show` in about half of the draws. In the other draws with 2
+    kept videos or more under file names or episode codes, draw `show`
+    with both faults of `FAULTS` and an old CRC32 value of its last kept
+    video, so that 2 stops meet in 1 run of `plan`."""
+    if len(show.kept) < 2 or show.old_keys == 'range':
+        return show
+    if not draw(st.booleans()):
+        return show
+    *first, last = show.kept
+    return show._replace(
+        kept=(*first, last._replace(crc32=True)), faults=frozenset(FAULTS)
+    )
+
+
+@st.composite
 def departures(draw: st.DrawFn, show: 'Show') -> 'Show':
     """Draw `show` in most draws. In a few draws with kept videos
     (`one_in`), draw `show` with 1 departure in place of its arrivals,
