@@ -61,33 +61,35 @@ class ShowTitleTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    @patch(f'{SRC}.name_key', autospec=True)
+    @patch(f'{SRC}.FolderName', autospec=True)
     @patch(
         f'{SRC}.ShowTitle._words', new_callable=PropertyMock, return_value='x'
     )
-    def test__ends_in_year(t, _words: PropertyMock, name_key: Mock) -> None:
-        for label, key, expected in (
-            ('a last word that reads as the year', ('show', 1999), True),
-            ('no year word', ('show.x', None), False),
+    def test__ends_in_year(t, _words: PropertyMock, folder_name: Mock) -> None:
+        for label, year, expected in (
+            ('a last word that reads as the year', 1999, True),
+            ('no year word', None, False),
         ):
             with t.subTest(label):
-                name_key.reset_mock()
-                name_key.return_value = key
+                folder_name.reset_mock()
+                folder_name.return_value.year = year
 
                 ret = t.show_title._ends_in_year
 
                 t.assertIs(ret, expected)
-                name_key.assert_called_once_with('x')
+                folder_name.assert_called_once_with('x')
 
     @patch(
-        f'{SRC}.name_key',
+        f'{SRC}.FolderName',
         autospec=True,
-        side_effect={'y': ('y', None), 'x-dated': ('x', 2011)}.get,
+        side_effect=lambda name: Mock(
+            spec=['words'], words=name.partition('-')[0]
+        ),
     )
     @patch(
         f'{SRC}.ShowTitle._words', new_callable=PropertyMock, return_value='x'
     )
-    def test__has_namesake(t, _words: PropertyMock, name_key: Mock) -> None:
+    def test__has_namesake(t, _words: PropertyMock, folder_name: Mock) -> None:
         for label, others, expected in (
             ('finds the name without its year', ['y', 'x-dated'], True),
             ('finds no other name', ['y'], False),

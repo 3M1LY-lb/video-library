@@ -3,7 +3,8 @@ other shows of the library."""
 
 from collections.abc import Collection
 
-from .names import name_key, slug
+from .folder_name import FolderName
+from .names import slug
 
 
 class ShowTitle:
@@ -63,10 +64,12 @@ class ShowTitle:
     def _ends_in_year(self) -> bool:
         """Whether a reader of the slug of the title takes its last word
         for the year of the show, as in `show.1999`."""
-        return name_key(self._words)[1] is not None
+        return FolderName(self._words).year is not None
 
     @property
     def _has_namesake(self) -> bool:
         """Whether another show has the slug of the title as its folder
         name, read without its year."""
-        return any(name_key(other)[0] == self._words for other in self._others)
+        return any(
+            FolderName(other).words == self._words for other in self._others
+        )
