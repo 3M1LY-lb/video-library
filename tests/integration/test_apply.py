@@ -913,6 +913,19 @@ class DriveRunTests(TestCase):
         t.assertEqual(planted.read_bytes(), b'planted')
         t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
 
+    def test_apply_moved_file_another_size(t) -> None:
+        # The step does not test the size again: a later change refuses it.
+        run = t.make(ROWS[:1])
+        failures = run.failures
+        (t.root / 'Old/a.mkv').write_bytes(b'grown')
+
+        ret = list(run.apply(real=True))
+
+        t.assertEqual(failures, [])
+        t.assertEqual(ret, ['move: Old/a.mkv -> shows/x/x.s01e01.mkv'])
+        moved = t.root / 'shows/x/x.s01e01.mkv'
+        t.assertEqual(moved.read_bytes(), b'grown')
+
     def test_apply_link_inside_root(t) -> None:
         # No rule for a link below the root: a later change refuses each move.
         new = t.root / 'shows/x/x.mkv'
@@ -1303,6 +1316,45 @@ class DriveRunTests(TestCase):
                 t.assertIn(kept, ret)
                 t.assertIn('not empty, kept: shows/x', ret)
                 t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), text)
+
+    def test_undo_moved_file_another_size(t) -> None:
+        # A real undo does not test the size: a later change refuses this step.
+        list(t.make(ROWS[:1]).apply(real=True))
+        (t.root / 'shows/x/x.s01e01.mkv').write_bytes(b'grown')
+
+        ret = list(t.make(ROWS[:1]).undo(real=True))
+
+        t.assertIn('move back: shows/x/x.s01e01.mkv -> Old/a.mkv', ret)
+        t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'grown')
+
+    def test_undo_old_folder_missing(t) -> None:
+        list(t.make(ROWS[:1]).apply(real=True))
+        rmtree(t.root / 'Old')
+        applied = t.paths['journal'].read_text()
+
+        ret = list(t.make(ROWS[:1]).undo(real=True))
+
+        t.assertEqual(
+            ret,
+            [
+                'move back: shows/x/x.s01e01.mkv -> Old/a.mkv',
+                'remove new folder: shows/x',
+                'remove new folder: shows',
+            ],
+        )
+        t.assertEqual(tree(t.root / 'Old'), ['a.mkv'])
+        # The journal holds no entry for the old folder.
+        reversed_rows = (
+            ROWS[0],
+            Row('mkdir', '', 'shows/x', ''),
+            Row('mkdir', '', 'shows', ''),
+        )
+        undone = ''.join(
+            entry_line(state, row)
+            for row in reversed_rows
+            for state in ('undo', 'undone')
+        )
+        t.assertEqual(t.paths['journal'].read_text(), applied + undone)
 
     def test_undo_preview_link(t) -> None:
         create = Row('create', '', 'shows/x/INFO.yaml', '')
