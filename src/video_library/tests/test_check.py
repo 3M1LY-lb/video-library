@@ -781,7 +781,7 @@ class PlanCheckTests(TestCase):
             ret,
             [
                 'bad line 1: 3 fields',
-                'bad line 2: 1 fields',
+                'bad line 2: 1 field',
                 'bad line 4: 5 fields',
             ],
         )

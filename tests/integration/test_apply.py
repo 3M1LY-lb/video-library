@@ -1542,6 +1542,30 @@ class DriveRunTests(TestCase):
                 )
             t.assertEqual(snapshot(t.base), before)
 
+    def test_delete_counts(t) -> None:
+        rows = [
+            Row('delete', 'Old/junk.nfo', '', ''),
+            Row('delete', 'Bad/gone.mkv', '', ''),
+        ]
+        run = t.make(rows)
+
+        # The list of a delete and its stop each print a count of 1.
+        deletions = run.deletions
+        t.assertEqual(
+            deletions,
+            [
+                'delete: Old/junk.nfo (1 byte)',
+                'fails: old path missing: Bad/gone.mkv',
+            ],
+        )
+
+        with t.assertRaises(RunStopped) as caught:
+            list(run.delete())
+        t.assertEqual(
+            str(caught.exception), 'delete not started: 1 row fails the check'
+        )
+        t.assertTrue((t.root / 'Old/junk.nfo').is_file())
+
     def test_delete_stop_before_mark(t) -> None:
         row = Row('delete', 'Bad/bad.mkv', '', '')
         stand_in = stop_before('done', row)

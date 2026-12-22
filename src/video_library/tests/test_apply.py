@@ -513,6 +513,35 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 t.assertEqual(inside.call_count, len(answers))
 
+    @patch.object(apply.DriveRun, '_path', autospec=True)
+    @patch.object(apply.DriveRun, '_deleted', autospec=True)
+    @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
+    def test__deletion(
+        t, delete_failure: MagicMock, deleted: MagicMock, path: MagicMock
+    ) -> None:
+        row = Row('delete', 'old/deleted.mkv', '', '')
+        path.return_value = Mock(spec=Path)
+        for name, failure, done, size, expected in (
+            ('names the failure of a row', 'failure', False, 0,
+             'fails: failure'),
+            ('names a row that the journal shows deleted', '', True, 0,
+             'done before: old/deleted.mkv'),
+            ('names a size of 1 byte', '', False, 1,
+             'delete: old/deleted.mkv (1 byte)'),
+            ('names a size of 3 bytes', '', False, 3,
+             'delete: old/deleted.mkv (3 bytes)'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                delete_failure.return_value = failure
+                deleted.return_value = done
+                path.return_value.stat.return_value = Mock(
+                    spec=['st_size'], st_size=size
+                )
+
+                ret = t.drive_run._deletion(row)
+
+                t.assertEqual(ret, expected)
+
     @patch.object(apply.DriveRun, '_known', autospec=True)
     def test__journal_failures(t, known: MagicMock) -> None:
         drive_journal = create_autospec(apply.Journal, instance=True)
@@ -609,6 +638,21 @@ def _steps(doubles: dict[str, object]) -> Mock:
     for name, double in doubles.items():
         steps.attach_mock(double, name)
     return steps
+
+
+class FailingRowsTextTests(TestCase):
+    """Unit tests for video_library.apply._failing_rows_text."""
+
+    def test__failing_rows_text(t) -> None:
+        for name, failures, expected in (
+            ('a singular verb for 1 row', ['failure'],
+             '1 row fails the check'),
+            ('a plural verb for 2 rows', ['failure', 'other failure'],
+             '2 rows fail the check'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = apply._failing_rows_text(failures)
+                t.assertEqual(ret, expected)
 
 
 class DriveModelTests(TestCase):

@@ -789,6 +789,12 @@ def _step_text(row: Row) -> str:
     return f'{row.action}: {row.old} -> {row.new}'
 
 
+def _failing_rows_text(failures: list[str]) -> str:
+    """Return the count of the rows that fail the check of a delete,
+    with a verb that agrees with it."""
+    raise NotImplementedError
+
+
 class _DriveModel:
     """The paths of a drive as the reversed steps of a dry run leave them.
 

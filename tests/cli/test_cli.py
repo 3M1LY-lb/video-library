@@ -2729,6 +2729,21 @@ class PlanCommandTests(TestCase):
             'check passed: 2 rows\n',
         )
 
+    def test_check_bad_line(t) -> None:
+        folder = t.root / 'bad-line'
+        (folder / 'preview').mkdir(parents=True)
+        listing = folder / 'listing.tsv'
+        plan = folder / 'plan.tsv'
+        listing.write_text('f\t1\tKept/x.mkv\n')
+        plan.write_text('keep\tKept/x.mkv\tKept/x.mkv\t\nx\n')
+
+        ret = run('check', '--listing', str(listing), '--plan', str(plan))
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout, 'bad line 2: 1 field\ncheck failed: 1 problem\n'
+        )
+
     def test_check_sami_subtitle_name(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot'
         listing = t.root / 'sami.tsv'
