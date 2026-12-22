@@ -17,6 +17,7 @@ from typing import NamedTuple
 from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
+from .film_title import FilmTitle
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
 from .kodi import clean_title
@@ -717,19 +718,11 @@ class _Tidy:
     @cached_property
     def records(self) -> list[list[str]]:
         """The fields of 1 `file` record per listed file, in listing order,
-        then of 1 `ruling` record per ruling, then of the records of the
-        title (`_title_records`). Raises as `_catalog` does."""
+        then of 1 `ruling` record per ruling. Raises as `_catalog` does."""
         return [
             *map(self._file_record, self._listed),
             *map(self._ruling_record, self._rulings),
-            *self._title_records,
         ]
-
-    @property
-    def _title_records(self) -> list[list[str]]:
-        """The fields of each record of the title: none, unless a
-        subclass gives them."""
-        return []
 
     @property
     def _listed(self) -> list[str]:
@@ -1364,35 +1357,9 @@ class FilmTidy(_Tidy):
 
     @cached_property
     def _movie(self) -> str:
-        """The library name of the film: the name of the cache title, with
-        the year of the film when another folder of `movies/` in the save
-        file has that name (`_namesake`)."""
-        if self._entry.year and self._namesake:
-            return f'{self._title_name}.{self._entry.year}'
-        return self._title_name
-
-    @property
-    def _namesake(self) -> str:
-        """The other folder of `movies/` in the save file whose title, as
-        Kodi reads it, has the name of the cache title, or ''."""
-        return next(
-            (
-                folder
-                for folder in self._other_folders
-                    if _film_name(folder) == self._title_name
-            ),
-            '',
-        )  # fmt: skip
-
-    @property
-    def _title_records(self) -> list[list[str]]:
-        """The fields of the `namesake` record when the film takes its year
-        for a namesake: the name of the film and the other folder."""
-        if self._movie == self._title_name:
-            return []
-        return [
-            record_fields('namesake', movie=self._movie, folder=self._namesake)
-        ]
+        """The library name of the film (`FilmTitle`). Raises as `_entry`
+        does."""
+        return FilmTitle(self._entry.title, self._entry.year, self._year).name
 
     def _step(self, path: str) -> '_Step':
         """Return the step of the saved file `path` below the target
@@ -1623,13 +1590,6 @@ def _in_folder(path: str, names: Collection[str]) -> bool:
     """Return whether a folder below the title folder of the saved file
     `path` has a name of `names`, case ignored."""
     return any(part.casefold() in names for part in path.split('/')[2:-1])
-
-
-def _film_name(folder: str) -> str:
-    """Return the library name of the title that Kodi reads from the name
-    of the folder `folder`."""
-    title = clean_title(folder.rpartition('/')[2])[0]
-    return slug(title)
 
 
 def _sibling(path: str, name: str) -> str:

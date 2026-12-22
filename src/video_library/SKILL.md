@@ -48,9 +48,8 @@ Its drive commands apply, verify, and undo that plan.
   `--batch` save file of `inspect scan` and the `--cache` folder alone,
   then prints the `plan` command; give the `--texts` folder in place of
   `<texts>`. A cache miss prints `question:` and exits 0. See the README.
-  `tidy movies/<x>` plans 1 film folder in the same way.
-  Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule
-  on that `INFO.yaml`.
+  `tidy movies/<x>` plans 1 film folder in the same way: `<title>.<year>`.
+  Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule on it.
 - Branch on the exit code:
   - 0: the command passed or finished.
   - 1: a test found a problem, or the command stopped. The last line

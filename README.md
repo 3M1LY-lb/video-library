@@ -3177,18 +3177,14 @@ year. It also does so when the cache title holds no Latin letter and
 no digit, so that it gives no folder name.
 
 The film rule holds `movie` and `tmdb` from the cache, without
-`collection`. The `movie` value is the library name of the cache title.
-It takes the year of the film only when the title of another folder of
-`movies/` in the save file has that name. The command then prints 1
-`namesake` record with the `movie` value and that folder. When the
-cache holds no year for the film, the `movie` value takes no year, and
-the command prints no record.
+`collection`. The `movie` value is the library name of the cache title,
+a dot, and the year of the film, such as `film.x.2001`. When the cache
+holds no year for the film, the `movie` value takes no year.
 
 When the `movie` value, with its year or without one, is the name of
 another folder directly in `movies/`, letter case ignored, the command
 prints 1 `question:` line that names both folders, and writes no
-catalog. So a namesake of the title gives the film its year, and a
-folder that already has the name with that year gives the question.
+catalog.
 
 The rules of the other files:
 
