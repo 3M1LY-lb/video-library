@@ -268,6 +268,21 @@ class DriveRunTests(TestCase):
             list(t.make(rows).apply(real=True))
         return rows
 
+    def swap_folder(
+        t, command: str, state: str, row: Row, folder: str
+    ) -> tuple[list[str], list[str]]:
+        """Run a real command on `row`, and put a link to a folder outside
+        the root in place of `folder` after one journal entry. Return the
+        lines of the command and the tree of the folder outside."""
+        outside = t.base / 'outside'
+        run = t.make([row])
+        options = {} if command == 'delete' else {'real': True}
+        swap = swap_after(state, row, t.root / folder, outside)
+        with patch.object(Journal, 'record', autospec=True, side_effect=swap):
+            lines = list(getattr(run, command)(**options))
+        t.assertTrue(outside.is_dir())
+        return lines, tree(outside)
+
     def assert_probe_stops(
         t, command: str, renameat2: Callable[..., int], failure: str
     ) -> None:
@@ -974,6 +989,27 @@ class DriveRunTests(TestCase):
         t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
         t.assertEqual(new.readlink(), Path('nowhere'))
 
+    def test_apply_folder_swap(t) -> None:
+        # The step does not test its folder again: a later change refuses it.
+        move, create = ROWS[0], ROWS[4]
+        for name, row, folder, line, held in (
+            ('a move takes the file out of the folder outside', move, 'Old',
+             'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+             ['a.srt', 'junk.nfo']),
+            ('a move puts the file into the folder outside', move, 'shows/x',
+             'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+             ['x.s01e01.mkv']),
+            ('a new file goes into the folder outside', create, 'shows/x',
+             'create: shows/x/INFO.yaml', ['INFO.yaml']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                (t.root / 'shows/x').mkdir(parents=True)
+
+                ret = t.swap_folder('apply', 'start', row, folder)
+
+                t.assertEqual(ret, ([line], held))
+
     def test_undo_old_path_exists(t) -> None:
         # A hand move puts the file back. The new path is then empty, and
         # the rename of the undo fails on it before it meets the old path.
@@ -1473,6 +1509,27 @@ class DriveRunTests(TestCase):
         )
         t.assertTrue((t.root / 'Old').is_dir())
 
+    def test_undo_folder_swap(t) -> None:
+        # The step does not test its folder again: a later change refuses it.
+        move, create = ROWS[0], ROWS[4]
+        for name, row, folder, line, held in (
+            ('a move back takes the file out of the folder outside', move,
+             'shows/x', 'move back: shows/x/x.s01e01.mkv -> Old/a.mkv', []),
+            ('a move back puts the file into the folder outside', move,
+             'Old', 'move back: shows/x/x.s01e01.mkv -> Old/a.mkv',
+             ['a.mkv', 'a.srt', 'junk.nfo']),
+            ('the removal of a new file takes it from the folder outside',
+             create, 'shows/x', 'remove new file: shows/x/INFO.yaml', []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                (t.root / 'shows/x').mkdir(parents=True)
+                list(t.make([row]).apply(real=True))
+
+                ret = t.swap_folder('undo', 'undo', row, folder)
+
+                t.assertEqual(ret, ([line], held))
+
     def test_undo_dry_run(t) -> None:
         moved = t.root / 'shows/x/x.s01e01.mkv'
         folders = ['remove new folder: shows/x', 'remove new folder: shows']
@@ -1783,6 +1840,11 @@ class DriveRunTests(TestCase):
         t.assertEqual(failures, [])
         t.assertEqual(ret, ['deleted: Linked/a.mkv'])
         t.assertEqual(tree(t.root / 'Old'), ['a.srt', 'junk.nfo'])
+
+    def test_delete_folder_swap(t) -> None:
+        # The step does not test its folder again: a later change refuses it.
+        ret = t.swap_folder('delete', 'start', ROWS[3], 'Bad')
+        t.assertEqual(ret, (['deleted: Bad/bad.mkv'], []))
 
     def test_delete_counts(t) -> None:
         rows = [
