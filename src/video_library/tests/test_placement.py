@@ -1784,6 +1784,17 @@ class MediaTests(TestCase):
         )  # fmt: skip
 
     def test_kept_episode(t) -> None:
+        t.media._kept_episodes = {(1, 2): ['shows/x/a.mkv', 'shows/x/f.mkv']}
+
+        with t.subTest('returns the kept copies of the code'):
+            ret = t.media.kept_episode((1, 2))
+            t.assertEqual(ret, ['shows/x/a.mkv', 'shows/x/f.mkv'])
+
+        with t.subTest('returns no copy for a code without a kept copy'):
+            ret = t.media.kept_episode((1, 3))
+            t.assertEqual(ret, [])
+
+    def test__kept_episodes(t) -> None:
         t.media.copies = [
             Mock(
                 spec=['source', 'kept', 'codes'],
@@ -1800,9 +1811,16 @@ class MediaTests(TestCase):
             )
         ]
 
-        ret = t.media.kept_episode((1, 2))
+        ret = t.media._kept_episodes
 
-        t.assertEqual(ret, ['shows/x/a.mkv', 'shows/x/f.mkv'])
+        t.assertEqual(
+            ret,
+            {
+                (1, 2): ['shows/x/a.mkv', 'shows/x/f.mkv'],
+                (1, 3): ['shows/x/c.mkv'],
+                (1, 1): ['shows/x/d.mkv'],
+            },
+        )
 
 
 class StagedCopyTests(TestCase):

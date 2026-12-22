@@ -1092,6 +1092,12 @@ class Media:
                 and copy.codes[0] == code
         ]  # fmt: skip
 
+    @cached_property
+    def _kept_episodes(self) -> dict[tuple[int | None, int], list[str]]:
+        """The old paths of the kept copies, in the order of the copies, by
+        the code of their first episode."""
+        raise NotImplementedError
+
 
 class StagedCopy(NamedTuple):
     """One video of a show or a film, new or kept.
