@@ -356,7 +356,8 @@ sorted order: `note: no planned INFO.yaml: <folder>, <folder>`. With
 `--catalog`, both notes also count a video that a `keep` row leaves in
 its place when its rule places it in a Kodi library, and each file of
 the kept entry test. `note: no planned INFO.yaml` names each folder one
-time. `check` reads no
+time, and it leaves out a folder whose planned `INFO.yaml` leaves the
+`preview` folder. `check` reads no
 rule of a `move` row, so this note also names a folder that a rule with
 `other` fills with a video. A note is not a refusal: it does not change
 the exit code, and the count of problems does not hold it. `check`,

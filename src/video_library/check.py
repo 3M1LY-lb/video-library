@@ -1156,12 +1156,13 @@ class PlanCheck:
     @cached_property
     def _folders_without_info(self) -> list[str]:
         """The library folders of `_placed_videos` and of
-        `_kept_key_folders` whose `INFO.yaml` is not in `_cover_infos`,
-        sorted, each once."""
+        `_kept_key_folders` whose `INFO.yaml` is not in `_cover_infos`
+        and does not leave `_preview_folder`, sorted, each once."""
         return sorted(
             folder
             for folder in self._placed_videos.keys() | self._kept_key_folders
-                if Layout.of(folder).info not in self._cover_infos
+                if (info := Layout.of(folder).info) not in self._cover_infos
+                and info not in self._preview_folder.leaving_paths
         )  # fmt: skip
 
     @property
