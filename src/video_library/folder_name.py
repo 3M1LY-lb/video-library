@@ -1,0 +1,48 @@
+"""The name of a show folder or a film folder, in any written form, such as
+`film.one.2001` or `Film One (2001)`."""
+
+import re
+from functools import cached_property
+
+from .catalog import ORDER
+from .names import YEAR_WORD, slug
+
+# The slug of a folder name: the words, then a year word or nothing.
+_FORM = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
+_ORDER_TAG = re.compile(rf'({ORDER.pattern})\.')
+
+
+class FolderName:
+    """One name of a show folder or a film folder, read by its slug."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    @property
+    def words(self) -> str:
+        """The slug of the name without the year word at its end. A name
+        that is only a year word keeps it, and an order tag stays."""
+        return self._form[1]
+
+    @cached_property
+    def _form(self) -> re.Match[str]:
+        """The words and the year word of the slug."""
+        return _FORM.fullmatch(self._slug)
+
+    @cached_property
+    def _slug(self) -> str:
+        """The slug of the name."""
+        return slug(self._name)
+
+    @property
+    def year(self) -> int | None:
+        """The year word at the end of the slug, or None."""
+        return int(self._form[2]) if self._form[2] else None
+
+    @property
+    def order(self) -> str | None:
+        """The order tag that leads the slug, such as `010.0`, or None.
+        Only the caller knows whether the folder is a film of a collection:
+        the title of another folder can start with such digits."""
+        tag = _ORDER_TAG.match(self._slug)
+        return tag[1] if tag else None
