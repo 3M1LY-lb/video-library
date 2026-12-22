@@ -1297,6 +1297,22 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+        with t.subTest('an unreadable long line stops with its first part'):
+            info = 'notes: ' + 'y' * 400 + '\n' + OLD_INFO
+            inputs = inputs_of(t.base / 'notes', info, PLAIN_CATALOG)
+            out = t.base / 'notes/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                "cannot read line 1 of shows/x/INFO.yaml: 'notes: "
+                + 'y' * 293
+                + "'...",
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('an old INFO.yaml without a copy stops the plan'):
             inputs = inputs_of(t.base / 'n', OLD_INFO, PLAIN_CATALOG)
             copy = inputs['texts'] / 'shows/x/INFO.yaml'

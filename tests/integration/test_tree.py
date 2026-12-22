@@ -14,6 +14,7 @@ UNREADABLE = {
     'film-keys-rule-over-long-old',
     'stop-film-keys-long-show',
     'stop-replaced-info-bad-line',
+    'stop-replaced-info-long-line',
 }
 # The kind of each node of selected cases, which together hold each kind.
 KINDS = {

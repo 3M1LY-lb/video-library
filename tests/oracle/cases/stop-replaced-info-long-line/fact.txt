@@ -1,0 +1,1 @@
+Stop of plan: an old INFO.yaml that a new file replaces holds a line over 300 characters that does not read, and the stop cuts the line.

@@ -1496,13 +1496,40 @@ class InfoTextTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__unreadable(t) -> None:
-        ret = t.info_text._unreadable(3, 'x: y')
+        with t.subTest('returns the error of the line with its number'):
+            ret = t.info_text._unreadable(3, 'x: y')
 
-        t.assertIsInstance(ret, info.BadLine)
-        t.assertEqual(
-            str(ret), "cannot read line 3 of shows/x/INFO.yaml: 'x: y'"
-        )
-        t.assertEqual(ret.number, 3)
+            t.assertIsInstance(ret, info.BadLine)
+            t.assertEqual(
+                str(ret), "cannot read line 3 of shows/x/INFO.yaml: 'x: y'"
+            )
+            t.assertEqual(ret.number, 3)
+
+        with t.subTest('keeps a line of 300 characters whole'):
+            ret = t.info_text._unreadable(3, 'x' * 300)
+            t.assertEqual(
+                str(ret),
+                "cannot read line 3 of shows/x/INFO.yaml: '" + 'x' * 300 + "'",
+            )
+
+        with t.subTest('cuts a longer line at 300 characters with a mark'):
+            ret = t.info_text._unreadable(3, 'x' * 301)
+            t.assertEqual(
+                str(ret),
+                "cannot read line 3 of shows/x/INFO.yaml: '"
+                + 'x' * 300
+                + "'...",
+            )
+
+        with t.subTest('escapes the path and the line'):
+            t.info_text._path = 'shows/x\ty/INFO.yaml'
+
+            ret = t.info_text._unreadable(3, 'x: \u3164')
+
+            t.assertEqual(
+                str(ret),
+                "cannot read line 3 of shows/x\\ty/INFO.yaml: 'x: \\u3164'",
+            )
 
     def test__keyed_entries(t) -> None:
         with t.subTest('keeps each repeat of a key in text order'):
