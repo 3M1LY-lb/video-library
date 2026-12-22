@@ -651,6 +651,8 @@ changes no mode and no owner.
   A line feed ends each line, and no other character ends a line.
   A video whose `container` field is empty, or holds only white space and
   control characters, opens the case `stream-unreadable`.
+  A video without a row takes the stream keys of its old entry in the old
+  `INFO.yaml`. Without that entry, it gets no stream keys.
 - The damage record holds the path, the size, the match kind and the
   evidence of each damaged file. A line feed ends each line, and no other
   character ends a line.
