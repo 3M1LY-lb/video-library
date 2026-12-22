@@ -2090,7 +2090,7 @@ class Library:
         paths = {f'{folder}/.nomedia' for folder in folders}
         return {path: '' for path in sorted(paths - self._kept_paths)}
 
-    @property
+    @cached_property
     def _videos(self) -> list[str]:
         """The old paths of the video files, in order."""
         return sorted(

@@ -4242,6 +4242,7 @@ class LibraryTests(TestCase):
                 'a.mkv': placement('movie', crc32=''),
                 'b.mkv': placement('movie', crc32=''),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'a.mkv': rule(movie='m.2001'),
                 'b.mkv': rule(movie='m.2001'),
@@ -4400,6 +4401,7 @@ class LibraryTests(TestCase):
             kept_crc32.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'o.mp4': placement('other')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'o.mp4': rule(other='other/pack')}
             t.library._targets = {'o.mp4': 'other/pack/o.mp4'}
             t.library._attributes = {'o.mp4': sentinel.o}
@@ -4415,6 +4417,7 @@ class LibraryTests(TestCase):
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'m.mkv': placement('movie', crc32='')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'m.mkv': rule(movie='m.2001', show='x')}
             t.library._targets = {'m.mkv': 'movies/m.2001/m.2001.en.mkv'}
             t.library._carried = {'m.mkv': 'm.2001.en.mkv'}
@@ -4447,6 +4450,7 @@ class LibraryTests(TestCase):
                     'episode', season=1, episode=1, episode_count=1, crc32=''
                 ),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'c.mkv': rule(show='x')}
             t.library._targets = {'c.mkv': 'shows/x/x.s01e01.copy1.mkv'}
             t.library._attributes = {'c.mkv': sentinel.c}
@@ -4487,6 +4491,7 @@ class LibraryTests(TestCase):
                     film_folder='s01.film.one',
                 ),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'f.mkv': rule(show='x')}
             t.library._targets = {
                 'f.mkv': 'shows/x/s01.film.one/x.s00e900.mkv'
@@ -4525,6 +4530,7 @@ class LibraryTests(TestCase):
                     'episode', season=1, episode=1, episode_count=1, crc32=''
                 ),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'shows/x/c.mkv': rule(show='x')}
             t.library._targets = {'shows/x/c.mkv': 'shows/x/x.s01e01.en.mkv'}
             t.library._attributes = {'shows/x/c.mkv': sentinel.c}
@@ -4562,6 +4568,7 @@ class LibraryTests(TestCase):
                     'episode', season=1, episode=2, episode_count=1, crc32=''
                 ),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'shows/x/r.mkv': rule(show='x')}
             t.library._targets = {'shows/x/r.mkv': 'shows/x/x.s01e02.mkv'}
             t.library._attributes = {'shows/x/r.mkv': sentinel.r}
@@ -4597,6 +4604,7 @@ class LibraryTests(TestCase):
             info_file_class.reset_mock()
             t.library.__dict__.pop('_new_infos', None)
             t.library._placements = {'c.mkv': placement('movie', crc32='')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'c.mkv': rule(movie='m.2001', collection='saga', order='020.0')
             }
@@ -4641,6 +4649,7 @@ class LibraryTests(TestCase):
                 ),
                 'm.mkv': placement('movie', crc32=''),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'e.mkv': rule(show='x'),
                 'm.mkv': rule(movie='m.2001'),
@@ -5046,6 +5055,7 @@ class LibraryTests(TestCase):
         with t.subTest('leaves out a video that keeps its path'):
             t.library.__dict__.pop('_moved', None)
             t.library._placements = {'movies/m/same.mkv': placement('movie')}
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {'movies/m/same.mkv': 'movies/m/same.mkv'}
 
             ret = t.library._moved
@@ -5055,6 +5065,7 @@ class LibraryTests(TestCase):
         with t.subTest('leaves out a video that leaves its library folder'):
             t.library.__dict__.pop('_moved', None)
             t.library._placements = {'movies/m/away.mkv': placement('movie')}
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {'movies/m/away.mkv': 'movies/n/n.mkv'}
 
             ret = t.library._moved
@@ -5064,6 +5075,7 @@ class LibraryTests(TestCase):
         with t.subTest('leaves out a video outside the libraries'):
             t.library.__dict__.pop('_moved', None)
             t.library._placements = {'staging/clip.mkv': placement('other')}
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {
                 'staging/clip.mkv': 'other/pack/pack.clip.mkv'
             }
@@ -5075,6 +5087,7 @@ class LibraryTests(TestCase):
         with t.subTest('leaves out a file that is not a video'):
             t.library.__dict__.pop('_moved', None)
             t.library._placements = {'movies/m/m.srt': subtitle('en')}
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {'movies/m/m.srt': 'movies/m/m.en.srt'}
 
             ret = t.library._moved
@@ -5088,6 +5101,7 @@ class LibraryTests(TestCase):
             t.library._placements = {
                 'movies/x/010.0.f/f.mkv': placement('movie')
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {
                 'movies/x/010.0.f/f.mkv': 'movies/x/010.0.f/f.en.mkv'
             }
@@ -5132,6 +5146,7 @@ class LibraryTests(TestCase):
                 'movies/m/same.mkv': placement('movie'),
                 'shows/x/x.s01e02.mkv': placement('episode'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {
                 'movies/m/same.mkv': 'movies/m/same.mkv',
                 'shows/x/x.s01e02.mkv': 'shows/x/s01/x.s01e02.mkv',
@@ -5148,6 +5163,7 @@ class LibraryTests(TestCase):
                 'movies/m/away.mkv': placement('movie'),
                 'shows/x/x.s01e03.mkv': placement('episode'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {
                 'movies/m/away.mkv': 'movies/n/away.mkv',
                 'shows/x/x.s01e03.mkv': 'shows/y/y.s01e03.mkv',
@@ -5164,6 +5180,7 @@ class LibraryTests(TestCase):
                 'movies/m/gone.mkv': placement('movie'),
                 'other/s.mkv': placement('other'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._targets = {
                 'movies/m/gone.mkv': '_removed/movies/m/gone.mkv',
                 'other/s.mkv': 'other/pack/s.mkv',
@@ -6234,6 +6251,7 @@ class LibraryTests(TestCase):
             t.library._placements['a.mkv'] = placement(
                 'episode', facts=facts | {'source': ''}
             )
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'a.mkv': rule(source='', group='GRP'),
                 'b.mkv': None,
@@ -6255,6 +6273,7 @@ class LibraryTests(TestCase):
             t.library._placements = {
                 'a.mkv': placement('episode', facts=facts),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'a.mkv': None}
             t.library._old_entries = {'a.mkv': old | {'damaged': 'suspect'}}
             t.library._carried_suspects = frozenset({'a.mkv'})
@@ -6271,6 +6290,7 @@ class LibraryTests(TestCase):
                 'a.mkv': placement('episode', facts=facts),
                 'b.mkv': placement('movie', facts=facts),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._old_entries = {'a.mkv': old, 'b.mkv': old}
             t.library._rules = {'a.mkv': None, 'b.mkv': None}
             stream.container = ''
@@ -7006,6 +7026,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('names a .nfo file without a video'):
             t.library._placements = {'S/Show.mkv': placement('episode')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'S/Other.nfo': None}
 
             with t.assertRaises(ValueError) as caught:
@@ -7022,6 +7043,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes the only video above a Subtitles folder'):
             t.library._placements = {'F/Film.mp4': placement('movie')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'F/Subtitles/2_English.srt': None}
 
             ret = t.library._video_of('F/Subtitles/2_English.srt')
@@ -7033,6 +7055,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E01.mkv': placement('episode'),
                 'F/Show.S01E02.mkv': placement('episode'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'F/Subtitles/Show.S01E02/2_English.srt': None}
 
             ret = t.library._video_of('F/Subtitles/Show.S01E02/2_English.srt')
@@ -7045,6 +7068,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E02.mkv': placement('episode'),
                 'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.S01E01.mkv': rule(show='show'),
                 'F/Show.S01E02.mkv': rule(show='show'),
@@ -7062,6 +7086,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E01.mkv': placement('episode'),
                 'F/Show.S01E02.mkv': placement('episode'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'F/Subs/Pack.S01E02.English.srt': None}
 
             with t.assertRaises(ValueError) as caught:
@@ -7078,6 +7103,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E01.mkv': placement('episode'),
                 'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.S01E01.mkv': rule(show='show'),
                 'F/Pack/Pack.S01E02.English.srt': rule(
@@ -7099,6 +7125,7 @@ class LibraryTests(TestCase):
                 'F/Other.S01E02.mkv': placement('episode'),
                 'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Other.S01E02.mkv': rule(show='other'),
                 'F/Pack/Pack.S01E02.English.srt': rule(
@@ -7120,6 +7147,7 @@ class LibraryTests(TestCase):
                 'F/Show.W.S01E02.x.mkv': placement('episode'),
                 'F/Show.X.S01E02.x.mkv': placement('episode'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.W.S01E02.x.mkv': rule(show='w'),
                 'F/Show.X.S01E02.x.mkv': rule(show='x'),
@@ -7135,6 +7163,7 @@ class LibraryTests(TestCase):
                 'F/Show.W.S01E02.x.mkv': placement('episode'),
                 'F/Subs/Show.X.S01E02/2_English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.W.S01E02.x.mkv': rule(show='w'),
                 'F/Subs/Show.X.S01E02/2_English.srt': rule(show='x'),
@@ -7154,6 +7183,7 @@ class LibraryTests(TestCase):
                 'F/Film.W.S01E02.x.mkv': placement('movie'),
                 'F/Film.X.S01E02.x.mkv': placement('movie'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Film.W.S01E02.x.mkv': rule(movie='w'),
                 'F/Film.X.S01E02.x.mkv': rule(movie='x'),
@@ -7169,6 +7199,7 @@ class LibraryTests(TestCase):
                 'F/Show.W.S01E02.x.mkv': placement('episode'),
                 'F/Subs/Show.W.S01E02.x/2_English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.W.S01E02.x.mkv': rule(show='w'),
                 'F/Subs/Show.W.S01E02.x/2_English.srt': rule(show='x'),
@@ -7184,6 +7215,7 @@ class LibraryTests(TestCase):
                 'F/Same.mkv': placement('movie'),
                 'F/Pack/Film.English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Film.mkv': rule(movie='other'),
                 'F/Same.mkv': rule(movie='film'),
@@ -7206,6 +7238,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E02.mkv': placement('episode'),
                 'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.S01E02.mkv': rule(other='other'),
                 'F/Pack/Pack.S01E02.English.srt': rule(subtitle_folder=True),
@@ -7225,6 +7258,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E02.mkv': placement('episode'),
                 'F/Pack/Pack.S01E02.English.srt': placement('subtitle'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Show.S01E02.mkv': None,
                 'F/Pack/Pack.S01E02.English.srt': rule(
@@ -7246,6 +7280,7 @@ class LibraryTests(TestCase):
                 'F/Film.mkv': placement('movie'),
                 'F/Pack/Film.nfo': placement('nfo'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'F/Pack/Film.nfo': rule(subtitle_folder=True)}
 
             with t.assertRaises(ValueError) as caught:
@@ -7265,6 +7300,7 @@ class LibraryTests(TestCase):
                 'F/Show.S01E01.mkv': placement('episode'),
                 'F/Show.S01E02.mkv': placement('episode'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {
                 'F/Subs/Show.S01E02/2_English.srt': rule(subtitle_folder=True),
             }
@@ -7275,6 +7311,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes a kept video for a folder without a video'):
             t.library._placements = {'movies/m/m.mkv': placement('keep')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'S/Subs/2_English.srt': rule(movie='m')}
             t.library._video_folders = frozenset(('S',))
             t.library._film_media = film_media(
@@ -7287,6 +7324,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('takes a video of its own folder before a kept video'):
             t.library._placements = {'F/Film.mp4': placement('movie')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'F/Subs/2_English.srt': rule(movie='m')}
             t.library._kept_videos = {'movies/m': ['movies/m/m.mkv']}
 
@@ -7296,6 +7334,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('raises ValueError for an unmatched own video'):
             t.library._placements = {'S/Show.mkv': placement('episode')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'S/Other.srt': rule(movie='m')}
             t.library._kept_videos = {'movies/m': ['movies/m/m.mkv']}
 
@@ -7309,6 +7348,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('counts a placed video without a listed video'):
             t.library._placements = {'S/p.mkv': placement('movie')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'L/a.srt': rule(movie='p')}
             t.library._video_folders = frozenset(('S',))
             t.library._film_media = film_media(
@@ -7321,6 +7361,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('counts only a kept video beside a listed video'):
             t.library._placements = {'S/p.mkv': placement('movie')}
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'L/a.srt': rule(movie='p')}
             t.library._video_folders = frozenset(('L',))
             t.library._film_media = film_media(
@@ -7340,6 +7381,7 @@ class LibraryTests(TestCase):
                 'S/p.en.mkv': placement('movie'),
                 'S/p.en.mp4': placement('movie'),
             }
+            t.library.__dict__.pop('_videos', None)
             t.library._rules = {'L/b.srt': rule(movie='p', label='en')}
             t.library._video_folders = frozenset(('S',))
             t.library._film_media = film_media(
