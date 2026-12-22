@@ -992,6 +992,20 @@ class CatalogTests(TestCase):
                 {'episode_digits': 3},
                 "episode_digits without show in the rule 'x'",
             ),
+            (
+                {'readme': True},
+                (
+                    "readme without show, movie or other in the rule 'x'; "
+                    'give the rule the folder of the README.md'
+                ),
+            ),
+            (
+                {'collection': 'saga', 'extra': True, 'readme': True},
+                (
+                    "readme without show, movie or other in the rule 'x'; "
+                    'give the rule the folder of the README.md'
+                ),
+            ),
         ):
             with t.subTest(
                 'raises ValueError on a key without its partners', **table
@@ -1114,6 +1128,19 @@ class CatalogTests(TestCase):
             ret = t.catalog._rules
 
             t.assertEqual(len(ret), 1)
+
+        with t.subTest('reads readme on a rule with an action'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'readme': True, 'action': 'remove'}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(
+                list(map(plain, ret)),
+                [Rule(match='x', readme=True, action='remove')],
+            )
 
         with t.subTest('reads false in each truth-value key'):
             t.catalog._tables = {
