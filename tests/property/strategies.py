@@ -64,6 +64,8 @@ LATE_DATE = '2001-02-04'
 NO_ENTRY = 'no entry'
 # The code of an episode that no drawn video takes.
 MISSING_KEY = 's01e00'
+# The show that a departure moves into. No drawn name takes its letter.
+DEPARTURE_SHOW = 'xx'
 
 
 def held_show_inputs() -> st.SearchStrategy['Show']:
@@ -288,6 +290,28 @@ def one_in(count: int) -> st.SearchStrategy[bool]:
     return st.integers(1, count).map(lambda number: number == count)
 
 
+@st.composite
+def departures(draw: st.DrawFn, show: 'Show') -> 'Show':
+    """Draw `show` in most draws. In a few draws with kept videos
+    (`one_in`), draw `show` with 1 departure in place of its arrivals,
+    moved videos, and neighbour, and without the faults `NO_ENTRY` and
+    `left out`, which can stop `plan` first. Its folder then takes no
+    new video, so `plan` stops on its kept entries, which no new
+    INFO.yaml takes."""
+    if not show.kept or not draw(one_in(8)):
+        return show
+    taken = [episode.number for episode in show.kept]
+    number = draw(KEPT_NUMBERS.filter(lambda number: number not in taken))
+    departure = Episode(number, draw(TITLES))
+    return show._replace(
+        arrivals=(),
+        moved=(),
+        neighbour=None,
+        faults=show.faults - {NO_ENTRY, 'left out'},
+        departures=(departure,),
+    )
+
+
 class Neighbour(NamedTuple):
     """A second show folder of the library with 1 old INFO.yaml, whose
     videos a rule moves into the season folder of the show. `verified` is
@@ -340,7 +364,8 @@ class Show(NamedTuple):
     into this one, or None. `rule_group` is the group that the rules of
     the moved videos set, or '' for none. `old_streams` states whether
     each old entry holds `OLD_RESOLUTION`. `faults` holds the faults of
-    the show (`FAULTS`, `NO_ENTRY`)."""
+    the show (`FAULTS`, `NO_ENTRY`). `departures` holds the videos of its
+    season folder that a rule moves into the show `DEPARTURE_SHOW`."""
 
     name: str
     group: str
@@ -353,6 +378,7 @@ class Show(NamedTuple):
     rule_group: str = ''
     old_streams: bool = False
     faults: frozenset[str] = frozenset()
+    departures: tuple[Episode, ...] = ()
 
     def write(self, work: Path) -> None:
         """Write the drive into `work/library`, and the inputs of `plan`
@@ -392,6 +418,7 @@ class Show(NamedTuple):
             *self.kept_paths,
             *self._moved_paths,
             *self._neighbour.paths,
+            *self._departure_paths,
             *self._arrival_paths,
         ]
 
@@ -424,6 +451,14 @@ class Show(NamedTuple):
         return self.neighbour or Neighbour('', ())
 
     @property
+    def _departure_paths(self) -> list[str]:
+        """The path of each departure in the season folder of the show."""
+        return [
+            f'shows/{self.name}/s01/{self._library_name(episode)}'
+            for episode in self.departures
+        ]
+
+    @property
     def _arrival_paths(self) -> list[str]:
         """The path of each arrival: a release name in title case, with
         the CRC32 tag of the arrival."""
@@ -445,6 +480,7 @@ class Show(NamedTuple):
             *self.kept,
             *self.moved,
             *self._neighbour.videos,
+            *self.departures,
             *self.arrivals,
         ]
 
@@ -553,15 +589,20 @@ class Show(NamedTuple):
     def catalog(self) -> str:
         """The catalog: a `remove` rule with `kept_entries` for the old
         INFO.yaml when a video arrives or moves, the rules of the
-        neighbour, a rule that places each moved video, a `keep` rule for
-        the library folder, and a rule that places each arrival."""
+        neighbour, a rule that places each moved video, a rule that places
+        each departure, a `keep` rule for the library folder, and a rule
+        that places each arrival."""
         rules = []
-        if self.kept and (self.arrivals or self.moved or self.neighbour):
+        if self.kept and (
+            self.arrivals or self.moved or self.neighbour or self.departures
+        ):
             rules.append(self._remove_rule)
         if self.neighbour:
             rules.append(self._neighbour_rules)
         if self.moved:
             rules.append(self._moved_rule)
+        if self.departures:
+            rules.append(self._departure_rule)
         if self.kept:
             rules.append(KEEP_RULE)
         if self.arrivals:
@@ -635,6 +676,18 @@ class Show(NamedTuple):
             f"show = '{self.name}'\n"
             'regular_seasons = 2\n'
             f'{self._group_line}'
+        )
+
+    @property
+    def _departure_rule(self) -> str:
+        """The rule that places each departure in the show
+        `DEPARTURE_SHOW`."""
+        paths = '|'.join(map(re.escape, self._departure_paths))
+        return (
+            '[[rule]]\n'
+            f"match = '^({paths})$'\n"
+            f"show = '{DEPARTURE_SHOW}'\n"
+            'regular_seasons = 2\n'
         )
 
     @property

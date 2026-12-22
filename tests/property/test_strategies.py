@@ -22,6 +22,7 @@ from tests.property.strategies import (
     carry_inputs,
     crc32_block,
     crc32_tests,
+    departures,
     faults,
     held_show_inputs,
     missing_keys,
@@ -132,6 +133,13 @@ RANGE_INFO = (
     'crc32:\n'
     "  jk.qv.s01e01.kk.mkv: '00000001'\n"
 )
+# A video of SHOW that a rule moves into the show xx.
+DEPARTURE = 'shows/jk.qv/s01/jk.qv.s01e05.jj.mkv'
+DEPARTURE_RULE = {
+    'match': '^(shows/jk\\.qv/s01/jk\\.qv\\.s01e05\\.jj\\.mkv)$',
+    'show': 'xx',
+    'regular_seasons': 2,
+}
 
 
 class NamesTests(TestCase):
@@ -324,6 +332,17 @@ class ShowTests(TestCase):
                     'shows/qq/INFO.yaml': NEIGHBOUR_INFO.encode(),
                 },
             )
+        with t.subTest('a departure'):
+            ret = SHOW._replace(departures=(Episode(5, 'jj'),)).drive
+            t.assertEqual(
+                ret,
+                {
+                    KEPT: bytes([1]) * 10,
+                    DEPARTURE: bytes([5]) * 10,
+                    ARRIVAL: bytes([102]) * 10,
+                    'shows/jk.qv/INFO.yaml': INFO.encode(),
+                },
+            )
 
     def test_info(t) -> None:
         cases = {
@@ -447,6 +466,10 @@ class ShowTests(TestCase):
                 ],
             ),
             'arrivals only': (SHOW._replace(kept=()), [ARRIVAL_RULE]),
+            'a departure': (
+                SHOW._replace(arrivals=(), departures=(Episode(5, 'jj'),)),
+                [REMOVE_RULE, DEPARTURE_RULE, KEEP_RULE],
+            ),
             'moved videos': (
                 CARRY,
                 [REMOVE_RULE, MOVED_RULE, KEEP_RULE, ARRIVAL_RULE],
@@ -719,6 +742,50 @@ def shares(
 
     count()
     return {name: counts[name] / counts['draws'] for name in conditions}
+
+
+class DeparturesTests(TestCase):
+    """Tests for tests.property.strategies.departures, through
+    held_show_inputs, neighbours, faults, and missing_keys, over 500
+    draws."""
+
+    def test_departures(t) -> None:
+        drawn = (
+            held_show_inputs()
+            .flatmap(neighbours)
+            .flatmap(faults)
+            .flatmap(missing_keys)
+            .flatmap(departures)
+        )
+        conditions = {
+            'no departure, or 1 alone of a free number, late date at most': (
+                lambda show: (
+                    not show.departures
+                    or (
+                        len(show.departures) == 1
+                        and show.faults <= {'late date'}
+                        and not (show.arrivals or show.moved or show.neighbour)
+                        and show.departures[0].number
+                        not in {episode.number for episode in show.kept}
+                    )
+                )
+            ),
+            'a departure from a folder with kept videos': lambda show: (
+                show.departures and show.kept
+            ),
+        }
+
+        ret = shares(drawn, conditions)
+
+        t.assertEqual(
+            ret[
+                'no departure, or 1 alone of a free number, late date at most'
+            ],
+            1,
+        )
+        t.assertGreaterEqual(
+            ret['a departure from a folder with kept videos'], 0.02
+        )
 
 
 class NeighbourTests(TestCase):
