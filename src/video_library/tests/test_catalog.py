@@ -1076,6 +1076,16 @@ class CatalogTests(TestCase):
              "bad season in the rule 'x': ''; an integer"),
             ([{'match': 'x', 'season': True}],
              "bad season in the rule 'x': True; an integer"),
+            ([{'match': 'x', 'extra': 'no'}],
+             "bad extra in the rule 'x': 'no'; true or false"),
+            ([{'match': 'x', 'tagless': 'no'}],
+             "bad tagless in the rule 'x': 'no'; true or false"),
+            ([{'match': 'x', 'tagless': 'no', 'role': 'forced'}],
+             "bad tagless in the rule 'x': 'no'; true or false"),
+            ([{'match': 'x', 'subtitle_folder': 1}],
+             "bad subtitle_folder in the rule 'x': 1; true or false"),
+            ([{'match': 'x', 'readme': 'no'}],
+             "bad readme in the rule 'x': 'no'; true or false"),
             ([{'match': 'good'}, {'match': 'x', 'pad': 2.0}],
              "bad pad in the rule 'x': 2.0; an integer"),
             ([{'match': 'x', 'show': 5, 'pattern': 5}],
@@ -1104,6 +1114,24 @@ class CatalogTests(TestCase):
             ret = t.catalog._rules
 
             t.assertEqual(len(ret), 1)
+
+        with t.subTest('reads false in each truth-value key'):
+            t.catalog._tables = {
+                'rule': [
+                    {
+                        'match': 'x',
+                        'extra': False,
+                        'tagless': False,
+                        'subtitle_folder': False,
+                        'readme': False,
+                    }
+                ]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(list(map(plain, ret)), [Rule(match='x')])
 
         collection = {'match': 'y', 'movie': 'film', 'collection': 'saga'}
         for title, table, message in (

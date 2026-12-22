@@ -1987,6 +1987,21 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_bad_tagless_stops(t) -> None:
+        t.inputs['catalog'].write_text(
+            f"{CATALOG}[[rule]]\nmatch = 'x'\ntagless = 'no'\n"
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            "plan stopped: bad tagless in the rule 'x': 'no'; true or false\n",
+        )
+        t.assertFalse(t.out.exists())
+
     def test_plan_other_name_without_a_stem(t) -> None:
         listing = t.inputs['listing'].read_text()
         t.inputs['listing'].write_text(f'{listing}f\t10\tClip.mp4\n')
