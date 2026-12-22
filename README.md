@@ -521,9 +521,9 @@ python3 -I bin/video-library <command> \
   through a link, before it reads the drive for that row:
   `run stopped: path leaves the root: <path>`.
   `delete` also runs the plan check first. When the check refuses an
-  input, such as an `INFO.yaml` of `preview/` that is not UTF-8,
-  `preflight`, `apply` and `delete` print the reason after `check stopped:`
-  and exit with 1.
+  input, such as an `INFO.yaml` of `preview/` that is not UTF-8 or that
+  holds more than 1048576 bytes, `preflight`, `apply` and `delete` print
+  the reason after `check stopped:` and exit with 1.
 - `--scope <new folder>` limits `preflight` and `apply` to the rows of one
   new folder. A scoped run removes no folder.
 - `--preview <folder>` gives the plan check of `preflight`, `apply` and
