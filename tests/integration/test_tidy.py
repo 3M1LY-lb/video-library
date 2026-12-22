@@ -1103,6 +1103,37 @@ class TidyFilmPlanTests(TestCase):
                 [row for row in run.rows if row[0] in ('move', 'remove')], []
             )
 
+        with t.subTest('(b1) a tidy film folder without a .nfo file'):
+            names = [
+                f'{NEW}/film.x-poster.jpg',
+                f'{NEW}/film.x.mkv',
+                f'{NEW}/film.x.srt',
+            ]
+
+            run = film_run(t.base / 'b1', NEW, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(
+                run.tables,
+                {
+                    'rule': [
+                        {
+                            'match': r'^movies/film\.x/film\.x\-poster\.jpg\Z',
+                            'action': 'keep',
+                        },
+                        {
+                            'match': r'^movies/film\.x/film\.x\.srt\Z',
+                            'action': 'keep',
+                        },
+                        {
+                            'match': r'^movies/film\.x/',
+                            'movie': 'film.x',
+                            'tmdb': 1001,
+                        },
+                    ]
+                },
+            )
+
         with t.subTest('(c) a video with an old name in a tidy folder'):
             names = [
                 f'{NEW}/{VIDEO}.mkv',

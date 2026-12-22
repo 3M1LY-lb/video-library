@@ -628,6 +628,47 @@ class PlanCommandTests(TestCase):
         )
         t.assertEqual((t.out / 'plan.tsv').stat().st_mode & 0o777, 0o664)
 
+    def test_plan_followers_in_place(t) -> None:
+        stem = 'shows/show.x/show.x.s01e01.x'
+        files = (
+            f'{stem}.mkv',
+            f'{stem}-thumb.jpg',
+            f'{stem}.en.srt',
+            f'{stem}.nfo',
+        )
+        nfo = t.inputs['texts'] / f'{stem}.nfo'
+        nfo.parent.mkdir(parents=True, exist_ok=True)
+        nfo.write_text('<episodedetails><title>x</title></episodedetails>\n')
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/show[.]x/'\nshow = 'show.x'\n"
+            'regular_seasons = 1\n'
+        )
+        t.inputs['listing'].write_text(
+            ''.join(f'f\t10\t{path}\n' for path in files)
+        )
+
+        planned = run(*t.plan_arguments)
+        checked = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+            '--catalog', str(t.inputs['catalog']),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stderr)
+        t.assertEqual(
+            (t.out / 'plan.tsv').read_text().splitlines(),
+            [
+                f'keep\t{stem}-thumb.jpg\t{stem}-thumb.jpg\t',
+                f'keep\t{stem}.en.srt\t{stem}.en.srt\t',
+                f'keep\t{stem}.mkv\t{stem}.mkv\t',
+                f'keep\t{stem}.nfo\t{stem}.nfo\t',
+                'create\t\tshows/show.x/INFO.yaml\t',
+            ],
+        )
+        t.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+
     def test_plan_control_characters(t) -> None:
         notes = t.inputs['texts'] / FILM / 'notes.txt'
         notes.write_text(

@@ -389,14 +389,17 @@ class LibraryTests(TestCase):
             'shows/x/in.place.mkv': placement('extra'),
             'shows/x/in.place.jpg': placement('artwork', extension='jpg'),
             'New/moved.mkv': placement('episode'),
+            'shows/x/Case.mkv': placement('episode'),
             'shows/x/kept.mkv': placement('keep'),
             'shows/x/renamed.mkv': placement('keep'),
         }
         t.library.actor_namesakes = frozenset({'b/.actors/A_B.jpg'})
         t.library._targets = {
+            'a/.actors/A_B.jpg': 'movies/f/.actors/A_B.jpg',
             'shows/x/in.place.mkv': 'shows/x/in.place.mkv',
             'shows/x/in.place.jpg': 'shows/x/in.place.jpg',
             'New/moved.mkv': 'shows/x/moved.mkv',
+            'shows/x/Case.mkv': 'shows/x/case.mkv',
             'shows/x/kept.mkv': 'shows/x/kept.mkv',
             'shows/x/renamed.mkv': 'shows/x/renamed.wide.mkv',
         }
@@ -416,12 +419,16 @@ class LibraryTests(TestCase):
             ret = t.library._action('shows/x/in.place.mkv')
             t.assertEqual(ret, 'keep')
 
-        with t.subTest('moves a non-video at its own path'):
+        with t.subTest('keeps a non-video at its own path'):
             ret = t.library._action('shows/x/in.place.jpg')
-            t.assertEqual(ret, 'move')
+            t.assertEqual(ret, 'keep')
 
         with t.subTest('moves a video to another path'):
             ret = t.library._action('New/moved.mkv')
+            t.assertEqual(ret, 'move')
+
+        with t.subTest('moves a video onto its path in another case'):
+            ret = t.library._action('shows/x/Case.mkv')
             t.assertEqual(ret, 'move')
 
         with t.subTest('keeps a kept file at its own path'):
