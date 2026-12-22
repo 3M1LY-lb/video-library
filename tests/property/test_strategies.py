@@ -32,6 +32,7 @@ from tests.property.strategies import (
     neighbours,
     old_keys,
     overrides,
+    parity_inputs,
     plan_options,
     shows,
 )
@@ -932,3 +933,34 @@ class FaultsTests(TestCase):
         for name, condition in conditions.items():
             with t.subTest(name):
                 find(drawn, condition, settings=REACH)
+
+
+class ParityInputsTests(TestCase):
+    """Tests for tests.property.strategies.parity_inputs: a sub-case passes
+    when `find` draws a show that holds the parts that it names."""
+
+    def test_parity_inputs(t) -> None:
+        conditions = {
+            'a failed row beside a fault': lambda show: (
+                show.faults and 'mismatch' in results(show)
+            ),
+            'a neighbour beside kept entries under 1 range key': lambda show: (
+                show.neighbour is not None and show.old_keys == 'range'
+            ),
+            'a rule group beside a neighbour': lambda show: (
+                show.rule_group and show.neighbour is not None
+            ),
+            'an old CRC32 value tested on the date of the run, no fault': (
+                lambda show: (
+                    not show.faults
+                    and show.verified == '2001-02-03'
+                    and old_crc32(show)
+                )
+            ),
+            'a rule group beside a moved video, no fault': lambda show: (
+                not show.faults and show.rule_group and show.moved
+            ),
+        }
+        for name, condition in conditions.items():
+            with t.subTest(name):
+                find(parity_inputs(), condition, settings=REACH)

@@ -1,0 +1,197 @@
+"""The parity property of the carry of old INFO.yaml values, on the drawn
+inputs of `parity_inputs` (`tests.property.parity`), and the tests of the
+harness."""
+
+from pathlib import Path
+from subprocess import CalledProcessError
+from unittest import TestCase
+from unittest.mock import MagicMock, Mock, patch
+
+from hypothesis import example, given
+
+from tests.property.parity import (
+    ROOT,
+    git_environment,
+    parity,
+    reference_library,
+)
+from tests.property.strategies import (
+    VERIFIED_ON,
+    Episode,
+    Neighbour,
+    Show,
+    parity_inputs,
+)
+
+# A kept video, and a moved video with an old CRC32 value whose test date
+# is the date of the run.
+RUN_DATE = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'),),
+    arrivals=(),
+    moved=(Episode(2, 'kk', True),),
+    verified=VERIFIED_ON,
+)
+# A moved video whose rule sets another group than its old entry.
+GROUP_BY_RULE = RUN_DATE._replace(
+    moved=(Episode(2, 'kk', group='QQ'),), verified='', rule_group='RR'
+)
+# 2 kept videos, the second with an old CRC32 value, an arrival, and both
+# faults of FAULTS, so that 2 stops meet in 1 run of `plan`.
+BOTH_FAULTS = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'), Episode(3, 'kk', True)),
+    arrivals=(Episode(2, 'jj'),),
+    verified=VERIFIED_ON,
+    faults=frozenset({'late date', 'left out'}),
+)
+# A neighbour that keeps the entries of its videos, so that the kept
+# values of 2 old files meet in 1 new INFO.yaml under 2 test dates.
+MERGED_DATES = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk', True),),
+    arrivals=(),
+    verified='2000-01-01',
+    neighbour=Neighbour(
+        'qq', (Episode(3, 'jj', True, 'HH'),), '2000-06-15', kept=True
+    ),
+)
+# A kept video with a CRC32 row that passes, and a moved video whose old
+# entry holds `damaged: suspect` and that has no CRC32 row of this run.
+CARRIED_SUSPECT = RUN_DATE._replace(
+    kept=(Episode(1, 'kk', True, result='ok'),),
+    moved=(Episode(2, 'kk', suspect=True),),
+)
+# A moved video whose CRC32 row of this run fails its old CRC32 value.
+FAILED_ROW = RUN_DATE._replace(
+    moved=(Episode(2, 'kk', True, result='mismatch'),)
+)
+# A commit hash of 40 hex digits.
+COMMIT = 'a' * 40
+# The source of a module with a class Library.
+LIBRARY = 'class Library:\n    pass\n'
+
+
+class PlanParityTests(TestCase):
+    """Property tests for video_library.cli.main, command `plan`: the
+    candidate Library answers as the reference Library."""
+
+    @given(parity_inputs())
+    @example(RUN_DATE)
+    @example(GROUP_BY_RULE)
+    @example(BOTH_FAULTS)
+    @example(MERGED_DATES)
+    @example(CARRIED_SUSPECT)
+    @example(FAILED_ROW)
+    def test_plan(t, show: Show) -> None:
+        """With the candidate, `plan` gives the exit code, the printed
+        lines, and each file of the plan folder that it gives with the
+        reference: its table and each new INFO.yaml, byte for byte, or the
+        same stop."""
+        ret = parity(show)
+        t.assertEqual(ret.candidate, ret.reference)
+
+
+class ParityTests(TestCase):
+    """Tests for tests.property.parity.parity."""
+
+    @patch('tests.property.parity.reference_library', autospec=True)
+    def test_parity(t, reference: MagicMock) -> None:
+        reference.return_value = Mock(
+            spec=[], side_effect=ValueError('the reference stops')
+        )
+
+        ret = parity(RUN_DATE)
+
+        t.assertEqual(
+            (ret.reference['code'], ret.reference['stdout']),
+            (b'1', b'plan stopped: the reference stops\n'),
+        )
+        t.assertEqual(ret.candidate['code'], b'0')
+
+
+class ReferenceLibraryTests(TestCase):
+    """Tests for tests.property.parity.reference_library."""
+
+    def test_reference_library(t) -> None:
+        with t.subTest('the class Library of SOURCE at REFERENCE'):
+            ret = reference_library()
+            t.assertEqual(
+                (ret.__name__, ret.__module__),
+                ('Library', 'video_library.library_reference'),
+            )
+        # A folder below the repository, without a git folder of its own.
+        with t.subTest('stops below another repository'):
+            with (
+                patch('tests.property.parity.ROOT', ROOT / 'tests'),
+                t.assertRaises(CalledProcessError) as caught,
+            ):
+                reference_library.__wrapped__()
+            t.assertIn('not a git repository', caught.exception.stderr)
+        with t.subTest(
+            'reads the blob of a commit hash, without replace refs'
+        ):
+            with (
+                patch('tests.property.parity.REFERENCE', COMMIT),
+                patch('tests.property.parity.run', autospec=True) as run,
+                patch(
+                    'tests.property.parity.git_environment', autospec=True
+                ) as environment,
+                patch.dict('sys.modules'),
+            ):
+                run.return_value.stdout = LIBRARY
+
+                ret = reference_library.__wrapped__()
+            t.assertEqual(ret.__name__, 'Library')
+            run.assert_called_once_with(
+                [
+                    'git',
+                    '--no-replace-objects',
+                    'show',
+                    f'{COMMIT}:src/video_library/library.py',
+                ],
+                cwd=ROOT,
+                env=environment.return_value,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        with t.subTest('raises ValueError when REFERENCE is no commit hash'):
+            with (
+                patch('tests.property.parity.REFERENCE', 'HEAD~1'),
+                patch('tests.property.parity.run', autospec=True) as run,
+                patch('tests.property.parity.git_environment', autospec=True),
+                patch.dict('sys.modules'),
+                t.assertRaises(ValueError) as caught,
+            ):
+                reference_library.__wrapped__()
+            t.assertEqual(
+                str(caught.exception),
+                "REFERENCE is not HEAD or a commit hash: 'HEAD~1'",
+            )
+            run.assert_not_called()
+
+
+class GitEnvironmentTests(TestCase):
+    """Tests for tests.property.parity.git_environment."""
+
+    @patch('tests.property.parity.ROOT', Path('/top/repository'))
+    @patch.dict(
+        'tests.property.parity.environ',
+        {
+            'GIT_DIR': 'git-dir',
+            'GIT_CEILING_DIRECTORIES': 'ceiling',
+            'LC_ALL': 'locale',
+            'HOME': 'home',
+        },
+        clear=True,
+    )
+    def test_git_environment(t) -> None:
+        ret = git_environment()
+        t.assertEqual(
+            ret,
+            {'HOME': 'home', 'GIT_CEILING_DIRECTORIES': '/top', 'LC_ALL': 'C'},
+        )

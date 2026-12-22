@@ -87,6 +87,24 @@ def arrival_inputs() -> st.SearchStrategy['Show']:
     return shows(kept=(0, 0), arrivals=(1, 3))
 
 
+def parity_inputs() -> st.SearchStrategy['Show']:
+    """A show of `held_show_inputs` with the parts that the strategies of
+    the chain draw. A later strategy of the chain can replace a part that
+    an earlier one draws."""
+    return (
+        held_show_inputs()
+        .flatmap(crc32_tests)
+        .flatmap(old_keys)
+        .flatmap(neighbours)
+        .flatmap(overrides)
+        .flatmap(faults)
+        .flatmap(missing_keys)
+        .flatmap(fault_pairs)
+        .flatmap(departures)
+        .flatmap(kept_neighbours)
+    )
+
+
 @st.composite
 def shows(
     draw: st.DrawFn,
