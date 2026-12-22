@@ -41,16 +41,6 @@ _SIDES = frozenset(('shows',))
 _KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 _REMOVE = 'action = "remove"\n'
 _KEEP = 'action = "keep"\n'
-# The tables of a plan without streams and CRC32 results: a header alone.
-_NO_STREAMS = ['path']
-_NO_CRC32 = ['path\tsize\texpected\tactual\tresult']
-# The text of each input file of `plan` without a row that the tidy
-# writes: the 2 tables above, and a damage record, which has no header.
-_NO_ROWS = {
-    'no-streams.tsv': ''.join(f'{line}\n' for line in _NO_STREAMS),
-    'no-damage.tsv': '',
-    'no-crc32.tsv': ''.join(f'{line}\n' for line in _NO_CRC32),
-}
 # The file of each input of `plan` that the tidy writes, by its option.
 PLAN_FILES = {
     'listing': 'listing.tsv',
@@ -58,6 +48,16 @@ PLAN_FILES = {
     'damage': 'no-damage.tsv',
     'crc32': 'no-crc32.tsv',
     'catalog': 'catalog.toml',
+}
+# The tables of a plan without streams and CRC32 results: a header alone.
+_NO_STREAMS = ['path']
+_NO_CRC32 = ['path\tsize\texpected\tactual\tresult']
+# The text of each input file of `plan` without a row that the tidy
+# writes: the 2 tables above, and a damage record, which has no header.
+_NO_ROWS = {
+    PLAN_FILES['streams']: ''.join(f'{line}\n' for line in _NO_STREAMS),
+    PLAN_FILES['damage']: '',
+    PLAN_FILES['crc32']: ''.join(f'{line}\n' for line in _NO_CRC32),
 }
 # The options of a ruling on a file of a film that no rule places.
 # `FilmTidy._recommendation` recommends the second for a file of the film

@@ -109,9 +109,9 @@ TIDY_OUT_HELP = (
     'without a row.'
 )
 TIDY_NOTE = (
-    'note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a '
-    'video without an entry in the old INFO.yaml gets no stream keys, no '
-    'damage mark and no CRC32 value'
+    f'note: {PLAN_FILES["streams"]}, {PLAN_FILES["damage"]} and '
+    f'{PLAN_FILES["crc32"]} hold no row: a video without an entry in the '
+    'old INFO.yaml gets no stream keys, no damage mark and no CRC32 value'
 )
 
 
