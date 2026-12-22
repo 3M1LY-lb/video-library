@@ -223,22 +223,22 @@ video-library plan --listing listing.tsv --streams streams.tsv \
   --catalog catalog.toml --verified-on 2026-01-01 --out out
 ```
 
-`plan` writes these files to the `--out` folder:
+`plan` writes to the `--out` folder:
 
-- `plan.tsv`: one row per change, with 4 fields: the action, the old
-  path, the new path, and the id of an open ruling. The actions are:
+- `plan.tsv`: one row per change: the action, the old path, the new
+  path, and the id of an open ruling. The actions are:
   - `move`: rename the file to the new path.
   - `remove`: move the file to `_removed/`.
-  - `delete`: the command `delete` deletes the file.
+  - `delete`: the command `delete` deletes it.
   - `create`: make the new file from `preview/`.
-  - `keep`: leave the file. The old and new paths are equal. A kept
-    file that takes a new width gets a `move` row.
-  - `rmdir`: remove the old folder after it is empty.
+  - `keep`: leave the file at its path. A new width gives a `move` row.
+  - `rmdir`: remove the emptied old folder.
 - `PLAN.txt`: the rows by new folder, for review.
 - `RULINGS.txt`: each open case, its options, the recommendation, and
   the rows that it holds back.
 - `DISAGREEMENTS.txt`: each fact of an old name that the stream table
-  contradicts.
+  contradicts, then the blocks `DAMAGE RECORD OVERRULED`,
+  `CARRIED DAMAGE MARK CLEARED`, and `CRC32 TEST DATES`, each when not empty.
 - `preview/`: each `INFO.yaml`, release-notes file, and `.nomedia` that
   `apply` creates.
 
