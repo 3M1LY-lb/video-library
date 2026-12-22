@@ -1450,7 +1450,7 @@ def _read_info(file: Path, path: str) -> InfoText:
 def _info_item(path: str) -> InfoItem:
     """Return the INFO.yaml item of a video by its new path in a library
     folder, with the episode code of its name. A video under `extras/`
-    holds no episode code, as in `Library._kept_item`."""
+    holds no episode code, as in `Carryover._kept_item`."""
     inner = path.split('/', 2)[2]
     folder, _, name = inner.rpartition('/')
     found = _EPISODE_NAME.search(name)

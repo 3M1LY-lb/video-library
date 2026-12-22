@@ -279,7 +279,7 @@ class Library:
     @cached_property
     def cleared_suspects(self) -> list[tuple[str, str]]:
         """The videos with a carried suspect value that pass the CRC32
-        (`_carried_suspects`): the old and the new path of each."""
+        (`Carryover.carried_suspects`): the old and the new path of each."""
         return [
             (path, self._targets[path])
             for path in sorted(self._carryover.carried_suspects)

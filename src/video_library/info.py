@@ -84,10 +84,10 @@ class InfoItem(NamedTuple):
     width: int = 2
     crc32_verified: str = ''
     # Whether the CRC32 value carries from the old file:
-    # `Library._carries_crc32`.
+    # `Carryover.carries_crc32`.
     crc32_carried: bool = False
     # Whether a CRC32 test of this run fails the value or reads another
-    # value than the old value: `Library._fails_crc32`.
+    # value than the old value: `Carryover.fails_crc32`.
     crc32_failed: bool = False
 
     @property
