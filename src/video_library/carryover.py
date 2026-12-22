@@ -91,7 +91,7 @@ class Carryover:
         for path, target in self._targets.items():
             folder = self._tree.place(path).folder
             name = path.rpartition('/')[2]
-            if name not in self.kept_entries.get(folder, {}):
+            if name not in self._kept_entries.get(folder, {}):
                 continue
             new_folder = self._tree.place(target).folder
             if new_folder == folder:
@@ -113,7 +113,7 @@ class Carryover:
         folder."""
         carried = {}
         for path, target in self._retargeted.items():
-            kept = self.kept_entries.get(self._tree.place(path).folder, {})
+            kept = self._kept_entries.get(self._tree.place(path).folder, {})
             if path.rpartition('/')[2] in kept and self._owns(path):
                 carried[path] = target
         return carried
@@ -165,7 +165,7 @@ class Carryover:
         return self._alone_folders
 
     @cached_property
-    def kept_entries(self) -> dict[str, dict[str, str]]:
+    def _kept_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml, by the folder of that
         file.
 
@@ -200,7 +200,7 @@ class Carryover:
             entry, has the new file name of a carried entry as its key.
         """
         entries = {
-            folder: dict(kept) for folder, kept in self.kept_entries.items()
+            folder: dict(kept) for folder, kept in self._kept_entries.items()
         }
         covered = []
         keys: dict[str, set[str]] = {}
@@ -211,7 +211,7 @@ class Carryover:
             )
             new = self._tree.place(target).folder
             name = target.rpartition('/')[2]
-            taken = self.kept_entries.get(new, {}) | entries.get(new, {})
+            taken = self._kept_entries.get(new, {}) | entries.get(new, {})
             if new == old:
                 entries[old][key] = rekeyed(entries[old][key], name)
             elif name in taken:
@@ -254,7 +254,7 @@ class Carryover:
         return kept
 
     @cached_property
-    def left_without_entry(self) -> frozenset[str]:
+    def _left_without_entry(self) -> frozenset[str]:
         """The old library folders of the renamed or moved videos whose
         file name is a kept key of that folder that they do not own. A
         folder counts only when the key has an owner or a kept file below
@@ -265,7 +265,7 @@ class Carryover:
                 self._tree.place(path).folder,
                 path.rpartition('/')[2],
             )
-            kept = self.kept_entries.get(folder, {})
+            kept = self._kept_entries.get(folder, {})
             if name not in kept or path in self.carried:
                 continue
             if key_owner(self._placements, folder, name) or any(
@@ -275,7 +275,7 @@ class Carryover:
                 left.add(folder)
         return frozenset(left)
 
-    def dropped_videos(self, folder: str) -> list[str]:
+    def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
         when the old INFO.yaml goes, with or without a new INFO.yaml.
 
@@ -290,7 +290,7 @@ class Carryover:
         if not (videos and old and old.kind != 'keep'):
             return []
         entries = self.old_infos[folder].entries
-        kept = self.kept_entries.get(folder, {})
+        kept = self._kept_entries.get(folder, {})
         left_out = entries.keys() - kept.keys()
         items = dict(zip(videos, self.kept_files[folder]))
         return [
@@ -301,7 +301,7 @@ class Carryover:
         ]  # fmt: skip
 
     @cached_property
-    def id_folders(self) -> dict[str, set[str]]:
+    def _id_folders(self) -> dict[str, set[str]]:
         """The library folders that take the TMDb id of each old INFO.yaml
         with an id, by the folder of that file: that folder, and the new
         folder of each renamed or moved video that owns its old file name
@@ -405,7 +405,7 @@ class Carryover:
         """The TMDb ids that the old files give each new INFO.yaml, by its
         folder, in the order of the old folders."""
         ids: dict[str, list[int]] = {}
-        for old, folders in sorted(self.id_folders.items()):
+        for old, folders in sorted(self._id_folders.items()):
             for folder in folders:
                 ids.setdefault(folder, []).append(self.old_infos[old].tmdb)
         return ids
@@ -417,7 +417,7 @@ class Carryover:
         The second term is wider than `Library._info_files`, which stops on
         such a folder unless an entry leaves it."""
         return self._video_folders | (
-            self.kept_entries.keys() & self._kept_videos.keys()
+            self._kept_entries.keys() & self._kept_videos.keys()
         )
 
     @cached_property
@@ -579,7 +579,7 @@ class Carryover:
     @cached_property
     def _orphans(self) -> list[str]:
         """The folders of `_entry_folders` outside `_alone_folders`, in the
-        order of `kept_entries`."""
+        order of `_kept_entries`."""
         return [
             folder
             for folder in self._entry_folders
@@ -588,11 +588,11 @@ class Carryover:
 
     @cached_property
     def _entry_folders(self) -> list[str]:
-        """The folders of `kept_entries` without a new video whose new
+        """The folders of `_kept_entries` without a new video whose new
         file takes kept entries or kept CRC32 values, or that keep a
         video. The CRC32 values count only without a kept entry."""
         folders = []
-        for folder in self.kept_entries:
+        for folder in self._kept_entries:
             facts = self.carried_entries[folder] or self.kept_crc32.get(folder)
             if folder not in self._video_folders and (
                 facts or folder in self._kept_videos
@@ -610,15 +610,15 @@ class Carryover:
     def _alone_folders(self) -> frozenset[str]:
         """The folders of `_entry_folders` that keep a video and lose a kept
         entry, or that a renamed or moved video leaves without its entry
-        (`left_without_entry`)."""
+        (`_left_without_entry`)."""
         return frozenset(
             folder
             for folder in self._entry_folders
                 if folder in self._kept_videos
                 and (
                     len(self.carried_entries[folder])
-                    < len(self.kept_entries[folder])
-                    or folder in self.left_without_entry
+                    < len(self._kept_entries[folder])
+                    or folder in self._left_without_entry
                 )
         )  # fmt: skip
 
@@ -640,7 +640,7 @@ class Carryover:
         `_file_folders`, in sorted order."""
         return [
             folder
-            for folder, reached in sorted(self.id_folders.items())
+            for folder, reached in sorted(self._id_folders.items())
                 if not reached & self._file_folders
         ]  # fmt: skip
 
@@ -652,11 +652,11 @@ class Carryover:
 
     def _dropped_in(self, folders: Iterable[str]) -> list[str]:
         """Return the kept videos of `folders` that lose their old entry
-        (`dropped_videos`), in sorted order."""
+        (`_dropped_videos`), in sorted order."""
         return sorted(
             video
             for folder in sorted(folders)
-            for video in self.dropped_videos(folder)
+            for video in self._dropped_videos(folder)
         )  # fmt: skip
 
     @cached_property
@@ -879,7 +879,7 @@ class Carryover:
             key = name
         else:
             key = entry_key(info.attributes, self._old_item(path))
-        kept = self.kept_entries.get(self._tree.place(path).folder, {})
+        kept = self._kept_entries.get(self._tree.place(path).folder, {})
         return None if key in kept else key
 
     @cached_property
@@ -945,7 +945,7 @@ class Carryover:
         keys = {}
         for folder, info in self.old_infos.items():
             names = {*info.entries, *info.crc32}
-            kept = self.kept_entries.get(folder, {})
+            kept = self._kept_entries.get(folder, {})
             keys[folder] = frozenset(names - kept.keys())
         return keys
 

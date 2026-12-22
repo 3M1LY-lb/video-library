@@ -83,7 +83,7 @@ class CarryoverTests(TestCase):
         t.assertEqual(ret, frozenset({'a.mkv'}))
 
     def test__folder_old_ids(t) -> None:
-        t.carryover.id_folders = {
+        t.carryover._id_folders = {
             'shows/y': {'shows/y', 'shows/z'},
             'shows/x': {'shows/x', 'shows/z'},
         }
@@ -124,7 +124,7 @@ class CarryoverTests(TestCase):
 
     @patch.object(Carryover, '_owns', autospec=True, return_value=True)
     def test__carried(t, owns: Mock) -> None:
-        t.carryover.kept_entries = {
+        t.carryover._kept_entries = {
             'movies/m': {'m.mkv': sentinel.m},
             'shows/x': {'x.s01e01.mkv': sentinel.x},
         }
@@ -213,7 +213,7 @@ class CarryoverTests(TestCase):
 
     @patch(f'{SRC}.key_owner', autospec=True)
     def test__left_without_entry(t, key_owner: Mock) -> None:
-        t.carryover.kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
+        t.carryover._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
         t.carryover.carried = {'shows/x/x.s01e02.mkv': 'shows/y/y.s01e02.mkv'}
         t.carryover._placements = sentinel.placements
         t.carryover._kept_paths = frozenset()
@@ -227,11 +227,11 @@ class CarryoverTests(TestCase):
              'shows/x/x.s01e03.mkv', frozenset()),
         ):  # fmt: skip
             with t.subTest(name):
-                t.carryover.__dict__.pop('left_without_entry', None)
+                t.carryover.__dict__.pop('_left_without_entry', None)
                 key_owner.reset_mock()
                 t.carryover._renamed = {path: 'shows/y/y.s01e09.mkv'}
 
-                ret = t.carryover.left_without_entry
+                ret = t.carryover._left_without_entry
 
                 t.assertEqual(ret, expected)
 
@@ -242,7 +242,7 @@ class CarryoverTests(TestCase):
              ['shows/x/x.s01e01.mkv', 'shows/y/x.s01e02.mkv'], frozenset()),
         ):  # fmt: skip
             with t.subTest(name):
-                t.carryover.__dict__.pop('left_without_entry', None)
+                t.carryover.__dict__.pop('_left_without_entry', None)
                 key_owner.reset_mock()
                 key_owner.return_value = ''
                 t.carryover._renamed = {
@@ -250,7 +250,7 @@ class CarryoverTests(TestCase):
                 }
                 t.carryover._kept_paths = frozenset(kept)
 
-                ret = t.carryover.left_without_entry
+                ret = t.carryover._left_without_entry
 
                 t.assertEqual(ret, expected)
                 key_owner.assert_called_once_with(
@@ -259,7 +259,7 @@ class CarryoverTests(TestCase):
 
     @patch.object(Carryover, '_owns', autospec=True, return_value=False)
     def test__leaving_entry_files(t, owns: Mock) -> None:
-        t.carryover.kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
+        t.carryover._kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
 
         with t.subTest('returns a file with a kept key that leaves'):
             t.carryover._targets = {
@@ -393,12 +393,12 @@ class CarryoverTests(TestCase):
                 'shows/x/x.s01e01.mkv': rule(action='remove'),
             }
 
-            ret = t.carryover.kept_entries
+            ret = t.carryover._kept_entries
 
             t.assertEqual(ret, {'shows/x': {'s02e01-s02e02': sentinel.kept}})
 
         with t.subTest('raises ValueError for a key that the file lacks'):
-            t.carryover.__dict__.pop('kept_entries', None)
+            t.carryover.__dict__.pop('_kept_entries', None)
             t.carryover._rules = {
                 'shows/x/INFO.yaml': rule(
                     action='remove', kept_entries=['s03e01-s03e02']
@@ -406,7 +406,7 @@ class CarryoverTests(TestCase):
             }
 
             with t.assertRaises(ValueError) as caught:
-                t.carryover.kept_entries
+                t.carryover._kept_entries
 
             t.assertEqual(
                 str(caught.exception),
@@ -458,11 +458,11 @@ class CarryoverTests(TestCase):
                 ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
             )
             t.carryover.old_infos = {'shows/x': old_info}
-            t.carryover.kept_entries = {
+            t.carryover._kept_entries = {
                 'shows/x': {'item of shows/x/kept.mkv': ''}
             }
 
-            ret = t.carryover.dropped_videos('shows/x')
+            ret = t.carryover._dropped_videos('shows/x')
 
             t.assertEqual(ret, ['shows/x/lost.mkv'])
 
@@ -475,9 +475,9 @@ class CarryoverTests(TestCase):
                 ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
             )
             t.carryover.old_infos = {'shows/x': old_info}
-            t.carryover.kept_entries = {}
+            t.carryover._kept_entries = {}
 
-            ret = t.carryover.dropped_videos('shows/x')
+            ret = t.carryover._dropped_videos('shows/x')
 
             t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
 
@@ -488,9 +488,9 @@ class CarryoverTests(TestCase):
             }
             old_info.entries = {'range': ''}
             t.carryover.old_infos = {'shows/x': old_info}
-            t.carryover.kept_entries = {}
+            t.carryover._kept_entries = {}
 
-            ret = t.carryover.dropped_videos('shows/x')
+            ret = t.carryover._dropped_videos('shows/x')
 
             t.assertEqual(
                 ret,
@@ -511,9 +511,9 @@ class CarryoverTests(TestCase):
                 ],
                 '',
             )
-            t.carryover.kept_entries = {'shows/x': {'range': ''}}
+            t.carryover._kept_entries = {'shows/x': {'range': ''}}
 
-            ret = t.carryover.dropped_videos('shows/x')
+            ret = t.carryover._dropped_videos('shows/x')
 
             t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
 
@@ -528,7 +528,7 @@ class CarryoverTests(TestCase):
                 t.read_text.reset_mock()
                 t.carryover._placements = placements
 
-                ret = t.carryover.dropped_videos(folder)
+                ret = t.carryover._dropped_videos(folder)
 
                 t.assertEqual(ret, [])
                 t.read_text.assert_not_called()
@@ -556,7 +556,7 @@ class CarryoverTests(TestCase):
             t.carryover._kept_videos = {}
             t.carryover._collection_folders = frozenset()
 
-            ret = t.carryover.id_folders
+            ret = t.carryover._id_folders
 
             t.assertEqual(
                 ret,
@@ -567,7 +567,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('keeps each id in a folder that gets a new file'):
-            vars(t.carryover).pop('id_folders', None)
+            vars(t.carryover).pop('_id_folders', None)
             t.carryover.old_infos = old_infos
             t.carryover._retargeted_folders = moves
             t.carryover.info_folders = frozenset(
@@ -576,7 +576,7 @@ class CarryoverTests(TestCase):
             t.carryover._kept_videos = {}
             t.carryover._collection_folders = frozenset()
 
-            ret = t.carryover.id_folders
+            ret = t.carryover._id_folders
 
             t.assertEqual(
                 ret,
@@ -587,14 +587,14 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('keeps each id in a folder that keeps a video'):
-            vars(t.carryover).pop('id_folders', None)
+            vars(t.carryover).pop('_id_folders', None)
             t.carryover.old_infos = old_infos
             t.carryover._retargeted_folders = moves
             t.carryover.info_folders = news
             t.carryover._kept_videos = {'shows/x': ['shows/x/x.s01e03.mkv']}
             t.carryover._collection_folders = frozenset()
 
-            ret = t.carryover.id_folders
+            ret = t.carryover._id_folders
 
             t.assertEqual(
                 ret,
@@ -605,7 +605,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('carries no id to a collection folder'):
-            vars(t.carryover).pop('id_folders', None)
+            vars(t.carryover).pop('_id_folders', None)
             t.carryover.old_infos = old_infos
             t.carryover._retargeted_folders = {
                 'movies/f1.2001/extras/b.mkv': ('movies/f1.2001', 'movies/c'),
@@ -614,7 +614,7 @@ class CarryoverTests(TestCase):
             t.carryover._kept_videos = {}
             t.carryover._collection_folders = frozenset({'movies/c'})
 
-            ret = t.carryover.id_folders
+            ret = t.carryover._id_folders
 
             t.assertEqual(
                 ret,
@@ -622,7 +622,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('raises ValueError on one old id for two new files'):
-            vars(t.carryover).pop('id_folders', None)
+            vars(t.carryover).pop('_id_folders', None)
             t.carryover.old_infos = {'shows/x\ty': Mock(spec=['tmdb'], tmdb=8)}
             t.carryover._retargeted_folders = {
                 'shows/x\ty/x.s01e01.mkv': ('shows/x\ty', 'shows/z'),
@@ -633,7 +633,7 @@ class CarryoverTests(TestCase):
             t.carryover._collection_folders = frozenset()
 
             with t.assertRaises(ValueError) as caught:
-                t.carryover.id_folders
+                t.carryover._id_folders
 
             t.assertEqual(
                 str(caught.exception),
@@ -644,7 +644,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('raises ValueError on an id of a collection folder'):
-            vars(t.carryover).pop('id_folders', None)
+            vars(t.carryover).pop('_id_folders', None)
             t.carryover.old_infos = {
                 'movies/c\td': Mock(spec=['tmdb'], tmdb=7)
             }
@@ -654,7 +654,7 @@ class CarryoverTests(TestCase):
             t.carryover._collection_folders = frozenset({'movies/c\td'})
 
             with t.assertRaises(ValueError) as caught:
-                t.carryover.id_folders
+                t.carryover._id_folders
 
             t.assertEqual(
                 str(caught.exception),
@@ -814,7 +814,7 @@ class CarryoverTests(TestCase):
 
     def test__info_folders(t) -> None:
         t.carryover._video_folders = frozenset({'shows/x', 'movies/f1'})
-        t.carryover.kept_entries = {'shows/k': {}, 'shows/e': {}}
+        t.carryover._kept_entries = {'shows/k': {}, 'shows/e': {}}
         t.carryover._kept_videos = {
             'shows/k': ['shows/k/k.s01e01.mkv'],
             'shows/v': ['shows/v/v.s01e01.mkv'],
@@ -864,7 +864,7 @@ class CarryoverTests(TestCase):
         rekeyed.side_effect = lambda entry, key: f'{entry} as {key}'
 
         with t.subTest('raises ValueError for a kept name of the new folder'):
-            t.carryover.kept_entries = {
+            t.carryover._kept_entries = {
                 'movies/m': {'m.mkv': 'carried'},
                 'movies/n': {'n.mkv': 'kept'},
             }
@@ -895,7 +895,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('raises ValueError for two entries of one new name'):
-            t.carryover.kept_entries = {
+            t.carryover._kept_entries = {
                 'movies/m': {'m.mkv': 'first carried'},
                 'movies/n': {'n.mkv': 'second carried'},
             }
@@ -914,7 +914,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('raises ValueError for kept names of two new folders'):
-            t.carryover.kept_entries = {
+            t.carryover._kept_entries = {
                 'movies/m': {'m.mkv': 'carried'},
                 'movies/n': {'n.mkv': 'kept', 'r.mkv': 'kept'},
                 'movies/p': {'p.mkv': 'carried'},
@@ -938,7 +938,7 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('names the library folder of a season folder'):
-            t.carryover.kept_entries = {
+            t.carryover._kept_entries = {
                 'shows/y': {'y.mkv': 'carried'},
                 'shows/x': {'x.s01e01.mkv': 'kept'},
             }
@@ -954,7 +954,7 @@ class CarryoverTests(TestCase):
             )
 
         t.carryover.__dict__.pop('carried_entries', None)
-        t.carryover.kept_entries = {
+        t.carryover._kept_entries = {
             'movies/m': {'m.mkv': 'carried', 'kept.mkv': 'kept'},
             'shows/x': {'s01e01-s01e02': 'range', 'x.s01e03.mkv': 'episode'},
         }
@@ -978,7 +978,9 @@ class CarryoverTests(TestCase):
                 },
             },
         )
-        t.assertEqual(t.carryover.kept_entries['movies/m']['m.mkv'], 'carried')
+        t.assertEqual(
+            t.carryover._kept_entries['movies/m']['m.mkv'], 'carried'
+        )
 
     def test__kept_crc32(t) -> None:
         values = {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}
@@ -1371,7 +1373,7 @@ class CarryoverTests(TestCase):
         t.carryover._tree.place.return_value = Mock(
             spec=['folder'], folder='shows/x'
         )
-        t.carryover.kept_entries = {}
+        t.carryover._kept_entries = {}
 
         with t.subTest('takes the name that the video owns'):
             owns.return_value = True
@@ -1409,7 +1411,7 @@ class CarryoverTests(TestCase):
         with t.subTest('takes no key that the folder keeps'):
             owns.return_value = False
             entry_key.return_value = 's01-s02'
-            t.carryover.kept_entries = {'shows/x': {'s01-s02': '  s01-s02:'}}
+            t.carryover._kept_entries = {'shows/x': {'s01-s02': '  s01-s02:'}}
 
             ret = t.carryover._old_key('shows/x/b.mkv', info)
 
@@ -1683,7 +1685,7 @@ class CarryoverTests(TestCase):
             crc32={'c.mkv': '0000000C'},
         )
         t.carryover.old_infos = {'shows/x': info, 'shows/k': kept}
-        t.carryover.kept_entries = {'shows/k': {'d.mkv': '  d.mkv:'}}
+        t.carryover._kept_entries = {'shows/k': {'d.mkv': '  d.mkv:'}}
 
         ret = t.carryover._old_keys
 
@@ -2117,7 +2119,7 @@ class CarryoverTests(TestCase):
                 {'k.mkv': 'k'}, {}, {}, frozenset({'shows/a'}), [],
             ),
         }  # fmt: skip
-        t.carryover.kept_entries = {'shows/a': {'k.mkv': 'k'}}
+        t.carryover._kept_entries = {'shows/a': {'k.mkv': 'k'}}
         for name, case in cases.items():
             held, crc32_values, kept_videos, video_folders, expected = case
             with t.subTest(name):
@@ -2133,7 +2135,7 @@ class CarryoverTests(TestCase):
         with t.subTest('keeps the order of the kept entries'):
             t.carryover.__dict__.pop('_entry_folders', None)
             kept_crc32.reset_mock(return_value=True)
-            t.carryover.kept_entries = {'shows/b': {}, 'shows/a': {}}
+            t.carryover._kept_entries = {'shows/b': {}, 'shows/a': {}}
             t.carryover.carried_entries = {
                 'shows/b': {'k.mkv': 'k'}, 'shows/a': {'k.mkv': 'k'},
             }  # fmt: skip
@@ -2148,7 +2150,7 @@ class CarryoverTests(TestCase):
         with t.subTest('reads no CRC32 value of a folder with kept entries'):
             t.carryover.__dict__.pop('_entry_folders', None)
             kept_crc32.reset_mock(return_value=True)
-            t.carryover.kept_entries = {'shows/b': {}, 'shows/a': {}}
+            t.carryover._kept_entries = {'shows/b': {}, 'shows/a': {}}
             t.carryover.carried_entries = {
                 'shows/b': {'k.mkv': 'k'}, 'shows/a': {'k.mkv': 'k'},
             }  # fmt: skip
@@ -2184,13 +2186,13 @@ class CarryoverTests(TestCase):
             ),
         }  # fmt: skip
         t.carryover._entry_folders = ['shows/a']
-        t.carryover.kept_entries = {'shows/a': {'k.mkv': 'k', 'm.mkv': 'm'}}
+        t.carryover._kept_entries = {'shows/a': {'k.mkv': 'k', 'm.mkv': 'm'}}
         for name, case in cases.items():
             held, left, keeps_video, expected = case
             with t.subTest(name):
                 t.carryover.__dict__.pop('_alone_folders', None)
                 t.carryover.carried_entries = {'shows/a': held}
-                t.carryover.left_without_entry = left
+                t.carryover._left_without_entry = left
                 t.carryover._kept_videos = (
                     {'shows/a': ['shows/a/k.mkv']} if keeps_video else {}
                 )
@@ -2218,7 +2220,7 @@ class CarryoverTests(TestCase):
         t.assertEqual(ret, frozenset({'shows/a', 'shows/b'}))
 
     def test__lost_folders(t) -> None:
-        t.carryover.id_folders = {
+        t.carryover._id_folders = {
             'shows/d': {'shows/d'},
             'shows/a': {'shows/a', 'shows/c'},
             'shows/b': {'shows/b'},
@@ -2243,7 +2245,7 @@ class CarryoverTests(TestCase):
         t.assertIs(ret, sentinel.dropped)
         dropped_in.assert_called_once_with(t.carryover, {'shows/a'})
 
-    @patch.object(Carryover, 'dropped_videos', autospec=True)
+    @patch.object(Carryover, '_dropped_videos', autospec=True)
     def test__dropped_in(t, dropped_videos: Mock) -> None:
         dropped_videos.side_effect = lambda _, folder: {
             'shows/a': ['shows/a/z.mkv'],
