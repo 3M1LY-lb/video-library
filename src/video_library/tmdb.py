@@ -435,6 +435,29 @@ class Cache:
             record('pinned', kind=kind, name=form, id=ident, replaced=replaced)
         ]
 
+    def pin_names(self, kind: str, ident: int) -> list[str]:
+        """Return the name form of each pin of `kind` to the id `ident`, in
+        the order of the names.
+
+        Parameters
+        ----------
+        kind
+            `tv` or `movie`.
+        ident
+            The TMDb id of the title.
+
+        Returns
+        -------
+        list[str]
+            The name forms.
+
+        Raises
+        ------
+        ValueError
+            The pin file cannot be read or breaks its form.
+        """
+        raise NotImplementedError
+
     def unpin(self, kind: str, name: str) -> list[str]:
         """Remove the pin of the name `name` of `kind` from the pin file.
 

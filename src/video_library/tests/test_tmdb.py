@@ -753,6 +753,14 @@ class CacheTests(TestCase):
             )
             pins.return_value.write.assert_not_called()
 
+    def test_pin_names(t) -> None:
+        t.cache._pins = Mock(spec=Pins)
+
+        ret = t.cache.pin_names('tv', 7)
+
+        t.assertEqual(ret, t.cache._pins.names.return_value)
+        t.cache._pins.names.assert_called_once_with('tv', 7)
+
     @patch(f'{SRC}.Pins', autospec=True)
     def test__pins(t, pins_class: Mock) -> None:
         t.cache._root = Path('root')

@@ -5548,7 +5548,7 @@ class IdentifyCommandTests(TestCase):
 
     def test_identify_a_held_show(t) -> None:
         for path in (
-            'shows-lib/shows/g.2001/s01/g.2001.s01e01.mkv',
+            'shows-lib/shows/g/s01/g.s01e01.mkv',
             'shows-lib/arrive/G.2001.S02.1080p/g.2001.s02e01.mkv',
         ):
             (t.root / path).parent.mkdir(parents=True)
@@ -5577,8 +5577,8 @@ class IdentifyCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stderr)
         table = tomllib.loads(ret.stdout.split('\n\n', 1)[1])
-        t.assertIn('new\tpath=shows/g.2001\tfree=no', ret.stdout.splitlines())
-        t.assertEqual(table['rule'][0]['show'], 'g.2001')
+        t.assertIn('new\tpath=shows/g\tfree=no', ret.stdout.splitlines())
+        t.assertEqual(table['rule'][0]['show'], 'g')
 
 
 class AddCommandTests(TestCase):

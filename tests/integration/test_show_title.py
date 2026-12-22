@@ -75,6 +75,262 @@ def scratch(t: TestCase) -> Path:
     return Path(folder.name)
 
 
+def identified(base: Path, arrival: str, *flags: str) -> str:
+    """Return the show name that identify gives the arrival folder `arrival`
+    beside the library of `base`, or its question lines without a rule."""
+    folder = base / 'drive' / 'in' / arrival
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'x.s02e01.mkv').write_bytes(b'x')
+    with redirect_stdout(StringIO()) as printed:
+        main(
+            ['identify', str(folder), '--type', 'series',
+             '--batch', f'{base}/lib.json', '--cache', f'{base}/cache',
+             *flags]
+        )  # fmt: skip
+    records, _, table = printed.getvalue().partition('\n\n')
+    if table:
+        return tomllib.loads(table)['rule'][0]['show']
+    return '\n'.join(
+        line
+        for line in records.splitlines()
+            if line.startswith(('question:', 'new'))
+    )  # fmt: skip
+
+
+class ShowTitleTests(TestCase):
+    """Integration tests for video_library.show_title.ShowTitle: both
+    commands name a show on 1 library."""
+
+    def setUp(t) -> None:
+        t.base = scratch(t)
+
+    def test_name(t) -> None:
+        show_x = show(1001, 'Show X', 2001)
+        for label, folders, shows, arrival, name in (
+            (
+                'a plain folder of the show',
+                ['show.x'],
+                [show_x],
+                'Show.X.2001.S02',
+                'show.x',
+            ),
+            (
+                'a folder of another show with a year',
+                ['show.x.2001', 'show.x.2011'],
+                [show_x, show(1002, 'Show X', 2011)],
+                'Show.X.2001.S02',
+                'show.x.2001',
+            ),
+            (
+                'a title that ends in a year word',
+                ['show.1999.2001'],
+                [show(1003, 'Show 1999', 2001)],
+                'Show.1999.2001.S02',
+                'show.1999.2001',
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+                write_library(base, folders, shows)
+
+                ret = (identified(base, arrival), tidied(base, name))
+
+                t.assertEqual(ret, (name, name))
+
+        with t.subTest('a pinned show without a year in the cache'):
+            base = t.base / 'pinned'
+            base.mkdir()
+            write_library(
+                base,
+                ['show.x.2001', 'show.x.2011'],
+                [show(1001, 'Show X', None)],
+            )
+            pin(base, 'show.x', 1001)
+
+            ret = (
+                identified(base, 'Show.X.2001.S02'),
+                tidied(base, 'show.x.2001'),
+            )
+
+            t.assertEqual(ret, ('show.x.2001', 'show.x.2001'))
+
+
+class IdentityShowTests(TestCase):
+    """Integration tests for the show questions of
+    video_library.identity.Identity."""
+
+    def setUp(t) -> None:
+        t.base = scratch(t)
+
+    def test__show_questions(t) -> None:
+        shows = [show(1001, 'Show X', 2001)]
+        for label, folder in (
+            ('a folder with a year', 'show.x.2001'),
+            ('a folder that is no slug', 'Show X (2001)'),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+                write_library(base, [folder], shows)
+
+                # Two cycles, because the remedy changes the library: identify
+                # asks for the tidy, and takes the name that tidy gives.
+                question = identified(base, 'Show.X.2001.S02')
+                name = tidied(base, folder)
+
+                t.assertEqual(
+                    question,
+                    'question: the library holds the show at another name: '
+                    'run tidy on it first, or merge its 2 folders by hand'
+                    f'\tpath=shows/{folder}',
+                )
+                t.assertEqual(name, 'show.x')
+
+                write_library(base, [name], shows)
+                ret = identified(base, 'Show.X.2001.S02')
+
+                t.assertEqual(ret, 'show.x')
+
+        with t.subTest('2 folders of 1 show'):
+            base = t.base / 'merge'
+            base.mkdir()
+            write_library(base, ['show.x', 'show.x.2001'], shows)
+
+            # Two cycles, because the remedy changes the library.
+            question = identified(base, 'Show.X.2001.S02')
+
+            t.assertEqual(
+                question,
+                'question: the library holds the show at another name: run '
+                'tidy on it first, or merge its 2 folders by hand'
+                '\tpath=shows/show.x.2001',
+            )
+
+            write_library(base, ['show.x'], shows)
+            ret = identified(base, 'Show.X.2001.S02')
+
+            t.assertEqual(ret, 'show.x')
+
+        with t.subTest('a show without a year at a name with a year'):
+            base = t.base / 'no-year'
+            base.mkdir()
+            write_library(
+                base,
+                ['show.x.2001', 'show.x.2011'],
+                [show(1001, 'Show X', None)],
+            )
+            pin(base, 'show.x', 1001)
+
+            # Two cycles, because the remedy changes the arrival.
+            question = identified(base, 'Show.X.S02', '--id', '1001')
+
+            text = (
+                'question: the library holds the show at another name: run '
+                'tidy on it first, or add its year to the arrival name'
+                '\tpath=shows/show.x.'
+            )
+            t.assertEqual(question, f'{text}2001\n{text}2011')
+
+            ret = identified(base, 'Show.X.2001.S02', '--id', '1001')
+
+            t.assertEqual(ret, 'show.x.2001')
+
+        for label, held, name in (
+            ('a plain folder of the show', 1001, 'show.x'),
+            ('a plain folder of another show', 1002, 'show.x.2001'),
+        ):
+            with t.subTest(label):
+                base = t.base / f'plain-{held}'
+                base.mkdir()
+                write_library(
+                    base, ['show.x'], [*shows, show(1002, 'Show X', 2011)]
+                )
+
+                # Two cycles, because the remedy changes the cache.
+                question = identified(base, 'Show.X.2001.S02')
+
+                t.assertEqual(
+                    question,
+                    'question: the cache does not tell the show of a folder '
+                    'of this name: lookup pin --name show.x, then --id 1001'
+                    '\tpath=shows/show.x',
+                )
+
+                pin(base, 'show.x', held)
+                ret = (
+                    identified(base, 'Show.X.2001.S02', '--id', '1001'),
+                    tidied(base, 'show.x'),
+                )
+
+                t.assertEqual(ret, (name, 'show.x'))
+
+        with t.subTest('a folder whose name can end in the year or not'):
+            base = t.base / 'year-word'
+            base.mkdir()
+            shows_1999 = [show(1003, 'Show 1999', 2001)]
+            write_library(base, ['show.1999'], shows_1999)
+
+            # Two cycles, because the remedy changes the library.
+            question = identified(base, 'Show.1999.2001.S02')
+
+            t.assertEqual(
+                question,
+                'question: the year word of a folder does not tell its show: '
+                'rename it to show.1999.2001, or lookup pin --name show for '
+                'another show\tpath=shows/show.1999',
+            )
+
+            write_library(base, ['show.1999.2001'], shows_1999)
+            ret = identified(base, 'Show.1999.2001.S02')
+
+            t.assertEqual(ret, 'show.1999.2001')
+
+        with t.subTest('a pin of the name before a year word'):
+            base = t.base / 'year-pin'
+            base.mkdir()
+            write_library(base, ['show.1999'], [show(1003, 'Show 1999', 2001)])
+            pin(base, 'show', 1003)
+
+            question = identified(base, 'Show.1999.2001.S02')
+
+            t.assertEqual(
+                question,
+                'question: the year word of a folder does not tell its show: '
+                'rename it to show.1999.2001, or lookup pin --name show for '
+                'another show\tpath=shows/show.1999',
+            )
+
+        with t.subTest('a cache title without a letter or digit'):
+            base = t.base / 'empty'
+            base.mkdir()
+            entry = show(1006, 'あ', 2001)
+            entry['facts']['original_title'] = 'Show X'
+            write_library(base, ['show.x'], [entry])
+
+            question = identified(base, 'Show.X.2001.S02')
+
+            t.assertEqual(
+                question,
+                'question: no letter or digit in the cache title: write the '
+                'rule by hand',
+            )
+
+        with t.subTest('the folder of another show without a year'):
+            base = t.base / 'taken'
+            base.mkdir()
+            write_library(base, ['show.x'], [show(1001, 'Show X', None)])
+            pin(base, 'show.x', 1002)
+
+            question = identified(base, 'Show.X.S02', '--id', '1001')
+
+            t.assertEqual(
+                question,
+                'question: another show holds the folder of this name: write '
+                'the rule by hand\tpath=shows/show.x',
+            )
+
+
 class TidyShowTests(TestCase):
     """Integration tests for the show name of video_library.tidy.Tidy."""
 
