@@ -95,3 +95,14 @@ class TidyShowTests(TestCase):
             ret = tidied(base, 'show.x.2001')
 
             t.assertEqual(ret, 'show.x.2001')
+
+        with t.subTest('reads back a title that ends in a year word'):
+            base = t.base / 'title-year'
+            base.mkdir()
+            write_library(
+                base, ['show.1999.2001'], [show(1003, 'Show 1999', 2001)]
+            )
+
+            ret = tidied(base, 'show.1999.2001')
+
+            t.assertEqual(ret, 'show.1999.2001')

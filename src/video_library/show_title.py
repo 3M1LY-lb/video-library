@@ -54,6 +54,12 @@ class ShowTitle:
         return self._year or self._name_year
 
     @property
+    def _ends_in_year(self) -> bool:
+        """Whether a reader of the slug of the title takes its last word
+        for the year of the show, as in `show.1999`."""
+        raise NotImplementedError
+
+    @property
     def _has_namesake(self) -> bool:
         """Whether another show has the slug of the title as its folder
         name, read without its year."""

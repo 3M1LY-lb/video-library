@@ -13,23 +13,27 @@ class ShowTitleTests(TestCase):
         t.show_title = show_title.ShowTitle('Show X', 2001, 2003, ['other'])
 
     @patch(f'{SRC}.ShowTitle._has_namesake', new_callable=PropertyMock)
+    @patch(f'{SRC}.ShowTitle._ends_in_year', new_callable=PropertyMock)
     @patch(f'{SRC}.ShowTitle._folder_year', new_callable=PropertyMock)
     @patch(f'{SRC}.ShowTitle._words', new_callable=PropertyMock)
     def test_name(
         t,
         _words: PropertyMock,
         _folder_year: PropertyMock,
+        _ends_in_year: PropertyMock,
         _has_namesake: PropertyMock,
     ) -> None:
-        for label, words, year, namesake, name in (
-            ('adds the year for a namesake', 'x', 2001, True, 'x.2001'),
-            ('is the slug without a namesake', 'x', 2001, False, 'x'),
-            ('is the slug without a year', 'x', None, True, 'x'),
-            ('is empty for an empty slug', '', 2001, True, ''),
-        ):
+        for label, words, year, ends, namesake, name in (
+            ('adds the year for a namesake', 'x', 2001, False, True, 'x.2001'),
+            ('adds it after a year word', 'x', 2001, True, False, 'x.2001'),
+            ('is the slug without a namesake', 'x', 2001, False, False, 'x'),
+            ('is the slug without a year', 'x', None, True, True, 'x'),
+            ('is empty for an empty slug', '', 2001, False, True, ''),
+        ):  # fmt: skip
             with t.subTest(label):
                 _words.return_value = words
                 _folder_year.return_value = year
+                _ends_in_year.return_value = ends
                 _has_namesake.return_value = namesake
 
                 ret = t.show_title.name
@@ -56,6 +60,24 @@ class ShowTitleTests(TestCase):
                 ret = t.show_title._folder_year
 
                 t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.name_key', autospec=True)
+    @patch(
+        f'{SRC}.ShowTitle._words', new_callable=PropertyMock, return_value='x'
+    )
+    def test__ends_in_year(t, _words: PropertyMock, name_key: Mock) -> None:
+        for label, key, expected in (
+            ('a last word that reads as the year', ('show', 1999), True),
+            ('no year word', ('show.x', None), False),
+        ):
+            with t.subTest(label):
+                name_key.reset_mock()
+                name_key.return_value = key
+
+                ret = t.show_title._ends_in_year
+
+                t.assertIs(ret, expected)
+                name_key.assert_called_once_with('x')
 
     @patch(
         f'{SRC}.name_key',
