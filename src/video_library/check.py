@@ -33,6 +33,7 @@ from .library import (
 )
 from .listing import DriveListing, path_problem
 from .names import MOVIE_FOLDER, NAME, NAME_LIMIT, long_names, name_size
+from .nfo import NFO_LIMIT
 from .paths import (
     REMOVED,
     VIDEOS,
@@ -500,7 +501,7 @@ class PlanCheck:
         Raises
         ------
         ValueError
-            A preview file is not UTF-8.
+            A preview file is not UTF-8, or holds more than `NFO_LIMIT` bytes.
         """
         return self._preview_folder.read_texts()
 
@@ -660,7 +661,7 @@ class PlanCheck:
         Raises
         ------
         ValueError
-            A file is not UTF-8.
+            A file is not UTF-8, or holds more than `NFO_LIMIT` bytes.
         """
         if not self._second_folder.files:
             return {}
@@ -1204,7 +1205,7 @@ class _PreviewFolder:
         Raises
         ------
         ValueError
-            A file is not UTF-8.
+            A file is not UTF-8, or holds more than `NFO_LIMIT` bytes.
         """
         return {
             path: _read_info(self._folder / path, path)
@@ -1396,13 +1397,21 @@ def _read_info(file: Path, path: str) -> InfoText:
     Raises
     ------
     ValueError
-        The file is not UTF-8.
+        The file holds more than `NFO_LIMIT` bytes, or is not UTF-8.
     """
+    with file.open('rb') as stream:
+        data = stream.read(NFO_LIMIT + 1)
+    if len(data) > NFO_LIMIT:
+        raise ValueError(
+            f'cannot read {escaped(path)}: over {NFO_LIMIT} bytes; '
+            'shorten the file under the limit'
+        )
     try:
-        text = file.read_text(encoding='utf-8')
+        text = data.decode('utf-8')
     except UnicodeDecodeError as error:
         raise ValueError(f'cannot read {escaped(path)}: not UTF-8') from error
-    return InfoText(text, path)
+    # As Path.read_text does, turn each CR LF and each CR into a LF.
+    return InfoText(text.replace('\r\n', '\n').replace('\r', '\n'), path)
 
 
 def _info_item(path: str) -> InfoItem:
