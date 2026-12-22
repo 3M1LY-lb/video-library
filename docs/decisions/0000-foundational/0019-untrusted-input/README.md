@@ -1,0 +1,13 @@
+# 0019 Untrusted input
+
+The tool treats each input as untrusted, because each input reaches
+the names and paths that the tool writes on the drive. These
+decisions refuse, escape, or cap what an input carries, and keep each
+run inside its root.
+
+| Number | Title |
+| ------ | ----- |
+| 0020 | [Refuse control characters and path escapes in each input](0020-refuse-bad-input.md) |
+| 0021 | [Show each hidden character in its escape form](0021-escape-in-review-files.md) |
+| 0022 | [Cap the size, depth, and count of each read](0022-bounded-reads.md) |
+| 0023 | [Open by folder descriptor, follow no link, and stay on 1 device](0023-stay-in-the-tree.md) |

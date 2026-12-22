@@ -1,0 +1,17 @@
+# 0013 Drive safety
+
+No drive run loses a file by accident. These decisions set the dry
+run, the move to `_removed/`, the rename that refuses to replace a file, the
+journal, the comparison of paths, the test of the drive before a run, the check
+after a run, and the platform.
+
+| Number | Title |
+| ------ | ----- |
+| 0014 | [Make each drive command a dry run unless `--real`](0014-dry-run-by-default.md) |
+| 0015 | [Move a leaving file to `_removed/`](0015-removed-not-deleted.md) |
+| 0016 | [Rename only by a call that refuses to replace a file](0016-no-replace-rename.md) |
+| 0017 | [Record each step in a journal off the drive](0017-journal-off-drive.md) |
+| 0018 | [Compare drive paths with case ignored](0018-case-blind-paths.md) |
+| 0049 | [Test the drive before a real run, and let `--scope` limit it to 1 folder](0049-preflight-and-scope.md) |
+| 0050 | [Run on Linux only, for the rename that refuses to replace a file](0050-linux-only.md) |
+| 0051 | [Confirm each done row on the drive with `verify`](0051-verify-done-rows.md) |

@@ -1,0 +1,79 @@
+# Architecture decisions
+
+This folder holds a retrospective record of the decisions that shaped
+the tool, written from the commit history, the README, and the design
+notes of the project.
+Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
+`[con]` bullets, Rationale, and Consequences. To add one, take the next free
+4-digit number, write the file in the folder of its group, and add its row
+to this table and to the README of the group. The table lists all 46
+decisions, grouped as the folders are.
+
+| Number | Title | Status | Date |
+| ------ | ----- | ------ | ---- |
+| [0000](0000-foundational/) | **Foundational decisions** | | |
+| [0001](0000-foundational/0001-plan-and-records/) | **Plan and records** | | |
+| [0002](0000-foundational/0001-plan-and-records/0002-plan-for-review.md) | Write a plan that a person approves before any change | Accepted | 2026-11-24 |
+| [0003](0000-foundational/0001-plan-and-records/0003-independent-plan-check.md) | Check each plan apart from `plan`, also before each drive run | Accepted | 2026-11-24 |
+| [0004](0000-foundational/0001-plan-and-records/0004-kodi-name-replay.md) | Replay the name reading of Kodi 21 in code | Accepted | 2026-11-24 |
+| [0005](0000-foundational/0001-plan-and-records/0005-rule-catalog.md) | Declare the intent of a batch in 1 TOML catalog of rules and rulings | Accepted | 2026-11-24 |
+| [0006](0000-foundational/0001-plan-and-records/0006-hold-rows-for-a-ruling.md) | Hold back the rows of an open case until the owner rules | Accepted | 2026-11-24 |
+| [0007](0000-foundational/0001-plan-and-records/0007-facts-not-drive.md) | Plan from recorded facts, never from the drive | Accepted | 2026-11-24 |
+| [0008](0000-foundational/0001-plan-and-records/0008-names-are-claims.md) | Test the claims of an old name against the stream data and CRC32 values | Accepted | 2026-11-24 |
+| [0009](0000-foundational/0001-plan-and-records/0009-info-yaml-record.md) | Keep 1 INFO.yaml record per library folder | Accepted | 2026-11-24 |
+| [0010](0000-foundational/0001-plan-and-records/0010-demand-driven-library.md) | Build `Library` as a demand-driven object | Accepted | 2026-11-24 |
+| [0011](0000-foundational/0001-plan-and-records/0011-lookup-cache-no-network.md) | Keep TMDb facts in a local cache, with no network code | Accepted | 2026-12-11 |
+| [0012](0000-foundational/0001-plan-and-records/0012-stop-lines-name-a-way-out.md) | Make each stop line name its object, both sides, and a way out | Accepted | 2026-12-06 |
+| [0048](0000-foundational/0001-plan-and-records/0048-guide-in-the-package.md) | Ship a guide for an agent in the package, and print it with `skill` | Accepted | 2026-12-09 |
+| [0052](0000-foundational/0001-plan-and-records/0052-json-save-file.md) | Keep a batch in 1 JSON save file with its facts and its state | Accepted | 2026-12-08 |
+| [0013](0000-foundational/0013-drive-safety/) | **Drive safety** | | |
+| [0014](0000-foundational/0013-drive-safety/0014-dry-run-by-default.md) | Make each drive command a dry run unless `--real` | Accepted | 2026-11-24 |
+| [0015](0000-foundational/0013-drive-safety/0015-removed-not-deleted.md) | Move a leaving file to `_removed/` | Accepted | 2026-11-24 |
+| [0016](0000-foundational/0013-drive-safety/0016-no-replace-rename.md) | Rename only by a call that refuses to replace a file | Accepted | 2026-11-24 |
+| [0017](0000-foundational/0013-drive-safety/0017-journal-off-drive.md) | Record each step in a journal off the drive | Accepted | 2026-11-24 |
+| [0018](0000-foundational/0013-drive-safety/0018-case-blind-paths.md) | Compare drive paths with case ignored | Accepted | 2026-11-24 |
+| [0049](0000-foundational/0013-drive-safety/0049-preflight-and-scope.md) | Test the drive before a real run, and let `--scope` limit it to 1 folder | Accepted | 2026-11-24 |
+| [0050](0000-foundational/0013-drive-safety/0050-linux-only.md) | Run on Linux only, for the rename that refuses to replace a file | Accepted | 2026-11-24 |
+| [0051](0000-foundational/0013-drive-safety/0051-verify-done-rows.md) | Confirm each done row on the drive with `verify` | Accepted | 2026-11-24 |
+| [0019](0000-foundational/0019-untrusted-input/) | **Untrusted input** | | |
+| [0020](0000-foundational/0019-untrusted-input/0020-refuse-bad-input.md) | Refuse control characters and path escapes in each input | Accepted | 2026-11-27 |
+| [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted | 2026-11-27 |
+| [0022](0000-foundational/0019-untrusted-input/0022-bounded-reads.md) | Cap the size, depth, and count of each read | Accepted | 2026-12-08 |
+| [0023](0000-foundational/0019-untrusted-input/0023-stay-in-the-tree.md) | Open by folder descriptor, follow no link, and stay on 1 device | Accepted | 2026-12-08 |
+| [0024](0000-foundational/0024-library-format/) | **Library format** | | |
+| [0025](0000-foundational/0024-library-format/0025-episode-width-by-folder.md) | Give episode numbers one width per folder | Accepted | 2026-11-30 |
+| [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted | 2026-11-28 |
+| [0027](0000-foundational/0024-library-format/0027-film-of-a-show.md) | Place a film of a show in a folder of the show, numbered from 900 | Accepted | 2026-12-09 |
+| [0028](0000-foundational/0024-library-format/0028-year-only-when-needed.md) | Give a folder a year only to tell 2 equal names apart | Accepted | 2026-12-01 |
+| [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted | 2026-11-29 |
+| [0030](0000-foundational/0024-library-format/0030-label-grammar.md) | Put the label after the title: edition, language, then 3D last | Accepted | 2026-12-01 |
+| [0031](0000-foundational/0024-library-format/0031-subtitle-grammar.md) | Name each subtitle by language, region, and role | Accepted | 2026-11-28 |
+| [0032](0000-foundational/0024-library-format/0032-film-collections.md) | Group the films of a set in a collection folder | Accepted | 2026-11-30 |
+| [0033](0000-foundational/0024-library-format/0033-kodi-files-follow-video.md) | Move each Kodi .nfo and artwork file with its video | Accepted | 2026-11-30 |
+| [0034](0000-foundational/0024-library-format/0034-extras-folder.md) | Put extras in `extras/` with a `.nomedia` file and an entry each | Accepted | 2026-11-24 |
+| [0035](0000-foundational/0024-library-format/0035-keep-in-place.md) | Let a library file stay in place, and let a late file join it | Accepted | 2026-11-25 |
+| [0036](0000-foundational/0024-library-format/0036-actor-images.md) | Count 2 actor images of 1 name and 1 size as 1 picture | Accepted | 2026-12-01 |
+| [0037](0000-foundational/0037-development-process/) | **Development process** | | |
+| [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
+| [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
+| [0040](0000-foundational/0037-development-process/0040-one-gate.md) | Run 1 gate, `pixi run matrix` | Accepted | 2026-11-25 |
+| [0041](0000-foundational/0037-development-process/0041-stdlib-only.md) | Use no third-party package at run time, and run as `python3 -I` | Accepted | 2026-11-24 |
+| [0042](0000-foundational/0037-development-process/0042-security-review-per-input.md) | Review the security of each new input path before it merges | Accepted | 2026-11-27 |
+| [0043](0043-tree-model/) | **Tree model** | | |
+| [0044](0043-tree-model/0044-library-tree.md) | Model the library as 1 tree that each reader asks for a fact | Proposed | 2026-12-12 |
+| [0045](0043-tree-model/0045-oracle-suite.md) | Pin the output of `plan` and `check` byte for byte before the refactor | Accepted | 2026-12-11 |
+| [0046](0043-tree-model/0046-refactor-route.md) | Refactor in steps of 1 PR with no output change, re-cut by measured cost | Accepted | 2026-12-12 |
+| [0047](0047-add-workflow.md) | Add new films by scan, identify, and add | Proposed | 2026-12-13 |
+
+## Terms
+
+The ADRs use these terms in the sense of the README of the project.
+
+- The owner: the person who reviews and approves each plan.
+- Listing: a table of the files of a drive (`listing.tsv`).
+- Save file: the JSON file of 1 batch, with its facts and its state.
+- Case: a choice that `plan` leaves to the owner, and whose rows it holds.
+- Ruling: the answer of the owner to a case, in the catalog.
+- Arrival: a folder of new files below the root of the save file.
+- Drive command: `preflight`, `apply`, `verify`, `undo`, or `delete`.
+- Plan part: a plan of part of a batch; `check --preview` reads its preview.
