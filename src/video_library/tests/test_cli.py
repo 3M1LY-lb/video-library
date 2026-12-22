@@ -1163,6 +1163,17 @@ class CacheTests(TestCase):
             t.assertIs(ret, cache.default.return_value)
             cache.default.assert_called_once_with(clock.now.return_value)
 
+        with t.subTest('raises ValueError without a home folder'):
+            cache.reset_mock()
+            cache.default.side_effect = RuntimeError('no home')
+
+            with t.assertRaises(ValueError) as caught:
+                cli._cache(None)
+
+            t.assertEqual(
+                str(caught.exception), 'no home folder; give --cache <folder>'
+            )
+
 
 class MainIdentifyTests(TestCase):
     """Unit tests for video_library.cli.main with the identify command."""
@@ -1355,9 +1366,9 @@ class IdentifyTests(TestCase):
             ),
             (
                 'reports a stop of the default cache',
-                RuntimeError('no home'),
+                ValueError('no home'),
                 None,
-                'identify stopped: no home folder; give --cache <folder>\n',
+                'identify stopped: no home\n',
             ),
         ):
             with t.subTest(label):
@@ -1432,11 +1443,11 @@ class IdentifiedTests(TestCase):
                 ),
             ),
             (
-                'stops without a home folder',
+                'stops at a stop of the default cache',
                 {},
-                RuntimeError('no home'),
+                ValueError('no home'),
                 None,
-                'add stopped: no home folder; give --cache <folder>\n',
+                'add stopped: no home\n',
             ),
             (
                 'stops at a stop of the save file',
@@ -2105,16 +2116,14 @@ class TidyTests(TestCase):
             t.assertEqual(ret, 1)
             _print.assert_called_once_with('tidy stopped: bad cache entry')
 
-        with t.subTest('reports a home folder that is unknown'):
+        with t.subTest('reports a stop of the default cache'):
             _print.reset_mock()
-            _cache.side_effect = RuntimeError('no home')
+            _cache.side_effect = ValueError('no home')
 
             ret = cli._tidy(arguments)
 
             t.assertEqual(ret, 1)
-            _print.assert_called_once_with(
-                'tidy stopped: no home folder; give --cache <folder>'
-            )
+            _print.assert_called_once_with('tidy stopped: no home')
 
         with t.subTest('picks FilmTidy for a folder of movies/'):
             _print.reset_mock()

@@ -540,8 +540,8 @@ def _lookup(arguments: Namespace) -> int:
     error."""
     try:
         cache = _cache(arguments.cache)
-    except RuntimeError:
-        _print(f'lookup stopped: {_NO_HOME}')
+    except CHECK_STOPS as stop:
+        _print(f'lookup stopped: {stop}')
         return 1
     try:
         lines = _lookup_lines(cache, arguments)
@@ -565,12 +565,15 @@ def _cache(folder: Path | None) -> Cache:
 
     Raises
     ------
-    RuntimeError
+    ValueError
         The home folder of the default cache is unknown.
     """
     now = datetime.now(UTC)
     if folder is None:
-        return Cache.default(now)
+        try:
+            return Cache.default(now)
+        except RuntimeError:
+            raise ValueError(_NO_HOME) from None
     return Cache(folder, now)
 
 
@@ -655,9 +658,6 @@ def _identified(
             arguments.root,
             replace=arguments.replace,
         )
-    except RuntimeError:
-        _print(f'{command} stopped: {_NO_HOME}')
-        return None
     except CHECK_STOPS as stop:
         _print(f'{command} stopped: {stop}')
         return None
@@ -759,11 +759,7 @@ def _tidy(arguments: Namespace) -> int:
     kind = FilmTidy if arguments.folder.partition('/')[0] == 'movies' else Tidy
     try:
         cache = _cache(arguments.cache)
-    except RuntimeError:
-        _print(f'tidy stopped: {_NO_HOME}')
-        return 1
-    tidy = kind(arguments.folder, arguments.batch, cache)
-    try:
+        tidy = kind(arguments.folder, arguments.batch, cache)
         tidy.write(arguments.out)
         if tidy.question:
             _print(tidy.question)
