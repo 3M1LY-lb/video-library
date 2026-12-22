@@ -1,7 +1,7 @@
 # Give a show folder a year only when the library holds 2 shows of 1 name
 
 Date: 2026-12-22
-Status: Proposed
+Status: Accepted
 
 ## Context
 
@@ -41,7 +41,13 @@ show of that name. That event is rare, and the owner causes it.
 
 ## Consequences
 
-- `tidy` follows this rule (000fd436).
-- Not built yet: `add` and `identify` share a name form that always
-  gives a show the year (5b97b0d2). A fix makes each command read 1
-  shared rule (0057).
+- `tidy` and `identify` read this rule from 1 class, `ShowTitle` (0057).
+- A title that ends in a year word always takes the year, such as
+  `show.1999.2001`, so that no reader takes that word for the year.
+- Limit: without a year in the cache, the last word of such a title counts
+  as the year, such as `show.1999.1999`.
+- Limit: a pin of the name to a show of another year hides that 2 other
+  shows have that name and 1 year.
+- Limit: without a year in the cache, an arrival with the year of a season
+  gets a second folder.
+- Evidence: 000fd436, 4cff20c8, f34a4160, 7ba4e500, b011ed9a.
