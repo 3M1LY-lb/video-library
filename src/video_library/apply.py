@@ -612,6 +612,10 @@ class DriveRun:
                 return f'path leaves the root: {path}'
         return ''
 
+    def _root_refusal(self, row: Row) -> str:
+        """Return why a path of a row leaves the root, or ''."""
+        raise NotImplementedError
+
     def _refuse(self, row: Row) -> None:
         """Raise RunStopped when the tool refuses a row."""
         refusal = self._refusal(row)

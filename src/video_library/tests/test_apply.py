@@ -64,6 +64,115 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._in_scope(Row('keep', new, new, ''))
                 t.assertIs(ret, expected)
 
+    @patch.object(apply.DriveRun, '_take', autospec=True)
+    @patch.object(apply.DriveRun, '_refuse', autospec=True)
+    @patch.object(apply.DriveRun, '_done', autospec=True)
+    @patch.object(apply.DriveRun, '_root_refusal', autospec=True)
+    @patch.object(apply.DriveRun, '_preview_refusal', autospec=True)
+    @patch.object(apply.DriveRun, '_resume', autospec=True)
+    @patch.object(apply.DriveRun, '_probe', autospec=True)
+    @patch.object(apply.DriveRun, '_check_journal', autospec=True)
+    @patch.object(apply.DriveRun, '_steps', new_callable=PropertyMock)
+    def test_apply(
+        t,
+        run_steps: MagicMock,
+        check_journal: MagicMock,
+        probe: MagicMock,
+        resume: MagicMock,
+        preview_refusal: MagicMock,
+        root_refusal: MagicMock,
+        done: MagicMock,
+        refuse: MagicMock,
+        take: MagicMock,
+    ) -> None:
+        run_steps.return_value = [MOVE]
+        take.return_value = ['taken']
+        doubles = {
+            'check_journal': check_journal,
+            'probe': probe,
+            'resume': resume,
+            'preview_refusal': preview_refusal,
+            'root_refusal': root_refusal,
+            'done': done,
+            'refuse': refuse,
+            'take': take,
+        }
+
+        with t.subTest('a dry run tests each step, then lists it'):
+            steps = _steps(doubles)
+            preview_refusal.return_value = ''
+            root_refusal.return_value = ''
+            done.return_value = False
+
+            ret = list(t.drive_run.apply(real=False))
+
+            t.assertEqual(ret, ['move: old/moved.mkv -> new/moved.mkv'])
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call.preview_refusal(t.drive_run, MOVE),
+                    call.root_refusal(t.drive_run, MOVE),
+                    call.done(t.drive_run, MOVE),
+                ],
+            )
+
+        with t.subTest('a real run probes first, then takes each step'):
+            steps = _steps(doubles)
+            preview_refusal.return_value = ''
+            root_refusal.return_value = ''
+            done.return_value = False
+
+            ret = list(t.drive_run.apply(real=True))
+
+            t.assertEqual(ret, ['taken'])
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call.check_journal(t.drive_run),
+                    call.probe(t.drive_run),
+                    call.resume(t.drive_run),
+                    call.preview_refusal(t.drive_run, MOVE),
+                    call.root_refusal(t.drive_run, MOVE),
+                    call.done(t.drive_run, MOVE),
+                    call.refuse(t.drive_run, MOVE),
+                    call.take(t.drive_run, MOVE),
+                ],
+            )
+
+        with t.subTest('lists a step that the drive shows done'):
+            preview_refusal.return_value = ''
+            root_refusal.return_value = ''
+            done.return_value = True
+
+            ret = list(t.drive_run.apply(real=False))
+
+            t.assertEqual(ret, ['done before: old/moved.mkv'])
+
+        with t.subTest('stops at a preview file that leaves its folder'):
+            preview_refusal.return_value = 'preview refusal'
+
+            with t.assertRaises(apply.RunStopped) as caught:
+                list(t.drive_run.apply(real=False))
+
+            t.assertEqual(str(caught.exception), 'preview refusal')
+
+        with t.subTest('stops at a path outside the root before a read'):
+            steps = _steps(doubles)
+            preview_refusal.return_value = ''
+            root_refusal.return_value = 'root refusal'
+
+            with t.assertRaises(apply.RunStopped) as caught:
+                list(t.drive_run.apply(real=False))
+
+            t.assertEqual(str(caught.exception), 'root refusal')
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call.preview_refusal(t.drive_run, MOVE),
+                    call.root_refusal(t.drive_run, MOVE),
+                ],
+            )
+
     @patch.object(apply, '_DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_reverse', autospec=True)
     @patch.object(apply.DriveRun, '_undo_failures', autospec=True)
@@ -384,6 +493,25 @@ class DriveRunTests(TestCase):
                 inside.return_value = inside_root
                 ret = t.drive_run._refusal(row)
                 t.assertEqual(ret, expected)
+
+    @patch.object(apply.DriveRun, '_inside', autospec=True)
+    def test__root_refusal(t, inside: MagicMock) -> None:
+        for name, row, answers, expected in (
+            ('refuses an old path that leaves the root', MOVE, [False],
+             'path leaves the root: old/moved.mkv'),
+            ('refuses a new path that leaves the root', MOVE,
+             [True, False], 'path leaves the root: new/moved.mkv'),
+            ('passes a move inside the root', MOVE, [True, True], ''),
+            ('tests the one path of a create row', CREATED, [True], ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                inside.reset_mock()
+                inside.side_effect = answers
+
+                ret = t.drive_run._root_refusal(row)
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(inside.call_count, len(answers))
 
     @patch.object(apply.DriveRun, '_known', autospec=True)
     def test__journal_failures(t, known: MagicMock) -> None:

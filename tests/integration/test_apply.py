@@ -983,6 +983,20 @@ class DriveRunTests(TestCase):
             "ruling 'case' is open in the plan",
         )
 
+    def test_apply_dry_run_link(t) -> None:
+        outside = t.base / 'outside'
+        (outside / 'x').mkdir(parents=True)
+        (outside / 'x/INFO.yaml').write_text('files:\n')
+        (t.root / 'shows').symlink_to(outside)
+        run = t.make([Row('create', '', 'shows/x/INFO.yaml', '')])
+
+        with t.assertRaises(RunStopped) as caught:
+            list(run.apply(real=False))
+
+        t.assertEqual(
+            str(caught.exception), 'path leaves the root: shows/x/INFO.yaml'
+        )
+
     def test_apply_scope(t) -> None:
         rows = [*ROWS, Row('move', 'Old/junk.nfo', 'movies/m/m.nfo', '')]
         run = t.make(rows, scope='shows/x')
