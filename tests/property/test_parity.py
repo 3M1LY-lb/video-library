@@ -168,6 +168,13 @@ CARRIED_AND_PASSED = Show(
     arrivals=(),
     moved=(Episode(1, 'jj', True), Episode(2, 'jj', True, result='ok')),
 )
+# Pins the damage reason in the new entry of an arrival with a damage row.
+DAMAGED_ARRIVAL = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'),),
+    arrivals=(Episode(2, 'jj', damage='bad'),),
+)
 # A commit hash of 40 hex digits.
 COMMIT = 'a' * 40
 # The source of a module with a class Library.
@@ -196,6 +203,7 @@ class PlanParityTests(TestCase):
     @example(DROPPED_AND_TWO_IDS)
     @example(NEIGHBOUR_ROW)
     @example(CARRIED_AND_PASSED)
+    @example(DAMAGED_ARRIVAL)
     def test_plan(t, show: Show) -> None:
         """With the candidate, `plan` gives the exit code, the printed
         lines, and each file of the plan folder that it gives with the
