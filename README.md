@@ -528,14 +528,17 @@ python3 -I bin/video-library <command> \
   the rows that it checked. A `keep` row has no journal line, so `verify`
   does not check or count it.
 - `undo` reverses the done rows of the journal, newest first. It does not
-  change a kept file. Without `--real` it is a dry run, which changes
-  nothing on the drive. The dry run walks the steps in the order of the
-  real run, and a model of the drive in memory takes each earlier
-  reversal. At each step it tests the paths. A problem is a missing new
-  folder, a moved file that is missing at its new path or has another
-  size than the listing, an entry at the old path of a moved file, and a
-  file at the old path of a removed folder. The dry run prints one line
-  per problem, then
+  change a kept file. It first tests each `create` row of the journal,
+  also without `--real`: a preview file that resolves outside
+  `preview/`, such as through a link, stops it before any change with
+  `run stopped: preview path leaves the preview folder: <new path>`.
+  Without `--real` it is a dry run, which changes nothing on the drive.
+  The dry run walks the steps in the order of the real run, and a model of the
+  drive in memory takes each earlier reversal. At each step it tests the paths.
+  A problem is a missing new folder, a moved file that is missing at its new
+  path or has another size than the listing, an entry at the old path of a
+  moved file, and a file at the old path of a removed folder. The dry run
+  prints one line per problem, then
   `run stopped: dry run found <n> problems, nothing changed`, and exits
   with 1. For a count of 1, the line has `1 problem` in place of
   `<n> problems`. As in the real run, a created file that differs from its

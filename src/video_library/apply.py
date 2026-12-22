@@ -164,10 +164,12 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run, the probe fails, an old
-            path exists, or a dry run finds a problem.
+            The journal cannot serve the run, the preview file of a
+            journal step leaves the preview folder, the probe fails, an
+            old path exists, or a dry run finds a problem.
         """
         self._check_journal()
+        self._check_previews()
         if real:
             self._probe()
             self._resume()
@@ -199,7 +201,9 @@ class DriveRun:
     def _check_previews(self) -> None:
         """Raise RunStopped when the preview file of a journal step leaves
         the preview folder."""
-        raise NotImplementedError
+        for entry in self._journal.entries:
+            if refusal := self._preview_refusal(entry.row):
+                raise RunStopped(refusal)
 
     def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
         """Return each problem that the reversal of one step meets in the
