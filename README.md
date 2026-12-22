@@ -110,6 +110,10 @@ no file written, such as `inspect stopped: bad listing listing.tsv:
 files entry 2: path listed 2 times: Film/film.mkv; one entry per path`.
 The entry number counts the listed paths in path order.
 
+`plan` also writes each plan file and each preview file to a temporary
+file and then renames it over the old file, and it stops when `preview`,
+or a folder in it that takes a new file, is a link.
+
 The tool writes each save file with mode 600, whatever the umask, so that
 only its owner reads the titles that it lists.
 
@@ -603,7 +607,8 @@ scratch file of a create that stopped during its write.
 
 A command stops before it changes anything when a journal line is torn or
 malformed, when a line matches no row of the plan, or when the journal
-lies on the drive. The message names the line and the journal file.
+lies on the drive. The message names the line and the journal file. A
+real run stops before its first step when the journal is a link.
 
 ### Stops and refusals
 
