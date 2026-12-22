@@ -10,6 +10,8 @@ LOOSE_HYPHEN = re.compile(r'(?<![a-z0-9])-|-(?![a-z0-9])')
 NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
+# A folder name in its slug form: the name, then a year word or nothing.
+_KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 TMDB_IDS = range(1, 1000000000)
 # The limit of common filesystems: 1 name of a path holds at most this
@@ -37,6 +39,26 @@ def slug(text: str) -> str:
     kept = DROPPED.sub('', spaced)
     words = LOOSE_HYPHEN.sub(' ', kept)
     return '.'.join(words.split())
+
+
+def name_key(name: str) -> tuple[str, int | None]:
+    """Return the library name of a folder name without its year word, and
+    that year.
+
+    Parameters
+    ----------
+    name
+        The name of a show folder or a film folder.
+
+    Returns
+    -------
+    tuple[str, int | None]
+        The slug of `name` without the year word at its end, and the year
+        of that word, or None. A name that is only a year word keeps it.
+    """
+    found = _KEY.fullmatch(slug(name))
+    year = found[2]
+    return (found[1], int(year) if year else None)
 
 
 def padded(name: str, width: int) -> str:

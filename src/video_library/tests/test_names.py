@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from video_library.names import long_names, name_size, padded, slug
+from video_library.names import long_names, name_key, name_size, padded, slug
 
 
 class SlugTests(TestCase):
@@ -44,6 +44,22 @@ class SlugTests(TestCase):
     def test_accents(t) -> None:
         ret = slug('Accénted Wörd')
         t.assertEqual(ret, 'accented.word')
+
+
+class NameKeyTests(TestCase):
+    """Unit tests for video_library.names.name_key."""
+
+    def test_name_key(t) -> None:
+        for name, expected in (
+            ('Show X (2001)', ('show.x', 2001)),
+            ('show.x', ('show.x', None)),
+            ('show.1999.2001', ('show.1999', 2001)),
+            ('1999', ('1999', None)),
+            ('', ('', None)),
+        ):
+            with t.subTest(name):
+                ret = name_key(name)
+                t.assertEqual(ret, expected)
 
 
 class PaddedTests(TestCase):

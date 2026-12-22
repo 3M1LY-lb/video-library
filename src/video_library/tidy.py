@@ -23,7 +23,7 @@ from .identity import toml_value
 from .kodi import clean_title
 from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
 from .listing import Listing
-from .names import NAME_LIMIT, YEAR_WORD, long_names, slug
+from .names import NAME_LIMIT, long_names, name_key, slug
 from .paths import SHOW_NFO, is_video
 from .placement import (
     ARTWORK,
@@ -38,8 +38,6 @@ from .wholefile import write_whole
 
 # The side folders whose title folders the show tidy plans.
 _SIDES = frozenset(('shows',))
-# A folder name in its slug form: the name, then a year word or nothing.
-_KEY = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 _REMOVE = 'action = "remove"\n'
 _KEEP = 'action = "keep"\n'
 # The file of each input of `plan` that the tidy writes, by its option.
@@ -1030,7 +1028,7 @@ class Tidy(_Tidy):
     def _show_id(self) -> int:
         """The TMDb id of the show of the folder name and its year. Raises
         as `_entry` does."""
-        return self._cache.find('tv', *_name_key(self._name))
+        return self._cache.find('tv', *name_key(self._name))
 
     @property
     def _namesake(self) -> str:
@@ -1164,7 +1162,7 @@ class Tidy(_Tidy):
         """The name of each folder of `_other_folders`, without its
         year."""
         return {
-            _name_key(folder.partition('/')[2])[0]
+            name_key(folder.partition('/')[2])[0]
             for folder in self._other_folders
         }
 
@@ -1554,14 +1552,6 @@ def _walk_key(entry: tuple[str, int, str]) -> list[str]:
 def _folder_name(folder: str) -> str:
     """Return the library name of the name of the folder `folder`."""
     return slug(folder.partition('/')[2])
-
-
-def _name_key(name: str) -> tuple[str, int | None]:
-    """Return the library name of a folder name without its year word, and
-    that year or None."""
-    found = _KEY.fullmatch(slug(name))
-    year = found[2]
-    return (found[1], int(year) if year else None)
 
 
 def _no_text(path: str, limit: int | None = None) -> str:
