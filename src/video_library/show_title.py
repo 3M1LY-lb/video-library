@@ -37,8 +37,8 @@ class ShowTitle:
     def name(self) -> str:
         """The folder name of the show: the slug of the title, then a dot
         and the year when another show has the same name; the slug alone
-        without a year."""
-        if self._folder_year and self._has_namesake:
+        without a year, and an empty text for an empty slug."""
+        if self._words and self._folder_year and self._has_namesake:
             return f'{self._words}.{self._folder_year}'
         return self._words
 
