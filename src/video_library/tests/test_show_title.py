@@ -25,6 +25,7 @@ class ShowTitleTests(TestCase):
             ('adds the year for a namesake', 'x', 2001, True, 'x.2001'),
             ('is the slug without a namesake', 'x', 2001, False, 'x'),
             ('is the slug without a year', 'x', None, True, 'x'),
+            ('is empty for an empty slug', '', 2001, True, ''),
         ):
             with t.subTest(label):
                 _words.return_value = words
