@@ -175,6 +175,22 @@ DAMAGED_ARRIVAL = Show(
     kept=(Episode(1, 'kk'),),
     arrivals=(Episode(2, 'jj', damage='bad'),),
 )
+# A kept video that a rule moves under `_removed/`: a kept entry of a file
+# that leaves the library.
+LEAVING_FILE = Show(
+    name='jk',
+    group='ZZ',
+    kept=(Episode(1, 'kk'),),
+    arrivals=(Episode(2, 'jj'),),
+    removed=True,
+)
+# LEAVING_FILE with an old CRC32 date after the date of the run: the stop
+# of the leaving file comes first.
+LEAVING_AND_LATE_DATE = LEAVING_FILE._replace(
+    kept=(Episode(1, 'kk'), Episode(3, 'kk', True)),
+    verified=VERIFIED_ON,
+    faults=frozenset({'late date'}),
+)
 # A commit hash of 40 hex digits.
 COMMIT = 'a' * 40
 # The source of a module with a class Library.
@@ -204,6 +220,8 @@ class PlanParityTests(TestCase):
     @example(NEIGHBOUR_ROW)
     @example(CARRIED_AND_PASSED)
     @example(DAMAGED_ARRIVAL)
+    @example(LEAVING_FILE)
+    @example(LEAVING_AND_LATE_DATE)
     def test_plan(t, show: Show) -> None:
         """With the candidate, `plan` gives the exit code, the printed
         lines, and each file of the plan folder that it gives with the
