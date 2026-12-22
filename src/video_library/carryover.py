@@ -165,28 +165,6 @@ class Carryover:
         return self._alone_folders
 
     @cached_property
-    def _kept_entries(self) -> dict[str, dict[str, str]]:
-        """The kept entries of each old INFO.yaml, by the folder of that
-        file.
-
-        Raises
-        ------
-        ValueError
-            The old file holds no entry of a key that its rule keeps.
-        """
-        kept = {}
-        for path, rule in sorted(self._rules.items()):
-            if not (rule and rule.kept_entries):
-                continue
-            folder = path.rpartition('/')[0]
-            blocks = self._kept_infos[folder].entries
-            missing = [key for key in rule.kept_entries if key not in blocks]
-            if missing:
-                raise ValueError(f'no entry {", ".join(missing)} in {path}')
-            kept[folder] = {key: blocks[key] for key in rule.kept_entries}
-        return kept
-
-    @cached_property
     def carried_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each new INFO.yaml, by its folder and key.
         A carried entry names the new file. In its old library folder it
@@ -254,119 +232,6 @@ class Carryover:
         return kept
 
     @cached_property
-    def _left_without_entry(self) -> frozenset[str]:
-        """The old library folders of the renamed or moved videos whose
-        file name is a kept key of that folder that they do not own. A
-        folder counts only when the key has an owner or a kept file below
-        the folder has that file name."""
-        left = set()
-        for path in self._renamed:
-            folder, name = (
-                self._tree.place(path).folder,
-                path.rpartition('/')[2],
-            )
-            kept = self._kept_entries.get(folder, {})
-            if name not in kept or path in self.carried:
-                continue
-            if key_owner(self._placements, folder, name) or any(
-                other.startswith(f'{folder}/') and other.endswith(f'/{name}')
-                for other in self._kept_paths
-            ):
-                left.add(folder)
-        return frozenset(left)
-
-    def _dropped_videos(self, folder: str) -> list[str]:
-        """Return the kept videos of a library folder that lose their entry
-        when the old INFO.yaml goes, with or without a new INFO.yaml.
-
-        A kept video loses its entry when the old file holds an entry of
-        it and no kept entry is an entry of it (`_has_entry`), or when
-        the kept entries leave out the old key of its file name, also
-        under a kept range key.
-        """
-        path = Layout.of(folder).info
-        videos = self._kept_videos.get(folder, [])
-        old = self._placements.get(path)
-        if not (videos and old and old.kind != 'keep'):
-            return []
-        entries = self.old_infos[folder].entries
-        kept = self._kept_entries.get(folder, {})
-        left_out = entries.keys() - kept.keys()
-        items = dict(zip(videos, self.kept_files[folder]))
-        return [
-            video
-            for video, item in items.items()
-                if (_has_entry(entries, item) and not _has_entry(kept, item))
-                or item.name in left_out
-        ]  # fmt: skip
-
-    @cached_property
-    def _id_folders(self) -> dict[str, set[str]]:
-        """The library folders that take the TMDb id of each old INFO.yaml
-        with an id, by the folder of that file: that folder, and the new
-        folder of each renamed or moved video that owns its old file name
-        when its old folder gets no new INFO.yaml and keeps no video. No
-        collection folder takes an id.
-
-        Raises
-        ------
-        ValueError
-            The old INFO.yaml of a collection folder holds a TMDb id.
-            The TMDb id of an old file reaches two new files.
-        """
-        folders = {
-            folder: {folder}
-            for folder, info in self.old_infos.items()
-                if info.tmdb
-        }  # fmt: skip
-        for folder in sorted(folders):
-            if folder in self._collection_folders:
-                raise ValueError(
-                    f'TMDb id {self.old_infos[folder].tmdb} of '
-                    f'{escaped(Layout.of(folder).info)}: a collection folder '
-                    'holds no id; take the tmdb line out of the old file '
-                    'and its copy'
-                )
-        for path, (old, new) in self._retargeted_folders.items():
-            if (
-                old in folders
-                and old not in self.info_folders
-                and old not in self._kept_videos
-                and new not in self._collection_folders
-                and self._owns(path)
-            ):
-                folders[old].add(new)
-        for old, reached in sorted(folders.items()):
-            files = [
-                Layout.of(folder).info
-                for folder in sorted(reached & self.info_folders)
-            ]
-            if len(files) > 1:
-                names = escaped(', '.join(files))
-                raise ValueError(
-                    f'TMDb id {self.old_infos[old].tmdb} of '
-                    f'{escaped(Layout.of(old).info)} '
-                    f'reaches {len(files)} new files: {names}; take the tmdb '
-                    'line out of the old file and its copy, and give each '
-                    'rule its tmdb'
-                )
-        return folders
-
-    @cached_property
-    def old_infos(self) -> dict[str, InfoText]:
-        """The text of each old INFO.yaml that `plan` reads, by the folder
-        of that file: each file whose rule keeps entries, and each file
-        without a keep row in a folder that does not leave the library
-        whole."""
-        infos = dict(self._kept_infos)
-        for folder in sorted(self._read_folders):
-            info_path = Layout.of(folder).info
-            old = self._placements.get(info_path)
-            if folder not in infos and old and old.kind != 'keep':
-                infos[folder] = self._old_info(info_path)
-        return infos
-
-    @cached_property
     def dates(self) -> dict[str, dict[str, str]]:
         """The date of the CRC32 test of each kept value of each new
         INFO.yaml: by the folder of the new file, then by file name. An old
@@ -399,6 +264,20 @@ class Carryover:
             folder: [self._kept_item(video) for video in videos]
             for folder, videos in self._kept_videos.items()
         }
+
+    @cached_property
+    def old_infos(self) -> dict[str, InfoText]:
+        """The text of each old INFO.yaml that `plan` reads, by the folder
+        of that file: each file whose rule keeps entries, and each file
+        without a keep row in a folder that does not leave the library
+        whole."""
+        infos = dict(self._kept_infos)
+        for folder in sorted(self._read_folders):
+            info_path = Layout.of(folder).info
+            old = self._placements.get(info_path)
+            if folder not in infos and old and old.kind != 'keep':
+                infos[folder] = self._old_info(info_path)
+        return infos
 
     @cached_property
     def old_ids(self) -> dict[str, list[int]]:
@@ -442,25 +321,6 @@ class Carryover:
             for path in self._videos
         }
 
-    def _crc32_of(self, path: str) -> tuple[str, bool, str]:
-        """Return the CRC32 value of one video, whether it passed the test
-        of this run, and the date of the test of an old value.
-
-        A value of the names that the CRC32 table tests comes first, then
-        the old value with its date, then a value of the names. A passed
-        test of a name without a value gives the old value the date of
-        this run.
-        """
-        if self._carries_crc32(path):
-            crc32, verified_on = self._carried_crc32[path]
-            return crc32, False, verified_on
-        value = self._placements[path].crc32
-        result = self._crc32.results.get(path)
-        old = self._carried_crc32.get(path)
-        if old and not value and result == 'ok':
-            return old[0], True, ''
-        return value, result == 'ok', ''
-
     @cached_property
     def unkeyed(self) -> frozenset[str]:
         """The old paths of the videos that stay in their library folder
@@ -473,29 +333,6 @@ class Carryover:
             if stays and info and path.rpartition('/')[2] not in info.entries:
                 unkeyed.add(path)
         return frozenset(unkeyed)
-
-    def _carries_crc32(self, path: str) -> bool:
-        """Return whether one video takes the old CRC32 pair of its old
-        entry (`_crc32_of`): without a test of this run, or with a failed
-        test of a name without a value."""
-        value = self._placements[path].crc32
-        result = self._crc32.results.get(path)
-        if not result:
-            return path in self._carried_crc32
-        return path in self._carried_crc32 and not value and result != 'ok'
-
-    def _fails_crc32(self, path: str) -> bool:
-        """Return whether the CRC32 test of this run of one video fails the
-        value of its names or of its old entry, or reads another value
-        than its old value."""
-        value = self._placements[path].crc32
-        result = self._crc32.results.get(path)
-        old = self._carried_crc32.get(path)
-        if not result or not (value or old):
-            return False
-        if result == 'mismatch':
-            return True
-        return bool(value) and old is not None and old[0] != value
 
     def given_by(self, path: str) -> dict[str, str]:
         """Return the source of each attribute of one video that an input
@@ -561,6 +398,28 @@ class Carryover:
                 entries[path] = attributes
         return entries
 
+    @cached_property
+    def _kept_entries(self) -> dict[str, dict[str, str]]:
+        """The kept entries of each old INFO.yaml, by the folder of that
+        file.
+
+        Raises
+        ------
+        ValueError
+            The old file holds no entry of a key that its rule keeps.
+        """
+        kept = {}
+        for path, rule in sorted(self._rules.items()):
+            if not (rule and rule.kept_entries):
+                continue
+            folder = path.rpartition('/')[0]
+            blocks = self._kept_infos[folder].entries
+            missing = [key for key in rule.kept_entries if key not in blocks]
+            if missing:
+                raise ValueError(f'no entry {", ".join(missing)} in {path}')
+            kept[folder] = {key: blocks[key] for key in rule.kept_entries}
+        return kept
+
     def _owns(self, path: str) -> bool:
         """Return whether a listed file owns the bare key of its file name
         in the INFO.yaml of its library folder (`key_owner`)."""
@@ -587,52 +446,10 @@ class Carryover:
         ]  # fmt: skip
 
     @cached_property
-    def _entry_folders(self) -> list[str]:
-        """The folders of `_kept_entries` without a new video whose new
-        file takes kept entries or kept CRC32 values, or that keep a
-        video. The CRC32 values count only without a kept entry."""
-        folders = []
-        for folder in self._kept_entries:
-            facts = self.carried_entries[folder] or self.kept_crc32.get(folder)
-            if folder not in self._video_folders and (
-                facts or folder in self._kept_videos
-            ):
-                folders.append(folder)
-        return folders
-
-    @cached_property
-    def _video_folders(self) -> frozenset[str]:
-        """The new library folder of each video that stays in the
-        library."""
-        return frozenset(self.new_folders) - {''}
-
-    @cached_property
-    def _alone_folders(self) -> frozenset[str]:
-        """The folders of `_entry_folders` that keep a video and lose a kept
-        entry, or that a renamed or moved video leaves without its entry
-        (`_left_without_entry`)."""
-        return frozenset(
-            folder
-            for folder in self._entry_folders
-                if folder in self._kept_videos
-                and (
-                    len(self.carried_entries[folder])
-                    < len(self._kept_entries[folder])
-                    or folder in self._left_without_entry
-                )
-        )  # fmt: skip
-
-    @cached_property
     def _dropped(self) -> list[str]:
         """The kept videos of the folders of `_file_folders` that lose
         their old entry (`_dropped_in`)."""
         return self._dropped_in(self._file_folders)
-
-    @cached_property
-    def _file_folders(self) -> frozenset[str]:
-        """The library folders that get a new INFO.yaml: the new folder of
-        each video, and each folder of `_alone_folders`."""
-        return self._video_folders | self._alone_folders
 
     @cached_property
     def _lost_folders(self) -> list[str]:
@@ -650,24 +467,21 @@ class Carryover:
         their old entry (`_dropped_in`)."""
         return self._dropped_in(self._kept_videos.keys() - self._file_folders)
 
-    def _dropped_in(self, folders: Iterable[str]) -> list[str]:
-        """Return the kept videos of `folders` that lose their old entry
-        (`_dropped_videos`), in sorted order."""
-        return sorted(
-            video
-            for folder in sorted(folders)
-            for video in self._dropped_videos(folder)
-        )  # fmt: skip
-
     @cached_property
-    def _kept_infos(self) -> dict[str, InfoText]:
-        """The text of each old INFO.yaml whose rule keeps entries, by the
-        folder of that file."""
-        return {
-            path.rpartition('/')[0]: self._old_info(path)
-            for path, rule in sorted(self._rules.items())
-                if rule and rule.kept_entries
-        }  # fmt: skip
+    def _alone_folders(self) -> frozenset[str]:
+        """The folders of `_entry_folders` that keep a video and lose a kept
+        entry, or that a renamed or moved video leaves without its entry
+        (`_left_without_entry`)."""
+        return frozenset(
+            folder
+            for folder in self._entry_folders
+                if folder in self._kept_videos
+                and (
+                    len(self.carried_entries[folder])
+                    < len(self._kept_entries[folder])
+                    or folder in self._left_without_entry
+                )
+        )  # fmt: skip
 
     @cached_property
     def _old_crc32(self) -> dict[str, dict[str, str]]:
@@ -725,63 +539,14 @@ class Carryover:
         return moved
 
     @cached_property
-    def _renamed(self) -> dict[str, str]:
-        """The new path of each listed video that the plan renames in its
-        library folder or moves to another library folder, by old path."""
-        renamed = {}
-        for path in self._videos:
-            target = self._targets[path]
-            old, new = (
-                self._tree.place(path).folder,
-                self._tree.place(target).folder,
-            )
-            named = target.rpartition('/')[2] != path.rpartition('/')[2]
-            if old and new and (new != old or named):
-                renamed[path] = target
-        return renamed
-
-    @cached_property
-    def _collection_folders(self) -> frozenset[str]:
-        """The library folder of each collection of the catalog."""
-        return frozenset(
-            Layout('movies', name).folder for name in self._tree.collections
-        )
-
-    @cached_property
-    def _retargeted_folders(self) -> dict[str, tuple[str, str]]:
-        """The old and the new library folder of each renamed or moved
-        video and of each renamed kept file, by old path."""
+    def _kept_infos(self) -> dict[str, InfoText]:
+        """The text of each old INFO.yaml whose rule keeps entries, by the
+        folder of that file."""
         return {
-            path: (
-                self._tree.place(path).folder,
-                self._tree.place(target).folder,
-            )
-            for path, target in self._retargeted.items()
-        }
-
-    @cached_property
-    def _read_folders(self) -> frozenset[str]:
-        """The library folders that do not leave the library whole: each
-        folder that gets a new INFO.yaml, that keeps a video, or that a video
-        or a renamed kept file leaves for another library folder."""
-        return self.info_folders | {*self._left_folders, *self._kept_videos}
-
-    def _old_info(self, path: str) -> InfoText:
-        """Return the text of the copy of the old INFO.yaml at `path`.
-
-        Raises
-        ------
-        ValueError
-            The copy holds more than `NFO_LIMIT` bytes.
-        """
-        try:
-            text = self._read_text(path, NFO_LIMIT)
-        except LimitError:
-            raise ValueError(
-                f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
-                'shorten the old file and its copy under the limit'
-            ) from None
-        return InfoText(text, path)
+            path.rpartition('/')[0]: self._old_info(path)
+            for path, rule in sorted(self._rules.items())
+                if rule and rule.kept_entries
+        }  # fmt: skip
 
     def _old_date(self, path: str, info: InfoText) -> str:
         """Return the date of the CRC32 test in the old INFO.yaml of the
@@ -830,16 +595,128 @@ class Carryover:
         )
 
     @cached_property
-    def _carried_crc32(self) -> dict[str, tuple[str, str]]:
-        """The CRC32 value of the old entry of each video and the date of
-        its test in the old file, by the old path of the video. A video
-        that does not own the key of its name (`_owns`) takes none."""
-        pairs = {}
-        for path, info in self._old_video_infos.items():
-            name = path.rpartition('/')[2]
-            if name in info.crc32 and self._owns(path):
-                pairs[path] = (info.crc32[name], self._old_date(path, info))
-        return pairs
+    def _read_folders(self) -> frozenset[str]:
+        """The library folders that do not leave the library whole: each
+        folder that gets a new INFO.yaml, that keeps a video, or that a video
+        or a renamed kept file leaves for another library folder."""
+        return self.info_folders | {*self._left_folders, *self._kept_videos}
+
+    def _old_info(self, path: str) -> InfoText:
+        """Return the text of the copy of the old INFO.yaml at `path`.
+
+        Raises
+        ------
+        ValueError
+            The copy holds more than `NFO_LIMIT` bytes.
+        """
+        try:
+            text = self._read_text(path, NFO_LIMIT)
+        except LimitError:
+            raise ValueError(
+                f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
+                'shorten the old file and its copy under the limit'
+            ) from None
+        return InfoText(text, path)
+
+    @cached_property
+    def _id_folders(self) -> dict[str, set[str]]:
+        """The library folders that take the TMDb id of each old INFO.yaml
+        with an id, by the folder of that file: that folder, and the new
+        folder of each renamed or moved video that owns its old file name
+        when its old folder gets no new INFO.yaml and keeps no video. No
+        collection folder takes an id.
+
+        Raises
+        ------
+        ValueError
+            The old INFO.yaml of a collection folder holds a TMDb id.
+            The TMDb id of an old file reaches two new files.
+        """
+        folders = {
+            folder: {folder}
+            for folder, info in self.old_infos.items()
+                if info.tmdb
+        }  # fmt: skip
+        for folder in sorted(folders):
+            if folder in self._collection_folders:
+                raise ValueError(
+                    f'TMDb id {self.old_infos[folder].tmdb} of '
+                    f'{escaped(Layout.of(folder).info)}: a collection folder '
+                    'holds no id; take the tmdb line out of the old file '
+                    'and its copy'
+                )
+        for path, (old, new) in self._retargeted_folders.items():
+            if (
+                old in folders
+                and old not in self.info_folders
+                and old not in self._kept_videos
+                and new not in self._collection_folders
+                and self._owns(path)
+            ):
+                folders[old].add(new)
+        for old, reached in sorted(folders.items()):
+            files = [
+                Layout.of(folder).info
+                for folder in sorted(reached & self.info_folders)
+            ]
+            if len(files) > 1:
+                names = escaped(', '.join(files))
+                raise ValueError(
+                    f'TMDb id {self.old_infos[old].tmdb} of '
+                    f'{escaped(Layout.of(old).info)} '
+                    f'reaches {len(files)} new files: {names}; take the tmdb '
+                    'line out of the old file and its copy, and give each '
+                    'rule its tmdb'
+                )
+        return folders
+
+    @cached_property
+    def _video_folders(self) -> frozenset[str]:
+        """The new library folder of each video that stays in the
+        library."""
+        return frozenset(self.new_folders) - {''}
+
+    def _crc32_of(self, path: str) -> tuple[str, bool, str]:
+        """Return the CRC32 value of one video, whether it passed the test
+        of this run, and the date of the test of an old value.
+
+        A value of the names that the CRC32 table tests comes first, then
+        the old value with its date, then a value of the names. A passed
+        test of a name without a value gives the old value the date of
+        this run.
+        """
+        if self._carries_crc32(path):
+            crc32, verified_on = self._carried_crc32[path]
+            return crc32, False, verified_on
+        value = self._placements[path].crc32
+        result = self._crc32.results.get(path)
+        old = self._carried_crc32.get(path)
+        if old and not value and result == 'ok':
+            return old[0], True, ''
+        return value, result == 'ok', ''
+
+    def _carries_crc32(self, path: str) -> bool:
+        """Return whether one video takes the old CRC32 pair of its old
+        entry (`_crc32_of`): without a test of this run, or with a failed
+        test of a name without a value."""
+        value = self._placements[path].crc32
+        result = self._crc32.results.get(path)
+        if not result:
+            return path in self._carried_crc32
+        return path in self._carried_crc32 and not value and result != 'ok'
+
+    def _fails_crc32(self, path: str) -> bool:
+        """Return whether the CRC32 test of this run of one video fails the
+        value of its names or of its old entry, or reads another value
+        than its old value."""
+        value = self._placements[path].crc32
+        result = self._crc32.results.get(path)
+        old = self._carried_crc32.get(path)
+        if not result or not (value or old):
+            return False
+        if result == 'mismatch':
+            return True
+        return bool(value) and old is not None and old[0] != value
 
     @cached_property
     def _old_video_infos(self) -> dict[str, InfoText]:
@@ -883,14 +760,71 @@ class Carryover:
         return None if key in kept else key
 
     @cached_property
-    def _left_folders(self) -> list[str]:
-        """The old library folder of each renamed or moved video, and of
-        each renamed kept file, that leaves that folder for another one."""
-        return [
-            old
-            for old, new in self._retargeted_folders.values()
-                if old != new
-        ]  # fmt: skip
+    def _renamed(self) -> dict[str, str]:
+        """The new path of each listed video that the plan renames in its
+        library folder or moves to another library folder, by old path."""
+        renamed = {}
+        for path in self._videos:
+            target = self._targets[path]
+            old, new = (
+                self._tree.place(path).folder,
+                self._tree.place(target).folder,
+            )
+            named = target.rpartition('/')[2] != path.rpartition('/')[2]
+            if old and new and (new != old or named):
+                renamed[path] = target
+        return renamed
+
+    @cached_property
+    def _entry_folders(self) -> list[str]:
+        """The folders of `_kept_entries` without a new video whose new
+        file takes kept entries or kept CRC32 values, or that keep a
+        video. The CRC32 values count only without a kept entry."""
+        folders = []
+        for folder in self._kept_entries:
+            facts = self.carried_entries[folder] or self.kept_crc32.get(folder)
+            if folder not in self._video_folders and (
+                facts or folder in self._kept_videos
+            ):
+                folders.append(folder)
+        return folders
+
+    def _dropped_in(self, folders: Iterable[str]) -> list[str]:
+        """Return the kept videos of `folders` that lose their old entry
+        (`_dropped_videos`), in sorted order."""
+        return sorted(
+            video
+            for folder in sorted(folders)
+            for video in self._dropped_videos(folder)
+        )  # fmt: skip
+
+    @cached_property
+    def _file_folders(self) -> frozenset[str]:
+        """The library folders that get a new INFO.yaml: the new folder of
+        each video, and each folder of `_alone_folders`."""
+        return self._video_folders | self._alone_folders
+
+    @cached_property
+    def _left_without_entry(self) -> frozenset[str]:
+        """The old library folders of the renamed or moved videos whose
+        file name is a kept key of that folder that they do not own. A
+        folder counts only when the key has an owner or a kept file below
+        the folder has that file name."""
+        left = set()
+        for path in self._renamed:
+            folder, name = (
+                self._tree.place(path).folder,
+                path.rpartition('/')[2],
+            )
+            kept = self._kept_entries.get(folder, {})
+            if name not in kept or path in self.carried:
+                continue
+            if key_owner(self._placements, folder, name) or any(
+                other.startswith(f'{folder}/') and other.endswith(f'/{name}')
+                for other in self._kept_paths
+            ):
+                left.add(folder)
+        return frozenset(left)
 
     @cached_property
     def _run_date(self) -> date:
@@ -902,6 +836,47 @@ class Carryover:
             `verified_on` is no date in the ISO form.
         """
         return date.fromisoformat(self._verified_on)
+
+    @cached_property
+    def _left_folders(self) -> list[str]:
+        """The old library folder of each renamed or moved video, and of
+        each renamed kept file, that leaves that folder for another one."""
+        return [
+            old
+            for old, new in self._retargeted_folders.values()
+                if old != new
+        ]  # fmt: skip
+
+    @cached_property
+    def _collection_folders(self) -> frozenset[str]:
+        """The library folder of each collection of the catalog."""
+        return frozenset(
+            Layout('movies', name).folder for name in self._tree.collections
+        )
+
+    @cached_property
+    def _retargeted_folders(self) -> dict[str, tuple[str, str]]:
+        """The old and the new library folder of each renamed or moved
+        video and of each renamed kept file, by old path."""
+        return {
+            path: (
+                self._tree.place(path).folder,
+                self._tree.place(target).folder,
+            )
+            for path, target in self._retargeted.items()
+        }
+
+    @cached_property
+    def _carried_crc32(self) -> dict[str, tuple[str, str]]:
+        """The CRC32 value of the old entry of each video and the date of
+        its test in the old file, by the old path of the video. A video
+        that does not own the key of its name (`_owns`) takes none."""
+        pairs = {}
+        for path, info in self._old_video_infos.items():
+            name = path.rpartition('/')[2]
+            if name in info.crc32 and self._owns(path):
+                pairs[path] = (info.crc32[name], self._old_date(path, info))
+        return pairs
 
     @cached_property
     def _shared_keys(self) -> dict[str, list[str]]:
@@ -938,6 +913,31 @@ class Carryover:
             copy=path in self._copy_cases,
         )
 
+    def _dropped_videos(self, folder: str) -> list[str]:
+        """Return the kept videos of a library folder that lose their entry
+        when the old INFO.yaml goes, with or without a new INFO.yaml.
+
+        A kept video loses its entry when the old file holds an entry of
+        it and no kept entry is an entry of it (`_has_entry`), or when
+        the kept entries leave out the old key of its file name, also
+        under a kept range key.
+        """
+        path = Layout.of(folder).info
+        videos = self._kept_videos.get(folder, [])
+        old = self._placements.get(path)
+        if not (videos and old and old.kind != 'keep'):
+            return []
+        entries = self.old_infos[folder].entries
+        kept = self._kept_entries.get(folder, {})
+        left_out = entries.keys() - kept.keys()
+        items = dict(zip(videos, self.kept_files[folder]))
+        return [
+            video
+            for video, item in items.items()
+                if (_has_entry(entries, item) and not _has_entry(kept, item))
+                or item.name in left_out
+        ]  # fmt: skip
+
     @cached_property
     def _old_keys(self) -> dict[str, frozenset[str]]:
         """The keys under `files` and `crc32` of each old INFO.yaml outside
@@ -963,12 +963,6 @@ def _covered_error(
     return ValueError(f'kept entries cover new files: {listed}; {parts}')
 
 
-def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
-    """Return whether `covers` or `entry_key` finds a key of `keys` for
-    the file of `item`, such as the key of one of its episode codes."""
-    return covers(keys, item) or entry_key(keys, item) is not None
-
-
 class _VideoCrc32(NamedTuple):
     """The CRC32 facts of the new entry of one video: the 3 values of
     `_crc32_of`, then `_carries_crc32` and `_fails_crc32`."""
@@ -978,3 +972,9 @@ class _VideoCrc32(NamedTuple):
     verified_on: str
     carried: bool
     failed: bool
+
+
+def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
+    """Return whether `covers` or `entry_key` finds a key of `keys` for
+    the file of `item`, such as the key of one of its episode codes."""
+    return covers(keys, item) or entry_key(keys, item) is not None
