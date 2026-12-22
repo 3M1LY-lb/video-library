@@ -583,7 +583,7 @@ class IdentityTests(TestCase):
         with t.subTest('a film takes the name of its FilmTitle'):
             entry = Mock(spec=identity.Entry, title='f1', year=2002)
             t.identity._answer = identity._Answer([], entry, '')
-            t.identity._kind = identity.KINDS['film']
+            t.identity._kind = FILM
             t.identity._year = 2001
 
             ret = t.identity._name_form

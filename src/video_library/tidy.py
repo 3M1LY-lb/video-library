@@ -1256,7 +1256,7 @@ class FilmTidy(_Tidy):
                 "the answer with 'lookup take', or pin 1 film with "
                 "'lookup pin'"
             )
-        if not self._title_name:
+        if not self._movie:
             return (
                 f"question: the title '{escaped(self._entry.title)}' of the "
                 f'film of {escaped(self._folder)} gives no folder name, as '

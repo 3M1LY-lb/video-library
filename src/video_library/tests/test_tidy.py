@@ -2104,12 +2104,7 @@ class FilmTidyTests(TestCase):
     )
     @patch(f'{SRC}.FilmTidy._name_owner', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._other_year', new_callable=PropertyMock)
-    @patch(f'{SRC}.FilmTidy._title_name', new_callable=PropertyMock)
-    @patch(
-        f'{SRC}.FilmTidy._movie',
-        new_callable=PropertyMock,
-        return_value='film.x',
-    )
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
     @patch(
         f'{SRC}.FilmTidy._year', new_callable=PropertyMock, return_value=2003
     )
@@ -2127,7 +2122,6 @@ class FilmTidyTests(TestCase):
         _of_year: PropertyMock,
         _year: PropertyMock,
         _movie: PropertyMock,
-        _title_name: PropertyMock,
         _other_year: PropertyMock,
         _name_owner: PropertyMock,
         base_question: PropertyMock,
@@ -2160,7 +2154,7 @@ class FilmTidyTests(TestCase):
 
                 t.assertEqual(ret, question)
 
-        for label, title, title_name, other_year, owner, question in (
+        for label, title, movie, other_year, owner, question in (
             (
                 'asks for a cache title that gives no folder name',
                 'Ψ Ω',
@@ -2223,7 +2217,7 @@ class FilmTidyTests(TestCase):
             with t.subTest(label):
                 _entry.side_effect = None
                 _entry.return_value = entry_of(title, 2001)
-                _title_name.return_value = title_name
+                _movie.return_value = movie
                 _other_year.return_value = other_year
                 _name_owner.return_value = owner
 

@@ -2168,9 +2168,9 @@ class TidyInfoTests(TestCase):
                 film_document(),
                 (
                     f'question: the name of {NEW}/Film.X.2001.mkv differs '
-                    f'from '
-                    'the target name film.x.2001.mkv only in letter case, and '
-                    f'the plan removes {NEW}/INFO.yaml without a new one'
+                    'from the target name film.x.2001.mkv only in letter '
+                    f'case, and the plan removes {NEW}/INFO.yaml without a '
+                    'new one'
                 ),
             ),
             (
@@ -2225,18 +2225,14 @@ class TidyInfoTests(TestCase):
                 film_document(),
                 (
                     f'question: the name of {NEW}/Film.X.2001.mkv differs '
-                    f'from '
-                    'the target name film.x.2001.mkv only in letter case, and '
-                    'the '
-                    f'plan removes {NEW}/INFO.yaml without a new one: rename '
-                    'it to film.x.2001.mkv and each other file of the stem '
-                    'Film.X.2001 '
-                    'to the stem film.x.2001, rename the key Film.X.2001.mkv '
-                    'to '
-                    f'film.x.2001.mkv in {NEW}/INFO.yaml and in its text '
-                    f'copy, '
-                    'under crc32 and also under files when files holds that '
-                    "key, then run 'inspect scan' and 'tidy' again"
+                    'from the target name film.x.2001.mkv only in letter '
+                    f'case, and the plan removes {NEW}/INFO.yaml without a '
+                    'new one: rename it to film.x.2001.mkv and each other '
+                    'file of the stem Film.X.2001 to the stem film.x.2001, '
+                    'rename the key Film.X.2001.mkv to film.x.2001.mkv in '
+                    f'{NEW}/INFO.yaml and in its text copy, under crc32 and '
+                    'also under files when files holds that key, then run '
+                    "'inspect scan' and 'tidy' again"
                 ),
             ),
             (
