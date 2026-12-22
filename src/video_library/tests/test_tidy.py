@@ -2391,14 +2391,6 @@ class FilmTidyTests(TestCase):
         t.assertEqual(ret, film_title.return_value.name)
         film_title.assert_called_once_with('Film X', 2001, 2003)
 
-    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
-    def test__title_name(t, _entry: PropertyMock) -> None:
-        _entry.return_value = entry_of('Film X', 2001)
-
-        ret = t.tidy._title_name
-
-        t.assertEqual(ret, 'film.x')
-
     @patch.object(
         tidy.FilmTidy, '_in_place', autospec=True, return_value=False
     )

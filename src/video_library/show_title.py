@@ -1,0 +1,60 @@
+"""The library name of a show, from its cache entry, its given name, and the
+other shows of the library."""
+
+from collections.abc import Collection
+
+from .names import name_key, slug
+
+
+class ShowTitle:
+    """The title of 1 show as the library names it.
+
+    Parameters
+    ----------
+    title
+        The title of the cache entry of the show.
+    year
+        The year of the cache entry, or None.
+    name_year
+        The year word of the given name of the show, or None.
+    others
+        The folder name of each other show of the library.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        year: int | None,
+        name_year: int | None,
+        others: Collection[str],
+    ) -> None:
+        self._raw_title = title
+        self._year = year
+        self._name_year = name_year
+        self._others = others
+
+    @property
+    def name(self) -> str:
+        """The folder name of the show: the slug of the title, then a dot
+        and the year when another show has the same name; the slug alone
+        without a year."""
+        if self._folder_year and self._has_namesake:
+            return f'{self._words}.{self._folder_year}'
+        return self._words
+
+    @property
+    def _words(self) -> str:
+        """The slug of the title."""
+        return slug(self._raw_title)
+
+    @property
+    def _folder_year(self) -> int | None:
+        """The year of the cache entry, or else the year word of the given
+        name, or None."""
+        return self._year or self._name_year
+
+    @property
+    def _has_namesake(self) -> bool:
+        """Whether another show has the slug of the title as its folder
+        name, read without its year."""
+        return any(name_key(other)[0] == self._words for other in self._others)

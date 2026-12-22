@@ -32,6 +32,7 @@ from .placement import (
     Placement,
 )
 from .records import record_fields
+from .show_title import ShowTitle
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss
 from .wholefile import write_whole
@@ -953,11 +954,6 @@ class _Tidy:
         """The side folder of the target folder, such as `shows`."""
         return self._folder.partition('/')[0]
 
-    @property
-    def _title_name(self) -> str:
-        """The library name of the cache title of `_entry`."""
-        return slug(self._entry.title)
-
 
 class Tidy(_Tidy):
     """The tidy of 1 show folder of a library, such as `shows/x`, from the
@@ -1150,21 +1146,16 @@ class Tidy(_Tidy):
 
     @cached_property
     def _show(self) -> str:
-        """The library name of the show: the name of the cache title, with
-        the year of the show when another show folder of the save file has
-        that name."""
-        if self._entry.year and self._title_name in self._other_names:
-            return f'{self._title_name}.{self._entry.year}'
-        return self._title_name
+        """The library name of the show (`ShowTitle`). Raises as `_entry`
+        does."""
+        return ShowTitle(
+            self._entry.title, self._entry.year, None, self._other_names
+        ).name
 
     @property
-    def _other_names(self) -> set[str]:
-        """The name of each folder of `_other_folders`, without its
-        year."""
-        return {
-            name_key(folder.partition('/')[2])[0]
-            for folder in self._other_folders
-        }
+    def _other_names(self) -> list[str]:
+        """The name of each folder of `_other_folders`."""
+        return [folder.partition('/')[2] for folder in self._other_folders]
 
     def _case_only(self, path: str) -> bool:
         """Return whether the saved file `path`, which its own step keeps,
