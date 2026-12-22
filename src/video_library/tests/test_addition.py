@@ -514,7 +514,7 @@ class AdditionTests(TestCase):
 
             t.assertEqual(ret, 'notes')
             root_folder.assert_called_once_with('/r')
-            root.text.assert_called_once_with('in/a/a.nfo', None)
+            root.text.assert_called_once_with('in/a/a.nfo', 1_048_576)
         with t.subTest('reads a file of a touched folder up to the limit'):
             root.text.reset_mock()
 

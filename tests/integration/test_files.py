@@ -1,9 +1,17 @@
+import os
 import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from video_library.files import PlanFolder, TextCopies, table_lines
+from video_library.files import (
+    LimitError,
+    PlanFolder,
+    TextCopies,
+    catalog_text,
+    table_lines,
+)
+from video_library.nfo import NFO_LIMIT
 
 # The line breaks of str.splitlines without LF and CR.
 LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
@@ -32,6 +40,70 @@ class TableLinesTests(TestCase):
         ret = table_lines(t.table)
         t.assertEqual(ret, ['a\rb\r', 'c'])
 
+    def test_refuses_a_link(t) -> None:
+        real = t.table.with_name('real.tsv')
+        real.write_bytes(b'a\n')
+        for label, target in (
+            ('a link to a file', real),
+            ('a link that points nowhere', t.table.with_name('missing')),
+            ('a link to itself', t.table),
+            ('a link to a folder', t.table.parent),
+        ):
+            with t.subTest(label):
+                t.table.unlink(missing_ok=True)
+                t.table.symlink_to(target)
+
+                with t.assertRaises(ValueError) as caught:
+                    table_lines(t.table)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad table {t.table}: a symbolic link; put the file '
+                    'itself in place of the link',
+                )
+
+    def test_refuses_a_table_over_its_limit(t) -> None:
+        t.table.write_bytes(b'a\nb\n')
+
+        with t.assertRaises(ValueError) as caught:
+            table_lines(t.table, limit=3)
+
+        t.assertEqual(
+            str(caught.exception),
+            f'bad table {t.table}: more than 3 bytes; a table of at most '
+            '3 bytes',
+        )
+
+
+class CatalogTextTests(TestCase):
+    """Integration tests for video_library.files.catalog_text."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.catalog = Path(folder.name) / 'catalog.toml'
+
+    def test_reads_each_line_end_as_path_read_text_does(t) -> None:
+        t.catalog.write_bytes(b'a = 1\r\nb = 2\rc = 3\n')
+
+        ret = catalog_text(t.catalog)
+
+        t.assertEqual(ret, t.catalog.read_text(encoding='utf-8'))
+
+    def test_refuses_a_link(t) -> None:
+        real = t.catalog.with_name('real.toml')
+        real.write_bytes(b'a = 1\n')
+        t.catalog.symlink_to(real)
+
+        with t.assertRaises(ValueError) as caught:
+            catalog_text(t.catalog)
+
+        t.assertEqual(
+            str(caught.exception),
+            f'bad catalog {t.catalog}: a symbolic link; put the file itself '
+            'in place of the link',
+        )
+
 
 class TextCopiesTests(TestCase):
     """Integration tests for video_library.files.TextCopies."""
@@ -50,6 +122,23 @@ class TextCopiesTests(TestCase):
             ret = t.text_copies.read('release/whole.txt')
 
             t.assertEqual(ret, 'whole copy')
+
+        with t.subTest('stops a copy over NFO_LIMIT by default'):
+            (t.root / 'release' / 'notes.txt').write_bytes(
+                b'x' * (NFO_LIMIT + 1)
+            )
+
+            with t.assertRaises(LimitError) as caught:
+                t.text_copies.read('release/notes.txt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'text copy over 1048576 bytes: release/notes.txt'
+                "; give it a rule with action = 'keep' "
+                '(it stays at its path) or '
+                "'remove' (it moves under _removed/) "
+                'above each rule that fits it',
+            )
 
         for name, data, expected in (
             ('utf8.txt', 'plain ’ text'.encode(), 'plain ’ text'),
@@ -92,6 +181,41 @@ class TextCopiesTests(TestCase):
                 '(it stays at its path) or '
                 "'remove' (it moves under _removed/) "
                 'above each rule that fits it',
+            )
+
+    def test_refuses_a_copy_that_is_not_a_regular_file(t) -> None:
+        (t.root / 'release').mkdir()
+        (t.root / 'release' / 'real.txt').write_bytes(b'notes')
+        with t.subTest('refuses a link'):
+            (t.root / 'release' / 'link.txt').symlink_to(
+                t.root / 'release' / 'real.txt'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.text_copies.read('release/link.txt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad text copy release/link.txt: a symbolic link; '
+                'put the file itself in place of the link',
+            )
+
+        with t.subTest('refuses a FIFO without a block'):
+            fifo = t.root / 'release' / 'fifo.txt'
+            os.mkfifo(fifo)
+            # The test holds the FIFO open for a write, so that an open
+            # for a read does not wait for a writer.
+            writer = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+            t.addCleanup(os.close, writer)
+            os.write(writer, b'123456789')
+
+            with t.assertRaises(ValueError) as caught:
+                t.text_copies.read('release/fifo.txt', limit=4)
+
+            t.assertEqual(
+                str(caught.exception),
+                'bad text copy release/fifo.txt: not a regular file; '
+                'a regular file',
             )
 
 

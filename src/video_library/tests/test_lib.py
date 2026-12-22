@@ -20,13 +20,6 @@ from video_library.lib import (
 SRC = 'video_library.lib'
 
 
-def text_file(text: object) -> Mock:
-    """Return a path double whose text is `text`."""
-    path = Mock(spec=Path)
-    path.read_text.return_value = text
-    return path
-
-
 class PlanAdditionTests(TestCase):
     """Unit tests for video_library.lib.plan_addition."""
 
@@ -157,7 +150,8 @@ class WritePlanTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
 
-    def test_write_plan(t) -> None:
+    @patch(f'{SRC}.catalog_text', autospec=True)
+    def test_write_plan(t, catalog_text: Mock) -> None:
         library = t.Library.return_value
         library.rows = sentinel.rows
         library.rulings = sentinel.rulings
@@ -180,7 +174,7 @@ class WritePlanTests(TestCase):
             damage=sentinel.damage,
             crc32=sentinel.crc32,
             texts=sentinel.texts,
-            catalog=text_file(sentinel.catalog_text),
+            catalog=sentinel.catalog,
             verified_on='2001-02-03',
             out=sentinel.out,
         )
@@ -202,6 +196,8 @@ class WritePlanTests(TestCase):
             sentinel.crc32_lines, sentinel.crc32
         )
         t.TextCopies.assert_called_once_with(sentinel.texts)
+        catalog_text.assert_called_once_with(sentinel.catalog)
+        t.Catalog.assert_called_once_with(catalog_text.return_value)
         t.PlanFolder.assert_called_once_with(sentinel.out)
         t.PlanFolder.return_value.write.assert_called_once_with(
             {
@@ -231,6 +227,7 @@ class WritePlanTests(TestCase):
 class CheckPlanTests(TestCase):
     """Unit tests for video_library.lib.check_plan."""
 
+    @patch(f'{SRC}.catalog_text', autospec=True)
     @patch(f'{SRC}.Catalog', autospec=True)
     @patch(f'{SRC}.resolve_preview', autospec=True)
     @patch(f'{SRC}.table_lines', autospec=True)
@@ -243,6 +240,7 @@ class CheckPlanTests(TestCase):
         table_lines: Mock,
         resolve_preview: Mock,
         catalog: Mock,
+        catalog_text: Mock,
     ) -> None:
         plan = MagicMock(spec=Path)
         plan.is_dir.return_value = False
@@ -287,15 +285,12 @@ class CheckPlanTests(TestCase):
 
         with t.subTest('passes the catalog that the plan read'):
             plan_check.reset_mock()
-            catalog_file = MagicMock(spec=Path)
 
-            ret = check_plan(sentinel.listing, plan, None, catalog_file)
+            ret = check_plan(sentinel.listing, plan, None, sentinel.catalog)
 
             t.assertIs(ret, plan_check.return_value)
-            catalog_file.read_text.assert_called_once_with(encoding='utf-8')
-            catalog.assert_called_once_with(
-                catalog_file.read_text.return_value
-            )
+            catalog_text.assert_called_once_with(sentinel.catalog)
+            catalog.assert_called_once_with(catalog_text.return_value)
             catalog.return_value.parse.assert_called_once_with()
             plan_check.assert_called_once_with(
                 listing.return_value,

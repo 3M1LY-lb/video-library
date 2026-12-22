@@ -1,8 +1,8 @@
-from errno import ENXIO
+from errno import ELOOP, ENXIO
 from io import BytesIO
 from os import O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
 from pathlib import Path
-from stat import S_IFIFO, S_IFREG
+from stat import S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch
 
@@ -10,6 +10,7 @@ from video_library.files import (
     BadFile,
     LimitError,
     _check_inside,
+    catalog_text,
     read_limited,
     read_whole,
     table_lines,
@@ -55,32 +56,38 @@ class ReadLimitedTests(TestCase):
 class TableLinesTests(TestCase):
     """Unit tests for video_library.files.table_lines."""
 
+    @patch(f'{SRC}.read_whole', autospec=True)
     @patch(f'{SRC}.escaped', autospec=True)
-    def test_table_lines(t, escaped: MagicMock) -> None:
-        path = MagicMock(spec=Path)
-        with t.subTest('reads a file of the limit'):
-            path.open.return_value.__enter__.return_value = BytesIO(
-                b'a\tb\r\nc\n'
+    def test_table_lines(t, escaped: MagicMock, read_whole: MagicMock) -> None:
+        path = Path('x/listing.tsv')
+        read_whole.return_value = b'a\tb\r\nc\n'
+        with t.subTest('default parameters'):
+            ret = table_lines(path)
+
+            t.assertEqual(ret, ['a\tb\r', 'c'])
+            read_whole.assert_called_once_with(
+                path, 33_554_432, 'table', O_NOFOLLOW
             )
+
+        with t.subTest('reads up to the limit'):
+            read_whole.reset_mock()
 
             ret = table_lines(path, 7)
 
             t.assertEqual(ret, ['a\tb\r', 'c'])
-            path.open.assert_called_once_with('rb')
+            read_whole.assert_called_once_with(path, 7, 'table', O_NOFOLLOW)
 
-        with t.subTest('refuses a file over the limit, in its escape form'):
-            path.open.return_value.__enter__.return_value = BytesIO(
-                b'a\tb\r\nc\n'
-            )
+        with t.subTest('refuses the file that read_whole refuses'):
+            read_whole.side_effect = BadFile('not a regular file')
 
-            with t.assertRaises(ValueError) as caught:
-                table_lines(path, 6)
+            with t.assertRaises(BadFile) as caught:
+                table_lines(path)
 
             t.assertEqual(
                 str(caught.exception),
-                f'table over 6 bytes: {escaped.return_value}',
+                f'bad table {escaped.return_value}: not a regular file',
             )
-            escaped.assert_called_once_with(str(path))
+            escaped.assert_called_once_with('x/listing.tsv')
 
 
 class ReadWholeTests(TestCase):
@@ -89,7 +96,7 @@ class ReadWholeTests(TestCase):
     @patch(f'{SRC}.os', autospec=True)
     def test_reads_the_regular_file_without_a_block(t, os: Mock) -> None:
         os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
-        os.O_NONBLOCK = O_NONBLOCK
+        os.O_NONBLOCK, os.O_NOFOLLOW = O_NONBLOCK, O_NOFOLLOW
         os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         file = os.fdopen.return_value.__enter__.return_value
@@ -98,7 +105,9 @@ class ReadWholeTests(TestCase):
         ret = read_whole(Path('batch.json'), 256 * 1024 * 1024, 'save file')
 
         t.assertEqual(ret, b'data')
-        os.stat.assert_called_once_with(Path('batch.json'))
+        os.stat.assert_called_once_with(
+            Path('batch.json'), follow_symlinks=True
+        )
         os.open.assert_called_once_with(
             Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK
         )
@@ -112,7 +121,7 @@ class ReadWholeTests(TestCase):
     @patch(f'{SRC}.os', autospec=True)
     def test_opens_by_the_flags_of_the_caller(t, os: Mock) -> None:
         os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
-        os.O_NONBLOCK = O_NONBLOCK
+        os.O_NONBLOCK, os.O_NOFOLLOW = O_NONBLOCK, O_NOFOLLOW
         os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         file = os.fdopen.return_value.__enter__.return_value
@@ -121,6 +130,9 @@ class ReadWholeTests(TestCase):
         ret = read_whole(Path('batch.json'), 9, 'save file', flags=O_NOFOLLOW)
 
         t.assertEqual(ret, b'data')
+        os.stat.assert_called_once_with(
+            Path('batch.json'), follow_symlinks=False
+        )
         os.open.assert_called_once_with(
             Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW
         )
@@ -169,6 +181,30 @@ class ReadWholeTests(TestCase):
         )
 
     @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_link(t, os: Mock) -> None:
+        os.O_NOFOLLOW = O_NOFOLLOW
+        os.open.side_effect = OSError(
+            ELOOP, 'Too many levels of symbolic links'
+        )
+        for label, mode, opens in (
+            ('by the stat, before the open', S_IFLNK, 0),
+            ('that replaces the file after the stat', S_IFREG, 1),
+        ):
+            with t.subTest(label):
+                os.stat.return_value = Mock(spec=['st_mode'], st_mode=mode)
+
+                with t.assertRaises(BadFile) as caught:
+                    read_whole(Path('table.tsv'), 9, 'table', flags=O_NOFOLLOW)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'a symbolic link; put the file itself in place of the '
+                    'link',
+                )
+                t.assertEqual(os.open.call_count, opens)
+                os.fdopen.assert_not_called()
+
+    @patch(f'{SRC}.os', autospec=True)
     def test_refuses_a_file_above_256_mib(t, os: Mock) -> None:
         os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
@@ -192,6 +228,38 @@ class ReadWholeTests(TestCase):
                 'more than 268435456 bytes; a save file of at most '
                 '268435456 bytes',
             )
+
+
+class CatalogTextTests(TestCase):
+    """Unit tests for video_library.files.catalog_text."""
+
+    @patch(f'{SRC}.read_whole', autospec=True)
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test_catalog_text(
+        t, escaped: MagicMock, read_whole: MagicMock
+    ) -> None:
+        path = Path('x/catalog.toml')
+        with t.subTest('reads each CR LF and each CR as a line feed'):
+            read_whole.return_value = b'a = 1\r\nb = 2\rc = 3\n'
+
+            ret = catalog_text(path)
+
+            t.assertEqual(ret, 'a = 1\nb = 2\nc = 3\n')
+            read_whole.assert_called_once_with(
+                path, 33_554_432, 'catalog', O_NOFOLLOW
+            )
+
+        with t.subTest('refuses the file that read_whole refuses'):
+            read_whole.side_effect = BadFile('not a regular file')
+
+            with t.assertRaises(BadFile) as caught:
+                catalog_text(path)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad catalog {escaped.return_value}: not a regular file',
+            )
+            escaped.assert_called_once_with('x/catalog.toml')
 
 
 class CheckInsideTests(TestCase):

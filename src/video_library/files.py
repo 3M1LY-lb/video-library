@@ -14,6 +14,9 @@ from .controls import escaped
 FILE_MODE = 0o664
 FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
+TABLE_LIMIT = 33_554_432
+"""The most bytes that the read of a table or of the catalog takes:
+32 MiB."""
 _NOT_REGULAR = 'not a regular file; a regular file'
 
 
@@ -98,6 +101,21 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
 
 class BadFile(ValueError):
     """A JSON file that the load refuses as a file."""
+
+
+def catalog_text(path: Path) -> str:
+    """Return the text of the catalog file at `path`, with each CR LF
+    and each CR as a line feed, as `Path.read_text` gives it.
+
+    Raises
+    ------
+    OSError
+        The file cannot be read.
+    ValueError
+        The file is a link, is not a regular file, holds more than
+        `TABLE_LIMIT` bytes, or is not UTF-8.
+    """
+    raise NotImplementedError
 
 
 class TextCopies:
