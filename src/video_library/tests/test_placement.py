@@ -1174,10 +1174,10 @@ class OtherTargetTests(TestCase):
     """Unit tests for video_library.placement.other_target."""
 
     def test_other_target(t) -> None:
-        with t.subTest('keeps the rest of a stem that the match cuts'):
-            pack_rule = rule(match=re.compile('^Pack/Cl'), other='other/pack')
+        with t.subTest('returns the new path'):
+            pack_rule = rule(match=re.compile('^Pack/'), other='other/pack')
             ret = other_target('Pack/Clip.mp4', pack_rule, 'mp4')
-            t.assertEqual(ret, 'other/pack/ip.mp4')
+            t.assertEqual(ret, 'other/pack/clip.mp4')
 
         for case, path, match, expected in (
             (
@@ -1196,6 +1196,15 @@ class OtherTargetTests(TestCase):
                 (
                     "new name without a stem in the rule '^Pack/Clip': "
                     'Pack/Clip.mp4'
+                ),
+            ),
+            (
+                'the match ends inside the file name',
+                'Pack/Clip.mp4',
+                r'^Pack/Clip\.',
+                (
+                    'match ends inside the file name in the rule '
+                    r"'^Pack/Clip\\.': Pack/Clip.mp4; end the match at a /"
                 ),
             ),
             (

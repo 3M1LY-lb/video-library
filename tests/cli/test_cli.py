@@ -2037,6 +2037,25 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_other_match_inside_the_file_name(t) -> None:
+        listing = t.inputs['listing'].read_text()
+        t.inputs['listing'].write_text(f'{listing}f\t10\tClip.mp4\n')
+        t.inputs['catalog'].write_text(
+            f"{CATALOG}\n[[rule]]\nmatch = '^Clip\\.'\nother = 'clips'\n"
+        )
+        rule = r"'^Clip\\.'"
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: match ends inside the file name in the rule '
+            f'{rule}: Clip.mp4; end the match at a /\n',
+        )
+        t.assertFalse(t.out.exists())
+
     def test_plan_other_folder_without_a_name(t) -> None:
         listing = t.inputs['listing'].read_text()
         t.inputs['listing'].write_text(
