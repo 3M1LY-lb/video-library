@@ -457,30 +457,41 @@ class FolderTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    @patch(f'{SRC}.slug', autospec=True, side_effect=str.upper)
+    @patch(f'{SRC}.slug', autospec=True)
     def test_name_forms(t, slug: Mock) -> None:
-        for label, path, words, expected in (
+        for label, name, words, expected in (
             (
                 'the whole name and the name without its year',
-                'shows/x.2005',
-                ('x', '2005'),
-                {'X.2005', 'X'},
+                'x.2005',
+                'x',
+                {'x.2005', 'x'},
             ),
             (
                 'the name without the season words of a film of a show',
-                'shows/x/s00.1.f',
-                ('s00.1.f', None),
-                {'S00.1.F', 'F'},
+                's00.1.f',
+                's00.1.f',
+                {'s00.1.f', 'f'},
             ),
+            ('a name without a letter or a digit', '', '', {''}),
         ):
             with t.subTest(label):
                 vars(t.folder).pop('name_forms', None)
-                t.folder.path = path
-                t.folder._key_words = words
+                slug.reset_mock()
+                slug.return_value = name
+                t.folder._name = 'X'
+                t.folder._title_name = Mock(spec=['words'], words=words)
 
                 ret = t.folder.name_forms
 
                 t.assertEqual(ret, expected)
+                slug.assert_called_once_with('X')
+
+    def test_year(t) -> None:
+        t.folder._title_name = Mock(spec=['year'], year=2001)
+
+        ret = t.folder.year
+
+        t.assertEqual(ret, 2001)
 
     def test_key(t) -> None:
         for label, inner, words, expected in (
@@ -924,8 +935,9 @@ class FolderTests(TestCase):
 
 
 def title(side: str, year: int | None) -> Mock:
-    """Return a title folder double of `side` and `year`."""
-    folder = Mock(spec=['place', 'key'], key=('f1', year))
+    """Return a title folder double of `side` and `year`. Its key holds no
+    year, as for `F1 (2001)`."""
+    folder = Mock(spec=['place', 'key', 'year'], key=('F1', None), year=year)
     folder.place = Mock(spec=['side'], side=side)
     return folder
 

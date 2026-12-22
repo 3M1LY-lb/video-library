@@ -414,6 +414,12 @@ class Folder:
             slug(_SHOW_FILM.fullmatch(self._key_words[0])[1]),
         }
 
+    @property
+    def year(self) -> int | None:
+        """The year of the folder name in any form, such as `F1 (2001)`, or
+        None."""
+        raise NotImplementedError
+
     @cached_property
     def copies(self) -> list['Copy']:
         """Each listed video of the folder with the listed files that

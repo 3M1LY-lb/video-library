@@ -6,7 +6,7 @@ from video_library.check import PlanCheck
 from video_library.files import TextCopies
 from video_library.listing import Listing
 from video_library.records import page
-from video_library.tree import LibraryTree
+from video_library.tree import Holdings, LibraryTree
 
 CASES = Path(__file__).parents[1] / 'oracle' / 'cases'
 # The cases whose text copy of an INFO.yaml does not read.
@@ -225,3 +225,30 @@ class FolderTests(TestCase):
                 ret = {p: f.kind for p, f in library_tree.folders.items()}
 
                 t.assertEqual(ret, kinds)
+
+
+class HoldingsTests(TestCase):
+    """Integration tests for video_library.tree.Holdings."""
+
+    def test_records(t) -> None:
+        for label, folder, expected in (
+            (
+                'a film of a collection in another form',
+                'movies/c/010.0 Title X (2001)',
+                ('match', 'side=movies'),
+            ),
+            (
+                'a folder below a show in another form',
+                'shows/x/s00.Title X (2001)',
+                ('candidate', 'side=shows'),
+            ),
+        ):
+            with t.subTest(label):
+                library_tree = LibraryTree(Listing([f'f\t1\t{folder}/x.mkv']))
+                holdings = Holdings(
+                    library_tree, 'movies', 'Title X', 2001, 'listing.tsv'
+                )
+
+                ret = [tuple(record[:3]) for record in holdings.records]
+
+                t.assertEqual(ret, [(*expected, f'path={folder}')])
