@@ -1591,6 +1591,33 @@ class PlanCommandTests(TestCase):
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertIn('actor namesakes: 1\n', planned.stdout)
 
+    def test_plan_actor_namesakes_beside_numbered_paths(t) -> None:
+        namesake = 'staging/two/.actors/X.2.jpg'
+        removed = 'staging/two/.actors/X.jpg'
+        sizes = {
+            'staging/one/Film.X.mkv': 10,
+            'staging/one/.actors/X.2.jpg': 5,
+            'staging/two/Film.X.mkv': 10,
+            namesake: 5,
+            removed: 7,
+            f'_removed/{removed}': 7,
+        }
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/two/\\.actors/X\\.jpg$'\n"
+            "action = 'remove'\n" + _COPIES_CATALOG
+        )
+        t.inputs['listing'].write_text(_actor_listing(sizes))
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        rows = (t.out / 'plan.tsv').read_text().splitlines()
+        t.assertIn(f'remove\t{namesake}\t_removed/{namesake}\t', rows)
+        t.assertIn(
+            f'remove\t{removed}\t_removed/staging/two/.actors/X.3.jpg\t', rows
+        )
+
     def test_plan_actor_images_of_two_sizes(t) -> None:
         first = 'staging/one/.actors/Some_Actor.jpg'
         second = 'staging/two/.actors/Some_Actor.jpg'

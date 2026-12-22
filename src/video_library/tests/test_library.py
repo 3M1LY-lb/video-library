@@ -25,6 +25,7 @@ PLACEMENT_FACTS = [
     'title_holds_code',
     'film_folder',
     'other_path',
+    'in_actors',
 ]  # fmt: skip
 
 
@@ -34,7 +35,7 @@ def placement(kind: str, **facts: object) -> Mock:
         'season': None, 'episode': None, 'extension': 'mkv',
         'role': '', 'region': '', 'track': 0, 'number': 0,
         'title_holds_label': False, 'title_holds_code': False,
-        'film_folder': '',
+        'film_folder': '', 'in_actors': False,
     } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
 
@@ -2514,6 +2515,9 @@ class LibraryTests(TestCase):
             'a/X.2.mkv': placement('remove'),
             'a/n.txt': placement('readme'),
             'b.mkv': placement('episode'),
+            'a/.actors/Namesake.jpg': placement('artwork', in_actors=True),
+            'a/.actors/Kept.jpg': placement('keep', in_actors=True),
+            'a/Poster.jpg': placement('artwork'),
         }
 
         ret = t.library._reserved
@@ -2521,7 +2525,12 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret,
             frozenset(
-                {'_removed/a/x.mkv', '_removed/a/x.2.mkv', '_removed/a/n.txt'}
+                {
+                    '_removed/a/x.mkv',
+                    '_removed/a/x.2.mkv',
+                    '_removed/a/n.txt',
+                    '_removed/a/.actors/namesake.jpg',
+                }
             ),
         )
 
