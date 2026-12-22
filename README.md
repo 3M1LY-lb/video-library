@@ -669,6 +669,11 @@ changes no mode and no owner.
   of a show (see "Kodi .nfo files"). `plan` reads a text copy
   as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
   mark, and it replaces each part that does not decode with U+FFFD.
+  A rule with `readme` and without `action` puts the `README.md` in the
+  folder of its `show`, `movie` or `other`. `plan` stops at such a rule
+  without the 3 keys, such as with `readme without show, movie or other in
+  the rule '^New/'; give the rule the folder of the README.md`. A rule with
+  `readme` and `action` writes no `README.md`.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
   a regular expression, which can match any part of a path, and the first
   matching rule decides a file. Each `[[ruling]]` table holds one case

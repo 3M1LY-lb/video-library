@@ -69,6 +69,9 @@ ORDER = re.compile('[0-9]{3}[.][0-9]')
 # The keys that place a film in a collection, with the form of each value.
 FILM_KEYS = {'collection': NAME, 'order': ORDER}
 FILM_NEEDS = ('collection', 'movie')
+# The rule keys that give the folder of a README.md, one of which a readme
+# rule without action needs.
+_README_NEEDS = ('show', 'movie', 'other')
 LIBRARY_ROOTS = frozenset(('shows', 'movies'))
 ORDER_FORM = '3 digits, a dot and 1 digit, such as 090.0'
 # The digit counts that a show rule can give its episode numbers.
@@ -199,6 +202,8 @@ class Catalog:
             in another.
             A rule holds an episode_digits that is not a whole number from
             2 to 4, or an episode_digits without a show.
+            A rule without action holds readme without show, movie or
+            other.
             A rule holds a film_folder that `FILM_FOLDER` does not match in
             full, or a film_folder without a show, without season 0, or
             with extra.
@@ -501,6 +506,15 @@ class Catalog:
         if digits is not None and not table.get('show'):
             raise ValueError(
                 f'episode_digits without show in the rule {match!r}'
+            )
+        if (
+            table.get('readme')
+            and not table.get('action')
+            and not any(map(table.get, _README_NEEDS))
+        ):
+            raise ValueError(
+                'readme without show, movie or other in the rule '
+                f'{match!r}; give the rule the folder of the README.md'
             )
         folder = table.get('film_folder', '')
         fits = isinstance(folder, str) and FILM_FOLDER.fullmatch(folder)
