@@ -3368,6 +3368,30 @@ guides one full trial of the tool on a copy. The end-to-end test
 `tests/e2e/test_examples.py` runs that trial on a copy in a temporary
 folder and compares the end state; `pixi run e2e` runs it alone.
 
+`tests/property/` holds the property tests. Hypothesis draws the inputs
+of each test from `tests/property/strategies.py`: a show folder of the
+library with synthetic names, its kept videos, the videos that a rule
+moves into its season folder, their old `INFO.yaml` with CRC32 values,
+and the videos that arrive for it, some with a CRC32 tag that the run
+tests. Each test states an invariant that holds for each drawn input,
+such as that `undo --real` after `apply --real` gives back the drive
+byte for byte. A refactor of `plan` can compare the old and the new
+code on the same strategies. The suite needs Hypothesis, which the pixi
+environment holds. The environment variable `HYPOTHESIS_PROFILE` picks
+the budget:
+
+```bash
+pixi run property                        # dev: 100 examples per test
+HYPOTHESIS_PROFILE=ci pixi run property  # ci: 1000 examples per test
+```
+
+`pixi run matrix` runs the profile `dev`. Run the profile `ci` before a
+branch goes to review. The profile `dev` keeps each failing example in
+`.hypothesis/`, which git ignores, and tries it first in the next run.
+The profile `ci` draws the same examples in each run and keeps no
+failing example. The coverage task does not run the property tests, so
+the coverage floor rests on the other suites.
+
 ## Pixi environment
 
 The repo defines a [pixi](https://pixi.sh) environment for development. It
