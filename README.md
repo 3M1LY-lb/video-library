@@ -2777,7 +2777,8 @@ prints for that title, the records of `inspect node` on each folder that
 holds the film, the records that `lookup film` prints, and a `new` record
 with the library path of the film and `free=yes` or `free=no`. A miss of
 the year looks again without the year. Each open question follows as 1
-line, with the flag or the command that settles it:
+line, with the flag or the command that settles it. An indented line below
+belongs to the line above it:
 
 ```text
 question: no cache entry: lookup take --answer <file> or --id <id>
@@ -2789,6 +2790,15 @@ question: a namesake below a show: --type film or --type series
 question: a show of this title: --type film or --type series
 question: no video in the folder: give a folder with 1 video
 question: <n> videos in the folder: give a folder with 1 video
+question: the library holds the show at another name: run tidy on it first,
+  or merge its 2 folders by hand
+question: the library holds the show at another name: run tidy on it first,
+  or add its year to the arrival name
+question: the cache does not tell the show of a folder of this name:
+  lookup pin --name <name>, then --id <id>
+question: the year word of a folder does not tell its show:
+  rename it to <name>, or lookup pin --name <name> for another show
+question: another show holds the folder of this name: write the rule by hand
 question: no letter or digit in the cache title: write the rule by hand
 question: the walk of the folder stops: give an arrival folder
 question: the catalog refuses the rule: change the flag
@@ -2812,9 +2822,38 @@ another arrival of the call, gives a question. An arrival below a folder
 that is a link gives a question too. So does an arrival below a folder
 `movies`, `shows` or `_removed` under the root, such a folder at the top
 of the root, and an arrival outside the root, at the root, or with a
-`..` part. With
-`--type series`, a show that the library holds gets its table: its `new`
-record says `free=no`.
+`..` part.
+
+With `--type series`, the show takes the name that `tidy` gives it: the
+library name of the cache title. The year of the show follows only when
+another folder of `shows/` in the save file holds another show of that
+name, or when the title ends in a year word, such as `show.1999.2001`
+for the show `Show 1999` of 2001. A show that the library holds at that
+name gets its table: its `new` record says `free=no`.
+
+`identify` tells the folder of this show from the folder of another show
+by the cache, as `tidy` finds the show of a folder. The year of the folder
+name decides when the cache finds no single show, or when the cache finds
+this show and the 2 years differ. In 4 cases a question names a show folder
+in the field `path=`, and the show then gets no `new` record and no table:
+
+- The library holds the show at another name than the rule gives, such as
+  `shows/show.x.2001` without another show of that name. Run `tidy` on
+  that folder, apply its plan, and scan the library again. When 2 folders
+  hold the show, `tidy` does not join them: merge them by hand. When
+  neither the cache nor the arrival gives a year, `tidy` can keep the name
+  of a folder with a year. Then add the year of that folder to the name of
+  the arrival folder.
+- The cache does not tell which show the folder `shows/show.x` holds, or
+  the cache holds 2 shows of the name and the year of the folder. Pin the
+  name that the question gives, here `show.x`, to the show in the folder.
+  Then run `identify` with the `--id` of the arriving show, because the
+  pin can name the other show.
+- The folder `shows/show.1999` can hold the show `Show 1999` of 2001.
+  Rename it to `shows/show.1999.2001`. When it holds the show `Show` of
+  1999, pin the name `show` to that show instead.
+- Another show holds the folder of the name, for example when the cache
+  and the arrival give no year. Write the rule of the show by hand.
 
 After the records, each folder without a question gets 1 `[[rule]]`
 table, after a blank line: `match`, `movie`, or `show` with
@@ -3028,10 +3067,14 @@ Hand over the TMDb answer with `lookup take`, or pin 1 show with
   `tmdb` from the cache, without `rest`.
 
 The show takes the library name of the cache title, with the year of
-the show when another folder of `shows/` in the save file has that
-name. When the name of the show is still the name of another show
-folder, the command prints 1 `question:` line that names both folders,
-and writes no catalog.
+the show when another folder of `shows/` in the save file has that name,
+a year aside. A title that ends in a year word always takes the year,
+such as `show.1999.2001`, so that no reader takes the last word of the
+title for the year. When the cache holds no year for the show, the year
+of the folder name counts. A table of `identify` gives the show the same
+name. When the name of the show is still the name of another show folder,
+the command prints 1 `question:` line that names both folders, and writes
+no catalog.
 
 The command prints 1 `file` record per listed file, with the word of
 its step (`title`, `keep`, `remove`, `show`, `movie`, `ruling`, or

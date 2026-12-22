@@ -45,9 +45,10 @@ Its drive commands apply, verify, and undo that plan.
   and prints the `check`, `preflight`, and dry `apply` lines.
 - `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
   `no-damage.tsv`, and `no-crc32.tsv` into the new folder `--out` from the
-  `--batch` save file of `inspect scan` and the `--cache` folder alone,
+  `--batch` save file of `inspect scan` and the `--cache` folder,
   then prints the `plan` command; give the `--texts` folder in place of
-  `<texts>`. A cache miss prints `question:` and exits 0. See the README.
+  `<texts>`. A cache miss prints `question:` and exits 0. A show takes
+  its year only beside a namesake or after a year word.
   `tidy movies/<x>` plans 1 film folder, named `<title>.<year>`, the same way.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule on it.
 - Branch on the exit code:
@@ -57,7 +58,6 @@ Its drive commands apply, verify, and undo that plan.
   - 2: the parser refused the command line; see stderr.
 - Output lines show a character that does not print as `\xHH`, `\uHHHH`
   or `\UHHHHHHHH`; `plan.tsv` keeps it. A field of a record shows `\` as `\\`.
-- A count of one prints its word in the singular, such as `1 row`.
 
 ## The run in order
 
