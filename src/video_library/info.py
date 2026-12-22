@@ -1001,6 +1001,12 @@ class InfoText:
                 raise self._unreadable(number, line)
         return sections
 
+    @property
+    def _lines(self) -> list[str]:
+        """The lines of the text, each without its line end: a line feed,
+        a CR LF, a CR, or the end of the text."""
+        raise NotImplementedError
+
     def _unreadable(self, number: int, line: str) -> ValueError:
         """Return the error of a line that `InfoFile` does not write, with
         the first `VALUE_LIMIT` characters of the line in quotes, and `...`

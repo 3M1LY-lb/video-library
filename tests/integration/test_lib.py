@@ -1794,7 +1794,9 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'cannot read line 3 of shows/x/INFO.yaml: '
-                '"    group: \'G\\x1b\'"',
+                '"    group: \'G\\x1b\'"'
+                '; remove the raw control character from the file '
+                'and each copy of it',
             )
 
         with t.subTest('subtitles group by region and role, in track order'):

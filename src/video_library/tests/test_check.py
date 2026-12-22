@@ -4130,7 +4130,7 @@ class ReadInfoTests(TestCase):
         for name, data, text in (
             ('a short file', b'text', 'text'),
             ('a file of 1048576 bytes', b'x' * 1048576, 'x' * 1048576),
-            ('a file with a CR LF and a CR', b'a\r\nb\rc\n', 'a\nb\nc\n'),
+            ('a file with a CR LF and a CR', b'a\r\nb\rc\n', 'a\r\nb\rc\n'),
         ):  # fmt: skip
             with t.subTest('returns the text of the file', file=name):
                 info_text.reset_mock()

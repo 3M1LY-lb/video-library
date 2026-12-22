@@ -1616,6 +1616,21 @@ class InfoTextTests(TestCase):
             ('an order of another form', "order: '10.0'\n",
              ('cannot read line 1 of shows/x/INFO.yaml: '
               '"order: \'10.0\'"')),
+            ('a line separator in a line',
+             'files:\n  a.mkv:     group: hidden\n',
+             ("cannot read line 2 of shows/x/INFO.yaml: "
+              "'  a.mkv:\\u2028    group: hidden'; remove the raw "
+              'control character from the file and each copy of it')),
+            ('a next line character in a line',
+             'files:\n  a.mkv:\x85    group: hidden\n',
+             ("cannot read line 2 of shows/x/INFO.yaml: "
+              "'  a.mkv:\\x85    group: hidden'; remove the raw "
+              'control character from the file and each copy of it')),
+            ('a vertical tab in a line',
+             'files:\n  a.mkv:\x0b    group: hidden\n',
+             ("cannot read line 2 of shows/x/INFO.yaml: "
+              "'  a.mkv:\\x0b    group: hidden'; remove the raw "
+              'control character from the file and each copy of it')),
         ):  # fmt: skip
             with t.subTest(f'raises ValueError for {name}'):
                 t.info_text._text = text
@@ -1625,6 +1640,27 @@ class InfoTextTests(TestCase):
                     t.info_text._sections
 
                 t.assertEqual(str(caught.exception), expected)
+
+    def test__lines(t) -> None:
+        for name, text, expected in (
+            ('ends a line at a line feed', 'show: x\nfiles:\n',
+             ['show: x', 'files:']),
+            ('ends a line at a CR LF', 'show: x\r\nfiles:\r\n',
+             ['show: x', 'files:']),
+            ('ends a line at a CR', 'files:\n  a.mkv:\r    group: G\n',
+             ['files:', '  a.mkv:', '    group: G']),
+            ('keeps a last line without a line end', 'show: x',
+             ['show: x']),
+            ('keeps each other line break in its line',
+             'files:\n  a.mkv: \x85\x0b    group: G\n',
+             ['files:', '  a.mkv: \x85\x0b    group: G']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_text._text = text
+
+                ret = t.info_text._lines
+
+                t.assertEqual(ret, expected)
 
 
 class BadLineTests(TestCase):
