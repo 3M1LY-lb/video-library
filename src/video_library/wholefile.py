@@ -114,6 +114,30 @@ def write_whole(
         os.close(folder)
 
 
+def append_flushed(path: Path, data: bytes, noun: str) -> None:
+    """Append `data` to the regular file at `path`, and flush it to disk.
+    A new file takes the shared file mode, whatever the umask. The open
+    follows no link at `path` and does not block.
+
+    Parameters
+    ----------
+    path
+        The file to append to: a missing file is made.
+    data
+        The bytes to append.
+    noun
+        The name of the file in a stop line, such as `journal`.
+
+    Raises
+    ------
+    BadTarget
+        `path` is a link, or is not a regular file.
+    OSError
+        The open, the write or the flush of the file fails.
+    """
+    raise NotImplementedError
+
+
 def shown(text: str, cut: int = _SHOWN) -> str:
     """Return `text` for a stop line: in the form that `escaped` gives,
     and cut to `cut` characters with `...` at the cut."""
@@ -161,6 +185,10 @@ def finite_number(text: str) -> float:
     if not isfinite(number):
         raise BadMember(f'value {shown(text)}; a finite number')
     return number
+
+
+class BadTarget(ValueError):
+    """A path that an append refuses before it writes."""
 
 
 class BadMember(ValueError):

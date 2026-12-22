@@ -40,6 +40,29 @@ class JournalTests(TestCase):
                 [call(1, b'first', JOURNAL), call(2, b'second', JOURNAL)],
             )
 
+    @patch.object(journal, 'append_flushed', autospec=True)
+    @patch.object(journal.Journal, 'entries', new_callable=PropertyMock)
+    def test_record(
+        t, entries: PropertyMock, append_flushed: MagicMock
+    ) -> None:
+        row = journal.Row('move', 'a', 'b', '')
+        entries.return_value = []
+
+        with t.subTest('appends the line of the entry'):
+            t.journal.record('start', row)
+
+            append_flushed.assert_called_once_with(
+                JOURNAL, b'start\tmove\ta\tb\n', 'journal'
+            )
+
+        with t.subTest('raises JournalError when the append refuses the path'):
+            append_flushed.side_effect = journal.BadTarget('refusal')
+
+            with t.assertRaises(journal.JournalError) as caught:
+                t.journal.record('start', row)
+
+            t.assertEqual(str(caught.exception), 'refusal')
+
 
 class EntryTests(TestCase):
     """Unit tests for video_library.journal._entry."""

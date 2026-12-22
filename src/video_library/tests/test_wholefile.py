@@ -1,13 +1,18 @@
+from errno import EACCES, EISDIR, ELOOP, ENXIO
 from os import (
+    O_APPEND,
     O_CLOEXEC,
     O_CREAT,
     O_DIRECTORY,
     O_EXCL,
+    O_NOCTTY,
     O_NOFOLLOW,
+    O_NONBLOCK,
     O_RDONLY,
     O_WRONLY,
 )
 from pathlib import Path
+from stat import S_IFIFO, S_IFREG
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -19,6 +24,8 @@ from unittest.mock import (
 
 from video_library.wholefile import (
     BadMember,
+    BadTarget,
+    append_flushed,
     finite_number,
     members,
     shown,
@@ -27,6 +34,7 @@ from video_library.wholefile import (
 
 SRC = 'video_library.wholefile'
 UTF8 = 'a text that encodes as UTF-8'
+APPEND = O_WRONLY | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC
 
 
 class WriteWholeTests(TestCase):
@@ -254,6 +262,93 @@ class WriteWholeTests(TestCase):
             os.mock_calls,
             [call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC)],
         )
+
+
+class AppendFlushedTests(TestCase):
+    """Unit tests for video_library.wholefile.append_flushed."""
+
+    def setUp(t) -> None:
+        t.path = Path('journal.tsv')
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+
+    @patch(f'{SRC}._FILE_MODE', new=sentinel.mode)
+    def test_makes_a_new_file_with_the_shared_mode(t) -> None:
+        t.os.open.return_value = sentinel.descriptor
+        file = call.fdopen().__enter__()
+
+        append_flushed(t.path, b'line', 'journal')
+
+        t.assertEqual(
+            t.os.mock_calls,
+            [
+                call.open(t.path, APPEND | O_CREAT | O_EXCL, sentinel.mode),
+                call.fdopen(sentinel.descriptor, 'ab'),
+                call.fdopen().__enter__(),
+                call.fchmod(sentinel.descriptor, sentinel.mode),
+                file.write(b'line'),
+                file.flush(),
+                call.fsync(sentinel.descriptor),
+                call.fdopen().__exit__(None, None, None),
+            ],
+        )
+
+    def test_appends_to_a_file_and_keeps_its_mode(t) -> None:
+        t.os.open.side_effect = [FileExistsError, sentinel.descriptor]
+        t.os.fstat.return_value.st_mode = S_IFREG
+        file = call.fdopen().__enter__()
+
+        append_flushed(t.path, b'line', 'journal')
+
+        t.assertEqual(
+            t.os.mock_calls[1:],
+            [
+                call.open(t.path, APPEND),
+                call.fstat(sentinel.descriptor),
+                call.fdopen(sentinel.descriptor, 'ab'),
+                call.fdopen().__enter__(),
+                file.write(b'line'),
+                file.flush(),
+                call.fsync(sentinel.descriptor),
+                call.fdopen().__exit__(None, None, None),
+            ],
+        )
+
+    def test_refuses_a_path_that_is_no_regular_file(t) -> None:
+        link = (
+            'journal journal.tsv is a symbolic link; put the journal itself '
+            'in place of the link'
+        )
+        other = (
+            'journal journal.tsv is not a regular file; give a regular file'
+        )
+        for label, second, closes, text in (
+            ('a link', OSError(ELOOP, 'loop'), [], link),
+            ('a folder', OSError(EISDIR, 'folder'), [], other),
+            ('a FIFO or a socket', OSError(ENXIO, 'none'), [], other),
+            ('an entry that opens', sentinel.descriptor,
+             [call(sentinel.descriptor)], other),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.os.reset_mock()
+                t.os.open.side_effect = [FileExistsError, second]
+                t.os.fstat.return_value.st_mode = S_IFIFO
+
+                with t.assertRaises(BadTarget) as caught:
+                    append_flushed(t.path, b'line', 'journal')
+
+                t.assertEqual(str(caught.exception), text)
+                t.assertEqual(t.os.close.call_args_list, closes)
+
+    def test_keeps_another_error_of_the_open(t) -> None:
+        stop = PermissionError(EACCES, 'denied')
+        t.os.open.side_effect = [FileExistsError, stop]
+
+        with t.assertRaises(PermissionError) as caught:
+            append_flushed(t.path, b'line', 'journal')
+
+        t.assertIs(caught.exception, stop)
 
 
 class ShownTests(TestCase):

@@ -3959,6 +3959,48 @@ class ApplyCommandTests(TestCase):
         )
         t.assertEqual(ret.stderr, '')
 
+    def test_apply_journal(t) -> None:
+        journal = Path(t.common[-1])
+        with t.subTest('a journal that is a link stops the run'):
+            other = journal.with_name('other.tsv')
+            other.touch()
+            journal.symlink_to(other)
+
+            ret = run('apply', *t.common, *t.scope, '--real')
+
+            t.assertEqual(ret.returncode, 1, ret.stdout)
+            t.assertEqual(
+                ret.stdout,
+                f'run stopped: journal {journal} is a symbolic link; put '
+                'the journal itself in place of the link\n'
+                'verify passed: 0 rows\n',
+            )
+            t.assertEqual(ret.stderr, '')
+            t.assertEqual(other.read_bytes(), b'')
+            t.assertFalse((t.root / 'shows').exists())
+        journal.unlink(missing_ok=True)
+
+        with t.subTest('a journal that is no regular file stops the run'):
+            ret = run('apply', *t.common[:-1], '/dev/null', *t.scope, '--real')
+
+            t.assertEqual(ret.returncode, 1, ret.stdout)
+            t.assertEqual(
+                ret.stdout,
+                'run stopped: journal /dev/null is not a regular file; '
+                'give a regular file\n'
+                'verify passed: 0 rows\n',
+            )
+            t.assertEqual(ret.stderr, '')
+
+    def test_apply_journal_mode(t) -> None:
+        t.addCleanup(os.umask, os.umask(0o077))
+
+        ret = run('apply', *t.common, *t.scope, '--real')
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        mode = Path(t.common[-1]).stat().st_mode & 0o777
+        t.assertEqual(mode, 0o664)
+
     def test_preflight_control_characters(t) -> None:
         journal = Path(t.common[-1])
         journal.write_text('done\tmove\tNew/b\x1b[2J\u202e.mkv\tx.mkv\n')
