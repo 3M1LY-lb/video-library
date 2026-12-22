@@ -15,6 +15,7 @@ from .controls import escaped
 from .files import table_lines
 from .identity import SIDES, Identity, toml_value
 from .listing import DriveListing, Listing
+from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder
 from .records import record_fields
 
@@ -367,7 +368,7 @@ class Addition:
             for file in Listing(scan.lines).files
         }
 
-    def read_text(self, path: str, limit: int | None = None) -> str:
+    def read_text(self, path: str, limit: int = NFO_LIMIT) -> str:
         """Return the text of the file at the listed `path` on the drive.
 
         Parameters
@@ -375,8 +376,7 @@ class Addition:
         path
             A listed path below an arrival or a touched folder.
         limit
-            The most bytes that the read takes, or None for the default
-            limit of `RootFolder.text`.
+            The most bytes that the read takes.
 
         Returns
         -------

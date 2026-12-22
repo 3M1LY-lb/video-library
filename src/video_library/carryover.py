@@ -44,7 +44,7 @@ class Carryover:
         kept_paths: frozenset[str],
         reflowed: dict[str, str],
         copy_cases: dict[str, str],
-        read_text: Callable[[str, int | None], str],
+        read_text: Callable[[str, int], str],
         verified_on: str,
         crc32: Crc32Table,
         damage: DamageRecord,

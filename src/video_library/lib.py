@@ -12,7 +12,7 @@ from .batch import ListingFile, SaveFile
 from .catalog import Catalog
 from .check import PlanCheck, resolve_preview
 from .controls import escaped
-from .files import PlanFolder, TextCopies, table_lines
+from .files import PlanFolder, TextCopies, catalog_text, table_lines
 from .health import Crc32Table, DamageRecord
 from .library import Library
 from .listing import DriveListing, Listing
@@ -71,7 +71,7 @@ def write_plan(
     """
     library = Library(
         _listed(listing),
-        Catalog(catalog.read_text(encoding='utf-8')),
+        Catalog(catalog_text(catalog)),
         StreamTable(table_lines(streams)),
         DamageRecord(table_lines(damage)),
         Crc32Table(table_lines(crc32), crc32),
@@ -223,7 +223,7 @@ def check_plan(
     second = None if preview is None else resolve_preview(preview, own_preview)
     rules: Catalog | None = None
     if catalog is not None:
-        rules = Catalog(catalog.read_text(encoding='utf-8'))
+        rules = Catalog(catalog_text(catalog))
         # `Catalog.parse` reads each table, so that a fault stops the check
         # of each plan, also of a plan without a keep row.
         rules.parse()

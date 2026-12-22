@@ -24,20 +24,16 @@ class ReadLimitedTests(TestCase):
 
     @patch(f'{SRC}.escaped', autospec=True, return_value='<a/b.nfo>')
     def test_read_limited(t, escaped: MagicMock) -> None:
-        with t.subTest('reads the whole file without a limit'):
-            ret = read_limited(BytesIO(b'notes'), 'a/b.nfo', None)
-
-            t.assertEqual(ret, 'notes')
         with t.subTest('reads up to the limit'):
             ret = read_limited(BytesIO(b'notes'), 'a/b.nfo', 5)
 
             t.assertEqual(ret, 'notes')
         with t.subTest('decodes UTF-16 after its mark'):
-            ret = read_limited(BytesIO(b'\xff\xfen\x00'), 'a/b.nfo', None)
+            ret = read_limited(BytesIO(b'\xff\xfen\x00'), 'a/b.nfo', 4)
 
             t.assertEqual(ret, 'n')
         with t.subTest('replaces each byte that does not decode'):
-            ret = read_limited(BytesIO(b'n\xff'), 'a/b.nfo', None)
+            ret = read_limited(BytesIO(b'n\xff'), 'a/b.nfo', 2)
 
             t.assertEqual(ret, 'n\N{REPLACEMENT CHARACTER}')
         with t.subTest('stops past the limit with the escaped path'):

@@ -194,7 +194,7 @@ class Disagreement(NamedTuple):
 class _TextReader(Protocol):
     """The read of the text copy of a file at its old path."""
 
-    def __call__(self, path: str, limit: int | None = None) -> str: ...
+    def __call__(self, path: str, limit: int = NFO_LIMIT) -> str: ...
 
 
 class Library:

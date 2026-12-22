@@ -2,12 +2,15 @@
 
 import os
 import shutil
-from errno import ENXIO
+from collections.abc import Iterator
+from contextlib import contextmanager
+from errno import ELOOP, ENXIO
 from pathlib import Path, PurePosixPath
-from stat import S_ISREG
+from stat import S_ISLNK, S_ISREG
 from typing import BinaryIO
 
 from .controls import escaped
+from .nfo import NFO_LIMIT
 
 # Plan files are group-writable, so each member of the group of the plan
 # folder can edit them.
@@ -18,9 +21,10 @@ TABLE_LIMIT = 33_554_432
 """The most bytes that the read of a table or of the catalog takes:
 32 MiB."""
 _NOT_REGULAR = 'not a regular file; a regular file'
+_LINK = 'a symbolic link; put the file itself in place of the link'
 
 
-def table_lines(path: Path, limit: int | None = None) -> list[str]:
+def table_lines(path: Path, limit: int = TABLE_LIMIT) -> list[str]:
     """Return the lines of a table file that a command reads.
 
     Parameters
@@ -28,7 +32,7 @@ def table_lines(path: Path, limit: int | None = None) -> list[str]:
     path
         A UTF-8 table, such as the listing or `plan.tsv`.
     limit
-        The most bytes that the read takes, or None for the whole file.
+        The most bytes that the read takes.
 
     Returns
     -------
@@ -38,16 +42,25 @@ def table_lines(path: Path, limit: int | None = None) -> list[str]:
 
     Raises
     ------
+    OSError
+        The file cannot be read.
     ValueError
-        The file holds more than `limit` bytes.
+        The file is a link, is not a regular file, holds more than
+        `limit` bytes, or is not UTF-8.
     """
-    with path.open('rb') as stream:
-        data = stream.read(-1 if limit is None else limit + 1)
-    if limit is not None and len(data) > limit:
-        raise ValueError(f'table over {limit} bytes: {escaped(str(path))}')
+    data = _input(path, limit, 'table')
     # Path.read_text turns each CR and each CR LF into a LF.
     *lines, last = data.decode('utf-8').split('\n')
     return [*lines, last] if last else lines
+
+
+def _input(path: Path, most: int, noun: str) -> bytes:
+    """Return the bytes of the input file at `path`: a regular file and
+    not a link. The stop of a refusal names the file."""
+    try:
+        return read_whole(path, most, noun, os.O_NOFOLLOW)
+    except BadFile as error:
+        raise BadFile(f'bad {noun} {escaped(str(path))}: {error}') from error
 
 
 def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
@@ -71,27 +84,11 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
     OSError
         The stat, the open or the read of the file fails.
     BadFile
-        `path` is not a regular file, or the file holds more than
-        `most` bytes.
+        `path` is not a regular file, is a link and `flags` hold
+        `O_NOFOLLOW`, or the file holds more than `most` bytes.
     """
-    if not S_ISREG(os.stat(path).st_mode):
-        raise BadFile(_NOT_REGULAR)
-    try:
-        descriptor = os.open(
-            path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | flags
-        )
-    except OSError as error:
-        # After the stat, a socket in its place fails the open with ENXIO.
-        if error.errno != ENXIO:
-            raise
-        raise BadFile(_NOT_REGULAR) from error
-    try:
-        if not S_ISREG(os.fstat(descriptor).st_mode):
-            raise BadFile(_NOT_REGULAR)
-        with os.fdopen(descriptor, 'rb', closefd=False) as file:
-            data = file.read(most + 1)
-    finally:
-        os.close(descriptor)
+    with _regular_file(path, flags) as file:
+        data = file.read(most + 1)
     if len(data) > most:
         raise BadFile(
             f'more than {most} bytes; a {noun} of at most {most} bytes'
@@ -99,8 +96,49 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
     return data
 
 
+@contextmanager
+def _regular_file(path: Path, flags: int = 0) -> Iterator[BinaryIO]:
+    """Open the regular file at `path` for a binary read without a block,
+    for the length of a `with` block. A stat refuses a file that is not
+    regular before the open, and a check after the open refuses a file
+    that changes in between.
+
+    Raises
+    ------
+    OSError
+        The stat or the open of the file fails.
+    BadFile
+        `path` is not a regular file, or is a link and `flags` hold
+        `O_NOFOLLOW`.
+    """
+    mode = os.stat(path, follow_symlinks=not flags & os.O_NOFOLLOW).st_mode
+    if S_ISLNK(mode):
+        raise BadFile(_LINK)
+    if not S_ISREG(mode):
+        raise BadFile(_NOT_REGULAR)
+    try:
+        descriptor = os.open(
+            path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | flags
+        )
+    except OSError as error:
+        # After the stat, a link fails an open with O_NOFOLLOW with ELOOP,
+        # and a socket in its place fails the open with ENXIO.
+        if error.errno == ELOOP:
+            raise BadFile(_LINK) from error
+        if error.errno != ENXIO:
+            raise
+        raise BadFile(_NOT_REGULAR) from error
+    try:
+        if not S_ISREG(os.fstat(descriptor).st_mode):
+            raise BadFile(_NOT_REGULAR)
+        with os.fdopen(descriptor, 'rb', closefd=False) as file:
+            yield file
+    finally:
+        os.close(descriptor)
+
+
 class BadFile(ValueError):
-    """A JSON file that the load refuses as a file."""
+    """A file that a read refuses before it uses the content."""
 
 
 def catalog_text(path: Path) -> str:
@@ -115,7 +153,8 @@ def catalog_text(path: Path) -> str:
         The file is a link, is not a regular file, holds more than
         `TABLE_LIMIT` bytes, or is not UTF-8.
     """
-    raise NotImplementedError
+    text = _input(path, TABLE_LIMIT, 'catalog').decode('utf-8')
+    return text.replace('\r\n', '\n').replace('\r', '\n')
 
 
 class TextCopies:
@@ -124,7 +163,7 @@ class TextCopies:
     def __init__(self, root: Path) -> None:
         self._root = root
 
-    def read(self, path: str, limit: int | None = None) -> str:
+    def read(self, path: str, limit: int = NFO_LIMIT) -> str:
         """Return the text of the copy of the file at the old `path`.
 
         Parameters
@@ -132,20 +171,25 @@ class TextCopies:
         path
             The old path of the file.
         limit
-            The most bytes that the read takes, or None for the whole copy.
+            The most bytes that the read takes.
 
         Raises
         ------
+        OSError
+            The copy cannot be read.
         ValueError
-            The path leaves the folder of the copies, or the copy holds
-            more than `limit` bytes.
+            The path leaves the folder of the copies, or the copy is a
+            link, is not a regular file, or holds more than `limit` bytes.
         """
         _check_inside(path, 'copies')
-        with (self._root / path).open('rb') as copy:
-            return read_limited(copy, path, limit)
+        try:
+            with _regular_file(self._root / path, os.O_NOFOLLOW) as copy:
+                return read_limited(copy, path, limit)
+        except BadFile as error:
+            raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
 
 
-def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
+def read_limited(stream: BinaryIO, path: str, limit: int) -> str:
     """Return the text of a small text file from its open `stream`.
 
     Parameters
@@ -155,7 +199,7 @@ def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
     path
         The path of the file, for the stop.
     limit
-        The most bytes that the read takes, or None for the whole file.
+        The most bytes that the read takes.
 
     Returns
     -------
@@ -168,9 +212,8 @@ def read_limited(stream: BinaryIO, path: str, limit: int | None) -> str:
     LimitError
         The file holds more than `limit` bytes.
     """
-    size = -1 if limit is None else limit + 1
-    data = stream.read(size)
-    if limit is not None and len(data) > limit:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
         raise LimitError(
             f'text copy over {limit} bytes: {escaped(path)}; give it a rule '
             "with action = 'keep' (it stays at its path) or 'remove' "

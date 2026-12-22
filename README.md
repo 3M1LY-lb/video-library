@@ -691,6 +691,12 @@ changes no mode and no owner.
   `plan` stops at a result other than `ok` or `mismatch`, such as
   `bad CRC32 result: 'ok\r'; path movies/film.2001/film.2001.mkv in
   crc32.tsv; a result is mismatch or ok`.
+- Each read of a table, of the catalog or of a text copy stops at a
+  symbolic link and at a file that is not a regular file. A table and the
+  catalog hold at most 32 MiB each. The streams file of `add` holds at most
+  1 MiB, and a text copy holds at most 1 MiB. A stop names the file, such
+  as `bad table listing.tsv: a symbolic link; put the file itself in place
+  of the link`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film or
@@ -2899,8 +2905,8 @@ command again. Each stop line and its remedy:
   command that wrote the save file again, then the add. For a save file
   without folder rows, such as an import of a listing of files only, the
   add compares only the files.
-- `plan stopped: table over 1048576 bytes: <file>`: give a smaller
-  streams file.
+- `plan stopped: bad table <file>: more than 1048576 bytes; a table of at
+  most 1048576 bytes`: give a smaller streams file.
 - `plan stopped: the streams file lacks the columns: <columns>`: add
   the columns to the header line.
 - `plan stopped: line <n> of the streams file lacks a field`: give each
