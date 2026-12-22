@@ -493,7 +493,9 @@ class Show(NamedTuple):
     each old entry holds `OLD_RESOLUTION`. `faults` holds the faults of
     the show (`FAULTS`, `NO_ENTRY`). `departures` holds the videos of its
     season folder that a rule moves into the show `DEPARTURE_SHOW`.
-    `tmdb` is the TMDb id of the old INFO.yaml, or None."""
+    `tmdb` is the TMDb id of the old INFO.yaml, or None. `removed` states
+    whether a rule moves the first kept video under `_removed/`. `removed`
+    needs a kept video."""
 
     name: str
     group: str
@@ -508,6 +510,7 @@ class Show(NamedTuple):
     faults: frozenset[str] = frozenset()
     departures: tuple[Episode, ...] = ()
     tmdb: int | None = None
+    removed: bool = False
 
     def write(self, work: Path) -> None:
         """Write the drive into `work/library`, and the inputs of `plan`
@@ -735,8 +738,9 @@ class Show(NamedTuple):
         """The catalog: a `remove` rule with `kept_entries` for the old
         INFO.yaml when a video arrives or moves, the rules of the
         neighbour, a rule that places each moved video, a rule that places
-        each departure, a `keep` rule for the library folder, and a rule
-        that places each arrival."""
+        each departure, a `remove` rule for the first kept video under
+        `removed`, a `keep` rule for the library folder, and a rule that
+        places each arrival."""
         rules = []
         if self.kept and (
             self.arrivals or self.moved or self.neighbour or self.departures
@@ -748,6 +752,8 @@ class Show(NamedTuple):
             rules.append(self._moved_rule)
         if self.departures:
             rules.append(self._departure_rule)
+        if self.removed:
+            rules.append(self._removed_rule)
         if self.kept:
             rules.append(KEEP_RULE)
         if self.arrivals:
@@ -845,6 +851,15 @@ class Show(NamedTuple):
             f"match = '^({paths})$'\n"
             f"show = '{DEPARTURE_SHOW}'\n"
             'regular_seasons = 2\n'
+        )
+
+    @property
+    def _removed_rule(self) -> str:
+        """The rule that moves the first kept video under `_removed/`."""
+        return (
+            '[[rule]]\n'
+            f"match = '^{re.escape(self.kept_paths[0])}$'\n"
+            "action = 'remove'\n"
         )
 
     @property

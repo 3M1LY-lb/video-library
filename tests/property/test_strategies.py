@@ -492,6 +492,18 @@ class ShowTests(TestCase):
                     ARRIVAL_RULE,
                 ],
             ),
+            'a removed kept video': (
+                SHOW._replace(removed=True),
+                [
+                    REMOVE_RULE,
+                    {
+                        'match': r'^shows/jk\.qv/s01/jk\.qv\.s01e01\.kk\.mkv$',
+                        'action': 'remove',
+                    },
+                    KEEP_RULE,
+                    ARRIVAL_RULE,
+                ],
+            ),
             'a neighbour': (
                 SHOW._replace(neighbour=NEIGHBOUR, arrivals=()),
                 [REMOVE_RULE, *NEIGHBOUR_RULES, KEEP_RULE],
