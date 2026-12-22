@@ -67,6 +67,7 @@ class DriveRunTests(TestCase):
     @patch.object(apply, '_DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_reverse', autospec=True)
     @patch.object(apply.DriveRun, '_undo_failures', autospec=True)
+    @patch.object(apply.DriveRun, '_refuse', autospec=True)
     @patch.object(apply.DriveRun, '_resume', autospec=True)
     @patch.object(apply.DriveRun, '_probe', autospec=True)
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
@@ -79,6 +80,7 @@ class DriveRunTests(TestCase):
         undo_rows: MagicMock,
         probe: MagicMock,
         resume: MagicMock,
+        refuse: MagicMock,
         undo_failures: MagicMock,
         reverse: MagicMock,
         drive_model: MagicMock,
@@ -92,6 +94,7 @@ class DriveRunTests(TestCase):
             'check_previews': check_previews,
             'probe': probe,
             'resume': resume,
+            'refuse': refuse,
             'undo_failures': undo_failures,
             'drive': drive,
             'record': t.drive_run._journal.record,
@@ -123,8 +126,10 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive),
                     call.drive.reverse(MOVE),
+                    call.refuse(t.drive_run, MADE),
                     call.undo_failures(t.drive_run, MADE, drive),
                     call.drive.reverse(MADE),
                 ],
@@ -151,8 +156,10 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive),
                     call.drive.reverse(MOVE),
+                    call.refuse(t.drive_run, MADE),
                     call.undo_failures(t.drive_run, MADE, drive),
                     call.drive.holds_entries('new'),
                     call.drive.reverse(MADE),
@@ -173,9 +180,30 @@ class DriveRunTests(TestCase):
                     call.check_previews(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
+                    call.refuse(t.drive_run, MOVE),
                     call.record('undo', MOVE),
                     call.reverse(t.drive_run, MOVE, drive),
                     call.record('undone', MOVE),
+                ],
+            )
+
+        with t.subTest('a run stops at a step that the root test refuses'):
+            steps = _steps(doubles)
+            undo_rows.return_value = [MOVE]
+            refuse.side_effect = apply.RunStopped('root refusal')
+
+            with t.assertRaises(apply.RunStopped) as caught:
+                list(t.drive_run.undo(real=True))
+
+            t.assertEqual(str(caught.exception), 'root refusal')
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call.check_journal(t.drive_run),
+                    call.check_previews(t.drive_run),
+                    call.probe(t.drive_run),
+                    call.resume(t.drive_run),
+                    call.refuse(t.drive_run, MOVE),
                 ],
             )
 

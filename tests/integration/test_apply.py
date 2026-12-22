@@ -124,6 +124,22 @@ def plant_after(state: str, row: Row, path: Path) -> Callable[..., None]:
     return stand_in
 
 
+def swap_after(
+    state: str, row: Row, folder: Path, outside: Path
+) -> Callable[..., None]:
+    """Return a stand-in for Journal.record that moves `folder` to
+    `outside` after one entry, and links `folder` to it."""
+    record = Journal.record
+
+    def stand_in(journal: Journal, entry_state: str, entry_row: Row) -> None:
+        record(journal, entry_state, entry_row)
+        if (entry_state, entry_row) == (state, row):
+            folder.rename(outside)
+            folder.symlink_to(outside)
+
+    return stand_in
+
+
 def entry_line(state: str, row: Row) -> str:
     """Return the journal line of one entry."""
     return f'{state}\t{row.action}\t{row.old}\t{row.new}\n'
@@ -1193,6 +1209,26 @@ class DriveRunTests(TestCase):
                     list(t.make(ROWS).undo(real=True))
                 t.assertEqual(str(caught.exception), line)
                 t.assertEqual(snapshot(t.base), before)
+
+    def test_undo_link_swap(t) -> None:
+        list(t.make(ROWS).apply(real=True))
+        outside = t.base / 'outside'
+        old_folder = Row('rmdir', 'Old', '', '')
+        swap = swap_after('undone', old_folder, t.root / 'shows/x', outside)
+
+        with (
+            patch.object(Journal, 'record', autospec=True, side_effect=swap),
+            t.assertRaises(RunStopped) as caught,
+        ):
+            list(t.make(ROWS).undo(real=True))
+
+        t.assertEqual(
+            str(caught.exception), 'path leaves the root: shows/x/INFO.yaml'
+        )
+        t.assertEqual(
+            tree(outside), ['INFO.yaml', 'x.s01e01.en.srt', 'x.s01e01.mkv']
+        )
+        t.assertTrue((t.root / 'Old').is_dir())
 
     def test_undo_dry_run(t) -> None:
         moved = t.root / 'shows/x/x.s01e01.mkv'
