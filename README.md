@@ -532,6 +532,12 @@ python3 -I bin/video-library <command> \
   also without `--real`: a preview file that resolves outside
   `preview/`, such as through a link, stops it before any change with
   `run stopped: preview path leaves the preview folder: <new path>`.
+  Directly before each step, also without `--real`, it tests the paths
+  of the step against the root again, as a real `apply` does. A path
+  that leaves the root, such as through a link that took the place of
+  a folder during the run, stops it with
+  `run stopped: path leaves the root: <path>`. A change of the drive
+  between that test and the step stays untested.
   Without `--real` it is a dry run, which changes nothing on the drive.
   The dry run walks the steps in the order of the real run, and a model of the
   drive in memory takes each earlier reversal. At each step it tests the paths.

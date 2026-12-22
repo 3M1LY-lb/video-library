@@ -165,8 +165,9 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the preview file of a
-            journal step leaves the preview folder, the probe fails, an
-            old path exists, or a dry run finds a problem.
+            journal step leaves the preview folder, the probe fails, a
+            path of a step leaves the root, an old path exists, or a dry
+            run finds a problem.
         """
         self._check_journal()
         self._check_previews()
@@ -176,6 +177,7 @@ class DriveRun:
         drive = _DriveModel(self._root)
         problems = 0
         for row in self._undo_rows:
+            self._refuse(row)
             if row.action == 'delete':
                 yield f'delete has no undo: {row.old}'
             elif row.action == 'create' and not self._created(row):
