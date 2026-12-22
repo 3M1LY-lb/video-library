@@ -500,39 +500,77 @@ class FolderTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__key_words(t) -> None:
-        for path, key_form, expected in (
-            ('movies/c/010.0.g.2002', tree._FILM_KEY, ('g', '2002')),
-            ('movies/f1.2001', tree._KEY, ('f1', '2001')),
-            ('movies/f', tree._KEY, ('f', None)),
-            ('movies/010.0.f', tree._KEY, ('010.0.f', None)),
-            ('shows/010.0.x', tree._KEY, ('010.0.x', None)),
-            ('shows/x.y', tree._KEY, ('x.y', None)),
+        for name, year, expected in (
+            ('f1.2001', 2001, ('f1', '2001')),
+            ('F1 (2001)', 2001, ('F1 (2001)', None)),
+            ('f1.None', None, ('f1.None', None)),
         ):
-            with t.subTest(path):
+            with t.subTest(name):
                 vars(t.folder).pop('_key_words', None)
-                t.folder.path = path
-                t.folder._key_form = key_form
+                t.folder._untagged = name
+                t.folder._title_name = Mock(spec=['year'], year=year)
 
                 ret = t.folder._key_words
 
                 t.assertEqual(ret, expected)
 
-    def test__key_form(t) -> None:
-        for label, folder, expected in (
-            (
-                'the order tag in a film of a collection',
-                'movies/c/f1',
-                tree._FILM_KEY,
-            ),
-            ('no order tag in a folder of a side', 'movies/f1', tree._KEY),
+    def test__untagged(t) -> None:
+        for name, tag, expected in (
+            ('010.0.g.2002', '010.0.', 'g.2002'),
+            ('010.0.f', '', '010.0.f'),
+        ):
+            with t.subTest(name):
+                vars(t.folder).pop('_untagged', None)
+                t.folder._name = name
+                t.folder._order_tag = tag
+
+                ret = t.folder._untagged
+
+                t.assertEqual(ret, expected)
+
+    def test__name(t) -> None:
+        t.folder.path = 'movies/c/010.0.g.2002'
+
+        ret = t.folder._name
+
+        t.assertEqual(ret, '010.0.g.2002')
+
+    def test__order_tag(t) -> None:
+        for label, folder, order, expected in (
+            ('a film of a collection', 'movies/c/f1', '010.0', '010.0.'),
+            ('a film without an order', 'movies/c/f1', None, ''),
+            ('a folder of a side', 'movies/f1', '010.0', ''),
         ):
             with t.subTest(label):
-                vars(t.folder).pop('_key_form', None)
+                vars(t.folder).pop('_order_tag', None)
                 t.folder.place = tree.LibraryPath(folder, '', 'movies', 'c')
+                t.folder._order = order
 
-                ret = t.folder._key_form
+                ret = t.folder._order_tag
 
-                t.assertIs(ret, expected)
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__order(t, folder_name: Mock) -> None:
+        folder_name.return_value.order = '010.0'
+        t.folder._name = '010.0.f1'
+
+        ret = t.folder._order
+
+        t.assertEqual(ret, '010.0')
+        folder_name.assert_called_once_with('010.0.f1')
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    @patch(f'{SRC}.slug', autospec=True, return_value='010.0.f1.2001')
+    def test__title_name(t, slug: Mock, folder_name: Mock) -> None:
+        t.folder._name = '010.0 F1 (2001)'
+        t.folder._order_tag = '010.0.'
+
+        ret = t.folder._title_name
+
+        t.assertIs(ret, folder_name.return_value)
+        slug.assert_called_once_with('010.0 F1 (2001)')
+        folder_name.assert_called_once_with('f1.2001')
 
     @patch(f'{SRC}.Info', autospec=True)
     def test__info(t, info: Mock) -> None:

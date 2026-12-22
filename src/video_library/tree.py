@@ -6,10 +6,8 @@ from collections.abc import Callable, Mapping
 from functools import cached_property
 from typing import NamedTuple
 
-from .catalog import (
-    ORDER,
-)
 from .episode_name import EpisodeName
+from .folder_name import FolderName
 from .info import (
     VALUE_LIMIT,
     BadLine,
@@ -21,7 +19,6 @@ from .listing import (
     ListedFile,
 )
 from .names import (
-    YEAR_WORD,
     slug,
 )
 from .paths import (
@@ -51,8 +48,6 @@ _EXTRAS_KINDS = {
 }
 # The kinds of library folder whose other sub folders are `film-sub`.
 _FILM_KINDS = frozenset(('film', 'collection-film'))
-_KEY = re.compile(rf'(.+?)(?:\.({YEAR_WORD}))?')
-_FILM_KEY = re.compile(rf'(?:{ORDER.pattern}\.)?(.+?)(?:\.({YEAR_WORD}))?')
 # A folder name after the season words of the folder of a film of a show,
 # `s<NN>.` or `s<NN>.<k>.`, as `catalog.FILM_FOLDER` gives them.
 _SHOW_FILM = re.compile(r'(?:s[0-9]{2}[.](?:[0-9]+[.])?)?(.+)')
@@ -372,15 +367,43 @@ class Folder:
 
     @cached_property
     def _key_words(self) -> tuple[str, str | None]:
-        """The name and the year words of the folder name, in the form of
-        `_key_form`."""
-        return self._key_form.fullmatch(self.path.rpartition('/')[2]).groups()
+        """The name and the year word as the folder name writes them, without
+        the order tag of a film of a collection. A name that does not end in
+        a dot and its year, such as `F1 (2001)`, stays whole."""
+        words, _, year = self._untagged.rpartition('.')
+        if self._title_name.year and year == str(self._title_name.year):
+            return words, year
+        return self._untagged, None
 
     @cached_property
-    def _key_form(self) -> re.Pattern[str]:
-        """The form of the folder name: with the order tag of a film of a
-        collection (`_FILM_KEY`), else without (`_KEY`)."""
-        return _FILM_KEY if self.place.in_film else _KEY
+    def _untagged(self) -> str:
+        """The folder name as written, without `_order_tag`."""
+        return self._name.removeprefix(self._order_tag)
+
+    @cached_property
+    def _name(self) -> str:
+        """The folder name as written."""
+        return self.path.rpartition('/')[2]
+
+    @cached_property
+    def _order_tag(self) -> str:
+        """The order tag of the folder of a film of a collection with its
+        dot, or ''."""
+        if self._order is None or not self.place.in_film:
+            return ''
+        return f'{self._order}.'
+
+    @cached_property
+    def _order(self) -> str | None:
+        """The order tag that `FolderName` reads from the folder name, such
+        as `010.0`, or None."""
+        return FolderName(self._name).order
+
+    @cached_property
+    def _title_name(self) -> FolderName:
+        """The slug of the folder name without `_order_tag`, read for its
+        words and its year."""
+        return FolderName(slug(self._name).removeprefix(self._order_tag))
 
     @cached_property
     def name_forms(self) -> set[str]:
