@@ -3,12 +3,15 @@ shape that `tests.property.strategies` states."""
 
 import re
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest import TestCase
 
 from hypothesis import Phase, find, given, settings
 from hypothesis.errors import NoSuchExample
+from hypothesis.strategies import SearchStrategy
 
 from tests.cli.test_cli import STREAM_HEADER, tree_bytes
 from tests.property.strategies import (
@@ -21,6 +24,7 @@ from tests.property.strategies import (
     crc32_tests,
     faults,
     held_show_inputs,
+    missing_keys,
     names,
     neighbours,
     old_keys,
@@ -96,6 +100,13 @@ DATES = ('', '2000-01-01', '2000-06-15', '2001-02-03')
 # The budget of a reach sub-case: `find` returns the first draw of its
 # shape, without a shrink of that draw.
 REACH = settings(max_examples=2000, phases=[Phase.generate])
+# The budget of a share: the same 500 draws in each run, without a shrink.
+SHARE = settings(
+    max_examples=500,
+    phases=[Phase.generate],
+    database=None,
+    derandomize=True,
+)
 # A neighbour of SHOW with 1 video and its CRC32 value.
 NEIGHBOUR = Neighbour('qq', (Episode(3, 'jj', True, 'HH'),), '2000-06-15')
 NEIGHBOUR_VIDEO = 'shows/qq/s01/qq.s01e03.jj.mkv'
@@ -411,6 +422,15 @@ class ShowTests(TestCase):
                 SHOW._replace(faults=frozenset({'left out'})),
                 [REMOVE_RULE | {'kept_entries': []}, KEEP_RULE, ARRIVAL_RULE],
             ),
+            'the fault no entry': (
+                SHOW._replace(faults=frozenset({'no entry'})),
+                [
+                    REMOVE_RULE
+                    | {'kept_entries': ['jk.qv.s01e01.kk.mkv', 's01e00']},
+                    KEEP_RULE,
+                    ARRIVAL_RULE,
+                ],
+            ),
             'a neighbour': (
                 SHOW._replace(neighbour=NEIGHBOUR, arrivals=()),
                 [REMOVE_RULE, *NEIGHBOUR_RULES, KEEP_RULE],
@@ -653,6 +673,52 @@ class OverridesTests(TestCase):
         for name, condition in conditions.items():
             with t.subTest(name):
                 find(drawn, condition, settings=REACH)
+
+
+class MissingKeysTests(TestCase):
+    """Tests for tests.property.strategies.missing_keys, through
+    held_show_inputs and faults, over 500 draws."""
+
+    def test_missing_keys(t) -> None:
+        drawn = held_show_inputs().flatmap(faults).flatmap(missing_keys)
+        conditions = {
+            'each fault of FAULTS or no entry, and no old key s01e00': (
+                lambda show: (
+                    show.faults <= {'late date', 'left out', 'no entry'}
+                    and '  s01e00:' not in show.info
+                )
+            ),
+            'the fault no entry beside a remove rule': lambda show: (
+                'no entry' in show.faults and (show.arrivals or show.moved)
+            ),
+        }
+
+        ret = shares(drawn, conditions)
+
+        t.assertEqual(
+            ret['each fault of FAULTS or no entry, and no old key s01e00'], 1
+        )
+        t.assertGreaterEqual(
+            ret['the fault no entry beside a remove rule'], 0.02
+        )
+
+
+def shares(
+    drawn: SearchStrategy[Show], conditions: dict[str, Callable[[Show], Any]]
+) -> dict[str, float]:
+    """The share of 500 draws of `drawn` that meet each condition of
+    `conditions`, by the name of the condition."""
+    counts = dict.fromkeys(['draws', *conditions], 0)
+
+    @SHARE
+    @given(drawn)
+    def count(show: Show) -> None:
+        counts['draws'] += 1
+        for name, condition in conditions.items():
+            counts[name] += bool(condition(show))
+
+    count()
+    return {name: counts[name] / counts['draws'] for name in conditions}
 
 
 class NeighbourTests(TestCase):

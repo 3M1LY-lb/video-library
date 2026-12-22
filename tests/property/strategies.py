@@ -59,6 +59,11 @@ OLD_RESOLUTION = '720p'
 FAULTS = ('late date', 'left out')
 # The day after the date of the run.
 LATE_DATE = '2001-02-04'
+# The fault of `missing_keys`: `kept_entries` lists `MISSING_KEY`, which
+# the old INFO.yaml lacks.
+NO_ENTRY = 'no entry'
+# The code of an episode that no drawn video takes.
+MISSING_KEY = 's01e00'
 
 
 def held_show_inputs() -> st.SearchStrategy['Show']:
@@ -267,6 +272,22 @@ def faults(show: 'Show') -> st.SearchStrategy['Show']:
     return drawn.map(lambda found: show._replace(faults=found))
 
 
+def missing_keys(show: 'Show') -> st.SearchStrategy['Show']:
+    """`show` in most draws, and `show` with the fault `NO_ENTRY` in a few
+    (`one_in`). The early stop of that fault then hides the outputs of
+    few draws."""
+    with_fault = show._replace(faults=show.faults | {NO_ENTRY})
+    return one_in(8).map(lambda found: with_fault if found else show)
+
+
+def one_in(count: int) -> st.SearchStrategy[bool]:
+    """True in fewer than 1 of `count` draws, because Hypothesis does not
+    draw each number of a range equally often. For a `count` of 8, the
+    share lies between about 1 of 30 and 1 of 10, by the chain of
+    strategies."""
+    return st.integers(1, count).map(lambda number: number == count)
+
+
 class Neighbour(NamedTuple):
     """A second show folder of the library with 1 old INFO.yaml, whose
     videos a rule moves into the season folder of the show. `verified` is
@@ -319,7 +340,7 @@ class Show(NamedTuple):
     into this one, or None. `rule_group` is the group that the rules of
     the moved videos set, or '' for none. `old_streams` states whether
     each old entry holds `OLD_RESOLUTION`. `faults` holds the faults of
-    the show (`FAULTS`)."""
+    the show (`FAULTS`, `NO_ENTRY`)."""
 
     name: str
     group: str
@@ -566,15 +587,21 @@ class Show(NamedTuple):
     @property
     def _listed_keys(self) -> list[str]:
         """The keys that `kept_entries` lists: each key of `_kept_keys`,
-        without the first one under the fault `left out`."""
+        without the first one under the fault `left out`, then
+        `_missing_keys`."""
         if 'left out' in self.faults:
-            return self._kept_keys[1:]
-        return self._kept_keys
+            return self._kept_keys[1:] + self._missing_keys
+        return self._kept_keys + self._missing_keys
 
     @property
     def _kept_keys(self) -> list[str]:
         """The key of each kept video (`_old_key`), once."""
         return list(dict.fromkeys(map(self._old_key, self.kept)))
+
+    @property
+    def _missing_keys(self) -> list[str]:
+        """`MISSING_KEY` under the fault `NO_ENTRY`, else no key."""
+        return [MISSING_KEY] if NO_ENTRY in self.faults else []
 
     @property
     def _neighbour_rules(self) -> str:
