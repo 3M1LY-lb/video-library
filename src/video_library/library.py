@@ -20,13 +20,6 @@ from .catalog import (
 )
 from .controls import escaped
 from .health import Crc32Table, DamageRecord
-from .info import (
-    ATTRIBUTES,
-    InfoFile,
-    InfoItem,
-    InfoTitle,
-    InfoVideo,
-)
 from .kodi import episodes
 from .listing import DriveListing, ListedFile
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
@@ -54,6 +47,7 @@ from .placement import (
     subtitle_tags,
 )
 from .release_name import ReleaseName
+from .renewal import InfoRenewal
 from .streams import StreamTable
 from .tree import LibraryTree
 
@@ -240,7 +234,7 @@ class Library:
     @cached_property
     def created(self) -> dict[str, str]:
         """The text of each new file, by its library path."""
-        return self._info_files | self._readmes | self._nomedia
+        return self._info_renewal.info_files | self._readmes | self._nomedia
 
     @cached_property
     def rulings(self) -> list[RulingEntry]:
@@ -280,22 +274,14 @@ class Library:
     def cleared_suspects(self) -> list[tuple[str, str]]:
         """The videos with a carried suspect value that pass the CRC32
         (`Carryover.suspects`): the old and the new path of each."""
-        return [
-            (path, self._targets[path])
-            for path in sorted(self._carryover.suspects)
-        ]
+        return self._info_renewal.cleared_suspects
 
     @cached_property
     def crc32_dates(self) -> list[tuple[str, str, dict[str, int]]]:
         """The path, the test date, and the count of the CRC32 values of
         each other test date of each new INFO.yaml that merges values of
         more than one date (`InfoFile.crc32_dates`)."""
-        found = []
-        for path, info in self._new_infos.items():
-            if info.crc32_dates:
-                verified_on, others = info.crc32_dates
-                found.append((path, verified_on, others))
-        return found
+        return self._info_renewal.crc32_dates
 
     @cached_property
     def overrides(self) -> list[tuple[str, str]]:
@@ -1386,127 +1372,22 @@ class Library:
         return {copy.source: copy for copy in ordered}
 
     @cached_property
-    def _info_files(self) -> dict[str, str]:
-        """The text of each new INFO.yaml, by its path (`_new_infos`)."""
-        return {path: info.text for path, info in self._new_infos.items()}
-
-    @cached_property
-    def _new_infos(self) -> dict[str, InfoFile]:
-        """The new INFO.yaml of each library folder, by its path.
-
-        Before the title facts, the stops come in this order: a kept entry of a
-        file that leaves the library, 2 new videos of one file name in one
-        INFO.yaml, an entry under the new name of a carried entry, an old CRC32
-        value under the new name of a renamed or moved file when a folder with
-        kept entries carries none of them, kept entries or CRC32 values without
-        a new file, a kept video that loses its old entry, the TMDb id of a
-        collection folder, a TMDb id that reaches 2 new files, a TMDb id that
-        reaches no new file, and a kept video that loses its old entry without
-        a new INFO.yaml; a stop of an old INFO.yaml (a kept key
-        without an entry, a size over the limit, or a CRC32 date of a carried
-        or moved value that is no date or after the date of this run) comes
-        where the plan first reads that value. The title facts stop in 1 pass:
-        folder by folder in sorted order; in 1 folder, the films stop in
-        old-path order before the TMDb ids, and the old ids before the rule
-        ids. After the pass, an old CRC32 value under the new name of a renamed
-        or moved file stops, then a `crc32_verified` of kept values that is no
-        date or after the date of this run, and then the text of a new
-        INFO.yaml stops on a kept entry that covers a new file.
-
-        Raises
-        ------
-        ValueError
-            The kept entries or CRC32 values of an old INFO.yaml have no
-            new file.
-            A new INFO.yaml drops the old entry of a kept video.
-            A kept video loses its old entry without a new INFO.yaml.
-            A kept entry names a file that leaves the library.
-            Two new videos take one file name in one INFO.yaml.
-            A film takes an old show longer than `VALUE_LIMIT`.
-            A film takes an old collection longer than `VALUE_LIMIT`.
-            A film takes an old order without a collection.
-            Two films give two values to the show, collection, or order.
-            Two old files give two TMDb ids to one new file.
-            The TMDb id of an old file reaches no new file.
-            The TMDb id of an old file reaches two new files.
-            The old INFO.yaml of a collection folder holds a TMDb id.
-            Two rules give two TMDb ids to one new file.
-            A rule gives another TMDb id than the old file.
-        """
-        if self._carryover.leaving_files:
-            names = escaped(', '.join(self._carryover.leaving_files))
-            raise ValueError(
-                f'kept entries of files that leave their folder: {names}'
-            )
-        if self._new_namesakes:
-            path, videos = self._new_namesakes[0]
-            names = escaped(', '.join(videos))
-            raise ValueError(f'files of one name in {escaped(path)}: {names}')
-        items: dict[str, list[tuple[str, InfoItem]]] = {}
-        for path in self._videos:
-            target = self._targets[path]
-            folder = self._tree.place(target).folder
-            if not folder:
-                continue
-            # A folder keeps its INFO.yaml when all its videos carry entries.
-            items.setdefault(folder, [])
-            if path not in self._carryover.carried:
-                items[folder].append((target, self._info_item(path, target)))
-        for folder in self._carryover.kept_folders:
-            # A kept video keeps the entries that stay in its folder.
-            items[folder] = []
-        return {
-            Layout.of(folder).info: InfoFile(
-                [item for _, item in sorted(items[folder], key=_target_of)],
-                show=self._info_shows[folder],
-                verified_on=self._verified_on,
-                kept_entries=self._carryover.carried_entries.get(folder, {}),
-                kept_crc32=self._carryover.kept_crc32.get(folder, {}),
-                kept_verified_on=self._carryover.dates.get(folder, {}),
-                kept_files=self._carryover.kept_files.get(folder, []),
-                library_folder=folder,
-                collection=self._info_titles[folder].collection,
-                order=self._info_titles[folder].order,
-                tmdb=self._info_titles[folder].tmdb,
-            )
-            for folder in sorted(items)
-        }
-
-    @cached_property
-    def _info_shows(self) -> dict[str, str]:
-        """The show of each new INFO.yaml, by its folder, in sorted folder
-        order. A read of a show reads every title fact of its folder."""
-        return {
-            folder: self._info_titles[folder].show
-            for folder in sorted(self._info_titles)
-        }
-
-    @cached_property
-    def _info_titles(self) -> dict[str, InfoTitle]:
-        """The title facts of each new INFO.yaml, by its folder."""
-        return {
-            folder: InfoTitle(
-                folder,
-                self._info_videos.get(folder, []),
-                self._carryover.old_infos,
-                self._carryover.old_ids.get(folder, []),
-            )
-            for folder in self._carryover.info_folders
-        }
-
-    @cached_property
-    def _info_videos(self) -> dict[str, list[InfoVideo]]:
-        """The videos with a rule of each new INFO.yaml, by its folder, in
-        old-path order."""
-        videos: dict[str, list[InfoVideo]] = {}
-        for path, folder in zip(
-            self._videos, self._carryover.new_folders, strict=True
-        ):
-            rule = self._rules[path]
-            if folder and rule:
-                video = InfoVideo(path, rule, self._tree.place(path).folder)
-                videos.setdefault(folder, []).append(video)
-        return videos
+    def _info_renewal(self) -> InfoRenewal:
+        """The new `INFO.yaml` files of the plan."""
+        return InfoRenewal(
+            carryover=self._carryover,
+            placements=self._placements,
+            tree=self._tree,
+            rules=self._rules,
+            targets=self._targets,
+            videos=self._videos,
+            shows=self._shows,
+            copy_cases=self._copy_cases,
+            streams=self._streams,
+            damage=self._damage,
+            verified_on=self._verified_on,
+            overruled=self._overruled,
+        )
 
     @cached_property
     def _carryover(self) -> Carryover:
@@ -1528,37 +1409,6 @@ class Library:
             streams=self._streams,
             episode_code=self._episode_code,
         )
-
-    @cached_property
-    def _new_namesakes(self) -> list[tuple[str, list[str]]]:
-        """The old paths of the new videos that take one file name in one
-        new INFO.yaml, with the path of that file."""
-        groups: dict[tuple[str, str], list[str]] = {}
-        for path in self._videos:
-            target = self._targets[path]
-            folder = self._tree.place(target).folder
-            if folder:
-                key = (folder, target.rpartition('/')[2])
-                groups.setdefault(key, []).append(path)
-        return [
-            (Layout.of(folder).info, paths)
-            for (folder, _), paths in sorted(groups.items())
-                if len(paths) > 1
-        ]  # fmt: skip
-
-    @cached_property
-    def _attributes(self) -> dict[str, dict[str, str]]:
-        """The INFO.yaml attributes of each video."""
-        return {path: self._attributes_of(path) for path in self._videos}
-
-    @cached_property
-    def _damage_of(self) -> dict[str, str]:
-        """The damage reason of each damaged file."""
-        return {
-            path: reason
-            for path, reason in self._damage.reasons.items()
-                if not self._overruled(path)
-        }  # fmt: skip
 
     @cached_property
     def _readmes(self) -> dict[str, str]:
@@ -1843,80 +1693,6 @@ class Library:
                 or (placement.kind == 'artwork' and placement.in_actors)
         )  # fmt: skip
 
-    def _info_item(self, path: str, target: str) -> InfoItem:
-        """Return the INFO.yaml item of one video."""
-        placement = self._placements[path]
-        code = None
-        count = 1
-        width = 2
-        if placement.kind == 'episode':
-            code = (placement.season, placement.episode)
-            count = placement.episode_count
-            show = self._shows[self._rules[path].show]
-            width = show.width(target.rpartition('/')[0])
-        place = self._tree.place(target)
-        crc32 = self._carryover.video_crc32[path]
-        return InfoItem(
-            target.rsplit('/', 1)[-1],
-            code,
-            self._attributes[path],
-            crc32.value,
-            crc32.verified,
-            place.sub,
-            count,
-            copy=path in self._copy_cases,
-            unkeyed=path in self._carryover.unkeyed,
-            moved=path in self._moved,
-            in_film_folder=(
-                placement.kind == 'episode' and placement.film_folder != ''
-            ),
-            width=width,
-            crc32_verified=crc32.verified_on,
-            crc32_carried=crc32.carried,
-            crc32_failed=crc32.failed,
-        )
-
-    @cached_property
-    def _moved(self) -> frozenset[str]:
-        """The old paths of the listed videos that the plan moves to another
-        path in their library folder."""
-        moved = set()
-        for path in self._videos:
-            target = self._targets[path]
-            folder = self._tree.place(path).folder
-            in_folder = (
-                folder != '' and self._tree.place(target).folder == folder
-            )
-            if in_folder and target != path:
-                moved.add(path)
-        return frozenset(moved)
-
-    def _attributes_of(self, path: str) -> dict[str, str]:
-        """Return the INFO.yaml attributes of one video.
-
-        A rule key sets an attribute first, then a row of the streams or a
-        damage record, then the old entry of the video, then a tag of its
-        names.
-        """
-        facts = self._placements[path].facts
-        given = self._carryover.given_by(path)
-        stream = self._streams.row(path)
-        old = self._carryover.old_entries.get(path, {})
-        values = {}
-        for name in ATTRIBUTES:
-            source = given.get(name)
-            if source == 'rule':
-                values[name] = str(facts[name])
-            elif source == 'damage':
-                values[name] = self._damage_of.get(path, '')
-            elif name == 'damaged' and path in self._carryover.suspects:
-                values[name] = ''
-            elif source == 'streams':
-                values[name] = getattr(stream, name)
-            else:
-                values[name] = old.get(name) or str(facts.get(name, ''))
-        return values
-
     def _readme(self, paths: list[str]) -> str:
         """Return one README.md text from the release notes at `paths`."""
         texts = [_clean_text(self._read_text(path)) for path in paths]
@@ -2118,11 +1894,6 @@ class Library:
         prefix = key.partition('-')[0]
         base = prefix if prefix in ('subtitles', 'labels', 'copies') else key
         return AUTO_RULINGS[base]._replace(id=key)
-
-
-def _target_of(pair: tuple[str, InfoItem]) -> str:
-    """Return the sort key of an INFO.yaml item: its new path alone."""
-    return pair[0]
 
 
 def _deepest_first(folder: str) -> tuple[int, str]:
