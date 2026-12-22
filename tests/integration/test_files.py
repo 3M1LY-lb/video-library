@@ -67,7 +67,7 @@ class TextCopiesTests(TestCase):
                 t.text_copies.read('../outside.txt')
             t.assertEqual(
                 str(caught.exception),
-                "path leaves the copies: '../outside.txt'",
+                'path leaves the copies: ../outside.txt',
             )
 
         with t.subTest('reads a copy at the limit'):
@@ -137,5 +137,5 @@ class PlanFolderTests(TestCase):
             with t.assertRaises(ValueError) as caught:
                 t.plan_folder.write({}, preview={'../escape.txt': ''})
             t.assertEqual(
-                str(caught.exception), "path leaves the plan: '../escape.txt'"
+                str(caught.exception), 'path leaves the plan: ../escape.txt'
             )

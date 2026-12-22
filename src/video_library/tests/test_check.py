@@ -4099,7 +4099,9 @@ class ReadInfoTests(TestCase):
         info_text.assert_called_once_with('text', 'a/INFO.yaml')
         file.read_text.assert_called_once_with(encoding='utf-8')
 
-    def test_refuses_a_file_not_in_utf_8(t) -> None:
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test_refuses_a_file_not_in_utf_8(t, escaped: Mock) -> None:
+        escaped.return_value = '<escaped>'
         file = Mock(spec=Path)
         file.read_text.side_effect = UnicodeDecodeError(
             'utf-8', b'\xff', 0, 1, 'invalid start byte'
@@ -4109,8 +4111,9 @@ class ReadInfoTests(TestCase):
             _read_info(file, 'a/INFO.yaml')
 
         t.assertEqual(
-            str(caught.exception), 'cannot read a/INFO.yaml: not UTF-8'
+            str(caught.exception), 'cannot read <escaped>: not UTF-8'
         )
+        escaped.assert_called_once_with('a/INFO.yaml')
 
 
 class ResolvePreviewTests(TestCase):
