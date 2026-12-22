@@ -3772,6 +3772,22 @@ class ApplyCommandTests(TestCase):
                 t.assertEqual(ret.returncode, 1, ret.stderr)
                 t.assertEqual(ret.stdout, line)
 
+    def test_check_refuses_a_link_out_of_the_own_preview(t) -> None:
+        info = t.out / 'preview/shows/show.one/INFO.yaml'
+        outside = t.out.parent / 'outside.yaml'
+        info.rename(outside)
+        info.symlink_to(outside)
+
+        ret = run('check', *t.common[:4])
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'preview path leaves the preview folder: '
+            'shows/show.one/INFO.yaml\n'
+            'check failed: 1 problem\n',
+        )
+
     def test_check_refuses_a_link_out_of_a_second_preview(t) -> None:
         second = t.out.parent / 'second'
         (t.out / 'preview').rename(second)

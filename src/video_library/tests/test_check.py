@@ -3241,23 +3241,40 @@ class PlanCheckTests(TestCase):
     @patch.object(PlanCheck, '_kept_key_folders', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_preview_folder', new_callable=PropertyMock)
     def test__folders_without_info(
         t,
+        preview_folder: PropertyMock,
         placed_videos: PropertyMock,
         cover_infos: PropertyMock,
         kept_key_folders: PropertyMock,
     ) -> None:
         placed_videos.return_value = {
             'shows/c': ['shows/c/c.s01e01.mkv'],
-            'shows/a': ['shows/a/a.s01e01.mkv'],
             'movies/b': ['movies/b/b.mkv'],
         }
-        kept_key_folders.return_value = {'shows/a', 'shows/c', 'shows/k'}
         cover_infos.return_value = {'shows/a/INFO.yaml': sentinel.info}
 
-        ret = t.plan_check._folders_without_info
+        for label, kept, leaving, expected in (
+            ('names each folder without its INFO.yaml once, sorted',
+             {'shows/c', 'shows/k'}, [], ['movies/b', 'shows/c', 'shows/k']),
+            ('leaves out a folder whose INFO.yaml the check reads',
+             {'shows/a'}, [], ['movies/b', 'shows/c']),
+            ('leaves out a placed folder whose INFO.yaml leaves the preview',
+             set(), ['shows/c/INFO.yaml'], ['movies/b']),
+            ('leaves out a kept folder whose INFO.yaml leaves the preview',
+             {'shows/k'}, ['shows/k/INFO.yaml'], ['movies/b', 'shows/c']),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.plan_check.__dict__.pop('_folders_without_info', None)
+                kept_key_folders.return_value = kept
+                preview_folder.return_value = Mock(
+                    spec=_PreviewFolder, leaving_paths=leaving
+                )
 
-        t.assertEqual(ret, ['movies/b', 'shows/c', 'shows/k'])
+                ret = t.plan_check._folders_without_info
+
+                t.assertEqual(ret, expected)
 
     def test__kept_key_folders(t) -> None:
         t.plan_check._kept_keys = {
