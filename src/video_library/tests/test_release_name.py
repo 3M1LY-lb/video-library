@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from video_library.release_name import (
     ReleaseName,
     _bracket_spans,
+    _bracket_texts,
     _replace_brackets,
 )
 
@@ -436,3 +437,16 @@ class ReplaceBracketsTests(TestCase):
         bracket_spans.assert_called_once_with(
             'x[a]y(b)z', {'[': ']', '(': ')'}
         )
+
+
+class BracketTextsTests(TestCase):
+    """Unit tests for video_library.release_name._bracket_texts."""
+
+    @patch('video_library.release_name._bracket_spans', autospec=True)
+    def test_reads_each_square_group(t, bracket_spans: Mock) -> None:
+        bracket_spans.return_value = iter([(1, 4), (5, 9)])
+
+        ret = _bracket_texts('x[a]y[bc]')
+
+        t.assertEqual(ret, ['a', 'bc'])
+        bracket_spans.assert_called_once_with('x[a]y[bc]', {'[': ']'})

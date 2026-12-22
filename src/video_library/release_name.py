@@ -21,6 +21,7 @@ EXTENSION = re.compile(
 SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)
 _BRACKET_MARKS = re.compile(r'[][()]')
 _CLOSERS = {'[': ']', '(': ')'}
+_SQUARE_CLOSERS = {'[': ']'}
 CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
 # Each marker has three groups: the season, the episode, and the later
 # episodes of a range. An empty group holds the place of a fact that the
@@ -451,6 +452,12 @@ def _group_like(text: str) -> bool:
         or TITLE_END.search(text)
         or TAG_3D.search(text)
     )
+
+
+def _bracket_texts(text: str) -> list[str]:
+    """Return the text inside each `[` group of `text`, as
+    `_bracket_spans` reads the groups of `[` alone."""
+    raise NotImplementedError
 
 
 def _tags_only(text: str) -> bool:

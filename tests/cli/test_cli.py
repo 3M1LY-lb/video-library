@@ -750,6 +750,24 @@ class PlanCommandTests(TestCase):
             (movie / 'INFO.yaml').read_text(),
         )
 
+    def test_plan_bracket_run(t) -> None:
+        name = f'{SHOW}/Show.One.S01E03.{"[" * 4096}.mkv'
+        with t.inputs['listing'].open('a') as listing:
+            listing.write(f'f\t10\t{name}\n')
+        with t.inputs['streams'].open('a') as streams:
+            streams.write(
+                f'\n{name}\t10\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\t'
+                'en:AAC:2:\t\t'
+            )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertIn(
+            f'move\t{name}\tshows/show.one/show.one.s01e03.mkv\t',
+            (t.out / 'plan.tsv').read_text(),
+        )
+
     def test_plan_unreadable_container(t) -> None:
         streams = t.inputs['streams'].read_text()
         for name, container in (
