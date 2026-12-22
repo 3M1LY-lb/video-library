@@ -85,6 +85,19 @@ class TableLinesTests(TestCase):
             )
             escaped.assert_called_once_with('x/listing.tsv')
 
+        with t.subTest('refuses a table that is not UTF-8, by its line'):
+            read_whole.side_effect = None
+            read_whole.return_value = b'a = 1\n\xff\n'
+
+            with t.assertRaises(BadFile) as caught:
+                table_lines(path)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad table {escaped.return_value}: line 2 is not UTF-8; '
+                'save the file as UTF-8',
+            )
+
 
 class ReadWholeTests(TestCase):
     """Unit tests for video_library.files.read_whole."""
@@ -256,6 +269,19 @@ class CatalogTextTests(TestCase):
                 f'bad catalog {escaped.return_value}: not a regular file',
             )
             escaped.assert_called_once_with('x/catalog.toml')
+
+        with t.subTest('refuses a catalog that is not UTF-8, by its line'):
+            read_whole.side_effect = None
+            read_whole.return_value = b'a = 1\n\xff\n'
+
+            with t.assertRaises(BadFile) as caught:
+                catalog_text(path)
+
+            t.assertEqual(
+                str(caught.exception),
+                f'bad catalog {escaped.return_value}: line 2 is not UTF-8; '
+                'save the file as UTF-8',
+            )
 
 
 class CheckInsideTests(TestCase):

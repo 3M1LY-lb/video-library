@@ -2536,8 +2536,8 @@ class PlanCommandTests(TestCase):
             t.assertEqual(ret.returncode, 1, ret.stderr)
             t.assertEqual(
                 ret.stdout,
-                "check stopped: 'utf-8' codec can't decode byte 0xff in "
-                'position 5: invalid start byte\n',
+                f'check stopped: bad table {plan}: line 1 is not UTF-8; '
+                'save the file as UTF-8\n',
             )
             t.assertEqual(ret.stderr, '')
 
