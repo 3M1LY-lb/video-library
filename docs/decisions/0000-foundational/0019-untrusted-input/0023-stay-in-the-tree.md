@@ -42,3 +42,5 @@ does not follow links closes it (783dd125, d52a7482).
 - The scan writes the absolute root into the save file, and `identify`
   asks a question for an arrival that is not below that root.
 - Evidence: 783dd125, d52a7482, 056d4e4f, 937d7789; README "Commands".
+- The reads of the tables, the catalog, and the text copies refuse a
+  link since 213e4012 and 33917c84.

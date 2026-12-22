@@ -2,7 +2,8 @@
 
 The tool plans each batch, and a person approves the plan before any
 file on the drive changes. These decisions set the plan, its independent check,
-the records that a plan reads and writes, and the guide that the package ships.
+the records that a plan reads and writes, the messages of a run, and the guide
+that the package ships.
 
 | Number | Title |
 | ------ | ----- |
@@ -19,3 +20,4 @@ the records that a plan reads and writes, and the guide that the package ships.
 | 0012 | [Make each stop line name its object, both sides, and a way out](0012-stop-lines-name-a-way-out.md) |
 | 0048 | [Ship a guide for an agent in the package, and print it with `skill`](0048-guide-in-the-package.md) |
 | 0052 | [Keep a batch in 1 JSON save file with its facts and its state](0052-json-save-file.md) |
+| 0055 | [Choose a note, a question, or a stop by the effect on the result](0055-message-ladder.md) |

@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 46
+to this table and to the README of the group. The table lists all 51
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -26,6 +26,7 @@ decisions, grouped as the folders are.
 | [0012](0000-foundational/0001-plan-and-records/0012-stop-lines-name-a-way-out.md) | Make each stop line name its object, both sides, and a way out | Accepted | 2026-12-06 |
 | [0048](0000-foundational/0001-plan-and-records/0048-guide-in-the-package.md) | Ship a guide for an agent in the package, and print it with `skill` | Accepted | 2026-12-09 |
 | [0052](0000-foundational/0001-plan-and-records/0052-json-save-file.md) | Keep a batch in 1 JSON save file with its facts and its state | Accepted | 2026-12-08 |
+| [0055](0000-foundational/0001-plan-and-records/0055-message-ladder.md) | Choose a note, a question, or a stop by the effect on the result | Accepted | 2026-12-22 |
 | [0013](0000-foundational/0013-drive-safety/) | **Drive safety** | | |
 | [0014](0000-foundational/0013-drive-safety/0014-dry-run-by-default.md) | Make each drive command a dry run unless `--real` | Accepted | 2026-11-24 |
 | [0015](0000-foundational/0013-drive-safety/0015-removed-not-deleted.md) | Move a leaving file to `_removed/` | Accepted | 2026-11-24 |
@@ -44,7 +45,7 @@ decisions, grouped as the folders are.
 | [0025](0000-foundational/0024-library-format/0025-episode-width-by-folder.md) | Give episode numbers one width per folder | Accepted | 2026-11-30 |
 | [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted | 2026-11-28 |
 | [0027](0000-foundational/0024-library-format/0027-film-of-a-show.md) | Place a film of a show in a folder of the show, numbered from 900 | Accepted | 2026-12-09 |
-| [0028](0000-foundational/0024-library-format/0028-year-only-when-needed.md) | Give a folder a year only to tell 2 equal names apart | Accepted | 2026-12-01 |
+| [0028](0000-foundational/0024-library-format/0028-year-only-when-needed.md) | Give a folder a year only to tell 2 equal names apart | Superseded by 0053 | 2026-12-01 |
 | [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted | 2026-11-29 |
 | [0030](0000-foundational/0024-library-format/0030-label-grammar.md) | Put the label after the title: edition, language, then 3D last | Accepted | 2026-12-01 |
 | [0031](0000-foundational/0024-library-format/0031-subtitle-grammar.md) | Name each subtitle by language, region, and role | Accepted | 2026-11-28 |
@@ -53,6 +54,9 @@ decisions, grouped as the folders are.
 | [0034](0000-foundational/0024-library-format/0034-extras-folder.md) | Put extras in `extras/` with a `.nomedia` file and an entry each | Accepted | 2026-11-24 |
 | [0035](0000-foundational/0024-library-format/0035-keep-in-place.md) | Let a library file stay in place, and let a late file join it | Accepted | 2026-11-25 |
 | [0036](0000-foundational/0024-library-format/0036-actor-images.md) | Count 2 actor images of 1 name and 1 size as 1 picture | Accepted | 2026-12-01 |
+| [0053](0000-foundational/0024-library-format/0053-film-year-always.md) | Give each film folder name the year of the film | Accepted | 2026-12-22 |
+| [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Proposed | 2026-12-22 |
+| [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Name each film and each show through 1 object | Proposed | 2026-12-22 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
@@ -64,6 +68,7 @@ decisions, grouped as the folders are.
 | [0045](0043-tree-model/0045-oracle-suite.md) | Pin the output of `plan` and `check` byte for byte before the refactor | Accepted | 2026-12-11 |
 | [0046](0043-tree-model/0046-refactor-route.md) | Refactor in steps of 1 PR with no output change, re-cut by measured cost | Accepted | 2026-12-12 |
 | [0047](0047-add-workflow.md) | Add new films by scan, identify, and add | Proposed | 2026-12-13 |
+| [0056](0056-one-adapter-per-write-layer.md) | Write through 1 adapter per layer: the drive, the files, the formats | Proposed | 2026-12-22 |
 
 ## Terms
 

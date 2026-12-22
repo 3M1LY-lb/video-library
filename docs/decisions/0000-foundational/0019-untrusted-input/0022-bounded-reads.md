@@ -42,3 +42,5 @@ the README).
   capped read.
 - Evidence: ca0507f7, 42e9e92e (save file); 058dd35c, 983ea766
   (cache); README "Inputs", "TMDb lookup".
+- The reads of the tables, the catalog, and the text copies meet this
+  record since 213e4012 and 33917c84.

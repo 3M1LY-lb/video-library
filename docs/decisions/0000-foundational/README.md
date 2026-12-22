@@ -3,8 +3,9 @@
 This group records the decisions that set each part of the tool: the
 plan, the drive safety, the input checks, the library format, and the
 development process. The decisions after it record later changes of the
-whole tool: the tree model (0043) and the add workflow (0047). Its 5
-sub-groups hold 42 decisions, 1 sub-group per concern.
+whole tool: the tree model (0043), the add workflow (0047), and the
+write adapters (0056). Its 5 sub-groups hold 46 decisions, 1 sub-group
+per concern.
 
 | Number | Sub-group |
 | ------ | --------- |

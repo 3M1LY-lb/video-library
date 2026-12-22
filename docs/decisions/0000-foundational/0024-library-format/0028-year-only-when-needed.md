@@ -1,7 +1,7 @@
 # Give a folder a year only to tell 2 equal names apart
 
 Date: 2026-12-01
-Status: Accepted
+Status: Superseded by 0053
 
 ## Context
 
