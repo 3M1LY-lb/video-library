@@ -1,0 +1,2052 @@
+import re
+from unittest import TestCase
+from unittest.mock import Mock, call, patch, sentinel
+
+from video_library import carryover
+from video_library.carryover import Carryover
+
+SRC = 'video_library.carryover'
+
+PLACEMENT_FACTS = [
+    'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
+    'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
+    'number', 'show_artwork_path', 'replaced_language',
+    'follows_video', 'image_owner', 'image_tail',
+    'title_holds_label',
+    'title_holds_code',
+    'film_folder',
+    'other_path',
+    'in_actors',
+]  # fmt: skip
+
+
+def placement(kind: str, **facts: object) -> Mock:
+    """Return a placement double of one kind."""
+    values = {
+        'season': None, 'episode': None, 'extension': 'mkv',
+        'role': '', 'region': '', 'track': 0, 'number': 0,
+        'title_holds_label': False, 'title_holds_code': False,
+        'film_folder': '', 'in_actors': False,
+    } | facts  # fmt: skip
+    return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
+
+
+def rule(**fields: object) -> carryover.Rule:
+    """Return a catalog rule with the given fields."""
+    return carryover.Rule(**({'match': re.compile('^')} | fields))
+
+
+class CarryoverTests(TestCase):
+    """Unit tests for video_library.carryover.Carryover."""
+
+    def setUp(t) -> None:
+        t.listing = Mock(spec=['files', 'folders'], files=[], folders=[])
+        t.streams = Mock(spec=['row'])
+        t.damage = Mock(spec=['reasons'], reasons={})
+        t.crc32 = Mock(spec=['results'], results={})
+        t.read_text = Mock(spec=[])
+        t.carryover = Carryover(
+            placements={},
+            tree=carryover.LibraryTree(t.listing, collections=frozenset()),
+            rules={},
+            targets={},
+            videos=[],
+            kept_videos={},
+            kept_paths=frozenset(),
+            reflowed={},
+            copy_cases={},
+            read_text=t.read_text,
+            verified_on='2001-02-03',
+            crc32=t.crc32,
+            damage=t.damage,
+            streams=t.streams,
+            episode_code=sentinel.episode_code,
+        )
+
+    def test__carried_suspects(t) -> None:
+        t.carryover.old_entries = {
+            'a.mkv': {'damaged': 'suspect'},
+            'b.mkv': {'damaged': 'suspect'},
+            'c.mkv': {'damaged': 'suspect'},
+            'd.mkv': {'damaged': 'truncated'},
+        }
+        t.damage.reasons = {'c.mkv': 'truncated'}
+        t.crc32.results = {
+            'a.mkv': 'ok',
+            'b.mkv': 'mismatch',
+            'c.mkv': 'ok',
+            'd.mkv': 'ok',
+        }
+
+        ret = t.carryover.carried_suspects
+
+        t.assertEqual(ret, frozenset({'a.mkv'}))
+
+    def test__folder_old_ids(t) -> None:
+        t.carryover.id_folders = {
+            'shows/y': {'shows/y', 'shows/z'},
+            'shows/x': {'shows/x', 'shows/z'},
+        }
+        t.carryover.old_infos = {
+            'shows/x': Mock(spec=['tmdb'], tmdb=1001),
+            'shows/y': Mock(spec=['tmdb'], tmdb=1002),
+        }
+
+        ret = t.carryover.folder_old_ids
+
+        t.assertEqual(
+            ret,
+            {'shows/x': [1001], 'shows/y': [1002], 'shows/z': [1001, 1002]},
+        )
+
+    def test__unkeyed(t) -> None:
+        t.carryover._videos = [
+            'shows/x/keyed.mkv',
+            'shows/x/moved.mkv',
+            'shows/x/unkeyed.mkv',
+            'shows/y/no-info.mkv',
+            'staging/staged.mkv',
+        ]
+        t.carryover._targets = {
+            'shows/x/unkeyed.mkv': 'shows/x/x.s01e01.en.mkv',
+            'shows/x/keyed.mkv': 'shows/x/x.s01e02.en.mkv',
+            'shows/x/moved.mkv': 'shows/z/z.s01e01.mkv',
+            'shows/y/no-info.mkv': 'shows/y/y.s01e01.mkv',
+            'staging/staged.mkv': 'shows/x/x.s01e03.mkv',
+        }
+        t.carryover._kept_infos = {
+            'shows/x': Mock(spec=['entries'], entries={'keyed.mkv': ''}),
+        }
+
+        ret = t.carryover.unkeyed
+
+        t.assertEqual(ret, frozenset({'shows/x/unkeyed.mkv'}))
+
+    @patch.object(Carryover, '_owns', autospec=True, return_value=True)
+    def test__carried(t, owns: Mock) -> None:
+        t.carryover.kept_entries = {
+            'movies/m': {'m.mkv': sentinel.m},
+            'shows/x': {'x.s01e01.mkv': sentinel.x},
+        }
+        t.carryover._reflowed = {}
+
+        with t.subTest('returns the new path of the owner of a kept key'):
+            t.carryover._renamed = {
+                'movies/m/m.mkv': 'movies/saga/m.mkv',
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/x.s01e01.title.mkv',
+            }
+
+            ret = t.carryover.carried
+
+            t.assertEqual(ret, t.carryover._renamed)
+
+        with t.subTest('leaves out a video without a kept key'):
+            t.carryover.__dict__.pop('carried', None)
+            t.carryover._renamed = {
+                'movies/m/other.mkv': 'movies/m/other.en.mkv'
+            }
+
+            ret = t.carryover.carried
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video of a folder without kept entries'):
+            t.carryover.__dict__.pop('carried', None)
+            t.carryover._renamed = {
+                'shows/y/y.s01e01.mkv': 'shows/y/y.s01e01.a.mkv'
+            }
+
+            ret = t.carryover.carried
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video that does not own its kept key'):
+            t.carryover.__dict__.pop('carried', None)
+            owns.reset_mock()
+            owns.return_value = False
+            t.carryover._renamed = {
+                'shows/x/extras/x.s01e01.mkv': 'shows/y/y.s01e01.mkv'
+            }
+
+            ret = t.carryover.carried
+
+            t.assertEqual(ret, {})
+            owns.assert_called_once_with(
+                t.carryover, 'shows/x/extras/x.s01e01.mkv'
+            )
+
+        with t.subTest('returns the new path of a kept video of a kept key'):
+            t.carryover.__dict__.pop('carried', None)
+            owns.reset_mock()
+            owns.return_value = True
+            t.carryover._renamed = {}
+            t.carryover._reflowed = {
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv',
+                'shows/x/s01/x.s01e01.en.srt': 'shows/x/s01/x.s01e001.en.srt',
+            }
+
+            ret = t.carryover.carried
+
+            t.assertEqual(
+                ret, {'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'}
+            )
+
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__owns(t, key_owner: Mock) -> None:
+        t.carryover._placements = sentinel.placements
+        for name, owner, expected in (
+            ('returns True for the owner of its file name',
+             'shows/x/s01/x.s01e01.mkv', True),
+            ('returns False for a namesake of the owner',
+             'shows/x/x.s01e01.mkv', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                key_owner.reset_mock()
+                key_owner.return_value = owner
+
+                ret = t.carryover._owns('shows/x/s01/x.s01e01.mkv')
+
+                t.assertIs(ret, expected)
+                key_owner.assert_called_with(
+                    sentinel.placements, 'shows/x', 'x.s01e01.mkv'
+                )
+
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__left_without_entry(t, key_owner: Mock) -> None:
+        t.carryover.kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
+        t.carryover.carried = {'shows/x/x.s01e02.mkv': 'shows/y/y.s01e02.mkv'}
+        t.carryover._placements = sentinel.placements
+        t.carryover._kept_paths = frozenset()
+        key_owner.return_value = 'shows/x/x.s01e02.mkv'
+        for name, path, expected in (
+            ('returns the folder of a video that leaves its kept entry',
+             'shows/x/extras/x.s01e02.mkv', frozenset({'shows/x'})),
+            ('leaves out a video that carries its kept entry',
+             'shows/x/x.s01e02.mkv', frozenset()),
+            ('leaves out a video without a kept key',
+             'shows/x/x.s01e03.mkv', frozenset()),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover.__dict__.pop('left_without_entry', None)
+                key_owner.reset_mock()
+                t.carryover._renamed = {path: 'shows/y/y.s01e09.mkv'}
+
+                ret = t.carryover.left_without_entry
+
+                t.assertEqual(ret, expected)
+
+        for name, kept, expected in (
+            ('returns the folder of an ownerless key with a kept namesake',
+             ['shows/x/featurettes/x.s01e02.mkv'], frozenset({'shows/x'})),
+            ('leaves out an ownerless key without a kept namesake',
+             ['shows/x/x.s01e01.mkv', 'shows/y/x.s01e02.mkv'], frozenset()),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover.__dict__.pop('left_without_entry', None)
+                key_owner.reset_mock()
+                key_owner.return_value = ''
+                t.carryover._renamed = {
+                    'shows/x/extras/x.s01e02.mkv': 'shows/y/y.s01e09.mkv',
+                }
+                t.carryover._kept_paths = frozenset(kept)
+
+                ret = t.carryover.left_without_entry
+
+                t.assertEqual(ret, expected)
+                key_owner.assert_called_once_with(
+                    sentinel.placements, 'shows/x', 'x.s01e02.mkv'
+                )
+
+    @patch.object(Carryover, '_owns', autospec=True, return_value=False)
+    def test__leaving_entry_files(t, owns: Mock) -> None:
+        t.carryover.kept_entries = {'shows/x': {'x.s01e02.mkv': sentinel.x}}
+
+        with t.subTest('returns a file with a kept key that leaves'):
+            t.carryover._targets = {
+                'shows/x/s01/x.s01e02.mkv': '',
+                'shows/x/x.s01e02.mkv': '_removed/shows/x/x.s01e02.mkv',
+                'shows/x/x.s01e03.mkv': '',
+                'shows/y/x.s01e02.mkv': '',
+            }
+
+            ret = t.carryover.leaving_entry_files
+
+            t.assertEqual(
+                ret, ['shows/x/s01/x.s01e02.mkv', 'shows/x/x.s01e02.mkv']
+            )
+
+        with t.subTest('leaves out a key that a staying owner holds'):
+            t.carryover.__dict__.pop('leaving_entry_files', None)
+            t.carryover._targets = {
+                'shows/x/extras/x.s01e02.mkv': '',
+                'shows/x/x.s01e02.mkv': 'shows/x/x.s01e02.mkv',
+            }
+
+            ret = t.carryover.leaving_entry_files
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('returns an owner that leaves while a namesake stays'):
+            t.carryover.__dict__.pop('leaving_entry_files', None)
+            owns.reset_mock()
+            owns.return_value = True
+            t.carryover._targets = {
+                'shows/x/extras/x.s01e02.mkv': 'shows/x/extras/x.s01e02.mkv',
+                'shows/x/x.s01e02.mkv': '',
+            }
+
+            ret = t.carryover.leaving_entry_files
+
+            t.assertEqual(ret, ['shows/x/x.s01e02.mkv'])
+            owns.assert_called_once_with(t.carryover, 'shows/x/x.s01e02.mkv')
+
+        with t.subTest('leaves out a file that moves to another folder'):
+            t.carryover.__dict__.pop('leaving_entry_files', None)
+            t.carryover._targets = {
+                'shows/x/x.s01e02.mkv': 'shows/z/z.s01e02.mkv'
+            }
+
+            ret = t.carryover.leaving_entry_files
+
+            t.assertEqual(ret, [])
+
+    def test__retargeted(t) -> None:
+        t.carryover._renamed = {'shows/x/x.s01e9.mkv': 'shows/x/x.s01e009.mkv'}
+        t.carryover._reflowed = {
+            'shows/x/x.s01e8.mkv': 'shows/x/x.s01e008.mkv'
+        }
+
+        ret = t.carryover._retargeted
+
+        t.assertEqual(
+            list(ret.items()),
+            [
+                ('shows/x/x.s01e9.mkv', 'shows/x/x.s01e009.mkv'),
+                ('shows/x/x.s01e8.mkv', 'shows/x/x.s01e008.mkv'),
+            ],
+        )
+
+    def test__renamed(t) -> None:
+        with t.subTest('returns the new path of a video in its folder'):
+            t.carryover._videos = [
+                'movies/m/m.mkv',
+                'shows/x/s01/x.s01e01.mkv',
+            ]
+            t.carryover._targets = {
+                'movies/m/m.mkv': 'movies/m/m.en.mkv',
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e01.title.mkv',
+            }
+
+            ret = t.carryover._renamed
+
+            t.assertEqual(ret, t.carryover._targets)
+
+        with t.subTest('leaves out a video that keeps its file name'):
+            t.carryover.__dict__.pop('_renamed', None)
+            t.carryover._videos = ['movies/m/same.mkv', 'shows/x/x.s01e02.mkv']
+            t.carryover._targets = {
+                'movies/m/same.mkv': 'movies/m/same.mkv',
+                'shows/x/x.s01e02.mkv': 'shows/x/s01/x.s01e02.mkv',
+            }
+
+            ret = t.carryover._renamed
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('returns the new path of a video in another folder'):
+            t.carryover.__dict__.pop('_renamed', None)
+            t.carryover._videos = ['movies/m/away.mkv', 'shows/x/x.s01e03.mkv']
+            t.carryover._targets = {
+                'movies/m/away.mkv': 'movies/n/away.mkv',
+                'shows/x/x.s01e03.mkv': 'shows/y/y.s01e03.mkv',
+            }
+
+            ret = t.carryover._renamed
+
+            t.assertEqual(ret, t.carryover._targets)
+
+        with t.subTest('leaves out a video that leaves the library folders'):
+            t.carryover.__dict__.pop('_renamed', None)
+            t.carryover._videos = ['movies/m/gone.mkv', 'other/s.mkv']
+            t.carryover._targets = {
+                'movies/m/gone.mkv': '_removed/movies/m/gone.mkv',
+                'other/s.mkv': 'other/pack/s.mkv',
+            }
+
+            ret = t.carryover._renamed
+
+            t.assertEqual(ret, {})
+
+    def test__kept_entries(t) -> None:
+        entries = {
+            's02e01-s02e02': sentinel.kept, 's01e01-s01e02': sentinel.old,
+        }  # fmt: skip
+        t.carryover._kept_infos = {
+            'shows/x': Mock(spec=['entries'], entries=entries),
+        }
+
+        with t.subTest('returns the kept entries of each folder'):
+            t.carryover._rules = {
+                'shows/x/INFO.yaml': rule(
+                    action='remove', kept_entries=['s02e01-s02e02']
+                ),
+                'shows/x/x.s01e01.mkv': rule(action='remove'),
+            }
+
+            ret = t.carryover.kept_entries
+
+            t.assertEqual(ret, {'shows/x': {'s02e01-s02e02': sentinel.kept}})
+
+        with t.subTest('raises ValueError for a key that the file lacks'):
+            t.carryover.__dict__.pop('kept_entries', None)
+            t.carryover._rules = {
+                'shows/x/INFO.yaml': rule(
+                    action='remove', kept_entries=['s03e01-s03e02']
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'no entry s03e01-s03e02 in shows/x/INFO.yaml',
+            )
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test__kept_infos(t, info_text_class: Mock) -> None:
+        t.carryover._rules = {
+            'shows/x/INFO.yaml': rule(action='remove', kept_entries=['a']),
+            'shows/x/x.s01e01.mkv': rule(action='remove'),
+            'shows/y/INFO.yaml': None,
+        }
+        t.read_text.return_value = sentinel.text
+
+        ret = t.carryover._kept_infos
+
+        t.assertEqual(ret, {'shows/x': info_text_class.return_value})
+        t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+        info_text_class.assert_called_once_with(
+            sentinel.text, 'shows/x/INFO.yaml'
+        )
+
+    @patch(f'{SRC}._has_entry', autospec=True)
+    def test__dropped_videos(t, has_entry: Mock) -> None:
+        # The double of _has_entry finds the name of an item among the keys,
+        # and the key 'range' covers each item.
+        has_entry.side_effect = lambda keys, item: (
+            item.name in keys or 'range' in keys
+        )
+        t.carryover._kept_videos = {
+            'shows/x': [
+                'shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv',
+            ],
+        }  # fmt: skip
+        t.carryover.kept_files = {
+            'shows/x': [
+                carryover.InfoItem(f'item of {path}', None, {}, '', False)
+                for path in t.carryover._kept_videos['shows/x']
+            ],
+        }
+        old_info = Mock(spec=['entries'])
+
+        with t.subTest('returns the kept videos that no kept entry covers'):
+            t.carryover._placements = {
+                'shows/x/INFO.yaml': placement('remove')
+            }
+            old_info.entries = dict.fromkeys(
+                ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
+            )
+            t.carryover.old_infos = {'shows/x': old_info}
+            t.carryover.kept_entries = {
+                'shows/x': {'item of shows/x/kept.mkv': ''}
+            }
+
+            ret = t.carryover.dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv'])
+
+        with t.subTest('returns each covered video without kept entries'):
+            has_entry.reset_mock()
+            t.carryover._placements = {
+                'shows/x/INFO.yaml': placement('remove')
+            }
+            old_info.entries = dict.fromkeys(
+                ['item of shows/x/lost.mkv', 'item of shows/x/kept.mkv'], ''
+            )
+            t.carryover.old_infos = {'shows/x': old_info}
+            t.carryover.kept_entries = {}
+
+            ret = t.carryover.dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
+
+        with t.subTest('returns each video under a key of _has_entry'):
+            has_entry.reset_mock()
+            t.carryover._placements = {
+                'shows/x/INFO.yaml': placement('remove')
+            }
+            old_info.entries = {'range': ''}
+            t.carryover.old_infos = {'shows/x': old_info}
+            t.carryover.kept_entries = {}
+
+            ret = t.carryover.dropped_videos('shows/x')
+
+            t.assertEqual(
+                ret,
+                ['shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv'],
+            )
+
+        with t.subTest('returns each kept video whose own key is left out'):
+            has_entry.reset_mock()
+            t.carryover._placements = {
+                'shows/x/INFO.yaml': placement('remove')
+            }
+            t.carryover.old_infos = {'shows/x': old_info}
+            old_info.entries = dict.fromkeys(
+                [
+                    'item of shows/x/lost.mkv',
+                    'item of shows/x/kept.mkv',
+                    'range',
+                ],
+                '',
+            )
+            t.carryover.kept_entries = {'shows/x': {'range': ''}}
+
+            ret = t.carryover.dropped_videos('shows/x')
+
+            t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
+
+        for name, folder, placements in (
+            ('reads no old file in a folder without kept videos', 'shows/y',
+             {'shows/y/INFO.yaml': placement('remove')}),
+            ('reads no old file that the plan keeps', 'shows/x',
+             {'shows/x/INFO.yaml': placement('keep')}),
+            ('reads no old file in a folder without one', 'shows/x', {}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.read_text.reset_mock()
+                t.carryover._placements = placements
+
+                ret = t.carryover.dropped_videos(folder)
+
+                t.assertEqual(ret, [])
+                t.read_text.assert_not_called()
+
+    @patch.object(Carryover, '_owns', autospec=True)
+    def test__id_folders(t, owns: Mock) -> None:
+        owns.side_effect = lambda library, path: path != 'shows/x/x.s01e02.mkv'
+        old_infos = {
+            'movies/f1.2001': Mock(spec=['tmdb'], tmdb=7),
+            'shows/x': Mock(spec=['tmdb'], tmdb=8),
+            'shows/y': Mock(spec=['tmdb'], tmdb=None),
+        }
+        moves = {
+            'movies/f1.2001/f1.2001.mkv': ('movies/f1.2001', 'movies/f1'),
+            'shows/x/x.s01e01.mkv': ('shows/x', 'shows/z'),
+            'shows/x/x.s01e02.mkv': ('shows/x', 'shows/w'),
+            'shows/y/y.s01e01.mkv': ('shows/y', 'shows/v'),
+        }
+        news = frozenset({'movies/f1', 'shows/z', 'shows/w', 'shows/v'})
+
+        with t.subTest('carries each id with a video of a folder that goes'):
+            t.carryover.old_infos = old_infos
+            t.carryover._retargeted_folders = moves
+            t.carryover.info_folders = news
+            t.carryover._kept_videos = {}
+            t.carryover._collection_folders = frozenset()
+
+            ret = t.carryover.id_folders
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
+                    'shows/x': {'shows/x', 'shows/z'},
+                },
+            )
+
+        with t.subTest('keeps each id in a folder that gets a new file'):
+            vars(t.carryover).pop('id_folders', None)
+            t.carryover.old_infos = old_infos
+            t.carryover._retargeted_folders = moves
+            t.carryover.info_folders = frozenset(
+                {'movies/f1.2001', 'movies/f1', 'shows/z'}
+            )
+            t.carryover._kept_videos = {}
+            t.carryover._collection_folders = frozenset()
+
+            ret = t.carryover.id_folders
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001'},
+                    'shows/x': {'shows/x', 'shows/z'},
+                },
+            )
+
+        with t.subTest('keeps each id in a folder that keeps a video'):
+            vars(t.carryover).pop('id_folders', None)
+            t.carryover.old_infos = old_infos
+            t.carryover._retargeted_folders = moves
+            t.carryover.info_folders = news
+            t.carryover._kept_videos = {'shows/x': ['shows/x/x.s01e03.mkv']}
+            t.carryover._collection_folders = frozenset()
+
+            ret = t.carryover.id_folders
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
+                    'shows/x': {'shows/x'},
+                },
+            )
+
+        with t.subTest('carries no id to a collection folder'):
+            vars(t.carryover).pop('id_folders', None)
+            t.carryover.old_infos = old_infos
+            t.carryover._retargeted_folders = {
+                'movies/f1.2001/extras/b.mkv': ('movies/f1.2001', 'movies/c'),
+            }
+            t.carryover.info_folders = frozenset({'movies/c'})
+            t.carryover._kept_videos = {}
+            t.carryover._collection_folders = frozenset({'movies/c'})
+
+            ret = t.carryover.id_folders
+
+            t.assertEqual(
+                ret,
+                {'movies/f1.2001': {'movies/f1.2001'}, 'shows/x': {'shows/x'}},
+            )
+
+        with t.subTest('raises ValueError on one old id for two new files'):
+            vars(t.carryover).pop('id_folders', None)
+            t.carryover.old_infos = {'shows/x\ty': Mock(spec=['tmdb'], tmdb=8)}
+            t.carryover._retargeted_folders = {
+                'shows/x\ty/x.s01e01.mkv': ('shows/x\ty', 'shows/z'),
+                'shows/x\ty/x.s01e03.mkv': ('shows/x\ty', 'shows/w\tv'),
+            }
+            t.carryover.info_folders = frozenset({'shows/z', 'shows/w\tv'})
+            t.carryover._kept_videos = {}
+            t.carryover._collection_folders = frozenset()
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.id_folders
+
+            t.assertEqual(
+                str(caught.exception),
+                'TMDb id 8 of shows/x\\ty/INFO.yaml reaches 2 new files: '
+                'shows/w\\tv/INFO.yaml, shows/z/INFO.yaml; take the tmdb '
+                'line out of the old file and its copy, and give each rule '
+                'its tmdb',
+            )
+
+        with t.subTest('raises ValueError on an id of a collection folder'):
+            vars(t.carryover).pop('id_folders', None)
+            t.carryover.old_infos = {
+                'movies/c\td': Mock(spec=['tmdb'], tmdb=7)
+            }
+            t.carryover._retargeted_folders = {}
+            t.carryover.info_folders = frozenset()
+            t.carryover._kept_videos = {}
+            t.carryover._collection_folders = frozenset({'movies/c\td'})
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.id_folders
+
+            t.assertEqual(
+                str(caught.exception),
+                'TMDb id 7 of movies/c\\td/INFO.yaml: a collection folder '
+                'holds no id; take the tmdb line out of the old file and its '
+                'copy',
+            )
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test__old_infos(t, info_text_class: Mock) -> None:
+        t.carryover._kept_infos = {'shows/k': sentinel.kept}
+        t.carryover._placements = {
+            'shows/x/INFO.yaml': placement('remove'),
+            'shows/k/INFO.yaml': placement('remove'),
+            'shows/y/INFO.yaml': placement('keep'),
+            'shows/w/INFO.yaml': placement('remove'),
+        }
+        t.read_text.return_value = sentinel.text
+
+        with t.subTest('reads the old file of each folder that it names'):
+            t.carryover._read_folders = frozenset(
+                {'shows/x', 'shows/k', 'shows/y', 'shows/z'}
+            )
+
+            ret = t.carryover.old_infos
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/k': sentinel.kept,
+                    'shows/x': info_text_class.return_value,
+                },
+            )
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/x/INFO.yaml'
+            )
+
+        with t.subTest('reads no file with a keep row or kept entries'):
+            vars(t.carryover).pop('old_infos', None)
+            t.read_text.reset_mock()
+            info_text_class.reset_mock()
+            t.carryover._read_folders = frozenset(
+                {'shows/w', 'shows/y', 'shows/k'}
+            )
+
+            ret = t.carryover.old_infos
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/k': sentinel.kept,
+                    'shows/w': info_text_class.return_value,
+                },
+            )
+            t.read_text.assert_called_once_with('shows/w/INFO.yaml', 1_048_576)
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/w/INFO.yaml'
+            )
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test__old_info(t, info_text_class: Mock) -> None:
+        with t.subTest('reads the copy with the limit'):
+            t.read_text.return_value = sentinel.text
+
+            ret = t.carryover._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(ret, info_text_class.return_value)
+            t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+            info_text_class.assert_called_once_with(
+                sentinel.text, 'shows/x/INFO.yaml'
+            )
+
+        with t.subTest('stops at a copy over the limit'):
+            t.read_text.side_effect = carryover.LimitError('text copy over')
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(
+                str(caught.exception),
+                'old INFO.yaml over 1048576 bytes: shows/x/INFO.yaml; shorten '
+                'the old file and its copy under the limit',
+            )
+
+        with t.subTest('keeps the text of another read error'):
+            t.read_text.side_effect = ValueError('path leaves the copies: x')
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(str(caught.exception), 'path leaves the copies: x')
+
+    def test__read_folders(t) -> None:
+        t.carryover.info_folders = frozenset({'shows/x', 'shows/k'})
+        t.carryover._left_folders = ['shows/w', 'shows/w']
+        t.carryover._kept_videos = {'shows/v': ['shows/v/v.s01e01.mkv']}
+
+        ret = t.carryover._read_folders
+
+        t.assertEqual(
+            ret, frozenset({'shows/x', 'shows/k', 'shows/w', 'shows/v'})
+        )
+
+    def test__new_folders(t) -> None:
+        t.carryover._targets = {
+            'a.mkv': 'shows/x/x.s01e01.mkv',
+            'b.mkv': 'movies/f1/f1.mkv',
+            'c.mkv': '_removed/staging/c.mkv',
+        }
+        t.carryover._videos = ['a.mkv', 'b.mkv', 'c.mkv']
+
+        ret = t.carryover.new_folders
+
+        t.assertEqual(ret, ['shows/x', 'movies/f1', ''])
+
+    def test__left_folders(t) -> None:
+        t.carryover._retargeted_folders = {
+            'shows/x/x.s01e01.mkv': ('shows/x', 'shows/y'),
+            'shows/z/z.s01e01.mkv': ('shows/z', 'shows/z'),
+            'movies/f1.2001/f1.2001.en.srt': ('movies/f1.2001', 'movies/f1'),
+        }
+
+        ret = t.carryover._left_folders
+
+        t.assertEqual(ret, ['shows/x', 'movies/f1.2001'])
+
+    def test__retargeted_folders(t) -> None:
+        t.carryover._renamed = {
+            'shows/x/x.s01e01.mkv': 'shows/y/y.s01e01.mkv',
+        }
+        t.carryover._reflowed = {
+            'movies/f1.2001/f1.2001.en.srt': 'movies/f1/f1.en.srt',
+        }
+
+        ret = t.carryover._retargeted_folders
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/x.s01e01.mkv': ('shows/x', 'shows/y'),
+                'movies/f1.2001/f1.2001.en.srt': (
+                    'movies/f1.2001',
+                    'movies/f1',
+                ),
+            },
+        )
+
+    def test__collection_folders(t) -> None:
+        t.carryover._tree = Mock(
+            spec=['collections'], collections=frozenset({'c', 'd'})
+        )
+
+        ret = t.carryover._collection_folders
+
+        t.assertEqual(ret, frozenset({'movies/c', 'movies/d'}))
+
+    def test__info_folders(t) -> None:
+        t.carryover.new_folders = ['shows/x', '', 'shows/x', 'movies/f1']
+        t.carryover.kept_entries = {'shows/k': {}, 'shows/e': {}}
+        t.carryover._kept_videos = {
+            'shows/k': ['shows/k/k.s01e01.mkv'],
+            'shows/v': ['shows/v/v.s01e01.mkv'],
+        }
+
+        ret = t.carryover.info_folders
+
+        t.assertEqual(ret, frozenset({'shows/x', 'movies/f1', 'shows/k'}))
+
+    def test__kept_item(t) -> None:
+        t.carryover._placements = {
+            'shows/x/x.s01e02e03.mkv': placement(
+                'keep', season=1, episode=2, episode_count=2
+            ),
+            'shows/x/s01/x.s01e04.mkv': placement(
+                'keep', season=1, episode=4, episode_count=1
+            ),
+            'shows/x/extras/x.s01e05.clip.mkv': placement(
+                'keep', season=1, episode=5, episode_count=1
+            ),
+            'movies/m.2001/m.2001.mkv': placement('keep', episode_count=1),
+        }
+        t.carryover._episode_code = {
+            'shows/x/x.s01e02e03.mkv': (1, 2),
+            'shows/x/s01/x.s01e04.mkv': (1, 4),
+            'shows/x/extras/x.s01e05.clip.mkv': (1, 5),
+            'movies/m.2001/m.2001.mkv': (None, None),
+        }.get
+        for path, expected in (
+            ('shows/x/x.s01e02e03.mkv',
+             carryover.InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False,
+                              count=2)),
+            ('shows/x/s01/x.s01e04.mkv',
+             carryover.InfoItem('x.s01e04.mkv', (1, 4), {}, '', False, 's01')),
+            ('shows/x/extras/x.s01e05.clip.mkv',
+             carryover.InfoItem('x.s01e05.clip.mkv', None, {}, '', False,
+                              'extras')),
+            ('movies/m.2001/m.2001.mkv',
+             carryover.InfoItem('m.2001.mkv', None, {}, '', False)),
+        ):  # fmt: skip
+            with t.subTest(path):
+                ret = t.carryover._kept_item(path)
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.rekeyed', autospec=True)
+    def test__carried_entries(t, rekeyed: Mock) -> None:
+        rekeyed.side_effect = lambda entry, key: f'{entry} as {key}'
+
+        with t.subTest('raises ValueError for a kept name of the new folder'):
+            t.carryover.kept_entries = {
+                'movies/m': {'m.mkv': 'carried'},
+                'movies/n': {'n.mkv': 'kept'},
+            }
+            t.carryover.carried = {'movies/m/m.mkv': 'movies/n/n.mkv'}
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: n.mkv; '
+                'folder movies/n: key n.mkv',
+            )
+
+        with t.subTest('raises ValueError for a kept name that moves on'):
+            t.carryover.carried = {
+                'movies/n/n.mkv': 'movies/o/o.mkv',
+                'movies/m/m.mkv': 'movies/n/n.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: n.mkv; '
+                'folder movies/n: key n.mkv',
+            )
+
+        with t.subTest('raises ValueError for two entries of one new name'):
+            t.carryover.kept_entries = {
+                'movies/m': {'m.mkv': 'first carried'},
+                'movies/n': {'n.mkv': 'second carried'},
+            }
+            t.carryover.carried = {
+                'movies/m/m.mkv': 'movies/o/o.mkv',
+                'movies/n/n.mkv': 'movies/o/o.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: o.mkv; '
+                'folder movies/o: key o.mkv',
+            )
+
+        with t.subTest('raises ValueError for kept names of two new folders'):
+            t.carryover.kept_entries = {
+                'movies/m': {'m.mkv': 'carried'},
+                'movies/n': {'n.mkv': 'kept', 'r.mkv': 'kept'},
+                'movies/p': {'p.mkv': 'carried'},
+                'movies/q': {'q.mkv': 'kept'},
+                'movies/r': {'r.mkv': 'carried'},
+            }
+            t.carryover.carried = {
+                'movies/p/p.mkv': 'movies/q/q.mkv',
+                'movies/m/m.mkv': 'movies/n/n.mkv',
+                'movies/r/r.mkv': 'movies/n/r.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: q.mkv, n.mkv, r.mkv; '
+                'folder movies/n: key n.mkv, r.mkv; '
+                'folder movies/q: key q.mkv',
+            )
+
+        with t.subTest('names the library folder of a season folder'):
+            t.carryover.kept_entries = {
+                'shows/y': {'y.mkv': 'carried'},
+                'shows/x': {'x.s01e01.mkv': 'kept'},
+            }
+            t.carryover.carried = {'shows/y/y.mkv': 'shows/x/s01/x.s01e01.mkv'}
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e01.mkv; '
+                'folder shows/x: key x.s01e01.mkv',
+            )
+
+        t.carryover.__dict__.pop('carried_entries', None)
+        t.carryover.kept_entries = {
+            'movies/m': {'m.mkv': 'carried', 'kept.mkv': 'kept'},
+            'shows/x': {'s01e01-s01e02': 'range', 'x.s01e03.mkv': 'episode'},
+        }
+        t.carryover.carried = {
+            'movies/m/m.mkv': 'movies/m/m.en.mkv',
+            'shows/x/s01/x.s01e03.mkv': 'shows/y/s01/y.s01e03.title.mkv',
+        }
+
+        ret = t.carryover.carried_entries
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m': {
+                    'm.mkv': 'carried as m.en.mkv',
+                    'kept.mkv': 'kept',
+                },
+                'shows/x': {'s01e01-s01e02': 'range'},
+                'shows/y': {
+                    'y.s01e03.title.mkv': 'episode as y.s01e03.title.mkv',
+                },
+            },
+        )
+        t.assertEqual(t.carryover.kept_entries['movies/m']['m.mkv'], 'carried')
+
+    def test__kept_crc32(t) -> None:
+        values = {'x.s01e01.mkv': '0000000A', 'kept.mkv': '0000000D'}
+        t.carryover._old_crc32 = {'shows/x': dict(values)}
+        t.carryover._moved_crc32 = {}
+        t.carryover._renamed = {}
+        t.carryover._reflowed = {}
+
+        ret = t.carryover.kept_crc32
+
+        t.assertEqual(ret, {'shows/x': values})
+
+        with t.subTest('adds the value of a moved video under its new name'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._moved_crc32 = {
+                'shows/x': {'x.s02e01.title.mkv': ('0000000B', sentinel.date)},
+                'shows/y': {'y.s01e01.mkv': ('0000000E', sentinel.date)},
+            }
+
+            ret = t.carryover.kept_crc32
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/x': {
+                        'x.s01e01.mkv': '0000000A',
+                        'kept.mkv': '0000000D',
+                        'x.s02e01.title.mkv': '0000000B',
+                    },
+                    'shows/y': {'y.s01e01.mkv': '0000000E'},
+                },
+            )
+            t.assertEqual(t.carryover._old_crc32, {'shows/x': values})
+
+        with t.subTest('raises ValueError for a kept name of the new folder'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._renamed = {'shows/y/y.mkv': 'shows/x/x.s01e01.mkv'}
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e01.mkv; '
+                'folder shows/x: crc32 x.s01e01.mkv',
+            )
+
+        with t.subTest('raises ValueError for kept names of two folders'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._old_crc32 = {
+                'movies/m': {'m.mkv': '0000000F'},
+                'shows/x': {
+                    'x.s01e01.mkv': '0000000A',
+                    'x.s01e02.mkv': '0000000B',
+                },
+            }
+            t.carryover._renamed = {
+                'shows/y/y.mkv': 'shows/x/x.s01e01.mkv',
+                'movies/n/n.mkv': 'movies/m/m.mkv',
+                'shows/z/z.mkv': 'shows/x/x.s01e02.mkv',
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e01.mkv, m.mkv, '
+                'x.s01e02.mkv; folder movies/m: crc32 m.mkv; '
+                'folder shows/x: crc32 x.s01e01.mkv, x.s01e02.mkv',
+            )
+
+        with t.subTest('names the library folder of a season folder'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._old_crc32 = {'shows/y': {'y.s01e02.mkv': '0000000C'}}
+            t.carryover._renamed = {
+                'shows/y/Show.Y.S01E02.mkv': 'shows/y/s01/y.s01e02.mkv'
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: y.s01e02.mkv; '
+                'folder shows/y: crc32 y.s01e02.mkv',
+            )
+
+        with t.subTest('raises ValueError for a renamed kept video'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._old_crc32 = {'shows/x': {'x.s01e001.mkv': '0000000C'}}
+            t.carryover._renamed = {}
+            t.carryover._reflowed = {
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: x.s01e001.mkv; '
+                'folder shows/x: crc32 x.s01e001.mkv',
+            )
+
+    @patch.object(Carryover, '_owns', autospec=True, return_value=False)
+    def test__old_crc32(t, owns: Mock) -> None:
+        with t.subTest('drops the value of each file that the plan drops'):
+            crc32 = {
+                'x.s01e01.mkv': '0000000A',
+                'x.s02e01.mkv': '0000000B',
+                'x.clip.mkv': '0000000C',
+                'kept.mkv': '0000000D',
+            }
+            t.carryover._kept_infos = {
+                'shows/x': Mock(spec=['crc32'], crc32=crc32)
+            }
+            t.carryover._placements = {
+                'shows/x/x.s02e01.mkv': placement('remove'),
+                'shows/x/extras/x.clip.mkv': placement('remove'),
+                'shows/y/x.s01e01.mkv': placement('remove'),
+                'shows/xy/x.s01e01.mkv': placement('remove'),
+                'shows/x/kept.mkv': placement('keep'),
+            }
+            t.carryover._kept_paths = frozenset({'shows/x/kept.mkv'})
+            t.carryover._reflowed = {}
+
+            ret = t.carryover._old_crc32
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/x': {
+                        'x.s01e01.mkv': '0000000A',
+                        'kept.mkv': '0000000D',
+                    },
+                },
+            )
+
+        for name, owner, expected in (
+            ('keeps the value of a kept file when a namesake leaves',
+             False, {'x.s01e02.mkv': '0000000E'}),
+            ('drops the value of a namesake that owns the file name',
+             True, {}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover.__dict__.pop('_old_crc32', None)
+                crc32 = {'x.s01e02.mkv': '0000000E'}
+                t.carryover._kept_infos = {
+                    'shows/x': Mock(spec=['crc32'], crc32=crc32)
+                }
+                t.carryover._placements = {
+                    'shows/x/x.s01e02.mkv': placement('keep'),
+                    'shows/x/extras/x.s01e02.mkv': placement('remove'),
+                }
+                t.carryover._kept_paths = frozenset({'shows/x/x.s01e02.mkv'})
+                t.carryover._reflowed = {}
+                owns.reset_mock()
+                owns.return_value = owner
+
+                ret = t.carryover._old_crc32
+
+                t.assertEqual(ret, {'shows/x': expected})
+                owns.assert_called_once_with(
+                    t.carryover, 'shows/x/extras/x.s01e02.mkv'
+                )
+
+        with t.subTest('drops the value of a renamed kept video'):
+            t.carryover.__dict__.pop('_old_crc32', None)
+            crc32 = {'x.s01e99.d.mkv': '0000000E'}
+            t.carryover._kept_infos = {
+                'shows/x': Mock(spec=['crc32'], crc32=crc32)
+            }
+            t.carryover._placements = {
+                'shows/x/s01/x.s01e99.d.mkv': placement('keep'),
+            }
+            t.carryover._kept_paths = frozenset({'shows/x/s01/x.s01e99.d.mkv'})
+            t.carryover._reflowed = {
+                'shows/x/s01/x.s01e99.d.mkv': 'shows/x/s01/x.s01e099.d.mkv'
+            }
+            owns.reset_mock()
+            owns.return_value = True
+
+            ret = t.carryover._old_crc32
+
+            t.assertEqual(ret, {'shows/x': {}})
+            owns.assert_called_once_with(
+                t.carryover, 'shows/x/s01/x.s01e99.d.mkv'
+            )
+
+    @patch.object(
+        Carryover,
+        '_old_date',
+        autospec=True,
+        return_value='2001-01-01',
+    )
+    @patch.object(Carryover, '_owns', autospec=True, return_value=True)
+    def test__moved_crc32(t, owns: Mock, old_date: Mock) -> None:
+        t.carryover._kept_infos = {
+            'movies/m': Mock(
+                spec=['crc32', 'verified_on'],
+                crc32={'m.mkv': '0000000A'},
+                verified_on='2001-02-03',
+            ),
+            'shows/x': Mock(
+                spec=['crc32', 'verified_on'],
+                crc32={'x.s01e01.mkv': '0000000B'},
+                verified_on='2002-03-04',
+            ),
+        }
+        t.carryover._reflowed = {}
+
+        with t.subTest('returns the old value and date in the new folder'):
+            t.carryover._renamed = {
+                'movies/m/m.mkv': 'movies/m/m.en.mkv',
+                'shows/x/s01/x.s01e01.mkv': 'shows/y/s01/y.s01e01.mkv',
+            }
+
+            ret = t.carryover._moved_crc32
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/m': {'m.en.mkv': ('0000000A', '2001-01-01')},
+                    'shows/y': {'y.s01e01.mkv': ('0000000B', '2001-01-01')},
+                },
+            )
+            t.assertCountEqual(
+                old_date.mock_calls,
+                [
+                    call(
+                        t.carryover,
+                        'movies/m/m.mkv',
+                        t.carryover._kept_infos['movies/m'],
+                    ),
+                    call(
+                        t.carryover,
+                        'shows/x/s01/x.s01e01.mkv',
+                        t.carryover._kept_infos['shows/x'],
+                    ),
+                ],
+            )
+
+        with t.subTest('leaves out a video whose old name has no value'):
+            t.carryover.__dict__.pop('_moved_crc32', None)
+            t.carryover._renamed = {
+                'movies/m/other.mkv': 'movies/m/other.en.mkv'
+            }
+
+            ret = t.carryover._moved_crc32
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video of a folder without an old file'):
+            t.carryover.__dict__.pop('_moved_crc32', None)
+            t.carryover._renamed = {
+                'shows/y/y.s01e01.mkv': 'shows/y/y.s01e01.a.mkv'
+            }
+
+            ret = t.carryover._moved_crc32
+
+            t.assertEqual(ret, {})
+
+        with t.subTest('leaves out a video that does not own its old name'):
+            t.carryover.__dict__.pop('_moved_crc32', None)
+            owns.side_effect = lambda _, path: path == 'movies/m/m.mkv'
+            t.carryover._renamed = {
+                'movies/m/m.mkv': 'movies/m/m.en.mkv',
+                'shows/x/a/x.s01e01.mkv': 'shows/x/a/x.s01e01.a.mkv',
+            }
+
+            ret = t.carryover._moved_crc32
+
+            t.assertEqual(
+                ret, {'movies/m': {'m.en.mkv': ('0000000A', '2001-01-01')}}
+            )
+
+        with t.subTest('moves the value of a renamed kept video'):
+            t.carryover.__dict__.pop('_moved_crc32', None)
+            owns.reset_mock()
+            owns.side_effect = None
+            t.carryover._renamed = {}
+            t.carryover._reflowed = {
+                'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'
+            }
+
+            ret = t.carryover._moved_crc32
+
+            t.assertEqual(
+                ret,
+                {'shows/x': {'x.s01e001.mkv': ('0000000B', '2001-01-01')}},
+            )
+            owns.assert_called_once_with(
+                t.carryover, 'shows/x/s01/x.s01e01.mkv'
+            )
+
+    @patch.object(
+        Carryover,
+        '_old_date',
+        autospec=True,
+        return_value='2001-01-01',
+    )
+    def test__kept_dates(t, old_date: Mock) -> None:
+        t.carryover._kept_infos = {
+            'shows/x': Mock(spec=['verified_on'], verified_on='2001-02-03'),
+        }
+        t.carryover._old_crc32 = {'shows/x': {'x.s01e01.mkv': '0000000A'}}
+
+        with t.subTest('checks the date of each old file with a value'):
+            t.carryover._moved_crc32 = {}
+
+            ret = t.carryover.kept_dates
+
+            t.assertEqual(ret, {'shows/x': {'x.s01e01.mkv': '2001-01-01'}})
+            old_date.assert_called_once_with(
+                t.carryover,
+                'shows/x/INFO.yaml',
+                t.carryover._kept_infos['shows/x'],
+            )
+
+        with t.subTest('gives each moved value its own date'):
+            old_date.reset_mock()
+            t.carryover.__dict__.pop('kept_dates', None)
+            t.carryover._moved_crc32 = {
+                'shows/x': {'x.s01e02.mkv': ('0000000B', '2002-03-04')},
+                'shows/y': {'y.s01e01.mkv': ('0000000C', '2002-03-04')},
+            }
+
+            ret = t.carryover.kept_dates
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/x': {
+                        'x.s01e01.mkv': '2001-01-01',
+                        'x.s01e02.mkv': '2002-03-04',
+                    },
+                    'shows/y': {'y.s01e01.mkv': '2002-03-04'},
+                },
+            )
+
+        with t.subTest('leaves out the date of an old file without a value'):
+            old_date.reset_mock()
+            t.carryover.__dict__.pop('kept_dates', None)
+            t.carryover._old_crc32 = {'shows/x': {}}
+            t.carryover._moved_crc32 = {
+                'shows/x': {'x.s01e03.mkv': ('0000000D', '2002-03-04')},
+            }
+
+            ret = t.carryover.kept_dates
+
+            t.assertEqual(ret, {'shows/x': {'x.s01e03.mkv': '2002-03-04'}})
+
+        with t.subTest('returns no date for an old file whose values leave'):
+            t.carryover.__dict__.pop('kept_dates', None)
+            t.carryover._old_crc32 = {'shows/x': {}}
+            t.carryover._moved_crc32 = {}
+
+            ret = t.carryover.kept_dates
+
+            t.assertEqual(ret, {})
+
+    @patch.object(Carryover, '_kept_item', autospec=True)
+    def test__kept_files(t, kept_item: Mock) -> None:
+        kept_item.side_effect = lambda library, path: f'item of {path}'
+        t.carryover._kept_videos = {
+            'movies/m': ['movies/m/m.mkv'],
+            'shows/x': ['shows/x/a.mkv', 'shows/x/b.mkv'],
+        }
+
+        ret = t.carryover.kept_files
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m': ['item of movies/m/m.mkv'],
+                'shows/x': ['item of shows/x/a.mkv', 'item of shows/x/b.mkv'],
+            },
+        )
+
+    @patch(f'{SRC}.entry_key', autospec=True, return_value=None)
+    @patch.object(Carryover, '_old_item', autospec=True)
+    @patch.object(Carryover, '_owns', autospec=True)
+    def test__old_key(t, owns: Mock, old_item: Mock, entry_key: Mock) -> None:
+        info = Mock(
+            spec=['attributes'],
+            attributes={'a.mkv': {'group': 'x'}, 's01-s02': {'group': 'y'}},
+        )
+        t.carryover._tree = Mock(spec=['place'])
+        t.carryover._tree.place.return_value = Mock(
+            spec=['folder'], folder='shows/x'
+        )
+        t.carryover.kept_entries = {}
+
+        with t.subTest('takes the name that the video owns'):
+            owns.return_value = True
+
+            ret = t.carryover._old_key('shows/x/a.mkv', info)
+
+            t.assertEqual(ret, 'a.mkv')
+            owns.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
+
+        with t.subTest('takes no name that it does not own'):
+            owns.return_value = False
+
+            ret = t.carryover._old_key('shows/x/a.mkv', info)
+
+            t.assertIsNone(ret)
+
+        with t.subTest('takes no name without its key'):
+            owns.return_value = True
+
+            ret = t.carryover._old_key('shows/x/b.mkv', info)
+
+            t.assertIsNone(ret)
+
+        with t.subTest('takes another key form of the video'):
+            entry_key.return_value = 's01-s02'
+
+            ret = t.carryover._old_key('shows/x/b.mkv', info)
+
+            t.assertEqual(ret, 's01-s02')
+            old_item.assert_called_with(t.carryover, 'shows/x/b.mkv')
+            entry_key.assert_called_with(
+                info.attributes, old_item.return_value
+            )
+
+        with t.subTest('takes no key that the folder keeps'):
+            owns.return_value = False
+            entry_key.return_value = 's01-s02'
+            t.carryover.kept_entries = {'shows/x': {'s01-s02': '  s01-s02:'}}
+
+            ret = t.carryover._old_key('shows/x/b.mkv', info)
+
+            t.assertIsNone(ret)
+
+    def test__old_item(t) -> None:
+        t.carryover._placements = {
+            'shows/x/x.s01e02e03.mkv': Mock(spec=['kind'], kind='episode'),
+            'shows/x/x.pilot.mkv': Mock(spec=['kind'], kind='episode'),
+            'shows/x/s/x.s01e04.mkv': Mock(spec=['kind'], kind='extra'),
+        }
+        t.carryover._copy_cases = {'shows/x/x.s01e02e03.mkv': 'x'}
+        t.carryover._tree = Mock(spec=['place'])
+        t.carryover._tree.place.return_value = Mock(spec=['sub'], sub='s')
+
+        with t.subTest('takes the code and the count of the old name'):
+            ret = t.carryover._old_item('shows/x/x.s01e02e03.mkv')
+
+            t.assertEqual(
+                ret,
+                carryover.InfoItem(
+                    'x.s01e02e03.mkv', (1, 2), {}, '', False, 's', 2, copy=True
+                ),
+            )
+            t.carryover._tree.place.assert_called_with(
+                'shows/x/x.s01e02e03.mkv'
+            )
+
+        with t.subTest('takes no code for an old name without one'):
+            ret = t.carryover._old_item('shows/x/x.pilot.mkv')
+
+            t.assertEqual(
+                ret,
+                carryover.InfoItem('x.pilot.mkv', None, {}, '', False, 's'),
+            )
+
+        with t.subTest('takes no code for a file of another kind'):
+            ret = t.carryover._old_item('shows/x/s/x.s01e04.mkv')
+
+            t.assertEqual(
+                ret,
+                carryover.InfoItem('x.s01e04.mkv', None, {}, '', False, 's'),
+            )
+
+    @patch.object(
+        Carryover,
+        '_old_key',
+        autospec=True,
+        side_effect=lambda _, path, info: (
+            path.rpartition('/')[2]
+            if path.rpartition('/')[2] in info.attributes
+            else None
+        ),
+    )
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch.object(
+        Carryover,
+        'given_by',
+        autospec=True,
+        side_effect=lambda _, path: (
+            {'audio': 'streams'} if path == 'shows/x/g.mkv' else {}
+        ),
+    )
+    def test__old_entries(
+        t, given_by: Mock, escaped: Mock, old_key: Mock
+    ) -> None:
+        with t.subTest('takes the entry of the old name of each video'):
+            info = Mock(
+                spec=['attributes'],
+                attributes={'a.mkv': {'group': 'GRP'}, 'c.mkv': {}},
+            )
+            t.carryover._old_video_infos = {
+                'shows/x/a.mkv': info,
+                'shows/x/b.mkv': info,
+            }
+
+            ret = t.carryover.old_entries
+
+            t.assertEqual(ret, {'shows/x/a.mkv': {'group': 'GRP'}})
+
+        with t.subTest('stops at an old key that no new entry holds'):
+            vars(t.carryover).pop('old_entries')
+            odd = {'a.mkv': {'group': 'GRP', 'x': 'x', 'y': 'y'}}
+            t.carryover._old_video_infos = {
+                'shows/x/a.mkv': Mock(spec=['attributes'], attributes=odd),
+            }
+            t.carryover._tree = Mock(spec=['place'])
+            t.carryover._tree.place.return_value = Mock(
+                spec=['folder'], folder='shows/x'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'key <x> and 1 more of <a.mkv> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+
+        with t.subTest('cuts the first key of the stop'):
+            vars(t.carryover).pop('old_entries', None)
+            odd = {'a.mkv': {'z' * 400: 'x'}}
+            t.carryover._old_video_infos = {
+                'shows/x/a.mkv': Mock(spec=['attributes'], attributes=odd),
+            }
+            t.carryover._tree = Mock(spec=['place'])
+            t.carryover._tree.place.return_value = Mock(
+                spec=['folder'], folder='shows/x'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                f'key <{"z" * 300}> of <a.mkv> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+
+        with t.subTest('stops at an old value over the value limit'):
+            vars(t.carryover).pop('old_entries', None)
+            odd = {'a.mkv': {'group': 'GRP', 'audio': 'x' * 301}}
+            t.carryover._old_video_infos = {
+                'shows/x/a.mkv': Mock(spec=['attributes'], attributes=odd),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                '<audio> of <a.mkv> in <shows/x/INFO.yaml> over 300 '
+                'characters: shorten the line in the old file and its copy',
+            )
+
+        with t.subTest('takes a long old value of a given name'):
+            vars(t.carryover).pop('old_entries', None)
+            given = {'g.mkv': {'group': 'GRP', 'audio': 'x' * 301}}
+            t.carryover._old_video_infos = {
+                'shows/x/g.mkv': Mock(spec=['attributes'], attributes=given),
+            }
+
+            ret = t.carryover.old_entries
+
+            t.assertEqual(ret, {'shows/x/g.mkv': given['g.mkv']})
+
+        with t.subTest('names the key of the old entry in the stop'):
+            vars(t.carryover).pop('old_entries', None)
+            old_key.side_effect = None
+            old_key.return_value = 's01e01-s01e02'
+            odd = {'s01e01-s01e02': {'x': 'x'}}
+            t.carryover._old_video_infos = {
+                'shows/x/x.s01e01.mkv': Mock(
+                    spec=['attributes'], attributes=odd
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                'key <x> of <s01e01-s01e02> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+
+        with t.subTest('cuts the key of the old entry in the stop'):
+            vars(t.carryover).pop('old_entries', None)
+            old_key.return_value = 's' * 400
+            odd = {'s' * 400: {'x': 'x'}}
+            t.carryover._old_video_infos = {
+                'shows/x/x.s01e01.mkv': Mock(
+                    spec=['attributes'], attributes=odd
+                ),
+            }
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.old_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                f'key <x> of <{"s" * 300}> in <shows/x/INFO.yaml>: a new '
+                'INFO.yaml cannot hold it; take the line out of the old file '
+                'and its copy',
+            )
+
+    def test__old_video_infos(t) -> None:
+        folders = {
+            'shows/x/a.mkv': 'shows/x',
+            'shows/k/b.mkv': 'shows/k',
+            'shows/k/e.mkv': 'shows/k',
+            'shows/y/c.mkv': 'shows/y',
+            'New/d.mkv': '',
+        }
+        t.carryover._videos = sorted(folders)
+        t.carryover._tree = Mock(spec=['place'])
+        t.carryover._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=folders[path]
+        )
+        t.carryover.old_infos = {'shows/x': sentinel.x, 'shows/k': sentinel.k}
+        t.carryover.carried = {'shows/k/e.mkv': 'shows/k/e.x.mkv'}
+        t.carryover._shared_keys = {}
+
+        with t.subTest('takes the old file of each uncarried video'):
+            ret = t.carryover._old_video_infos
+            t.assertEqual(
+                ret,
+                {'shows/x/a.mkv': sentinel.x, 'shows/k/b.mkv': sentinel.k},
+            )
+
+        with t.subTest('stops at an old key of more than one video'):
+            t.carryover._shared_keys = {
+                'shows/x/k.mkv': ['shows/x/b/k.mkv', 'shows/x/a/k.mkv'],
+            }
+            t.carryover.__dict__.pop('_old_video_infos', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_video_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'old key k.mkv of shows/x/INFO.yaml names more than one '
+                'file: shows/x/a/k.mkv, shows/x/b/k.mkv',
+            )
+
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__shared_keys(t, key_owner: Mock) -> None:
+        paths = ['shows/x/a/k.mkv', 'shows/x/b/k.mkv', 'shows/y/k.mkv']
+        t.carryover._placements = {
+            path: placement('episode') for path in paths
+        }
+        t.carryover._tree = Mock(spec=['place'])
+        t.carryover._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=path[:7]
+        )
+        t.carryover._old_keys = {'shows/x': frozenset({'k.mkv'})}
+
+        with t.subTest('takes the files of a key without an owner'):
+            key_owner.return_value = ''
+
+            ret = t.carryover._shared_keys
+
+            t.assertEqual(
+                ret, {'shows/x/k.mkv': ['shows/x/a/k.mkv', 'shows/x/b/k.mkv']}
+            )
+            key_owner.assert_called_with(
+                t.carryover._placements, 'shows/x', 'k.mkv'
+            )
+
+        with t.subTest('takes no key with an owner'):
+            key_owner.return_value = 'shows/x/a/k.mkv'
+            t.carryover.__dict__.pop('_shared_keys', None)
+
+            ret = t.carryover._shared_keys
+
+            t.assertEqual(ret, {})
+
+    def test__old_keys(t) -> None:
+        info = Mock(
+            spec=['entries', 'crc32'],
+            entries={'a.mkv': '  a.mkv:'},
+            crc32={'b.mkv': '0000000B'},
+        )
+        kept = Mock(
+            spec=['entries', 'crc32'],
+            entries={'c.mkv': '  c.mkv:', 'd.mkv': '  d.mkv:'},
+            crc32={'c.mkv': '0000000C'},
+        )
+        t.carryover.old_infos = {'shows/x': info, 'shows/k': kept}
+        t.carryover.kept_entries = {'shows/k': {'d.mkv': '  d.mkv:'}}
+
+        ret = t.carryover._old_keys
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x': frozenset({'a.mkv', 'b.mkv'}),
+                'shows/k': frozenset({'c.mkv'}),
+            },
+        )
+
+    def test__fails_crc32(t) -> None:
+        t.carryover._carried_crc32 = {'a.mkv': ('0000000A', '')}
+        for name, value, results, expected in (
+            ('fails a value that the test fails',
+             '0000000A', {'a.mkv': 'mismatch'}, True),
+            ('fails a tested value other than the old value',
+             '0000000B', {'a.mkv': 'ok'}, True),
+            ('passes a tested old value', '0000000A', {'a.mkv': 'ok'}, False),
+            ('passes an untested value', '0000000B', {}, False),
+            ('passes a test without a value of the names',
+             '', {'a.mkv': 'ok'}, False),
+            ('fails a failed test without a value of the names',
+             '', {'a.mkv': 'mismatch'}, True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover._placements = {
+                    'a.mkv': placement('episode', crc32=value),
+                }
+                t.crc32.results = results
+
+                ret = t.carryover.fails_crc32('a.mkv')
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('passes a tested value without an old value'):
+            t.carryover._carried_crc32 = {}
+            t.carryover._placements = {
+                'a.mkv': placement('episode', crc32='0000000B'),
+            }
+            t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.carryover.fails_crc32('a.mkv')
+
+            t.assertFalse(ret)
+
+        with t.subTest('fails a failed test without an old value'):
+            t.carryover._carried_crc32 = {}
+            t.carryover._placements = {
+                'a.mkv': placement('episode', crc32='0000000B'),
+            }
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.carryover.fails_crc32('a.mkv')
+
+            t.assertTrue(ret)
+
+        with t.subTest('passes a failed test without a value of any source'):
+            t.carryover._carried_crc32 = {}
+            t.carryover._placements = {'a.mkv': placement('episode', crc32='')}
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.carryover.fails_crc32('a.mkv')
+
+            t.assertFalse(ret)
+
+    def test__carries_crc32(t) -> None:
+        t.carryover._carried_crc32 = {'a.mkv': ('0000000A', '')}
+        for name, value, results, expected in (
+            ('takes no old pair for a passed name without a value',
+             '', {'a.mkv': 'ok'}, False),
+            ('carries the old pair for a failed name without a value',
+             '', {'a.mkv': 'mismatch'}, True),
+            ('carries the old pair for an untested name without a value',
+             '', {}, True),
+            ('carries the old pair over an untested name value',
+             '0000000B', {}, True),
+            ('takes no old pair over a tested name value',
+             '0000000B', {'a.mkv': 'mismatch'}, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover._placements = {
+                    'a.mkv': placement('episode', crc32=value)
+                }
+                t.crc32.results = results
+
+                ret = t.carryover.carries_crc32('a.mkv')
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('takes no old pair without one'):
+            t.carryover._carried_crc32 = {}
+
+            ret = t.carryover.carries_crc32('a.mkv')
+
+            t.assertFalse(ret)
+
+    def test__crc32_of(t) -> None:
+        t.carryover._placements = {
+            'a.mkv': placement('episode', crc32='0000000B'),
+        }
+        t.carryover._carried_crc32 = {'a.mkv': ('0000000A', '2000-01-01')}
+
+        with t.subTest('takes the name value that the CRC32 test passes'):
+            t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.carryover.crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000B', True, ''))
+
+        with t.subTest('takes the name value that the CRC32 test fails'):
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.carryover.crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000B', False, ''))
+
+        with t.subTest('takes the old pair over an untested name value'):
+            t.crc32.results = {}
+
+            ret = t.carryover.crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
+
+        with t.subTest('dates the old value by a passed test of the name'):
+            t.carryover._placements = {'a.mkv': placement('episode', crc32='')}
+            t.crc32.results = {'a.mkv': 'ok'}
+
+            ret = t.carryover.crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000A', True, ''))
+
+        with t.subTest('takes the old pair beside a failed test of the name'):
+            t.crc32.results = {'a.mkv': 'mismatch'}
+
+            ret = t.carryover.crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000A', False, '2000-01-01'))
+
+        with t.subTest('takes the name value without an old value'):
+            t.carryover._placements = {
+                'a.mkv': placement('episode', crc32='0000000B'),
+            }
+            t.carryover._carried_crc32 = {}
+            t.crc32.results = {}
+
+            ret = t.carryover.crc32_of('a.mkv')
+
+            t.assertEqual(ret, ('0000000B', False, ''))
+
+    @patch.object(
+        Carryover,
+        '_old_date',
+        autospec=True,
+        side_effect=lambda _, path, info: info.verified_on,
+    )
+    @patch.object(Carryover, '_owns', autospec=True)
+    def test__carried_crc32(t, owns: Mock, old_date: Mock) -> None:
+        owns.side_effect = lambda _, path: path != 'shows/x/c.mkv'
+        info = Mock(
+            spec=['crc32', 'verified_on'],
+            crc32={'a.mkv': '0000000A', 'c.mkv': '0000000C'},
+            verified_on='2000-01-01',
+        )
+        t.carryover._old_video_infos = {
+            'shows/x/a.mkv': info,
+            'shows/x/b.mkv': info,
+            'shows/x/c.mkv': info,
+        }
+
+        ret = t.carryover._carried_crc32
+
+        t.assertEqual(ret, {'shows/x/a.mkv': ('0000000A', '2000-01-01')})
+
+    def test__given_by(t) -> None:
+        t.carryover._rules = {'shows/x/a.mkv': Mock(spec=['group'], group='')}
+        t.carryover._streams = Mock(spec=['row'])
+        row = Mock(spec=['container'], container='Matroska')
+
+        with t.subTest('returns rule for each rule key'):
+            t.carryover._damage = Mock(spec=['reasons'], reasons={})
+            t.carryover._streams.row.return_value = None
+
+            ret = t.carryover.given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {'group': 'rule'})
+            t.carryover._streams.row.assert_called_once_with('shows/x/a.mkv')
+
+        with t.subTest('returns damage for a damage record'):
+            t.carryover._damage = Mock(
+                spec=['reasons'], reasons={'shows/x/a.mkv': 'x'}
+            )
+            t.carryover._streams.row.return_value = None
+
+            ret = t.carryover.given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {'group': 'rule', 'damaged': 'damage'})
+
+        with t.subTest('returns streams for a readable row'):
+            t.carryover._damage = Mock(spec=['reasons'], reasons={})
+            t.carryover._streams.row.return_value = row
+
+            ret = t.carryover.given_by('shows/x/a.mkv')
+
+            t.assertEqual(
+                ret,
+                {
+                    'group': 'rule',
+                    'audio': 'streams',
+                    'hdr': 'streams',
+                    'languages': 'streams',
+                    'resolution': 'streams',
+                    'video': 'streams',
+                },
+            )
+
+        with t.subTest('returns no stream name for a row without a container'):
+            t.carryover._damage = Mock(spec=['reasons'], reasons={})
+            t.carryover._streams.row.return_value = Mock(
+                spec=['container'], container=''
+            )
+
+            ret = t.carryover.given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {'group': 'rule'})
+
+        with t.subTest('returns rule over a damage record and a readable row'):
+            t.carryover._rules = {
+                'shows/x/a.mkv': Mock(
+                    spec=['damaged', 'audio'], damaged='', audio=''
+                ),
+            }
+            t.carryover._damage = Mock(
+                spec=['reasons'], reasons={'shows/x/a.mkv': 'x'}
+            )
+            t.carryover._streams.row.return_value = row
+
+            ret = t.carryover.given_by('shows/x/a.mkv')
+
+            t.assertEqual(
+                ret,
+                {
+                    'damaged': 'rule',
+                    'audio': 'rule',
+                    'hdr': 'streams',
+                    'languages': 'streams',
+                    'resolution': 'streams',
+                    'video': 'streams',
+                },
+            )
+
+        with t.subTest('returns no name for a path without a rule'):
+            t.carryover._rules = {'shows/x/a.mkv': None}
+            t.carryover._damage = Mock(spec=['reasons'], reasons={})
+            t.carryover._streams.row.return_value = None
+
+            ret = t.carryover.given_by('shows/x/a.mkv')
+
+            t.assertEqual(ret, {})
+
+    def test__old_date(t) -> None:
+        t.carryover._tree = Mock(spec=['place'])
+        t.carryover._tree.place.return_value = Mock(
+            spec=['folder'], folder='shows/x'
+        )
+        t.carryover._run_date = carryover.date(2001, 1, 2)
+        for name, text in (
+            ('returns the date of the old file', '2001-01-01'),
+            ('returns the date of this run', '2001-01-02'),
+            ('returns no date for an old file without one', ''),
+        ):
+            with t.subTest(name):
+                info = Mock(spec=['verified_on'], verified_on=text)
+
+                ret = t.carryover._old_date('shows/x/a.mkv', info)
+
+                t.assertEqual(ret, text)
+
+        with t.subTest('stops at a date outside the calendar'):
+            info = Mock(spec=['verified_on'], verified_on='2001-13-01')
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_date('shows/x/a.mkv', info)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-13-01 of shows/x/INFO.yaml: no date of '
+                'the calendar; correct the line in the old file and its copy',
+            )
+            t.carryover._tree.place.assert_called_with('shows/x/a.mkv')
+
+        with t.subTest('stops at a date after the date of this run'):
+            info = Mock(spec=['verified_on'], verified_on='2001-01-03')
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_date('shows/x/a.mkv', info)
+
+            t.assertEqual(
+                str(caught.exception),
+                'crc32_verified 2001-01-03 of shows/x/INFO.yaml: after the '
+                'date of this run; correct the line in the old file and its '
+                'copy',
+            )
+            t.carryover._tree.place.assert_called_with('shows/x/a.mkv')
+
+    def test__run_date(t) -> None:
+        t.carryover._verified_on = '2001-01-02'
+        ret = t.carryover._run_date
+        t.assertEqual(ret, carryover.date(2001, 1, 2))
+
+
+class HasEntryTests(TestCase):
+    """Unit tests for video_library.carryover._has_entry."""
+
+    covers: Mock
+    entry_key: Mock
+
+    def setUp(t) -> None:
+        for target in ('covers', 'entry_key'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.keys = {'key': ''}
+
+    def test_covered_file(t) -> None:
+        t.covers.return_value = True
+
+        ret = carryover._has_entry(t.keys, sentinel.item)
+
+        t.assertIs(ret, True)
+        t.covers.assert_called_once_with(t.keys, sentinel.item)
+
+    def test_episode_code_key(t) -> None:
+        t.covers.return_value = False
+        t.entry_key.return_value = 's01e02'
+
+        ret = carryover._has_entry(t.keys, sentinel.item)
+
+        t.assertIs(ret, True)
+        t.entry_key.assert_called_once_with(t.keys, sentinel.item)
+
+    def test_file_without_an_entry(t) -> None:
+        t.covers.return_value = False
+        t.entry_key.return_value = None
+
+        ret = carryover._has_entry(t.keys, sentinel.item)
+
+        t.assertIs(ret, False)
+
+
+class CoveredErrorTests(TestCase):
+    """Unit tests for video_library.carryover._covered_error."""
+
+    def test_names_the_keys_of_each_folder(t) -> None:
+        ret = carryover._covered_error(
+            ['b.mkv', 'a.mkv', 'c.mkv'],
+            {'shows/y': {'c.mkv', 'b.mkv'}, 'movies/m': {'a.mkv'}},
+            'crc32',
+        )
+
+        t.assertEqual(
+            str(ret),
+            'kept entries cover new files: b.mkv, a.mkv, c.mkv; '
+            'folder movies/m: crc32 a.mkv; '
+            'folder shows/y: crc32 b.mkv, c.mkv',
+        )
