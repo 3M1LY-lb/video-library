@@ -1,17 +1,16 @@
 import errno
 import os
 from collections.abc import Callable
+from contextlib import AbstractContextManager
+from ctypes import CDLL, set_errno
 from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import call, patch
+from unittest.mock import Mock, patch
 
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.journal import Journal, JournalError
-from video_library.noreplace import rename
-
-SRC = 'video_library.apply'
 
 FILES = {'Old/a.mkv': b'aaaa', 'Old/a.srt': b'ss', 'Old/junk.nfo': b'n'}
 ROWS = [
@@ -140,6 +139,53 @@ def swap_after(
     return stand_in
 
 
+def renames_by(
+    renameat2: Callable[..., int],
+) -> AbstractContextManager[object]:
+    """Return a patch that gives each rename of the tool to `renameat2`, a
+    stand-in for the system call."""
+    library = Mock(spec=['renameat2'], renameat2=renameat2)
+    return patch(
+        'video_library.noreplace.CDLL', autospec=True, return_value=library
+    )
+
+
+def replace_target(
+    old_folder: int, old: bytes, new_folder: int, new: bytes, flags: int
+) -> int:
+    """Stand in for renameat2 on a drive that replaces the new path."""
+    os.rename(old, new, src_dir_fd=old_folder, dst_dir_fd=new_folder)
+    return 0
+
+
+def reject_flag(*arguments: object) -> int:
+    """Stand in for renameat2 on a drive that does not know the flag."""
+    set_errno(errno.EINVAL)
+    return -1
+
+
+def before_rename(
+    act: Callable[[Path, Path], None],
+) -> AbstractContextManager[object]:
+    """Return a patch that calls `act` with the old and the new path just
+    before each rename of the tool."""
+    renameat2 = CDLL(None, use_errno=True).renameat2
+
+    def stand_in(
+        old_folder: int, old: bytes, new_folder: int, new: bytes, flags: int
+    ) -> int:
+        act(full_path(old_folder, old), full_path(new_folder, new))
+        return renameat2(old_folder, old, new_folder, new, flags)
+
+    return renames_by(stand_in)
+
+
+def full_path(folder: int, name: bytes) -> Path:
+    """Return the path of `name` below an open folder. An absolute `name`
+    takes the place of the folder."""
+    return Path(f'/proc/self/fd/{folder}').resolve() / os.fsdecode(name)
+
+
 def entry_line(state: str, row: Row) -> str:
     """Return the journal line of one entry."""
     return f'{state}\t{row.action}\t{row.old}\t{row.new}\n'
@@ -208,7 +254,7 @@ class DriveRunTests(TestCase):
         return rows
 
     def assert_probe_stops(
-        t, command: str, side_effect: object, failure: str
+        t, command: str, renameat2: Callable[..., int], failure: str
     ) -> None:
         """Assert that a real command stops at the probe and changes
         nothing."""
@@ -216,7 +262,7 @@ class DriveRunTests(TestCase):
         run = t.make(ROWS)
 
         with (
-            patch(f'{SRC}.rename', side_effect=side_effect),
+            renames_by(renameat2),
             t.assertRaises(RunStopped) as caught,
         ):
             list(getattr(run, command)(real=True))
@@ -868,13 +914,12 @@ class DriveRunTests(TestCase):
         list(t.drive_run.apply(real=True))
         planted = t.root / 'Old/a.mkv'
 
-        def plant_then_rename(old: Path, new: Path) -> None:
+        def plant(old: Path, new: Path) -> None:
             if new == planted:
                 planted.write_bytes(b'planted')
-            rename(old, new)
 
         with (
-            patch(f'{SRC}.rename', side_effect=plant_then_rename),
+            before_rename(plant),
             t.assertRaises(RunStopped) as caught,
         ):
             list(t.make(ROWS).undo(real=True))
@@ -907,17 +952,16 @@ class DriveRunTests(TestCase):
         t.assertEqual(snapshot(t.root), before)
 
     def test_probe(t) -> None:
-        einval = OSError(errno.EINVAL, os.strerror(errno.EINVAL))
-        for side_effect, failure in (
+        for renameat2, failure in (
             (
-                os.rename,
+                replace_target,
                 (
                     'the rename replaces an existing file; a run needs a '
                     'rename under the root that refuses to replace a file'
                 ),
             ),
             (
-                einval,
+                reject_flag,
                 (
                     'the rename fails: Invalid argument; a run needs a '
                     'rename under the root that refuses to replace a file'
@@ -926,32 +970,33 @@ class DriveRunTests(TestCase):
         ):
             with t.subTest('apply', failure=failure):
                 t.reset()
-                t.assert_probe_stops('apply', side_effect, failure)
+                t.assert_probe_stops('apply', renameat2, failure)
 
             with t.subTest('undo', failure=failure):
                 t.reset()
                 list(t.make(ROWS).apply(real=True))
-                t.assert_probe_stops('undo', side_effect, failure)
+                t.assert_probe_stops('undo', renameat2, failure)
 
         with t.subTest('a dry run does not probe'):
             t.reset()
-            with patch(f'{SRC}.rename', side_effect=einval):
+            with renames_by(reject_flag):
                 ret = list(t.make(ROWS).apply(real=False))
             t.assertIn('move: Old/a.mkv -> shows/x/x.s01e01.mkv', ret)
             t.assertFalse(t.paths['journal'].exists())
 
         with t.subTest('the probe renames only its own scratch files'):
             t.reset()
-            with patch(f'{SRC}.rename', side_effect=rename) as spy:
+            renames = []
+            with before_rename(lambda *paths: renames.append(paths)):
                 list(t.make(ROWS).apply(real=True))
-            first, second = spy.call_args_list[0].args
+            first, second = renames[0]
             for scratch in (first, second):
                 t.assertEqual(scratch.parent, t.root)
                 t.assertTrue(scratch.name.startswith('.video-library-probe-'))
             t.assertNotEqual(first, second)
             t.assertEqual(
-                spy.call_args_list[1],
-                call(t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'),
+                renames[1],
+                (t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'),
             )
             t.assertEqual(
                 [path for path in tree(t.root) if 'probe' in path], []
@@ -1099,11 +1144,10 @@ class DriveRunTests(TestCase):
         partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
 
         with t.subTest('writes through a scratch name and a rename'):
-            with patch(f'{SRC}.rename', side_effect=rename) as spy:
+            renames = []
+            with before_rename(lambda *paths: renames.append(paths)):
                 list(t.make(ROWS).apply(real=True))
-            t.assertIn(
-                call(partial, t.root / 'shows/x/INFO.yaml'), spy.mock_calls
-            )
+            t.assertIn((partial, t.root / 'shows/x/INFO.yaml'), renames)
             t.assertFalse(partial.exists())
 
         with t.subTest('a partly written file does not block a resume'):
