@@ -1,6 +1,6 @@
 import re
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from video_library import carryover
 from video_library.carryover import Carryover
@@ -813,7 +813,7 @@ class CarryoverTests(TestCase):
         t.assertEqual(ret, frozenset({'movies/c', 'movies/d'}))
 
     def test__info_folders(t) -> None:
-        t.carryover.new_folders = ['shows/x', '', 'shows/x', 'movies/f1']
+        t.carryover._video_folders = frozenset({'shows/x', 'movies/f1'})
         t.carryover.kept_entries = {'shows/k': {}, 'shows/e': {}}
         t.carryover._kept_videos = {
             'shows/k': ['shows/k/k.s01e01.mkv'],
@@ -2032,6 +2032,231 @@ class CarryoverTests(TestCase):
         t.carryover._verified_on = '2001-01-02'
         ret = t.carryover._run_date
         t.assertEqual(ret, carryover.date(2001, 1, 2))
+
+    def test_kept_folders(t) -> None:
+        t.carryover.old_infos = {'shows/c\tz': Mock(spec=['tmdb'], tmdb=1001)}
+        t.carryover._alone_folders = frozenset({'shows/a'})
+        stops = {
+            '_orphans': (
+                ['shows/b\tz', 'shows/a'],
+                (
+                    'kept entries without a new file: shows/b\\tz/INFO.yaml, '
+                    'shows/a/INFO.yaml; no new INFO.yaml there'
+                ),
+            ),
+            '_dropped': (
+                ['shows/a/a\tz.mkv', 'shows/b/b.mkv'],
+                (
+                    'kept videos without kept entries: shows/a/a\\tz.mkv, '
+                    'shows/b/b.mkv; kept_entries leaves out an entry of each'
+                ),
+            ),
+            '_lost_folders': (
+                ['shows/c\tz', 'shows/d'],
+                (
+                    'TMDb id 1001 of shows/c\\tz/INFO.yaml reaches no new '
+                    'INFO.yaml; keep the old file'
+                ),
+            ),
+            '_dropped_without_file': (
+                ['shows/d/d\tz.mkv', 'shows/e/e.mkv'],
+                (
+                    'kept videos that lose their entries: shows/d/d\\tz.mkv, '
+                    'shows/e/e.mkv; keep the old INFO.yaml'
+                ),
+            ),
+        }
+        # Each stop raises when the stops before it find nothing.
+        for number, (name, (_, text)) in enumerate(stops.items()):
+            with t.subTest(f'raises ValueError for {name}'):
+                t.carryover.__dict__.pop('kept_folders', None)
+                for other, (found, _) in stops.items():
+                    setattr(t.carryover, other, found)
+                for before in list(stops)[:number]:
+                    setattr(t.carryover, before, [])
+
+                with t.assertRaises(ValueError) as caught:
+                    t.carryover.kept_folders
+
+                t.assertEqual(str(caught.exception), text)
+        with t.subTest('returns the folders that a kept video holds alone'):
+            t.carryover.__dict__.pop('kept_folders', None)
+            for name in stops:
+                setattr(t.carryover, name, [])
+
+            ret = t.carryover.kept_folders
+
+            t.assertEqual(ret, frozenset({'shows/a'}))
+
+    def test__orphans(t) -> None:
+        t.carryover._entry_folders = ['shows/c', 'shows/b', 'shows/a']
+        t.carryover._alone_folders = frozenset({'shows/b'})
+
+        ret = t.carryover._orphans
+
+        t.assertEqual(ret, ['shows/c', 'shows/a'])
+
+    @patch.object(Carryover, 'kept_crc32', new_callable=PropertyMock)
+    def test__entry_folders(t, kept_crc32: PropertyMock) -> None:
+        cases = {
+            'takes a folder whose new file takes kept entries': (
+                {'k.mkv': 'k'}, {}, {}, frozenset(), ['shows/a'],
+            ),
+            'takes a folder whose new file takes kept CRC32 values': (
+                {}, {'shows/a': {'k.mkv': '0000000A'}}, {}, frozenset(),
+                ['shows/a'],
+            ),
+            'takes a folder that keeps a video': (
+                {}, {}, {'shows/a': ['shows/a/k.mkv']}, frozenset(),
+                ['shows/a'],
+            ),
+            'leaves out a folder without values and kept videos': (
+                {}, {}, {}, frozenset(), [],
+            ),
+            'leaves out a folder of a new video': (
+                {'k.mkv': 'k'}, {}, {}, frozenset({'shows/a'}), [],
+            ),
+        }  # fmt: skip
+        t.carryover.kept_entries = {'shows/a': {'k.mkv': 'k'}}
+        for name, case in cases.items():
+            held, crc32_values, kept_videos, video_folders, expected = case
+            with t.subTest(name):
+                t.carryover.__dict__.pop('_entry_folders', None)
+                t.carryover.carried_entries = {'shows/a': held}
+                kept_crc32.return_value = crc32_values
+                t.carryover._kept_videos = kept_videos
+                t.carryover._video_folders = video_folders
+
+                ret = t.carryover._entry_folders
+
+                t.assertEqual(ret, expected)
+        with t.subTest('keeps the order of the kept entries'):
+            t.carryover.__dict__.pop('_entry_folders', None)
+            kept_crc32.reset_mock(return_value=True)
+            t.carryover.kept_entries = {'shows/b': {}, 'shows/a': {}}
+            t.carryover.carried_entries = {
+                'shows/b': {'k.mkv': 'k'}, 'shows/a': {'k.mkv': 'k'},
+            }  # fmt: skip
+            kept_crc32.return_value = {}
+            t.carryover._kept_videos = {}
+            t.carryover._video_folders = frozenset()
+
+            ret = t.carryover._entry_folders
+
+            t.assertEqual(ret, ['shows/b', 'shows/a'])
+        # The last sub-case fails on a read of kept_crc32.
+        with t.subTest('reads no CRC32 value of a folder with kept entries'):
+            t.carryover.__dict__.pop('_entry_folders', None)
+            kept_crc32.reset_mock(return_value=True)
+            t.carryover.kept_entries = {'shows/b': {}, 'shows/a': {}}
+            t.carryover.carried_entries = {
+                'shows/b': {'k.mkv': 'k'}, 'shows/a': {'k.mkv': 'k'},
+            }  # fmt: skip
+            kept_crc32.side_effect = ValueError('kept crc32')
+            t.carryover._kept_videos = {}
+            t.carryover._video_folders = frozenset()
+
+            ret = t.carryover._entry_folders
+
+            t.assertEqual(ret, ['shows/b', 'shows/a'])
+
+    def test__video_folders(t) -> None:
+        t.carryover.new_folders = ['shows/a', '', 'shows/a', 'movies/m']
+
+        ret = t.carryover._video_folders
+
+        t.assertEqual(ret, frozenset({'shows/a', 'movies/m'}))
+
+    def test__alone_folders(t) -> None:
+        cases = {
+            'takes a folder whose kept video loses a kept entry': (
+                {'k.mkv': 'k'}, frozenset(), True, frozenset({'shows/a'}),
+            ),
+            'takes a folder that a video leaves without its entry': (
+                {'k.mkv': 'k', 'm.mkv': 'm'}, frozenset({'shows/a'}), True,
+                frozenset({'shows/a'}),
+            ),
+            'leaves out a folder that loses no kept entry': (
+                {'k.mkv': 'k', 'm.mkv': 'm'}, frozenset(), True, frozenset(),
+            ),
+            'leaves out a folder without a kept video': (
+                {}, frozenset(), False, frozenset(),
+            ),
+        }  # fmt: skip
+        t.carryover._entry_folders = ['shows/a']
+        t.carryover.kept_entries = {'shows/a': {'k.mkv': 'k', 'm.mkv': 'm'}}
+        for name, case in cases.items():
+            held, left, keeps_video, expected = case
+            with t.subTest(name):
+                t.carryover.__dict__.pop('_alone_folders', None)
+                t.carryover.carried_entries = {'shows/a': held}
+                t.carryover.left_without_entry = left
+                t.carryover._kept_videos = (
+                    {'shows/a': ['shows/a/k.mkv']} if keeps_video else {}
+                )
+
+                ret = t.carryover._alone_folders
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(Carryover, '_dropped_in', autospec=True)
+    def test__dropped(t, dropped_in: Mock) -> None:
+        t.carryover._file_folders = sentinel.folders
+        dropped_in.return_value = sentinel.dropped
+
+        ret = t.carryover._dropped
+
+        t.assertIs(ret, sentinel.dropped)
+        dropped_in.assert_called_once_with(t.carryover, sentinel.folders)
+
+    def test__file_folders(t) -> None:
+        t.carryover._video_folders = frozenset({'shows/a'})
+        t.carryover._alone_folders = frozenset({'shows/b'})
+
+        ret = t.carryover._file_folders
+
+        t.assertEqual(ret, frozenset({'shows/a', 'shows/b'}))
+
+    def test__lost_folders(t) -> None:
+        t.carryover.id_folders = {
+            'shows/d': {'shows/d'},
+            'shows/a': {'shows/a', 'shows/c'},
+            'shows/b': {'shows/b'},
+        }
+        t.carryover._file_folders = frozenset({'shows/c'})
+
+        ret = t.carryover._lost_folders
+
+        t.assertEqual(ret, ['shows/b', 'shows/d'])
+
+    @patch.object(Carryover, '_dropped_in', autospec=True)
+    def test__dropped_without_file(t, dropped_in: Mock) -> None:
+        t.carryover._kept_videos = {
+            'shows/b': ['shows/b/b.mkv'],
+            'shows/a': ['shows/a/a.mkv'],
+        }
+        t.carryover._file_folders = frozenset({'shows/b'})
+        dropped_in.return_value = sentinel.dropped
+
+        ret = t.carryover._dropped_without_file
+
+        t.assertIs(ret, sentinel.dropped)
+        dropped_in.assert_called_once_with(t.carryover, {'shows/a'})
+
+    @patch.object(Carryover, 'dropped_videos', autospec=True)
+    def test__dropped_in(t, dropped_videos: Mock) -> None:
+        dropped_videos.side_effect = lambda _, folder: {
+            'shows/a': ['shows/a/z.mkv'],
+            'shows/b': ['shows/b/c.mkv', 'shows/b/a.mkv'],
+        }[folder]
+
+        ret = t.carryover._dropped_in({'shows/b', 'shows/a'})
+
+        t.assertEqual(ret, ['shows/a/z.mkv', 'shows/b/a.mkv', 'shows/b/c.mkv'])
+        t.assertEqual(
+            dropped_videos.mock_calls,
+            [call(t.carryover, 'shows/a'), call(t.carryover, 'shows/b')],
+        )
 
 
 class HasEntryTests(TestCase):

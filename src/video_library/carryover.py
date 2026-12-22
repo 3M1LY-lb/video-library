@@ -1,6 +1,6 @@
 """The old `INFO.yaml` values that the new files of a plan carry."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date
 from functools import cached_property
 from typing import NamedTuple
@@ -117,6 +117,52 @@ class Carryover:
             if path.rpartition('/')[2] in kept and self._owns(path):
                 carried[path] = target
         return carried
+
+    @cached_property
+    def kept_folders(self) -> frozenset[str]:
+        """The library folders without a new video that get a new INFO.yaml
+        for their kept entries: each folder that keeps a video that loses a
+        kept entry, or that a renamed or moved video leaves without its
+        entry.
+
+        Raises
+        ------
+        ValueError
+            The kept entries or CRC32 values of an old INFO.yaml have no
+            new file.
+            A new INFO.yaml drops the old entry of a kept video.
+            The old INFO.yaml of a collection folder holds a TMDb id.
+            The TMDb id of an old file reaches two new files.
+            The TMDb id of an old file reaches no new file.
+            A kept video loses its old entry without a new INFO.yaml.
+        """
+        if self._orphans:
+            paths = [Layout.of(folder).info for folder in self._orphans]
+            names = escaped(', '.join(paths))
+            raise ValueError(
+                f'kept entries without a new file: {names}; '
+                'no new INFO.yaml there'
+            )
+        if self._dropped:
+            names = escaped(', '.join(self._dropped))
+            raise ValueError(
+                f'kept videos without kept entries: {names}; '
+                'kept_entries leaves out an entry of each'
+            )
+        if self._lost_folders:
+            path = escaped(Layout.of(self._lost_folders[0]).info)
+            raise ValueError(
+                f'TMDb id {self.old_infos[self._lost_folders[0]].tmdb} of '
+                f'{path} reaches '
+                'no new INFO.yaml; keep the old file'
+            )
+        if self._dropped_without_file:
+            names = escaped(', '.join(self._dropped_without_file))
+            raise ValueError(
+                f'kept videos that lose their entries: {names}; '
+                'keep the old INFO.yaml'
+            )
+        return self._alone_folders
 
     @cached_property
     def kept_entries(self) -> dict[str, dict[str, str]]:
@@ -370,7 +416,7 @@ class Carryover:
         each video, and each folder with kept entries and a kept video.
         The second term is wider than `Library._info_files`, which stops on
         such a folder unless an entry leaves it."""
-        return frozenset(self.new_folders) - {''} | (
+        return self._video_folders | (
             self.kept_entries.keys() & self._kept_videos.keys()
         )
 
@@ -529,6 +575,89 @@ class Carryover:
         """The new path of each renamed or moved video and of each kept
         file that the plan renames, by old path."""
         return self._renamed | self._reflowed
+
+    @cached_property
+    def _orphans(self) -> list[str]:
+        """The folders of `_entry_folders` outside `_alone_folders`, in the
+        order of `kept_entries`."""
+        return [
+            folder
+            for folder in self._entry_folders
+                if folder not in self._alone_folders
+        ]  # fmt: skip
+
+    @cached_property
+    def _entry_folders(self) -> list[str]:
+        """The folders of `kept_entries` without a new video whose new
+        file takes kept entries or kept CRC32 values, or that keep a
+        video. The CRC32 values count only without a kept entry."""
+        folders = []
+        for folder in self.kept_entries:
+            facts = self.carried_entries[folder] or self.kept_crc32.get(folder)
+            if folder not in self._video_folders and (
+                facts or folder in self._kept_videos
+            ):
+                folders.append(folder)
+        return folders
+
+    @cached_property
+    def _video_folders(self) -> frozenset[str]:
+        """The new library folder of each video that stays in the
+        library."""
+        return frozenset(self.new_folders) - {''}
+
+    @cached_property
+    def _alone_folders(self) -> frozenset[str]:
+        """The folders of `_entry_folders` that keep a video and lose a kept
+        entry, or that a renamed or moved video leaves without its entry
+        (`left_without_entry`)."""
+        return frozenset(
+            folder
+            for folder in self._entry_folders
+                if folder in self._kept_videos
+                and (
+                    len(self.carried_entries[folder])
+                    < len(self.kept_entries[folder])
+                    or folder in self.left_without_entry
+                )
+        )  # fmt: skip
+
+    @cached_property
+    def _dropped(self) -> list[str]:
+        """The kept videos of the folders of `_file_folders` that lose
+        their old entry (`_dropped_in`)."""
+        return self._dropped_in(self._file_folders)
+
+    @cached_property
+    def _file_folders(self) -> frozenset[str]:
+        """The library folders that get a new INFO.yaml: the new folder of
+        each video, and each folder of `_alone_folders`."""
+        return self._video_folders | self._alone_folders
+
+    @cached_property
+    def _lost_folders(self) -> list[str]:
+        """The folder of each old INFO.yaml whose TMDb id reaches none of
+        `_file_folders`, in sorted order."""
+        return [
+            folder
+            for folder, reached in sorted(self.id_folders.items())
+                if not reached & self._file_folders
+        ]  # fmt: skip
+
+    @cached_property
+    def _dropped_without_file(self) -> list[str]:
+        """The kept videos of the folders outside `_file_folders` that lose
+        their old entry (`_dropped_in`)."""
+        return self._dropped_in(self._kept_videos.keys() - self._file_folders)
+
+    def _dropped_in(self, folders: Iterable[str]) -> list[str]:
+        """Return the kept videos of `folders` that lose their old entry
+        (`dropped_videos`), in sorted order."""
+        return sorted(
+            video
+            for folder in sorted(folders)
+            for video in self.dropped_videos(folder)
+        )  # fmt: skip
 
     @cached_property
     def _kept_infos(self) -> dict[str, InfoText]:
