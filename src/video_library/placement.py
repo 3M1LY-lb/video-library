@@ -743,15 +743,23 @@ def other_target(path: str, rule: Rule, extension: str) -> str:
     ------
     ValueError
         The new name has no stem.
+        The match ends inside the file name.
         A new folder has no name.
     """
-    remainder = path[rule.match.search(path).end() :]
+    end = rule.match.search(path).end()
+    remainder = path[end:]
     *folders, name = remainder.split('/')
     stem = slug(name.rsplit('.', 1)[0])
     if not stem:
         raise ValueError(
             f'new name without a stem in the rule {rule.match.pattern!r}: '
             f'{path}'
+        )
+    name_start = path.rfind('/') + 1
+    if end > name_start:
+        raise ValueError(
+            'match ends inside the file name in the rule '
+            f'{rule.match.pattern!r}: {path}; end the match at a /'
         )
     new_folders = [slug(folder) for folder in folders]
     if not all(new_folders):

@@ -737,6 +737,13 @@ changes no mode and no owner.
   `match = '^staging/kit/Talk\.avi$'` with `other = 'other/kit'` stops
   with `new name without a stem in the rule '^staging/kit/Talk\\.avi$':
   staging/kit/Talk.avi`. End such a match at a `/`.
+  `plan` also stops at a match that ends inside the file name: the rule
+  `match = '^staging/kit/Talk\.'` stops with `match ends inside the file
+  name in the rule '^staging/kit/Talk\\.': staging/kit/Talk.avi; end the
+  match at a /`.
+  At this stop and at the stem stop, `plan` lists a file that is not a
+  video under `unplanned files`, and with `rest = 'remove'` it gives the
+  file a `_removed/` row.
   `plan` also stops at a folder after the match whose name keeps no ASCII
   letter or digit: the rule `match = '^staging/'` with `other = 'other/kit'`
   stops at `staging/___/Talk.avi` with `new folder without a name in the rule
