@@ -509,6 +509,9 @@ class Identity:
         same = self._same_year(words, year)
         try:
             ident = self._cache.find('tv', words, year)
+        except Miss as miss:
+            # Several candidates of 1 year: the year tells none of them.
+            return None if same and len(miss.lines) > 1 else same
         except ValueError:
             # Also a pin of the name to a show of another year.
             return same
