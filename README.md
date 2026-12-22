@@ -1226,6 +1226,15 @@ changes no mode and no owner.
   also holds the label of its rule, the label line comes first.
 - `plan` and `check` treat a file with the extension `srt`, `ass`, `ssa`,
   `sub`, `idx` or `smi` as a subtitle.
+- A subtitle in a folder `Subs/<key>/` or `Subtitles/<key>/` joins the
+  video in the folder above that has the key as its stem. When no stem is
+  the key, it joins the video that has the season and the episode of the
+  key. When the rule of the subtitle sets `show` or `movie`, this second
+  case takes only a video whose rule sets the same `show` and the same
+  `movie`. When the folder above holds no such video, the subtitle joins
+  a kept video that fits its rule, and `plan` stops with
+  `subtitle without a video: <old path>; no video matches it` when no
+  kept video fits.
 - When the old folder of a subtitle holds no video that the plan places,
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
@@ -1705,7 +1714,10 @@ changes no mode and no owner.
   with `subtitle_folder` and a `show` or a `movie` stops when no video of
   the folder above has a rule with the same `show` and `movie`, and no
   kept video fits its rule. When its folder holds
-  no video, no video fits its rule (see above). A rule with
+  no video, no video fits its rule (see above). A subtitle in a folder
+  `Subs/<key>/` whose key is no video stem, of a rule with a `show` or a
+  `movie`, stops when no video of the folder above has a rule with the
+  same `show` and `movie`, and no kept video fits its rule. A rule with
   `action = 'remove'` for the subtitle ends each stop.
 
 ## Rename a library folder

@@ -2710,7 +2710,10 @@ class Library:
         takes a video of the folder above when its rule has
         `subtitle_folder` and a show or a film, and its path has no `Subs`
         or `Subtitles` part. The rule of that video names the same show and
-        film.
+        film. When no video stem is the key of a `Subs/<key>/` or
+        `Subtitles/<key>/` folder, the same holds for the video that the
+        episode of the key gives, if the rule of the subtitle has a show
+        or a film.
 
         Raises
         ------
@@ -2746,7 +2749,13 @@ class Library:
             for video in self._videos
                 if video.rpartition('/')[0] == base
         ]  # fmt: skip
-        if by_episode:
+        stems = {PurePosixPath(video).stem for video in videos}
+        by_code = (
+            bool(key)
+            and key not in stems
+            and bool(rule and (rule.show or rule.movie))
+        )
+        if by_episode or by_code:
             videos = [
                 video
                 for video in videos
