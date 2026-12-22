@@ -1,12 +1,17 @@
+from errno import ENXIO
 from io import BytesIO
+from os import O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
 from pathlib import Path
+from stat import S_IFIFO, S_IFREG
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 from video_library.files import (
+    BadFile,
     LimitError,
     _check_inside,
     read_limited,
+    read_whole,
     table_lines,
 )
 
@@ -76,6 +81,117 @@ class TableLinesTests(TestCase):
                 f'table over 6 bytes: {escaped.return_value}',
             )
             escaped.assert_called_once_with(str(path))
+
+
+class ReadWholeTests(TestCase):
+    """Unit tests for video_library.files.read_whole."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_reads_the_regular_file_without_a_block(t, os: Mock) -> None:
+        os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
+        os.O_NONBLOCK = O_NONBLOCK
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        file = os.fdopen.return_value.__enter__.return_value
+        file.read.return_value = b'data'
+
+        ret = read_whole(Path('batch.json'), 256 * 1024 * 1024, 'save file')
+
+        t.assertEqual(ret, b'data')
+        os.stat.assert_called_once_with(Path('batch.json'))
+        os.open.assert_called_once_with(
+            Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK
+        )
+        os.fdopen.assert_called_once_with(
+            os.open.return_value, 'rb', closefd=False
+        )
+        os.fstat.assert_called_once_with(os.open.return_value)
+        file.read.assert_called_once_with(268435457)
+        os.close.assert_called_once_with(os.open.return_value)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_opens_by_the_flags_of_the_caller(t, os: Mock) -> None:
+        os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
+        os.O_NONBLOCK = O_NONBLOCK
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        file = os.fdopen.return_value.__enter__.return_value
+        file.read.return_value = b'data'
+
+        ret = read_whole(Path('batch.json'), 9, 'save file', flags=O_NOFOLLOW)
+
+        t.assertEqual(ret, b'data')
+        os.open.assert_called_once_with(
+            Path('batch.json'), O_RDONLY | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW
+        )
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_file_that_is_not_regular(t, os: Mock) -> None:
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFIFO)
+        for label, mode, open_error, opens, closes in (
+            ('refuses a FIFO by the stat, before the open', S_IFIFO, None,
+             0, []),
+            ('refuses a FIFO that replaces the file after the stat',
+             S_IFREG, None, 1, [call(os.open.return_value)]),
+            ('refuses a socket after the stat, by the ENXIO of its open',
+             S_IFREG, OSError(ENXIO, 'No such device or address'), 1, []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                os.reset_mock()
+                os.stat.return_value = Mock(spec=['st_mode'], st_mode=mode)
+                os.open.side_effect = open_error
+
+                with t.assertRaises(BadFile) as caught:
+                    read_whole(
+                        Path('batch.json'), 256 * 1024 * 1024, 'save file'
+                    )
+
+                t.assertEqual(
+                    str(caught.exception), 'not a regular file; a regular file'
+                )
+                t.assertEqual(os.open.call_count, opens)
+                os.fdopen.assert_not_called()
+                t.assertEqual(os.close.call_args_list, closes)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_keeps_another_error_of_the_open(t, os: Mock) -> None:
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        os.open.side_effect = FileNotFoundError(
+            2, 'No such file or directory', 'batch.json'
+        )
+
+        with t.assertRaises(FileNotFoundError) as caught:
+            read_whole(Path('batch.json'), 256 * 1024 * 1024, 'save file')
+
+        t.assertEqual(
+            str(caught.exception),
+            "[Errno 2] No such file or directory: 'batch.json'",
+        )
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_file_above_256_mib(t, os: Mock) -> None:
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+        data = MagicMock(spec=bytes)
+        os.fdopen.return_value.__enter__.return_value.read.return_value = data
+        with t.subTest('keeps a file of 256 MiB'):
+            data.__len__.return_value = 268435456
+            ret = read_whole(
+                Path('batch.json'), 256 * 1024 * 1024, 'save file'
+            )
+            t.assertIs(ret, data)
+
+        with t.subTest('refuses a file of 256 MiB and 1 byte'):
+            data.__len__.return_value = 268435457
+
+            with t.assertRaises(BadFile) as caught:
+                read_whole(Path('batch.json'), 256 * 1024 * 1024, 'save file')
+
+            t.assertEqual(
+                str(caught.exception),
+                'more than 268435456 bytes; a save file of at most '
+                '268435456 bytes',
+            )
 
 
 class CheckInsideTests(TestCase):

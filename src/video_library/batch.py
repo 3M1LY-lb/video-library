@@ -12,6 +12,8 @@ from typing import Any, Protocol
 from .apply import counted
 from .controls import escaped
 from .files import (
+    BadFile,
+    read_whole,
     table_lines,
 )
 from .listing import (
@@ -20,11 +22,9 @@ from .listing import (
     path_problem,
 )
 from .wholefile import (
-    BadFile,
     BadMember,
     finite_number,
     members,
-    read_whole,
     shown,
     write_whole,
 )

@@ -17,8 +17,10 @@ from video_library.batch import (
     _listing_state_of,
     _names_a_listing,
 )
-from video_library.wholefile import (
+from video_library.files import (
     BadFile,
+)
+from video_library.wholefile import (
     BadMember,
     members,
 )

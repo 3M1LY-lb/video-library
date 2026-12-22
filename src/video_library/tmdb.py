@@ -34,6 +34,10 @@ from .apply import counted
 from .controls import (
     escaped,
 )
+from .files import (
+    BadFile,
+    read_whole,
+)
 from .names import (
     NAME,
     TMDB_IDS,
@@ -43,9 +47,7 @@ from .records import (
     record,
 )
 from .wholefile import (
-    BadFile,
     BadMember,
-    read_whole,
     shown,
     write_whole,
 )

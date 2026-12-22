@@ -1,15 +1,13 @@
-"""The write of a whole file, and the checked load of a JSON file."""
+"""The write of a whole file, and the checks of a JSON load."""
 
 import os
 import re
 from collections.abc import Iterator
 from contextlib import suppress
-from errno import ENXIO
 from json import dumps
 from math import isfinite
 from pathlib import Path
 from secrets import token_hex
-from stat import S_ISREG
 from typing import Any
 
 from .controls import escaped
@@ -17,7 +15,6 @@ from .files import FILE_MODE
 from .noreplace import rename
 
 _SHOWN = 40
-_NOT_REGULAR = 'not a regular file; a regular file'
 _PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
 _TEMPORARY_FLAGS = (
     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -124,55 +121,6 @@ def shown(text: str, cut: int = _SHOWN) -> str:
     return f'{shown[:cut]}...'
 
 
-def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
-    """Return the bytes of the regular file at `path`, read without a
-    block. A stat refuses a file that is not regular before the open,
-    and a check after the open refuses a file that changes in between.
-
-    Parameters
-    ----------
-    path
-        The file to read.
-    most
-        The largest size of the file in bytes.
-    noun
-        The name of the file in a stop line, such as `save file`.
-    flags
-        More flags of the open of the file, such as `O_NOFOLLOW`.
-
-    Raises
-    ------
-    OSError
-        The stat, the open or the read of the file fails.
-    BadFile
-        `path` is not a regular file, or the file holds more than
-        `most` bytes.
-    """
-    if not S_ISREG(os.stat(path).st_mode):
-        raise BadFile(_NOT_REGULAR)
-    try:
-        descriptor = os.open(
-            path, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK | flags
-        )
-    except OSError as error:
-        # After the stat, a socket in its place fails the open with ENXIO.
-        if error.errno != ENXIO:
-            raise
-        raise BadFile(_NOT_REGULAR) from error
-    try:
-        if not S_ISREG(os.fstat(descriptor).st_mode):
-            raise BadFile(_NOT_REGULAR)
-        with os.fdopen(descriptor, 'rb', closefd=False) as file:
-            data = file.read(most + 1)
-    finally:
-        os.close(descriptor)
-    if len(data) > most:
-        raise BadFile(
-            f'more than {most} bytes; a {noun} of at most {most} bytes'
-        )
-    return data
-
-
 def members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """Return the JSON object of the members `pairs`.
 
@@ -215,10 +163,6 @@ def finite_number(text: str) -> float:
 
 class BadMember(ValueError):
     """A member or a value of a JSON file that the load refuses."""
-
-
-class BadFile(ValueError):
-    """A JSON file that the load refuses as a file."""
 
 
 def _texts(value: Any) -> Iterator[str]:
