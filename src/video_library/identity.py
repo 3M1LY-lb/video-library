@@ -17,9 +17,10 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
 from .film_title import FilmTitle
+from .folder_name import FolderName
 from .kodi import clean_title
 from .listing import ListedFile, Listing
-from .names import NAME_LIMIT, long_names, name_key, slug
+from .names import NAME_LIMIT, long_names, slug
 from .paths import Layout, is_video
 from .placement import IMAGES, SUBTITLES, Film
 from .reading import DriveScan
@@ -482,7 +483,7 @@ class Identity:
         return {
             name: self._holds_show(name)
             for name in self._library_shows
-                if self._show_names & {slug(name), name_key(name)[0]}
+                if self._show_names & {slug(name), FolderName(name).words}
         }  # fmt: skip
 
     @cached_property
@@ -505,10 +506,10 @@ class Identity:
         entry: the cache finds the id of that show for the folder, and no
         other year. Where the cache finds no single show, `_same_year`
         decides. None stands for a folder that can hold another show."""
-        words, year = name_key(name)
-        same = self._same_year(words, year)
+        folder = FolderName(name)
+        same = self._same_year(folder.words, folder.year)
         try:
-            ident = self._cache.find('tv', words, year)
+            ident = self._cache.find('tv', folder.words, folder.year)
         except Miss as miss:
             # Several candidates of 1 year: the year tells none of them.
             return None if same and len(miss.lines) > 1 else same
@@ -517,7 +518,7 @@ class Identity:
             return same
         if ident != self._answer.entry.id:
             return False
-        if None in (year, self._show_year) or year == self._show_year:
+        if folder.year in (None, self._show_year) or self._show_year is None:
             return True
         return same
 
@@ -943,7 +944,7 @@ class Identity:
         `_unclear_shows`: a pin, or also a rename when the year word of
         the folder can be the last word of the title. A folder at the name of
         the rule gets the pin."""
-        words = name_key(name)[0]
+        words = FolderName(name).words
         if words in self._answer.entry.names or name == self._name_form:
             return (
                 'question: the cache does not tell the show of a folder of '
@@ -960,7 +961,7 @@ class Identity:
         """Return the text of the question of the folder `name` that holds
         the show at another name than the rule gives: `tidy`, or the way out
         where `tidy` keeps the name."""
-        if self._show_year is None and name_key(name)[1]:
+        if self._show_year is None and FolderName(name).year:
             way = 'add its year to the arrival name'
         else:
             way = 'merge its 2 folders by hand'

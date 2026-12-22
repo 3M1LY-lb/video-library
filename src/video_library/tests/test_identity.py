@@ -632,12 +632,14 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, ['other'])
 
     @patch(
-        f'{SRC}.name_key',
+        f'{SRC}.FolderName',
         autospec=True,
-        side_effect=lambda name: (name.partition('-')[0], None),
+        side_effect=lambda name: Mock(
+            spec=['words'], words=name.partition('-')[0]
+        ),
     )
     @patch.object(identity.Identity, '_holds_show', autospec=True)
-    def test__show_folders(t, holds_show: Mock, name_key: Mock) -> None:
+    def test__show_folders(t, holds_show: Mock, folder_name: Mock) -> None:
         entry = Mock(spec=identity.Entry)
         for label, kind, found, expected in (
             ('is empty for a film', FILM, entry, {}),
@@ -687,8 +689,11 @@ class IdentityTests(TestCase):
         t.cache.pin_names.assert_called_once_with('tv', 1001)
 
     @patch.object(identity.Identity, '_same_year', autospec=True)
-    @patch(f'{SRC}.name_key', autospec=True, return_value=('s1', 2001))
-    def test__holds_show(t, name_key: Mock, same_year: Mock) -> None:
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__holds_show(t, folder_name: Mock, same_year: Mock) -> None:
+        folder_name.return_value = Mock(
+            spec=['words', 'year'], words='s1', year=2001
+        )
         entry = Mock(spec=identity.Entry, id=1001)
         t.identity._answer = identity._Answer([], entry, '')
         miss = identity.Miss('miss: tv s1')
@@ -724,7 +729,7 @@ class IdentityTests(TestCase):
         with t.subTest('the id and a folder without a year'):
             t.cache.reset_mock()
             same_year.reset_mock()
-            name_key.return_value = ('s1', None)
+            folder_name.return_value.year = None
             t.cache.find.side_effect = [1001]
             same_year.return_value = None
             t.identity._show_year = 2001
@@ -1561,8 +1566,8 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    @patch(f'{SRC}.name_key', autospec=True)
-    def test__other_name_question(t, name_key: Mock) -> None:
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__other_name_question(t, folder_name: Mock) -> None:
         merge = 'merge its 2 folders by hand'
         year = 'add its year to the arrival name'
         for label, show_year, folder_year, way in (
@@ -1571,8 +1576,8 @@ class IdentityTests(TestCase):
             ('names the year for a show without 1', None, 2001, year),
         ):
             with t.subTest(label):
-                name_key.reset_mock()
-                name_key.return_value = ('s1', folder_year)
+                folder_name.reset_mock()
+                folder_name.return_value.year = folder_year
                 t.identity._show_year = show_year
 
                 ret = t.identity._other_name_question('folder')
@@ -1583,8 +1588,8 @@ class IdentityTests(TestCase):
                     f'run tidy on it first, or {way}',
                 )
 
-    @patch(f'{SRC}.name_key', autospec=True)
-    def test__unclear_question(t, name_key: Mock) -> None:
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__unclear_question(t, folder_name: Mock) -> None:
         entry = Mock(spec=identity.Entry, id=1001, names={'s1'})
         t.identity._answer = identity._Answer([], entry, '')
         t.identity._name_form = 's1.1999.2001'
@@ -1608,13 +1613,13 @@ class IdentityTests(TestCase):
             ),
         ):
             with t.subTest(label):
-                name_key.reset_mock()
-                name_key.return_value = (words, 1999)
+                folder_name.reset_mock()
+                folder_name.return_value.words = words
 
                 ret = t.identity._unclear_question(name)
 
                 t.assertEqual(ret, expected)
-                name_key.assert_called_once_with(name)
+                folder_name.assert_called_once_with(name)
 
     def test__unclear_shows(t) -> None:
         t.identity._show_folders = {'own': True, 'other': False, 'plain': None}
