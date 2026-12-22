@@ -1899,13 +1899,13 @@ class Library:
             show = self._shows[self._rules[path].show]
             width = show.width(target.rpartition('/')[0])
         place = self._tree.place(target)
-        crc32, verified, crc32_verified = self._carryover.crc32_of(path)
+        crc32 = self._carryover.video_crc32[path]
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
             self._attributes[path],
-            crc32,
-            verified,
+            crc32.value,
+            crc32.verified,
             place.sub,
             count,
             copy=path in self._copy_cases,
@@ -1915,9 +1915,9 @@ class Library:
                 placement.kind == 'episode' and placement.film_folder != ''
             ),
             width=width,
-            crc32_verified=crc32_verified,
-            crc32_carried=self._carryover.carries_crc32(path),
-            crc32_failed=self._carryover.fails_crc32(path),
+            crc32_verified=crc32.verified_on,
+            crc32_carried=crc32.carried,
+            crc32_failed=crc32.failed,
         )
 
     @cached_property

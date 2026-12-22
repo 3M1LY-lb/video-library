@@ -100,6 +100,21 @@ def staged_media(copies: dict[str, Mock]) -> dict[str, Mock]:
     }
 
 
+def crc32_facts(
+    value: str = '', verified: bool = False, carried: bool = False
+) -> Mock:
+    """Return a double of the CRC32 facts of one video that no test of
+    this run fails (`Carryover.video_crc32`)."""
+    return Mock(
+        spec=['value', 'verified', 'verified_on', 'carried', 'failed'],
+        value=value,
+        verified=verified,
+        verified_on='',
+        carried=carried,
+        failed=False,
+    )
+
+
 class LibraryTests(TestCase):
     """Unit tests for video_library.library.Library."""
 
@@ -4090,15 +4105,8 @@ class LibraryTests(TestCase):
         type(t.library._carryover).kept_crc32 = kept_crc32
         dropped_videos = t.library._carryover.dropped_videos
         dropped_videos.return_value = []
-        fails_crc32 = t.library._carryover.fails_crc32
-        fails_crc32.return_value = False
-        t.library._carryover.crc32_of.side_effect = lambda path: {
-            'e.mkv': ('', False, ''),
-            'm.mkv': ('0000ABCD', True, ''),
-            'x.mkv': ('', False, ''),
-        }.get(path, ('', False, ''))
-        t.library._carryover.carries_crc32.side_effect = lambda path: (
-            path == 'm.mkv'
+        t.library._carryover.video_crc32 = defaultdict(
+            crc32_facts, {'m.mkv': crc32_facts('0000ABCD', True, carried=True)}
         )
         info_file = info_file_class.return_value
         t.library._carryover.leaving_entry_files = []
@@ -4844,10 +4852,11 @@ class LibraryTests(TestCase):
             t.library._carryover.id_folders = {}
             t.library._carryover.dropped_videos.side_effect = lambda _: []
             t.library._kept_videos = {}
-            carryover = t.library._carryover
-            carryover.crc32_of.side_effect = lambda path: facts[path][:3]
-            carryover.carries_crc32.side_effect = lambda path: facts[path][3]
-            carryover.fails_crc32.side_effect = lambda path: facts[path][4]
+            fields = ['value', 'verified', 'verified_on', 'carried', 'failed']
+            t.library._carryover.video_crc32 = {
+                path: Mock(spec=fields, **dict(zip(fields, row, strict=True)))
+                for path, row in facts.items()
+            }
 
             ret = t.library._new_infos
 
