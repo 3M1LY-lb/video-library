@@ -70,10 +70,12 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_resume', autospec=True)
     @patch.object(apply.DriveRun, '_probe', autospec=True)
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
+    @patch.object(apply.DriveRun, '_check_previews', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
     def test_undo(
         t,
         check_journal: MagicMock,
+        check_previews: MagicMock,
         undo_rows: MagicMock,
         probe: MagicMock,
         resume: MagicMock,
@@ -87,6 +89,7 @@ class DriveRunTests(TestCase):
         t.drive_run._journal = Mock(spec=apply.Journal)
         doubles = {
             'check_journal': check_journal,
+            'check_previews': check_previews,
             'probe': probe,
             'resume': resume,
             'undo_failures': undo_failures,
@@ -119,6 +122,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_previews(t.drive_run),
                     call.undo_failures(t.drive_run, MOVE, drive),
                     call.drive.reverse(MOVE),
                     call.undo_failures(t.drive_run, MADE, drive),
@@ -146,6 +150,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_previews(t.drive_run),
                     call.undo_failures(t.drive_run, MOVE, drive),
                     call.drive.reverse(MOVE),
                     call.undo_failures(t.drive_run, MADE, drive),
@@ -165,6 +170,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_previews(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
                     call.record('undo', MOVE),
@@ -172,6 +178,33 @@ class DriveRunTests(TestCase):
                     call.record('undone', MOVE),
                 ],
             )
+
+    @patch.object(apply.DriveRun, '_preview_refusal', autospec=True)
+    def test__check_previews(t, preview_refusal: MagicMock) -> None:
+        t.drive_run._journal = create_autospec(apply.Journal, instance=True)
+        t.drive_run._journal.entries = [
+            apply.Entry(1, 'done', MOVE),
+            apply.Entry(2, 'start', CREATED),
+        ]
+
+        with t.subTest('passes a journal whose preview files stay inside'):
+            preview_refusal.return_value = ''
+
+            ret = t.drive_run._check_previews()
+
+            t.assertIsNone(ret)
+            t.assertEqual(
+                preview_refusal.mock_calls,
+                [call(t.drive_run, MOVE), call(t.drive_run, CREATED)],
+            )
+
+        with t.subTest('stops at a preview file that leaves its folder'):
+            preview_refusal.side_effect = ['', 'preview refusal']
+
+            with t.assertRaises(apply.RunStopped) as caught:
+                t.drive_run._check_previews()
+
+            t.assertEqual(str(caught.exception), 'preview refusal')
 
     @patch.object(apply.DriveRun, '_old_refusal', autospec=True)
     @patch.object(apply.DriveRun, '_new_failure', autospec=True)

@@ -196,6 +196,11 @@ class DriveRun:
             found = counted(problems, 'problem')
             raise RunStopped(f'dry run found {found}, nothing changed')
 
+    def _check_previews(self) -> None:
+        """Raise RunStopped when the preview file of a journal step leaves
+        the preview folder."""
+        raise NotImplementedError
+
     def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
         """Return each problem that the reversal of one step meets in the
         model of the drive."""

@@ -1165,6 +1165,35 @@ class DriveRunTests(TestCase):
                 t.assertIn('not empty, kept: shows/x', ret)
                 t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), text)
 
+    def test_undo_preview_link(t) -> None:
+        create = Row('create', '', 'shows/x/INFO.yaml', '')
+        line = 'preview path leaves the preview folder: shows/x/INFO.yaml'
+        for name, stopped in (
+            ('stops at a done create row', False),
+            ('stops at a create row without its done entry', True),
+        ):
+            with t.subTest(name):
+                t.reset()
+                if stopped:
+                    t.stop('apply', 'done', create)
+                else:
+                    list(t.make(ROWS).apply(real=True))
+                preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+                outside = t.base / 'outside.yaml'
+                outside.write_bytes(preview.read_bytes())
+                preview.unlink()
+                preview.symlink_to(outside)
+                before = snapshot(t.base)
+
+                # A dry run and a real run each stop before any change.
+                dry = t.dry_undo(ROWS)
+                t.assertEqual(dry, ([], line))
+
+                with t.assertRaises(RunStopped) as caught:
+                    list(t.make(ROWS).undo(real=True))
+                t.assertEqual(str(caught.exception), line)
+                t.assertEqual(snapshot(t.base), before)
+
     def test_undo_dry_run(t) -> None:
         moved = t.root / 'shows/x/x.s01e01.mkv'
         folders = ['remove new folder: shows/x', 'remove new folder: shows']
