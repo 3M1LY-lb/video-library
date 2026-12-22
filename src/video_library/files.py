@@ -11,10 +11,10 @@ from typing import BinaryIO
 
 from .controls import escaped
 from .nfo import NFO_LIMIT
+from .wholefile import FILE_MODE
 
-# Plan files are group-writable, so each member of the group of the plan
-# folder can edit them.
-FILE_MODE = 0o664
+# The folders of a plan are group-writable, so each member of the group
+# can add files.
 FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY

@@ -11,9 +11,11 @@ from secrets import token_hex
 from typing import Any
 
 from .controls import escaped
-from .files import FILE_MODE
 from .noreplace import rename
 
+# A shared file is group-writable, so each member of the group of the plan
+# folder can edit it.
+FILE_MODE = 0o664
 _SHOWN = 40
 _PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
 _TEMPORARY_FLAGS = (
