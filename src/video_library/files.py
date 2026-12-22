@@ -11,7 +11,7 @@ from typing import BinaryIO
 
 from .controls import escaped
 from .nfo import NFO_LIMIT
-from .wholefile import FILE_MODE
+from .wholefile import write_whole
 
 # The folders of a plan are group-writable, so each member of the group
 # can add files.
@@ -316,7 +316,7 @@ class PlanFolder:
             target = self._preview / name
             for folder in reversed(target.relative_to(self._path).parents):
                 self._folder(self._path / folder)
-            self._file(target, text)
+            write_whole(target, text.encode(), 'preview file')
 
     @property
     def _preview(self) -> Path:
@@ -333,9 +333,14 @@ class PlanFolder:
         path.chmod(path.stat().st_mode | FOLDER_MODE)
 
     def _file(self, path: Path, text: str) -> None:
-        """Write one file with the shared file mode."""
-        path.write_text(text, encoding='utf-8')
-        path.chmod(FILE_MODE)
+        """Write one plan file. The stop at a folder in its place names
+        the plan file, not the temporary file of the write."""
+        try:
+            write_whole(path, text.encode(), 'plan file')
+        except IsADirectoryError as error:
+            raise IsADirectoryError(
+                error.errno, error.strerror, str(path)
+            ) from error
 
 
 def _check_inside(path: str, place: str) -> None:

@@ -15,7 +15,7 @@ from .noreplace import rename
 
 # A shared file is group-writable, so each member of the group of the plan
 # folder can edit it.
-FILE_MODE = 0o664
+_FILE_MODE = 0o664
 _SHOWN = 40
 _PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
 _TEMPORARY_FLAGS = (
@@ -78,11 +78,11 @@ def write_whole(
         ) from error
     try:
         descriptor = os.open(
-            temporary, _TEMPORARY_FLAGS, mode or FILE_MODE, dir_fd=folder
+            temporary, _TEMPORARY_FLAGS, mode or _FILE_MODE, dir_fd=folder
         )
         try:
             with os.fdopen(descriptor, 'wb') as file:
-                os.fchmod(descriptor, mode or FILE_MODE)
+                os.fchmod(descriptor, mode or _FILE_MODE)
                 file.write(data)
                 file.flush()
                 os.fsync(descriptor)

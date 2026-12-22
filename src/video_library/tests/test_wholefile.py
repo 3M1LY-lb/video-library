@@ -38,7 +38,7 @@ class WriteWholeTests(TestCase):
         t.path.__str__.return_value = 'batch.json'
         t.path.parent.__str__.return_value = 'films'
 
-    @patch(f'{SRC}.FILE_MODE', new=sentinel.mode)
+    @patch(f'{SRC}._FILE_MODE', new=sentinel.mode)
     @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
     @patch(f'{SRC}.os', autospec=True)
     def test_writes_a_temporary_file_and_replaces_the_file(
