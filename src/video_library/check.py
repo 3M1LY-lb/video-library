@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from collections.abc import Container
 from functools import cached_property
 from pathlib import Path
 
@@ -206,18 +207,14 @@ class PlanCheck:
         folder."""
         return [
             f'preview path leaves the preview folder: {path}'
-            for path in self._leaving_info_paths
+            for path in self._preview_folder.leaving_paths
         ]
 
     @cached_property
-    def _leaving_info_paths(self) -> list[str]:
-        """The paths of `_planned_info_paths` that resolve outside the
-        preview folder, such as through a link."""
-        return [
-            path
-            for path in self._planned_info_paths
-                if not resolves_inside(self._preview, path)
-        ]  # fmt: skip
+    def _preview_folder(self) -> '_PreviewFolder':
+        """The preview folder of the plan, with the paths of
+        `_planned_info_paths`."""
+        return _PreviewFolder(self._preview, self._planned_info_paths)
 
     @property
     def _second_path_problems(self) -> list[str]:
@@ -225,18 +222,14 @@ class PlanCheck:
         preview folder."""
         return [
             f'--preview path leaves its folder: {path}'
-            for path in self._second_leaving_paths
+            for path in self._second_folder.leaving_paths
         ]
 
     @cached_property
-    def _second_leaving_paths(self) -> list[str]:
-        """The paths of `_second_info_paths` that resolve outside the
-        second preview folder, such as through a link."""
-        return [
-            path
-            for path in self._second_info_paths
-                if not resolves_inside(self._second_preview, path)
-        ]  # fmt: skip
+    def _second_folder(self) -> '_PreviewFolder':
+        """The second preview folder, with the paths of
+        `_second_info_paths`."""
+        return _PreviewFolder(self._second_preview, self._second_info_paths)
 
     @property
     def _file_problems(self) -> list[str]:
@@ -500,23 +493,14 @@ class PlanCheck:
     @cached_property
     def _planned_infos(self) -> dict[str, InfoText]:
         """The text of each planned `INFO.yaml` of the preview folder that
-        a test reads, by its path. A missing preview file and a path of
-        `_leaving_info_paths` are left out.
+        a test reads, by its path: the texts of `_preview_folder`.
 
         Raises
         ------
         ValueError
             A preview file is not UTF-8.
         """
-        infos: dict[str, InfoText] = {}
-        for path in self._planned_info_paths:
-            if path in self._leaving_info_paths:
-                continue
-            file = self._preview / path
-            if not file.is_file():
-                continue
-            infos[path] = _read_info(file, path)
-        return infos
+        return self._preview_folder.read_texts()
 
     @property
     def _planned_info_paths(self) -> list[str]:
@@ -667,31 +651,18 @@ class PlanCheck:
 
     @cached_property
     def _second_infos(self) -> dict[str, InfoText]:
-        """The text of each file of `_second_files` whose path
-        `_planned_infos` does not hold, by its path.
+        """The texts of `_second_folder` whose path `_planned_infos` does
+        not hold, by their path. Without a file of `_second_folder`,
+        `_planned_infos` is not read.
 
         Raises
         ------
         ValueError
             A file is not UTF-8.
         """
-        return {
-            path: _read_info(self._second_preview / path, path)
-            for path in self._second_files
-                if path not in self._planned_infos
-        }  # fmt: skip
-
-    @cached_property
-    def _second_files(self) -> list[str]:
-        """The paths of `_second_info_paths` that the second preview
-        folder holds as files. A path of `_second_leaving_paths` is left
-        out."""
-        return [
-            path
-            for path in self._second_info_paths
-                if path not in self._second_leaving_paths
-                and (self._second_preview / path).is_file()
-        ]  # fmt: skip
+        if not self._second_folder.files:
+            return {}
+        return self._second_folder.read_texts(skipped=self._planned_infos)
 
     @property
     def _second_info_paths(self) -> list[str]:
@@ -735,7 +706,7 @@ class PlanCheck:
         """Planned `INFO.yaml` files that both preview folders hold."""
         return [
             f'INFO.yaml in both preview folders: {path}'
-            for path in self._second_files
+            for path in self._second_folder.files
                 if path in self._planned_infos
         ]  # fmt: skip
 
@@ -1202,6 +1173,62 @@ class PlanCheck:
     def _second_info_folders(self) -> list[str]:
         """The library folders of the files of `_second_infos`, sorted."""
         return sorted(path.rpartition('/')[0] for path in self._second_infos)
+
+
+class _PreviewFolder:
+    """A preview folder of the `INFO.yaml` cover test, with the planned
+    `INFO.yaml` paths that the test reads there. The folder is None only
+    without a second preview folder, and the paths are then empty."""
+
+    def __init__(self, folder: Path | None, paths: list[str]) -> None:
+        self._folder = folder
+        self._paths = paths
+
+    def read_texts(self, skipped: Container[str] = ()) -> dict[str, InfoText]:
+        """Return the text of each file of `files` that `skipped` does not
+        hold, by its path.
+
+        Parameters
+        ----------
+        skipped
+            The paths that the call does not read.
+
+        Returns
+        -------
+        dict[str, InfoText]
+            The text of each file that the call reads, by its path.
+
+        Raises
+        ------
+        ValueError
+            A file is not UTF-8.
+        """
+        return {
+            path: _read_info(self._folder / path, path)
+            for path in self.files
+                if path not in skipped
+        }  # fmt: skip
+
+    @cached_property
+    def files(self) -> list[str]:
+        """The paths that the folder holds as files. A path of
+        `leaving_paths` is left out."""
+        return [
+            path
+            for path in self._paths
+                if path not in self.leaving_paths
+                and (self._folder / path).is_file()
+        ]  # fmt: skip
+
+    @cached_property
+    def leaving_paths(self) -> list[str]:
+        """The paths that resolve outside the folder, such as through a
+        link."""
+        return [
+            path
+            for path in self._paths
+                if not resolves_inside(self._folder, path)
+        ]  # fmt: skip
 
 
 def resolve_preview(path: Path, own: Path) -> Path:

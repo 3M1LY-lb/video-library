@@ -11,6 +11,7 @@ from video_library.check import (
     _movie_problems,
     _names_by_folder,
     _order_tag,
+    _PreviewFolder,
     _read_info,
     _reading_line,
     _reading_problems,
@@ -88,7 +89,9 @@ class PlanCheckTests(TestCase):
 
         with t.subTest('finds a preview path that leaves the preview folder'):
             t.plan_check._long_name_sizes = {}
-            t.plan_check._leaving_info_paths = ['a/INFO.yaml']
+            t.plan_check._preview_folder = Mock(
+                spec=['leaving_paths'], leaving_paths=['a/INFO.yaml']
+            )
 
             ret = t.plan_check.problems
 
@@ -97,8 +100,14 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('finds an INFO.yaml in both preview folders'):
-            t.plan_check._leaving_info_paths = []
-            t.plan_check._second_files = ['a/INFO.yaml']
+            t.plan_check._preview_folder = Mock(
+                spec=['leaving_paths'], leaving_paths=[]
+            )
+            t.plan_check._second_folder = Mock(
+                spec=['files', 'leaving_paths'],
+                files=['a/INFO.yaml'],
+                leaving_paths=[],
+            )
             t.plan_check._planned_infos = {
                 'a/INFO.yaml': Mock(spec=['repeated_keys'], repeated_keys={})
             }
@@ -110,8 +119,11 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('finds a --preview path that leaves its folder'):
-            t.plan_check._second_files = []
-            t.plan_check._second_leaving_paths = ['a/INFO.yaml']
+            t.plan_check._second_folder = Mock(
+                spec=['files', 'leaving_paths'],
+                files=[],
+                leaving_paths=['a/INFO.yaml'],
+            )
 
             ret = t.plan_check.problems
 
@@ -125,9 +137,8 @@ class PlanCheckTests(TestCase):
             'shows/show.one/show.one.s01e01e02e03.title.mkv',
         ):
             with t.subTest('finds none in a multi-episode name', path=path):
-                t.plan_check.__dict__.pop('_leaving_info_paths', None)
-                t.plan_check.__dict__.pop('_second_files', None)
-                t.plan_check.__dict__.pop('_second_leaving_paths', None)
+                t.plan_check.__dict__.pop('_preview_folder', None)
+                t.plan_check.__dict__.pop('_second_folder', None)
                 rows = list(VALID)
                 rows[0] = Row('move', 'S/Show.S01E01.mkv', path, '')
                 subtitle = path.replace('.mkv', '.en.srt')
@@ -1812,91 +1823,32 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    @patch.object(PlanCheck, '_leaving_info_paths', new_callable=PropertyMock)
-    @patch(f'{SRC}.InfoText', autospec=True)
+    @patch.object(PlanCheck, '_preview_folder', new_callable=PropertyMock)
+    def test__planned_infos(t, preview_folder: PropertyMock) -> None:
+        preview_folder.return_value = Mock(spec=_PreviewFolder)
+
+        ret = t.plan_check._planned_infos
+
+        t.assertEqual(ret, preview_folder.return_value.read_texts.return_value)
+        preview_folder.return_value.read_texts.assert_called_once_with()
+
+    @patch(f'{SRC}._PreviewFolder', autospec=True)
     @patch.object(PlanCheck, '_planned_info_paths', new_callable=PropertyMock)
-    def test__planned_infos(
-        t,
-        planned_info_paths: PropertyMock,
-        info_text: Mock,
-        leaving_info_paths: PropertyMock,
+    def test__preview_folder(
+        t, planned_info_paths: PropertyMock, preview_folder: Mock
     ) -> None:
-        planned = Mock(spec=['is_file', 'read_text'])
-        missing = Mock(spec=['is_file', 'read_text'])
-        planned_info_paths.return_value = [
-            'shows/planned/INFO.yaml',
-            'shows/missing/INFO.yaml',
-        ]
-        t.preview.__truediv__.side_effect = {
-            'shows/planned/INFO.yaml': planned,
-            'shows/missing/INFO.yaml': missing,
-        }.__getitem__
-        planned.is_file.return_value = True
-        missing.is_file.return_value = False
-        leaving_info_paths.return_value = []
+        ret = t.plan_check._preview_folder
 
-        with t.subTest('reads each planned file that the preview holds'):
-            planned.read_text.side_effect = ['text']
-
-            ret = t.plan_check._planned_infos
-
-            t.assertEqual(
-                ret, {'shows/planned/INFO.yaml': info_text.return_value}
-            )
-            info_text.assert_called_once_with(
-                'text', 'shows/planned/INFO.yaml'
-            )
-            planned.read_text.assert_called_once_with(encoding='utf-8')
-
-        with t.subTest('raises ValueError for a preview file not in UTF-8'):
-            t.plan_check.__dict__.pop('_planned_infos', None)
-            planned.read_text.side_effect = UnicodeDecodeError(
-                'utf-8', b'\xff', 0, 1, 'invalid start byte'
-            )
-
-            with t.assertRaises(ValueError) as caught:
-                t.plan_check._planned_infos
-
-            t.assertEqual(
-                str(caught.exception),
-                'cannot read shows/planned/INFO.yaml: not UTF-8',
-            )
-
-        with t.subTest('leaves out a path that leaves the preview folder'):
-            t.plan_check.__dict__.pop('_planned_infos', None)
-            planned.reset_mock()
-            planned.read_text.side_effect = ['text']
-            leaving_info_paths.return_value = ['shows/planned/INFO.yaml']
-
-            ret = t.plan_check._planned_infos
-
-            t.assertEqual(ret, {})
-            t.assertEqual(planned.mock_calls, [])
-
-    @patch(f'{SRC}.resolves_inside', autospec=True)
-    @patch.object(PlanCheck, '_planned_info_paths', new_callable=PropertyMock)
-    def test__leaving_info_paths(
-        t, planned_info_paths: PropertyMock, resolves_inside: Mock
-    ) -> None:
-        planned_info_paths.return_value = ['in/INFO.yaml', 'out/INFO.yaml']
-        resolves_inside.side_effect = [True, False]
-
-        ret = t.plan_check._leaving_info_paths
-
-        t.assertEqual(ret, ['out/INFO.yaml'])
-        t.assertEqual(
-            resolves_inside.call_args_list,
-            [
-                call(t.preview, 'in/INFO.yaml'),
-                call(t.preview, 'out/INFO.yaml'),
-            ],
+        t.assertEqual(ret, preview_folder.return_value)
+        preview_folder.assert_called_once_with(
+            t.preview, planned_info_paths.return_value
         )
 
-    @patch.object(PlanCheck, '_leaving_info_paths', new_callable=PropertyMock)
-    def test__preview_path_problems(
-        t, leaving_info_paths: PropertyMock
-    ) -> None:
-        leaving_info_paths.return_value = ['a/INFO.yaml']
+    @patch.object(PlanCheck, '_preview_folder', new_callable=PropertyMock)
+    def test__preview_path_problems(t, preview_folder: PropertyMock) -> None:
+        preview_folder.return_value = Mock(
+            spec=['leaving_paths'], leaving_paths=['a/INFO.yaml']
+        )
 
         ret = t.plan_check._preview_path_problems
 
@@ -3331,63 +3283,48 @@ class PlanCheckTests(TestCase):
             },
         )
 
-    @patch(f'{SRC}._read_info', autospec=True)
-    @patch.object(PlanCheck, '_second_files', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_planned_infos', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_second_folder', new_callable=PropertyMock)
     def test__second_infos(
-        t, second_files: PropertyMock, read_info: Mock
+        t, second_folder: PropertyMock, planned_infos: PropertyMock
     ) -> None:
-        second = MagicMock(spec=Path)
-        second.__truediv__.side_effect = lambda path: f'second/{path}'
-        t.plan_check._second_preview = second
-        t.plan_check._planned_infos = {'shows/own/INFO.yaml': sentinel.own}
-        second_files.return_value = [
-            'shows/own/INFO.yaml',
-            'shows/other/INFO.yaml',
-        ]
+        second_folder.return_value = Mock(spec=_PreviewFolder)
 
-        ret = t.plan_check._second_infos
+        with t.subTest('reads each file that the own folder does not hold'):
+            second_folder.return_value.files = ['shows/other/INFO.yaml']
 
-        t.assertEqual(ret, {'shows/other/INFO.yaml': read_info.return_value})
-        read_info.assert_called_once_with(
-            'second/shows/other/INFO.yaml', 'shows/other/INFO.yaml'
-        )
+            ret = t.plan_check._second_infos
 
-    @patch.object(
-        PlanCheck, '_second_leaving_paths', new_callable=PropertyMock
-    )
+            t.assertEqual(
+                ret, second_folder.return_value.read_texts.return_value
+            )
+            second_folder.return_value.read_texts.assert_called_once_with(
+                skipped=planned_infos.return_value
+            )
+
+        with t.subTest('reads no own text without a second file'):
+            t.plan_check.__dict__.pop('_second_infos', None)
+            planned_infos.reset_mock()
+            second_folder.return_value.files = []
+
+            ret = t.plan_check._second_infos
+
+            t.assertEqual(ret, {})
+            planned_infos.assert_not_called()
+
+    @patch(f'{SRC}._PreviewFolder', autospec=True)
     @patch.object(PlanCheck, '_second_info_paths', new_callable=PropertyMock)
-    def test__second_files(
-        t, second_info_paths: PropertyMock, second_leaving_paths: PropertyMock
+    def test__second_folder(
+        t, second_info_paths: PropertyMock, preview_folder: Mock
     ) -> None:
-        second = MagicMock(spec=Path)
-        held = Mock(spec=['is_file'])
-        missing = Mock(spec=['is_file'])
-        held.is_file.return_value = True
-        missing.is_file.return_value = False
-        second.__truediv__.side_effect = {
-            'shows/held/INFO.yaml': held,
-            'shows/missing/INFO.yaml': missing,
-        }.__getitem__
-        t.plan_check._second_preview = second
-        second_info_paths.return_value = [
-            'shows/held/INFO.yaml',
-            'shows/missing/INFO.yaml',
-        ]
-        second_leaving_paths.return_value = []
+        t.plan_check._second_preview = sentinel.second
 
-        with t.subTest('names each path that the folder holds as a file'):
-            ret = t.plan_check._second_files
-            t.assertEqual(ret, ['shows/held/INFO.yaml'])
+        ret = t.plan_check._second_folder
 
-        with t.subTest('leaves out a path that leaves the folder'):
-            t.plan_check.__dict__.pop('_second_files', None)
-            held.reset_mock()
-            second_leaving_paths.return_value = ['shows/held/INFO.yaml']
-
-            ret = t.plan_check._second_files
-
-            t.assertEqual(ret, [])
-            held.is_file.assert_not_called()
+        t.assertEqual(ret, preview_folder.return_value)
+        preview_folder.assert_called_once_with(
+            sentinel.second, second_info_paths.return_value
+        )
 
     @patch.object(PlanCheck, '_placed_videos', new_callable=PropertyMock)
     def test__second_info_paths(t, placed_videos: PropertyMock) -> None:
@@ -3426,9 +3363,11 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
-    @patch.object(PlanCheck, '_second_files', new_callable=PropertyMock)
-    def test__both_preview_problems(t, second_files: PropertyMock) -> None:
-        second_files.return_value = ['shows/a/INFO.yaml', 'shows/b/INFO.yaml']
+    @patch.object(PlanCheck, '_second_folder', new_callable=PropertyMock)
+    def test__both_preview_problems(t, second_folder: PropertyMock) -> None:
+        second_folder.return_value = Mock(
+            spec=['files'], files=['shows/a/INFO.yaml', 'shows/b/INFO.yaml']
+        )
         t.plan_check._planned_infos = {'shows/a/INFO.yaml': sentinel.info}
 
         ret = t.plan_check._both_preview_problems
@@ -3447,33 +3386,11 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, ['movies/b', 'shows/c'])
 
-    @patch(f'{SRC}.resolves_inside', autospec=True)
-    @patch.object(PlanCheck, '_second_info_paths', new_callable=PropertyMock)
-    def test__second_leaving_paths(
-        t, second_info_paths: PropertyMock, resolves_inside: Mock
-    ) -> None:
-        t.plan_check._second_preview = sentinel.second
-        second_info_paths.return_value = ['in/INFO.yaml', 'out/INFO.yaml']
-        resolves_inside.side_effect = [True, False]
-
-        ret = t.plan_check._second_leaving_paths
-
-        t.assertEqual(ret, ['out/INFO.yaml'])
-        t.assertEqual(
-            resolves_inside.call_args_list,
-            [
-                call(sentinel.second, 'in/INFO.yaml'),
-                call(sentinel.second, 'out/INFO.yaml'),
-            ],
+    @patch.object(PlanCheck, '_second_folder', new_callable=PropertyMock)
+    def test__second_path_problems(t, second_folder: PropertyMock) -> None:
+        second_folder.return_value = Mock(
+            spec=['leaving_paths'], leaving_paths=['a/INFO.yaml']
         )
-
-    @patch.object(
-        PlanCheck, '_second_leaving_paths', new_callable=PropertyMock
-    )
-    def test__second_path_problems(
-        t, second_leaving_paths: PropertyMock
-    ) -> None:
-        second_leaving_paths.return_value = ['a/INFO.yaml']
 
         ret = t.plan_check._second_path_problems
 
@@ -3506,6 +3423,122 @@ class PlanCheckTests(TestCase):
                 ),
             ],
         )
+
+
+class PreviewFolderTests(TestCase):
+    """Unit tests for video_library.check._PreviewFolder."""
+
+    def setUp(t) -> None:
+        t.folder = MagicMock(spec=Path)
+        t.preview_folder = _PreviewFolder(
+            t.folder, ['shows/held/INFO.yaml', 'shows/missing/INFO.yaml']
+        )
+
+    @patch(f'{SRC}.resolves_inside', autospec=True)
+    def test_leaving_paths(t, resolves_inside: Mock) -> None:
+        t.preview_folder._paths = [
+            'shows/inside/INFO.yaml',
+            'shows/outside/INFO.yaml',
+        ]
+        resolves_inside.side_effect = [True, False]
+
+        ret = t.preview_folder.leaving_paths
+
+        t.assertEqual(ret, ['shows/outside/INFO.yaml'])
+        t.assertEqual(
+            resolves_inside.call_args_list,
+            [
+                call(t.folder, 'shows/inside/INFO.yaml'),
+                call(t.folder, 'shows/outside/INFO.yaml'),
+            ],
+        )
+
+    def test_files(t) -> None:
+        held = Mock(spec=['is_file'])
+        missing = Mock(spec=['is_file'])
+        held.is_file.return_value = True
+        missing.is_file.return_value = False
+        t.folder.__truediv__.side_effect = {
+            'shows/held/INFO.yaml': held,
+            'shows/missing/INFO.yaml': missing,
+        }.__getitem__
+
+        with t.subTest('names each path that the folder holds as a file'):
+            t.preview_folder.leaving_paths = []
+            ret = t.preview_folder.files
+            t.assertEqual(ret, ['shows/held/INFO.yaml'])
+
+        with t.subTest('leaves out a path that leaves the folder'):
+            t.preview_folder.__dict__.pop('files', None)
+            held.reset_mock()
+            t.preview_folder.leaving_paths = ['shows/held/INFO.yaml']
+
+            ret = t.preview_folder.files
+
+            t.assertEqual(ret, [])
+            held.is_file.assert_not_called()
+
+    @patch(f'{SRC}.InfoText', autospec=True)
+    def test_read_texts(t, info_text: Mock) -> None:
+        held = Mock(spec=['read_text'])
+        skipped = Mock(spec=['read_text'])
+        t.folder.__truediv__.side_effect = {
+            'shows/held/INFO.yaml': held,
+            'shows/skipped/INFO.yaml': skipped,
+        }.__getitem__
+        t.preview_folder.files = [
+            'shows/held/INFO.yaml',
+            'shows/skipped/INFO.yaml',
+        ]
+        held.read_text.return_value = 'held text'
+        skipped.read_text.return_value = 'skipped text'
+
+        with t.subTest('default parameters'):
+            ret = t.preview_folder.read_texts()
+
+            t.assertEqual(
+                ret,
+                {
+                    'shows/held/INFO.yaml': info_text.return_value,
+                    'shows/skipped/INFO.yaml': info_text.return_value,
+                },
+            )
+            t.assertEqual(
+                info_text.call_args_list,
+                [
+                    call('held text', 'shows/held/INFO.yaml'),
+                    call('skipped text', 'shows/skipped/INFO.yaml'),
+                ],
+            )
+            held.read_text.assert_called_once_with(encoding='utf-8')
+
+        with t.subTest('leaves out a skipped path unread'):
+            info_text.reset_mock()
+            skipped.reset_mock()
+
+            ret = t.preview_folder.read_texts(
+                skipped={'shows/skipped/INFO.yaml'}
+            )
+
+            t.assertEqual(
+                ret, {'shows/held/INFO.yaml': info_text.return_value}
+            )
+            t.assertEqual(skipped.mock_calls, [])
+
+        with t.subTest('raises ValueError for a file not in UTF-8'):
+            held.reset_mock()
+            info_text.reset_mock()
+            held.read_text.side_effect = UnicodeDecodeError(
+                'utf-8', b'\xff', 0, 1, 'invalid start byte'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.preview_folder.read_texts()
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read shows/held/INFO.yaml: not UTF-8',
+            )
 
 
 class LabelledBesidePlainTests(TestCase):
