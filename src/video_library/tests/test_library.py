@@ -7806,6 +7806,24 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'shows/x/extras/.nomedia': ''})
 
+    @patch.object(Library, '_placements', new_callable=PropertyMock)
+    def test__videos(t, placements: PropertyMock) -> None:
+        placements.return_value = {
+            's/b.mkv': placement('episode'),
+            's/a.mkv': placement('movie'),
+            's/c.mkv': placement('extra'),
+            's/d.mkv': placement('other'),
+            's/a-thumb.jpg': placement('thumb', extension='jpg'),
+            's/e.mkv': placement('keep'),
+        }
+
+        first = t.library._videos
+        ret = t.library._videos
+
+        t.assertEqual(ret, ['s/a.mkv', 's/b.mkv', 's/c.mkv', 's/d.mkv'])
+        t.assertIs(ret, first)
+        placements.assert_called_once_with()
+
     def test__ruling(t) -> None:
         with t.subTest('returns the catalog ruling of an id'):
             t.catalog.rulings = {'case': sentinel.ruling}
