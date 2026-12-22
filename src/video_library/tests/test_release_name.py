@@ -1,6 +1,11 @@
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
-from video_library.release_name import ReleaseName
+from video_library.release_name import (
+    ReleaseName,
+    _bracket_spans,
+    _replace_brackets,
+)
 
 
 class ReleaseNameTests(TestCase):
@@ -381,8 +386,53 @@ class ReleaseNameTests(TestCase):
             ('X.2001.YT2.0-G', {'channels': '2.0'}),
             ('X.1080p.x264.1.5.1-G', {'resolution': '1080p', 'video': 'AVC'}),
             ('X.S01E01.mkv', {}),
+            ('[' * 4096, {}),
         ):  # fmt: skip
             with t.subTest(name):
                 t.release_name._name = name
                 ret = t.release_name.claims
                 t.assertEqual(ret, expected)
+
+
+class BracketSpansTests(TestCase):
+    """Unit tests for video_library.release_name._bracket_spans."""
+
+    def test_reads_each_group(t) -> None:
+        for text, expected in (
+            ('x[a]y(b)z', [(1, 4), (5, 8)]),
+            ('x[a(b]c)', [(1, 6)]),
+            ('x(a[b)c]', [(1, 6)]),
+            ('x]a[b(c)', [(5, 8)]),
+        ):
+            with t.subTest(text):
+                ret = list(_bracket_spans(text, {'[': ']', '(': ')'}))
+                t.assertEqual(ret, expected)
+
+    def test_ends_a_group_at_its_first_closer(t) -> None:
+        ret = list(_bracket_spans('x[a[b]c]', {'[': ']', '(': ')'}))
+        t.assertEqual(ret, [(1, 6)])
+
+    def test_keeps_a_bracket_outside_a_group(t) -> None:
+        for text in ('x[a', 'x(a', 'x]a)', '[' * 4096):
+            with t.subTest(text[:8]):
+                ret = list(_bracket_spans(text, {'[': ']', '(': ')'}))
+                t.assertEqual(ret, [])
+
+    def test_reads_the_given_kinds(t) -> None:
+        ret = list(_bracket_spans('x(a[b)c]', {'[': ']'}))
+        t.assertEqual(ret, [(3, 8)])
+
+
+class ReplaceBracketsTests(TestCase):
+    """Unit tests for video_library.release_name._replace_brackets."""
+
+    @patch('video_library.release_name._bracket_spans', autospec=True)
+    def test_replaces_each_group(t, bracket_spans: Mock) -> None:
+        bracket_spans.return_value = iter([(1, 4), (5, 8)])
+
+        ret = _replace_brackets('x[a]y(b)z', '#')
+
+        t.assertEqual(ret, 'x#y#z')
+        bracket_spans.assert_called_once_with(
+            'x[a]y(b)z', {'[': ']', '(': ')'}
+        )

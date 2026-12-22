@@ -1,6 +1,7 @@
 """The facts that a release name states about its file."""
 
 import re
+from collections.abc import Iterator
 from itertools import pairwise
 
 from .catalog import (
@@ -19,6 +20,8 @@ EXTENSION = re.compile(
 )
 SITE_PREFIX = re.compile(r'^www\.\S+\s+-\s+', re.IGNORECASE)
 BRACKETS = re.compile(r'\[[^\]]*\]|\([^)]*\)')
+_BRACKET_MARKS = re.compile(r'[][()]')
+_CLOSERS = {'[': ']', '(': ')'}
 CRC32 = re.compile(r'[\[(]([0-9a-f]{8})[\])]', re.IGNORECASE)
 # Each marker has three groups: the season, the episode, and the later
 # episodes of a range. An empty group holds the place of a fact that the
@@ -487,6 +490,21 @@ def _channels(text: str) -> str:
     """Return the channel pair that `text` claims, such as `5.1`, or ''."""
     found = _lead_pair(text) or CODEC_CHANNELS.search(text)
     return '.'.join(found.groups()) if found else ''
+
+
+def _replace_brackets(text: str, mark: str) -> str:
+    """Return `text` with each bracket group of `_bracket_spans` replaced
+    by `mark`."""
+    raise NotImplementedError
+
+
+def _bracket_spans(
+    text: str, closers: dict[str, str]
+) -> Iterator[tuple[int, int]]:
+    """Yield the start and the end of each bracket group of `text` in 1
+    pass. A group runs from the first opener of `closers` that its closer
+    follows to the first closer of its kind."""
+    raise NotImplementedError
 
 
 def _lead_pair(text: str) -> re.Match[str] | None:
