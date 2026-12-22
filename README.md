@@ -634,8 +634,10 @@ changes no mode and no owner.
   whose old path is a listed file under `_removed/`, or whose new path
   equals one with case ignored. A file that moves to `_removed/` takes a
   number before its extension when a listed file holds its path there,
-  such as `INFO.2.yaml`. A batch that replaces a file for the second time
-  lists `_removed/` too, or preflight refuses the taken path.
+  such as `INFO.2.yaml`. The number also skips the path under `_removed/`
+  of each image in an `.actors/` folder that the plan places. A batch that
+  replaces a file for the second time lists `_removed/` too, or preflight
+  refuses the taken path.
 - Each command that reads the listing stops at a listed path that is
   absolute, has a `.`, `..` or empty part, or holds a control character.
 - The save file of a batch holds the listing of the batch in one JSON

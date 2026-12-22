@@ -914,8 +914,8 @@ class Library:
         """The new path of each actor namesake: its path under
         `_removed`.
 
-        `_reserved` does not hold these paths, because that read makes a
-        cycle, so `check` refuses a numbered path that meets one.
+        `_reserved` holds the path under `_removed` of each placed actor
+        image, so that no numbered path takes the path of a namesake.
         """
         return {
             path: self._removed_path(path) for path in self.actor_namesakes
@@ -2337,12 +2337,14 @@ class Library:
 
     @cached_property
     def _reserved(self) -> frozenset[str]:
-        """The paths under `_removed` that listed files hold or that
-        moved-out files take by their own name, with case folded."""
+        """The paths under `_removed` that listed files hold, that
+        moved-out files take by their own name, and that placed actor
+        images can take as namesakes, with case folded."""
         return self._taken | frozenset(
             f'{REMOVED}{path}'.casefold()
             for path, placement in self._placements.items()
                 if placement.kind in ('remove', 'readme')
+                or (placement.kind == 'artwork' and placement.in_actors)
         )  # fmt: skip
 
     def _info_item(self, path: str, target: str) -> InfoItem:
