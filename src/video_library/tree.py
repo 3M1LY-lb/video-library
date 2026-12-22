@@ -50,7 +50,7 @@ _EXTRAS_KINDS = {
 _FILM_KINDS = frozenset(('film', 'collection-film'))
 # A folder name after the season words of the folder of a film of a show,
 # `s<NN>.` or `s<NN>.<k>.`, as `catalog.FILM_FOLDER` gives them.
-_SHOW_FILM = re.compile(r'(?:s[0-9]{2}[.](?:[0-9]+[.])?)?(.+)')
+_SHOW_FILM = re.compile(r'(?:s[0-9]{2}[.](?:[0-9]+[.])?)?(.*)')
 # The Kodi artwork word of a file of a video, before the extension.
 _ARTWORK = re.compile(rf'-(?:{ARTWORK_WORDS})(?=\.[^./]*$)')
 
@@ -410,15 +410,15 @@ class Folder:
         """The slugs of the folder name: whole, and without its year, its
         order tag, and the season words of a film of a show (`_SHOW_FILM`)."""
         return {
-            slug(self.path.rpartition('/')[2]),
-            slug(_SHOW_FILM.fullmatch(self._key_words[0])[1]),
+            slug(self._name),
+            _SHOW_FILM.fullmatch(self._title_name.words)[1],
         }
 
     @property
     def year(self) -> int | None:
         """The year of the folder name in any form, such as `F1 (2001)`, or
         None."""
-        raise NotImplementedError
+        return self._title_name.year
 
     @cached_property
     def copies(self) -> list['Copy']:
@@ -927,7 +927,7 @@ class Holdings:
             folder
             for folder in self._namesakes
                 if folder.place.side == self._side
-                and (self._year is None or folder.key[1] in (None, self._year))
+                and (self._year is None or folder.year in (None, self._year))
         ]  # fmt: skip
 
     @cached_property
