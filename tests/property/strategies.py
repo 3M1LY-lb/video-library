@@ -328,15 +328,48 @@ def departures(draw: st.DrawFn, show: 'Show') -> 'Show':
     )
 
 
+@st.composite
+def kept_neighbours(draw: st.DrawFn, show: 'Show') -> 'Show':
+    """Draw `show` in about half of the draws. In the other draws with a
+    neighbour, draw `show` with a neighbour that keeps the entries of its
+    videos, and with no arrival, no moved video, no fault, and no CRC32 row
+    of a kept video, so that no other stop hides the merge of the kept
+    values. The first kept video and the first video of the neighbour then
+    hold an old CRC32 value under 2 test dates, the older one in the old
+    INFO.yaml of the show. The kept values of 2 old files then meet in 1
+    new INFO.yaml."""
+    if show.neighbour is None or not draw(st.booleans()):
+        return show
+    dates = draw(st.permutations(VERIFIED_DATES[1:]))
+    verified, neighbour_verified = sorted(dates[:2])
+    first, *kept = (episode._replace(result='') for episode in show.kept)
+    video, *videos = show.neighbour.videos
+    neighbour = show.neighbour._replace(
+        videos=(video._replace(crc32=True), *videos),
+        verified=neighbour_verified,
+        kept=True,
+    )
+    return show._replace(
+        kept=(first._replace(crc32=True), *kept),
+        arrivals=(),
+        moved=(),
+        verified=verified,
+        neighbour=neighbour,
+        faults=frozenset(),
+    )
+
+
 class Neighbour(NamedTuple):
     """A second show folder of the library with 1 old INFO.yaml, whose
     videos a rule moves into the season folder of the show. `verified` is
-    the CRC32 test date of its old INFO.yaml, or '' for none. The catalog
-    removes that file without `kept_entries`."""
+    the CRC32 test date of its old INFO.yaml, or '' for none. With `kept`,
+    the catalog removes that file with the file name of each video in
+    `kept_entries`, else without `kept_entries`."""
 
     name: str
     videos: tuple[Episode, ...]
     verified: str = ''
+    kept: bool = False
 
     @property
     def paths(self) -> list[str]:
@@ -662,13 +695,15 @@ class Show(NamedTuple):
 
     @property
     def _neighbour_rules(self) -> str:
-        """The rule that removes the old INFO.yaml of the neighbour without
-        `kept_entries`, and the rule that places its videos in the show."""
+        """The rule that removes the old INFO.yaml of the neighbour, with
+        `_neighbour_entries`, and the rule that places its videos in the
+        show."""
         folder = re.escape(self._neighbour.name)
         return (
             '[[rule]]\n'
             f"match = '^shows/{folder}/INFO[.]yaml$'\n"
             "action = 'remove'\n"
+            f'{self._neighbour_entries}'
             '\n'
             '[[rule]]\n'
             f"match = '^shows/{folder}/s01/'\n"
@@ -676,6 +711,18 @@ class Show(NamedTuple):
             'regular_seasons = 2\n'
             f'{self._group_line}'
         )
+
+    @property
+    def _neighbour_entries(self) -> str:
+        """The `kept_entries` line of the rule that removes the old
+        INFO.yaml of the neighbour: the file name of each of its videos
+        when it keeps them, else ''."""
+        if not self._neighbour.kept:
+            return ''
+        names = ', '.join(
+            f"'{path.rpartition('/')[2]}'" for path in self._neighbour.paths
+        )
+        return f'kept_entries = [{names}]\n'
 
     @property
     def _group_line(self) -> str:

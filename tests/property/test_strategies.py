@@ -26,6 +26,7 @@ from tests.property.strategies import (
     fault_pairs,
     faults,
     held_show_inputs,
+    kept_neighbours,
     missing_keys,
     names,
     neighbours,
@@ -455,6 +456,18 @@ class ShowTests(TestCase):
                 SHOW._replace(neighbour=NEIGHBOUR, arrivals=()),
                 [REMOVE_RULE, *NEIGHBOUR_RULES, KEEP_RULE],
             ),
+            'a neighbour that keeps its entries': (
+                SHOW._replace(
+                    neighbour=NEIGHBOUR._replace(kept=True), arrivals=()
+                ),
+                [
+                    REMOVE_RULE,
+                    NEIGHBOUR_RULES[0]
+                    | {'kept_entries': ['qq.s01e03.jj.mkv']},
+                    NEIGHBOUR_RULES[1],
+                    KEEP_RULE,
+                ],
+            ),
             'a rule group': (
                 CARRY._replace(neighbour=NEIGHBOUR, rule_group='RR'),
                 [
@@ -821,6 +834,44 @@ class FaultPairsTests(TestCase):
         t.assertGreaterEqual(
             ret['both faults beside a kept CRC32 value and a remove rule'],
             0.05,
+        )
+
+
+class KeptNeighboursTests(TestCase):
+    """Tests for tests.property.strategies.kept_neighbours, through
+    held_show_inputs, neighbours, and faults, over 500 draws."""
+
+    def test_kept_neighbours(t) -> None:
+        drawn = (
+            held_show_inputs()
+            .flatmap(neighbours)
+            .flatmap(faults)
+            .flatmap(kept_neighbours)
+        )
+        conditions = {
+            'each neighbour that keeps its entries beside 2 test dates': (
+                lambda show: (
+                    show.neighbour is None
+                    or not show.neighbour.kept
+                    or (
+                        two_dates(show)
+                        and show.verified < show.neighbour.verified
+                        and not (show.arrivals or show.moved or show.faults)
+                    )
+                )
+            ),
+            'kept values of 2 old files under 2 test dates': lambda show: (
+                show.neighbour is not None and show.neighbour.kept
+            ),
+        }
+
+        ret = shares(drawn, conditions)
+
+        t.assertEqual(
+            ret['each neighbour that keeps its entries beside 2 test dates'], 1
+        )
+        t.assertGreaterEqual(
+            ret['kept values of 2 old files under 2 test dates'], 0.05
         )
 
 
