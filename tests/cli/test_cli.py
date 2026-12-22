@@ -544,6 +544,23 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_linked_preview(t) -> None:
+        outside = t.root / 'outside'
+        outside.mkdir()
+        t.out.mkdir()
+        (t.out / 'preview').symlink_to(outside)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            f'plan stopped: bad plan folder {t.out}: folder preview is a '
+            'symbolic link; put the folder itself in place of the link\n',
+        )
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(sorted(outside.iterdir()), [])
+
     def test_plan(t) -> None:
         ret = run(*t.plan_arguments)
 

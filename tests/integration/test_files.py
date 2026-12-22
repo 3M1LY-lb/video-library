@@ -1,9 +1,11 @@
 import os
 import stat
 from pathlib import Path
+from shutil import rmtree
 from tempfile import TemporaryDirectory
 from tracemalloc import get_traced_memory, start, stop
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 from video_library.files import (
     LimitError,
@@ -344,6 +346,16 @@ class PlanFolderTests(TestCase):
             )
             t.assertEqual(sorted(held.iterdir()), [held / 'plan.tsv'])
 
+        with t.subTest('replaces a file at the path of a preview folder'):
+            older = t.root.parent / 'older'
+            (older / 'preview').mkdir(parents=True)
+            (older / 'preview' / 'shows').touch()
+
+            PlanFolder(older).write({}, preview={'shows/INFO.yaml': 'a\n'})
+
+            info = older / 'preview' / 'shows' / 'INFO.yaml'
+            t.assertEqual(info.read_text(), 'a\n')
+
         with t.subTest('keeps the group bit of a shared parent folder'):
             shared = t.root.parent / 'shared'
             shared.mkdir()
@@ -359,3 +371,67 @@ class PlanFolderTests(TestCase):
             t.assertEqual(
                 str(caught.exception), 'path leaves the plan: ../escape.txt'
             )
+
+    def test_refuses_a_linked_folder(t) -> None:
+        outside = t.root.parent / 'outside'
+        outside.mkdir()
+        for folder in ('preview', 'preview/shows', 'preview/shows/x'):
+            with t.subTest(folder):
+                link = t.root / folder
+                link.parent.mkdir(parents=True)
+                link.symlink_to(outside)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.plan_folder.write(
+                        {'plan.tsv': 'rows\n'},
+                        preview={'shows/x/INFO.yaml': 'a\n'},
+                    )
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad plan folder {t.root}: folder {folder} is a '
+                    'symbolic link; put the folder itself in place of the '
+                    'link',
+                )
+                t.assertTrue(link.is_symlink())
+                t.assertEqual(sorted(outside.iterdir()), [])
+                t.assertFalse((t.root / 'plan.tsv').exists())
+            rmtree(t.root)
+
+    def test_refuses_a_linked_preview_folder_without_a_file(t) -> None:
+        outside = t.root.parent / 'outside'
+        outside.mkdir()
+        t.root.mkdir()
+        (t.root / 'preview').symlink_to(outside)
+
+        with t.assertRaisesRegex(ValueError, ': folder preview is a symbol'):
+            t.plan_folder.write({}, preview={})
+
+    @patch.object(PlanFolder, '_folder', autospec=True)
+    def test_refuses_a_folder_that_a_link_replaces(t, folder: Mock) -> None:
+        outside = t.root.parent / 'outside'
+        outside.mkdir()
+        t.root.mkdir()
+
+        def link(plan_folder: PlanFolder, path: Path) -> None:
+            """Make a link in place of the preview folder, after the test
+            for links."""
+            if path.name == 'preview' and not path.is_symlink():
+                path.symlink_to(outside)
+
+        folder.side_effect = link
+
+        with t.assertRaises(NotADirectoryError):
+            t.plan_folder.write({}, preview={'.nomedia': ''})
+
+        t.assertEqual(sorted(outside.iterdir()), [])
+
+    def test_writes_into_a_plan_folder_that_is_a_link(t) -> None:
+        named = t.root.parent / 'named'
+        named.mkdir()
+        t.root.symlink_to(named)
+
+        t.plan_folder.write({'plan.tsv': 'rows\n'}, preview={'.nomedia': ''})
+
+        t.assertEqual((named / 'plan.tsv').read_text(), 'rows\n')
+        t.assertEqual((named / 'preview' / '.nomedia').read_text(), '')
