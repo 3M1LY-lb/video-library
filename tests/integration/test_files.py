@@ -310,6 +310,40 @@ class PlanFolderTests(TestCase):
             )  # fmt: skip
             t.assertEqual(ret, ['plan.tsv', 'preview/movies/y/INFO.yaml'])
 
+        with t.subTest('replaces a link at the path of a plan file'):
+            linked = t.root.parent / 'linked.tsv'
+            linked.write_text('old\n')
+            (t.root / 'plan.tsv').unlink()
+            (t.root / 'plan.tsv').symlink_to(linked)
+
+            t.plan_folder.write({'plan.tsv': 'new\n'}, preview={})
+
+            t.assertEqual(linked.read_text(), 'old\n')
+            t.assertFalse((t.root / 'plan.tsv').is_symlink())
+            t.assertEqual((t.root / 'plan.tsv').read_text(), 'new\n')
+
+        with t.subTest('keeps the old file whole until the new one is whole'):
+            old = t.root.parent / 'old.tsv'
+            old.hardlink_to(t.root / 'plan.tsv')
+
+            t.plan_folder.write({'plan.tsv': 'newer\n'}, preview={})
+
+            t.assertEqual(old.read_text(), 'new\n')
+            t.assertEqual((t.root / 'plan.tsv').read_text(), 'newer\n')
+
+        with t.subTest('names a plan file that is a folder'):
+            held = t.root.parent / 'held'
+            (held / 'plan.tsv').mkdir(parents=True)
+
+            with t.assertRaises(IsADirectoryError) as caught:
+                PlanFolder(held).write({'plan.tsv': 'rows\n'}, preview={})
+
+            t.assertEqual(
+                str(caught.exception),
+                f"[Errno 21] Is a directory: '{held / 'plan.tsv'}'",
+            )
+            t.assertEqual(sorted(held.iterdir()), [held / 'plan.tsv'])
+
         with t.subTest('keeps the group bit of a shared parent folder'):
             shared = t.root.parent / 'shared'
             shared.mkdir()
