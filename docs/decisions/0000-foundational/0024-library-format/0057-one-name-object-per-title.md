@@ -56,3 +56,4 @@ without a title cache. The key is thus the border between the 2 classes.
 - Not built yet: `Film` and `Show` as the only builders of file names.
 - `check` keeps its own readers (0003).
 - Evidence: 0b13b27b, 96b60d15, 4cff20c8, 7ba4e500.
+- Evidence for `FolderName`, the reader of a folder name: f98e8bd1, 82db9377.
