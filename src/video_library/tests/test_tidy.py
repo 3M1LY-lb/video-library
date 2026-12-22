@@ -1158,22 +1158,17 @@ class TidyTests(TestCase):
             'tmdb = 1001\n',
         )
 
+    @patch(f'{SRC}.ShowTitle', autospec=True)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test__show(t, _entry: PropertyMock) -> None:
+    def test__show(t, _entry: PropertyMock, show_title: Mock) -> None:
         _entry.return_value = entry_of('Show X', 2001)
+        t.tidy._folder = 'shows/x.2003'
+        t.batch.folders = ['shows/x.2003', 'shows/Show.X', 'shows/Show.X/s01']
 
-        with t.subTest('takes the name of the cache title'):
-            ret = t.tidy._show
+        ret = t.tidy._show
 
-            t.assertEqual(ret, 'show.x')
-
-        with t.subTest('adds the year when another show folder has the name'):
-            t.tidy.__dict__.pop('_show', None)
-            t.batch.folders = ['shows/x', 'shows/Show.X', 'shows/x/show.x']
-
-            ret = t.tidy._show
-
-            t.assertEqual(ret, 'show.x.2001')
+        t.assertEqual(ret, show_title.return_value.name)
+        show_title.assert_called_once_with('Show X', 2001, 2003, ['Show.X'])
 
     @patch(f'{SRC}.Tidy._owner', autospec=True, return_value='shows/Show X')
     @patch(
