@@ -510,7 +510,10 @@ python3 -I bin/video-library <command> \
   renames the files, creates the new files from `preview/`, and removes
   each emptied old folder. Then it verifies the done rows. A `keep` row
   gets no step, no journal line and no count. Also without `--real`,
-  `apply` stops at a `create` row whose preview file leaves `preview/`.
+  `apply` stops at a `create` row whose preview file leaves `preview/`,
+  and at a row with a path that resolves outside the root, such as
+  through a link, before it reads the drive for that row:
+  `run stopped: path leaves the root: <path>`.
   `delete` also runs the plan check first. When the check refuses an
   input, such as an `INFO.yaml` of `preview/` that is not UTF-8,
   `preflight`, `apply` and `delete` print the reason after `check stopped:`

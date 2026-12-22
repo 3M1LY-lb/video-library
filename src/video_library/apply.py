@@ -89,7 +89,8 @@ class DriveRun:
             self._probe()
             self._resume()
         for row in self._steps:
-            if refusal := self._preview_refusal(row):
+            refusal = self._preview_refusal(row) or self._root_refusal(row)
+            if refusal:
                 raise RunStopped(refusal)
             if self._done(row):
                 yield f'done before: {row.old or row.new}'
@@ -607,14 +608,14 @@ class DriveRun:
                 f'row has an open ruling: {row.old or row.new}; '
                 f"ruling '{row.ruling}' is open in the plan"
             )
+        return self._root_refusal(row)
+
+    def _root_refusal(self, row: Row) -> str:
+        """Return why a path of a row leaves the root, or ''."""
         for path in filter(None, (row.old, row.new)):
             if not self._inside(path):
                 return f'path leaves the root: {path}'
         return ''
-
-    def _root_refusal(self, row: Row) -> str:
-        """Return why a path of a row leaves the root, or ''."""
-        raise NotImplementedError
 
     def _refuse(self, row: Row) -> None:
         """Raise RunStopped when the tool refuses a row."""
