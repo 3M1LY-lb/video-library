@@ -907,8 +907,10 @@ changes no mode and no owner.
   `movies/f1.2001/f1.2001.jpg`, and `staging/f1.2001.grp_Art.jpg` becomes
   `movies/f1.2001/f1.2001.art.jpg`. When 2 video stems start the name, the
   image follows the longer stem. The image waits for an open case of its
-  video, as a thumb does. Some images keep the result that they have
-  without this rule:
+  video, as a thumb does. An image that has its new path already gets a
+  `keep` row. An image that has its new path in another case gets a `move`
+  row, which `check` refuses as for each other file. Some images keep the
+  result that they have without this rule:
 
   - an image whose name holds an empty word after the stem, such as
     `__art`;
@@ -918,10 +920,7 @@ changes no mode and no owner.
     `en`, `2` or `copy1`, or the word `sample`;
   - an image whose name holds a part of a Kodi stack, such as `cd2`;
   - an image in a folder with the name of a video, such as
-    `staging/f1.2001.grp.extras/cover.jpg`;
-  - an image that has its new path already, or its new path in another
-    case, such as `movies/f1.2001/f1.2001.jpg` beside
-    `movies/f1.2001/f1.2001.mkv` under a rule with `movie = 'f1.2001'`.
+    `staging/f1.2001.grp.extras/cover.jpg`.
 
   An image with a web address goes to `_removed/` first. `plan` stops
   with `image without a video: <old path>; give it an action rule above

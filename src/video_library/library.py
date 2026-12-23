@@ -805,29 +805,14 @@ class Library:
         """The new path of each episode thumb and of each image that
         follows its video: the new stem of its video, the tail of the old
         name (`Placement.image_tail`), such as `-thumb`, and the extension
-        of the image.
-
-        Raises
-        ------
-        ValueError
-            An image that follows its video has its new path already, case
-            ignored: it stops as an unplanned file.
-        """
+        of the image."""
         targets = {}
-        unmoved = []
         for path, video in self._thumb_videos.items():
             placement = self._placements[path]
             stem = self._video_targets[video].rsplit('.', 1)[0]
-            target = f'{stem}{placement.image_tail}.{placement.extension}'
-            targets[path] = target
-            if (
-                placement.kind == 'image'
-                and target.casefold() == path.casefold()
-            ):
-                unmoved.append(path)
-        if unmoved:
-            paths = escaped(', '.join(unmoved))
-            raise ValueError(_UNPLANNED_STOP.format(paths))
+            targets[path] = (
+                f'{stem}{placement.image_tail}.{placement.extension}'
+            )
         return targets
 
     @cached_property
