@@ -547,6 +547,7 @@ class PlacementTests(TestCase):
             ('movies/C/F 1/extras/A b.pdf', 'a.b.pdf'),
             ('movies/F 1/extras/More/A b.pdf', 'more/a.b.pdf'),
             ('shows/X/extras/.nomedia', '.nomedia'),
+            ('shows/X/extras/.NoMedia', '.nomedia'),
             ('shows/X/extras/READ ME', 'read.me'),
         ):
             with t.subTest(path):
@@ -555,6 +556,25 @@ class PlacementTests(TestCase):
                 ret = t.placement.extra_inner
 
                 t.assertEqual(ret, expected)
+
+        for path, fault, shown in (
+            ('X/extras/\u0416.pdf', 'name without a stem', '\u0416.pdf'),
+            ('X/extras/\x1b.pdf', 'name without a stem', r'\x1b.pdf'),
+            ('X/extras/.DS_Store', 'name without a stem', '.DS_Store'),
+            ('X/extras/---', 'name without a stem', '---'),
+            ('X/extras/___/a.pdf', 'folder without a name', '___/a.pdf'),
+        ):
+            with t.subTest('raises ValueError for an empty name', path=path):
+                t.placement._path = f'shows/{path}'
+
+                with t.assertRaises(ValueError) as caught:
+                    t.placement.extra_inner
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"new {fault} in the rule '^': shows/X/extras/{shown}; "
+                    'give it an action rule above each rule that fits it',
+                )
 
     def test__name_language(t) -> None:
         for path, expected in (

@@ -261,6 +261,50 @@ class HeldExtrasTests(TestCase):
         )
         t.assertEqual(code, 0)
 
+    def test_name_without_a_letter_or_digit(t) -> None:
+        files = [SHOW.video, 'extras/\u0416.pdf']
+        info = info_of([SHOW.video], [SHOW.video])
+
+        with t.subTest('keeps the file in a folder that keeps its name'):
+            rows, _, code = planned(
+                t.base / 'keep', SHOW, SHOW.folder, files, info
+            )
+
+            t.assertIn(['keep', *[f'{SHOW.folder}/{files[1]}'] * 2], rows)
+            t.assertEqual(code, 0)
+
+        with t.subTest('stops in a folder that gets a new name'):
+            # Two cycles, because the action rule that the stop names lets
+            # the second run pass.
+            base = t.base / 'move'
+
+            with t.assertRaises(ValueError) as caught:
+                planned(base, SHOW, 'shows/Old', files, info)
+
+            stop = str(caught.exception)
+            t.assertEqual(
+                stop,
+                'new name without a stem in the rule '
+                f"'^shows/Old/extras/[^.]': shows/Old/{files[1]}; give it an "
+                'action rule above each rule that fits it',
+            )
+
+            path = stop.partition("': ")[2].partition('; ')[0]
+            action = f"[[rule]]\nmatch = '^{path}$'\naction = 'remove'\n\n"
+            inputs = {
+                'catalog': base / 'catalog.toml',
+                'texts': base / 'texts',
+            } | {
+                key: base / f'{key}.tsv'
+                for key in ('listing', 'streams', 'damage', 'crc32')
+            }
+            text = inputs['catalog'].read_text()
+            inputs['catalog'].write_text(f'{action}{text}')
+            rows, _, code = plan_and_check(inputs, base, SHOW)
+
+            t.assertIn(['remove', path, f'_removed/{path}'], rows)
+            t.assertEqual(code, 0)
+
     def test_nomedia_under_the_rule_of_the_extras(t) -> None:
         for number, folder in enumerate(('shows/x', 'shows/Old Name')):
             with t.subTest(folder=folder):
