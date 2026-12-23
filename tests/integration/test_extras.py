@@ -35,6 +35,24 @@ VIDEO_CASES = {
     'an episode code in the name': ['x.s01e01.clip.mkv'],
     'a subtitle': ['Clip.en.srt', 'Clip.mkv'],
 }
+# The files of `extras/` of each case with a file that is no video.
+OTHER_CASES = {
+    'a book': ['Book One.PDF', 'Clip.mkv'],
+    'a picture': ['Photo 1.jpg', 'Clip.mkv'],
+    'a picture of a show folder': ['poster.jpg', 'Clip.mkv'],
+    'an .nfo file': ['Clip.mkv', 'Clip.nfo'],
+}
+# The files of `extras/` of a folder with another name, each with its new
+# name, where `x` stands for the name of the new folder.
+MOVED = {
+    'more/{x}.s01e01.clip.mkv': '{x}.s01e01.clip.mkv',
+    'y 2.mkv': '{x}.y.2.mkv',
+    'y 2.en.srt': '{x}.y.2.en.srt',
+    'y 2.nfo': '{x}.y.2.nfo',
+    'more/Book One.PDF': 'more/book.one.pdf',
+    'Photo 1.jpg': 'photo.1.jpg',
+    'poster.jpg': 'poster.jpg',
+}
 
 
 def catalog_of(held: Held, folder: str) -> str:
@@ -71,6 +89,11 @@ def planned(
     return the rows, the new INFO.yaml, and the exit code of `check`."""
     paths = (f'{folder}/INFO.yaml', *(f'{folder}/{name}' for name in files))
     inputs = inputs_of(base, info, catalog_of(held, folder), paths)
+    for path in paths:
+        if path.endswith('.nfo'):
+            copy = inputs['texts'] / path
+            copy.parent.mkdir(exist_ok=True)
+            copy.write_text('<episodedetails></episodedetails>\n')
     return plan_and_check(inputs, base, held)
 
 
@@ -112,7 +135,7 @@ class HeldExtrasTests(TestCase):
 
     def test_folder_that_keeps_its_name(t) -> None:
         for number, (held, (name, extras)) in enumerate(
-            product((SHOW,), VIDEO_CASES.items())
+            product((SHOW,), (VIDEO_CASES | OTHER_CASES).items())
         ):
             with t.subTest(name, folder=held.folder):
                 files = [
@@ -145,4 +168,98 @@ class HeldExtrasTests(TestCase):
                     ],
                 )
                 t.assertEqual(new, old)
+                t.assertEqual(code, 0)
+
+    def test_folder_that_gets_a_new_name(t) -> None:
+        for number, held in enumerate((SHOW,)):
+            with t.subTest(folder=held.folder):
+                side, name = held.folder.split('/')
+                moved = {
+                    f'extras/{old.format(x=name)}': (
+                        f'extras/{new.format(x=name)}'
+                    )
+                    for old, new in MOVED.items()
+                }
+                moved[held.video] = held.video
+                keys = [
+                    [path.rpartition('/')[2] for path in paths]
+                    for paths in (moved, moved.values())
+                ]
+                clips = [
+                    [name for name in names if name.endswith('.mkv')]
+                    for names in keys
+                ]
+
+                rows, new, code = planned(
+                    t.base / f'{number}',
+                    held,
+                    f'{side}/Old Name',
+                    list(moved),
+                    info_of(clips[0], clips[0]),
+                )
+
+                t.assertCountEqual(
+                    rows,
+                    [
+                        *(
+                            [
+                                'move',
+                                f'{side}/Old Name/{old}',
+                                f'{held.folder}/{path}',
+                            ]
+                            for old, path in moved.items()
+                        ),
+                        *info_rows(f'{side}/Old Name', held.folder),
+                        ['create', '', f'{held.folder}/extras/.nomedia'],
+                        *(
+                            ['rmdir', f'{side}/Old Name{folder}', '']
+                            for folder in ('', '/extras', '/extras/more')
+                        ),
+                    ],
+                )
+                t.assertEqual(new, info_of(clips[1], clips[1]))
+                t.assertEqual(code, 0)
+
+    def test_film_rule_with_a_show(t) -> None:
+        held = Held(
+            'movies/x.2001', 'x.2001.mkv', "movie = 'x.2001'\nshow = 'y'\n"
+        )
+        files = [held.video, 'extras/Book One.pdf', 'extras/Clip One.mkv']
+        info = info_of(['Clip One.mkv', held.video], ['Clip One.mkv'])
+
+        rows, _, code = planned(t.base / 'x', held, held.folder, files, info)
+
+        t.assertCountEqual(
+            rows,
+            [
+                *(
+                    ['keep', f'{held.folder}/{path}', f'{held.folder}/{path}']
+                    for path in files
+                ),
+                *info_rows(held.folder, held.folder),
+                ['create', '', f'{held.folder}/extras/.nomedia'],
+            ],
+        )
+        t.assertEqual(code, 0)
+
+    def test_nomedia_under_the_rule_of_the_extras(t) -> None:
+        for number, folder in enumerate(('shows/x', 'shows/Old Name')):
+            with t.subTest(folder=folder):
+                old = f'{folder}/extras/.nomedia'
+                new = 'shows/x/extras/.nomedia'
+                base = t.base / f'{number}'
+                inputs = inputs_of(
+                    base,
+                    info_of(['Clip.mkv'], ['Clip.mkv']),
+                    catalog_of(SHOW, folder).replace('/[^.]', '/'),
+                    (f'{folder}/INFO.yaml', f'{folder}/extras/Clip.mkv', old),
+                )
+
+                rows, _, code = plan_and_check(inputs, base, SHOW)
+
+                action = 'keep' if old == new else 'move'
+                t.assertEqual(
+                    [row for row in rows if '.nomedia' in f'{row}'],
+                    [[action, old, new]],
+                )
                 t.assertEqual(code, 0)

@@ -239,6 +239,13 @@ class Placement:
         return '' if named else self._path
 
     @property
+    def extra_inner(self) -> str:
+        """The path below `extras/` of a file of the kind `extra_file`, such
+        as `more/book.one.pdf`, with each name in the form that `slug`
+        gives."""
+        raise NotImplementedError
+
+    @property
     def title_holds_label(self) -> bool:
         """Whether the new name doubles the label or loses the old title:
         the title starts or ends with the label words, or a title follows
@@ -802,6 +809,7 @@ class ShowFile(Protocol):
     title: str
     extra_name: str
     held_path: str
+    extra_inner: str
     extension: str
     regular_seasons: int | None
     episode_digits: int | None

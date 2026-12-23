@@ -1421,11 +1421,13 @@ class LibraryTests(TestCase):
                 'a.mkv': episode,
                 'b.mkv': extra,
                 'c.mkv': placement('movie'),
+                'd.mkv': placement('extra'),
             }
             t.library._rules = {
                 'a.mkv': rule(show='x', regular_seasons=1),
                 'b.mkv': rule(show='x', regular_seasons=1),
                 'c.mkv': rule(movie='m.2001', show='x'),
+                'd.mkv': rule(movie='m.2001', show='x', extra=True),
             }
 
             ret = t.library._show_members
@@ -2344,6 +2346,30 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'movies/coll/extras/coll.c.mkv')
             t.assertEqual(extra_path.mock_calls, [call('movies/coll', extra)])
             film_class.of.assert_called_once_with(t.library._rules['x/c.mkv'])
+
+        with t.subTest('places a file of extras/ that is no video'):
+            t.library._rules['shows/x/extras/a.pdf'] = rule(show='x')
+            extra_path.reset_mock()
+            extra_path.return_value = 'shows/x/extras/a.pdf'
+            book = placement('extra_file', extension='pdf')
+
+            ret = t.library._target('shows/x/extras/a.pdf', book)
+
+            t.assertEqual(ret, 'shows/x/extras/a.pdf')
+            t.assertEqual(extra_path.mock_calls, [call('shows/x', book)])
+
+        with t.subTest('places an extra of a film whose rule sets a show'):
+            path = 'movies/m/extras/A.mkv'
+            t.library._rules[path] = rule(movie='m', show='x', extra=True)
+            film_class.return_value.folder = 'movies/m'
+            extra_path.reset_mock()
+            extra_path.return_value = path
+            extra = placement('extra')
+
+            ret = t.library._target(path, extra)
+
+            t.assertEqual(ret, path)
+            t.assertEqual(extra_path.mock_calls, [call('movies/m', extra)])
 
         with t.subTest('takes the target of a kept file'):
             kept_target.return_value = 'shows/x/s01/x.kept.wide.mkv'
@@ -5038,8 +5064,8 @@ class LibraryTests(TestCase):
             'd.mkv': 'shows/z/extras/z.clip.mkv',
             'e.mkv': 'shows/x/s01.film.one/x.s00e900.film.one.mkv',
             'f.mkv': 'movies/c/f1/extras/more/Clip.mkv',
+            'shows/z/extras/.nomedia': 'shows/z/extras/.nomedia',
         }
-        t.library._kept_paths = frozenset({'shows/z/extras/.nomedia'})
 
         ret = t.library._nomedia
 

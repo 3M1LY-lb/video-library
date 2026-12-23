@@ -97,6 +97,47 @@ class PlacementTests(TestCase):
                 'thumb',
             ),
             ('Show/Clip.mkv', {'show': 'x', 'extra': True}, 'extra'),
+            (
+                'shows/x/extras/poster.jpg',
+                {'show': 'x', 'extra': True, 'rest': 'remove'},
+                'extra_file',
+            ),
+            (
+                'movies/c/f1/extras/A.pdf',
+                {'collection': 'c', 'extra': True},
+                'extra_file',
+            ),
+            (
+                'shows/x/extras/a-thumb.jpg',
+                {'show': 'x', 'extra': True},
+                'extra_file',
+            ),
+            (
+                'shows/x/extras/.nomedia',
+                {'show': 'x', 'extra': True},
+                'extra_file',
+            ),
+            ('shows/x/extras/a.srt', {'show': 'x', 'extra': True}, 'subtitle'),
+            ('shows/x/extras/a.mkv', {'show': 'x', 'extra': True}, 'extra'),
+            ('shows/x/extras/a.sfv', {'show': 'x', 'extra': True}, 'remove'),
+            (
+                'shows/x/extras/www.a.txt',
+                {'show': 'x', 'extra': True},
+                'remove',
+            ),
+            (
+                'shows/x/extras/INFO.yaml',
+                {'show': 'x', 'extra': True, 'rest': 'remove'},
+                'unplanned',
+            ),
+            (
+                'shows/x/extras/Info.YAML',
+                {'show': 'x', 'extra': True},
+                'unplanned',
+            ),
+            ('shows/x/extras/a.pdf', {'show': 'x'}, 'unplanned'),
+            ('shows/x/a.pdf', {'show': 'x', 'extra': True}, 'unplanned'),
+            ('extras/a.pdf', {'show': 'x', 'extra': True}, 'unplanned'),
             ('New/empty.show.mkv', {'show': ''}, 'unplanned'),
             ('New/extra.mkv', {'extra': True}, 'unplanned'),
             ('New/film.extra.mkv', {'movie': 'm', 'extra': True}, 'unplanned'),
@@ -137,6 +178,19 @@ class PlacementTests(TestCase):
             ret = t.placement.kind
 
             t.assertEqual(ret, 'image')
+
+        for path, expected in (
+            ('shows/x/extras/a-thumb.jpg', 'thumb'),
+            ('shows/x/extras/a.art.jpg', 'image'),
+        ):
+            with t.subTest('returns the kind of a follower', path=path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', extra=True)
+                t.placement._listed_videos = frozenset({'shows/x/extras/a'})
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, expected)
 
         with t.subTest('returns nfo for a movie .nfo file'):
             t.placement._path = 'Film/film.one.nfo'
@@ -434,6 +488,30 @@ class PlacementTests(TestCase):
                 t.placement._rule = rule(show='x', extra=True, **fields)
 
                 ret = t.placement.held_path
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('is the old path of a file that is no video'):
+            t.placement._path = 'x/extras/A b.pdf'
+            t.placement._rule = rule(show='x', extra=True, name='a', pad=2)
+
+            ret = t.placement.held_path
+
+            t.assertEqual(ret, 'x/extras/A b.pdf')
+
+    def test_extra_inner(t) -> None:
+        for path, expected in (
+            ('shows/X/extras/Book One.PDF', 'book.one.pdf'),
+            ('shows/X/extras/Vol. 1/A b.pdf', 'vol.1/a.b.pdf'),
+            ('movies/C/F 1/extras/A b.pdf', 'a.b.pdf'),
+            ('movies/F 1/extras/More/A b.pdf', 'more/a.b.pdf'),
+            ('shows/X/extras/.nomedia', '.nomedia'),
+            ('shows/X/extras/READ ME', 'read.me'),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement.extra_inner
 
                 t.assertEqual(ret, expected)
 
@@ -1980,7 +2058,8 @@ class ExtraPathTests(TestCase):
         ):
             with t.subTest(held):
                 placement = Mock(
-                    spec=['extra_name', 'extension', 'held_path'],
+                    spec=['kind', 'extra_name', 'extension', 'held_path'],
+                    kind='extra',
                     extra_name='clip.one',
                     extension='mkv',
                     held_path=held,
@@ -1992,7 +2071,8 @@ class ExtraPathTests(TestCase):
 
     def test_takes_the_folder_name_once(t) -> None:
         placement = Mock(
-            spec=['extra_name', 'extension', 'held_path'],
+            spec=['kind', 'extra_name', 'extension', 'held_path'],
+            kind='extra',
             extra_name='coll.clip.one',
             extension='mkv',
             held_path='',
@@ -2004,7 +2084,8 @@ class ExtraPathTests(TestCase):
 
     def test_keeps_the_path_of_a_held_extra(t) -> None:
         placement = Mock(
-            spec=['extra_name', 'extension', 'held_path'],
+            spec=['kind', 'extra_name', 'extension', 'held_path'],
+            kind='extra',
             extra_name='clip.one',
             extension='mkv',
             held_path='movies/coll/extras/more/Clip One.mkv',
@@ -2013,6 +2094,18 @@ class ExtraPathTests(TestCase):
         ret = extra_path('movies/coll', placement)
 
         t.assertEqual(ret, 'movies/coll/extras/more/Clip One.mkv')
+
+    def test_moves_a_file_that_is_no_video_along(t) -> None:
+        placement = Mock(
+            spec=['kind', 'held_path', 'extra_inner'],
+            kind='extra_file',
+            held_path='movies/Coll/extras/More/Book.pdf',
+            extra_inner='more/book.pdf',
+        )
+
+        ret = extra_path('movies/coll', placement)
+
+        t.assertEqual(ret, 'movies/coll/extras/more/book.pdf')
 
 
 class FollowsCodeTests(TestCase):
