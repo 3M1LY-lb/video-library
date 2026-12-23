@@ -2185,6 +2185,11 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
 - Each other `.nfo` file moves to `_removed/`, such as the file of plain
   text `info.nfo` in the example above. A rule that sets `action` or
   `readme` decides its `.nfo` file as it decides each other file.
+  When the text of 1 or more files that `plan` reads and removes gives no
+  XML root element, `plan` prints 1 `note:` line with the count of these
+  files and the count of the empty ones: a size of 0, or only white space
+  or NUL bytes. A damaged file looks the same as a file without a use, so
+  look at the `remove` rows, which hold each path.
 
 `plan` stops at these `.nfo` files:
 
@@ -2226,6 +2231,8 @@ sort title '<sort title>' in <new path>: the sort key is '<sort key>'
 set '<set>' and sort title '<sort title>' in <old path>: the rule holds no collection
 film .nfo with the root 'episodedetails': <new path>
 rule language <new> replaces <old> of the old name: <old path>
+note: plan removes <count> .nfo files without an XML root element
+(<count> empty): a damaged file looks the same; see the remove rows
 ```
 
 - The first note names a film folder with an order tag that the plan
@@ -2264,6 +2271,8 @@ rule language <new> replaces <old> of the old name: <old path>
 - The seventh note names the old path of a subtitle whose rule sets
   `language` and not `tagless`, when its old name holds another
   language. The new name takes the rule language (see Inputs).
+- The last note is 1 line in all for the `.nfo` files without an XML root
+  element (see "Kodi .nfo files").
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer
