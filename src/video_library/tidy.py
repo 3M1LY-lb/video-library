@@ -31,12 +31,14 @@ from .placement import (
     IMAGES,
     LANGUAGE_NAME,
     Placement,
+    episode_codes,
 )
 from .records import printed, record_fields
 from .show_folder import ShowFolder
 from .show_title import ShowTitle
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss, pin_command
+from .whole_title import WholeTitle
 from .wholefile import write_whole
 
 # The side folders whose title folders the show tidy plans.
@@ -1146,6 +1148,8 @@ class Tidy(_Tidy):
             return _Step('ruling', _REMOVE, 'no-code')
         title = self._episodes.get(code)
         if placement.episode_count > 1:
+            if whole := self._whole_title(placement):
+                return _Step('title', self._title_keys(whole), title=whole)
             return _Step(
                 'ruling', self._title_keys(title), 'two-codes', title or ''
             )
@@ -1162,7 +1166,10 @@ class Tidy(_Tidy):
     def _whole_title(self, placement: Placement) -> str:
         """Return the title that the episodes of the video of `placement`
         share, or ''."""
-        raise NotImplementedError
+        titles = [
+            self._episodes.get(code, '') for code in episode_codes(placement)
+        ]
+        return WholeTitle(titles).text
 
     def _title_keys(self, title: str | None) -> str:
         """Return the show keys, with the key `title` when `title` is not
