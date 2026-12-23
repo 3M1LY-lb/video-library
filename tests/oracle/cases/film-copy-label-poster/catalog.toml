@@ -1,0 +1,13 @@
+[[rule]]
+match = '^in/film[.]one[.]extended[.]mkv$'
+movie = 'film.one.2001'
+label = 'extended'
+
+[[rule]]
+match = '^in/film[.]one[.]3d'
+movie = 'film.one.2001'
+label = '3d.hsbs'
+
+[[rule]]
+match = '^in/'
+movie = 'film.one.2001'
