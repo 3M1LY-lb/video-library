@@ -22,7 +22,15 @@ from .film import Film
 from .film_title import FilmTitle
 from .health import Crc32Table, DamageRecord
 from .kodi import clean_title
-from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
+from .library import (
+    IMAGE_FOLLOWERS,
+    SUBTITLE_FOLDERS,
+    Library,
+    folders_of,
+    matching_video,
+    rule_folder,
+    starts_with_stem,
+)
 from .listing import Listing
 from .names import NAME_LIMIT, long_names, slug, symbol_note
 from .paths import SHOW_NFO, is_video
@@ -32,6 +40,7 @@ from .placement import (
     LANGUAGE_NAME,
     Placement,
     episode_codes,
+    extra_path,
 )
 from .records import printed, record_fields
 from .show_folder import ShowFolder
@@ -468,13 +477,15 @@ class _Tidy:
     @property
     def _placed_videos(self) -> list[tuple[str, str]]:
         """The old and the new path of each row of the plan of `_draft`
-        that moves or keeps a saved video below the target folder."""
+        that moves or keeps a saved video below the target folder, but not
+        of a video of `extras/`."""
         return [
             (row.old, row.new)
             for row in self._draft_plan.rows
                 if row.action in ('move', 'keep')
                 and row.old in self._files
                 and is_video(row.old)
+                and not self._in_extras(row.old)
         ]  # fmt: skip
 
     @property
@@ -578,10 +589,15 @@ class _Tidy:
     @property
     def _catalog(self) -> str:
         """The catalog as TOML text: the ruling tables, the rule of each
-        file that needs a rule of its own, then the rule of the title
-        folder. Raises as `_entry` does."""
+        file that needs a rule of its own, the rule of the extras, then the
+        rule of the title folder. Raises as `_entry` does."""
         return '\n'.join(
-            [*self._ruling_tables, *self._file_tables, self._title_table]
+            [
+                *self._ruling_tables,
+                *self._file_tables,
+                *self._extras_tables(self._steps),
+                self._title_table,
+            ]
         )
 
     @property
@@ -612,13 +628,17 @@ class _Tidy:
     @cached_property
     def _steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder, in the
-        order of a walk: `_nomedia_step` for a file of `_nomedia`, `keep`
-        when the plan of the placed steps leaves the file at its own path,
-        `_info_step` for the old INFO.yaml, and else its placed step."""
+        order of a walk: `_nomedia_step` for a file of `_nomedia`, the
+        placed step of an extra and of a file that a `keep` rule holds,
+        `keep` when the plan of the placed steps leaves the file at its own
+        path, `_info_step` for the old INFO.yaml, and else its placed
+        step."""
         return {
             path: (
                 self._nomedia_step(path)
                 if path in self._nomedia
+                else step
+                if step.rule == 'extra' or step.is_kept
                 else _Step('keep', _KEEP)
                 if path in self._own_paths
                 else self._info_step
@@ -698,9 +718,15 @@ class _Tidy:
     @property
     def _draft(self) -> str:
         """The catalog of the placed steps without rulings, as TOML text:
-        the rule of each file that needs a rule of its own, then the rule
-        of the title folder."""
-        return '\n'.join([*self._draft_tables, self._title_table])
+        the rule of each file that needs a rule of its own, the rule of the
+        extras, then the rule of the title folder."""
+        return '\n'.join(
+            [
+                *self._draft_tables,
+                *self._extras_tables(self._placed_steps),
+                self._title_table,
+            ]
+        )
 
     @property
     def _draft_tables(self) -> list[str]:
@@ -715,10 +741,9 @@ class _Tidy:
     @cached_property
     def _placed_steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder from its
-        placement, in the order of a walk. A file of `_nomedia` gets `keep`
-        without a rule."""
+        placement (`_placed_step`), in the order of a walk."""
         return {
-            path: _Step('keep') if path in self._nomedia else self._step(path)
+            path: self._placed_step(path)
             for path in sorted(self._files, key=lambda path: path.split('/'))
         }
 
@@ -726,7 +751,11 @@ class _Tidy:
         """Return the step of the saved file `path` below the target folder
         from its placement. A file of `_nomedia` gets `keep` without a
         rule."""
-        raise NotImplementedError
+        if path in self._nomedia:
+            return _Step('keep')
+        if self._is_extra(path):
+            return _Step('extra')
+        return self._step(path)
 
     @cached_property
     def _nomedia(self) -> frozenset[str]:
@@ -782,14 +811,18 @@ class _Tidy:
     def _extras_tables(self, steps: dict[str, '_Step']) -> list[str]:
         """Return the rule of the extras, or no rule when it places no file
         of `steps`."""
-        raise NotImplementedError
+        placed = any(step.rule == 'extra' for step in steps.values())
+        return [self._extras_table] if placed else []
 
     @property
     def _extras_table(self) -> str:
         """The rule of the files below `extras/` of the target folder: the
         keys of the rule of the title folder and `extra = true`. Raises as
         `_entry` does."""
-        raise NotImplementedError
+        return (
+            f'[[rule]]\nmatch = {self._pattern(f"{self._folder}/extras")}\n'
+            f'{self._folder_keys}extra = true\n'
+        )
 
     @cached_property
     def records(self) -> list[list[str]]:
@@ -1013,14 +1046,33 @@ class _Tidy:
         `INFO.yaml`, no subtitle without its video, and no file without a
         name of its own (`_named_extras`). A file that follows a video goes
         with that video."""
-        raise NotImplementedError
+        if not self._in_extras(path) or _in_folder(path, ('sample',)):
+            return False
+        kind = self._extra_placement(path).kind
+        if kind == 'unplanned':
+            return False
+        if kind == 'subtitle':
+            return self._is_extra(self._subtitle_video(path))
+        if path not in self._named_extras:
+            return False
+        video = self._stem_video(path)
+        return not video or self._is_extra(video)
 
     @cached_property
     def _named_extras(self) -> frozenset[str]:
         """The path of each file of `extras/` whose name in the new plan
         (`_extra_key`) is not empty and belongs to no other file there.
         `plan` stops at 2 files of 1 new name."""
-        raise NotImplementedError
+        keys = {
+            path: self._extra_key(path)
+            for path in self._files
+                if self._in_extras(path)
+                and not _in_folder(path, ('sample',))
+        }  # fmt: skip
+        counts = Counter(keys.values())
+        return frozenset(
+            path for path, key in keys.items() if key and counts[key] == 1
+        )
 
     def _extra_key(self, path: str) -> str:
         """Return the text of the file `path` of `extras/` that no other
@@ -1028,32 +1080,72 @@ class _Tidy:
         in the INFO.yaml, or the new path of another file. A file that `plan`
         moves out gives its old path. The text is '' for a file whose new
         name holds no letter and no digit."""
-        raise NotImplementedError
+        placement = self._extra_placement(path)
+        if placement.kind == 'remove':
+            return path
+        try:
+            new = extra_path(rule_folder(self._extras_rule), placement)
+        except ValueError:
+            return ''
+        if placement.kind != 'extra':
+            return new
+        if new != path and not placement.extra_name:
+            return ''
+        return new.rpartition('/')[2]
 
     def _stem_video(self, path: str) -> str:
         """Return the video that the image or the `.nfo` file `path` of
         `extras/` follows by its stem, or ''."""
-        raise NotImplementedError
+        placement = self._extra_placement(path)
+        if path.lower().endswith('.nfo'):
+            stem = path.rpartition('.')[0]
+        elif placement.kind in IMAGE_FOLLOWERS:
+            stem = placement.image_owner
+        else:
+            return ''
+        return next(
+            (
+                video
+                for video in self._files
+                    if is_video(video)
+                    and video.rpartition('.')[0] == stem
+            ),
+            '',
+        )  # fmt: skip
 
     def _in_extras(self, path: str) -> bool:
         """Return whether the saved file `path` lies below `extras/` of the
         target folder."""
-        raise NotImplementedError
+        return path.startswith(f'{self._folder}/extras/')
 
     def _extra_placement(self, path: str) -> Placement:
         """Return the placement of the saved file `path` under the rule of
         the extras."""
-        raise NotImplementedError
+        return Placement(path, self._extras_rule, listed_videos=self._videos)
 
     @cached_property
     def _extras_rule(self) -> Rule | None:
         """The rule of `_extras_table`, as `plan` reads it."""
-        raise NotImplementedError
+        return Catalog(self._extras_table).rule(f'{self._folder}/extras/')
 
     def _subtitle_video(self, path: str) -> str:
         """Return the video that `plan` finds for the subtitle `path` of
         `extras/`, or ''."""
-        raise NotImplementedError
+        base = _code(path, self._extra_placement(path))[0]
+        *folders, name = path.removeprefix(f'{base}/').split('/')
+        videos = [
+            video
+            for video in self._files
+                if is_video(video)
+                and video.rpartition('/')[0] == base
+        ]  # fmt: skip
+        return matching_video(
+            videos,
+            name.rpartition('.')[0],
+            key=folders[1] if len(folders) > 1 else '',
+            in_subs=bool(folders),
+            by_episode=False,
+        )
 
     def _pattern(self, folder: str) -> str:
         """Return the match of each path below `folder` except a file of
@@ -1208,6 +1300,8 @@ class Tidy(_Tidy):
             return _Step('ruling', _REMOVE, 'sample')
         if parts == ['INFO.yaml']:
             return _Step('remove', _REMOVE)
+        if self._in_extras(path):
+            return _Step('ruling', _KEEP, 'held-extra')
         if (
             len(parts) == 1
             and self._stays
@@ -1335,7 +1429,7 @@ class Tidy(_Tidy):
     @property
     def _folder_keys(self) -> str:
         """The keys of the rule of the title folder: the show keys."""
-        raise NotImplementedError
+        return self._show_keys
 
     @cached_property
     def _show_keys(self) -> str:
@@ -1600,6 +1694,8 @@ class FilmTidy(_Tidy):
             return _Step('ruling', _REMOVE, 'sample')
         if path == f'{self._folder}/INFO.yaml':
             return _Step('remove', _REMOVE)
+        if self._in_extras(path):
+            return _Step('ruling', _KEEP, 'held-extra')
         if _in_folder(path, ('extras',)):
             return _Step('ruling', _REMOVE, 'extra')
         if placement.kind == 'unplanned':
@@ -1749,7 +1845,7 @@ class _Step(NamedTuple):
     def is_kept(self) -> bool:
         """Whether a `keep` rule holds the file, with or without a
         ruling."""
-        raise NotImplementedError
+        return self.keys == _KEEP
 
 
 def _rule_table(path: str, keys: str, ruling: str) -> str:
