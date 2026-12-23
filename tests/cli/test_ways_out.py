@@ -156,6 +156,23 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_tidy_damaged_entry(t) -> None:
+        shows = [show(7, 'Show 2001', 2000), show(9, 'Show', 1999)]
+        write_library(t.base, ['show.2001'], shows)
+        damaged = t.base / 'cache' / 'tv' / '9.json'
+        damaged.write_text('{}')
+
+        # Two cycles, because the remedy changes the cache.
+        asked = t.tidy('show.2001')
+
+        t.assertIn('question:', asked.stdout)
+        t.assertIn('skipped: tv/9.json: ', asked.stderr)
+
+        damaged.unlink()
+        ret = t.tidy('show.2001')
+
+        t.assert_settled(ret)
+
     def test_tidy_year_word(t) -> None:
         write_library(t.base, ['show.2001'], [show(7, 'Show 2001', 2000)])
 

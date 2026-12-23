@@ -2117,6 +2117,15 @@ class TidyTests(TestCase):
             print_question.assert_called_once_with('question: q')
             _print.assert_not_called()
 
+        with (
+            t.subTest('writes the skipped entries before a question'),
+            patch(f'{SRC}._print_skipped', autospec=True) as print_skipped,
+        ):
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 0)
+            print_skipped.assert_called_once_with(_cache.return_value)
+
         with t.subTest('reports a stop after the write'):
             _print.reset_mock()
             tidy.question = ''
