@@ -2370,12 +2370,17 @@ class TidyInfoTests(TestCase):
             '["Show.X.S02E01.Last.mkv"] in the rule of '
             f'{SHOW}/INFO.yaml in catalog.toml, then run plan again; '
             'where the old entry has an episode code or a range key over '
-            'kept videos only, put that key in place of the file name; a '
-            'range key that also covers a placed video has no hand step'
+            'kept videos only, put that key in place of the file name; for a '
+            'range key that also covers a placed video, the stop of plan '
+            'names the step'
         )
         stop = (
             f'plan stopped: kept videos without kept entries: {files[3]}; '
-            'kept_entries leaves out an entry of each'
+            'kept_entries leaves out an entry of each; give '
+            f'"{SHOW}/INFO.yaml" the rule below, above each rule that '
+            'fits it\n[[rule]]\n'
+            'match = "^shows/show\\\\.x/INFO\\\\.yaml\\\\Z"\n'
+            'action = "remove"\nkept_entries = ["{}"]\n'
         )
         crc32 = ''.join(
             f"  {path.rpartition('/')[2]}: '0000000{count}'\n"
@@ -2387,15 +2392,17 @@ class TidyInfoTests(TestCase):
             entry('s02e01-s02e02', '720p'),
             crc32=f'crc32:\n{crc32}crc32_verified: 2001-01-01\n',
         )
-        for label, info, edit in (
+        for label, info, key, edit in (
             (
                 'an entry under the file name',
                 old_info(*files[1:]),
+                'Show.X.S02E01.Last.mkv',
                 uncommented,
             ),
             (
                 'an entry under a range key',
                 ranged,
+                's02e01-s02e02',
                 kept_entry('s02e01-s02e02'),
             ),
         ):
@@ -2411,7 +2418,7 @@ class TidyInfoTests(TestCase):
 
                 t.assertEqual(codes, [0, 1, 1], printed)
                 t.assertIn(note, printed.splitlines())
-                t.assertIn(stop, printed.splitlines())
+                t.assertIn(stop.format(key), printed)
 
                 after = info_run(
                     base / 'kept',
@@ -2446,7 +2453,11 @@ class TidyInfoTests(TestCase):
             t.assertIn(named, printed.splitlines())
             t.assertIn(
                 'plan stopped: kept videos without kept entries: '
-                f'{covered[2]}; kept_entries leaves out an entry of each',
+                f'{covered[2]}; kept_entries leaves out an entry of each; '
+                f'in the rule of "{SHOW}/INFO.yaml", leave out '
+                '"s01e01-s01e02", which also covers a video that the plan '
+                'places, and give each kept video of such a key a rule that '
+                'places it at its own path or under another name',
                 printed.splitlines(),
             )
 

@@ -6,6 +6,7 @@ from functools import cached_property
 from typing import NamedTuple
 
 from .catalog import Rule
+from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped
 from .episode_name import EpisodeName
 from .files import LimitError
@@ -18,6 +19,7 @@ from .info import (
     InfoText,
     covers,
     entry_key,
+    key_covers,
     key_owner,
     rekeyed,
 )
@@ -421,6 +423,31 @@ class Carryover:
             kept[folder] = {key: blocks[key] for key in rule.kept_entries}
         return kept
 
+    def _way_out(self, folder: str, entries: dict[str, str]) -> '_WayOut':
+        """Return the way out of a stop on `kept_entries`, where the old
+        INFO.yaml of `folder` holds `entries`: the lines of a rule with the
+        held keys of its rule and the keys of `_video_keys`. A key of
+        `_covering_keys` stops the plan again, so the way out then names
+        that key. Without a key of a kept video, the way out takes the key
+        out of the rule."""
+        raise NotImplementedError
+
+    def _video_keys(self, folder: str, entries: dict[str, str]) -> list[str]:
+        """Return the key of `entries` of each kept video of `folder` that
+        has one: its file name, else the key of `entry_key`."""
+        raise NotImplementedError
+
+    def _covering_keys(self, folder: str, keys: list[str]) -> list[str]:
+        """Return each key of `keys` that, as a kept key, covers a video
+        that the plan places in `folder`. A renamed or moved video that owns
+        a key of `keys` takes its entry along, so no key covers it."""
+        raise NotImplementedError
+
+    def _new_item(self, path: str) -> InfoItem:
+        """Return the INFO.yaml item of the video `path` at its new path,
+        without attributes."""
+        raise NotImplementedError
+
     def _owns(self, path: str) -> bool:
         """Return whether a listed file owns the bare key of its file name
         in the INFO.yaml of its library folder (`key_owner`)."""
@@ -451,6 +478,17 @@ class Carryover:
         """The kept videos of the folders of `_file_folders` that lose
         their old entry (`_dropped_in`)."""
         return self._dropped_in(self._file_folders)
+
+    @cached_property
+    def _dropped_ways(self) -> list['_WayOut']:
+        """The way out of the stop on `_dropped` for each folder of
+        `_dropped_folders`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _dropped_folders(self) -> frozenset[str]:
+        """The library folder of each video of `_dropped`."""
+        raise NotImplementedError
 
     @cached_property
     def _lost_folders(self) -> list[str]:
@@ -964,6 +1002,20 @@ def _covered_error(
     return ValueError(
         f'kept entries cover new files: {escaped(listed)}; {escaped(parts)}'
     )
+
+
+class _WayOut(NamedTuple):
+    """The way out of a stop on `kept_entries`: the clause that ends the
+    stop, and the catalog lines that the clause names."""
+
+    text: str
+    lines: tuple[str, ...] = ()
+
+
+def _entries_stop(text: str, ways: list[_WayOut]) -> ValueError:
+    """Return the stop `text` with its ways out. Each catalog line is a
+    note of the error, so that `plan` prints it on a line of its own."""
+    raise NotImplementedError
 
 
 class _VideoCrc32(NamedTuple):

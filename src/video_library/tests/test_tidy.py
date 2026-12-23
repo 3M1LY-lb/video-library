@@ -712,8 +712,9 @@ class _TidyTests(TestCase):
                     'rule of shows/Show.X/INFO.yaml in catalog.toml, then '
                     'run plan again; where the old entry has an episode '
                     'code or a range key over kept videos only, put that '
-                    'key in place of the file name; a range key that also '
-                    'covers a placed video has no hand step'
+                    'key in place of the file name; for a range key that '
+                    'also covers a placed video, the stop of plan names '
+                    'the step'
                 ),
             ),
             ('is empty without the line of _entries_line', '', ''),

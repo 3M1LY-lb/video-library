@@ -2,6 +2,7 @@
 inputs of `parity_inputs` (`tests.property.parity`), and the tests of the
 harness."""
 
+import re
 import sys
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -24,6 +25,14 @@ from tests.property.strategies import (
     parity_inputs,
 )
 
+# The output of a stop of `plan` on `kept_entries`: the stop that the
+# reference also prints, then the way out, which only the candidate prints.
+WAY_OUT = re.compile(
+    rb'(?P<stop>plan stopped: (?:kept videos without kept entries: [^;\n]+; '
+    rb'kept_entries leaves out an entry of each|no entry [^;\n]+))'
+    rb'; (?:give ".+" the rule below|in the rule of "|the file holds )'
+    rb'.*(?:\n(?:\[\[rule\]\]|(?:match|action|kept_entries) = .+))*\n'
+)
 # A kept video, and a moved video with an old CRC32 value whose test date
 # is the date of the run.
 RUN_DATE = Show(
@@ -229,9 +238,11 @@ class PlanParityTests(TestCase):
         """With the candidate, `plan` gives the exit code, the printed
         lines, and each file of the plan folder that it gives with the
         reference: its table and each new INFO.yaml, byte for byte, or the
-        same stop."""
+        same stop apart from `WAY_OUT`."""
         ret = parity(show)
-        t.assertEqual(ret.candidate, ret.reference)
+        stop = WAY_OUT.fullmatch(ret.candidate['stdout'])
+        known = {'stdout': stop['stop'] + b'\n'} if stop else {}
+        t.assertEqual(ret.candidate | known, ret.reference)
 
 
 class ParityTests(TestCase):

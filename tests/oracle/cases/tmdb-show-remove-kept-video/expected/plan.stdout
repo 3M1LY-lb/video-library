@@ -1,1 +1,5 @@
-plan stopped: kept videos without kept entries: shows/x/s01/x.s01e01.a.mkv; kept_entries leaves out an entry of each
+plan stopped: kept videos without kept entries: shows/x/s01/x.s01e01.a.mkv; kept_entries leaves out an entry of each; give "shows/x/INFO.yaml" the rule below, above each rule that fits it
+[[rule]]
+match = "^shows/x/INFO\\.yaml\\Z"
+action = "remove"
+kept_entries = ["x.s01e01.a.mkv"]

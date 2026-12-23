@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -6097,6 +6098,24 @@ TIDY_ENTRIES = [
 ]
 
 
+# The rule of the old INFO.yaml that a stop of `plan` on `kept_entries`
+# prints.
+WAY_OUT = re.compile(
+    r'; give "shows/x/INFO\.yaml" the rule below, above each rule that fits '
+    r'it\n(\[\[rule\]\]\nmatch = .+\naction = .+\nkept_entries = .+\n)\Z'
+)
+
+
+def check_of(out: Path, plan: Path) -> subprocess.CompletedProcess[str]:
+    """Return the run of `check` on the plan folder `plan` of the tidy in
+    the folder `out`."""
+    return run(
+        'check', '--listing', str(out / 'listing.tsv'),
+        '--plan', str(plan / 'plan.tsv'),
+        '--catalog', str(out / 'catalog.toml'),
+    )  # fmt: skip
+
+
 class TidyCommandTests(TestCase):
     """CLI tests for the video-library tidy command."""
 
@@ -6173,6 +6192,147 @@ class TidyCommandTests(TestCase):
                 'd\t10\tshows/x\n'
                 'f\t10\tshows/x/x.s01e01.mkv\n',
             )
+
+    def test_way_out_of_a_kept_video(t) -> None:
+        extras = ['x.s01e01.mkv', 'extras/x.a.avi', 'extras/x.b.avi']
+        episodes = ['x.s00e01.mkv', 'X.S01E01.X.One.mkv', 'X.S01E02.X.Two.mkv']
+        for number, (label, names, keys, line) in enumerate(
+            (
+                ('keys of file names', extras, ['x.a.avi', 'x.b.avi'], ''),
+                ('the key of an episode code', episodes[:2], ['s01e01'], ''),
+                ('the key of a folder', extras, ['extras'], ''),
+                (
+                    'a range key over kept videos',
+                    episodes,
+                    ['s01e01-s01e02'],
+                    '',
+                ),
+                (
+                    'a rule that keeps 1 of the entries',
+                    extras,
+                    ['x.a.avi', 'x.b.avi'],
+                    'kept_entries = ["x.a.avi"]\n',
+                ),
+                (
+                    'a rule with a key that the old file lacks',
+                    extras,
+                    ['x.a.avi', 'x.b.avi'],
+                    'kept_entries = ["extras/x.a.avi"]\n',
+                ),
+            )
+        ):
+            with t.subTest(label):
+                kept = ''.join(f'  {key}:\n    group: A\n' for key in keys)
+                out, words = t.tidied(
+                    f'{number}',
+                    [
+                        *(('d', f) for f in ('shows', 'shows/x')),
+                        ('d', 'shows/x/extras'),
+                        ('f', 'shows/x/INFO.yaml'),
+                        *(('f', f'shows/x/{name}') for name in names),
+                    ],
+                    f'files:\n{kept}',
+                )
+                catalog = out / 'catalog.toml'
+                # The option `keep` of the ruling of each extra.
+                text = re.sub(
+                    r'(extras/.*\naction = )"remove"',
+                    r'\1"keep"',
+                    catalog.read_text(),
+                )
+                rule = '/INFO\\\\.yaml\\\\Z"\naction = "remove"\n'
+                t.assertEqual(text.count(rule), 1)
+                keeping = text.replace(rule, f'{rule}{line}')
+
+                # Two cycles, because the first stop gives the rule that the
+                # second run reads.
+                catalog.write_text(keeping)
+                stopped = run(*words[1:])
+
+                t.assertEqual(stopped.returncode, 1, stopped.stdout)
+                t.assertRegex(stopped.stdout, WAY_OUT)
+
+                told = WAY_OUT.search(stopped.stdout)[1]
+                catalog.write_text(f'{told}{keeping}')
+                planned = run(*words[1:])
+                checked = check_of(out, out / 'plan')
+
+                t.assertEqual(planned.returncode, 0, planned.stdout)
+                t.assertEqual(checked.returncode, 0, checked.stdout)
+                t.assertIn(
+                    kept,
+                    (out / 'plan/preview/shows/x/INFO.yaml').read_text(),
+                )
+
+    def test_way_out_of_a_range_key(t) -> None:
+        kept = 'shows/x/X.S01E01.X.One.mkv'
+        entries = [
+            *(('d', path) for path in ('shows', 'shows/x')),
+            ('f', 'shows/x/INFO.yaml'),
+            ('f', kept),
+            ('f', 'shows/x/x.s01e02.mkv'),
+        ]
+        out, words = t.tidied(
+            'range', entries, 'files:\n  s01e01-s01e02:\n    group: A\n'
+        )
+        catalog = out / 'catalog.toml'
+        plan = out / 'plan'
+
+        # Two cycles, because the stop says what ends it.
+        stopped = run(*words[1:])
+
+        t.assertEqual(stopped.returncode, 1, stopped.stdout)
+        t.assertEqual(
+            stopped.stdout,
+            f'plan stopped: kept videos without kept entries: {kept}; '
+            'kept_entries leaves out an entry of each; in the rule of '
+            '"shows/x/INFO.yaml", leave out "s01e01-s01e02", which also '
+            'covers a video that the plan places, and give each kept video '
+            'of such a key a rule that places it at its own path or under '
+            'another name\n',
+        )
+
+        text = catalog.read_text()
+        keeping = r'X\\.One\\.mkv\\Z"' + '\naction = "keep"\n'
+        t.assertEqual(text.count(keeping), 1)
+        placing = 'show = "x"\nregular_seasons = 1\ntitle = "x first"\n'
+        catalog.write_text(
+            text.replace(
+                keeping, keeping.replace('action = "keep"\n', placing)
+            )
+        )
+        planned = run(*words[1:])
+        checked = check_of(out, plan)
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(checked.returncode, 0, checked.stdout)
+        t.assertEqual(
+            (plan / 'preview/shows/x/INFO.yaml').read_text().count('group: A'),
+            1,
+        )
+
+    def tidied(
+        t, name: str, entries: list[tuple[str, str]], info: str
+    ) -> tuple[Path, list[str]]:
+        """Run `tidy` on the folder `shows/x` of the saved entries `entries`
+        with the text `info` of its INFO.yaml, in the folder `name`. Return
+        the folder of the tidy and the words of the `plan` command that it
+        prints."""
+        saved = json.loads(save_file_text(entries))
+        saved['root'] = str(t.base / 'drive')
+        t.batch.write_text(json.dumps(saved))
+        store(t.cache, tmdb_show(recent()))
+        texts = t.base / name / 'texts'
+        (texts / 'shows/x').mkdir(parents=True)
+        (texts / 'shows/x/INFO.yaml').write_text(info)
+        out = t.base / name / 'tidy'
+        ret = run(
+            'tidy', 'shows/x', '--batch', str(t.batch),
+            '--cache', str(t.cache), '--out', str(out),
+        )  # fmt: skip
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        command = ret.stdout.splitlines()[-1]
+        return out, shlex.split(command.replace('<texts>', str(texts)))
 
     def test_question(t) -> None:
         out = t.base / 'tidy'

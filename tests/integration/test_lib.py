@@ -1576,6 +1576,52 @@ regular_seasons = 1
 """
 
 
+# The files whose new path has the name of a kept video.
+PLACED_NAMESAKES = (
+    'a video that the plan replaces',
+    'a file that the plan places in a subfolder',
+)
+
+
+def namesake_stop(video: str) -> list[str]:
+    """Return the line of the stop on the kept video `video` of the show
+    `x`, whose key also covers a video that the plan places."""
+    return [
+        (
+            f'kept videos without kept entries: {video}; kept_entries leaves '
+            'out an entry of each; in the rule of "shows/x/INFO.yaml", leave '
+            f'out "{video.rpartition("/")[2]}", which also covers a video '
+            'that the plan places, and give each kept video of such a key a '
+            'rule that places it at its own path or under another name'
+        )
+    ]
+
+
+def stop_lines(stop: Exception) -> list[str]:
+    """Return the text of the stop of a plan, then each line that `plan`
+    prints after it."""
+    return [str(stop), *getattr(stop, '__notes__', [])]
+
+
+def entries_stop(videos: str, info: str, keys: list[str]) -> list[str]:
+    """Return the lines of the stop on the kept videos `videos` without
+    kept entries: the stop, and the lines of the rule that keeps the keys
+    `keys` of the old file `info`."""
+    escaped_path = info.replace('.', r'\\.')
+    listed = ', '.join(f'"{key}"' for key in keys)
+    return [
+        (
+            f'kept videos without kept entries: {videos}; kept_entries leaves '
+            f'out an entry of each; give "{info}" the rule below, above each '
+            'rule that fits it'
+        ),
+        '[[rule]]',
+        rf'match = "^{escaped_path}\\Z"',
+        'action = "remove"',
+        f'kept_entries = [{listed}]',
+    ]
+
+
 def kept_extras_inputs(base: Path, catalog: str) -> dict[str, Path]:
     """Write the plan inputs of a show folder with kept extras and of two
     new extras, and return their paths."""
@@ -5243,11 +5289,13 @@ class WritePlanTests(TestCase):
             '  x.s01e04.mkv:\n'
             '    group: OLD\n'
         )
-        for name, catalog, videos in (
+        for name, catalog, videos, keys in (
             ('a kept entry of another video', KEPT_LATER_CATALOG,
-             'shows/x/x.s01e02.mkv'),
+             'shows/x/x.s01e02.mkv',
+             ['x.s01e04.mkv', 'x.s01e02.mkv']),
             ('a rule without kept entries', REPLACED_INFO_CATALOG,
-             'shows/x/x.s01e02.mkv, shows/x/x.s01e04.mkv'),
+             'shows/x/x.s01e02.mkv, shows/x/x.s01e04.mkv',
+             ['x.s01e02.mkv', 'x.s01e04.mkv']),
         ):  # fmt: skip
             with t.subTest(f'{name} stops the plan'):
                 t.inputs['catalog'].write_text(catalog)
@@ -5256,9 +5304,8 @@ class WritePlanTests(TestCase):
                     write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
                 t.assertEqual(
-                    str(caught.exception),
-                    f'kept videos without kept entries: {videos}'
-                    '; kept_entries leaves out an entry of each',
+                    stop_lines(caught.exception),
+                    entries_stop(videos, 'shows/x/INFO.yaml', keys),
                 )
                 t.assertFalse(t.out.exists())
 
@@ -5290,9 +5337,12 @@ class WritePlanTests(TestCase):
                 write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                str(caught.exception),
-                'kept videos without kept entries: shows/x/x.s01e01.mkv'
-                '; kept_entries leaves out an entry of each',
+                stop_lines(caught.exception),
+                entries_stop(
+                    'shows/x/x.s01e01.mkv',
+                    'shows/x/INFO.yaml',
+                    ['s01e01-s01e04', 'x.s01e01.mkv'],
+                ),
             )
             t.assertFalse(t.out.exists())
 
@@ -5340,10 +5390,12 @@ class WritePlanTests(TestCase):
                 write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                str(caught.exception),
-                'kept videos without kept entries: '
-                'shows/x/s01/Show.X.S01E02.Second.mkv'
-                '; kept_entries leaves out an entry of each',
+                stop_lines(caught.exception),
+                entries_stop(
+                    'shows/x/s01/Show.X.S01E02.Second.mkv',
+                    'shows/x/INFO.yaml',
+                    ['s01e02'],
+                ),
             )
             t.assertFalse(t.out.exists())
 
@@ -5557,9 +5609,14 @@ class WritePlanTests(TestCase):
                     write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
                 t.assertEqual(
-                    str(caught.exception),
-                    f'kept videos without kept entries: {dropped}'
-                    '; kept_entries leaves out an entry of each',
+                    stop_lines(caught.exception),
+                    namesake_stop(dropped)
+                    if other in PLACED_NAMESAKES
+                    else entries_stop(
+                        dropped,
+                        'shows/x/INFO.yaml',
+                        [*kept, dropped.rpartition('/')[2]],
+                    ),
                 )
                 t.assertFalse(t.out.exists())
 
@@ -6939,9 +6996,8 @@ class WritePlanTests(TestCase):
                 write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
 
             t.assertEqual(
-                str(caught.exception),
-                f'kept videos without kept entries: {KEPT_FILM}'
-                '; kept_entries leaves out an entry of each',
+                stop_lines(caught.exception),
+                entries_stop(KEPT_FILM, KEPT_FILM_INFO, ['film.one.mkv']),
             )
 
         with t.subTest('reads the INFO.yaml of a film for a second copy'):
@@ -7156,10 +7212,12 @@ class WritePlanTests(TestCase):
                 write_plan(**inputs, verified_on='2001-02-03', out=out)
 
             t.assertEqual(
-                str(caught.exception),
-                'kept videos without kept entries: '
-                'movies/film.one.2001/bonus.mkv'
-                '; kept_entries leaves out an entry of each',
+                stop_lines(caught.exception),
+                entries_stop(
+                    'movies/film.one.2001/bonus.mkv',
+                    'movies/film.one.2001/INFO.yaml',
+                    ['film.one.2001.mkv', 'bonus.mkv'],
+                ),
             )
 
         with t.subTest('stops at a kept entry without a video'):

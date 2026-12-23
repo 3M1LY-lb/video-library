@@ -420,6 +420,12 @@ def _plan(arguments: Namespace) -> int:
     return 0
 
 
+def _print_stop(stop: Exception) -> None:
+    """Print the text of the stop of a plan, then each note of it on a
+    line of its own: a line for the catalog."""
+    raise NotImplementedError
+
+
 def _print_plan(library: Library, out: Path) -> None:
     """Print the plan folder `out`, the count of the rows and of each
     action, the count of the actor namesakes and of the rulings, and the

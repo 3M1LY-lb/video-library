@@ -1293,7 +1293,21 @@ class CarriedValuesTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'no entry s01e02\\xa0 in shows/x/INFO.yaml',
+                'no entry s01e02\\xa0 in shows/x/INFO.yaml; give '
+                '"shows/x/INFO.yaml" the rule below, above each rule that '
+                'fits it',
+            )
+            t.assertEqual(
+                caught.exception.__notes__,
+                [
+                    '[[rule]]',
+                    r'match = "^shows/x/INFO\\.yaml\\Z"',
+                    'action = "remove"',
+                    (
+                        'kept_entries = ["x.s01e01.mkv", "x.s01e02.mkv", '
+                        '"x.s01e03.mkv"]'
+                    ),
+                ],
             )
             t.assertFalse(out.exists())
 

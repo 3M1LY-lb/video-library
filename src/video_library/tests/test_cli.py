@@ -40,6 +40,15 @@ def plan_check(problems: list[str], notes: list[str]) -> Mock:
     return Mock(spec=['notes', 'problems'], notes=notes, problems=problems)
 
 
+def noted(text: str, notes: list[str]) -> ValueError:
+    """Return a stop of a plan with the text `text` and the notes
+    `notes`."""
+    stop = ValueError(text)
+    for note in notes:
+        stop.add_note(note)
+    return stop
+
+
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
@@ -164,6 +173,8 @@ class MainTests(TestCase):
              '<plan stopped: show rule without regular_seasons: x>\n'),
             (FileNotFoundError(2, 'none', 'l.tsv'),
              "<plan stopped: [Errno 2] none: 'l.tsv'>\n"),
+            (noted('no entry', ['a = 1', 'b = 2']),
+             '<plan stopped: no entry>\n<a = 1>\n<b = 2>\n'),
             (PatternError('missing ), unterminated subpattern', '^a(', 2),
              ('<plan stopped: missing ), unterminated subpattern at '
               'position 2>\n')),
@@ -1839,6 +1850,19 @@ class AddPlanTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(t.stdout.getvalue(), 'plan stopped: bad a\\x1b\n')
             t.print_plan.side_effect = None
+
+        with t.subTest('prints each note of a stop on a line of its own'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.plan_addition.side_effect = noted('no entry', ['a = 1', 'b\x1b'])
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                t.stdout.getvalue(),
+                'plan stopped: no entry\na = 1\nb\\x1b\n',
+            )
 
 
 class NextCommandsTests(TestCase):
