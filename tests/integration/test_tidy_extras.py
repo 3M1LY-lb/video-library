@@ -154,6 +154,64 @@ class TidyExtrasTests(TestCase):
                 )
                 t.assertEqual(values(new), values(info))
 
+    def test_letter_case(t) -> None:
+        for label, title, folder, videos in (
+            ('a show folder', SHOW, 'shows/Show.X', [SHOW.video]),
+            ('a show folder of extras alone', SHOW, 'shows/Show.X', []),
+            (
+                'a show video',
+                SHOW,
+                SHOW.folder,
+                ['s01/Show.X.S01E02.Second.mkv'],
+            ),
+            ('a film folder', FILM, 'movies/Film.X.2001', [FILM.video]),
+            ('a film video', FILM, FILM.folder, ['Film.X.2001.mkv']),
+        ):
+            with t.subTest(label):
+                clutter = f'{folder}/extras/x.sfv'
+                nfo = f'{folder}/extras/Making Of.nfo'
+                kept = [
+                    f'{folder}/{name}'
+                    for name in ['INFO.yaml', *videos, *EXTRAS]
+                ]
+                unnamed = [
+                    f'{folder}/extras/{name}'
+                    for name in (
+                        'Disc 1/Intro.mkv',
+                        'Disc 1/s01e02.mkv',
+                        'Disc 2/Intro.mkv',
+                        'Disc 2/s01e02.mkv',
+                        'other.srt',
+                    )
+                ]
+
+                codes, printed, rows, new = info_run(
+                    t.base / label,
+                    [*kept, *unnamed, nfo, clutter],
+                    old_info(title),
+                    title.document,
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                # The rule of the extras holds in a folder of the new name.
+                t.assertEqual(
+                    ruled(printed),
+                    [(path, 'held-extra') for path in unnamed]
+                    if folder == title.folder
+                    else [],
+                )
+                t.assertCountEqual(
+                    rows_below(rows, folder),
+                    [
+                        *(
+                            ['keep', path, path]
+                            for path in [*kept, *unnamed, nfo]
+                        ),
+                        ['remove', clutter, f'_removed/{clutter}'],
+                    ],
+                )
+                t.assertEqual(new, '')
+
     def test_rename_before_the_plan(t) -> None:
         for title, folder, video, wrong, right in (
             (
@@ -169,6 +227,13 @@ class TidyExtrasTests(TestCase):
                 'Film.X.2001.mkv',
                 f'{FILM.folder}/Film.X.2001.mkv',
                 FILM.video,
+            ),
+            (
+                SHOW,
+                'shows/Show.X',
+                'extras/a.mkv',
+                'shows/Show.X',
+                'extras/a.mkv',
             ),
         ):
             for step, below, name, asked, passed in (

@@ -359,6 +359,37 @@ class _TidyTests(TestCase):
                 {'shows/Show.X/a.mkv'},
                 False,
             ),
+            (
+                'holds beside a file under the rule of the extras',
+                {
+                    'shows/Show.X/a.mkv': title,
+                    'shows/Show.X/extras/b.mkv': tidy._Step('extra'),
+                },
+                {'shows/Show.X/a.mkv'},
+                True,
+            ),
+            (
+                'holds for a video that its own step keeps',
+                {'shows/Show.X/extras/b.mkv': tidy._Step('keep', KEEP)},
+                set(),
+                True,
+            ),
+            (
+                'holds for a video that a ruling keeps',
+                {
+                    'shows/Show.X/extras/b.mkv': tidy._Step(
+                        'ruling', KEEP, 'held-extra'
+                    )
+                },
+                set(),
+                True,
+            ),
+            (
+                'fails for videos under the rule of the extras alone',
+                {'shows/Show.X/extras/b.mkv': tidy._Step('extra')},
+                set(),
+                False,
+            ),
         ):
             with t.subTest(label):
                 _placed_steps.return_value = info | steps
@@ -987,6 +1018,9 @@ class _TidyTests(TestCase):
             for name in ('a.mkv', 'b/a.pdf', 'a.sfv', 'INFO.yaml', 'a.jpg')
         ),
     )
+    @patch.object(
+        tidy._Tidy, '_keeps_extra', autospec=True, return_value=False
+    )
     @patch.object(tidy._Tidy, '_stem_video', autospec=True, return_value='')
     @patch.object(tidy._Tidy, '_subtitle_video', autospec=True)
     @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
@@ -995,6 +1029,7 @@ class _TidyTests(TestCase):
         _extra_placement: Mock,
         _subtitle_video: Mock,
         _stem_video: Mock,
+        _keeps_extra: Mock,
         _named_extras: Mock,
     ) -> None:
         extras = 'shows/Show.X/extras'
@@ -1050,6 +1085,17 @@ class _TidyTests(TestCase):
             ret = t.tidy._is_extra(f'{extras}/b.srt')
 
             t.assertEqual(ret, False)
+
+        _keeps_extra.return_value = True
+        for label, name, placed in (
+            ('takes a kept file without its own name', '$.mkv', True),
+            ('takes a kept subtitle without its video', 'b.srt', True),
+            ('passes a kept INFO.yaml', 'INFO.yaml', False),
+            ('passes a kept sample', 'sample/a.mkv', False),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._is_extra(f'{extras}/{name}')
+                t.assertEqual(ret, placed)
 
     @patch.object(
         tidy._Tidy,
@@ -1166,8 +1212,77 @@ class _TidyTests(TestCase):
                     [f'{extras}/a.mkv'], stem, key, in_subs, False
                 )
 
+    @patch.object(tidy._Tidy, '_is_clutter', autospec=True)
+    def test__keeps_extra(t, _is_clutter: Mock) -> None:
+        t.tidy._case_only = Mock(spec=[])
+        for label, stays, case_only, clutter, kept in (
+            ('keeps an extra of a folder of another case', True, True,
+             False, True),
+            ('leaves clutter to plan', True, True, True, False),
+            ('passes a folder that has its name', True, False, False,
+             False),
+            ('passes a folder that gets a new name', False, True, False,
+             False),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.tidy._stays = stays
+                t.tidy._case_only.return_value = case_only
+                _is_clutter.return_value = clutter
+
+                ret = t.tidy._keeps_extra('shows/Show.X/extras/a.mkv')
+
+                t.assertEqual(ret, kept)
+
+    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    def test__is_clutter(t, _extra_placement: Mock) -> None:
+        extras = 'shows/Show.X/extras'
+        t.tidy._videos = frozenset({f'{extras}/a'})
+        for label, name, kind, clutter in (
+            ('finds a file that plan moves out', 'a.sfv', 'remove', True),
+            ('finds an .nfo file alone', 'b.nfo', 'remove', True),
+            ('passes the .nfo file of a video', 'a.NFO', 'remove', False),
+            ('passes a video', 'a.mkv', 'extra', False),
+        ):
+            with t.subTest(label):
+                _extra_placement.return_value = placement_of(kind)
+
+                ret = t.tidy._is_clutter(f'{extras}/{name}')
+
+                t.assertEqual(ret, clutter)
+
+    @patch.object(
+        tidy._Tidy,
+        '_is_clutter',
+        autospec=True,
+        side_effect=lambda _, path: path.endswith('.sfv'),
+    )
+    @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
+    def test__kept_extras(
+        t, _info_kept: PropertyMock, _is_clutter: Mock
+    ) -> None:
+        extras = 'shows/Show.X/extras'
+        t.tidy._placed_steps = {
+            'shows/Show.X/a.mkv': tidy._Step('title', KEYS),
+            f'{extras}/a.mkv': tidy._Step('extra'),
+            f'{extras}/b.sfv': tidy._Step('extra'),
+        }
+        for label, info_kept, kept in (
+            ('holds each extra that stays', True, {f'{extras}/a.mkv'}),
+            ('is empty beside a new INFO.yaml', False, set()),
+        ):
+            with t.subTest(label):
+                vars(t.tidy).pop('_kept_extras', None)
+                _info_kept.return_value = info_kept
+
+                ret = t.tidy._kept_extras
+
+                t.assertEqual(ret, kept)
+
+    @patch.object(
+        tidy._Tidy, '_keeps_extra', autospec=True, return_value=False
+    )
     @patch.object(tidy._Tidy, '_is_extra', autospec=True, return_value=False)
-    def test__placed_step(t, _is_extra: Mock) -> None:
+    def test__placed_step(t, _is_extra: Mock, _keeps_extra: Mock) -> None:
         t.tidy._nomedia = frozenset({'shows/Show.X/extras/.nomedia'})
         t.tidy._step = Mock(spec=[], return_value=tidy._Step('<step>'))
 
@@ -1189,6 +1304,17 @@ class _TidyTests(TestCase):
 
             t.assertEqual(ret, tidy._Step('extra'))
             _is_extra.assert_called_once_with(
+                t.tidy, 'shows/Show.X/extras/a.mkv'
+            )
+
+        with t.subTest('keeps an extra of a folder of another case'):
+            _keeps_extra.reset_mock()
+            _keeps_extra.return_value = True
+
+            ret = t.tidy._placed_step('shows/Show.X/extras/a.mkv')
+
+            t.assertEqual(ret, tidy._Step('keep', KEEP))
+            _keeps_extra.assert_called_once_with(
                 t.tidy, 'shows/Show.X/extras/a.mkv'
             )
 
@@ -1983,6 +2109,11 @@ class TidyTests(TestCase):
         t.assertEqual(ret, frozenset({('shows/x/s1', 1, 2)}))
         _placement.assert_called_once_with(t.tidy, 'shows/x/s1/a.mkv')
 
+    @patch(
+        f'{SRC}.Tidy._kept_extras',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/extras/d.mkv'}),
+    )
     @patch(f'{SRC}.Tidy._info_step', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
@@ -1991,12 +2122,14 @@ class TidyTests(TestCase):
         _placed_steps: PropertyMock,
         _own_paths: PropertyMock,
         _info_step: PropertyMock,
+        _kept_extras: Mock,
     ) -> None:
         _placed_steps.return_value = {
             'shows/x/INFO.yaml': tidy._Step('remove', 'r'),
             'shows/x/a.srt': tidy._Step('show'),
             'shows/x/b.srt': tidy._Step('show'),
             'shows/x/extras/c.pdf': tidy._Step('extra'),
+            'shows/x/extras/d.mkv': tidy._Step('extra'),
         }
         held = tidy._Step('ruling', KEEP, 'held-extra')
         _placed_steps.return_value['shows/x/extras/e.srt'] = held
@@ -2024,6 +2157,7 @@ class TidyTests(TestCase):
                 'shows/x/a.srt': tidy._Step('keep', KEEP),
                 'shows/x/b.srt': tidy._Step('show'),
                 'shows/x/extras/c.pdf': tidy._Step('extra'),
+                'shows/x/extras/d.mkv': tidy._Step('keep', KEEP),
                 'shows/x/extras/e.srt': held,
                 'shows/x/.nomedia': tidy._Step('<nomedia step>'),
             },
@@ -2528,6 +2662,51 @@ class TidyTests(TestCase):
             ret = t.tidy._case_paths
 
             t.assertEqual(ret, frozenset({'shows/x/A.nfo', 'shows/x/A.srt'}))
+
+    @patch(f'{SRC}._Tidy._info_name', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._files', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_keeps_extra', autospec=True)
+    @patch.object(
+        tidy.Tidy,
+        '_is_extra',
+        autospec=True,
+        side_effect=lambda _, path: '/extras/' in path,
+    )
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='X')
+    def test__info_name(
+        t,
+        _show: PropertyMock,
+        _is_extra: Mock,
+        _keeps_extra: Mock,
+        _files: PropertyMock,
+        note: PropertyMock,
+        _info_name: PropertyMock,
+    ) -> None:
+        info, clip = 'shows/x/INFO.yaml', 'shows/x/extras/a.mkv'
+        for label, found, stop, files, keeps, name in (
+            ('takes the folder of a new file', 'y', '', [info, clip], True,
+             'y'),
+            ('takes the show name beside a kept extra video', '', '',
+             [info, clip], True, 'X'),
+            ('passes a folder that keeps its name', '', '', [info, clip],
+             False, ''),
+            ('passes a folder without an extra video', '', '',
+             [info, 'shows/x/a.mkv', 'shows/x/extras/a.pdf'], True, ''),
+            ('passes a folder without an INFO.yaml', '', '', [clip], True,
+             ''),
+            ('is empty when the plan stops', '', 'note: n', [info, clip],
+             True, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                _info_name.return_value = found
+                note.return_value = stop
+                _files.return_value = files
+                _keeps_extra.return_value = keeps
+
+                ret = t.tidy._info_name
+
+                t.assertEqual(ret, name)
 
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     def test__case_only(t, _show: PropertyMock) -> None:

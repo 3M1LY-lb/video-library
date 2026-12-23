@@ -757,6 +757,27 @@ class _Tidy:
             return _Step('extra')
         return self._step(path)
 
+    def _keeps_extra(self, path: str) -> bool:
+        """Return whether an extra of the path `path` gets `keep` in place
+        of the rule of the extras: the target folder differs from its new
+        name only in letter case, and `plan` does not move the file out.
+        Under the rule, `plan` gives such an extra a new name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_extras(self) -> frozenset[str]:
+        """The path of each file under the rule of the extras that gets
+        `keep` beside the old INFO.yaml: none unless `_info_kept` holds,
+        and no file that `plan` moves out."""
+        raise NotImplementedError
+
+    def _is_clutter(self, path: str) -> bool:
+        """Return whether `plan` moves the file `path` of `extras/` out by
+        its name. An `.nfo` file with the stem of a saved video does not
+        count, because `plan` finds no video of a Kodi `.nfo` file when a
+        `keep` rule holds the video."""
+        raise NotImplementedError
+
     @cached_property
     def _nomedia(self) -> frozenset[str]:
         """The path of each saved `.nomedia` file below the target folder.
