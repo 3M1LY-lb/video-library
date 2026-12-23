@@ -289,3 +289,15 @@ class ReadRegularTests(TestCase):
                     f'journal {path} is not a regular file; give a regular '
                     'file',
                 )
+
+    def test_refuses_a_file_over_the_limit(t) -> None:
+        t.path.write_bytes(b'line\n')
+
+        with t.assertRaises(BadTarget) as caught:
+            read_regular(t.path, 'journal', 4)
+
+        t.assertEqual(
+            str(caught.exception),
+            f'journal {t.path} holds more than 4 bytes; give a journal of '
+            'at most 4 bytes',
+        )

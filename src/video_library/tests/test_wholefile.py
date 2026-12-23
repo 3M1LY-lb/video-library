@@ -423,6 +423,21 @@ class ReadRegularTests(TestCase):
                 t.assertEqual(str(caught.exception), text)
                 t.assertEqual(t.os.close.call_args_list, closes)
 
+    def test_refuses_a_file_over_the_limit(t) -> None:
+        t.os.fstat.return_value.st_mode = S_IFREG
+        file = t.os.fdopen.return_value.__enter__.return_value
+        file.read.return_value = b'lines'
+
+        with t.assertRaises(BadTarget) as caught:
+            read_regular(t.path, 'journal', 4)
+
+        t.assertEqual(
+            str(caught.exception),
+            'journal journal.tsv holds more than 4 bytes; give a journal of '
+            'at most 4 bytes',
+        )
+        file.read.assert_called_once_with(5)
+
 
 class ShownTests(TestCase):
     """Unit tests for video_library.wholefile.shown."""
