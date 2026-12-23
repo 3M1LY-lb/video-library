@@ -1,6 +1,7 @@
 """The title of a video of 2 or more episodes, from their titles."""
 
 import re
+from itertools import pairwise
 from typing import NamedTuple
 
 _ROMAN = ('i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x')
@@ -44,18 +45,24 @@ class WholeTitle:
         """The title of each episode when all are equal, or the text before
         the part markers when the titles are consecutive parts of 1 title,
         or ''."""
-        raise NotImplementedError
+        if len(set(self._titles)) == 1:
+            return self._titles[0]
+        return self._parts[0].title if self._consecutive else ''
 
     @property
     def _parts(self) -> list['_Part']:
         """The part that each title names."""
-        raise NotImplementedError
+        return [_part(title) for title in self._titles]
 
     @property
     def _consecutive(self) -> bool:
         """Whether each part follows the part before it: the same title,
         letter case ignored, and the next number."""
-        raise NotImplementedError
+        return all(
+            after.title.casefold() == before.title.casefold()
+            and after.number == before.number + 1
+            for before, after in pairwise(self._parts)
+        )
 
 
 class _Part(NamedTuple):
@@ -68,4 +75,11 @@ class _Part(NamedTuple):
 def _part(title: str) -> _Part:
     """Return the part that `title` names, or a part without a title when
     `title` ends in no part marker."""
-    raise NotImplementedError
+    marker = _MARKER.search(title)
+    if marker is None:
+        return _Part('', 0)
+    number = marker[marker.lastindex].lower()
+    return _Part(
+        title[: marker.start()].rstrip(_SEPARATORS),
+        int(_VALUES.get(number, number)),
+    )
