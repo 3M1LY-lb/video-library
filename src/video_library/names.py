@@ -4,6 +4,8 @@ most bytes of 1 name of a path. It also holds the range of a TMDb id."""
 import re
 from unicodedata import category, combining, normalize
 
+from .controls import escaped
+
 JOINERS = re.compile(r'[\s._&+/]+')
 DROPPED = re.compile(r'[^a-z0-9 -]')
 LOOSE_HYPHEN = re.compile(r'(?<![a-z0-9])-|-(?![a-z0-9])')
@@ -78,13 +80,25 @@ def symbol_note(title: str, key: str) -> str:
         The `note:` line with the title, each symbol of `_lost_symbols`,
         and `key`, or an empty text for a title that loses no symbol.
     """
-    raise NotImplementedError
+    symbols = _lost_symbols(title)
+    if not symbols:
+        return ''
+    return (
+        f"note: the title '{escaped(title)}' loses "
+        f'{", ".join(symbols)} in its name: to set the words by '
+        f'hand, change the key {key}'
+    )
 
 
 def _lost_symbols(text: str) -> list[str]:
     """Return each symbol that `slug` drops from `text` once, in the
     decomposed form that `slug` reads. A joiner such as `+` is no loss."""
-    raise NotImplementedError
+    symbols = [
+        char
+        for char in _bare(text)
+            if _is_symbol(char) and not JOINERS.fullmatch(char)
+    ]  # fmt: skip
+    return list(dict.fromkeys(symbols))
 
 
 def padded(name: str, width: int) -> str:

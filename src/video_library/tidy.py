@@ -24,7 +24,7 @@ from .health import Crc32Table, DamageRecord
 from .kodi import clean_title
 from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
 from .listing import Listing
-from .names import NAME_LIMIT, long_names, slug
+from .names import NAME_LIMIT, long_names, slug, symbol_note
 from .paths import SHOW_NFO, is_video
 from .placement import (
     ARTWORK,
@@ -925,7 +925,11 @@ class _Tidy:
     def symbol_notes(self) -> list[str]:
         """The `symbol_note` of each title of `_titles` that loses a
         symbol, each once. Raises as `records` does."""
-        raise NotImplementedError
+        return [
+            note
+            for title, key in dict.fromkeys(self._titles)
+                if (note := symbol_note(title, key))
+        ]  # fmt: skip
 
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
@@ -1142,10 +1146,12 @@ class Tidy(_Tidy):
             return _Step('ruling', _REMOVE, 'no-code')
         title = self._episodes.get(code)
         if placement.episode_count > 1:
-            return _Step('ruling', self._title_keys(title), 'two-codes')
+            return _Step(
+                'ruling', self._title_keys(title), 'two-codes', title or ''
+            )
         if title is None:
             return _Step('ruling', self._show_keys, 'missing-code')
-        return _Step('title', self._title_keys(title))
+        return _Step('title', self._title_keys(title), title=title)
 
     @cached_property
     def _episodes(self) -> dict[tuple[int, int], str]:
@@ -1190,7 +1196,20 @@ class Tidy(_Tidy):
     def _titles(self) -> list[tuple[str, str]]:
         """The title of the show, then the title of each step of `_steps`
         that has one, each with the catalog key that sets its words."""
-        raise NotImplementedError
+        return [
+            (
+                self._entry.title,
+                'show of each rule of the show in catalog.toml',
+            ),
+            *(
+                (
+                    step.title,
+                    'title of each rule with this title in catalog.toml',
+                )
+                for step in self._steps.values()
+                    if step.title
+            ),
+        ]  # fmt: skip
 
     @property
     def _show_table(self) -> str:
@@ -1434,7 +1453,12 @@ class FilmTidy(_Tidy):
     def _titles(self) -> list[tuple[str, str]]:
         """The title of the film with the catalog key that sets its
         words."""
-        raise NotImplementedError
+        return [
+            (
+                self._entry.title,
+                'movie of the rule of the film folder in catalog.toml',
+            )
+        ]
 
     @cached_property
     def _movie(self) -> str:

@@ -3223,6 +3223,18 @@ the rule of the video or the key `show` of each rule of the show to a
 shorter text, or for a film the key `movie` of the rule of the film
 folder, then run `plan` again.
 
+The command also prints 1 `note:` line per title that loses a symbol in
+its name: the title of the show or the film, and the title of each
+episode that the catalog names. The line names the title, each lost
+symbol, and the key of `catalog.toml` that sets the words by hand. A
+joiner, such as `+`, gives no note. The note stops nothing, and the exit
+code stays 0:
+
+```text
+note: the title 'Film$X' loses $ in its name: to set the words by hand,
+  change the key movie of the rule of the film folder in catalog.toml
+```
+
 When the plan of the catalog does not stop, the last line is the
 `plan` command that reads the 5 files, with `--verified-on` set to the
 date of the run and the new plan folder `plan` in `--out`. Each option
