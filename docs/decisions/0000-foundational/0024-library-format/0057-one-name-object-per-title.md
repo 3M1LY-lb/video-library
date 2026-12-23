@@ -53,7 +53,8 @@ without a title cache. The key is thus the border between the 2 classes.
 
 - `FilmTitle` gives the key of a film (0053), and `ShowTitle` the key of a
   show (0054).
-- Not built yet: `Film` and `Show` as the only builders of file names.
+- Not built yet: `Show` as the only builder of the names of a show.
 - `check` keeps its own readers (0003).
 - Evidence: 0b13b27b, 96b60d15, 4cff20c8, 7ba4e500.
 - Evidence for `FolderName`, the reader of a folder name: f98e8bd1, 82db9377.
+- Evidence for `Film`: 21cae7f8, e3b1b970, e26858e6, b3af264d, 6247e009.
