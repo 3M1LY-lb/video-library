@@ -213,12 +213,19 @@ def read_regular(path: Path, noun: str, most: int) -> bytes:
     ------
     BadTarget
         `path` is a link, or is not a regular file.
+        The file holds more than `most` bytes.
     OSError
         The open or the read of the file fails.
     """
     descriptor = _open_regular(path, noun, os.O_RDONLY | _REGULAR_FLAGS)
     with os.fdopen(descriptor, 'rb') as file:
-        return file.read(most)
+        data = file.read(most + 1)
+    if len(data) > most:
+        raise BadTarget(
+            f'{noun} {escaped(str(path))} holds more than {most} bytes; '
+            f'give a {noun} of at most {most} bytes'
+        )
+    return data
 
 
 def shown(text: str, cut: int = _SHOWN) -> str:
