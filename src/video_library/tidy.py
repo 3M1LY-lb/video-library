@@ -1052,14 +1052,16 @@ class _Tidy:
 
     @property
     def whole_title_notes(self) -> list[str]:
-        """The note of each video of `_steps` whose title leaves out the
-        part markers of its episodes. Raises as `records` does."""
+        """The note of each video of `_renamed` whose title leaves out the
+        part markers of its episodes, or of each such video of `_steps`
+        when the plan stops (`note`). Raises as `records` does."""
         return [
             f"note: the video '{escaped(path)}' of {step.parts} episodes "
             f"takes the title '{escaped(step.title)}', without its part "
             'markers'
             for path, step in self._steps.items()
                 if step.parts
+                and (self.note or path in self._renamed)
         ]  # fmt: skip
 
     def _is_long(self, new: str) -> bool:
