@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from tracemalloc import get_traced_memory, start, stop
 from typing import Any
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from video_library.files import (
     LimitError,
@@ -16,6 +16,7 @@ from video_library.files import (
     table_lines,
 )
 from video_library.nfo import NFO_LIMIT
+from video_library.wholefile import write_whole
 
 # The line breaks of str.splitlines without LF and CR.
 LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
@@ -34,6 +35,36 @@ def other_device(folder: Path) -> Any:
         return os.stat_result((*facts[:2], facts.st_dev + 1, *facts[3:]))
 
     return patch('video_library.files.os.fstat', new=stand_in)
+
+
+def link_after_removal(link: Path, outside: Path) -> Any:
+    """Return a patch of the removal of the old preview tree: after it, a
+    link to `outside` stands at the path `link`."""
+
+    def stand_in(*arguments: Any, **options: Any) -> None:
+        rmtree(*arguments, **options)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(outside)
+
+    return patch(
+        'video_library.files.shutil.rmtree',
+        autospec=True,
+        side_effect=stand_in,
+    )
+
+
+def link_before_write(folder: Path, moved: Path, outside: Path) -> Any:
+    """Return a patch of the write of a file: before it, `folder` moves to
+    `moved`, and a link to `outside` takes its place."""
+
+    def stand_in(*arguments: Any, **options: Any) -> None:
+        folder.rename(moved)
+        folder.symlink_to(outside)
+        write_whole(*arguments, **options)
+
+    return patch(
+        'video_library.files.write_whole', autospec=True, side_effect=stand_in
+    )
 
 
 class TableLinesTests(TestCase):
@@ -456,24 +487,66 @@ class PlanFolderTests(TestCase):
         with t.assertRaisesRegex(ValueError, ': folder preview is a symbol'):
             t.plan_folder.write({}, preview={})
 
-    @patch.object(PlanFolder, '_folder', autospec=True)
-    def test_refuses_a_folder_that_a_link_replaces(t, folder: Mock) -> None:
+    def test_refuses_a_folder_that_a_link_replaces(t) -> None:
         outside = t.root.parent / 'outside'
-        outside.mkdir()
-        t.root.mkdir()
+        for folder in ('preview', 'preview/shows', 'preview/shows/x'):
+            with t.subTest(folder):
+                outside.mkdir(mode=0o700)
+                swap = link_after_removal(t.root / folder, outside)
 
-        def link(plan_folder: PlanFolder, path: Path) -> None:
-            """Make a link in place of the preview folder, after the test
-            for links."""
-            if path.name == 'preview' and not path.is_symlink():
-                path.symlink_to(outside)
+                with swap, t.assertRaises(ValueError) as caught:
+                    t.plan_folder.write(
+                        {}, preview={'shows/x/INFO.yaml': 'a\n'}
+                    )
 
-        folder.side_effect = link
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad plan folder {t.root}: folder {folder} is a '
+                    'symbolic link; put the folder itself in place of the '
+                    'link',
+                )
+                t.assertEqual(sorted(outside.iterdir()), [])
+                t.assertEqual(outside.stat().st_mode & 0o777, 0o700)
+            rmtree(t.root)
+            rmtree(outside)
 
-        with t.assertRaises(NotADirectoryError):
-            t.plan_folder.write({}, preview={'.nomedia': ''})
+    def test_names_the_whole_path_of_a_folder_that_does_not_open(t) -> None:
+        # The name is too long for a folder.
+        folder = 'x' * 256
+        preview = t.root / 'preview'
+        preview.mkdir(parents=True)
 
-        t.assertEqual(sorted(outside.iterdir()), [])
+        with t.assertRaises(OSError) as caught:
+            t.plan_folder.write(
+                {'plan.tsv': 'rows\n'}, preview={f'{folder}/INFO.yaml': ''}
+            )
+
+        t.assertEqual(
+            str(caught.exception),
+            f"[Errno 36] File name too long: '{preview / folder}'",
+        )
+        t.assertEqual(sorted(t.root.iterdir()), [preview])
+
+    def test_writes_into_the_folder_that_it_opened(t) -> None:
+        for label, folder, name, files, preview in (
+            ('a plan file', '', 'plan.tsv', {'plan.tsv': 'a\n'}, {}),
+            ('a preview file', 'preview/shows', 'x/INFO.yaml', {},
+             {'shows/x/INFO.yaml': 'a\n'}),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.root.parent / label
+                outside, moved = base / 'outside', base / 'moved'
+                (outside / 'x').mkdir(parents=True)
+                plan_folder = PlanFolder(base / 'plan')
+                swap = link_before_write(
+                    base / 'plan' / folder, moved, outside
+                )
+
+                with swap:
+                    plan_folder.write(files, preview=preview)
+
+                t.assertEqual(sorted(outside.rglob('*')), [outside / 'x'])
+                t.assertEqual((moved / name).read_text(), 'a\n')
 
     def test_writes_into_a_plan_folder_that_is_a_link(t) -> None:
         named = t.root.parent / 'named'
