@@ -15,6 +15,28 @@ class ReleaseNameTests(TestCase):
     def setUp(t) -> None:
         t.release_name = ReleaseName('Show.S01E01.1080p.WEB-DL.x264-GRP.mkv')
 
+    def test_show_names(t) -> None:
+        for name, heads in (
+            ('Show X S05', ['Show X']),
+            ('Show.X.s05-s06.WEB', ['Show.X.s05', 'Show.X']),
+            ('Show X (Season 5)', ['Show X']),
+            ('Show.X.Seasons.1-5', ['Show.X']),
+            ('Show X - S05E01', ['Show X']),
+            ('Show X 5x01', ['Show X']),
+            ('Show S5 5x01', ['Show S5', 'Show']),
+            ('Show (X) S05', ['Show (X)']),
+            ('Show X - 05', []),
+            ('Show (X)', []),
+            ('Show X', []),
+            ('Seasons', []),
+            ('Class5', []),
+            ('S05', []),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.show_names
+                t.assertEqual(ret, [name, *heads])
+
     def test_season(t) -> None:
         for name, expected in (
             ('Show.Name.S02E05.Title.1080p.WEB-DL.x264-GRP.mkv', 2),

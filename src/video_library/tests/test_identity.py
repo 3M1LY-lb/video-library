@@ -127,12 +127,25 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test__title(t) -> None:
-        t.identity._name_read = ('F1', '2001')
+    @patch(f'{SRC}.ReleaseName', autospec=True)
+    def test__title(t, release_name: Mock) -> None:
+        t.identity._name_read = ('S1 S05', '2001')
+        with t.subTest('keeps the title of a film'):
+            t.identity._kind = FILM
 
-        ret = t.identity._title
+            ret = t.identity._title
 
-        t.assertEqual(ret, 'F1')
+            t.assertEqual(ret, 'S1 S05')
+
+        with t.subTest('ends before the season word of a series'):
+            vars(t.identity).pop('_title', None)
+            t.identity._kind = SERIES
+            release_name.return_value.show_names = ['S1 S05', 'S1']
+
+            ret = t.identity._title
+
+            t.assertEqual(ret, 'S1')
+            release_name.assert_called_once_with('S1 S05')
 
     def test__name_read(t) -> None:
         ret = t.identity._name_read

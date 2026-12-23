@@ -215,6 +215,13 @@ class ReleaseName:
         return len(self._numbers)
 
     @property
+    def show_names(self) -> list[str]:
+        """Each text that can name the show: the whole name, then the words
+        before each season word, the longest first. A season word is `S05`,
+        `Season 5` or a marker such as `S05E01`."""
+        raise NotImplementedError
+
+    @property
     def title(self) -> str:
         """The episode title as a dotted name, or an empty name."""
         return slug(self._title_text)

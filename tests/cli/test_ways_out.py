@@ -70,6 +70,15 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_identify_season(t) -> None:
+        write_library(t.base, ['show.y'], [show(7, 'Show X', 2001)])
+        videos = ('x.s05e01.mkv', 'x.s05e02.mkv')
+        for name in ('Show.X.S05.1080p-GRP', 'Show X (Season 5)'):
+            with t.subTest(name):
+                ret = t.identify(name, '--type', 'series', videos=videos)
+
+                t.assert_settled(ret)
+
     def test_tidy_pin(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
         write_library(t.base, ['show.x'], shows)
