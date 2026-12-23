@@ -1142,12 +1142,19 @@ changes no mode and no owner.
   the label that its name already holds. A plain library episode beside
   a labelled copy keeps its keep rule without a label when the label
   passes the test of "A plain copy beside a labelled copy".
-- A listed `.nomedia` of a library folder is a kept file when no rule
-  matches it. An unlisted `.nomedia` of an extras folder that gets a new
+- A listed `.nomedia` below `shows/` or `movies/` that no rule matches
+  follows its folder. It gets a `keep` row when another file is in that
+  folder or below it after the plan: a listed file, or a file that the
+  plan creates. A file with a `delete` row counts, because it stays until
+  `delete` runs. A file that the listing does not hold does not count,
+  because the plan does not know it. Else the `.nomedia` gets a `remove`
+  row, so that the plan can remove the folder. Another `.nomedia` that no
+  rule matches is no such file.
+  An unlisted `.nomedia` of an extras folder that gets a new
   extra gets a `create` row: `apply` reports an empty one as
   `done before: <path>` and leaves it, and `preflight` refuses a
   non-empty one with `new path exists: <path>`. A listing that holds the
-  whole library folder gives its `.nomedia` a `keep` row.
+  whole library folder gives its `.nomedia` a `keep` row in place of it.
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a

@@ -39,4 +39,7 @@ as an episode does.
   player.
 - A catalog rule with `collection` and `extra = true` places an extra of
   a film collection.
+- A listed `.nomedia` that no rule matches gets a `keep` row while
+  another file stays in its folder, and a `remove` row when the plan
+  empties the folder, so that the plan can remove the folder.
 - Evidence: a5ad4325, 1572d5fb; README "Plan files", "Inputs".

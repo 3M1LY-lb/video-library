@@ -392,7 +392,7 @@ class Library:
 
     def _action(self, path: str) -> str:
         """Return the action of the row of one listed file."""
-        if path in self.actor_namesakes:
+        if path in self.actor_namesakes or in_removed(self._targets[path]):
             return 'remove'
         if path in self._reflowed:
             return 'move'
@@ -403,11 +403,12 @@ class Library:
     @cached_property
     def _reflowed(self) -> dict[str, str]:
         """The new path of each kept file that the plan renames, by old
-        path."""
+        path. A `.nomedia` file that goes to `_removed` is not one."""
         return {
             path: self._targets[path]
             for path in sorted(self._kept_paths)
                 if self._targets[path] != path
+                and not in_removed(self._targets[path])
         }  # fmt: skip
 
     @cached_property
@@ -758,7 +759,8 @@ class Library:
     def _targets(self) -> dict[str, str]:
         """The new path of each listed file, empty for a deleted file. A
         kept image of `_kept_follows` takes the new path there only when no
-        other file takes that path, case ignored."""
+        other file takes that path, case ignored. A `.nomedia` file of
+        `_left_nomedia` goes to `_removed`."""
         subtitles = {
             path: target for path, (target, _) in self._subtitles.items()
         }
@@ -773,11 +775,12 @@ class Library:
             target.casefold()
             for target in [*targets.values(), *self._kept_follows.values()]
         )
-        return targets | {
+        targets |= {
             path: new
             for path, new in self._kept_follows.items()
                 if taken[new.casefold()] == 1
         }  # fmt: skip
+        return targets | self._left_nomedia(targets)
 
     def _left_nomedia(self, targets: dict[str, str]) -> dict[str, str]:
         """Return the path under `_removed` of each file of `_bare_nomedia`
@@ -785,12 +788,32 @@ class Library:
         ignored: no file at its path of `targets`, no file with a `delete`
         row, which stays until `delete` runs, and no new README.md. Another
         file of `_bare_nomedia` does not hold the folder."""
-        raise NotImplementedError
+        staying = [
+            target or path
+            for path, target in targets.items()
+                if path not in self._bare_nomedia
+        ]  # fmt: skip
+        readmes = map(_readme_path, self._readme_sources)
+        folders = {
+            folder.casefold()
+            for path in [*staying, *readmes]
+            for folder in folders_of(path)
+        }
+        return {
+            path: self._removed_path(path)
+            for path in sorted(self._bare_nomedia)
+                if path.rpartition('/')[0].casefold() not in folders
+        }  # fmt: skip
 
     @cached_property
     def _bare_nomedia(self) -> frozenset[str]:
         """The path of each kept `.nomedia` file that no rule matches."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path in self._kept_paths
+                if path.endswith('/.nomedia')
+                and self._rules[path] is None
+        )  # fmt: skip
 
     @cached_property
     def _video_targets(self) -> dict[str, str]:
@@ -1411,21 +1434,21 @@ class Library:
     @cached_property
     def _readmes(self) -> dict[str, str]:
         """The README.md text of each folder with release notes."""
-        sources: dict[str, list[str]] = {}
-        for path in sorted(self._placements):
-            rule = self._rules[path]
-            if self._placements[path].kind == 'readme' and rule:
-                sources.setdefault(_rule_folder(rule), []).append(path)
         return {
             _readme_path(folder): self._readme(paths)
-            for folder, paths in sorted(sources.items())
+            for folder, paths in sorted(self._readme_sources.items())
         }
 
     @cached_property
     def _readme_sources(self) -> dict[str, list[str]]:
         """The old paths of the release notes of each folder that gets a
         new README.md, in order."""
-        raise NotImplementedError
+        sources: dict[str, list[str]] = {}
+        for path in sorted(self._placements):
+            rule = self._rules[path]
+            if self._placements[path].kind == 'readme' and rule:
+                sources.setdefault(_rule_folder(rule), []).append(path)
+        return sources
 
     @cached_property
     def _nomedia(self) -> dict[str, str]:
