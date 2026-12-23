@@ -40,6 +40,36 @@ class JournalTests(TestCase):
                 [call(1, b'first', JOURNAL), call(2, b'second', JOURNAL)],
             )
 
+    @patch.object(journal, 'read_regular', autospec=True)
+    def test__data(t, read_regular: MagicMock) -> None:
+        with t.subTest('returns the bytes of the journal'):
+            read_regular.return_value = b'line\n'
+
+            ret = t.journal._data
+
+            t.assertEqual(ret, b'line\n')
+            read_regular.assert_called_once_with(
+                JOURNAL, 'journal', 268_435_456
+            )
+
+        for error in (FileNotFoundError, NotADirectoryError):
+            with t.subTest('returns no bytes without a file', error=error):
+                read_regular.reset_mock()
+                read_regular.side_effect = error
+
+                ret = t.journal._data
+
+                t.assertEqual(ret, b'')
+
+        with t.subTest('raises JournalError when the read refuses the path'):
+            read_regular.reset_mock()
+            read_regular.side_effect = journal.BadTarget('refusal')
+
+            with t.assertRaises(journal.JournalError) as caught:
+                _ = t.journal._data
+
+            t.assertEqual(str(caught.exception), 'refusal')
+
     @patch.object(journal, 'append_flushed', autospec=True)
     @patch.object(journal.Journal, 'entries', new_callable=PropertyMock)
     def test_record(

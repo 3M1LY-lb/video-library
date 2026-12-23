@@ -3972,8 +3972,7 @@ class ApplyCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout,
                 f'run stopped: journal {journal} is a symbolic link; put '
-                'the journal itself in place of the link\n'
-                'verify passed: 0 rows\n',
+                'the journal itself in place of the link\n',
             )
             t.assertEqual(ret.stderr, '')
             t.assertEqual(other.read_bytes(), b'')
@@ -3987,10 +3986,28 @@ class ApplyCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout,
                 'run stopped: journal /dev/null is not a regular file; '
-                'give a regular file\n'
-                'verify passed: 0 rows\n',
+                'give a regular file\n',
             )
             t.assertEqual(ret.stderr, '')
+
+        # The dry run of apply does not read the journal.
+        for command in (
+            ('preflight',), ('apply', '--real'), ('verify',), ('undo',),
+            ('delete',),
+        ):  # fmt: skip
+            with t.subTest('a FIFO stops the command', command=command):
+                journal.unlink(missing_ok=True)
+                os.mkfifo(journal)
+
+                ret = run(*command, *t.common, timeout=10)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout,
+                    f'run stopped: journal {journal} is not a regular file; '
+                    'give a regular file\n',
+                )
+                t.assertEqual(ret.stderr, '')
 
     def test_apply_journal_mode(t) -> None:
         t.addCleanup(os.umask, os.umask(0o077))
