@@ -981,6 +981,42 @@ class TidyPlanTests(TestCase):
                         )
                     )
 
+    def test_readme(t) -> None:
+        for label, show, pinned, action, word in (
+            ('in a folder that keeps its name', SHOW, False, 'keep', 'keep'),
+            (
+                'in a folder of an old name',
+                'shows/Show X 720p',
+                True,
+                'move',
+                'show',
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / show.rpartition('/')[2]
+                base.mkdir()
+                names = [
+                    f'{SHOW}/Show.X.S01E01-GRP.mkv',
+                    f'{SHOW}/README.md',
+                    f'{SHOW}/s01/README.md',
+                ]
+                readme = f'{show}/README.md'
+                below = f'{show}/s01/README.md'
+
+                codes, printed, rows, tables = proof_run(
+                    base, show, pinned, names, proof_document()
+                )
+
+                t.assertEqual(set(codes), {0}, printed)
+                t.assertIn([action, readme, f'{SHOW}/README.md', ''], rows)
+                t.assertIn(
+                    f'file\tpath={readme}\trule={word}', printed.splitlines()
+                )
+                t.assertIn(
+                    ['remove', below, f'_removed/{below}', 'unknown.1'], rows
+                )
+                t.assertEqual(len(tables['ruling']), 1)
+
 
 def proof_run(
     base: Path,
@@ -1951,6 +1987,26 @@ class TidyFilmPlanTests(TestCase):
         for path in names[1:]:
             t.assertIn(['remove', path, f'_removed/{path}', ''], run.rows)
         t.assertIn(['rmdir', OLD, '', ''], run.rows)
+
+    def test_readme(t) -> None:
+        for label, folder, action in (
+            ('in a folder that keeps its name', NEW, 'keep'),
+            ('in a folder of an old name', OLD, 'move'),
+        ):
+            with t.subTest(label):
+                readme = f'{folder}/README.md'
+                below = f'{folder}/notes/README.md'
+                names = [f'{folder}/{VIDEO}.mkv', readme, below]
+
+                run = film_run(t.base / action, folder, names, {})
+
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertIn([action, readme, f'{NEW}/README.md', ''], run.rows)
+                t.assertIn(
+                    ['remove', below, f'_removed/{below}', 'film-file.1'],
+                    run.rows,
+                )
+                t.assertEqual(len(run.tables['ruling']), 1)
 
 
 def film_run(

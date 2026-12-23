@@ -454,6 +454,13 @@ class Placement:
         )
 
     @property
+    def _folder_readme(self) -> bool:
+        """Whether the file is the `README.md` directly in a folder of
+        `shows/` under a rule with `show`, or of `movies/` under a rule with
+        `movie`. The folder of the collection of the rule does not count."""
+        raise NotImplementedError
+
+    @property
     def _removed(self) -> bool:
         """Whether the file is release clutter that moves out."""
         name = self._file_name

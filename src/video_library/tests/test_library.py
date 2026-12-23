@@ -1772,6 +1772,8 @@ class LibraryTests(TestCase):
                  rule(show='x'), 'shows/x/.actors/A_B.jpg'),
                 ('s/S1/TVShow.NFO', placement('tvshow'),
                  rule(show='x'), 'shows/x/tvshow.nfo'),
+                ('movies/m/README.md', placement('folder_readme'),
+                 rule(movie='m.2001'), 'movies/m.2001/README.md'),
             )  # fmt: skip
             t.library._placements = {case[0]: case[1] for case in cases}
             t.library._rules = {case[0]: case[2] for case in cases}

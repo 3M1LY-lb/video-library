@@ -161,6 +161,15 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('returns the kind of the README.md of a folder'):
+            t.placement._path = 'shows/x/README.md'
+            t.placement._rule = rule(show='y', rest='remove')
+            t.placement._movie_nfo = False
+
+            ret = t.placement.kind
+
+            t.assertEqual(ret, 'folder_readme')
+
         with t.subTest('returns the action of a rule of a movie .nfo file'):
             t.placement._path = 'Film/film.one.nfo'
             t.placement._rule = rule(action='remove')
@@ -875,6 +884,37 @@ class PlacementTests(TestCase):
                 ret = t.placement._show_nfo
 
                 t.assertEqual(ret, expected)
+
+    def test__folder_readme(t) -> None:
+        film = {'movie': 'f', 'collection': 'c', 'order': '010.0'}
+        for path, fields, expected in (
+            ('shows/x/README.md', {'show': 'y'}, True),
+            ('shows/x/s01/README.md', {'show': 'y'}, False),
+            ('shows/x/readme.md', {'show': 'y'}, False),
+            ('shows/x/README.md', {'movie': 'f'}, False),
+            ('shows/x/README.md', {'other': 'o'}, False),
+            ('New/x/README.md', {'show': 'y'}, False),
+            ('movies/x/README.md', {'movie': 'f'}, True),
+            ('movies/x/extras/README.md', {'movie': 'f'}, False),
+            ('movies/x/README.md', {'show': 'y'}, False),
+            ('movies/x/README.md', film, True),
+            ('movies/c/README.md', film, False),
+        ):
+            with t.subTest(path=path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields)
+
+                ret = t.placement._folder_readme
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('without a rule'):
+            t.placement._path = 'shows/x/README.md'
+            t.placement._rule = None
+
+            ret = t.placement._folder_readme
+
+            t.assertEqual(ret, False)
 
     def test__late_thumb(t) -> None:
         t.placement._listed_videos = frozenset({'x/show.s01e01-www.x.example'})

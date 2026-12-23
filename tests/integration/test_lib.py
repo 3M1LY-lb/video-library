@@ -1548,6 +1548,19 @@ def listed_inputs(
     return paths
 
 
+# A show whose folder gets another name, and new release notes for it.
+README_CATALOG = """
+[[rule]]
+match = '^shows/x/'
+show = 'y'
+regular_seasons = 1
+
+[[rule]]
+match = '^New/'
+show = 'y'
+regular_seasons = 1
+readme = true
+"""
 # A show whose folder gets another name, with a kept file below `extras/`.
 SHOW_FOLDERS = ['', 'shows', 'shows/x', 'shows/x/extras']
 NOMEDIA_CATALOG = r"""
@@ -5741,6 +5754,28 @@ class WritePlanTests(TestCase):
 
         t.assertIn('keep\tshows/x/.nomedia\tshows/x/.nomedia\t', rows)
         t.assertIn('create\t\tshows/x/README.md\t', rows)
+
+    def test_readme_beside_new_release_notes(t) -> None:
+        folder = t.root.parent / 'notes'
+        folder.mkdir()
+        inputs = kept_extras_inputs(folder, README_CATALOG)
+        files = ['shows/x/x.s01e01.mkv', 'shows/x/README.md', 'New/notes.txt']
+        inputs['listing'].write_text(
+            ''.join(f'd\t0\t{path}\n' for path in (*SHOW_FOLDERS[:3], 'New'))
+            + ''.join(f'f\t1\t{path}\n' for path in files)
+        )
+        notes = inputs['texts'] / 'New/notes.txt'
+        notes.parent.mkdir(parents=True)
+        notes.write_text('Notes\n')
+
+        with t.assertRaises(ValueError) as caught:
+            write_plan(**inputs, verified_on='2001-02-03', out=folder / 'plan')
+
+        t.assertEqual(
+            str(caught.exception),
+            'new path used 2 times: shows/y/README.md; shows/x/README.md by '
+            "rule '^shows/x/' and the new file that plan creates",
+        )
 
     def test_new_extras_beside_a_kept_nomedia(t) -> None:
         # The sub-tests of one catalog run the steps of one drive in turn.
