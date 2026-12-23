@@ -79,6 +79,25 @@ class WaysOutTests(TestCase):
 
                 t.assert_settled(ret)
 
+    def test_identify_videos(t) -> None:
+        write_library(t.base, ['show.y'], [show(7, 'Show X', 2001)])
+        for label, videos in (
+            ('videos with a code', ('x.s05e01.mkv', 'x.s05e02.mkv')),
+            ('videos without a code', ('a.mkv', 'b.mkv')),
+        ):
+            with t.subTest(label):
+                name = label.replace(' ', '-')
+                arrival = f'Show.X.S05.{name}'
+
+                # Two cycles, because the printed flag changes the command.
+                asked = t.identify(arrival, videos=videos)
+                [flag] = re.findall(
+                    r'videos in the folder: .*(--type \w+)', asked.stdout
+                )
+                ret = t.identify(arrival, *flag.split(), videos=videos)
+
+                t.assert_settled(ret)
+
     def test_tidy_pin(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
         write_library(t.base, ['show.x'], shows)

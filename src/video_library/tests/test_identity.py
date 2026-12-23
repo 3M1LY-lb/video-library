@@ -1211,10 +1211,33 @@ class IdentityTests(TestCase):
                     [
                         (
                             'question: 2 videos in the folder: give a folder '
-                            'with 1 video'
+                            'with 1 video, or --type series for a season '
+                            'folder'
                         )
                     ]
                 ],
+            ),
+            (
+                'names both ways for 1 video without a code',
+                FILM,
+                '',
+                ['d/v.s01e01.mkv', 'w'],
+                [
+                    [
+                        (
+                            'question: 2 videos in the folder: give a folder '
+                            'with 1 video, or --type series for a season '
+                            'folder'
+                        )
+                    ]
+                ],
+            ),
+            (
+                'names only the series for videos with a code',
+                FILM,
+                '',
+                ['d/v.s01e01.mkv', 'd/v.s01e02.mkv'],
+                [['question: 2 videos in the folder: --type series']],
             ),
             ('asks nothing of a series', SERIES, '', [], []),
             ('asks nothing after a stop', FILM, 'no folder', [], []),
