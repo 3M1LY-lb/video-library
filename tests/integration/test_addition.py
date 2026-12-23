@@ -233,6 +233,57 @@ def to_folder(path: Path) -> None:
     path.mkdir()
 
 
+class AddPlanTests(TestCase):
+    """Integration tests for video_library.cli._add_plan, through main."""
+
+    def test_symbol_note(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        base = Path(folder.name)
+        arrival = base / 'root/in/Film.X.2001-GRP'
+        arrival.mkdir(parents=True)
+        (arrival / 'x.mkv').write_bytes(b'x')
+        unknown = base / 'root/in/Film.Z.2001-GRP'
+        unknown.mkdir()
+        (unknown / 'z.mkv').write_bytes(b'z')
+        store(
+            base / 'cache',
+            film_document({'title': 'Film\u221eX', 'year': 2001}),
+        )
+        with redirect_stdout(StringIO()):
+            main(['inspect', 'scan', '--root', f'{base}/root',
+                  '--batch', f'{base}/batch.json'])  # fmt: skip
+
+        note = (
+            "note: the title 'Film\u221eX' loses \u221e in its name: to set "
+            'the words by hand, change the key movie of the rule'
+        )
+        for label, folders, expected, notes in (
+            ('prints the note of a plan', [arrival], 0, [note]),
+            (
+                'prints no note while another arrival has a question',
+                [arrival, unknown],
+                1,
+                [],
+            ),
+        ):
+            with t.subTest(label):
+                with redirect_stdout(StringIO()) as printed:
+                    code = main(
+                        ['add', '--plan', *map(str, folders),
+                         '--batch', f'{base}/batch.json',
+                         '--cache', f'{base}/cache', '--out', f'{base}/out']
+                    )  # fmt: skip
+
+                found = [
+                    line
+                    for line in printed.getvalue().splitlines()
+                        if line.startswith('note: the title')
+                ]  # fmt: skip
+                t.assertEqual(code, expected, printed.getvalue())
+                t.assertEqual(found, notes)
+
+
 class NextCommandsTests(TestCase):
     """Integration tests for video_library.cli._next_commands, through
     main: add prints the commands, and check, preflight and the dry apply

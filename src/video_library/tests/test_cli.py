@@ -1746,7 +1746,13 @@ class AddPlanTests(TestCase):
         t.arguments = Namespace(
             batch=sentinel.batch, out=sentinel.out, streams=sentinel.streams
         )
-        t.found = [Mock(spec=['root'], root=sentinel.root)]
+        t.found = [
+            Mock(
+                spec=['root', 'symbol_note'],
+                root=sentinel.root,
+                symbol_note='',
+            )
+        ]
         t.next_commands.return_value = []
 
     def test__add_plan(t) -> None:
@@ -1781,9 +1787,24 @@ class AddPlanTests(TestCase):
                 'note: no --streams file: the plan holds no stream facts\n',
             )
 
+        with t.subTest('prints the note of each title after the plan'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.found[0].symbol_note = 'note: s'
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                t.stdout.getvalue(),
+                'note: s\n'
+                'note: no --streams file: the plan holds no stream facts\n',
+            )
+
         with t.subTest('prints the next commands after the note'):
             t.stdout.seek(0)
             t.stdout.truncate()
+            t.found[0].symbol_note = ''
             t.arguments.streams = None
             t.Addition.return_value.skipped = []
             t.next_commands.reset_mock()
