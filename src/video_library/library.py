@@ -305,7 +305,8 @@ class Library:
         of the file that no collection checks. Then one line for each
         subtitle whose rule language replaces another language of its old
         name. Then one line for each folder where the plan renames kept
-        files to the width of the folder."""
+        files to the width of the folder. Then one line for the `.nfo` files
+        without an XML root element that the plan removes."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -315,6 +316,7 @@ class Library:
             + self._nfo_notes
             + self._language_notes
             + self._reflow_notes
+            + self._rootless_notes
         )
 
     @cached_property
@@ -546,27 +548,12 @@ class Library:
 
     @cached_property
     def _movie_nfos(self) -> dict[str, NfoValues]:
-        """The values of each listed `.nfo` file outside `_removed` whose
-        rule sets neither `action` nor `readme`, and whose root element is
-        one of the root elements of a Kodi `.nfo` file under that rule.
-
-        Raises
-        ------
-        ValueError
-            A text copy holds more than the read limit or a DOCTYPE.
-        OSError
-            A text copy is missing or unreadable.
-        """
+        """The values of each Kodi `.nfo` file: each file of `_nfo_values`
+        whose root element is one of its `_nfo_roots`."""
         return {
-            listed.path: values
-            for listed in self._listing.files
-                if listed.path.lower().endswith('.nfo')
-                and not in_removed(listed.path)
-                and (rule := self._catalog.rule(listed.path))
-                and not (rule.action or rule.readme)
-                and (roots := _kodi_roots(rule, listed.path))
-                and (values := self._nfo_text(listed.path).values)
-                and values.root in roots
+            path: values
+            for path, values in self._nfo_values.items()
+                if values.root in self._nfo_roots[path]
         }  # fmt: skip
 
     @cached_property
@@ -580,7 +567,7 @@ class Library:
         OSError
             A text copy is missing or unreadable.
         """
-        raise NotImplementedError
+        return {path: self._nfo_text(path).values for path in self._nfo_roots}
 
     @cached_property
     def _nfo_roots(self) -> dict[str, tuple[str, ...]]:
@@ -588,7 +575,15 @@ class Library:
         `.nfo` file that the plan reads. The plan reads each listed `.nfo`
         file outside `_removed` whose rule gives root elements and sets
         neither `action` nor `readme`."""
-        raise NotImplementedError
+        return {
+            listed.path: roots
+            for listed in self._listing.files
+                if listed.path.lower().endswith('.nfo')
+                and not in_removed(listed.path)
+                and (rule := self._catalog.rule(listed.path))
+                and not (rule.action or rule.readme)
+                and (roots := _kodi_roots(rule, listed.path))
+        }  # fmt: skip
 
     def _nfo_text(self, path: str) -> NfoText:
         """Return the text copy of the `.nfo` file at `path`."""
@@ -1056,13 +1051,24 @@ class Library:
         """One line with the count of the `.nfo` files that the plan
         removes because their text gives no XML root element, and the count
         of the empty files of them, or no line without such a file."""
-        raise NotImplementedError
+        if not self._rootless_nfos:
+            return []
+        return [
+            _rootless_note(
+                len(self._rootless_nfos),
+                sum(values.empty for values in self._rootless_nfos),
+            )
+        ]
 
     @cached_property
     def _rootless_nfos(self) -> list[NfoValues]:
         """The values of each file of `_nfo_values` without a root element.
         The plan removes each of these files."""
-        raise NotImplementedError
+        return [
+            values
+            for values in self._nfo_values.values()
+                if not values.root
+        ]  # fmt: skip
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2096,7 +2102,12 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
 def _rootless_note(count: int, empty: int) -> str:
     """Return the note of the `count` `.nfo` files without an XML root
     element that the plan removes, `empty` of them empty."""
-    raise NotImplementedError
+    files = 'file' if count == 1 else 'files'
+    return (
+        f'note: plan removes {count} .nfo {files} without an XML root '
+        f'element ({empty} empty): a damaged file looks the same; see the '
+        'remove rows'
+    )
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:

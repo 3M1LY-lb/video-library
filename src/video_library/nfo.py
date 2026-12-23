@@ -174,6 +174,7 @@ class NfoText:
             set=self._set,
             sort_title=self._outline.text(_SORT_TITLE),
             fault=self._outline.fault,
+            empty=self._empty,
         )
 
     @cached_property
@@ -213,7 +214,7 @@ class NfoText:
     def _empty(self) -> bool:
         """Whether the file is empty: a size of 0, or only white space or
         NUL bytes."""
-        raise NotImplementedError
+        return not self._raw_text.replace('\0', '').strip()
 
 
 class NfoValues(NamedTuple):
@@ -230,6 +231,9 @@ class NfoValues(NamedTuple):
     sort_title: str | None
     # Whether an XML fault stops the read inside the root element.
     fault: bool
+    # Whether the file is empty: a size of 0, or only white space or NUL
+    # bytes.
+    empty: bool
 
 
 class _Outline:
