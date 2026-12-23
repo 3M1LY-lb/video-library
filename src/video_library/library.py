@@ -23,6 +23,7 @@ from .film import Film
 from .health import Crc32Table, DamageRecord
 from .kodi import episodes
 from .listing import DriveListing, ListedFile
+from .names import NAME
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from .paths import (
     REMOVED,
@@ -835,16 +836,28 @@ class Library:
     @cached_property
     def _held_extras(self) -> frozenset[str]:
         """The old path of each extra that keeps its path."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path in self._videos
+                if self._placements[path].kind == 'extra'
+                and self._video_targets[path] == path
+        )  # fmt: skip
+
+    def _stays(self, path: str, video: str) -> bool:
+        """Return whether the follower `path` of `video` keeps its path:
+        `video` is a held extra, and `path` lies in its folder or below."""
+        folder = video.rpartition('/')[0]
+        return video in self._held_extras and path.startswith(f'{folder}/')
 
     @cached_property
     def _nfo_targets(self) -> dict[str, str]:
         """The new path of each Kodi `.nfo` file: the new stem of its
-        video and the extension `nfo`."""
+        video and the extension `nfo`, or its old path beside a held extra
+        (`_stays`)."""
         targets = {}
         for path, video in self._nfo_videos.items():
             stem = self._video_targets[video].rsplit('.', 1)[0]
-            targets[path] = f'{stem}.nfo'
+            targets[path] = path if self._stays(path, video) else f'{stem}.nfo'
         return targets
 
     @cached_property
@@ -852,9 +865,13 @@ class Library:
         """The new path of each episode thumb and of each image that
         follows its video: the new stem of its video, the tail of the old
         name (`Placement.image_tail`), such as `-thumb`, and the extension
-        of the image."""
+        of the image. An image beside a held extra keeps its path
+        (`_stays`)."""
         targets = {}
         for path, video in self._thumb_videos.items():
+            if self._stays(path, video):
+                targets[path] = path
+                continue
             placement = self._placements[path]
             stem = self._video_targets[video].rsplit('.', 1)[0]
             targets[path] = (
@@ -1036,10 +1053,18 @@ class Library:
 
         A follower lies beside its video in a library folder. Its old stem
         is the old stem of the video and then tags that the tool writes.
-        Its rule does not set a subtitle key.
+        Its rule does not set a subtitle key. A subtitle beside a held
+        extra needs no such name and keeps its path (`_stays`). A subtitle
+        key applies there only beside a path of library names, because
+        `check` refuses a new name beside another path.
         """
         targets = {}
         for path, video in self._subtitle_videos.items():
+            sets_key = _sets_subtitle_key(self._rules[path])
+            takes_key = sets_key and _has_library_names(video)
+            if self._stays(path, video) and not takes_key:
+                targets[path] = path
+                continue
             folder, _, name = path.rpartition('/')
             base = name.rsplit('.', 1)[0]
             old_stem = PurePosixPath(video).stem
@@ -1049,7 +1074,7 @@ class Library:
                 and video.rpartition('/')[0] == folder
                 and base.startswith(old_stem)
                 and TOOL_TAGS.fullmatch(tags)
-                and not _sets_subtitle_key(self._rules[path])
+                and not sets_key
             ):
                 stem = self._video_targets[video].rsplit('.', 1)[0]
                 extension = self._subtitle_placements[path].extension
@@ -1118,7 +1143,8 @@ class Library:
         its name, as a subtitle does. When a rule moves the video
         with the name of the file in its folder to `_removed` or deletes
         it, the file takes the video of the film folder of its rule, as a
-        `movie.nfo` file does.
+        `movie.nfo` file does. Under a rule with `extra`, each file takes
+        the video of its name.
 
         Raises
         ------
@@ -1131,7 +1157,9 @@ class Library:
         stem = path.rsplit('.', 1)[0]
         if self._rules[path].show:
             videos = self._episode_videos(stem, path)
-        elif name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
+        elif self._rules[path].extra or (
+            name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems
+        ):
             return self._video_of(path)
         else:
             folder = Film.of(self._rules[path]).folder
@@ -1849,8 +1877,12 @@ class Library:
 
     def _rule_videos(self, path: str, placed: bool) -> list[str]:
         """Return the videos, placed or kept, of the film folder or the
-        show of the rule of a file: the candidates of `_rule_video`."""
+        show of the rule of a file: the candidates of `_rule_video`. A
+        rule with `extra` gives none, because an extra is not the film and
+        no episode."""
         rule = self._rules[path]
+        if rule and rule.extra:
+            return []
         if rule and rule.movie:
             film = Film.of(rule)
             stem = film.stem
@@ -2012,10 +2044,11 @@ def _readme_path(folder: str) -> str:
 
 def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
     """Return the root elements of a Kodi `.nfo` file at `path` under
-    `rule`: `movie` and `episodedetails` under a rule with `movie`; under
-    a rule with `show`, `tvshow` for `tvshow.nfo` in any case and
-    `episodedetails` for another name; or none under another rule."""
-    if rule.movie:
+    `rule`: `movie` and `episodedetails` under a rule with `movie` or
+    `collection`; under a rule with `show`, `tvshow` for `tvshow.nfo` in any
+    case and `episodedetails` for another name; or none under another
+    rule."""
+    if rule.movie or rule.collection:
         return ('movie', 'episodedetails')
     if not rule.show:
         return ()
@@ -2032,6 +2065,13 @@ def _sets_subtitle_key(rule: Rule | None) -> bool:
     return rule.role is not None or bool(
         rule.language or rule.region or rule.tagless
     )
+
+
+def _has_library_names(path: str) -> bool:
+    """Return whether each part of `path` fits `NAME`, and no word of it is
+    `sample`, which `check` refuses in a new path."""
+    fits = all(map(NAME.fullmatch, path.split('/')))
+    return fits and 'sample' not in re.split('[/.]', path)
 
 
 def _labelled(rule: Rule, stem: str, label: str) -> str:
