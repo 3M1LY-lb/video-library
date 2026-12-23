@@ -1548,6 +1548,34 @@ def listed_inputs(
     return paths
 
 
+# A show whose folder gets another name, with a kept file below `extras/`.
+SHOW_FOLDERS = ['', 'shows', 'shows/x', 'shows/x/extras']
+NOMEDIA_CATALOG = r"""
+[[rule]]
+match = '^shows/x/extras/a\.avi\Z'
+action = 'keep'
+
+[[rule]]
+match = '^shows/x/x\.s01e01\.mkv\Z'
+show = 'y'
+regular_seasons = 1
+"""
+# A video that leaves the folder of the show `x`, and new release notes
+# for that folder.
+NEW_README_CATALOG = """
+[[rule]]
+match = '^New/'
+show = 'x'
+regular_seasons = 1
+readme = true
+
+[[rule]]
+match = '^shows/x/x'
+show = 'y'
+regular_seasons = 1
+"""
+
+
 def kept_extras_inputs(base: Path, catalog: str) -> dict[str, Path]:
     """Write the plan inputs of a show folder with kept extras and of two
     new extras, and return their paths."""
@@ -5587,6 +5615,75 @@ class WritePlanTests(TestCase):
                 '  x.s01e04.mkv:\n'
                 '    group: OLD\n',
             )
+
+    def test_nomedia_of_a_folder(t) -> None:
+        marks = ['shows/x/.nomedia', 'shows/x/extras/.nomedia']
+        deleting = NOMEDIA_CATALOG.replace("'keep'", "'delete'")
+        for label, extra, catalog, action in (
+            (
+                'removes the file of each folder that empties',
+                [],
+                NOMEDIA_CATALOG,
+                'remove',
+            ),
+            (
+                'keeps the file of a folder that holds a kept file',
+                ['shows/x/extras/a.avi'],
+                NOMEDIA_CATALOG,
+                'keep',
+            ),
+            (
+                'keeps the file beside a file with a delete row',
+                ['shows/x/extras/a.avi'],
+                deleting,
+                'keep',
+            ),
+        ):
+            with t.subTest(label):
+                folder = t.root.parent / label.replace(' ', '-')
+                folder.mkdir()
+                files = ['shows/x/x.s01e01.mkv', *marks, *extra]
+                inputs = kept_extras_inputs(folder, catalog)
+                inputs['listing'].write_text(
+                    ''.join(f'd\t0\t{path}\n' for path in SHOW_FOLDERS)
+                    + ''.join(f'f\t1\t{path}\n' for path in files)
+                )
+                out = folder / 'plan'
+                left = '_removed/' if action == 'remove' else ''
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                problems = check_plan(inputs['listing'], out / 'plan.tsv')
+
+                for path in marks:
+                    t.assertIn(f'{action}\t{path}\t{left}{path}\t', rows)
+                t.assertEqual(
+                    [row for row in rows if row.startswith('rmdir')],
+                    ['rmdir\tshows/x/extras\t\t', 'rmdir\tshows/x\t\t']
+                    if action == 'remove'
+                    else [],
+                )
+                t.assertEqual(problems.problems, [])
+
+    def test_nomedia_beside_a_new_readme(t) -> None:
+        folder = t.root.parent / 'notes'
+        folder.mkdir()
+        inputs = kept_extras_inputs(folder, NEW_README_CATALOG)
+        files = ['shows/x/x.s01e01.mkv', 'shows/x/.nomedia', 'New/notes.txt']
+        inputs['listing'].write_text(
+            ''.join(f'd\t0\t{path}\n' for path in (*SHOW_FOLDERS[:3], 'New'))
+            + ''.join(f'f\t1\t{path}\n' for path in files)
+        )
+        notes = inputs['texts'] / 'New/notes.txt'
+        notes.parent.mkdir(parents=True)
+        notes.write_text('Notes\n')
+        out = folder / 'plan'
+
+        write_plan(**inputs, verified_on='2001-02-03', out=out)
+        rows = (out / 'plan.tsv').read_text().splitlines()
+
+        t.assertIn('keep\tshows/x/.nomedia\tshows/x/.nomedia\t', rows)
+        t.assertIn('create\t\tshows/x/README.md\t', rows)
 
     def test_new_extras_beside_a_kept_nomedia(t) -> None:
         # The sub-tests of one catalog run the steps of one drive in turn.

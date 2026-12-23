@@ -411,6 +411,14 @@ class LibraryTests(TestCase):
             ret = t.library._action('b/.actors/A_B.jpg')
             t.assertEqual(ret, 'remove')
 
+        with t.subTest('removes a kept file that goes to _removed'):
+            t.library._placements['e/.nomedia'] = placement('keep')
+            t.library._targets['e/.nomedia'] = '_removed/e/.nomedia'
+
+            ret = t.library._action('e/.nomedia')
+
+            t.assertEqual(ret, 'remove')
+
         with t.subTest('takes the action of the kind of the placement'):
             ret = t.library._action('a/.actors/A_B.jpg')
             t.assertEqual(ret, 'move')
@@ -441,9 +449,10 @@ class LibraryTests(TestCase):
 
     def test__reflowed(t) -> None:
         t.library._kept_paths = frozenset(
-            {'shows/x/kept.mkv', 'shows/x/renamed.mkv'}
+            {'shows/x/kept.mkv', 'shows/x/renamed.mkv', 'e/.nomedia'}
         )
         t.library._targets = {
+            'e/.nomedia': '_removed/e/.nomedia',
             'shows/x/kept.mkv': 'shows/x/kept.mkv',
             'shows/x/renamed.mkv': 'shows/x/renamed.wide.mkv',
             'New/moved.mkv': 'shows/x/moved.mkv',
@@ -1696,6 +1705,7 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.is_3d_label', autospec=True)
     @patch(f'{SRC}.episodes', autospec=True)
     def test__targets(t, episodes: Mock, is_3d_label: Mock) -> None:
+        t.library._left_nomedia = Mock(spec=[], return_value={})
         t.library._actor_namesake_targets = {}
         t.library._kept_follows = {}
         is_3d_label.return_value = False
@@ -4081,6 +4091,30 @@ class LibraryTests(TestCase):
             },
         )
 
+    def test__readme_sources(t) -> None:
+        t.library._placements = {
+            'S2/Read Me.txt': placement('readme'),
+            'S1/Read Me.txt': placement('readme'),
+            'F/info.md': placement('readme'),
+            'F/other.md': placement('remove'),
+        }
+        t.library._rules = {
+            'S2/Read Me.txt': rule(show='x', readme=True),
+            'S1/Read Me.txt': rule(show='x', readme=True),
+            'F/info.md': rule(movie='m.2001', readme=True),
+            'F/other.md': rule(movie='n.2001', rest='remove'),
+        }
+
+        ret = t.library._readme_sources
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/m.2001': ['F/info.md'],
+                'shows/x': ['S1/Read Me.txt', 'S2/Read Me.txt'],
+            },
+        )
+
     def test__readme(t) -> None:
         t.read_text.side_effect = {'a.txt': 'One', 'b.txt': 'Two'}.get
         ret = t.library._readme(['a.txt', 'b.txt'])
@@ -4902,6 +4936,79 @@ class LibraryTests(TestCase):
                 'movies/m': ['movies/m/m.mkv'],
             },
         )
+
+    def test__targets_nomedia(t) -> None:
+        t.library._video_targets = {'e/.nomedia': 'e/.nomedia'}
+        t.library._subtitles = t.library._nfo_targets = {}
+        t.library._thumb_targets = t.library._actor_namesake_targets = {}
+        t.library._kept_follows = {'a.jpg': 'b.jpg'}
+        t.library._left_nomedia = Mock(
+            spec=[], return_value={'e/.nomedia': '<left>'}
+        )
+
+        ret = t.library._targets
+
+        t.assertEqual(ret, {'e/.nomedia': '<left>', 'a.jpg': 'b.jpg'})
+        t.library._left_nomedia.assert_called_once_with(
+            {'e/.nomedia': 'e/.nomedia', 'a.jpg': 'b.jpg'}
+        )
+
+    def test__left_nomedia(t) -> None:
+        t.library._bare_nomedia = frozenset(
+            {'shows/x/.nomedia', 'shows/x/a/.nomedia', 'shows/x/a/b/.nomedia'}
+        )
+        t.library._removed_path = Mock(spec=[], side_effect='<{}>'.format)
+        t.library._readme_sources = {}
+        still = {path: path for path in t.library._bare_nomedia}
+        for label, target, expected in (
+            (
+                'takes out each file of a folder that empties',
+                'shows/y/s01/y.mkv',
+                ['shows/x/.nomedia', 'shows/x/a/.nomedia',
+                 'shows/x/a/b/.nomedia'],
+            ),
+            (
+                'leaves the file of a folder that holds a file below it',
+                'shows/x/s01/x.mkv',
+                ['shows/x/a/.nomedia', 'shows/x/a/b/.nomedia'],
+            ),
+            (
+                'leaves the file of a folder of another letter case',
+                'Shows/X/A/x.mkv',
+                ['shows/x/a/b/.nomedia'],
+            ),
+            ('leaves each file', 'shows/x/a/b/x.mkv', []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = t.library._left_nomedia(still | {'New/x.mkv': target})
+                t.assertEqual(ret, {path: f'<{path}>' for path in expected})
+
+        with t.subTest('leaves the file beside a file with a delete row'):
+            ret = t.library._left_nomedia(still | {'shows/x/a/x.mkv': ''})
+            t.assertEqual(
+                ret, {'shows/x/a/b/.nomedia': '<shows/x/a/b/.nomedia>'}
+            )
+
+        with t.subTest('leaves the file beside a new README.md'):
+            t.library._readme_sources = {'shows/x/a': ['New/notes.txt']}
+            ret = t.library._left_nomedia(still)
+            t.assertEqual(
+                ret, {'shows/x/a/b/.nomedia': '<shows/x/a/b/.nomedia>'}
+            )
+
+    def test__bare_nomedia(t) -> None:
+        t.library._kept_paths = frozenset(
+            {'shows/x/.nomedia', 'shows/y/.nomedia', 'shows/x/a.nomedia'}
+        )
+        t.library._rules = {
+            'shows/x/.nomedia': None,
+            'shows/y/.nomedia': rule(action='keep'),
+            'shows/x/a.nomedia': rule(action='keep'),
+        }
+
+        ret = t.library._bare_nomedia
+
+        t.assertEqual(ret, frozenset({'shows/x/.nomedia'}))
 
     def test__nomedia(t) -> None:
         t.library._placements = {

@@ -779,6 +779,19 @@ class Library:
                 if taken[new.casefold()] == 1
         }  # fmt: skip
 
+    def _left_nomedia(self, targets: dict[str, str]) -> dict[str, str]:
+        """Return the path under `_removed` of each file of `_bare_nomedia`
+        whose folder holds no other file after the plan, letter case
+        ignored: no file at its path of `targets`, no file with a `delete`
+        row, which stays until `delete` runs, and no new README.md. Another
+        file of `_bare_nomedia` does not hold the folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _bare_nomedia(self) -> frozenset[str]:
+        """The path of each kept `.nomedia` file that no rule matches."""
+        raise NotImplementedError
+
     @cached_property
     def _video_targets(self) -> dict[str, str]:
         """The new path of each file that is not a subtitle, a Kodi `.nfo`
@@ -1407,6 +1420,12 @@ class Library:
             _readme_path(folder): self._readme(paths)
             for folder, paths in sorted(sources.items())
         }
+
+    @cached_property
+    def _readme_sources(self) -> dict[str, list[str]]:
+        """The old paths of the release notes of each folder that gets a
+        new README.md, in order."""
+        raise NotImplementedError
 
     @cached_property
     def _nomedia(self) -> dict[str, str]:
