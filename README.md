@@ -2991,10 +2991,11 @@ note: the title 'Film$X' loses $ in its name: to set the words by hand,
 ```
 
 After the records, each folder without a question gets 1 `[[rule]]`
-table, after a blank line: `match`, `movie`, or `show` with
-`--type series`, then `tmdb` and the key of each flag. The catalog reads
-the table as it is. A text of the table is a TOML basic string: a quote
-and a backslash take a backslash before them, and each character that
+table, after a blank line. The table of a film holds `match`, `movie`, and
+`tmdb`. With `--type series`, the table holds `match`, `show`,
+`regular_seasons`, and `tmdb`. The key of each flag follows. The catalog
+reads the table as it is. A text of the table is a TOML basic string: a
+quote and a backslash take a backslash before them, and each character that
 does not print takes its `\U` form. `--id`, `--label`,
 `--custom-collection`, `--order` and `--type` (`film` or `series`) set 1
 key each, and take 1 folder: for several folders, edit the rule table. An
