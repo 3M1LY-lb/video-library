@@ -199,8 +199,9 @@ class TextCopies:
             The copy cannot be read.
         ValueError
             The path leaves the folder of the copies, a folder of the path
-            is a link, or the copy is a link, is not a regular file, or
-            holds more than `limit` bytes.
+            is a link or lies on another device than the folder of the
+            copies, or the copy is a link, is not a regular file, or holds
+            more than `limit` bytes.
         """
         _check_inside(path, 'copies')
         copy = PurePosixPath(path)
@@ -257,23 +258,30 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
     OSError
         A folder does not open.
     BadFile
-        A folder below `root` is a link.
+        A folder below `root` is a link, or lies on another device than
+        `root`.
     """
+    device = os.fstat(root).st_dev
     descriptor = os.dup(root)
     try:
         for count, part in enumerate(path.parts, start=1):
+            folder = escaped('/'.join(path.parts[:count]))
             status = os.stat(part, dir_fd=descriptor, follow_symlinks=False)
             if S_ISLNK(status.st_mode):
-                folder = '/'.join(path.parts[:count])
                 raise BadFile(
-                    f'folder {escaped(folder)} is a symbolic link; put '
-                    'the folder itself in place of the link'
+                    f'folder {folder} is a symbolic link; put the folder '
+                    'itself in place of the link'
                 )
             above = descriptor
             descriptor = os.open(
                 part, _FOLDER_FLAGS | os.O_NOFOLLOW, dir_fd=above
             )
             os.close(above)
+            if os.fstat(descriptor).st_dev != device:
+                raise BadFile(
+                    f'other device: {folder}; put the folder on the '
+                    'device of the folder above it'
+                )
         yield descriptor
     finally:
         os.close(descriptor)
@@ -330,7 +338,8 @@ class PlanFolder:
         ------
         ValueError
             A path leaves the plan folder, or a folder of the preview tree
-            is a link. The plan folder itself can be a link.
+            is a link or lies on another device than the plan folder. The
+            plan folder itself can be a link.
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
@@ -357,7 +366,7 @@ class PlanFolder:
 
     def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of
-        `preview`, is a link."""
+        `preview`, is a link or lies on another device than `root`."""
         top = PurePosixPath('preview')
         folders = [top, *((top / name).parent for name in preview)]
         for folder in dict.fromkeys(folders):

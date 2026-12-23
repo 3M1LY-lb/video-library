@@ -112,7 +112,10 @@ The entry number counts the listed paths in path order.
 
 `plan` also writes each plan file and each preview file to a temporary
 file and then renames it over the old file, and it stops when `preview`,
-or a folder in it that takes a new file, is a link.
+or a folder in it that takes a new file, is a link or lies on another
+device than the plan folder. At another device, the stop is
+`plan stopped: bad plan folder <plan folder>: other device: <folder>; put
+the folder on the device of the folder above it`.
 
 The tool writes each save file with mode 600, whatever the umask, so that
 only its owner reads the titles that it lists.
@@ -703,7 +706,10 @@ changes no mode and no owner.
   as `bad table listing.tsv: a symbolic link; put the file itself in place
   of the link`. The stop at a table or a catalog that is not UTF-8 also
   names its first line that is not UTF-8. The read of a text copy also stops
-  at a symbolic link in place of a folder below the folder of the copies.
+  at a symbolic link in place of a folder below the folder of the copies,
+  and at such a folder on another device, with `bad text copy <old path>:
+  other device: <folder>; put the folder on the device of the folder above
+  it`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film or
