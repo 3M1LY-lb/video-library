@@ -112,6 +112,31 @@ class WriteWholeTests(TestCase):
         )
         os.fchmod.assert_called_once_with(sentinel.descriptor, 0o600)
 
+    @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
+    @patch(f'{SRC}.os', autospec=True)
+    def test_writes_into_the_open_folder_of_the_caller(
+        t, os: Mock, *_: Mock
+    ) -> None:
+        os.dup.return_value = sentinel.folder
+        os.open.return_value = sentinel.descriptor
+
+        write_whole(t.path, b'data', 'plan file', folder=sentinel.held)
+
+        os.dup.assert_called_once_with(sentinel.held)
+        os.open.assert_called_once_with(
+            '.batch.json.feed',
+            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+            0o664,
+            dir_fd=sentinel.folder,
+        )
+        os.replace.assert_called_once_with(
+            '.batch.json.feed',
+            'batch.json',
+            src_dir_fd=sentinel.folder,
+            dst_dir_fd=sentinel.folder,
+        )
+        os.close.assert_called_once_with(sentinel.folder)
+
     @patch(f'{SRC}.rename', autospec=True)
     @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
     @patch(f'{SRC}.os', autospec=True)

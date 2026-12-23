@@ -42,6 +42,7 @@ def write_whole(
     new: bool = False,
     mode: int | None = None,
     flags: int = 0,
+    folder: int | None = None,
 ) -> None:
     """Write `data` to the file at `path` by a temporary file in its folder
     and a rename, so that a stop leaves the old or the new file whole.
@@ -66,6 +67,11 @@ def write_whole(
         shared file mode.
     flags
         More flags of the open of the folder, such as `O_NOFOLLOW`.
+    folder
+        The descriptor of the open folder that takes the file. It stays
+        open, and `path` then gives only the name of the file and the
+        path in a stop line. By default the write opens the folder of
+        `path`.
 
     Raises
     ------
@@ -81,7 +87,11 @@ def write_whole(
     """
     temporary = f'.{path.name}.{token_hex(8)}'
     try:
-        folder = os.open(path.parent, _PARENT_FLAGS | flags)
+        folder = (
+            os.open(path.parent, _PARENT_FLAGS | flags)
+            if folder is None
+            else os.dup(folder)
+        )
     except FileNotFoundError as error:
         raise FileNotFoundError(
             f'no folder {escaped(str(path.parent))} for {noun} '
