@@ -2814,7 +2814,8 @@ question: the cache does not tell the show of a folder of this name:
   lookup pin --kind tv --name <name> --id <id> for this show
   (for another show, its id), then --id <id>
 question: the year word of a folder does not tell its show:
-  rename it to <name>, or lookup pin --name <name> for another show
+  lookup pin --kind tv --name <words> --id <id>, or
+  lookup pin --kind tv --name <words>.<year> --id <id>
 question: another show holds the folder of this name: write the rule by hand
 question: no letter or digit in the cache title: write the rule by hand
 question: the walk of the folder stops: give an arrival folder
@@ -2847,6 +2848,14 @@ of the root, and an arrival outside the root, at the root, or with a
 With `--type series`, the title of the arrival ends before its season
 word, such as `S05`, `Season 5` or `S05E01`.
 
+`identify` looks for the whole title first, such as `Show S5` for
+`Show.S5.S01`, and also for the words before each season word. It reads a
+year as `tidy` does for a folder: `Show.1999.S05` can be the show `Show` of
+1999 or the show `Show 1999`. When 2 shows fit, it asks
+`question: 2 cache entries: --id <id>`.
+The `folder` record holds the whole title when it is a title of the cache
+entry.
+
 With `--type series`, the show takes the name that `tidy` gives it: the
 library name of the cache title. The year of the show follows only when
 another folder of `shows/` in the save file holds another show of that
@@ -2872,9 +2881,9 @@ in the field `path=`, and the show then gets no `new` record and no table:
   `lookup pin` command of the question when the folder holds the arriving
   show, or give it the id of the other show. Then run `identify` with the
   `--id` of the arriving show, because the pin can name the other show.
-- The folder `shows/show.1999` can hold the show `Show 1999` of 2001.
-  Rename it to `shows/show.1999.2001`. When it holds the show `Show` of
-  1999, pin the name `show` to that show instead.
+- The folder `shows/show.1999` can hold the show `Show` of 1999 or the
+  show `Show 1999` of 2001, and the cache holds both. Run the command of
+  the question with the id of the show in the folder.
 - Another show holds the folder of the name, for example when the cache
   and the arrival give no year. Write the rule of the show by hand.
 
@@ -3041,7 +3050,15 @@ input of `plan`. A folder line holds the size of the folder in the save
 file of `inspect scan`.
 
 The command finds the show in the cache by the folder name and its
-year. When the cache holds no single show of that name, it prints 1
+year. When the cache holds no show for the words before the year word, it
+looks for the whole name as a title, such as `show.2001` for the show
+`Show 2001`. When both find a show of their own, it asks the question of
+the year word (see [`identify`](#identify)). A pin of the whole folder
+name, or else a pin of the words, decides. The command does not look for
+the whole name while an entry of the words is expired or has no year, or
+while an entry does not load.
+
+When the cache holds no single show of the name, the command prints 1
 `question:` line, writes only `listing.tsv` into `--out`, and exits 0.
 Hand over the TMDb answer with `lookup take`, or pin 1 show with the
 `lookup pin` command of the line, where `<id>` stands for the TMDb id of

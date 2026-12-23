@@ -19,7 +19,6 @@ from .catalog import Catalog, Rule
 from .controls import escaped
 from .film import Film
 from .film_title import FilmTitle
-from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .identity import toml_value
 from .kodi import clean_title
@@ -34,6 +33,7 @@ from .placement import (
     Placement,
 )
 from .records import printed, record_fields
+from .show_folder import ShowFolder
 from .show_title import ShowTitle
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss, pin_command
@@ -992,6 +992,8 @@ class Tidy(_Tidy):
         try:
             self._entry  # noqa: B018
         except Miss:
+            if question := self._show_folder.question:
+                return printed(record_fields(question, path=self._folder))
             if not _folder_name(self._folder):
                 return _rename_question(self._folder)
             fields = record_fields(
@@ -1034,21 +1036,13 @@ class Tidy(_Tidy):
         ValueError
             The cache holds a fault.
         """
-        return self._cache.entry('tv', self._show_id)
+        return self._cache.entry('tv', self._show_folder.id)
 
-    @property
-    def _show_id(self) -> int:
-        """The TMDb id of the show of the folder name and its year. Raises
-        as `_entry` does."""
-        return self._cache.find(
-            'tv', self._target_name.words, self._target_name.year
-        )
-
-    @property
-    def _target_name(self) -> FolderName:
-        """The name of the target folder, read for its words and its
-        year."""
-        return FolderName(self._name)
+    @cached_property
+    def _show_folder(self) -> ShowFolder:
+        """The target folder, read for its show and the year in its
+        name."""
+        return ShowFolder(self._name, self._cache)
 
     @property
     def _namesake(self) -> str:
@@ -1175,7 +1169,7 @@ class Tidy(_Tidy):
         return ShowTitle(
             self._entry.title,
             self._entry.year,
-            self._target_name.year,
+            self._show_folder.year,
             self._other_names,
         ).name
 

@@ -26,28 +26,39 @@ class ShowFolder:
     @property
     def id(self) -> int:
         """The TMDb id of the show. Raises as `show_id` does."""
-        raise NotImplementedError
+        return _only_id(self._cache, self._ids)
 
     @cached_property
     def _ids(self) -> dict[str, int]:
         """The `_show_ids` of the folder name."""
-        raise NotImplementedError
+        return _show_ids(
+            self._cache, [(self._folder_name.words, self._folder_name.year)]
+        )
 
     @cached_property
     def _folder_name(self) -> FolderName:
         """The name, read for its words and its year word."""
-        raise NotImplementedError
+        return FolderName(self._name)
 
     @property
     def year(self) -> int | None:
         """The year word of the name, or None."""
-        raise NotImplementedError
+        return self._folder_name.year
 
     @property
     def question(self) -> str:
         """The question of a year word with a show for each reading, with
         the pin that settles each, or an empty text."""
-        raise NotImplementedError
+        try:
+            ids = self._ids
+        except ValueError:
+            return ''
+        if len(ids) < 2:
+            return ''
+        return (
+            'question: the year word of a folder does not tell its show: '
+            + ', or '.join(pin_command(*reading) for reading in ids.items())
+        )
 
 
 def show_id(cache: Cache, names: list[Name]) -> int:
@@ -76,24 +87,50 @@ def show_id(cache: Cache, names: list[Name]) -> int:
     ValueError
         The cache holds a fault, or a pin of another year than the name.
     """
-    raise NotImplementedError
+    return _only_id(cache, _show_ids(cache, names))
 
 
 def _only_id(cache: Cache, ids: dict[str, int]) -> int:
     """Return the one id of `ids`. Raises `Miss` with the candidates for 2
     or more."""
-    raise NotImplementedError
+    if len(ids) > 1:
+        raise Miss(
+            *(cache.entry('tv', ident).candidate for ident in ids.values())
+        )
+    return next(iter(ids.values()))
 
 
 def _show_ids(cache: Cache, names: list[Name]) -> dict[str, int]:
     """Return the id of each show that a reading of `names` finds, by the
     name that a pin of the first such reading takes. Raises as `show_id`
     does, but not for 2 readings with 2 shows."""
-    raise NotImplementedError
+    ids: dict[str, int] = {}
+    misses: list[Miss] = []
+    for name, year in _readings(cache, names):
+        try:
+            ident = cache.find('tv', name, year)
+        except Absent as miss:
+            misses.append(miss)
+        except Miss as miss:
+            if not ids or isinstance(miss, Expired) or len(miss.lines) > 1:
+                raise
+        else:
+            if ident not in ids.values():
+                ids[name] = ident
+    if not ids:
+        raise misses[0]
+    return ids
 
 
 def _readings(cache: Cache, names: list[Name]) -> Iterator[Name]:
     """Yield the readings of each of `names`: the words with their year,
     then the words and the year as 1 title. A pin leaves only its own
     reading, and the pin of the title goes first."""
-    raise NotImplementedError
+    for words, year in names:
+        whole = f'{words} {year}'
+        if year is not None and cache.is_pinned('tv', whole):
+            yield whole, None
+            continue
+        yield words, year
+        if year is not None and not cache.is_pinned('tv', words):
+            yield whole, None

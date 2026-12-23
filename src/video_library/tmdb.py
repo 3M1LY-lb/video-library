@@ -333,7 +333,8 @@ class Cache:
         Miss
             No entry matches, or more than one: then the miss holds 1
             `candidate` record per match. A miss on expired matches only
-            names the last expiry.
+            names the last expiry, and is `Expired`. A miss is `Absent`
+            when no entry of the name lacks a year and each entry loads.
         OSError
             The folder of `kind` cannot be read.
         ValueError
@@ -359,11 +360,13 @@ class Cache:
                 record('pin', kind=kind, name=wanted, id=pinned)
             )
             return pinned
-        found = [
+        skips = len(self.skipped)
+        named = [
             entry
             for entry in self._entries(kind)
-            if wanted in entry.names and (year is None or entry.year == year)
-        ]
+                if wanted in entry.names
+        ]  # fmt: skip
+        found = [entry for entry in named if year in (None, entry.year)]
         fresh = [
             entry
             for entry in found
@@ -371,12 +374,16 @@ class Cache:
         ]  # fmt: skip
         if found and not fresh:
             last = max(entry.expiry for entry in found)
-            raise Miss(
+            raise Expired(
                 f'miss: {kind} {name!r} expired on {last:{_DAY}}; hand over '
                 "a new website answer with 'lookup take'"
             )
         if not fresh:
-            raise Miss(
+            # An entry that does not load can hold each title.
+            doubt = len(self.skipped) > skips or any(
+                entry.year is None for entry in named
+            )
+            raise (Miss if doubt else Absent)(
                 f'miss: {kind} {name!r}; hand over the website answer with '
                 "'lookup take'"
             )
@@ -440,7 +447,7 @@ class Cache:
     def is_pinned(self, kind: str, name: str) -> bool:
         """Return whether a pin of `kind` holds the slug of `name`. Raises
         ValueError as `pin_names` does."""
-        raise NotImplementedError
+        return f'{kind}:{slug(name)}' in self._pins.ids
 
     def pin_names(self, kind: str, ident: int) -> list[str]:
         """Return the name form of each pin of `kind` to the id `ident`, in

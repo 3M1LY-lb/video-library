@@ -27,6 +27,7 @@ from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
 from .records import record_fields
 from .release_name import ReleaseName
+from .show_folder import ShowFolder, show_id
 from .show_title import ShowTitle
 from .tmdb import Cache, Entry, Miss, pin_command
 from .tree import Folder, Holdings, LibraryTree
@@ -256,8 +257,25 @@ class Identity:
         """The title that Kodi reads from the folder name; for a series, the
         words of that title that name the show."""
         if self._kind.key == 'show':
+            if self._held_titles:
+                return self._held_titles[0]
             return ReleaseName(self._name_read[0]).show_names[-1]
         return self._name_read[0]
+
+    @cached_property
+    def _held_titles(self) -> list[str]:
+        """Each text of the name of a series that is a title of its cache
+        entry, the longest first; none without an entry and after a stop of
+        the cache."""
+        try:
+            entry = self._answer.entry
+        except _STOPS:
+            return []
+        return [
+            name
+            for name in ReleaseName(self._name_read[0]).show_names
+                if entry is not None and slug(name) in entry.names
+        ]  # fmt: skip
 
     @cached_property
     def _name_read(self) -> tuple[str, str]:
@@ -409,7 +427,8 @@ class Identity:
     def _answer(self) -> '_Answer':
         """The answer of the cache: by the id of `--id`; else by the title
         and the year of the name; after a miss of the year, by the title
-        alone, with a question when that finds the title."""
+        alone, with a question when that finds the title of another
+        year."""
         if 'tmdb' in self._keys:
             return self._answer_of(self._keys['tmdb'], [])
         dated = self._lookup(self._year)
@@ -420,6 +439,9 @@ class Identity:
             return dated
         if undated.entry is None:
             return undated
+        if undated.entry.year == self._year:
+            # The dated miss is a doubt about another show of the name.
+            return dated
         return undated._replace(question=self._year_question(undated.entry))
 
     def _lookup(self, year: int | None) -> '_Answer':
@@ -427,7 +449,7 @@ class Identity:
         `year`, as `lookup film --name` gives it."""
         start = len(self._cache.pinned)
         try:
-            ident = self._cache.find(self._kind.cache, self._title, year)
+            ident = self._find(year)
         except Miss as miss:
             return _Answer(
                 _fields(miss.lines), None, _miss_question(miss.lines)
@@ -435,6 +457,15 @@ class Identity:
         # `pinned` of a cache that several folders share also holds the
         # pins of the folders before this one.
         return self._answer_of(ident, self._cache.pinned[start:])
+
+    def _find(self, year: int | None) -> int:
+        """Return the id that the cache finds for the title of the name and
+        `year`; for a series, for each text of the name that can be the
+        title. Raises as `Cache.find` does."""
+        if self._kind.key == 'movie':
+            return self._cache.find('movie', self._title, year)
+        titles = ReleaseName(self._name_read[0]).show_names
+        return show_id(self._cache, [(title, year) for title in titles])
 
     def _answer_of(self, ident: int, pins: list[str]) -> '_Answer':
         """Return the answer of the entry `ident`, after the `pin` records
@@ -511,10 +542,11 @@ class Identity:
         entry: the cache finds the id of that show for the folder, and no
         other year. Where the cache finds no single show, `_same_year`
         decides. None stands for a folder that can hold another show."""
-        folder = FolderName(name)
-        same = self._same_year(folder.words, folder.year)
+        folder_name = FolderName(name)
+        same = self._same_year(folder_name.words, folder_name.year)
+        folder = ShowFolder(name, self._cache)
         try:
-            ident = self._cache.find('tv', folder.words, folder.year)
+            ident = folder.id
         except Miss as miss:
             # Several candidates of 1 year: the year tells none of them.
             return None if same and len(miss.lines) > 1 else same
@@ -523,7 +555,10 @@ class Identity:
             return same
         if ident != self._answer.entry.id:
             return False
-        if folder.year in (None, self._show_year) or self._show_year is None:
+        # A year in the cache already decided which show the cache finds.
+        if self._answer.entry.year is not None or self._show_year is None:
+            return True
+        if folder.year in (None, self._show_year):
             return True
         return same
 
@@ -957,22 +992,21 @@ class Identity:
 
     def _unclear_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` of
-        `_unclear_shows`: a pin, or also a rename when the year word of
-        the folder can be the last word of the title. A folder at the name of
-        the rule gets the pin."""
+        `_unclear_shows`: the question of its year word, or else a pin of
+        its words. Where the words are no title of the show, the pin takes
+        the whole name."""
+        question = ShowFolder(name, self._cache).question
         words = FolderName(name).words
-        if words in self._answer.entry.names or name == self._name_form:
+        if words not in self._answer.entry.names:
+            words = slug(name)
+        if not question:
             return (
                 'question: the cache does not tell the show of a folder of '
                 f'this name: {pin_command(words, self._answer.entry.id)} '
                 'for this show (for another show, its id), then '
                 f'--id {self._answer.entry.id}'
             )
-        return (
-            'question: the year word of a folder does not tell its show: '
-            f'rename it to {self._name_form}, or lookup pin --name {words} '
-            'for another show'
-        )
+        return question
 
     def _other_name_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` that holds
