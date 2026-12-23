@@ -234,7 +234,9 @@ class Placement:
         """The old path of an extra, which it keeps in the `extras/` folder
         of a library folder that keeps its name, or an empty text when its
         rule sets `name`, `pattern`, or `pad`."""
-        raise NotImplementedError
+        rule = self._rule
+        named = rule.name or rule.pattern or rule.pad
+        return '' if named else self._path
 
     @property
     def title_holds_label(self) -> bool:
@@ -1156,10 +1158,15 @@ class StagedCopy(NamedTuple):
 def extra_path(folder: str, placement: ShowFile) -> str:
     """Return the path of an extra in the `extras/` folder of the library
     folder `folder`, with the name of `folder` first. An extra name that
-    starts with that name and a dot does not take it again."""
+    starts with that name and a dot does not take it again. An extra that
+    lies in that `extras/` folder already keeps its path
+    (`Placement.held_path`)."""
+    extras = Layout.of(folder).extras
+    if placement.held_path.startswith(f'{extras}/'):
+        return placement.held_path
     title = folder.rpartition('/')[2]
     name = placement.extra_name.removeprefix(f'{title}.')
-    return f'{Layout.of(folder).extras}/{title}.{name}.{placement.extension}'
+    return f'{extras}/{title}.{name}.{placement.extension}'
 
 
 def episode_folder(show: str, placement: ShowFile, seasons: int) -> str:

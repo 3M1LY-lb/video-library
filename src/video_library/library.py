@@ -1454,11 +1454,11 @@ class Library:
     def _nomedia(self) -> dict[str, str]:
         """The empty .nomedia file of each extras folder without a kept one."""
         folders = {
-            self._targets[path].rsplit('/', 1)[0]
+            self._tree.place(self._targets[path]).folder
             for path, placement in self._placements.items()
                 if placement.kind == 'extra'
         }  # fmt: skip
-        paths = {f'{folder}/.nomedia' for folder in folders}
+        paths = {f'{Layout.of(folder).extras}/.nomedia' for folder in folders}
         return {path: '' for path in sorted(paths - self._kept_paths)}
 
     @cached_property
