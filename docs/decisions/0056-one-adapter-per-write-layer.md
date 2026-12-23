@@ -46,7 +46,11 @@ also for a caller that does not know it.
 
 ## Consequences
 
-- Not built yet. The order is the file writer, then the drive adapter
-  after a design read, then the format writers.
+- The file writer is built. The drive adapter comes next, and then the
+  format writers.
+- 1 walk by descriptor serves the text copies and the plan folder, and
+  later the drive adapter. It refuses a link and another device.
 - A property test proves equal output before the format writers land.
 - The rules of 0016, 0021, and 0023 stay, and each gets 1 home.
+- Evidence: f2c1adf0, 083efb39, 60f35f12, 65a443e0, a0f3b79c, 21fe57d1,
+  4c1e295c, 49697d86.
