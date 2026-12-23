@@ -26,6 +26,7 @@ from .paths import Layout, is_video
 from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
 from .records import record_fields
+from .release_name import ReleaseName
 from .show_title import ShowTitle
 from .tmdb import Cache, Entry, Miss, pin_command
 from .tree import Folder, Holdings, LibraryTree
@@ -252,7 +253,10 @@ class Identity:
 
     @cached_property
     def _title(self) -> str:
-        """The title that Kodi reads from the folder name."""
+        """The title that Kodi reads from the folder name; for a series, the
+        words of that title that name the show."""
+        if self._kind.key == 'show':
+            return ReleaseName(self._name_read[0]).show_names[-1]
         return self._name_read[0]
 
     @cached_property

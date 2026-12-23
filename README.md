@@ -2839,6 +2839,9 @@ that is a link gives a question too. So does an arrival below a folder
 of the root, and an arrival outside the root, at the root, or with a
 `..` part.
 
+With `--type series`, the title of the arrival ends before its season
+word, such as `S05`, `Season 5` or `S05E01`.
+
 With `--type series`, the show takes the name that `tidy` gives it: the
 library name of the cache title. The year of the show follows only when
 another folder of `shows/` in the save file holds another show of that

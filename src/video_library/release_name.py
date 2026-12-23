@@ -36,6 +36,14 @@ MARKERS = (
     re.compile(r'(?<![a-z0-9])(\d{1,2})x(\d{2,3})()(?![0-9])', re.IGNORECASE),
     re.compile(r'[ _]-[ _]()(\d{1,3})()(?![0-9a-z])', re.IGNORECASE),
 )
+# A season word without an episode, such as `S05`, `Season 5` or the first
+# word of `S01-S05`.
+_SEASON_WORD = re.compile(
+    r'(?<![a-z0-9])(?:s|seasons?[ ._-]?)([0-9]{1,2})(?![a-z0-9])',
+    re.IGNORECASE,
+)
+# The separators and the open bracket before a season word.
+_BEFORE_END = re.compile(r'[\[( ._-]+$')
 DIGITS = re.compile(r'\d+')
 TAG_WORDS = (
     r'\d{3,4}[pi]|4k|uhd|blu-?ray|bdrip|brrip|web-?dl|web-?rip|web|hdtv|'
@@ -219,7 +227,24 @@ class ReleaseName:
         """Each text that can name the show: the whole name, then the words
         before each season word, the longest first. A season word is `S05`,
         `Season 5` or a marker such as `S05E01`."""
-        raise NotImplementedError
+        heads = (
+            _BEFORE_END.sub('', self._name[:start])
+            for start in self._season_starts
+        )
+        return [self._name, *filter(None, heads)]
+
+    @property
+    def _season_starts(self) -> list[int]:
+        """The place of each season word, the last first."""
+        return sorted(
+            (
+                match.start()
+                for marker in (_SEASON_WORD, *MARKERS)
+                for match in marker.finditer(self._name)
+                    if match.group(1)
+            ),
+            reverse=True,
+        )  # fmt: skip
 
     @property
     def title(self) -> str:
