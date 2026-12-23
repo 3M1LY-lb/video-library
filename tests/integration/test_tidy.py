@@ -268,7 +268,11 @@ class RulingTableTests(TestCase):
         t.assertEqual(
             (ruling.case, tuple(ruling.options), ruling.recommendation),
             (
-                'shows/x/a"b.mkv: a video without an episode code',
+                (
+                    'shows/x/a"b.mkv: a video without an episode code; when '
+                    'the old INFO.yaml holds an entry of it, keep also needs '
+                    'that key in kept_entries'
+                ),
                 ('remove', 'keep'),
                 'keep',
             ),

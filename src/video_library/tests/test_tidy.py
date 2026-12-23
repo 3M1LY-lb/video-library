@@ -1287,10 +1287,14 @@ class TidyTests(TestCase):
         t.assertEqual(
             ret,
             '[[ruling]]\nid = <no-code.1>\n'
-            'case = <shows/x/a.mkv: a video without an episode code>\n'
+            'case = <shows/x/a.mkv: a video without an episode code; when '
+            'the old INFO.yaml holds an entry of it, keep also needs '
+            'that key in kept_entries>\n'
             'options = [<remove>, <keep>]\nrecommendation = <a.mkv>\n'
             '\n[[ruling]]\nid = <no-code.2>\n'
-            'case = <shows/x/d.mkv: a video without an episode code>\n'
+            'case = <shows/x/d.mkv: a video without an episode code; when '
+            'the old INFO.yaml holds an entry of it, keep also needs '
+            'that key in kept_entries>\n'
             'options = [<remove>, <keep>]\nrecommendation = <d.mkv>\n'
             '\n[[rule]]\nmatch = <^shows/x/a\\.mkv\\Z>\n'
             'action = "remove"\nruling = <no-code.1>\n'
