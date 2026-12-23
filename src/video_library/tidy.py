@@ -122,8 +122,8 @@ _CASE_NAME = 'differs from the target only in case'
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
     folder and a film folder share. A subclass gives `_folders`, `_entry`,
-    `_title_table`, `_titles`, `_step` and `_case_only`, and its `question`
-    ends with the question of `_Tidy`."""
+    `_title_table`, `_folder_keys`, `_titles`, `_step`, `_stays` and
+    `_case_only`, and its `question` ends with the question of `_Tidy`."""
 
     # The remedy in a note of `long_name_notes`: the keys of the catalog
     # that set the new names in a show folder.
@@ -968,12 +968,11 @@ class _Tidy:
         """The name of the target folder."""
         return self._folder.partition('/')[2]
 
-    @property
-    def _pattern(self) -> str:
-        """The match of each path below the target folder except a file of
+    def _pattern(self, folder: str) -> str:
+        """Return the match of each path below `folder` except a file of
         `_nomedia`, as a TOML value."""
         skipped = r'(?!(?:.*/)?\.nomedia\Z)' if self._nomedia else ''
-        return toml_value(f'^{re.escape(self._folder)}/{skipped}')
+        return toml_value(f'^{re.escape(folder)}/{skipped}')
 
     @cached_property
     def _videos(self) -> frozenset[str]:
@@ -1241,7 +1240,10 @@ class Tidy(_Tidy):
     def _show_table(self) -> str:
         """The rule of each file below the target folder that no other rule
         matches: the show keys, without `rest`."""
-        return f'[[rule]]\nmatch = {self._pattern}\n{self._show_keys}'
+        return (
+            f'[[rule]]\nmatch = {self._pattern(self._folder)}\n'
+            f'{self._show_keys}'
+        )
 
     @cached_property
     def _show_keys(self) -> str:
@@ -1469,11 +1471,17 @@ class FilmTidy(_Tidy):
     @property
     def _title_table(self) -> str:
         """The rule of each file below the target folder that no other rule
-        matches: the keys `movie` and `tmdb`. Raises as `_entry` does."""
+        matches: the film keys. Raises as `_entry` does."""
         return (
-            f'[[rule]]\nmatch = {self._pattern}\n'
-            f'movie = {toml_value(self._movie)}\ntmdb = {self._entry.id}\n'
+            f'[[rule]]\nmatch = {self._pattern(self._folder)}\n'
+            f'{self._folder_keys}'
         )
+
+    @property
+    def _folder_keys(self) -> str:
+        """The keys `movie` and `tmdb` of a rule of the film, 1 line
+        each."""
+        return f'movie = {toml_value(self._movie)}\ntmdb = {self._entry.id}\n'
 
     @property
     def _titles(self) -> list[tuple[str, str]]:

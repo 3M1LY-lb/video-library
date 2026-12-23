@@ -1758,16 +1758,16 @@ class TidyTests(TestCase):
 
     @patch(f'{SRC}.toml_value', autospec=True, side_effect='<{}>'.format)
     def test__pattern(t, toml_value: Mock) -> None:
-        with t.subTest('matches each path below the target folder'):
-            ret = t.tidy._pattern
+        with t.subTest('matches each path below the folder'):
+            ret = t.tidy._pattern('shows/x')
             t.assertEqual(ret, '<^shows/x/>')
 
-        with t.subTest('matches no .nomedia file of the target folder'):
+        with t.subTest('matches no .nomedia file of the folder'):
             t.tidy.__dict__.pop('_entries', None)
             t.tidy.__dict__.pop('_nomedia', None)
             t.batch.files = [listed('shows/x/extras/.nomedia', 1)]
 
-            ret = t.tidy._pattern
+            ret = t.tidy._pattern('shows/x')
 
             t.assertEqual(ret, r'<^shows/x/(?!(?:.*/)?\.nomedia\Z)>')
 
@@ -2670,6 +2670,17 @@ class FilmTidyTests(TestCase):
             ret,
             '[[rule]]\nmatch = "^movies/x/"\nmovie = "film.x"\ntmdb = 1001\n',
         )
+
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__folder_keys(t, _entry: PropertyMock, _movie: Mock) -> None:
+        _entry.return_value = entry_of('Film X', 2001)
+        ret = t.tidy._folder_keys
+        t.assertEqual(ret, 'movie = "film.x"\ntmdb = 1001\n')
 
     @patch(f'{SRC}.FilmTitle', autospec=True)
     @patch(
