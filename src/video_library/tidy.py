@@ -583,12 +583,14 @@ class _Tidy:
     @cached_property
     def _steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder, in the
-        order of a walk: `keep` when the plan of the placed steps leaves
-        the file at its own path, `_info_step` for the old INFO.yaml,
-        and else its placed step."""
+        order of a walk: `_nomedia_step` for a file of `_nomedia`, `keep`
+        when the plan of the placed steps leaves the file at its own path,
+        `_info_step` for the old INFO.yaml, and else its placed step."""
         return {
             path: (
-                _Step('keep', _KEEP)
+                self._nomedia_step(path)
+                if path in self._nomedia
+                else _Step('keep', _KEEP)
                 if path in self._own_paths
                 else self._info_step
                 if path == self._info_path
@@ -600,13 +602,19 @@ class _Tidy:
     def _nomedia_step(self, path: str) -> '_Step':
         """Return the step of the file `path` of `_nomedia`, which gets no
         rule: `remove` when `_removed_paths` holds it, else `keep`."""
-        raise NotImplementedError
+        return _Step('remove' if path in self._removed_paths else 'keep')
 
     @cached_property
     def _removed_paths(self) -> frozenset[str]:
         """The old path of each `remove` row of the plan of `_draft`. It
         holds no path when the plan stops (`note`)."""
-        raise NotImplementedError
+        if self.note:
+            return frozenset()
+        return frozenset(
+            row.old
+            for row in self._draft_plan.rows
+                if row.action == 'remove'
+        )  # fmt: skip
 
     @cached_property
     def _own_paths(self) -> frozenset[str]:
@@ -678,9 +686,10 @@ class _Tidy:
     @cached_property
     def _placed_steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder from its
-        placement, in the order of a walk."""
+        placement, in the order of a walk. A file of `_nomedia` gets `keep`
+        without a rule."""
         return {
-            path: self._step(path)
+            path: _Step('keep') if path in self._nomedia else self._step(path)
             for path in sorted(self._files, key=lambda path: path.split('/'))
         }
 
@@ -688,7 +697,9 @@ class _Tidy:
     def _nomedia(self) -> frozenset[str]:
         """The path of each saved `.nomedia` file below the target folder.
         `plan` decides on such a file when no rule matches it."""
-        raise NotImplementedError
+        return frozenset(
+            path for path in self._files if path.endswith('/.nomedia')
+        )
 
     @cached_property
     def _own_videos(self) -> frozenset[str]:
@@ -770,9 +781,10 @@ class _Tidy:
     @cached_property
     def _case_paths(self) -> frozenset[str]:
         """The path of each file of `_own_paths` whose stem is in
-        `_case_stems`, and of each file that its own step keeps where
-        `_case_only` holds. The plan target of such a file, or of its video
-        for an `.nfo` file, differs from it only in letter case."""
+        `_case_stems`, and of each file that its own step keeps in a
+        folder that `_stays`, where `_case_only` holds. The plan target of
+        such a file, or of its video for an `.nfo` file, differs from it
+        only in letter case."""
         return frozenset(
             path
             for path in self._own_paths
@@ -781,6 +793,7 @@ class _Tidy:
             path
             for path, step in self._placed_steps.items()
                 if step.rule == 'keep'
+                and self._stays
                 and self._case_only(path)
         )  # fmt: skip
 
@@ -930,9 +943,10 @@ class _Tidy:
 
     @property
     def _pattern(self) -> str:
-        """The match of each path below the target folder, as a TOML
-        value."""
-        return toml_value(f'^{re.escape(self._folder)}/')
+        """The match of each path below the target folder except a file of
+        `_nomedia`, as a TOML value."""
+        skipped = r'(?!(?:.*/)?\.nomedia\Z)' if self._nomedia else ''
+        return toml_value(f'^{re.escape(self._folder)}/{skipped}')
 
     @cached_property
     def _videos(self) -> frozenset[str]:

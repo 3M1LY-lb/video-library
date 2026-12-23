@@ -3101,6 +3101,9 @@ digit, the question asks for a rule by hand.
     writes no new `INFO.yaml`, and moves no file. Else it gets
     `remove`. The plan writes a new one in a folder where it places a
     video, but not for a video that a `keep` rule holds.
+  - A `.nomedia` file gets no rule and no ruling. The `match` of the
+    show rule leaves it out, so `plan` keeps it or removes it with its
+    folder (see "Inputs"), and its record holds the word of that row.
   - A file in a sample folder, a video without an episode code, and a
     file of a kind that `plan` does not place get `remove` and a
     ruling.
@@ -3314,6 +3317,7 @@ The rules of the other files:
   film moves to a folder of another name, the picture gets `remove` and
   a ruling `picture.<n>`, because `check` does not report a file that
   the film leaves behind.
+- A `.nomedia` file gets no rule and no ruling, as in a show folder.
 - A file of a kind that `plan` does not place, such as a text file, gets
   `remove` and a ruling `film-file.<n>`.
 - In a folder that keeps its name, a file directly in the folder that
