@@ -1,0 +1,13 @@
+d	0	shows
+d	0	shows/x
+d	0	shows/x/extras
+d	0	shows/x/extras/more
+f	50	shows/x/INFO.yaml
+f	51	shows/x/x.s01e01.mkv
+f	52	shows/x/extras/.nomedia
+f	53	shows/x/extras/Book One.pdf
+f	54	shows/x/extras/Clip One.en.srt
+f	55	shows/x/extras/Clip One.mkv
+f	56	shows/x/extras/Clip.One.mkv
+f	57	shows/x/extras/more/x.s01e01.clip.mkv
+f	58	shows/x/extras/poster.jpg

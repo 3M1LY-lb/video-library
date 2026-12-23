@@ -1,0 +1,10 @@
+keep	movies/x.2001/extras/.nomedia	movies/x.2001/extras/.nomedia	
+keep	movies/x.2001/extras/Book One.pdf	movies/x.2001/extras/Book One.pdf	
+keep	movies/x.2001/extras/Clip One.en.srt	movies/x.2001/extras/Clip One.en.srt	
+keep	movies/x.2001/extras/Clip One.mkv	movies/x.2001/extras/Clip One.mkv	
+keep	movies/x.2001/extras/Clip.One.mkv	movies/x.2001/extras/Clip.One.mkv	
+keep	movies/x.2001/extras/more/x.s01e01.clip.mkv	movies/x.2001/extras/more/x.s01e01.clip.mkv	
+keep	movies/x.2001/extras/poster.jpg	movies/x.2001/extras/poster.jpg	
+keep	movies/x.2001/x.2001.mkv	movies/x.2001/x.2001.mkv	
+remove	movies/x.2001/INFO.yaml	_removed/movies/x.2001/INFO.yaml	
+create		movies/x.2001/INFO.yaml	

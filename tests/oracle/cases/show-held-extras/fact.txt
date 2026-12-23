@@ -1,0 +1,1 @@
+Held extras of a show folder: each extra and each other file of extras/ keeps its path and its values under a rule with extra = true.

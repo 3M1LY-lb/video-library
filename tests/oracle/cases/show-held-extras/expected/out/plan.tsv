@@ -1,0 +1,10 @@
+keep	shows/x/extras/.nomedia	shows/x/extras/.nomedia	
+keep	shows/x/extras/Book One.pdf	shows/x/extras/Book One.pdf	
+keep	shows/x/extras/Clip One.en.srt	shows/x/extras/Clip One.en.srt	
+keep	shows/x/extras/Clip One.mkv	shows/x/extras/Clip One.mkv	
+keep	shows/x/extras/Clip.One.mkv	shows/x/extras/Clip.One.mkv	
+keep	shows/x/extras/more/x.s01e01.clip.mkv	shows/x/extras/more/x.s01e01.clip.mkv	
+keep	shows/x/extras/poster.jpg	shows/x/extras/poster.jpg	
+keep	shows/x/x.s01e01.mkv	shows/x/x.s01e01.mkv	
+remove	shows/x/INFO.yaml	_removed/shows/x/INFO.yaml	
+create		shows/x/INFO.yaml	

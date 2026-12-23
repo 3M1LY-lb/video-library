@@ -1,0 +1,13 @@
+files:
+  Clip One.mkv:
+    source: web0
+    group: GRP0
+  Clip.One.mkv:
+    source: web1
+    group: GRP1
+  x.s01e01.clip.mkv:
+    source: web2
+    group: GRP2
+  x.2001.mkv:
+    source: web3
+    group: GRP3

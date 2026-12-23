@@ -1,0 +1,13 @@
+d	0	movies
+d	0	movies/x.2001
+d	0	movies/x.2001/extras
+d	0	movies/x.2001/extras/more
+f	50	movies/x.2001/INFO.yaml
+f	51	movies/x.2001/x.2001.mkv
+f	52	movies/x.2001/extras/.nomedia
+f	53	movies/x.2001/extras/Book One.pdf
+f	54	movies/x.2001/extras/Clip One.en.srt
+f	55	movies/x.2001/extras/Clip One.mkv
+f	56	movies/x.2001/extras/Clip.One.mkv
+f	57	movies/x.2001/extras/more/x.s01e01.clip.mkv
+f	58	movies/x.2001/extras/poster.jpg
