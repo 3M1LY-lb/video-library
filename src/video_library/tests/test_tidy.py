@@ -1557,8 +1557,15 @@ class TidyTests(TestCase):
             'shows/x/a.srt': tidy._Step('show'),
             'shows/x/b.srt': tidy._Step('show'),
         }
-        _own_paths.return_value = frozenset({'shows/x/a.srt'})
+        _placed_steps.return_value['shows/x/.nomedia'] = tidy._Step('keep')
+        _own_paths.return_value = frozenset(
+            {'shows/x/a.srt', 'shows/x/.nomedia'}
+        )
+        t.tidy._nomedia_step = Mock(
+            spec=[], return_value=tidy._Step('<nomedia step>')
+        )
         _info_step.return_value = tidy._Step('<info step>')
+        t.batch.files = [listed('shows/x/.nomedia', 1)]
 
         ret = t.tidy._steps
 
@@ -1568,7 +1575,90 @@ class TidyTests(TestCase):
                 'shows/x/INFO.yaml': tidy._Step('<info step>'),
                 'shows/x/a.srt': tidy._Step('keep', KEEP),
                 'shows/x/b.srt': tidy._Step('show'),
+                'shows/x/.nomedia': tidy._Step('<nomedia step>'),
             },
+        )
+        t.tidy._nomedia_step.assert_called_once_with('shows/x/.nomedia')
+
+    def test__nomedia_step(t) -> None:
+        t.tidy._removed_paths = frozenset({'shows/x/extras/.nomedia'})
+        for path, word in (
+            ('shows/x/.nomedia', 'keep'),
+            ('shows/x/extras/.nomedia', 'remove'),
+        ):
+            with t.subTest(word):
+                ret = t.tidy._nomedia_step(path)
+                t.assertEqual(ret, tidy._Step(word))
+
+    def test__removed_paths(t) -> None:
+        t.tidy._draft_plan = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('remove', 'shows/x/.nomedia', '_removed/x'),
+                row_of('keep', 'shows/x/a.srt', 'shows/x/a.srt'),
+            ],
+        )
+
+        with t.subTest('holds the old path of each remove row'):
+            t.tidy.note = ''
+            ret = t.tidy._removed_paths
+            t.assertEqual(ret, frozenset({'shows/x/.nomedia'}))
+
+        with t.subTest('holds no path when the plan stops'):
+            vars(t.tidy).pop('_removed_paths', None)
+            t.tidy.note = 'note: <stop>'
+
+            ret = t.tidy._removed_paths
+
+            t.assertEqual(ret, frozenset())
+
+    @patch.object(
+        tidy.Tidy, '_step', autospec=True, return_value=tidy._Step('<step>')
+    )
+    def test__placed_steps(t, _step: Mock) -> None:
+        t.batch.files = [
+            listed('shows/x/s01/a.mkv', 1),
+            listed('shows/x/extras/.nomedia', 1),
+        ]
+
+        ret = t.tidy._placed_steps
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/extras/.nomedia': tidy._Step('keep'),
+                'shows/x/s01/a.mkv': tidy._Step('<step>'),
+            },
+        )
+        _step.assert_called_once_with(t.tidy, 'shows/x/s01/a.mkv')
+
+    @patch(f'{SRC}.toml_value', autospec=True, side_effect='<{}>'.format)
+    def test__pattern(t, toml_value: Mock) -> None:
+        with t.subTest('matches each path below the target folder'):
+            ret = t.tidy._pattern
+            t.assertEqual(ret, '<^shows/x/>')
+
+        with t.subTest('matches no .nomedia file of the target folder'):
+            t.tidy.__dict__.pop('_entries', None)
+            t.tidy.__dict__.pop('_nomedia', None)
+            t.batch.files = [listed('shows/x/extras/.nomedia', 1)]
+
+            ret = t.tidy._pattern
+
+            t.assertEqual(ret, r'<^shows/x/(?!(?:.*/)?\.nomedia\Z)>')
+
+    def test__nomedia(t) -> None:
+        t.batch.files = [
+            listed('shows/x/.nomedia', 1),
+            listed('shows/x/a.nomedia', 1),
+            listed('shows/x/extras/.nomedia', 1),
+            listed('shows/y/.nomedia', 1),
+        ]
+
+        ret = t.tidy._nomedia
+
+        t.assertEqual(
+            ret, frozenset({'shows/x/.nomedia', 'shows/x/extras/.nomedia'})
         )
 
     @patch(f'{SRC}.Tidy._entries_line', new_callable=PropertyMock)
@@ -1935,8 +2025,10 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._case_stems', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._own_paths', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._stays', new_callable=PropertyMock)
     def test__case_paths(
         t,
+        _stays: PropertyMock,
         _own_paths: PropertyMock,
         _case_stems: PropertyMock,
         _placed_steps: PropertyMock,
@@ -1953,18 +2045,29 @@ class TidyTests(TestCase):
         }
         _case_only.side_effect = lambda _, path: path == 'shows/x/poster.jpg'
 
-        ret = t.tidy._case_paths
+        with t.subTest('holds a kept file of a folder that stays'):
+            _stays.return_value = True
 
-        t.assertEqual(
-            ret,
-            frozenset(
-                {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/poster.jpg'}
-            ),
-        )
-        t.assertEqual(
-            [made.args[1] for made in _case_only.call_args_list],
-            ['shows/x/fanart.jpg', 'shows/x/poster.jpg'],
-        )
+            ret = t.tidy._case_paths
+
+            t.assertEqual(
+                ret,
+                frozenset(
+                    {'shows/x/A.nfo', 'shows/x/A.srt', 'shows/x/poster.jpg'}
+                ),
+            )
+            t.assertEqual(
+                [made.args[1] for made in _case_only.call_args_list],
+                ['shows/x/fanart.jpg', 'shows/x/poster.jpg'],
+            )
+
+        with t.subTest('holds no kept file of a folder of another name'):
+            vars(t.tidy).pop('_case_paths')
+            _stays.return_value = False
+
+            ret = t.tidy._case_paths
+
+            t.assertEqual(ret, frozenset({'shows/x/A.nfo', 'shows/x/A.srt'}))
 
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     def test__case_only(t, _show: PropertyMock) -> None:

@@ -597,6 +597,17 @@ class _Tidy:
             for path, step in self._placed_steps.items()
         }
 
+    def _nomedia_step(self, path: str) -> '_Step':
+        """Return the step of the file `path` of `_nomedia`, which gets no
+        rule: `remove` when `_removed_paths` holds it, else `keep`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _removed_paths(self) -> frozenset[str]:
+        """The old path of each `remove` row of the plan of `_draft`. It
+        holds no path when the plan stops (`note`)."""
+        raise NotImplementedError
+
     @cached_property
     def _own_paths(self) -> frozenset[str]:
         """The path of each file that the plan of `_draft` moves onto its
@@ -672,6 +683,12 @@ class _Tidy:
             path: self._step(path)
             for path in sorted(self._files, key=lambda path: path.split('/'))
         }
+
+    @cached_property
+    def _nomedia(self) -> frozenset[str]:
+        """The path of each saved `.nomedia` file below the target folder.
+        `plan` decides on such a file when no rule matches it."""
+        raise NotImplementedError
 
     @cached_property
     def _own_videos(self) -> frozenset[str]:

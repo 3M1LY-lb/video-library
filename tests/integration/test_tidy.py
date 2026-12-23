@@ -2,6 +2,7 @@
 cache on disk."""
 
 import json
+import re
 import shlex
 import tomllib
 from collections.abc import Callable
@@ -936,6 +937,45 @@ class TidyPlanTests(TestCase):
 
         t.assertEqual(codes, [0, 0, 0], printed)
         t.assertIn(['keep', names[1], names[1], ''], rows)
+
+    def test_nomedia(t) -> None:
+        for label, show, pinned, kept in (
+            ('in a folder that keeps its name', SHOW, False, [SHOW]),
+            ('in a folder of an old name', 'shows/Show X 720p', True, []),
+        ):
+            with t.subTest(label):
+                base = t.base / show.rpartition('/')[2]
+                base.mkdir()
+                names = [
+                    f'{SHOW}/Show.X.S01E01-GRP.mkv',
+                    f'{SHOW}/.nomedia',
+                    f'{SHOW}/extras/.nomedia',
+                    f'{SHOW}/extras/a/.nomedia',
+                    f'{SHOW}/Sample/.nomedia',
+                ]
+                marks = [name.replace(SHOW, show) for name in names[1:]]
+
+                codes, printed, rows, tables = proof_run(
+                    base, show, pinned, names, proof_document()
+                )
+
+                t.assertEqual(set(codes), {0}, printed)
+                t.assertNotIn('ruling', tables)
+                for path in marks:
+                    stays = path.rpartition('/')[0] in kept
+                    word = 'keep' if stays else 'remove'
+                    new = path if stays else f'_removed/{path}'
+                    t.assertIn([word, path, new, ''], rows)
+                    t.assertIn(
+                        f'file\tpath={path}\trule={word}',
+                        printed.splitlines(),
+                    )
+                    t.assertFalse(
+                        any(
+                            re.search(rule['match'], path)
+                            for rule in tables['rule']
+                        )
+                    )
 
 
 def proof_run(
@@ -1892,6 +1932,21 @@ class TidyFilmPlanTests(TestCase):
 
                 t.assertEqual(run.codes, [0, 0, 0], run.printed)
                 t.assertIn(['keep', names[1], names[1], ''], run.rows)
+
+    def test_nomedia(t) -> None:
+        names = [
+            f'{OLD}/{VIDEO}.mkv',
+            f'{OLD}/.nomedia',
+            f'{OLD}/extras/.nomedia',
+        ]
+
+        run = film_run(t.base / 'nomedia', OLD, names, {})
+
+        t.assertEqual(run.codes, [0, 0, 0], run.printed)
+        t.assertNotIn('ruling', run.tables)
+        for path in names[1:]:
+            t.assertIn(['remove', path, f'_removed/{path}', ''], run.rows)
+        t.assertIn(['rmdir', OLD, '', ''], run.rows)
 
 
 def film_run(
