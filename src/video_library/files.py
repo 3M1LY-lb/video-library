@@ -258,9 +258,15 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
     OSError
         A folder does not open.
     BadFile
+        `path` is absolute, or holds a part `..`.
         A folder below `root` is a link, or lies on another device than
         `root`.
     """
+    if path.is_absolute() or '..' in path.parts:
+        raise BadFile(
+            f'path leaves the root: {escaped(str(path))}; a path below the '
+            'root'
+        )
     device = os.fstat(root).st_dev
     descriptor = os.dup(root)
     try:
