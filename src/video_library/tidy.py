@@ -937,7 +937,13 @@ class _Tidy:
     def whole_title_notes(self) -> list[str]:
         """The note of each video of `_steps` whose title leaves out the
         part markers of its episodes. Raises as `records` does."""
-        raise NotImplementedError
+        return [
+            f"note: the video '{escaped(path)}' of {step.parts} episodes "
+            f"takes the title '{escaped(step.title)}', without its part "
+            'markers'
+            for path, step in self._steps.items()
+                if step.parts
+        ]  # fmt: skip
 
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
@@ -1155,7 +1161,9 @@ class Tidy(_Tidy):
         title = self._episodes.get(code)
         if placement.episode_count > 1:
             if whole := self._whole_title(placement):
-                return _Step('title', self._title_keys(whole), title=whole)
+                parts = 0 if whole == title else placement.episode_count
+                keys = self._title_keys(whole)
+                return _Step('title', keys, title=whole, parts=parts)
             return _Step(
                 'ruling', self._title_keys(title), 'two-codes', title or ''
             )

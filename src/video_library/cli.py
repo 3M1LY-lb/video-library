@@ -788,7 +788,11 @@ def _tidy(arguments: Namespace) -> int:
             _print(tidy.note)
         if tidy.entries_note:
             _print(tidy.entries_note)
-        for note in (*tidy.long_name_notes, *tidy.symbol_notes):
+        for note in (
+            *tidy.long_name_notes,
+            *tidy.symbol_notes,
+            *tidy.whole_title_notes,
+        ):
             _print(note)
         _print(TIDY_NOTE)
         if not tidy.note:
