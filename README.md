@@ -1155,6 +1155,14 @@ changes no mode and no owner.
   `done before: <path>` and leaves it, and `preflight` refuses a
   non-empty one with `new path exists: <path>`. A listing that holds the
   whole library folder gives its `.nomedia` a `keep` row in place of it.
+- A `README.md` directly in a folder of `shows/` under a rule with `show`,
+  or of `movies/` under a rule with `movie`, follows that folder. It gets
+  a `keep` row when the folder keeps its name, and a `move` row to the new
+  folder when the plan gives the folder another name, also under a rule
+  with `rest`. When a rule with `readme` writes release notes into the same
+  folder, `plan` stops with `new path used 2 times`. This rule does not
+  cover a `README.md` in another folder, such as the folder of a
+  collection.
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a
@@ -3121,6 +3129,10 @@ digit, the question asks for a rule by hand.
     writes no new `INFO.yaml`, and moves no file. Else it gets
     `remove`. The plan writes a new one in a folder where it places a
     video, but not for a video that a `keep` rule holds.
+  - A `README.md` directly in the show folder, such as the release notes
+    that a plan writes there, gets no ruling. It gets `keep` when the
+    show keeps the folder name, and else the show rule moves it to the
+    new folder.
   - A `.nomedia` file gets no rule and no ruling. The `match` of the
     show rule leaves it out, so `plan` keeps it or removes it with its
     folder (see "Inputs"), and its record holds the word of that row.
@@ -3342,6 +3354,9 @@ The rules of the other files:
   a ruling `picture.<n>`, because `check` does not report a file that
   the film leaves behind.
 - A `.nomedia` file gets no rule and no ruling, as in a show folder.
+- A `README.md` directly in the film folder gets no ruling. It gets `keep`
+  when the film keeps the folder name, and else it moves to the new
+  folder.
 - A file of a kind that `plan` does not place, such as a text file, gets
   `remove` and a ruling `film-file.<n>`.
 - In a folder that keeps its name, a file directly in the folder that

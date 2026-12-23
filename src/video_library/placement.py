@@ -140,8 +140,8 @@ class Placement:
     @property
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`, `file`,
-        `subtitle`, `nfo`, `tvshow`, `thumb`, `artwork`, `image`, `readme`,
-        `remove`, `delete`, `keep`, or `unplanned`."""
+        `subtitle`, `nfo`, `tvshow`, `folder_readme`, `thumb`, `artwork`,
+        `image`, `readme`, `remove`, `delete`, `keep`, or `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
@@ -149,6 +149,8 @@ class Placement:
             return 'readme'
         if self._movie_nfo:
             return 'tvshow' if self._show_nfo else 'nfo'
+        if self._folder_readme:
+            return 'folder_readme'
         if self._removed:
             return 'remove'
         if self.extension in SUBTITLES:
@@ -458,7 +460,13 @@ class Placement:
         """Whether the file is the `README.md` directly in a folder of
         `shows/` under a rule with `show`, or of `movies/` under a rule with
         `movie`. The folder of the collection of the rule does not count."""
-        raise NotImplementedError
+        rule = self._rule
+        place = self._library_path
+        if not rule or place.inner != 'README.md':
+            return False
+        if rule.movie:
+            return place.side == 'movies' and place.top != rule.collection
+        return bool(rule.show) and place.side == 'shows'
 
     @property
     def _removed(self) -> bool:

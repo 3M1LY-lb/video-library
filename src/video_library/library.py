@@ -1571,6 +1571,8 @@ class Library:
             return Film.of(rule).path(placement.extension)
         if kind == 'tvshow':
             return Layout.of(_rule_folder(rule)).show_nfo
+        if kind == 'folder_readme':
+            return _readme_path(_rule_folder(rule))
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
             return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
@@ -1987,7 +1989,7 @@ def _rule_folder(rule: Rule) -> str:
 
 
 def _readme_path(folder: str) -> str:
-    """Return the path of the README.md that `plan` writes in `folder`."""
+    """Return the path of the README.md of `folder`."""
     return f'{folder}/README.md'
 
 
