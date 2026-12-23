@@ -62,6 +62,31 @@ def _bare(text: str) -> str:
     )  # fmt: skip
 
 
+def symbol_note(title: str, key: str) -> str:
+    """Return the note of a title that loses a symbol in its name.
+
+    Parameters
+    ----------
+    title
+        The title that `slug` turns into a name.
+    key
+        The catalog key that sets the words of the name, and its rule.
+
+    Returns
+    -------
+    str
+        The `note:` line with the title, each symbol of `_lost_symbols`,
+        and `key`, or an empty text for a title that loses no symbol.
+    """
+    raise NotImplementedError
+
+
+def _lost_symbols(text: str) -> list[str]:
+    """Return each symbol that `slug` drops from `text` once, in the
+    decomposed form that `slug` reads. A joiner such as `+` is no loss."""
+    raise NotImplementedError
+
+
 def padded(name: str, width: int) -> str:
     """Return `name` with each all-digit word padded to `width` digits.
 

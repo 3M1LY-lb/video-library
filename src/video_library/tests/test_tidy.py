@@ -1442,12 +1442,12 @@ class TidyTests(TestCase):
             (
                 'titles a video of a cached code',
                 placement_of('episode', 1, 1),
-                tidy._Step('title', KEYS + title),
+                tidy._Step('title', KEYS + title, title='Pilot One'),
             ),
             (
                 'rules a video of 2 episodes',
                 placement_of('episode', 1, 1, 2),
-                tidy._Step('ruling', KEYS + title, 'two-codes'),
+                tidy._Step('ruling', KEYS + title, 'two-codes', 'Pilot One'),
             ),
             (
                 'rules a video of a code that the cache lacks',
@@ -1459,6 +1459,41 @@ class TidyTests(TestCase):
                 ret = t.tidy._video_step(placement)
 
                 t.assertEqual(ret, step)
+
+    @patch(f'{SRC}.symbol_note', autospec=True)
+    @patch(f'{SRC}.Tidy._titles', new_callable=PropertyMock)
+    def test_symbol_notes(t, _titles: PropertyMock, symbol_note: Mock) -> None:
+        _titles.return_value = [('a', '<key>'), ('b', '<key>'), ('a', '<key>')]
+        symbol_note.side_effect = ['note: a', '']
+
+        ret = t.tidy.symbol_notes
+
+        t.assertEqual(ret, ['note: a'])
+        t.assertEqual(
+            symbol_note.mock_calls, [call('a', '<key>'), call('b', '<key>')]
+        )
+
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__titles(t, _entry: PropertyMock, _steps: PropertyMock) -> None:
+        _entry.return_value = entry_of('<show>', 2001)
+        _steps.return_value = {
+            'shows/x/a.mkv': tidy._Step('title', KEYS, title='<episode>'),
+            'shows/x/b.srt': tidy._Step('show'),
+        }
+
+        ret = t.tidy._titles
+
+        t.assertEqual(
+            ret,
+            [
+                ('<show>', 'show of each rule of the show in catalog.toml'),
+                (
+                    '<episode>',
+                    'title of each rule with this title in catalog.toml',
+                ),
+            ],
+        )
 
     @patch(
         f'{SRC}.Tidy._videos',
@@ -3149,6 +3184,22 @@ class FilmTidyTests(TestCase):
                     'the key movie of the rule of the film folder in '
                     'catalog.toml to a shorter name, then run plan again'
                 ),
+            ],
+        )
+
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__titles(t, _entry: PropertyMock) -> None:
+        _entry.return_value = entry_of('<film>', 2001)
+
+        ret = t.tidy._titles
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    '<film>',
+                    'movie of the rule of the film folder in catalog.toml',
+                )
             ],
         )
 

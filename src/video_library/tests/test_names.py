@@ -1,6 +1,16 @@
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
-from video_library.names import long_names, name_size, padded, slug
+from video_library.names import (
+    _lost_symbols,
+    long_names,
+    name_size,
+    padded,
+    slug,
+    symbol_note,
+)
+
+SRC = 'video_library.names'
 
 
 class SlugTests(TestCase):
@@ -71,6 +81,54 @@ class SlugTests(TestCase):
     def test_accents(t) -> None:
         ret = slug('Accénted Wörd')
         t.assertEqual(ret, 'accented.word')
+
+
+class SymbolNoteTests(TestCase):
+    """Unit tests for video_library.names.symbol_note."""
+
+    @patch(f'{SRC}._lost_symbols', autospec=True)
+    def test_note(t, _lost_symbols: Mock) -> None:
+        with t.subTest('is empty for a title that loses no symbol'):
+            _lost_symbols.return_value = []
+
+            ret = symbol_note('<title>', '<key>')
+
+            t.assertEqual(ret, '')
+            _lost_symbols.assert_called_once_with('<title>')
+
+        with t.subTest('names the escaped title, each symbol and the key'):
+            _lost_symbols.return_value = ['$', '\u221e']
+
+            ret = symbol_note('<title>\u200b', '<key>')
+
+            t.assertEqual(
+                ret,
+                "note: the title '<title>\\u200b' loses $, \u221e in its "
+                'name: to set the words by hand, change the key <key>',
+            )
+
+
+class LostSymbolsTests(TestCase):
+    """Unit tests for video_library.names._lost_symbols."""
+
+    def test_symbols(t) -> None:
+        for label, text, expected in (
+            ('gives a symbol inside a word', 'Word\u221eWord', ['\u221e']),
+            (
+                'gives each symbol once, in the order of the text',
+                '$\u221e Word $',
+                ['$', '\u221e'],
+            ),
+            ('gives the decomposed form', 'Word\uff04', ['$']),
+            ('leaves out a joiner', '3.0+1.0', []),
+            ('leaves out a dash', 'Word\u2013Word', []),
+            ('leaves out punctuation', "owner's word: (a)", []),
+            ('leaves out a grave accent', 'owner`s', []),
+            ('leaves out an acute accent', 'owner\u00b4s', []),
+        ):
+            with t.subTest(label):
+                ret = _lost_symbols(text)
+                t.assertEqual(ret, expected)
 
 
 class PaddedTests(TestCase):

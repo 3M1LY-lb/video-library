@@ -2078,6 +2078,7 @@ class TidyTests(TestCase):
             tidy.note = ''
             tidy.entries_note = 'note: e'
             tidy.long_name_notes = ['note: f', 'note: g']
+            tidy.symbol_notes = ['note: h']
 
             ret = cli._tidy(arguments)
 
@@ -2092,6 +2093,7 @@ class TidyTests(TestCase):
                     call('note: e'),
                     call('note: f'),
                     call('note: g'),
+                    call('note: h'),
                     call(note),
                     call('video-library plan x'),
                 ],
@@ -2115,6 +2117,7 @@ class TidyTests(TestCase):
                     call('note: e'),
                     call('note: f'),
                     call('note: g'),
+                    call('note: h'),
                     call(note),
                 ],
             )

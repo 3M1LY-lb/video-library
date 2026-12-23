@@ -2918,6 +2918,98 @@ class LongNamePlanTests(TestCase):
             t.assertEqual(codes, [0, 0], output.getvalue())
 
 
+class SymbolNotePlanTests(TestCase):
+    """Integration tests for the notes of video_library.tidy on a title
+    that loses a symbol, with video_library.cli.main."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_symbol_notes(t) -> None:
+        show_key = 'show of each rule of the show in catalog.toml'
+        title_key = 'title of each rule with this title in catalog.toml'
+        for label, show, title, name, notes in (
+            ('no symbol', 'Show X', 'Word One', 'word.one', []),
+            (
+                'a symbol of the show title',
+                'Show\u221eX',
+                'Word One',
+                'word.one',
+                [('Show\u221eX', '\u221e', show_key)],
+            ),
+            (
+                'symbols of 2 titles',
+                'Show\u221eX',
+                'Word\u20ac\u221eOne',
+                'word.one',
+                [
+                    ('Show\u221eX', '\u221e', show_key),
+                    (
+                        'Word\u20ac\u221eOne',
+                        '\u20ac, \u221e',
+                        title_key,
+                    ),
+                ],
+            ),
+            (
+                'an episode title of only symbols',
+                'Show X',
+                '\u00a5\u20ac$',
+                '',
+                [('\u00a5\u20ac$', '\u00a5, \u20ac, $', title_key)],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+                document = long_document(title)
+                document['facts']['title'] = show
+                video = f'{SHOW}/Show.X.S01E01-GRP.mkv'
+
+                codes, printed, rows, _ = proof_run(
+                    base, SHOW, False, [video], document
+                )
+
+                stem = '.'.join(filter(None, ['show.x.s01e01', name]))
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertIn(f'{SHOW}/{stem}.mkv', [row[2] for row in rows])
+                t.assertEqual(noted(printed), notes_of(notes))
+
+        with t.subTest('a symbol of a film title'):
+            film = film_document({'title': 'Film\u221eX', 'year': 2001})
+
+            run = film_run(
+                t.base / 'film', OLD, [f'{OLD}/{VIDEO}.mkv'], {}, films=[film]
+            )
+
+            key = 'movie of the rule of the film folder in catalog.toml'
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(
+                noted(run.printed),
+                notes_of([('Film\u221eX', '\u221e', key)]),
+            )
+
+
+def noted(printed: str) -> list[str]:
+    """Return each line of `printed` that is a note of a title."""
+    return [
+        line
+        for line in printed.splitlines()
+            if line.startswith('note: the title')
+    ]  # fmt: skip
+
+
+def notes_of(notes: list[tuple[str, str, str]]) -> list[str]:
+    """Return the note line of each title, its symbols and its key."""
+    return [
+        f"note: the title '{title}' loses {symbols} in its name: to set the "
+        f'words by hand, change the key {key}'
+        for title, symbols, key in notes
+    ]
+
+
 def long_title(size: int) -> str:
     """Return a title of invented words whose dotted name holds `size`
     characters: words of 4 letters, then 1 word of the rest."""

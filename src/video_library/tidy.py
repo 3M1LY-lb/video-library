@@ -120,8 +120,8 @@ _CASE_NAME = 'differs from the target only in case'
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
     folder and a film folder share. A subclass gives `_folders`, `_entry`,
-    `_title_table`, `_step` and `_case_only`, and its `question` ends with
-    the question of `_Tidy`."""
+    `_title_table`, `_titles`, `_step` and `_case_only`, and its `question`
+    ends with the question of `_Tidy`."""
 
     # The remedy in a note of `long_name_notes`: the keys of the catalog
     # that set the new names in a show folder.
@@ -921,6 +921,12 @@ class _Tidy:
                 if is_video(row.old) and self._is_long(row.new)
         ]  # fmt: skip
 
+    @property
+    def symbol_notes(self) -> list[str]:
+        """The `symbol_note` of each title of `_titles` that loses a
+        symbol, each once. Raises as `records` does."""
+        raise NotImplementedError
+
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
         or the new path of a file that follows it: the stem of `new`, then
@@ -1181,6 +1187,12 @@ class Tidy(_Tidy):
         )  # fmt: skip
 
     @property
+    def _titles(self) -> list[tuple[str, str]]:
+        """The title of the show, then the title of each step of `_steps`
+        that has one, each with the catalog key that sets its words."""
+        raise NotImplementedError
+
+    @property
     def _show_table(self) -> str:
         """The rule of each file below the target folder that no other rule
         matches: the show keys, without `rest`."""
@@ -1418,6 +1430,12 @@ class FilmTidy(_Tidy):
             f'movie = {toml_value(self._movie)}\ntmdb = {self._entry.id}\n'
         )
 
+    @property
+    def _titles(self) -> list[tuple[str, str]]:
+        """The title of the film with the catalog key that sets its
+        words."""
+        raise NotImplementedError
+
     @cached_property
     def _movie(self) -> str:
         """The library name of the film (`FilmTitle`). Raises as `_entry`
@@ -1567,11 +1585,13 @@ class FilmTidy(_Tidy):
 
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
-    the keys of its own rule or '', and the case of its ruling or ''."""
+    the keys of its own rule or '', the case of its ruling or '', and the
+    cache title of the key `title` or ''."""
 
     rule: str
     keys: str = ''
     case: str = ''
+    title: str = ''
 
 
 def _rule_table(path: str, keys: str, ruling: str) -> str:

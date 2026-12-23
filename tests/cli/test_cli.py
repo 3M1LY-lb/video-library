@@ -6193,6 +6193,38 @@ class TidyCommandTests(TestCase):
                 'f\t10\tshows/x/x.s01e01.mkv\n',
             )
 
+    def test_symbol_note(t) -> None:
+        folder = 'movies/film.x.2001'
+        saved = json.loads(
+            save_file_text(
+                [('d', 'movies'), ('d', folder), ('f', f'{folder}/a.mkv')]
+            )
+        )
+        saved['root'] = str(t.base / 'drive')
+        t.batch.write_text(json.dumps(saved))
+        store(
+            t.cache,
+            {
+                **tmdb_film(recent()),
+                'id': 1001,
+                'pages': ['https://www.themoviedb.org/movie/1001'],
+                'facts': {'title': 'Film$X', 'year': 2001, 'runtime': 90},
+            },
+        )
+
+        ret = run(
+            'tidy', folder, '--batch', str(t.batch),
+            '--cache', str(t.cache), '--out', str(t.base / 'tidy'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertIn(
+            "note: the title 'Film$X' loses $ in its name: to set the words "
+            'by hand, change the key movie of the rule of the film folder in '
+            'catalog.toml',
+            ret.stdout.splitlines(),
+        )
+
     def test_way_out_of_a_kept_video(t) -> None:
         extras = ['x.s01e01.mkv', 'extras/x.a.avi', 'extras/x.b.avi']
         episodes = ['x.s00e01.mkv', 'X.S01E01.X.One.mkv', 'X.S01E02.X.Two.mkv']
