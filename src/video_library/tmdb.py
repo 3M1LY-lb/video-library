@@ -348,10 +348,12 @@ class Cache:
                 with suppress(OSError, _BadEntry):
                     stated = self._stored(kind, pinned).year
                     if stated not in (None, year):
+                        shown = 'film' if kind == 'movie' else kind
                         raise ValueError(
                             f'pin {kind}:{wanted} holds id {pinned} of year '
                             f'{stated}, not {year}; remove the pin with '
-                            "'lookup pin --remove', or drop --year"
+                            f"'lookup pin --kind {shown} --name {wanted} "
+                            "--remove'"
                         )
             self.pinned.append(
                 record('pin', kind=kind, name=wanted, id=pinned)
@@ -1056,7 +1058,7 @@ class Pins:
 def pin_command(name: str, ident: int | str = '<id>') -> str:
     """Return the `lookup pin` command of the show name `name` and the TMDb
     id `ident`; without an id, `<id>` stands for the id to give."""
-    raise NotImplementedError
+    return f'lookup pin --kind tv --name {slug(name)} --id {ident}'
 
 
 class Miss(ValueError):

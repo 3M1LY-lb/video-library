@@ -762,7 +762,7 @@ def _tidy(arguments: Namespace) -> int:
         tidy = kind(arguments.folder, arguments.batch, cache)
         tidy.write(arguments.out)
         if tidy.question:
-            _print(tidy.question)
+            _print_question(tidy.question)
             return 0
         for fields in tidy.records:
             print_fields(fields)
@@ -788,7 +788,7 @@ def _tidy(arguments: Namespace) -> int:
 def _print_question(line: str) -> None:
     """Print the question `line` of a tidy: its text, then its fields after
     tabs, each in the form that `escaped` gives."""
-    raise NotImplementedError
+    print('\t'.join(map(escaped, line.split('\t'))), flush=True)
 
 
 def _plan_command(out: Path) -> str:

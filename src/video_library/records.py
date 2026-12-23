@@ -74,13 +74,12 @@ def print_fields(fields: list[str]) -> None:
         double of each backslash, so that a backslash of the text reads
         apart from an escape.
     """
-    shown = [escaped(field.replace('\\', '\\\\')) for field in fields]
-    print('\t'.join(shown), flush=True)
+    print(printed(fields), flush=True)
 
 
 def printed(fields: list[str]) -> str:
     """Return the line that `print_fields` prints for `fields`."""
-    raise NotImplementedError
+    return '\t'.join(escaped(field.replace('\\', '\\\\')) for field in fields)
 
 
 def page(records: list[list[str]], skip: int) -> list[list[str]]:

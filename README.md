@@ -2809,7 +2809,8 @@ question: the library holds the show at another name: run tidy on it first,
 question: the library holds the show at another name: run tidy on it first,
   or add its year to the arrival name
 question: the cache does not tell the show of a folder of this name:
-  lookup pin --name <name>, then --id <id>
+  lookup pin --kind tv --name <name> --id <id> for this show
+  (for another show, its id), then --id <id>
 question: the year word of a folder does not tell its show:
   rename it to <name>, or lookup pin --name <name> for another show
 question: another show holds the folder of this name: write the rule by hand
@@ -2859,10 +2860,10 @@ in the field `path=`, and the show then gets no `new` record and no table:
   of a folder with a year. Then add the year of that folder to the name of
   the arrival folder.
 - The cache does not tell which show the folder `shows/show.x` holds, or
-  the cache holds 2 shows of the name and the year of the folder. Pin the
-  name that the question gives, here `show.x`, to the show in the folder.
-  Then run `identify` with the `--id` of the arriving show, because the
-  pin can name the other show.
+  the cache holds 2 shows of the name and the year of the folder. Run the
+  `lookup pin` command of the question when the folder holds the arriving
+  show, or give it the id of the other show. Then run `identify` with the
+  `--id` of the arriving show, because the pin can name the other show.
 - The folder `shows/show.1999` can hold the show `Show 1999` of 2001.
   Rename it to `shows/show.1999.2001`. When it holds the show `Show` of
   1999, pin the name `show` to that show instead.
@@ -3034,8 +3035,13 @@ file of `inspect scan`.
 The command finds the show in the cache by the folder name and its
 year. When the cache holds no single show of that name, it prints 1
 `question:` line, writes only `listing.tsv` into `--out`, and exits 0.
-Hand over the TMDb answer with `lookup take`, or pin 1 show with
-`lookup pin`, then run `tidy` again into a new folder.
+Hand over the TMDb answer with `lookup take`, or pin 1 show with the
+`lookup pin` command of the line, where `<id>` stands for the TMDb id of
+the show. Then run `tidy` again into a new folder. A folder name without
+a Latin letter or a digit has no pin: the line then asks for a rename of
+the folder. A line with a command names the folder in the field `path=`
+after a tab. When the cache title of the show holds no Latin letter and no
+digit, the question asks for a rule by hand.
 
 `catalog.toml` holds these tables, in this order:
 
@@ -3088,7 +3094,8 @@ title for the year. When the cache holds no year for the show, the year
 of the folder name counts. A table of `identify` gives the show the same
 name. When the name of the show is still the name of another show folder,
 the command prints 1 `question:` line that names both folders, and writes
-no catalog.
+no catalog. The first `lookup pin` command of the line is for the folder
+in the field `path=`, the second for the folder in `other=`.
 
 The command prints 1 `file` record per listed file, with the word of
 its step (`title`, `keep`, `remove`, `show`, `movie`, `ruling`, or

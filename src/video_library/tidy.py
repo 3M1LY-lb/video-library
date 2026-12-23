@@ -33,10 +33,10 @@ from .placement import (
     LANGUAGE_NAME,
     Placement,
 )
-from .records import record_fields
+from .records import printed, record_fields
 from .show_title import ShowTitle
 from .streams import StreamTable
-from .tmdb import Cache, Entry, Miss
+from .tmdb import Cache, Entry, Miss, pin_command
 from .wholefile import write_whole
 
 # The side folders whose title folders the show tidy plans.
@@ -992,19 +992,33 @@ class Tidy(_Tidy):
         try:
             self._entry  # noqa: B018
         except Miss:
+            if not _folder_name(self._folder):
+                return _rename_question(self._folder)
+            fields = record_fields(
+                'question: the cache holds no single show for the folder: '
+                f"look up the show '{slug(self._name)}' and hand over the "
+                "answer with 'lookup take', or pin 1 show with "
+                f"'{pin_command(self._name)}'",
+                path=self._folder,
+            )
+            return printed(fields)
+        if not self._show:
             return (
-                'question: the cache holds no single show for '
-                f'{escaped(self._folder)}: look up the show '
-                f"'{escaped(self._name)}' and hand over the answer with "
-                "'lookup take', or pin 1 show with 'lookup pin'"
+                f"question: the title '{escaped(self._entry.title)}' of the "
+                f'show of {escaped(self._folder)} gives no folder name, as '
+                'it holds no Latin letter and no digit: write the rule of '
+                'the show by hand'
             )
         if self._namesake:
-            return (
-                f'question: the show of {escaped(self._folder)} takes the '
-                f'name {escaped(self._show)} of the show folder '
-                f'{escaped(self._namesake)}: pin the show of each folder '
-                "with 'lookup pin'"
+            fields = record_fields(
+                f'question: the show takes the name {self._show} of another '
+                'show folder: pin the show of each folder with '
+                f"'{pin_command(self._name)}' and "
+                f"'{pin_command(_folder_name(self._namesake))}'",
+                path=self._folder,
+                other=self._namesake,
             )
+            return printed(fields)
         return super().question
 
     @cached_property
@@ -1561,6 +1575,15 @@ def _walk_key(entry: tuple[str, int, str]) -> list[str]:
 def _folder_name(folder: str) -> str:
     """Return the library name of the name of the folder `folder`."""
     return slug(folder.partition('/')[2])
+
+
+def _rename_question(folder: str) -> str:
+    """Return the question of the folder `folder` whose name gives no
+    library name."""
+    return (
+        f'question: the name of {escaped(folder)} holds no Latin letter and '
+        'no digit: rename the folder to a name with a Latin letter or a digit'
+    )
 
 
 def _no_text(path: str, limit: int | None = None) -> str:

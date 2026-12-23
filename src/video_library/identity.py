@@ -27,7 +27,7 @@ from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
 from .records import record_fields
 from .show_title import ShowTitle
-from .tmdb import Cache, Entry, Miss
+from .tmdb import Cache, Entry, Miss, pin_command
 from .tree import Folder, Holdings, LibraryTree
 
 _STOPS = (OSError, ValueError)
@@ -949,7 +949,8 @@ class Identity:
         if words in self._answer.entry.names or name == self._name_form:
             return (
                 'question: the cache does not tell the show of a folder of '
-                f'this name: lookup pin --name {words}, then '
+                f'this name: {pin_command(words, self._answer.entry.id)} '
+                'for this show (for another show, its id), then '
                 f'--id {self._answer.entry.id}'
             )
         return (
