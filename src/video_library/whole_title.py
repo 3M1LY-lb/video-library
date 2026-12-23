@@ -1,0 +1,71 @@
+"""The title of a video of 2 or more episodes, from their titles."""
+
+import re
+from typing import NamedTuple
+
+_ROMAN = ('i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x')
+_WORDS = (
+    'one', 'two', 'three', 'four', 'five',
+    'six', 'seven', 'eight', 'nine', 'ten',
+)  # fmt: skip
+_VALUES = {
+    text: value
+    for texts in (_ROMAN, _WORDS)
+    for value, text in enumerate(texts, start=1)
+}
+_NUMBER = rf'([0-9]{{1,2}}|{"|".join(_VALUES)})'
+_PART = r'(?:part|pt\.)\s+'
+# The part marker at the end of a title: `(1)`, `(Part 1)`, or `Part 1`.
+# A number without a bracket or a part word can belong to the name. ASCII
+# keeps a letter such as U+0131, which has no value, from matching `i`.
+_MARKER = re.compile(
+    rf'(?:\((?:{_PART})?{_NUMBER}\)|\s{_PART}{_NUMBER})\Z',
+    re.ASCII | re.IGNORECASE,
+)
+# The signs between a title and its part marker, 2 dashes included.
+_SEPARATORS = ' ,:-\u2013\u2014'
+
+
+class WholeTitle:
+    """The title that the episodes of 1 video share.
+
+    Parameters
+    ----------
+    titles
+        The title of each episode of the video, in the order of the
+        episodes. The title of an unknown episode is ''.
+    """
+
+    def __init__(self, titles: list[str]) -> None:
+        self._titles = titles
+
+    @property
+    def text(self) -> str:
+        """The title of each episode when all are equal, or the text before
+        the part markers when the titles are consecutive parts of 1 title,
+        or ''."""
+        raise NotImplementedError
+
+    @property
+    def _parts(self) -> list['_Part']:
+        """The part that each title names."""
+        raise NotImplementedError
+
+    @property
+    def _consecutive(self) -> bool:
+        """Whether each part follows the part before it: the same title,
+        letter case ignored, and the next number."""
+        raise NotImplementedError
+
+
+class _Part(NamedTuple):
+    """A title without its part marker, and the number of the marker."""
+
+    title: str
+    number: int
+
+
+def _part(title: str) -> _Part:
+    """Return the part that `title` names, or a part without a title when
+    `title` ends in no part marker."""
+    raise NotImplementedError
