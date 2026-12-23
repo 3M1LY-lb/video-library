@@ -1259,13 +1259,20 @@ class FilmTidy(_Tidy):
         try:
             self._entry  # noqa: B018
         except Miss:
-            return (
-                'question: the cache holds no single film for '
-                f'{escaped(self._folder)}: look up the film '
-                f"'{escaped(self._read_title)}'{self._of_year} and hand over "
-                "the answer with 'lookup take', or pin 1 film with "
-                "'lookup pin'"
+            if not slug(self._read_title):
+                return (
+                    f'question: the title of {escaped(self._folder)} holds no '
+                    'Latin letter and no digit: rename the folder to a title '
+                    'with a Latin letter or a digit'
+                )
+            fields = record_fields(
+                'question: the cache holds no single film for the folder: '
+                f"look up the film '{slug(self._read_title)}'{self._of_year} "
+                "and hand over the answer with 'lookup take', or pin 1 film "
+                f"with '{_film_pin(self._read_title)}'",
+                path=self._folder,
             )
+            return printed(fields)
         if not self._movie:
             return (
                 f"question: the title '{escaped(self._entry.title)}' of the "
@@ -1282,13 +1289,25 @@ class FilmTidy(_Tidy):
                 "'lookup take', or correct the year of the folder name"
             )
         if self._name_owner:
-            return (
-                f'question: the film of {escaped(self._folder)} takes the '
-                f'name {escaped(self._movie)} of the film folder '
-                f'{escaped(self._name_owner)}: pin the film of each folder '
-                "with 'lookup pin'"
+            fields = record_fields(
+                f'question: the film takes the name {self._movie} of another '
+                f'film folder: {self._owner_way}',
+                path=self._folder,
+                other=self._name_owner,
             )
+            return printed(fields)
         return super().question
+
+    @property
+    def _owner_way(self) -> str:
+        """The way out of a name that `_name_owner` holds: a pin for each
+        of the 2 folders, or a merge when both have 1 pin name."""
+        pin = _film_pin(self._read_title)
+        owner_name = self._name_owner.partition('/')[2]
+        owner_pin = _film_pin(clean_title(owner_name)[0])
+        if pin == owner_pin:
+            return 'merge the 2 folders by hand'
+        return f"pin the film of each folder with '{pin}' and '{owner_pin}'"
 
     @cached_property
     def _entry(self) -> Entry:
@@ -1569,6 +1588,12 @@ def _walk_key(entry: tuple[str, int, str]) -> list[str]:
 def _folder_name(folder: str) -> str:
     """Return the library name of the name of the folder `folder`."""
     return slug(folder.partition('/')[2])
+
+
+def _film_pin(title: str) -> str:
+    """Return the `lookup pin` command of the film title `title`, where
+    `<id>` stands for the TMDb id to give."""
+    return f'lookup pin --kind film --name {slug(title)} --id <id>'
 
 
 def _rename_question(folder: str) -> str:

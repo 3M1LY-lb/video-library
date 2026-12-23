@@ -3279,6 +3279,12 @@ year: the question names both years, or says that the film has no
 year. It also does so when the cache title holds no Latin letter and
 no digit, so that it gives no folder name.
 
+On a miss, hand over the TMDb answer with `lookup take`, or pin 1 film
+with the `lookup pin` command of the line, where `<id>` stands for the
+TMDb id of the film. Then run `tidy` again into a new folder. A title
+without a Latin letter or a digit has no pin: the line then asks for a
+rename of the folder.
+
 The film rule holds `movie` and `tmdb` from the cache, without
 `collection`. The `movie` value is the library name of the cache title,
 a dot, and the year of the film, such as `film.x.2001`. When the cache
@@ -3287,7 +3293,9 @@ holds no year for the film, the `movie` value takes no year.
 When the `movie` value, with its year or without one, is the name of
 another folder directly in `movies/`, letter case ignored, the command
 prints 1 `question:` line that names both folders, and writes no
-catalog.
+catalog. The line gives the `lookup pin` command of the folder in the
+field `path=`, then of the folder in `other=`. 2 folders of 1 title have 1
+pin name, so the line then asks for a merge of the folders.
 
 The rules of the other files:
 
