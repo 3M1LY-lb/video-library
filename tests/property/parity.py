@@ -2,15 +2,16 @@
 
 `parity` runs `plan` 2 times on 1 drawn input, in 1 process: with the
 reference `Library`, then with the candidate `Library`. The reference is
-the `Library` of `SOURCE` at the commit `REFERENCE`, which
-`reference_library` reads from git and loads beside the live package.
-Only that module comes from `REFERENCE`: each other module is the module
-of the tree on both sides. The candidate is the `Library` of the work
-tree. At `HEAD`, the reference is the committed `library.py`, so the 2
-sides run the same code only while the work tree holds no uncommitted
-edit of that file. A refactor of the carry switches the candidate: its
-first commit sets `REFERENCE` to the hash of its base commit, and its
-later commits change the `Library` of the tree.
+the `Library` of `library.py` at the commit `REFERENCE`, which
+`reference_library` reads from git and loads beside the live package, with
+the `placement.py` of that commit, whose names it imports. Only those 2
+modules come from `REFERENCE`: each other module is the module of the tree
+on both sides. The candidate is the `Library` of the work tree. At `HEAD`,
+the reference is the committed code, so the 2 sides run the same code only
+while the work tree holds no uncommitted edit of the 2 files. A refactor
+of the carry switches the candidate: its first commit sets `REFERENCE` to
+the hash of its base commit, and its later commits change the `Library` of
+the tree.
 """
 
 import sys
@@ -27,11 +28,9 @@ from tests.property.strategies import Show, plan_options
 from tests.property.test_plan import outputs
 from tests.property.tool import call, work_folder
 
-# The commit of the reference library.py: HEAD or a commit hash of 40 hex
+# The commit of the reference modules: HEAD or a commit hash of 40 hex
 # digits.
 REFERENCE = 'b55fdca649b0772c6793cc9ee65aabbf5e2ae255'
-# The path of the reference module in the repository.
-SOURCE = 'src/video_library/library.py'
 # The name that `plan` reads to build its Library.
 BUILDER = 'video_library.lib.Library'
 # The root of the repository.
@@ -63,15 +62,17 @@ def parity(show: Show) -> Parity:
 
 @cache
 def reference_library() -> type:
-    """Return the class `Library` of `SOURCE` at the commit `REFERENCE`,
-    in a module of its own beside the live package. Its relative imports
-    read the live package. A run needs git and the commit `REFERENCE` in
-    the object store of the repository at `ROOT`: git does not look for a
-    repository above `ROOT`. The read runs before `work_folder` changes the
-    home folder, because git reads its configuration from there.
+    """Return the class `Library` of `library.py` at the commit
+    `REFERENCE`, in a module of its own beside the live package. Its import
+    of `.placement` reads the `placement.py` of `REFERENCE`, and its other
+    relative imports read the live package. A run needs git and the commit
+    `REFERENCE` in the object store of the repository at `ROOT`: git does
+    not look for a repository above `ROOT`. The read runs before
+    `work_folder` changes the home folder, because git reads its
+    configuration from there.
 
-    The harness executes the text that git returns, so the git call reads
-    only the blob that `REFERENCE` names in the repository at `ROOT`.
+    The harness executes the text that git returns, so each git call reads
+    only a blob that `REFERENCE` names in the repository at `ROOT`.
 
     Raises
     ------
@@ -82,21 +83,33 @@ def reference_library() -> type:
         raise ValueError(
             f'REFERENCE is not HEAD or a commit hash: {REFERENCE!r}'
         )
+    live = sys.modules['video_library.placement']
+    sys.modules['video_library.placement'] = _reference_module('placement')
+    try:
+        return _reference_module('library').Library
+    finally:
+        sys.modules['video_library.placement'] = live
+
+
+def _reference_module(name: str) -> ModuleType:
+    """Return the module `name` of the package at the commit `REFERENCE`,
+    under a name of its own."""
+    blob = f'{REFERENCE}:src/video_library/{name}.py'
     source = run(
-        ['git', '--no-replace-objects', 'show', f'{REFERENCE}:{SOURCE}'],
+        ['git', '--no-replace-objects', 'show', blob],
         cwd=ROOT,
         env=git_environment(),
         check=True,
         capture_output=True,
         text=True,
     ).stdout
-    module = ModuleType('video_library.library_reference')
+    module = ModuleType(f'video_library.{name}_reference')
     module.__package__ = 'video_library'
     sys.modules[module.__name__] = module
-    code = compile(source, f'{REFERENCE}:{SOURCE}', 'exec')
+    code = compile(source, blob, 'exec')
     # The source is a blob of this repository.
     exec(code, module.__dict__)  # noqa: S102
-    return module.Library
+    return module
 
 
 def git_environment() -> dict[str, str]:

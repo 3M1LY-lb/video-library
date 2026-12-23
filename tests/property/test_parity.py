@@ -2,10 +2,11 @@
 inputs of `parity_inputs` (`tests.property.parity`), and the tests of the
 harness."""
 
+import sys
 from pathlib import Path
 from subprocess import CalledProcessError
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 from hypothesis import example, given
 
@@ -193,8 +194,10 @@ LEAVING_AND_LATE_DATE = LEAVING_FILE._replace(
 )
 # A commit hash of 40 hex digits.
 COMMIT = 'a' * 40
-# The source of a module with a class Library.
-LIBRARY = 'class Library:\n    pass\n'
+# The source of a module with a class Film.
+PLACEMENT = 'class Film:\n    pass\n'
+# The source of a module with a class Library that reads Film.
+LIBRARY = 'from .placement import Film\nclass Library:\n    film = Film\n'
 
 
 class PlanParityTests(TestCase):
@@ -253,7 +256,7 @@ class ReferenceLibraryTests(TestCase):
     """Tests for tests.property.parity.reference_library."""
 
     def test_reference_library(t) -> None:
-        with t.subTest('the class Library of SOURCE at REFERENCE'):
+        with t.subTest('the class Library of library.py at REFERENCE'):
             ret = reference_library()
             t.assertEqual(
                 (ret.__name__, ret.__module__),
@@ -268,8 +271,9 @@ class ReferenceLibraryTests(TestCase):
                 reference_library.__wrapped__()
             t.assertIn('not a git repository', caught.exception.stderr)
         with t.subTest(
-            'reads the blob of a commit hash, without replace refs'
+            'reads the blobs of a commit hash, without replace refs'
         ):
+            live = sys.modules['video_library.placement']
             with (
                 patch('tests.property.parity.REFERENCE', COMMIT),
                 patch('tests.property.parity.run', autospec=True) as run,
@@ -278,22 +282,38 @@ class ReferenceLibraryTests(TestCase):
                 ) as environment,
                 patch.dict('sys.modules'),
             ):
-                run.return_value.stdout = LIBRARY
+                run.side_effect = [
+                    Mock(spec=['stdout'], stdout=PLACEMENT),
+                    Mock(spec=['stdout'], stdout=LIBRARY),
+                ]
 
                 ret = reference_library.__wrapped__()
+
+                t.assertIs(sys.modules['video_library.placement'], live)
+                loaded = sys.modules['video_library.library_reference']
+                t.assertIs(loaded.Library, ret)
             t.assertEqual(ret.__name__, 'Library')
-            run.assert_called_once_with(
+            t.assertEqual(
+                ret.film.__module__, 'video_library.placement_reference'
+            )
+            t.assertEqual(
+                run.mock_calls,
                 [
-                    'git',
-                    '--no-replace-objects',
-                    'show',
-                    f'{COMMIT}:src/video_library/library.py',
+                    call(
+                        [
+                            'git',
+                            '--no-replace-objects',
+                            'show',
+                            f'{COMMIT}:src/video_library/{name}.py',
+                        ],
+                        cwd=ROOT,
+                        env=environment.return_value,
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                    )
+                    for name in ('placement', 'library')
                 ],
-                cwd=ROOT,
-                env=environment.return_value,
-                check=True,
-                capture_output=True,
-                text=True,
             )
         with t.subTest('raises ValueError when REFERENCE is no commit hash'):
             with (
