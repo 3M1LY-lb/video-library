@@ -396,6 +396,31 @@ class FolderBelowTests(TestCase):
         )
         t.assertEqual(os.close.mock_calls, [call(4), call(5), call(6)])
 
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_path_that_leaves_the_root(
+        t, os: Mock, escaped: MagicMock
+    ) -> None:
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFDIR)
+        for label, path in (
+            ('a path with a .. part', 'a/../b'),
+            ('an absolute path', '/a'),
+        ):
+            with t.subTest(label):
+                os.reset_mock()
+
+                with (
+                    t.assertRaises(BadFile) as caught,
+                    folder_below(3, PurePosixPath(path)),
+                ):
+                    pass
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'path leaves the root: <{path}>; a path below the root',
+                )
+                t.assertEqual(os.mock_calls, [])
+
 
 class CheckInsideTests(TestCase):
     """Unit tests for video_library.files._check_inside."""
