@@ -17,6 +17,7 @@ from typing import NamedTuple
 from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
+from .film import Film
 from .film_title import FilmTitle
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
@@ -1421,12 +1422,17 @@ class FilmTidy(_Tidy):
             self._stays
             and path.rpartition('/')[0] == self._folder
             and starts_with_stem(
-                stem.casefold(), f'{self._folder}/{self._movie}'.casefold()
+                stem.casefold(), f'{self._folder}/{self._film.stem}'.casefold()
             )
             and not any(
                 starts_with_stem(stem, video) for video in self._videos
             )
         )
+
+    @property
+    def _film(self) -> Film:
+        """The film of the library name. Raises as `_entry` does."""
+        return Film(self._movie)
 
     def _orphan(self, path: str, placement: Placement) -> bool:
         """Return whether the saved file `path` of `placement` follows a
@@ -1483,8 +1489,8 @@ class FilmTidy(_Tidy):
         differs from its target only in letter case: the folder name
         differs from the film name, or the stem of a file of `_in_place`
         differs from the film stem."""
-        name = self._movie if self._in_place(path) else ''
-        return not path.startswith(f'{self._side}/{self._movie}/{name}')
+        name = self._film.stem if self._in_place(path) else ''
+        return not path.startswith(f'{self._film.folder}/{name}')
 
     def _recommendation(self, path: str) -> str:
         """Return the recommended option of the ruling of the saved file
@@ -1493,7 +1499,7 @@ class FilmTidy(_Tidy):
         ignored, else the option of `_Tidy`."""
         name = ARTWORK.sub('', path.rpartition('/')[2].rpartition('.')[0])
         hand = _CASES[self._steps[path].case][1] == _HAND and starts_with_stem(
-            name.casefold(), self._movie.casefold()
+            name.casefold(), self._film.stem.casefold()
         )
         return _HAND[1] if hand else super()._recommendation(path)
 

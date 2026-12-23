@@ -2395,6 +2395,18 @@ class FilmTidyTests(TestCase):
         t.assertEqual(ret, film_title.return_value.name)
         film_title.assert_called_once_with('Film X', 2001, 2003)
 
+    @patch(f'{SRC}.Film', autospec=True)
+    @patch(
+        f'{SRC}.FilmTidy._movie',
+        new_callable=PropertyMock,
+        return_value='film.x',
+    )
+    def test__film(t, _movie: PropertyMock, film_class: Mock) -> None:
+        ret = t.tidy._film
+
+        t.assertIs(ret, film_class.return_value)
+        film_class.assert_called_once_with('film.x')
+
     @patch.object(
         tidy.FilmTidy, '_in_place', autospec=True, return_value=False
     )
@@ -2564,15 +2576,15 @@ class FilmTidyTests(TestCase):
         return_value=frozenset({'movies/x/a'}),
     )
     @patch(
-        f'{SRC}.FilmTidy._movie',
+        f'{SRC}.FilmTidy._film',
         new_callable=PropertyMock,
-        return_value='film.x',
+        return_value=Mock(spec=['stem'], stem='film.x'),
     )
     @patch(f'{SRC}.FilmTidy._stays', new_callable=PropertyMock)
     def test__in_place(
         t,
         _stays: PropertyMock,
-        _movie: PropertyMock,
+        _film: PropertyMock,
         _videos: PropertyMock,
         starts_with_stem: Mock,
     ) -> None:
@@ -2836,8 +2848,8 @@ class FilmTidyTests(TestCase):
                 t.assertEqual(ret, unmatched)
 
     @patch(f'{SRC}.FilmTidy._in_place', autospec=True)
-    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
-    def test__case_only(t, _movie: PropertyMock, _in_place: Mock) -> None:
+    @patch(f'{SRC}.FilmTidy._film', new_callable=PropertyMock)
+    def test__case_only(t, _film: PropertyMock, _in_place: Mock) -> None:
         for label, movie, path, in_place, case_only in (
             (
                 'finds a folder name in another case',
@@ -2869,7 +2881,11 @@ class FilmTidyTests(TestCase):
             ),
         ):
             with t.subTest(label):
-                _movie.return_value = movie
+                _film.return_value = Mock(
+                    spec=['folder', 'stem'],
+                    folder=f'movies/{movie}',
+                    stem=movie,
+                )
                 _in_place.return_value = in_place
 
                 ret = t.tidy._case_only(path)
@@ -2879,15 +2895,15 @@ class FilmTidyTests(TestCase):
     @patch(f'{SRC}._Tidy._recommendation', autospec=True, return_value='first')
     @patch(f'{SRC}.starts_with_stem', autospec=True)
     @patch(
-        f'{SRC}.FilmTidy._movie',
+        f'{SRC}.FilmTidy._film',
         new_callable=PropertyMock,
-        return_value='film.x',
+        return_value=Mock(spec=['stem'], stem='film.x'),
     )
     @patch(f'{SRC}.FilmTidy._steps', new_callable=PropertyMock)
     def test__recommendation(
         t,
         _steps: PropertyMock,
-        _movie: PropertyMock,
+        _film: PropertyMock,
         starts_with_stem: Mock,
         _recommendation: Mock,
     ) -> None:
