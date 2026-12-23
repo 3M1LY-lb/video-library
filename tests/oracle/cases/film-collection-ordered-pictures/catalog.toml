@@ -1,0 +1,5 @@
+[[rule]]
+match = '^in/'
+movie = 'film.one.2001'
+collection = 'c'
+order = '001.0'

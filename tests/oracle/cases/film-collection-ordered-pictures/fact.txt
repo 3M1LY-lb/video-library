@@ -1,0 +1,1 @@
+F4, F6: the poster and the actor picture of a film with an order in a collection go below the film folder with the order tag. The poster takes the film stem without the tag.

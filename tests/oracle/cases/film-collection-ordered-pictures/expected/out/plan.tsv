@@ -1,0 +1,6 @@
+move	in/.actors/Actor_One.jpg	movies/c/001.0.film.one.2001/.actors/Actor_One.jpg	
+move	in/film.one-poster.jpg	movies/c/001.0.film.one.2001/film.one.2001-poster.jpg	
+move	in/film.one.mkv	movies/c/001.0.film.one.2001/film.one.2001.mkv	
+create		movies/c/001.0.film.one.2001/INFO.yaml	
+rmdir	in/.actors		
+rmdir	in		
