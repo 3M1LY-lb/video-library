@@ -146,6 +146,50 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_tidy_year_word(t) -> None:
+        write_library(t.base, ['show.2001'], [show(7, 'Show 2001', 2000)])
+
+        # Two cycles, because the printed command changes the cache.
+        ret = t.tidy('show.2001')
+
+        t.assert_settled(ret)
+
+        t.enter('lookup pin --kind tv --name show --id 7')
+        stopped = t.tidy('show.2001')
+        [command] = pins(stopped.stdout)
+        t.enter(command)
+        ret = t.tidy('show.2001')
+
+        t.assertEqual(stopped.returncode, 1, stopped.stdout)
+        t.assert_settled(ret)
+
+    def test_year_word_of_2_shows(t) -> None:
+        shows = [show(7, 'Show 2001', 2000), show(8, 'Show', 2001)]
+        write_library(t.base, ['show.2001'], shows)
+        arrival = ('Show.2001.2000.S02', '--type', 'series')
+
+        words, whole = pins(t.tidy('show.2001').stdout)
+        asked = t.identify(*arrival)
+
+        t.assertEqual(pins(asked.stdout), [words, whole])
+
+        for command in (words, whole):
+            with t.subTest(command):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+                typed = t.enter(command)
+                ret = t.tidy('show.2001')
+
+                t.assertEqual(typed.returncode, 0, typed.stdout)
+                t.assert_settled(ret)
+
+        with t.subTest('identify after the pin of the words'):
+            (t.base / 'cache' / 'pins.json').unlink()
+            t.enter(words)
+
+            ret = t.identify(*arrival)
+
+            t.assert_settled(ret)
+
     def test_tidy_pin_of_another_year(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
         write_library(t.base, ['show.x.2011'], shows)

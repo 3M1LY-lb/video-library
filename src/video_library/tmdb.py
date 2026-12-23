@@ -437,6 +437,11 @@ class Cache:
             record('pinned', kind=kind, name=form, id=ident, replaced=replaced)
         ]
 
+    def is_pinned(self, kind: str, name: str) -> bool:
+        """Return whether a pin of `kind` holds the slug of `name`. Raises
+        ValueError as `pin_names` does."""
+        raise NotImplementedError
+
     def pin_names(self, kind: str, ident: int) -> list[str]:
         """Return the name form of each pin of `kind` to the id `ident`, in
         the order of the names.
@@ -1068,6 +1073,14 @@ class Miss(ValueError):
     def __init__(self, *lines: str) -> None:
         super().__init__(lines[0])
         self.lines = list(lines)
+
+
+class Expired(Miss):
+    """A miss whose only matching entries are expired."""
+
+
+class Absent(Miss):
+    """A miss of a cache where no entry can be the wanted title."""
 
 
 class _BadEntry(ValueError):

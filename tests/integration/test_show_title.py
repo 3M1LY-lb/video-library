@@ -275,18 +275,60 @@ class IdentityShowTests(TestCase):
 
             # Two cycles, because the remedy changes the library.
             question = identified(base, 'Show.1999.2001.S02')
+            name = tidied(base, 'show.1999')
 
             t.assertEqual(
                 question,
-                'question: the year word of a folder does not tell its show: '
-                'rename it to show.1999.2001, or lookup pin --name show for '
-                'another show\tpath=shows/show.1999',
+                'question: the library holds the show at another name: run '
+                'tidy on it first, or merge its 2 folders by hand'
+                '\tpath=shows/show.1999',
             )
+            t.assertEqual(name, 'show.1999.2001')
 
             write_library(base, ['show.1999.2001'], shows_1999)
             ret = identified(base, 'Show.1999.2001.S02')
 
             t.assertEqual(ret, 'show.1999.2001')
+
+        with t.subTest('an arrival whose name can end in the year or not'):
+            base = t.base / 'year-arrival'
+            base.mkdir()
+            shows_1999 = [show(1003, 'Show 1999', 2001)]
+            write_library(base, ['show.y'], shows_1999)
+
+            # Two cycles, because the second show changes the cache.
+            ret = identified(base, 'Show.1999.S02')
+
+            t.assertEqual(ret, 'show.1999.2001')
+
+            write_library(
+                base, ['show.y'], [*shows_1999, show(1004, 'Show', 1999)]
+            )
+            question = identified(base, 'Show.1999.S02')
+
+            t.assertEqual(question, 'question: 2 cache entries: --id <id>')
+
+        with t.subTest('a year word with a show for each reading'):
+            base = t.base / 'both'
+            base.mkdir()
+            write_library(
+                base,
+                ['show.1999'],
+                [show(1003, 'Show 1999', 2001), show(1004, 'Show', 1999)],
+            )
+
+            ret = (
+                identified(base, 'Show.1999.2001.S02'),
+                tidied(base, 'show.1999'),
+            )
+
+            text = (
+                'question: the year word of a folder does not tell its show: '
+                'lookup pin --kind tv --name show --id 1004, or lookup pin '
+                '--kind tv --name show.1999 --id 1003'
+            )
+            line = f'{text}\tpath=shows/show.1999'
+            t.assertEqual(ret, (line, f'{line}\n'))
 
         with t.subTest('a pin of the name before a year word'):
             base = t.base / 'year-pin'
@@ -294,13 +336,136 @@ class IdentityShowTests(TestCase):
             write_library(base, ['show.1999'], [show(1003, 'Show 1999', 2001)])
             pin(base, 'show', 1003)
 
+            # Two cycles, because the remedy changes the cache.
             question = identified(base, 'Show.1999.2001.S02')
 
             t.assertEqual(
                 question,
-                'question: the year word of a folder does not tell its show: '
-                'rename it to show.1999.2001, or lookup pin --name show for '
-                'another show\tpath=shows/show.1999',
+                'question: the cache does not tell the show of a folder of '
+                'this name: lookup pin --kind tv --name show.1999 --id 1003 '
+                'for this show (for another show, its id), then --id 1003'
+                '\tpath=shows/show.1999',
+            )
+
+            pin(base, 'show.1999', 1003)
+            ret = tidied(base, 'show.1999')
+
+            t.assertEqual(ret, 'show.1999.2001')
+
+        with t.subTest('a pin of the words to a show of another year'):
+            base = t.base / 'words-pin'
+            base.mkdir()
+            write_library(
+                base,
+                ['show', 'show.2001'],
+                [
+                    show(1007, 'Show 2001', 2000),
+                    show(1008, 'Show', 2011),
+                    show(1009, 'Show', 2001),
+                ],
+            )
+            pin(base, 'show', 1008)
+
+            ret = (
+                tidied(base, 'show.2001'),
+                identified(base, 'Show.2001.S02'),
+            )
+
+            stop = (
+                'pin tv:show holds id 1008 of year 2011, not 2001; remove '
+                "the pin with 'lookup pin --kind tv --name show --remove'"
+            )
+            asked = (
+                'question: the name or the cache stops: fix what the stop '
+                f'names\tstop={stop}'
+            )
+            t.assertEqual(ret, (f'tidy stopped: {stop}\n', asked))
+
+        for label, entry in (
+            ('without a year', show(1009, 'Show', None)),
+            ('that does not load', show(1009, 'Show', 2001) | {'facts': {}}),
+        ):
+            with t.subTest(f'an entry of the words {label}'):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+                write_library(
+                    base,
+                    ['show.2001'],
+                    [show(1007, 'Show 2001', 2000), entry],
+                )
+
+                ret = tidied(base, 'show.2001')
+
+                t.assertIn('question: the cache holds no single show', ret)
+
+        with t.subTest('a title that holds a season word'):
+            base = t.base / 'season-title'
+            base.mkdir()
+            write_library(
+                base,
+                ['show.y'],
+                [
+                    show(1008, 'Agents', 1999),
+                    show(1009, 'Agents S5', 2004),
+                    show(1010, 'Show 10x10', 2004),
+                ],
+            )
+            two = 'question: 2 cache entries: --id <id>'
+
+            ret = {
+                name: identified(base, name)
+                for name in (
+                    'Agents.S5',
+                    'Agents.S5.S01',
+                    'Agents.S5.2004.S01',
+                    'Show 10x10 (2004)',
+                )
+            }
+
+            t.assertEqual(
+                ret,
+                {
+                    'Agents.S5': two,
+                    'Agents.S5.S01': two,
+                    'Agents.S5.2004.S01': 'agents.s5',
+                    'Show 10x10 (2004)': 'show.10x10',
+                },
+            )
+
+        with t.subTest('the records of a title that holds a season word'):
+            base = t.base / 'season-records'
+            base.mkdir()
+            write_library(
+                base,
+                ['show', 'show.10x10'],
+                [show(1008, 'Show', 1999), show(1010, 'Show 10x10', 2004)],
+            )
+            arrival = base / 'drive' / 'in' / 'Show 10x10 (2004)'
+            arrival.mkdir(parents=True)
+            with redirect_stdout(StringIO()) as printed:
+                main(
+                    ['identify', str(arrival), '--type', 'series',
+                     '--batch', f'{base}/lib.json', '--cache', f'{base}/cache']
+                )  # fmt: skip
+
+            t.assertIn('\ttitle=Show 10x10\t', printed.getvalue())
+            t.assertIn('\tpath=shows/show.10x10\t', printed.getvalue())
+            t.assertNotIn('\tpath=shows/show\t', printed.getvalue())
+
+        with t.subTest('a show of the year beside an expired show'):
+            base = t.base / 'expired'
+            base.mkdir()
+            old = show(1007, 'Show 2001', 2000) | {
+                'fetched': '2001-01-01T00:00:00Z'
+            }
+            write_library(base, ['show.y'], [show(1009, 'Show', 2001), old])
+
+            question = identified(base, 'Show.2001.S02')
+
+            t.assertEqual(
+                question,
+                'question: no cache entry: lookup take --answer <file> or '
+                '--id <id>',
             )
 
         with t.subTest('a folder of 1 of 2 shows of 1 year'):
@@ -380,6 +545,32 @@ class TidyShowTests(TestCase):
             ret = tidied(base, 'show.x.2001')
 
             t.assertEqual(ret, 'show.x.2001')
+
+        with t.subTest('keeps the year of a folder name with a pin'):
+            base = t.base / 'whole-pin'
+            base.mkdir()
+            write_library(
+                base, ['show.x', 'show.x.2001'], [show(1001, 'Show X', None)]
+            )
+            pin(base, 'show.x.2001', 1001)
+
+            ret = tidied(base, 'show.x.2001')
+
+            t.assertEqual(ret, 'show.x.2001')
+
+        with t.subTest('asks for a show with an expired entry'):
+            base = t.base / 'expired'
+            base.mkdir()
+            old = show(1004, 'Show', 1999) | {
+                'fetched': '2001-01-01T00:00:00Z'
+            }
+            write_library(
+                base, ['show.1999'], [show(1003, 'Show 1999', 2001), old]
+            )
+
+            ret = tidied(base, 'show.1999')
+
+            t.assertIn('question: the cache holds no single show', ret)
 
         with t.subTest('reads back a title that ends in a year word'):
             base = t.base / 'title-year'

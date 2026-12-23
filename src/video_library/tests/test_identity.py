@@ -137,6 +137,7 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, 'S1 S05')
 
+        t.identity._held_titles = []
         with t.subTest('ends before the season word of a series'):
             vars(t.identity).pop('_title', None)
             t.identity._kind = SERIES
@@ -146,6 +147,44 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, 'S1')
             release_name.assert_called_once_with('S1 S05')
+
+        with t.subTest('takes the title of a series that the entry holds'):
+            vars(t.identity).pop('_title', None)
+            t.identity._held_titles = ['S1 S05', 'S1']
+
+            ret = t.identity._title
+
+            t.assertEqual(ret, 'S1 S05')
+
+    @patch(f'{SRC}.ReleaseName', autospec=True)
+    def test__held_titles(t, release_name: Mock) -> None:
+        release_name.return_value.show_names = ['S1 S05', 'S1', 'S']
+        t.identity._name_read = ('S1 S05', '2001')
+        entry = Mock(spec=identity.Entry, names={'s1.s05', 's1'})
+        for label, held, expected in (
+            ('gives each title of the entry', entry, ['S1 S05', 'S1']),
+            ('is empty without an entry', None, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_held_titles', None)
+                t.identity._answer = identity._Answer([], held, '')
+
+                ret = t.identity._held_titles
+
+                t.assertEqual(ret, expected)
+
+        with (
+            t.subTest('is empty after a stop of the cache'),
+            patch.object(
+                identity.Identity, '_answer', new_callable=PropertyMock
+            ) as answer,
+        ):
+            vars(t.identity).pop('_held_titles', None)
+            answer.side_effect = ValueError('bad pin file')
+
+            ret = t.identity._held_titles
+
+            t.assertEqual(ret, [])
 
     def test__name_read(t) -> None:
         ret = t.identity._name_read
@@ -474,6 +513,7 @@ class IdentityTests(TestCase):
             ('asks of another year', {}, 2001, [dated, hit], later, [2001, None]),
             ('returns candidates of any year', {}, 2001, [dated, two], two, [2001, None]),
             ('returns the miss of the year', {}, 2001, [dated, undated], dated, [2001, None]),
+            ('returns the miss beside a show of the year', {}, 2002, [dated, hit], dated, [2002, None]),
         ):  # fmt: skip
             with t.subTest(label):
                 vars(t.identity).pop('_answer', None)
@@ -501,7 +541,8 @@ class IdentityTests(TestCase):
             lookup.assert_not_called()
 
     @patch.object(identity.Identity, '_answer_of', autospec=True)
-    def test__lookup(t, answer_of: Mock) -> None:
+    @patch(f'{SRC}.show_id', autospec=True, return_value=1002)
+    def test__lookup(t, show_id: Mock, answer_of: Mock) -> None:
         t.identity._kind = FILM
         t.identity._title = 'F1'
         with t.subTest('returns the entry after the pins of the title'):
@@ -520,6 +561,21 @@ class IdentityTests(TestCase):
             answer_of.assert_called_once_with(
                 t.identity, 1001, ['pin\tkind=movie\tname=f1\tid=1001']
             )
+
+        with t.subTest('finds a series by each of its names'):
+            t.identity._kind = SERIES
+            t.identity._name_read = ('S1 S05', '1999')
+            t.cache.pinned = []
+            answer_of.reset_mock()
+
+            ret = t.identity._lookup(1999)
+
+            t.assertIs(ret, answer_of.return_value)
+            show_id.assert_called_once_with(
+                t.cache, [('S1 S05', 1999), ('S1', 1999)]
+            )
+            t.identity._kind = FILM
+            answer_of.assert_called_once_with(t.identity, 1002, [])
 
         for label, lines, question in (
             (
@@ -702,50 +758,56 @@ class IdentityTests(TestCase):
         t.cache.pin_names.assert_called_once_with('tv', 1001)
 
     @patch.object(identity.Identity, '_same_year', autospec=True)
+    @patch(f'{SRC}.ShowFolder', autospec=True)
     @patch(f'{SRC}.FolderName', autospec=True)
-    def test__holds_show(t, folder_name: Mock, same_year: Mock) -> None:
+    def test__holds_show(
+        t, folder_name: Mock, show_folder: Mock, same_year: Mock
+    ) -> None:
         folder_name.return_value = Mock(
             spec=['words', 'year'], words='s1', year=2001
         )
-        entry = Mock(spec=identity.Entry, id=1001)
+        entry = Mock(spec=identity.Entry, id=1001, year=None)
         t.identity._answer = identity._Answer([], entry, '')
         miss = identity.Miss('miss: tv s1')
         shows = identity.Miss('candidate 1', 'candidate 2')
         clash = ValueError('pin tv:s1 holds id 1002 of year 2011')
-        for label, found, same, show_year, expected in (
-            ('the id of another show', [1002], True, 2001, False),
-            ('the id of the show', [1001], True, 2001, True),
-            ('the id and another year', [1001], False, 2011, False),
-            ('the id and a year word', [1001], None, 2011, None),
-            ('the id and the year after a pin', [1001], None, 2001, True),
-            ('the id of a show without a year', [1001], None, None, True),
-            ('no id and the year of the show', miss, True, 2001, True),
-            ('no id and another year', miss, False, 2011, False),
-            ('no id and a year that is not clear', miss, None, 2001, None),
-            ('2 shows of the year of the show', shows, True, 2001, None),
-            ('2 shows of another year', shows, False, 2011, False),
-            ('a pin of another year', clash, True, 2001, True),
+        for label, found, year, same, show_year, expected in (
+            ('the id of another show', [1002], 2001, True, 2001, False),
+            ('the id of the show', [1001], 2001, True, 2001, True),
+            ('the id and another year', [1001], 2001, False, 2011, False),
+            ('the id and a year word', [1001], 2001, None, 2011, None),
+            ('the id after a pin', [1001], 2001, None, 2001, True),
+            ('a show without a year', [1001], 2001, None, None, True),
+            ('the id by the whole name', [1001], None, None, 2011, True),
+            ('no id and the year of the show', miss, 0, True, 2001, True),
+            ('no id and another year', miss, 0, False, 2011, False),
+            ('no id and a year not clear', miss, 0, None, 2001, None),
+            ('2 shows of the year of the show', shows, 0, True, 2001, None),
+            ('2 shows of another year', shows, 0, False, 2011, False),
+            ('a pin of another year', clash, 0, True, 2001, True),
         ):
             with t.subTest(label):
-                t.cache.reset_mock()
+                show_folder.reset_mock()
                 same_year.reset_mock()
-                t.cache.find.side_effect = found
+                folder = Mock(spec=['id', 'year'], year=year)
+                type(folder).id = PropertyMock(side_effect=found)
+                show_folder.return_value = folder
                 same_year.return_value = same
                 t.identity._show_year = show_year
 
                 ret = t.identity._holds_show('S1')
 
                 t.assertIs(ret, expected)
-                t.cache.find.assert_called_once_with('tv', 's1', 2001)
+                show_folder.assert_called_once_with('S1', t.cache)
                 same_year.assert_called_once_with(t.identity, 's1', 2001)
 
-        with t.subTest('the id and a folder without a year'):
-            t.cache.reset_mock()
-            same_year.reset_mock()
-            folder_name.return_value.year = None
-            t.cache.find.side_effect = [1001]
-            same_year.return_value = None
-            t.identity._show_year = 2001
+        with t.subTest('the id of a show with a year in the cache'):
+            entry.year = 2011
+            t.identity._show_year = 2011
+            show_folder.return_value = Mock(
+                spec=['id', 'year'], id=1001, year=2001
+            )
+            same_year.return_value = False
 
             ret = t.identity._holds_show('S1')
 
@@ -1624,39 +1686,33 @@ class IdentityTests(TestCase):
                     f'run tidy on it first, or {way}',
                 )
 
+    @patch(f'{SRC}.ShowFolder', autospec=True)
     @patch(f'{SRC}.FolderName', autospec=True)
-    def test__unclear_question(t, folder_name: Mock) -> None:
+    def test__unclear_question(
+        t, folder_name: Mock, show_folder: Mock
+    ) -> None:
         entry = Mock(spec=identity.Entry, id=1001, names={'s1'})
         t.identity._answer = identity._Answer([], entry, '')
-        t.identity._name_form = 's1.1999.2001'
         pin = (
             'question: the cache does not tell the show of a folder of this '
             'name: lookup pin --kind tv --name {} --id 1001 for this show '
             '(for another show, its id), then --id 1001'
         )
-        rename = (
-            'question: the year word of a folder does not tell its show: '
-            'rename it to s1.1999.2001, or lookup pin --name s for another '
-            'show'
-        )
-        for label, name, words, expected in (
-            ('asks for a pin of a title', 'folder', 's1', pin.format('s1')),
-            ('asks for a rename after another name', 'folder', 's', rename),
-            (
-                'asks for a pin at the name',
-                's1.1999.2001',
-                's',
-                pin.format('s'),
-            ),
+        year_word = 'question: the year word'
+        for label, words, question, expected in (
+            ('asks for a pin of a title', 's1', '', pin.format('s1')),
+            ('asks for a pin of the name', 's', '', pin.format('s.1999')),
+            ('asks for the show of a year word', 's1', year_word, year_word),
         ):
             with t.subTest(label):
-                folder_name.reset_mock()
+                show_folder.reset_mock()
+                show_folder.return_value.question = question
                 folder_name.return_value.words = words
 
-                ret = t.identity._unclear_question(name)
+                ret = t.identity._unclear_question('S (1999)')
 
                 t.assertEqual(ret, expected)
-                folder_name.assert_called_once_with(name)
+                show_folder.assert_called_once_with('S (1999)', t.cache)
 
     def test__unclear_shows(t) -> None:
         t.identity._show_folders = {'own': True, 'other': False, 'plain': None}

@@ -478,6 +478,23 @@ class CacheTests(TestCase):
                 ],
             )
 
+        for label, stated, skipped, absent in (
+            ('is absent beside another year', 2003, [], True),
+            ('is a doubt with an entry without a year', None, [], False),
+            ('is a doubt with a bad entry', 2003, ['skipped: tv/9.json'], False),
+        ):  # fmt: skip
+            with t.subTest(f'a miss {label}'):
+                entry = Mock(spec=Entry, names={'x'}, year=stated)
+                entries.side_effect = lambda cache, _, held=entry, lines=skipped: (
+                    cache.skipped.extend(lines) or [held]
+                )  # fmt: skip
+
+                with t.assertRaises(Miss) as caught:
+                    t.cache.find('tv', 'X', 2001)
+
+                t.assertIs(isinstance(caught.exception, tmdb.Absent), absent)
+        entries.side_effect = None
+
         with t.subTest('returns the id of a pinned name, after its record'):
             t.cache.pinned = []
             pins.return_value = Mock(spec=Pins, ids={'tv:x': 9})
@@ -544,6 +561,19 @@ class CacheTests(TestCase):
                 'pin movie:x holds id 9 of year 2003, not 2001; remove the '
                 "pin with 'lookup pin --kind film --name x --remove'",
             )
+
+    @patch(f'{SRC}.Cache._pins', new_callable=PropertyMock)
+    def test_is_pinned(t, pins: PropertyMock) -> None:
+        pins.return_value = Mock(spec=Pins, ids={'tv:show.x': 9})
+        for kind, name, expected in (
+            ('tv', 'Show X', True),
+            ('movie', 'Show X', False),
+            ('tv', 'Show', False),
+        ):
+            with t.subTest(kind=kind, name=name):
+                ret = t.cache.is_pinned(kind, name)
+
+                t.assertIs(ret, expected)
 
     def test__kind_folder(t) -> None:
         with t.subTest('returns the folder of a kind'):

@@ -1093,6 +1093,7 @@ class TidyTests(TestCase):
         base_question: PropertyMock,
     ) -> None:
         with t.subTest('asks for a show that the cache lacks'):
+            t.tidy._show_folder = Mock(spec=['question'], question='')
             _entry.side_effect = tidy.Miss('miss: tv x')
 
             ret = t.tidy.question
@@ -1122,6 +1123,13 @@ class TidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, rename)
+
+        with t.subTest('asks for the show of a year word'):
+            t.tidy._show_folder.question = 'question: y'
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, 'question: y\tpath=shows/あ')
 
         with t.subTest('asks for a rule of a title without a form'):
             t.tidy._folder = 'shows/x'
@@ -1163,37 +1171,26 @@ class TidyTests(TestCase):
             )
 
     def test__entry(t) -> None:
-        t.cache.find.return_value = 1001
+        t.tidy._show_folder = Mock(spec=['id'], id=1001)
 
         ret = t.tidy._entry
 
         t.assertEqual(ret, t.cache.entry.return_value)
         t.cache.entry.assert_called_once_with('tv', 1001)
 
-    @patch(f'{SRC}.Tidy._target_name', new_callable=PropertyMock)
-    def test__show_id(t, _target_name: PropertyMock) -> None:
-        _target_name.return_value = Mock(
-            spec=['words', 'year'], words='show.x', year=2001
-        )
-        t.cache.find.return_value = 1001
-
-        ret = t.tidy._show_id
-
-        t.assertEqual(ret, 1001)
-        t.cache.find.assert_called_once_with('tv', 'show.x', 2001)
-
-    @patch(f'{SRC}.FolderName', autospec=True)
-    def test__target_name(t, folder_name: Mock) -> None:
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__show_folder(t, show_folder: Mock) -> None:
         t.tidy._folder = 'shows/Show X (2001)'
 
-        ret = t.tidy._target_name
+        ret = t.tidy._show_folder
 
-        t.assertIs(ret, folder_name.return_value)
-        folder_name.assert_called_once_with('Show X (2001)')
+        t.assertIs(ret, show_folder.return_value)
+        show_folder.assert_called_once_with('Show X (2001)', t.cache)
 
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show_table(t, _entry: PropertyMock) -> None:
         _entry.return_value = entry_of('x', 2001)
+        t.tidy._show_folder = Mock(spec=['year'], year=None)
 
         ret = t.tidy._show_table
 
@@ -1204,16 +1201,10 @@ class TidyTests(TestCase):
         )
 
     @patch(f'{SRC}.ShowTitle', autospec=True)
-    @patch(
-        f'{SRC}.Tidy._target_name',
-        new_callable=PropertyMock,
-        return_value=Mock(spec=['year'], year=2003),
-    )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test__show(
-        t, _entry: PropertyMock, _target_name: PropertyMock, show_title: Mock
-    ) -> None:
+    def test__show(t, _entry: PropertyMock, show_title: Mock) -> None:
         _entry.return_value = entry_of('Show X', 2001)
+        t.tidy._show_folder = Mock(spec=['year'], year=2003)
         t.tidy._folder = 'shows/x.2003'
         t.batch.folders = ['shows/x.2003', 'shows/Show.X', 'shows/Show.X/s01']
 
