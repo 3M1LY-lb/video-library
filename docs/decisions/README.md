@@ -60,6 +60,7 @@ decisions, grouped as the folders are.
 | [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted | 2026-12-22 |
 | [0059](0000-foundational/0024-library-format/0059-held-extras-stay.md) | Keep a held extra in `extras/` under its own name | Accepted | 2026-12-22 |
 | [0060](0000-foundational/0024-library-format/0060-title-of-a-whole-video.md) | Give a video of 2 episodes the title that they share | Accepted | 2026-12-22 |
+| [0061](0000-foundational/0024-library-format/0061-tidy-places-held-extras.md) | Let `tidy` place each held extra by a rule, without a ruling | Accepted | 2026-12-23 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |

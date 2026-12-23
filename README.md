@@ -3190,9 +3190,11 @@ digit, the question asks for a rule by hand.
   - The old `INFO.yaml` gets `keep` when the plan keeps 1 or more
     videos at their own paths, letter case ignored, and the catalog
     keeps each other file of the folder: the plan then places no video,
-    writes no new `INFO.yaml`, and moves no file. Else it gets
-    `remove`. The plan writes a new one in a folder where it places a
-    video, but not for a video that a `keep` rule holds.
+    writes no new `INFO.yaml`, and moves no file but the clutter of
+    `extras/`. A file under the rule of the held extras does not count
+    here. Else it gets `remove`. The plan writes a new one in a folder
+    where it places a video, but not for a video that a `keep` rule
+    holds.
   - A `README.md` directly in the show folder, such as the release notes
     that a plan writes there, gets no ruling. It gets `keep` when the
     show keeps the folder name, and else the show rule moves it to the
@@ -3202,8 +3204,8 @@ digit, the question asks for a rule by hand.
     folder (see "Inputs"), and its record holds the word of that row.
   - A file in a sample folder, a video without an episode code, and a
     file of a kind that `plan` does not place get `remove` and a
-    ruling. For a video without an episode code, such as one in
-    `extras/`, the ruling says that `keep` also needs the key of the
+    ruling, apart from the held extras below. For a video without an
+    episode code, the ruling says that `keep` also needs the key of the
     video in `kept_entries` when the old `INFO.yaml` holds an entry of
     it (see "Inputs"): the stop of `plan` prints the rule to
     paste.
@@ -3226,6 +3228,49 @@ digit, the question asks for a rule by hand.
     markers, the command prints 1 `note:` line with the path of the video,
     the count of its episodes, and the title. Without a shared title, the
     video gets the title of the first episode and a ruling.
+- 1 rule of the held extras, when the folder `extras/` directly in the
+  show folder holds a file that the rule places: the keys of the show rule
+  and `extra = true`. The extras get no ruling, and a video among them
+  does not need an episode code. `plan` keeps each one at its path, or
+  moves it along into a folder with a new name (see "Inputs").
+  - The rule also covers the clutter of `extras/`, which `plan` moves out.
+  - A file that the rule cannot place gets `keep` and a ruling
+    `held-extra.<n>`, which offers to keep the file or to remove it:
+    - a subtitle without its video, and an `INFO.yaml`;
+    - 2 videos of 1 file name in 2 sub folders;
+    - in a folder that gets a new name, each of 2 files that take 1 new
+      name, a file whose name or sub folder keeps no ASCII letter or
+      digit, and a dot file;
+    - a subtitle, an image, or an `.nfo` file of such a video.
+  - To place such a file, act before you apply the plan: give 1 of the
+    files a name with another start, or put the video beside the subtitle.
+    Then run `inspect scan` and `tidy` again.
+  - In a folder that gets a new name, `keep` leaves the file in the old
+    folder, so the folder splits. After an apply, move the file by hand to
+    `extras/` of the new folder.
+  - When the old `INFO.yaml` holds an entry of a video with this ruling,
+    `plan` can stop. Then give the video and its key there another name.
+    In a folder that gets a new name, `action = "keep"` in the rule of that
+    `INFO.yaml` also ends the stop.
+  - `remove` for both files of a pair whose names differ only in letter
+    case fails `check`. `remove` for 1 of the 2 is enough.
+  - The command reads no text, so `plan` can still stop at a Kodi `.nfo`
+    file in `extras/` without its video. In a folder that gets a new name,
+    2 subtitles or 2 `.nfo` files whose names differ only in letter case
+    get no ruling, and `plan` stops.
+  - In a folder that gets a new name, `check` can refuse the plan without
+    a ruling of `tidy`: for 2 extras whose new stems share a start, such
+    as `Trailer` and `Trailer 2`, for 2 extras of 1 stem with 2
+    extensions, for a name with the word `sample`, and for an extension
+    with other signs, such as `a.$$$`.
+  - When the folder differs from its new name only in letter case, or when
+    the old `INFO.yaml` gets `keep`, each extra gets a `keep` rule of its
+    own in place of this rule. The clutter still goes out. In the first
+    case, only an `INFO.yaml` of `extras/` gets the ruling above. A show
+    folder of extras alone keeps its name when 1 of its videos has that
+    ruling.
+  - A file of `Extras/` in another letter case, or of `extras/` in a season
+    folder, gets the ruling of a file outside `extras/`.
 - The show rule of each other file: `show`, `regular_seasons`, and
   `tmdb` from the cache, without `rest`.
 
@@ -3257,18 +3302,17 @@ no catalog. The first `lookup pin` command of the line is for the folder
 in the field `path=`, the second for the folder in `other=`.
 
 The command prints 1 `file` record per listed file, with the word of
-its step (`title`, `keep`, `remove`, `show`, `movie`, `ruling`, or
-`removed` for a file of the twin folder), its ruling id, and the field
-`name=differs from the target only in case` for a file whose target
-differs from its path only in letter case, also when its own step keeps
-it. A video that the planner of `plan`, run in memory, moves inside the
-library to a new name or a new folder gets the field `renamed=yes`. A
+its step (`title`, `keep`, `remove`, `show`, `movie`, `extra`,
+`ruling`, or `removed` for a file of the twin folder), its ruling id, and
+the field `name=differs from the target only in case` for a file whose
+target differs from its path only in letter case, also when its own step
+keeps it. A video that the planner of `plan`, run in memory, moves inside
+the library to a new name or a new folder gets the field `renamed=yes`. A
 video that keeps its path, also by a name that differs only in letter
 case, does not, and neither does a video that a `remove` row sends to
-`_removed/`. Then
-it prints 1 `ruling` record per ruling, the lines `files: <n>` and
-`rulings: <n>`, the line `case-only names: <n>`, and the line
-`renamed: <n>` with the count of the videos with `renamed=yes`. It
+`_removed/`. Then it prints 1 `ruling` record per ruling, the lines
+`files: <n>` and `rulings: <n>`, the line `case-only names: <n>`, and the
+line `renamed: <n>` with the count of the videos with `renamed=yes`. It
 exits 0 when it writes the files, also with a question or an open
 ruling, and 1 on a stop.
 
@@ -3375,7 +3419,9 @@ stands under that name. `plan` carries a CRC32 value, and an entry under
 a file name, only by the exact old file name. Then run `inspect
 scan` again, and then run `tidy` again. When the save file also holds a
 folder of that target name, the line gives no remedy. A film folder gets
-the same questions.
+the same questions. A show folder whose only videos are extras gets the
+question of the folder name too. A video under the rule of the held
+extras does not count as a video of this paragraph.
 
 When the plan places a video beside a video that keeps a path of another
 letter case, the plan writes a new `INFO.yaml`. `plan` then stops with
@@ -3445,8 +3491,12 @@ pin name, so the line then asks for a merge of the folders.
 The rules of the other files:
 
 - The old `INFO.yaml` gets `keep` or `remove` as in a show folder. A
-  file in a sample folder gets `remove` and a ruling `sample.<n>`, and
-  each file below `extras/` gets `remove` and a ruling `extra.<n>`.
+  file in a sample folder gets `remove` and a ruling `sample.<n>`.
+- The held extras get 1 rule as in a show folder: the keys of the film rule
+  and `extra = true`. A file that the rule cannot place gets `keep` and a
+  ruling `held-extra.<n>`, as there. Each file of `Extras/` in another
+  letter case or of an `extras/` in another folder gets `remove` and a
+  ruling `extra.<n>`.
 - A folder picture without the film stem, such as `poster.jpg`, gets
   `keep` when the folder keeps its name, letter case ignored. When the
   film moves to a folder of another name, the picture gets `remove` and
