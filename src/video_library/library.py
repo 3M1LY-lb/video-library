@@ -833,6 +833,11 @@ class Library:
         }  # fmt: skip
 
     @cached_property
+    def _held_extras(self) -> frozenset[str]:
+        """The old path of each extra that keeps its path."""
+        raise NotImplementedError
+
+    @cached_property
     def _nfo_targets(self) -> dict[str, str]:
         """The new path of each Kodi `.nfo` file: the new stem of its
         video and the extension `nfo`."""

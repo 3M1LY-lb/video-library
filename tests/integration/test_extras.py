@@ -13,6 +13,12 @@ from tests.integration.test_carry import entry, inputs_of
 from video_library.cli import main
 from video_library.lib import write_plan
 
+NFO_STOP = (
+    ".nfo file without a video: {}; give it a rule with action = 'keep' (it "
+    "stays at its path) or 'remove' (it moves under _removed/) above each "
+    'rule that fits it'
+)
+
 
 class Held(NamedTuple):
     """The names of a library folder below its path, and the rules of a plan
@@ -39,6 +45,13 @@ VIDEO_CASES = {
     '2 names of 1 form': ['Clip One.mkv', 'Clip.One.mkv'],
     'the shared key of the folder': ['A b.mkv', 'C d.mkv'],
     'an episode code in the name': ['x.s01e01.clip.mkv'],
+    'followers out of the library form': [
+        'Clip-B.jpg',
+        'Clip.French.srt',
+        'Clip.JPG',
+        'Clip.SRT',
+        'Clip.mkv',
+    ],
     'a subtitle': ['Clip.en.srt', 'Clip.mkv'],
 }
 # The files of `extras/` of each case with a file that is no video.
@@ -310,4 +323,113 @@ class HeldExtrasTests(TestCase):
                         ['rmdir', 'New', ''],
                     ],
                 )
+                t.assertEqual(code, 0)
+
+    def test_subtitle_key_beside_a_held_extra(t) -> None:
+        for number, (old, new) in enumerate(
+            (
+                ('Clip.srt', 'Clip.srt'),
+                ('x.2001.clip.srt', 'x.2001.clip.en.srt'),
+            )
+        ):
+            with t.subTest(old):
+                base = t.base / f'{number}'
+                folder = f'{FILM.folder}/extras'
+                clip = old.replace('.srt', '.mkv')
+                catalog = catalog_of(FILM, FILM.folder).replace(
+                    'extra = true\n', "extra = true\nlanguage = 'en'\n"
+                )
+                files = (f'{FILM.folder}/INFO.yaml',) + tuple(
+                    f'{folder}/{name}' for name in (clip, old)
+                )
+                inputs = inputs_of(
+                    base, info_of([clip], [clip]), catalog, files
+                )
+
+                rows, _, code = plan_and_check(inputs, base, FILM)
+
+                action = 'keep' if old == new else 'move'
+                t.assertIn(
+                    [action, f'{folder}/{old}', f'{folder}/{new}'], rows
+                )
+                t.assertEqual(code, 0)
+
+    def test_followers_of_a_collection(t) -> None:
+        folder = 'movies/c'
+        stay = [
+            f'{folder}/extras/{name}'
+            for name in ('.nomedia', 'Clip.mkv', 'Clip.nfo')
+        ]
+        info = info_of(['Clip.mkv'], ['Clip.mkv'])
+        catalog = (
+            f"[[rule]]\nmatch = '^{folder}/INFO[.]yaml$'\n"
+            f"action = 'remove'\n\n[[rule]]\nmatch = '^{folder}/'\n"
+            "collection = 'c'\nextra = true\n"
+        )
+        inputs = inputs_of(
+            t.base / 'c', info, catalog, (f'{folder}/INFO.yaml', *stay)
+        )
+        (inputs['texts'] / folder / 'extras').mkdir()
+        (inputs['texts'] / stay[2]).write_text('<movie></movie>\n')
+
+        rows, new, code = plan_and_check(
+            inputs, t.base / 'c', Held(folder, '', '')
+        )
+
+        t.assertCountEqual(
+            rows,
+            [
+                *(['keep', path, path] for path in stay),
+                *info_rows(folder, folder),
+            ],
+        )
+        t.assertEqual(new, info)
+        t.assertEqual(code, 0)
+
+    def test_follower_without_its_video(t) -> None:
+        # Two cycles, because the keep rule that the first stop names lets
+        # the second run pass.
+        for name, stop in (
+            (
+                'A b.en.srt',
+                'subtitle without a video: {}; no video matches it',
+            ),
+            (
+                'A b.nfo',
+                NFO_STOP,
+            ),
+            (
+                'movie.nfo',
+                NFO_STOP,
+            ),
+        ):
+            with t.subTest(name):
+                path = f'{FILM.folder}/extras/{name}'
+                base = t.base / name
+                info = info_of([FILM.video], [FILM.video])
+
+                with t.assertRaises(ValueError) as caught:
+                    planned(
+                        base,
+                        FILM,
+                        FILM.folder,
+                        [FILM.video, f'extras/{name}'],
+                        info,
+                    )
+
+                t.assertEqual(str(caught.exception), stop.format(path))
+
+                inputs = {
+                    'catalog': base / 'catalog.toml',
+                    'texts': base / 'texts',
+                } | {
+                    key: base / f'{key}.tsv'
+                    for key in ('listing', 'streams', 'damage', 'crc32')
+                }
+                rule = f"[[rule]]\nmatch = '{path}'\naction = 'keep'\n\n"
+                text = inputs['catalog'].read_text()
+                inputs['catalog'].write_text(f'{rule}{text}')
+                rows, _, code = plan_and_check(inputs, base, FILM)
+
+                t.assertIn(['keep', path, path], rows)
                 t.assertEqual(code, 0)

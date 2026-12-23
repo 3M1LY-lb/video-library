@@ -2845,7 +2845,10 @@ class LibraryTests(TestCase):
             )
 
     def test__nfo_targets(t) -> None:
+        t.library._held_extras = frozenset({'shows/x/extras/A.mkv'})
         t.library._nfo_videos = {
+            'shows/x/extras/A.NFO': 'shows/x/extras/A.mkv',
+            'late/a.nfo': 'shows/x/extras/A.mkv',
             'f/f.nfo': 'f/f.mkv',
             'h/f.hd.nfo': 'h/f.mkv',
             'late/k.nfo': 'movies/x/010.0.k/k.mkv',
@@ -2854,6 +2857,7 @@ class LibraryTests(TestCase):
             'f/f.mkv': 'movies/x/010.0.f/f.mkv',
             'h/f.mkv': 'movies/x/010.0.f/f.hd.mkv',
             'movies/x/010.0.k/k.mkv': 'movies/x/010.0.k/k.mkv',
+            'shows/x/extras/A.mkv': 'shows/x/extras/A.mkv',
         }
 
         ret = t.library._nfo_targets
@@ -2861,13 +2865,42 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret,
             {
+                'shows/x/extras/A.NFO': 'shows/x/extras/A.NFO',
+                'late/a.nfo': 'shows/x/extras/A.nfo',
                 'f/f.nfo': 'movies/x/010.0.f/f.nfo',
                 'h/f.hd.nfo': 'movies/x/010.0.f/f.hd.nfo',
                 'late/k.nfo': 'movies/x/010.0.k/k.nfo',
             },
         )
 
+    def test__held_extras(t) -> None:
+        t.library._placements = {
+            'a/A.mkv': placement('extra'),
+            'a/B.mkv': placement('extra'),
+            'a/C.mkv': placement('episode'),
+        }
+        t.library._videos = ['a/A.mkv', 'a/B.mkv', 'a/C.mkv']
+        t.library._video_targets = {
+            'a/A.mkv': 'a/A.mkv',
+            'a/B.mkv': 'a/b.mkv',
+            'a/C.mkv': 'a/C.mkv',
+        }
+
+        ret = t.library._held_extras
+
+        t.assertEqual(ret, frozenset({'a/A.mkv'}))
+
     def test__thumb_targets(t) -> None:
+        t.library._held_extras = frozenset({'x/extras/A.mkv'})
+
+        with t.subTest('keeps the image of a held extra at its path'):
+            t.library._thumb_videos = {'x/extras/A_B.JPG': 'x/extras/A.mkv'}
+
+            ret = t.library._thumb_targets
+
+            t.assertEqual(ret, {'x/extras/A_B.JPG': 'x/extras/A_B.JPG'})
+
+        t.library.__dict__.pop('_thumb_targets', None)
         with t.subTest('gives the new path of each thumb and image'):
             t.library._thumb_videos = {
                 's/a-thumb.jpg': 's/a.mkv',
@@ -3212,6 +3245,17 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'o/o.mkv')
             t.assertEqual(video_of.mock_calls, [call(t.library, 'o/o.nfo')])
 
+        with t.subTest('takes no film for a movie.nfo file of the extras'):
+            path = 'x/extras/movie.nfo'
+            t.library._rules[path] = rule(movie='f', extra=True)
+            video_of.reset_mock()
+            video_of.return_value = 'x/extras/movie.mkv'
+
+            ret = t.library._nfo_video(path)
+
+            t.assertEqual(ret, 'x/extras/movie.mkv')
+            t.assertEqual(video_of.mock_calls, [call(t.library, path)])
+
         with t.subTest('takes the one film of the film folder of its rule'):
             t.library._film_media = film_media(
                 {
@@ -3360,6 +3404,41 @@ class LibraryTests(TestCase):
             'staging/s/s.mkv': 'movies/s/s.mkv',
         }
 
+        for name, path, video, fields in (
+            ('beside it', 'x/extras/A.French.SRT', 'x/extras/A.mkv', {}),
+            ('in a folder below', 'x/extras/Subs/A.srt', 'x/extras/A.mkv', {}),
+            ('with a language for a stem out of the library form',
+             'x/extras/A.srt', 'x/extras/A.mkv', {'language': 'en'}),
+            ('with a role for a folder out of the library form',
+             'x/extras/B/a.srt', 'x/extras/B/a.mkv', {'role': 'sdh'}),
+            ('with a language for an extension in upper case',
+             'x/extras/a.srt', 'x/extras/a.MKV', {'language': 'en'}),
+            ('with a language in a folder sample',
+             'x/extras/sample/a.srt', 'x/extras/sample/a.mkv',
+             {'language': 'en'}),
+        ):  # fmt: skip
+            with t.subTest('keeps the subtitle of a held extra', case=name):
+                t.library.__dict__.pop('_follower_targets', None)
+                t.library._held_extras = frozenset({video})
+                t.library._subtitle_videos = {path: video}
+                t.library._rules = {path: rule(show='x', extra=True, **fields)}
+
+                ret = t.library._follower_targets
+
+                t.assertEqual(ret, {path: path})
+
+        with t.subTest('leaves out a subtitle key beside a name in form'):
+            t.library.__dict__.pop('_follower_targets', None)
+            path = 'x/extras/a.srt'
+            t.library._held_extras = frozenset({'x/extras/a.mkv'})
+            t.library._subtitle_videos = {path: 'x/extras/a.mkv'}
+            t.library._rules = {path: rule(show='x', tagless=True)}
+
+            ret = t.library._follower_targets
+
+            t.assertEqual(ret, {})
+
+        t.library.__dict__.pop('_follower_targets', None)
         with t.subTest('gives each follower the new stem of its video'):
             t.library._subtitle_videos = {
                 'movies/m/m.en.srt': 'movies/m/m.mp4',
@@ -4560,6 +4639,13 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('returns no video for a rule of the extras'):
+            t.library._rules = {'a.srt': rule(movie='one', extra=True)}
+
+            ret = t.library._rule_videos('a.srt', True)
+
+            t.assertEqual(ret, [])
+
         with t.subTest('returns only the videos with the label of the rule'):
             t.library._rules = {'a.srt': rule(movie='one', label='en')}
             t.library._film_media = film_media(
@@ -5531,6 +5617,7 @@ class KodiRootsTests(TestCase):
             (film, 'f/f.nfo', film_roots),
             ({'movie': 'm'}, 'm/m.nfo', film_roots),
             ({'movie': 'm'}, 'm/tvshow.nfo', film_roots),
+            ({'collection': 'x', 'extra': True}, 'x/e.nfo', film_roots),
             ({'show': 'x'}, 's/e.nfo', ('episodedetails',)),
             ({'show': 'x'}, 's/Season 1/TVShow.NFO', ('tvshow',)),
             ({'other': 'o'}, 'o/o.nfo', ()),
