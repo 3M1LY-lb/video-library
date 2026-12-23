@@ -9,15 +9,19 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .library import Row
-from .wholefile import BadTarget, append_flushed
+from .wholefile import BadTarget, append_flushed, read_regular
 
 STATES = frozenset(('start', 'done', 'undo', 'undone'))
 ACTIONS = frozenset(('move', 'remove', 'create', 'rmdir', 'delete', 'mkdir'))
+_LIMIT = 268_435_456
+"""The most bytes that the read of the journal takes: 256 MiB. That is 8
+times the limit of a plan table, and 1 row gives at most 4 lines of its
+own."""
 
 
 class JournalError(Exception):
-    """A line of the journal is not a complete entry, or the journal is
-    not a file that takes an append."""
+    """A line of the journal is not a complete entry, or the journal is a
+    link, is not a regular file, or is too large."""
 
 
 class Entry(NamedTuple):
@@ -39,7 +43,8 @@ class Journal:
         Raises
         ------
         JournalError
-            A line is torn or malformed.
+            A line is torn or malformed, or the journal is a link, is not
+            a regular file, or holds more than `_LIMIT` bytes.
         """
         *lines, tail = self._data.split(b'\n')
         if tail:
@@ -70,9 +75,12 @@ class Journal:
     @property
     def _data(self) -> bytes:
         """The bytes of the journal file: none before the first entry."""
-        if not self.path.exists():
+        try:
+            return read_regular(self.path, 'journal', _LIMIT)
+        except (FileNotFoundError, NotADirectoryError):
             return b''
-        return self.path.read_bytes()
+        except BadTarget as error:
+            raise JournalError(str(error)) from error
 
 
 def _entry(number: int, line: bytes, journal: Path) -> Entry:

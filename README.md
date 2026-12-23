@@ -610,8 +610,16 @@ scratch file of a create that stopped during its write.
 
 A command stops before it changes anything when a journal line is torn or
 malformed, when a line matches no row of the plan, or when the journal
-lies on the drive. The message names the line and the journal file. A
-real run stops before its first step when the journal is a link.
+lies on the drive. The message names the line and the journal file. Each
+drive command but a dry run of `apply` also stops when the journal is a
+link, is not a regular file, or holds more than 256 MiB:
+
+- `run stopped: journal <journal.tsv> is a symbolic link; put the journal
+  itself in place of the link`
+- `run stopped: journal <journal.tsv> is not a regular file; give a regular
+  file`, such as at a folder or a FIFO.
+- `run stopped: journal <journal.tsv> holds more than 268435456 bytes; give
+  a journal of at most 268435456 bytes`
 
 ### Stops and refusals
 
