@@ -6250,13 +6250,13 @@ class TidyCommandTests(TestCase):
         )
 
     def test_way_out_of_a_kept_video(t) -> None:
-        extras = ['x.s01e01.mkv', 'extras/x.a.avi', 'extras/x.b.avi']
+        videos = ['x.s01e01.mkv', 'more/x.a.avi', 'more/x.b.avi']
         episodes = ['x.s00e01.mkv', 'X.S01E01.X.One.mkv', 'X.S01E02.X.Two.mkv']
         for number, (label, names, keys, line) in enumerate(
             (
-                ('keys of file names', extras, ['x.a.avi', 'x.b.avi'], ''),
+                ('keys of file names', videos, ['x.a.avi', 'x.b.avi'], ''),
                 ('the key of an episode code', episodes[:2], ['s01e01'], ''),
-                ('the key of a folder', extras, ['extras'], ''),
+                ('the key of a folder', videos, ['more'], ''),
                 (
                     'a range key over kept videos',
                     episodes,
@@ -6265,15 +6265,15 @@ class TidyCommandTests(TestCase):
                 ),
                 (
                     'a rule that keeps 1 of the entries',
-                    extras,
+                    videos,
                     ['x.a.avi', 'x.b.avi'],
                     'kept_entries = ["x.a.avi"]\n',
                 ),
                 (
                     'a rule with a key that the old file lacks',
-                    extras,
+                    videos,
                     ['x.a.avi', 'x.b.avi'],
-                    'kept_entries = ["extras/x.a.avi"]\n',
+                    'kept_entries = ["more/x.a.avi"]\n',
                 ),
             )
         ):
@@ -6283,16 +6283,17 @@ class TidyCommandTests(TestCase):
                     f'{number}',
                     [
                         *(('d', f) for f in ('shows', 'shows/x')),
-                        ('d', 'shows/x/extras'),
+                        ('d', 'shows/x/more'),
                         ('f', 'shows/x/INFO.yaml'),
                         *(('f', f'shows/x/{name}') for name in names),
                     ],
                     f'files:\n{kept}',
                 )
                 catalog = out / 'catalog.toml'
-                # The option `keep` of the ruling of each extra.
+                # The option `keep` of the ruling of each video without a
+                # code.
                 text = re.sub(
-                    r'(extras/.*\naction = )"remove"',
+                    r'(more/.*\naction = )"remove"',
                     r'\1"keep"',
                     catalog.read_text(),
                 )
