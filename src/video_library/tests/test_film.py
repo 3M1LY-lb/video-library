@@ -63,6 +63,11 @@ class FilmTests(TestCase):
 
             t.assertEqual(ret, 'movies/c/010.0.f1')
 
+    def test_collection_folder(t) -> None:
+        t.film._collection = 'c'
+        ret = t.film.collection_folder
+        t.assertEqual(ret, 'movies/c')
+
     def test_path(t) -> None:
         t.film._collection = 'c'
         t.film._label = 'hd'

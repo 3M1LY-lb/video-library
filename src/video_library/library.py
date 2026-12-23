@@ -1505,9 +1505,7 @@ class Library:
                 'that fits it'
             )
         if kind == 'extra' and not rule.show:
-            return extra_path(
-                Layout('movies', rule.collection).folder, placement
-            )
+            return extra_path(Film.of(rule).collection_folder, placement)
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
             lead, part_3d = _split_3d(label)

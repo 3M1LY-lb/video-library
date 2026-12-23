@@ -2323,6 +2323,7 @@ class LibraryTests(TestCase):
         t.library._unlabelled_copies = frozenset()
 
         with t.subTest('places an extra of a collection'):
+            film_class.return_value.collection_folder = 'movies/coll'
             extra_path.return_value = 'movies/coll/extras/coll.c.mkv'
             extra = placement('extra')
 
@@ -2330,6 +2331,7 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 'movies/coll/extras/coll.c.mkv')
             t.assertEqual(extra_path.mock_calls, [call('movies/coll', extra)])
+            film_class.of.assert_called_once_with(t.library._rules['x/c.mkv'])
 
         with t.subTest('takes the target of a kept file'):
             kept_target.return_value = 'shows/x/s01/x.kept.wide.mkv'
@@ -2344,6 +2346,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('places a video of a film'):
+            film_class.reset_mock()
             film = t.library._rules['x/f1.mkv']
             film_class.return_value.path.return_value = 'film path'
 

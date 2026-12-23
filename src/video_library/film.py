@@ -65,6 +65,12 @@ class Film:
             return Layout('movies', self._collection, self._name).folder
         return Layout('movies', self._name).folder
 
+    @property
+    def collection_folder(self) -> str:
+        """The folder of the collection of the film:
+        `movies/<collection>`."""
+        return Layout('movies', self._collection).folder
+
     def path(self, extension: str) -> str:
         """Return the library path of a video of the film.
 
