@@ -1,0 +1,3 @@
+old and new paths differ only in case: movies/f1.2001/f1.2001.Art.jpg and movies/f1.2001/f1.2001.art.jpg
+old and new paths differ only in case: movies/f1.2001/f1.2001.JPG and movies/f1.2001/f1.2001.jpg
+check failed: 2 problems

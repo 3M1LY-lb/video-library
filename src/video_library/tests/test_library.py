@@ -2863,7 +2863,7 @@ class LibraryTests(TestCase):
                 },
             )
 
-        with t.subTest('stops an image at its new path, case ignored'):
+        with t.subTest('gives an image at its new path that path'):
             t.library.__dict__.pop('_thumb_targets', None)
             t.library._thumb_videos = {
                 'm/f\t.jpg': 'm/f\t.mkv',
@@ -2883,13 +2883,15 @@ class LibraryTests(TestCase):
                 ),
             }
 
-            with t.assertRaises(ValueError) as caught:
-                t.library._thumb_targets
+            ret = t.library._thumb_targets
 
             t.assertEqual(
-                str(caught.exception),
-                'unplanned files: m/f\\t.jpg, m/f\\t.Art.jpg; give each an '
-                'action rule above each rule that fits it',
+                ret,
+                {
+                    'm/f\t.jpg': 'm/f\t.jpg',
+                    'm/f\t.Art.jpg': 'm/f\t.art.jpg',
+                    'm/f\t-thumb.jpg': 'm/f\t-thumb.jpg',
+                },
             )
 
     @patch.object(Library, '_rule_video', autospec=True)

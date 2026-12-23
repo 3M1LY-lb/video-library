@@ -1,1 +1,5 @@
-plan stopped: unplanned files: movies/f1.2001/f1.2001.jpg; give each an action rule above each rule that fits it
+plan written to <work>/out
+rows: 3
+keep: 2
+create: 1
+rulings: 0

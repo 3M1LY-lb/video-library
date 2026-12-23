@@ -1,1 +1,1 @@
-Image: an image at its new path stops plan as an unplanned file.
+Image: an image at its new path gets a keep row.

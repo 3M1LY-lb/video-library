@@ -1,0 +1,4 @@
+keep	movies/f1.2001/f1.2001.mkv	movies/f1.2001/f1.2001.mkv	
+move	movies/f1.2001/f1.2001.Art.jpg	movies/f1.2001/f1.2001.art.jpg	
+move	movies/f1.2001/f1.2001.JPG	movies/f1.2001/f1.2001.jpg	
+create		movies/f1.2001/INFO.yaml	

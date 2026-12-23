@@ -924,6 +924,19 @@ class TidyPlanTests(TestCase):
                 ],
             )  # fmt: skip
 
+    def test_picture_in_place(t) -> None:
+        names = [
+            f'{SHOW}/show.x.s01e02.second.mkv',
+            f'{SHOW}/show.x.s01e02.second.jpg',
+        ]
+
+        codes, printed, rows, _ = proof_run(
+            t.base, SHOW, False, names, proof_document()
+        )
+
+        t.assertEqual(codes, [0, 0, 0], printed)
+        t.assertIn(['keep', names[1], names[1], ''], rows)
+
 
 def proof_run(
     base: Path,
@@ -1866,6 +1879,19 @@ class TidyFilmPlanTests(TestCase):
                 t.assertEqual(
                     run.printed.splitlines(), [f'tidy stopped: {stop}']
                 )
+
+    def test_picture_in_place(t) -> None:
+        for label, picture in (
+            ('at its new path', 'film.x.2001.jpg'),
+            ('at its new path in another case', 'film.x.2001.JPG'),
+        ):
+            with t.subTest(label):
+                names = [f'{NEW}/film.x.2001.mp4', f'{NEW}/{picture}']
+
+                run = film_run(t.base / picture, NEW, names, {})
+
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertIn(['keep', names[1], names[1], ''], run.rows)
 
 
 def film_run(
