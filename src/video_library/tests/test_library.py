@@ -4665,6 +4665,9 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.Film', autospec=True)
     def test__plain_copy(t, film_class: Mock) -> None:
         film_class.of.return_value = film_class.return_value
+        film_class.side_effect = lambda plain, label: Mock(
+            spec=['stem'], stem=f'{plain}.{label}'.removesuffix('.')
+        )
         film_class.return_value.label_of.side_effect = {
             'one': '',
             'one.extended': 'extended',
@@ -5115,14 +5118,23 @@ class SetsSubtitleKeyTests(TestCase):
 class LabelledTests(TestCase):
     """Unit tests for video_library.library._labelled."""
 
-    def test__labelled(t) -> None:
-        with t.subTest('puts the label after the stem'):
-            ret = library._labelled('m.2001', 'en')
-            t.assertEqual(ret, 'm.2001.en')
+    @patch(f'{SRC}.Film', autospec=True)
+    def test__labelled(t, film_class: Mock) -> None:
+        with t.subTest('takes the stem of the copy of a film'):
+            film_class.return_value.stem = 'film stem'
 
-        with t.subTest('keeps the stem without a label'):
-            ret = library._labelled('m.2001', '')
-            t.assertEqual(ret, 'm.2001')
+            ret = library._labelled(rule(movie='m.2001'), 'm.2001', 'en')
+
+            t.assertEqual(ret, 'film stem')
+            film_class.assert_called_once_with('m.2001', 'en')
+
+        with t.subTest('puts the label after the stem of an episode'):
+            ret = library._labelled(rule(show='x'), 'x.s01e01', 'en')
+            t.assertEqual(ret, 'x.s01e01.en')
+
+        with t.subTest('keeps the stem of an episode without a label'):
+            ret = library._labelled(rule(show='x'), 'x.s01e01', '')
+            t.assertEqual(ret, 'x.s01e01')
 
 
 class ArtworkTargetTests(TestCase):

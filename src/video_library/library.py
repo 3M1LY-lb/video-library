@@ -1847,7 +1847,7 @@ class Library:
                 if not label
         ]  # fmt: skip
         named = len(plain_stems) == 1 and all(
-            stem == _labelled(plain_stems[0], label)
+            stem == _labelled(rule, plain_stems[0], label)
             for stem, label in zip(stems, labels, strict=True)
         )
         beside = all(
@@ -1988,8 +1988,11 @@ def _sets_subtitle_key(rule: Rule | None) -> bool:
     )
 
 
-def _labelled(stem: str, label: str) -> str:
-    """Return `stem` with the label of its copy after it, if any."""
+def _labelled(rule: Rule, stem: str, label: str) -> str:
+    """Return `stem`, the stem of the plain copy of the film or the episode
+    of `rule`, with the label of another copy after it, if any."""
+    if rule.movie:
+        return Film(stem, label).stem
     return f'{stem}.{label}' if label else stem
 
 
