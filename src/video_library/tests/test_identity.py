@@ -2029,6 +2029,32 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch(f'{SRC}.symbol_note', autospec=True)
+    def test_symbol_note(t, symbol_note: Mock) -> None:
+        t.identity._answer = Mock(spec=['entry'])
+        t.identity._answer.entry = Mock(spec=['title'], title='<title>')
+        with t.subTest('is empty with a question'):
+            t.identity.table = ''
+
+            ret = t.identity.symbol_note
+
+            t.assertEqual(ret, '')
+
+        for label, kind, key in (
+            ('gives the note of a film', FILM, 'movie of the rule'),
+            ('gives the note of a show', SERIES, 'show of the rule'),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('symbol_note', None)
+                symbol_note.reset_mock()
+                t.identity.table = '[[rule]]\n'
+                t.identity._kind = kind
+
+                ret = t.identity.symbol_note
+
+                t.assertEqual(ret, symbol_note.return_value)
+                symbol_note.assert_called_once_with('<title>', key)
+
     def test_replaced(t) -> None:
         t.identity._replaced_folder = 'movies/f1.2001'
         for label, questions, expected in (

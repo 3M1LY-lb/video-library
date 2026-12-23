@@ -1247,15 +1247,17 @@ class IdentifyTests(TestCase):
 
     def test__identify(t) -> None:
         held = Mock(
-            spec=['records', 'questions', 'table'],
+            spec=['records', 'questions', 'symbol_note', 'table'],
             records=[['folder', 'path=a'], ['question: q']],
             questions=[['question: q']],
+            symbol_note='',
             table='',
         )
         free = Mock(
-            spec=['records', 'questions', 'table'],
+            spec=['records', 'questions', 'symbol_note', 'table'],
             records=[['folder', 'path=b']],
             questions=[],
+            symbol_note='',
             table='[[rule]]\nmovie = "f1"\n',
         )
         with t.subTest('prints the records, then the table of each rule'):
@@ -1312,6 +1314,20 @@ class IdentifyTests(TestCase):
                 ],
             )
             t.assertEqual(t.stdout.getvalue(), '\n[[rule]]\nmovie = "f1"\n')
+
+        with t.subTest('prints the note of a title before the tables'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            free.symbol_note = 'note: s'
+
+            ret = cli._identify(
+                identify_arguments(folders=[sentinel.a, sentinel.b])
+            )
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                t.stdout.getvalue(), 'note: s\n\n[[rule]]\nmovie = "f1"\n'
+            )
 
         with t.subTest('passes the flags of 1 folder'):
             t.identities.reset_mock()

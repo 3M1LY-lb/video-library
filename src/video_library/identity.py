@@ -1223,6 +1223,12 @@ class Identity:
         return self._table
 
     @cached_property
+    def symbol_note(self) -> str:
+        """The `symbol_note` of the cache title of `table`, or an empty text
+        while a question is open."""
+        raise NotImplementedError
+
+    @cached_property
     def replaced(self) -> str:
         """The film folder that the add replaces, or an empty text while a
         question is open."""
