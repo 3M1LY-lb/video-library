@@ -52,7 +52,10 @@ class ShowTitle:
     @property
     def _folder_year(self) -> int | None:
         """The year of the cache entry, or else the year word of the given
-        name, or None."""
+        name, or None. The name can repeat the last word of a title that
+        ends in a year word, so such a title takes no year of the name."""
+        if self._ends_in_year:
+            return self._year
         return self._year or self._name_year
 
     @property

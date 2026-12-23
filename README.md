@@ -3113,10 +3113,11 @@ digit, the question asks for a rule by hand.
 
 The show takes the library name of the cache title, with the year of
 the show when another folder of `shows/` in the save file has that name,
-a year aside. A title that ends in a year word always takes the year,
-such as `show.1999.2001`, so that no reader takes the last word of the
-title for the year. When the cache holds no year for the show, the year
-of the folder name counts. A table of `identify` gives the show the same
+a year aside. A title that ends in a year word always takes the year of
+the cache, such as `show.1999.2001`, so that no reader takes the last word
+of the title for the year. When the cache holds no year for the show, the
+year of the folder name counts, but a title that ends in a year word takes
+no year, such as `show.1999`. A table of `identify` gives the show the same
 name. When the name of the show is still the name of another show folder,
 the command prints 1 `question:` line that names both folders, and writes
 no catalog. The first `lookup pin` command of the line is for the folder
