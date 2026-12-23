@@ -6,6 +6,7 @@ from functools import cached_property
 from typing import NamedTuple, Protocol
 
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
+from .controls import escaped
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import STACK_EXPRESSIONS
 from .names import NAME, padded, slug
@@ -245,11 +246,34 @@ class Placement:
     def extra_inner(self) -> str:
         """The path below `extras/` of a file of the kind `extra_file`, such
         as `more/book.one.pdf`, with each name in the form that `slug`
-        gives."""
+        gives.
+
+        Raises
+        ------
+        ValueError
+            The new name has no stem, or a new folder has no name.
+        """
         _, *folders, _ = self._extras_place.inner.split('/')
+        new_folders = [
+            self._new_part(folder, 'folder without a name')
+            for folder in folders
+        ]
+        return '/'.join([*new_folders, self._extra_file_name])
+
+    def _new_part(self, old: str, fault: str) -> str:
+        """Return the new name of a part of the path (`_new_name`), with a
+        way out in the stop."""
+        way_out = '; give it an action rule above each rule that fits it'
+        return _new_name(old, fault, self._path, self._rule, way_out)
+
+    @property
+    def _extra_file_name(self) -> str:
+        """The new file name of a file of the kind `extra_file`. The name
+        `.nomedia` has no stem and stays."""
+        if self._file_name.lower() == '.nomedia':
+            return '.nomedia'
         suffix = f'.{self.extension}' if self.extension else ''
-        name = f'{slug(self._stem)}{suffix}'
-        return '/'.join([*map(slug, folders), name])
+        return f'{self._new_part(self._stem, "name without a stem")}{suffix}'
 
     @property
     def _extras_place(self) -> LibraryPath:
@@ -823,25 +847,34 @@ def other_target(path: str, rule: Rule, extension: str) -> str:
     end = rule.match.search(path).end()
     remainder = path[end:]
     *folders, name = remainder.split('/')
-    stem = slug(name.rsplit('.', 1)[0])
-    if not stem:
-        raise ValueError(
-            f'new name without a stem in the rule {rule.match.pattern!r}: '
-            f'{path}'
-        )
+    old_stem = name.rsplit('.', 1)[0]
+    stem = _new_name(old_stem, 'name without a stem', path, rule)
     name_start = path.rfind('/') + 1
     if end > name_start:
         raise ValueError(
             'match ends inside the file name in the rule '
             f'{rule.match.pattern!r}: {path}; end the match at a /'
         )
-    new_folders = [slug(folder) for folder in folders]
-    if not all(new_folders):
-        raise ValueError(
-            f'new folder without a name in the rule {rule.match.pattern!r}: '
-            f'{path}'
-        )
+    new_folders = [
+        _new_name(folder, 'folder without a name', path, rule)
+        for folder in folders
+    ]
     return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
+
+
+def _new_name(
+    old: str, fault: str, path: str, rule: Rule, way_out: str = ''
+) -> str:
+    """Return the name that `slug` gives a part of `path`, or raise
+    ValueError with `fault` and `way_out` for a part without an ASCII letter
+    or digit."""
+    name = slug(old)
+    if not name:
+        raise ValueError(
+            f'new {fault} in the rule {rule.match.pattern!r}: '
+            f'{escaped(path)}{way_out}'
+        )
+    return name
 
 
 class ShowFile(Protocol):
