@@ -1053,6 +1053,12 @@ class Pins:
         )
 
 
+def pin_command(name: str, ident: int | str = '<id>') -> str:
+    """Return the `lookup pin` command of the show name `name` and the TMDb
+    id `ident`; without an id, `<id>` stands for the id to give."""
+    raise NotImplementedError
+
+
 class Miss(ValueError):
     """A read that finds no valid entry of a title, or more than one, with
     the lines that it prints."""

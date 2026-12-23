@@ -4725,7 +4725,8 @@ class LookupCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout,
                 'lookup stopped: pin tv:x holds id 7 of year 2001, not 2003; '
-                "remove the pin with 'lookup pin --remove', or drop --year\n",
+                "remove the pin with 'lookup pin --kind tv --name x "
+                "--remove'\n",
             )
 
         with t.subTest('stops on a pin file that breaks its form'):
@@ -6186,9 +6187,10 @@ class TidyCommandTests(TestCase):
             (
                 0,
                 (
-                    'question: the cache holds no single show for shows/x: '
+                    'question: the cache holds no single show for the folder: '
                     "look up the show 'x' and hand over the answer with "
-                    "'lookup take', or pin 1 show with 'lookup pin'\n"
+                    "'lookup take', or pin 1 show with 'lookup pin --kind tv "
+                    "--name x --id <id>'\tpath=shows/x\n"
                 ),
             ),
         )

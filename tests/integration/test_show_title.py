@@ -253,7 +253,9 @@ class IdentityShowTests(TestCase):
                 t.assertEqual(
                     question,
                     'question: the cache does not tell the show of a folder '
-                    'of this name: lookup pin --name show.x, then --id 1001'
+                    'of this name: lookup pin --kind tv --name show.x --id '
+                    '1001 for this show (for another show, its id), then '
+                    '--id 1001'
                     '\tpath=shows/show.x',
                 )
 
@@ -314,7 +316,8 @@ class IdentityShowTests(TestCase):
             t.assertEqual(
                 question,
                 'question: the cache does not tell the show of a folder of '
-                'this name: lookup pin --name show.x, then --id 1005'
+                'this name: lookup pin --kind tv --name show.x --id 1005 '
+                'for this show (for another show, its id), then --id 1005'
                 '\tpath=shows/show.x.2001',
             )
 

@@ -78,6 +78,11 @@ def print_fields(fields: list[str]) -> None:
     print('\t'.join(shown), flush=True)
 
 
+def printed(fields: list[str]) -> str:
+    """Return the line that `print_fields` prints for `fields`."""
+    raise NotImplementedError
+
+
 def page(records: list[list[str]], skip: int) -> list[list[str]]:
     """Return 1 part of a list of records.
 

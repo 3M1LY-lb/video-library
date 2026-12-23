@@ -14,9 +14,9 @@ from video_library import tidy
 
 SRC = 'video_library.tidy'
 QUESTION = (
-    'question: the cache holds no single show for shows/x: look up the '
+    'question: the cache holds no single show for the folder: look up the '
     "show 'x' and hand over the answer with 'lookup take', or pin 1 show "
-    "with 'lookup pin'"
+    "with 'lookup pin --kind tv --name x --id <id>'\tpath=shows/x"
 )
 
 
@@ -1099,8 +1099,49 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, QUESTION)
 
-        with t.subTest('asks the question of _Tidy for a show of the cache'):
+        with t.subTest('gives the name form of a name with a quote'):
+            t.tidy._folder = "shows/X 'q'"
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the cache holds no single show for the folder: '
+                "look up the show 'x.q' and hand over the answer with "
+                "'lookup take', or pin 1 show with 'lookup pin --kind tv "
+                "--name x.q --id <id>'\tpath=shows/X 'q'",
+            )
+
+        rename = (
+            'question: the name of shows/あ holds no Latin letter and no '
+            'digit: rename the folder to a name with a Latin letter or a digit'
+        )
+        with t.subTest('asks for another name of a folder without a form'):
+            t.tidy._folder = 'shows/あ'
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, rename)
+
+        with t.subTest('asks for a rule of a title without a form'):
+            t.tidy._folder = 'shows/x'
+            t.batch.folders = ['shows/x', 'shows/あ']
             _entry.side_effect = None
+            _entry.return_value = entry_of('Ψ Ω', 2001)
+            _show.return_value = ''
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                "question: the title 'Ψ Ω' of the show of shows/x gives no "
+                'folder name, as it holds no Latin letter and no digit: write '
+                'the rule of the show by hand',
+            )
+
+        with t.subTest('asks the question of _Tidy for a show of the cache'):
+            t.batch.folders = ['shows/x']
+            _show.return_value = 'show.x'
             _entry.return_value = entry_of('Show X', 2001)
 
             ret = t.tidy.question
@@ -1114,9 +1155,11 @@ class TidyTests(TestCase):
 
             t.assertEqual(
                 ret,
-                'question: the show of shows/x takes the name show.x of the '
-                'show folder shows/Show.X: pin the show of each folder with '
-                "'lookup pin'",
+                'question: the show takes the name show.x of another show '
+                'folder: pin the show of each folder with '
+                "'lookup pin --kind tv --name x --id <id>' and 'lookup pin "
+                "--kind tv --name show.x --id <id>'"
+                '\tpath=shows/x\tother=shows/Show.X',
             )
 
     def test__entry(t) -> None:

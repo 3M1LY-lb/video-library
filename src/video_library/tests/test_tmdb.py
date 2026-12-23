@@ -529,9 +529,21 @@ class CacheTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'pin tv:x holds id 9 of year 2003, not 2001; remove the pin '
-                "with 'lookup pin --remove', or drop --year",
+                "with 'lookup pin --kind tv --name x --remove'",
             )
             t.assertEqual(t.cache.pinned, [])
+
+        with t.subTest('names the kind of a film pin in the stop'):
+            pins.return_value = Mock(spec=Pins, ids={'movie:x': 9})
+
+            with t.assertRaises(ValueError) as caught:
+                t.cache.find('movie', 'X', 2001)
+
+            t.assertEqual(
+                str(caught.exception),
+                'pin movie:x holds id 9 of year 2003, not 2001; remove the '
+                "pin with 'lookup pin --kind film --name x --remove'",
+            )
 
     def test__kind_folder(t) -> None:
         with t.subTest('returns the folder of a kind'):
@@ -1653,6 +1665,21 @@ class PinsTests(TestCase):
                 'most 1048576 bytes: remove a pin first',
             )
             write_whole.assert_not_called()
+
+
+class PinCommandTests(TestCase):
+    """Unit tests for video_library.tmdb.pin_command."""
+
+    def test_command(t) -> None:
+        with t.subTest('default parameters'):
+            ret = tmdb.pin_command('x')
+            t.assertEqual(ret, 'lookup pin --kind tv --name x --id <id>')
+
+        with t.subTest('gives the name form and the id'):
+            ret = tmdb.pin_command('Show X (2001)', 7)
+            t.assertEqual(
+                ret, 'lookup pin --kind tv --name show.x.2001 --id 7'
+            )
 
 
 class MissTests(TestCase):

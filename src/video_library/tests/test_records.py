@@ -41,13 +41,22 @@ class PrintFieldsTests(TestCase):
     """Unit tests for video_library.records.print_fields."""
 
     @patch('sys.stdout', new_callable=StringIO)
-    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda f: f'<{f}>')
-    def test_prints_each_field_escaped(
-        t, escaped: Mock, stdout: StringIO
-    ) -> None:
-        records.print_fields(['title', 'id=7', 'title=a\\b'])
+    @patch(f'{SRC}.printed', autospec=True, return_value='title\tid=7')
+    def test_prints_the_line(t, printed: Mock, stdout: StringIO) -> None:
+        records.print_fields(['title', 'id=7'])
 
-        t.assertEqual(stdout.getvalue(), '<title>\t<id=7>\t<title=a\\\\b>\n')
+        t.assertEqual(stdout.getvalue(), 'title\tid=7\n')
+        printed.assert_called_once_with(['title', 'id=7'])
+
+
+class PrintedTests(TestCase):
+    """Unit tests for video_library.records.printed."""
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda f: f'<{f}>')
+    def test_joins_each_field_escaped(t, escaped: Mock) -> None:
+        ret = records.printed(['title', 'id=7', 'title=a\\b'])
+
+        t.assertEqual(ret, '<title>\t<id=7>\t<title=a\\\\b>')
         t.assertEqual(
             escaped.mock_calls,
             [call('title'), call('id=7'), call('title=a\\\\b')],

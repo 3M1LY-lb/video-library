@@ -785,6 +785,12 @@ def _tidy(arguments: Namespace) -> int:
     return 0
 
 
+def _print_question(line: str) -> None:
+    """Print the question `line` of a tidy: its text, then its fields after
+    tabs, each in the form that `escaped` gives."""
+    raise NotImplementedError
+
+
 def _plan_command(out: Path) -> str:
     """Return the `plan` command line of the files of a tidy in the folder
     `out`, each option with its value as 1 word quoted for a shell, so that

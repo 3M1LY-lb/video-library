@@ -1595,7 +1595,8 @@ class IdentityTests(TestCase):
         t.identity._name_form = 's1.1999.2001'
         pin = (
             'question: the cache does not tell the show of a folder of this '
-            'name: lookup pin --name {}, then --id 1001'
+            'name: lookup pin --kind tv --name {} --id 1001 for this show '
+            '(for another show, its id), then --id 1001'
         )
         rename = (
             'question: the year word of a folder does not tell its show: '

@@ -1469,6 +1469,15 @@ class IdentifiedTests(TestCase):
                 t.assertEqual(t.stdout.getvalue(), expected)
 
 
+class PrintQuestionTests(TestCase):
+    """Unit tests for video_library.cli._print_question."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    def test__print_question(t, stdout: StringIO) -> None:
+        cli._print_question('question: q\x1b\tpath=shows/x')
+        t.assertEqual(stdout.getvalue(), 'question: q\\x1b\tpath=shows/x\n')
+
+
 class PrintSkippedTests(TestCase):
     """Unit tests for video_library.cli._print_skipped."""
 
@@ -2094,7 +2103,10 @@ class TidyTests(TestCase):
             t.assertEqual(ret, 1)
             _print.assert_called_once_with('tidy stopped: --out exists: out')
 
-        with t.subTest('prints the question of the tidy'):
+        with (
+            t.subTest('prints the question of the tidy'),
+            patch(f'{SRC}._print_question', autospec=True) as print_question,
+        ):
             _print.reset_mock()
             tidy.write.side_effect = None
             tidy.question = 'question: q'
@@ -2102,7 +2114,8 @@ class TidyTests(TestCase):
             ret = cli._tidy(arguments)
 
             t.assertEqual(ret, 0)
-            _print.assert_called_once_with('question: q')
+            print_question.assert_called_once_with('question: q')
+            _print.assert_not_called()
 
         with t.subTest('reports a stop after the write'):
             _print.reset_mock()

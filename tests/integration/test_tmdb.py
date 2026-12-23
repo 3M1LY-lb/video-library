@@ -727,7 +727,7 @@ class CacheTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'pin tv:x holds id 7 of year 2001, not 2003; remove the pin '
-                "with 'lookup pin --remove', or drop --year",
+                "with 'lookup pin --kind tv --name x --remove'",
             )
 
         with t.subTest('misses a name of expired entries only'):

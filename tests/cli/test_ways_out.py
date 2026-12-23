@@ -1,0 +1,137 @@
+"""CLI tests for the ways out that the printed lines name: each test runs
+the printed command as it reads, then the first command again."""
+
+import re
+from pathlib import Path
+from subprocess import CompletedProcess
+from tempfile import mkdtemp
+from unittest import TestCase
+
+from tests.cli.test_cli import run
+from tests.integration.test_show_title import scratch, show, write_library
+
+_PIN = re.compile(r'lookup pin(?: --[a-z]+(?: [\w<][\w.<>-]*)?)+')
+
+
+def pins(printed: str) -> list[str]:
+    """Return each `lookup pin` command of the text `printed`."""
+    return _PIN.findall(printed)
+
+
+class WaysOutTests(TestCase):
+    """CLI tests for the ways out of video-library identify and tidy."""
+
+    def setUp(t) -> None:
+        t.base = scratch(t)
+
+    def enter(t, command: str) -> CompletedProcess[str]:
+        """Run the printed command `command` on the cache of the test."""
+        return run(*command.split(), '--cache', f'{t.base}/cache')
+
+    def identify(
+        t, arrival: str, *flags: str, videos: tuple[str, ...] = ('v.mkv',)
+    ) -> CompletedProcess[str]:
+        """Run identify on the arrival folder `arrival` with `videos`."""
+        folder = t.base / 'drive' / 'in' / arrival
+        folder.mkdir(parents=True, exist_ok=True)
+        for video in videos:
+            (folder / video).write_bytes(b'x')
+        return run(
+            'identify', str(folder), *flags, '--batch', f'{t.base}/lib.json',
+            '--cache', f'{t.base}/cache',
+        )  # fmt: skip
+
+    def tidy(t, folder: str) -> CompletedProcess[str]:
+        """Run tidy on the show folder `folder` into a new folder."""
+        out = Path(mkdtemp(dir=t.base)) / 'tidy'
+        return run(
+            'tidy', f'shows/{folder}', '--batch', f'{t.base}/lib.json',
+            '--cache', f'{t.base}/cache', '--out', str(out),
+        )  # fmt: skip
+
+    def assert_settled(t, ret: CompletedProcess[str]) -> None:
+        """Assert that a command passes without a question."""
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertNotIn('question:', ret.stdout)
+
+    def test_identify_pin(t) -> None:
+        shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
+        write_library(t.base, ['show.x'], shows)
+        arrival = ('Show.X.2001', '--type', 'series')
+
+        # Two cycles, because the printed command changes the cache.
+        asked = t.identify(*arrival)
+        [command] = pins(asked.stdout)
+        typed = t.enter(command)
+
+        t.assertEqual(typed.returncode, 0, typed.stdout + typed.stderr)
+
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
+    def test_tidy_pin(t) -> None:
+        shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
+        write_library(t.base, ['show.x'], shows)
+
+        # Two cycles, because the printed command changes the cache.
+        asked = t.tidy('show.x')
+        [command] = pins(asked.stdout)
+        typed = t.enter(command.replace('<id>', '7'))
+
+        t.assertEqual(typed.returncode, 0, typed.stdout + typed.stderr)
+
+        ret = t.tidy('show.x')
+
+        t.assert_settled(ret)
+
+    def test_tidy_namesake(t) -> None:
+        shows = [show(7, 'Show X', 2001), show(8, 'Show Y', 2011)]
+        write_library(t.base, ['show.x', 'show.x.2001'], shows)
+
+        # Two cycles, because the printed commands change the cache.
+        asked = t.tidy('show.x')
+        own, other = pins(asked.stdout)
+        typed = [
+            t.enter(own.replace('<id>', '8')).returncode,
+            t.enter(other.replace('<id>', '7')).returncode,
+        ]
+
+        t.assertEqual(typed, [0, 0])
+
+        ret = t.tidy('show.x')
+
+        t.assert_settled(ret)
+
+    def test_tidy_rename(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        write_library(t.base, ['あ'], shows)
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.tidy('あ')
+
+        t.assertIn('rename the folder', asked.stdout)
+        t.assertEqual(pins(asked.stdout), [])
+
+        write_library(t.base, ['show.x'], shows)
+        ret = t.tidy('show.x')
+
+        t.assert_settled(ret)
+
+    def test_tidy_pin_of_another_year(t) -> None:
+        shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
+        write_library(t.base, ['show.x.2011'], shows)
+        t.enter('lookup pin --kind tv --name show.x --id 7')
+
+        # Two cycles, because the printed command changes the cache.
+        stopped = t.tidy('show.x.2011')
+        [command] = pins(stopped.stdout)
+        typed = t.enter(command)
+
+        t.assertEqual(stopped.returncode, 1, stopped.stdout)
+        t.assertNotIn('--year', stopped.stdout)
+        t.assertEqual(typed.returncode, 0, typed.stdout + typed.stderr)
+
+        ret = t.tidy('show.x.2011')
+
+        t.assert_settled(ret)
