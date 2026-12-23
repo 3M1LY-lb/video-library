@@ -42,12 +42,18 @@ show of that name. That event is rare, and the owner causes it.
 ## Consequences
 
 - `tidy` and `identify` read this rule from 1 class, `ShowTitle` (0057).
-- A title that ends in a year word always takes the year, such as
-  `show.1999.2001`, so that no reader takes that word for the year.
-- Limit: without a year in the cache, the last word of such a title counts
-  as the year, such as `show.1999.1999`.
+- A title that ends in a year word always takes the year of its cache
+  entry, such as `show.1999.2001`, so that no reader takes that word for
+  the year.
+- `show_folder.py` reads a name that ends in a year word both ways, for
+  `tidy` and `identify`: the whole name counts when no cache entry can be
+  the show of the words before the year, and 2 shows give a question.
+- Limit: without a year in the cache, the name of such a show is its
+  title, such as `show.1999`, and a reader can take the last word for the
+  year.
 - Limit: a pin of the name to a show of another year hides that 2 other
   shows have that name and 1 year.
 - Limit: without a year in the cache, an arrival with the year of a season
   gets a second folder.
 - Evidence: 000fd436, 4cff20c8, f34a4160, 7ba4e500, b011ed9a.
+- Evidence of the 2 readings: aac2b937, 212d1cce, 45b5796c, 3b1ae33a.
