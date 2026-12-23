@@ -86,6 +86,10 @@ class FilmTests(TestCase):
         ret = t.film.picture_path('in/d.x/a-fanart.png', 'jpg')
         t.assertEqual(ret, 'movies/f1/f1.hd-fanart.jpg')
 
+    def test_actor_path(t) -> None:
+        ret = t.film.actor_path('A_B.jpg')
+        t.assertEqual(ret, 'movies/f1/.actors/A_B.jpg')
+
     def test_label_of(t) -> None:
         with t.subTest('the end of the stem after the name'):
             ret = t.film.label_of('f1.hd')

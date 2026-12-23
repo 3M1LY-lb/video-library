@@ -2000,6 +2000,8 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     image of a show."""
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
+        if rule.movie:
+            return Film.of(rule).actor_path(name)
         return f'{_rule_folder(rule)}/.actors/{name}'
     return Film.of(rule).picture_path(path, extension)
 

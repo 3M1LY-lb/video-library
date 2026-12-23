@@ -110,6 +110,21 @@ class Film:
         kind = ARTWORK.search(old_stem).group(1)
         return f'{self.folder}/{self.stem}-{kind}.{extension}'
 
+    def actor_path(self, name: str) -> str:
+        """Return the library path of an actor image of the film.
+
+        Parameters
+        ----------
+        name
+            The file name of the image, such as `Actor_One.jpg`.
+
+        Returns
+        -------
+        str
+            The path in the folder `.actors/` of `folder`.
+        """
+        return f'{self.folder}/.actors/{name}'
+
     def label_of(self, stem: str) -> str:
         """Return the label of a copy of the film.
 

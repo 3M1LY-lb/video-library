@@ -5128,14 +5128,24 @@ class ArtworkTargetTests(TestCase):
     @patch(f'{SRC}.Film', autospec=True)
     def test__artwork_target(t, film_class: Mock) -> None:
         film_class.of.return_value = film_class.return_value
-        film_class.return_value.folder = 'film folder'
+        film_class.return_value.actor_path.return_value = 'actor path'
         film_class.return_value.picture_path.return_value = 'picture path'
 
-        with t.subTest('places an actor image in the .actors folder'):
+        with t.subTest('takes the actor path of the film'):
             film = rule(movie='m.2001')
+
             ret = library._artwork_target('f/.actors/A_B.jpg', film, 'jpg')
-            t.assertEqual(ret, 'film folder/.actors/A_B.jpg')
+
+            t.assertEqual(ret, 'actor path')
             film_class.of.assert_called_once_with(film)
+            film_class.return_value.actor_path.assert_called_once_with(
+                'A_B.jpg'
+            )
+
+        with t.subTest('places an actor image of a show in its folder'):
+            show = rule(show='x')
+            ret = library._artwork_target('s/.actors/A_B.jpg', show, 'jpg')
+            t.assertEqual(ret, 'shows/x/.actors/A_B.jpg')
 
         with t.subTest('takes the picture path of the film'):
             film_class.reset_mock()
