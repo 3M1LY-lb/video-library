@@ -5019,19 +5019,34 @@ class LibraryTests(TestCase):
             'c.mkv': placement('episode'),
             'd.mkv': placement('extra'),
             'e.mkv': placement('episode'),
+            'f.mkv': placement('extra'),
         }
+        folders = {
+            'shows/x/extras/x.clip.mkv': 'shows/x',
+            'shows/x/extras/x.trailer.mkv': 'shows/x',
+            'shows/z/extras/z.clip.mkv': 'shows/z',
+            'movies/c/f1/extras/more/Clip.mkv': 'movies/c/f1',
+        }
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=folders[path]
+        )
         t.library._targets = {
             'a.mkv': 'shows/x/extras/x.clip.mkv',
             'b.mkv': 'shows/x/extras/x.trailer.mkv',
             'c.mkv': 'shows/y/y.s01e01.mkv',
             'd.mkv': 'shows/z/extras/z.clip.mkv',
             'e.mkv': 'shows/x/s01.film.one/x.s00e900.film.one.mkv',
+            'f.mkv': 'movies/c/f1/extras/more/Clip.mkv',
         }
         t.library._kept_paths = frozenset({'shows/z/extras/.nomedia'})
 
         ret = t.library._nomedia
 
-        t.assertEqual(ret, {'shows/x/extras/.nomedia': ''})
+        t.assertEqual(
+            ret,
+            {'movies/c/f1/extras/.nomedia': '', 'shows/x/extras/.nomedia': ''},
+        )
 
     @patch.object(Library, '_placements', new_callable=PropertyMock)
     def test__videos(t, placements: PropertyMock) -> None:

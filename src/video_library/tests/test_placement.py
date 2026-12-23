@@ -19,6 +19,7 @@ from video_library.placement import (
 
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
+    'held_path',
     'film_folder',
 ]  # fmt: skip
 
@@ -418,6 +419,21 @@ class PlacementTests(TestCase):
                 t.placement._rule = rule(show='x', extra=True, **fields)
 
                 ret = t.placement.extra_name
+
+                t.assertEqual(ret, expected)
+
+    def test_held_path(t) -> None:
+        for name, fields, expected in (
+            ('is the old path without a name key', {}, 'x/extras/A b.mkv'),
+            ('is empty with a name', {'name': 'a'}, ''),
+            ('is empty with a pattern', {'pattern': re.compile('b')}, ''),
+            ('is empty with a pad', {'pad': 2}, ''),
+        ):
+            with t.subTest(name):
+                t.placement._path = 'x/extras/A b.mkv'
+                t.placement._rule = rule(show='x', extra=True, **fields)
+
+                ret = t.placement.held_path
 
                 t.assertEqual(ret, expected)
 
@@ -1430,6 +1446,7 @@ class ShowTests(TestCase):
                     episode_count=1,
                     title=title,
                     extra_name=name,
+                    held_path='',
                     extension='mkv',
                     film_folder='',
                 )
@@ -1447,6 +1464,7 @@ class ShowTests(TestCase):
                 episode_count=2,
                 title='',
                 extra_name='',
+                held_path='',
                 extension='mkv',
                 film_folder='',
             )
@@ -1474,6 +1492,7 @@ class ShowTests(TestCase):
                     episode_count=1,
                     title=title,
                     extra_name='clip',
+                    held_path='',
                     extension='mkv',
                     film_folder='',
                 )
@@ -1499,6 +1518,7 @@ class ShowTests(TestCase):
                     episode_count=1,
                     title='pilot',
                     extra_name='',
+                    held_path='',
                     extension='mkv',
                     film_folder='',
                 )
@@ -1518,6 +1538,7 @@ class ShowTests(TestCase):
                 episode_count=1,
                 title='film.one',
                 extra_name='',
+                held_path='',
                 extension='mkv',
                 film_folder='s01.film.one',
             )
@@ -1953,26 +1974,45 @@ class ExtraPathTests(TestCase):
     """Unit tests for video_library.placement.extra_path."""
 
     def test_names_the_extra_after_its_folder(t) -> None:
-        placement = Mock(
-            spec=['extra_name', 'extension'],
-            extra_name='clip.one',
-            extension='mkv',
-        )
+        for held in (
+            'movies/coll.two/extras/Clip One.mkv',
+            'movies/coll/extras.two/Clip One.mkv',
+        ):
+            with t.subTest(held):
+                placement = Mock(
+                    spec=['extra_name', 'extension', 'held_path'],
+                    extra_name='clip.one',
+                    extension='mkv',
+                    held_path=held,
+                )
 
-        ret = extra_path('movies/coll', placement)
+                ret = extra_path('movies/coll', placement)
 
-        t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
+                t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
 
     def test_takes_the_folder_name_once(t) -> None:
         placement = Mock(
-            spec=['extra_name', 'extension'],
+            spec=['extra_name', 'extension', 'held_path'],
             extra_name='coll.clip.one',
             extension='mkv',
+            held_path='',
         )
 
         ret = extra_path('movies/coll', placement)
 
         t.assertEqual(ret, 'movies/coll/extras/coll.clip.one.mkv')
+
+    def test_keeps_the_path_of_a_held_extra(t) -> None:
+        placement = Mock(
+            spec=['extra_name', 'extension', 'held_path'],
+            extra_name='clip.one',
+            extension='mkv',
+            held_path='movies/coll/extras/more/Clip One.mkv',
+        )
+
+        ret = extra_path('movies/coll', placement)
+
+        t.assertEqual(ret, 'movies/coll/extras/more/Clip One.mkv')
 
 
 class FollowsCodeTests(TestCase):

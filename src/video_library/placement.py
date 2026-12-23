@@ -230,6 +230,13 @@ class Placement:
         return padded(name, width) if width else name
 
     @property
+    def held_path(self) -> str:
+        """The old path of an extra, which it keeps in the `extras/` folder
+        of a library folder that keeps its name, or an empty text when its
+        rule sets `name`, `pattern`, or `pad`."""
+        raise NotImplementedError
+
+    @property
     def title_holds_label(self) -> bool:
         """Whether the new name doubles the label or loses the old title:
         the title starts or ends with the label words, or a title follows
@@ -792,6 +799,7 @@ class ShowFile(Protocol):
     episode_count: int
     title: str
     extra_name: str
+    held_path: str
     extension: str
     regular_seasons: int | None
     episode_digits: int | None
