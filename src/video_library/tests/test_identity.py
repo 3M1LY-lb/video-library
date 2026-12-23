@@ -915,7 +915,8 @@ class IdentityTests(TestCase):
 
         t.assertEqual(ret, '^in/F1\\.2001\\-GRP/')
 
-    def test__title_keys(t) -> None:
+    @patch(f'{SRC}.show_keys', autospec=True)
+    def test__title_keys(t, show_keys: Mock) -> None:
         entry = Mock(spec=identity.Entry, id=1001)
         t.identity._answer = identity._Answer([], entry, '')
         t.identity._name_form = 'x.2001'
@@ -927,6 +928,17 @@ class IdentityTests(TestCase):
             t.assertEqual(
                 list(ret.items()), [('movie', 'x.2001'), ('tmdb', 1001)]
             )
+            show_keys.assert_not_called()
+
+        with t.subTest('returns the show keys of a show'):
+            show_keys.reset_mock()
+            vars(t.identity).pop('_title_keys', None)
+            t.identity._kind = SERIES
+
+            ret = t.identity._title_keys
+
+            t.assertIs(ret, show_keys.return_value)
+            show_keys.assert_called_once_with('x.2001', entry)
 
     @patch(f'{SRC}.Holdings', autospec=True)
     def test__entry_matches(t, holdings: Mock) -> None:

@@ -5639,6 +5639,39 @@ class IdentifyCommandTests(TestCase):
         t.assertIn('new\tpath=shows/g\tfree=no', ret.stdout.splitlines())
         t.assertEqual(table['rule'][0]['show'], 'g')
 
+    def test_identify_then_plan(t) -> None:
+        inputs = write_drive(t.root)
+        drive = t.root / 'drive'
+        arrival = drive / 'in' / 'Show.X.2001.S01'
+        arrival.mkdir(parents=True)
+        (arrival / 'show.x.2001.s01e01.mkv').write_bytes(b'x')
+        batch = t.root / 'drive.json'
+        run('inspect', 'scan', '--root', str(drive), '--batch', str(batch))
+        show = tmdb_show(t.fetched)
+        facts = {**show['facts'], 'title': 'Show X', 'year': 2001}
+        store(t.cache, {**show, 'facts': facts})
+        tables = [
+            f'--{name}={inputs[name]}'
+            for name in ('streams', 'damage', 'crc32', 'texts', 'catalog')
+        ]
+        out = t.root / 'plan'
+
+        identified = t.identify(
+            str(arrival), '--type', 'series', '--batch', str(batch)
+        )
+        rule = identified.stdout.split('\n\n', 1)[1]
+        inputs['catalog'].write_text(rule)
+        ret = run(
+            'plan', '--batch', str(batch), *tables,
+            '--verified-on', '2001-02-03', '--out', str(out),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertIn(
+            '\tshows/show.x/show.x.s01e01.mkv\t',
+            (out / 'plan.tsv').read_text(),
+        )
+
 
 class AddCommandTests(TestCase):
     """CLI tests for the video-library add command."""
