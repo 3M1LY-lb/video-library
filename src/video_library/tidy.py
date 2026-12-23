@@ -416,14 +416,20 @@ class _Tidy:
 
     @property
     def _info_kept(self) -> bool:
-        """Whether `_own_paths` holds 1 or more saved videos below the
-        target folder, and the catalog keeps each file there but the
-        INFO.yaml, by `_own_paths` or by its placed step. The catalog then
-        keeps the old INFO.yaml at `_info_path`, where the folder holds
+        """Whether the catalog keeps 1 or more saved videos below the
+        target folder, and each file there but the INFO.yaml, by
+        `_own_paths` or by its placed step. A file under the rule of the
+        extras does not count, because `_kept_extras` keeps it. The catalog
+        then keeps the old INFO.yaml at `_info_path`, where the folder holds
         one. Its plan places no video, writes no INFO.yaml, and moves no
-        file."""
-        return any(is_video(path) for path in self._own_paths) and all(
-            path in self._own_paths or step.rule == 'keep'
+        file but the clutter of `extras/`."""
+        kept = self._own_paths.union(
+            path
+            for path, step in self._placed_steps.items()
+                if step.rule == 'keep' or step.is_kept
+        )  # fmt: skip
+        return any(map(is_video, kept)) and all(
+            path in kept or step.rule == 'extra'
             for path, step in self._placed_steps.items()
                 if path != self._info_path
         )  # fmt: skip
@@ -628,15 +634,17 @@ class _Tidy:
     @cached_property
     def _steps(self) -> dict[str, '_Step']:
         """The step of each saved file below the target folder, in the
-        order of a walk: `_nomedia_step` for a file of `_nomedia`, the
-        placed step of an extra and of a file that a `keep` rule holds,
-        `keep` when the plan of the placed steps leaves the file at its own
-        path, `_info_step` for the old INFO.yaml, and else its placed
-        step."""
+        order of a walk: `_nomedia_step` for a file of `_nomedia`, `keep`
+        for a file of `_kept_extras`, the placed step of each other extra
+        and of a file that a `keep` rule holds, `keep` when the plan of the
+        placed steps leaves the file at its own path, `_info_step` for the
+        old INFO.yaml, and else its placed step."""
         return {
             path: (
                 self._nomedia_step(path)
                 if path in self._nomedia
+                else _Step('keep', _KEEP)
+                if path in self._kept_extras
                 else step
                 if step.rule == 'extra' or step.is_kept
                 else _Step('keep', _KEEP)
@@ -754,6 +762,8 @@ class _Tidy:
         if path in self._nomedia:
             return _Step('keep')
         if self._is_extra(path):
+            if self._keeps_extra(path):
+                return _Step('keep', _KEEP)
             return _Step('extra')
         return self._step(path)
 
@@ -762,21 +772,35 @@ class _Tidy:
         of the rule of the extras: the target folder differs from its new
         name only in letter case, and `plan` does not move the file out.
         Under the rule, `plan` gives such an extra a new name."""
-        raise NotImplementedError
+        return (
+            self._stays
+            and self._case_only(path)
+            and not self._is_clutter(path)
+        )
 
     @cached_property
     def _kept_extras(self) -> frozenset[str]:
         """The path of each file under the rule of the extras that gets
         `keep` beside the old INFO.yaml: none unless `_info_kept` holds,
         and no file that `plan` moves out."""
-        raise NotImplementedError
+        if not self._info_kept:
+            return frozenset()
+        return frozenset(
+            path
+            for path, step in self._placed_steps.items()
+                if step.rule == 'extra'
+                and not self._is_clutter(path)
+        )  # fmt: skip
 
     def _is_clutter(self, path: str) -> bool:
         """Return whether `plan` moves the file `path` of `extras/` out by
         its name. An `.nfo` file with the stem of a saved video does not
         count, because `plan` finds no video of a Kodi `.nfo` file when a
         `keep` rule holds the video."""
-        raise NotImplementedError
+        stem, _, extension = path.rpartition('.')
+        if extension.lower() == 'nfo' and stem in self._videos:
+            return False
+        return self._extra_placement(path).kind == 'remove'
 
     @cached_property
     def _nomedia(self) -> frozenset[str]:
@@ -1066,12 +1090,15 @@ class _Tidy:
         `path` of `extras/`. It places no file of a sample folder, no
         `INFO.yaml`, no subtitle without its video, and no file without a
         name of its own (`_named_extras`). A file that follows a video goes
-        with that video."""
+        with that video. A file of `_keeps_extra` keeps its path, so it does
+        not need its video or a name of its own."""
         if not self._in_extras(path) or _in_folder(path, ('sample',)):
             return False
         kind = self._extra_placement(path).kind
         if kind == 'unplanned':
             return False
+        if self._keeps_extra(path):
+            return True
         if kind == 'subtitle':
             return self._is_extra(self._subtitle_video(path))
         if path not in self._named_extras:
@@ -1352,6 +1379,21 @@ class Tidy(_Tidy):
         """Whether the show keeps the name of the target folder, letter
         case ignored."""
         return self._name.casefold() == self._show.casefold()
+
+    @property
+    def _info_name(self) -> str:
+        """The name of `_Tidy._info_name`, else the show name for a folder
+        with an INFO.yaml and an extra video that gets `keep`: without a
+        placed video, the plan of `_draft` writes no new INFO.yaml."""
+        if name := super()._info_name:
+            return name
+        if self.note or self._info_path not in self._files:
+            return ''
+        kept = any(
+            is_video(path) and self._is_extra(path) and self._keeps_extra(path)
+            for path in self._files
+        )
+        return self._show if kept else ''
 
     def _video_step(self, placement: Placement) -> '_Step':
         """Return the step of a video from its `placement` under the show
