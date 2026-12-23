@@ -16,13 +16,14 @@ from typing import NamedTuple
 from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .controls import escaped
+from .film import Film
 from .film_title import FilmTitle
 from .folder_name import FolderName
 from .kodi import clean_title
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, long_names, slug
 from .paths import Layout, is_video
-from .placement import IMAGES, SUBTITLES, Film
+from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
 from .records import record_fields
 from .show_title import ShowTitle

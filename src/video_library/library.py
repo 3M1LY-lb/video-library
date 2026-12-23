@@ -19,6 +19,7 @@ from .catalog import (
     Ruling,
 )
 from .controls import escaped
+from .film import Film
 from .health import Crc32Table, DamageRecord
 from .kodi import episodes
 from .listing import DriveListing, ListedFile
@@ -35,7 +36,6 @@ from .paths import (
 from .placement import (
     LANGUAGE_NAME,
     TOOL_TAGS,
-    Film,
     Media,
     Placement,
     Show,
