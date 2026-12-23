@@ -352,6 +352,49 @@ class IdentityShowTests(TestCase):
 
             t.assertEqual(ret, 'show.1999.2001')
 
+        with t.subTest('a show without a year at a title with a year word'):
+            base = t.base / 'title-without-year'
+            base.mkdir()
+            write_library(base, ['show.2001'], [show(1007, 'Show 2001', None)])
+
+            ret = (
+                tidied(base, 'show.2001'),
+                identified(base, 'Show.2001.S02'),
+                identified(base, 'Show.2001.S02', '--id', '1007'),
+            )
+
+            t.assertEqual(ret, ('show.2001', 'show.2001', 'show.2001'))
+
+            ret = identified(base, 'Show.2001.2001.S02', '--id', '1007')
+
+            t.assertEqual(ret, 'show.2001')
+
+        with t.subTest('a second year word on the folder of such a show'):
+            base = t.base / 'second-year-word'
+            base.mkdir()
+            write_library(
+                base, ['show.2001.2001'], [show(1007, 'Show 2001', None)]
+            )
+
+            # Two cycles, because the remedy changes the cache.
+            question = identified(base, 'Show.2001.S02', '--id', '1007')
+            pin(base, 'show.2001.2001', 1007)
+            ret = tidied(base, 'show.2001.2001')
+
+            t.assertIn('run tidy on it first', question)
+            t.assertEqual(ret, 'show.2001')
+
+        with t.subTest('such a title that holds a season word'):
+            base = t.base / 'season-title-without-year'
+            base.mkdir()
+            write_library(
+                base, ['agents.s5.2004'], [show(1009, 'Agents S5 2004', None)]
+            )
+
+            ret = identified(base, 'Agents.S5.2004.S01')
+
+            t.assertEqual(ret, 'agents.s5.2004')
+
         with t.subTest('a pin of the words to a show of another year'):
             base = t.base / 'words-pin'
             base.mkdir()

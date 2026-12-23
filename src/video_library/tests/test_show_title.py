@@ -47,13 +47,17 @@ class ShowTitleTests(TestCase):
         t.assertEqual(ret, 'show.x')
         slug.assert_called_once_with('Show X')
 
-    def test__folder_year(t) -> None:
-        for label, year, name_year, expected in (
-            ('takes the year of the cache entry', 2001, 2003, 2001),
-            ('takes the year of the name', None, 2003, 2003),
-            ('gives None without a year', None, None, None),
+    @patch(f'{SRC}.ShowTitle._ends_in_year', new_callable=PropertyMock)
+    def test__folder_year(t, _ends_in_year: PropertyMock) -> None:
+        for label, ends, year, name_year, expected in (
+            ('takes the year of the cache entry', False, 2001, 2003, 2001),
+            ('takes the year of the name', False, None, 2003, 2003),
+            ('gives None without a year', False, None, None, None),
+            ('takes it for a title with a year word', True, 2001, 2003, 2001),
+            ('leaves such a title without it', True, None, 2003, None),
         ):
             with t.subTest(label):
+                _ends_in_year.return_value = ends
                 t.show_title._year = year
                 t.show_title._name_year = name_year
 
