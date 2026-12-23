@@ -140,7 +140,17 @@ class PlacementTests(TestCase):
             ('extras/a.pdf', {'show': 'x', 'extra': True}, 'unplanned'),
             ('New/empty.show.mkv', {'show': ''}, 'unplanned'),
             ('New/extra.mkv', {'extra': True}, 'unplanned'),
-            ('New/film.extra.mkv', {'movie': 'm', 'extra': True}, 'unplanned'),
+            ('New/film.extra.mkv', {'movie': 'm', 'extra': True}, 'extra'),
+            (
+                'movies/m/extras/a-poster.jpg',
+                {'movie': 'm', 'extra': True},
+                'extra_file',
+            ),
+            (
+                'movies/m/extras/more/a.pdf',
+                {'movie': 'm', 'extra': True},
+                'extra_file',
+            ),
             ('New/c.extra.mkv', {'collection': 'c', 'extra': True}, 'extra'),
             ('Film/Film.mkv', {'movie': 'film.2001'}, 'movie'),
             ('New/x.txt', {'movie': 'm', 'rest': 'remove'}, 'remove'),

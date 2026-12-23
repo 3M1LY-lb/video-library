@@ -26,6 +26,12 @@ class Held(NamedTuple):
 SHOW = Held(
     'shows/x', 'x.s01e01.pilot.mkv', "show = 'x'\nregular_seasons = 1\n"
 )
+FILM = Held('movies/x.2001', 'x.2001.mkv', "movie = 'x.2001'\n")
+FILM_OF_A_COLLECTION = Held(
+    'movies/c/010.0.x.2001',
+    'x.2001.mkv',
+    "movie = 'x.2001'\ncollection = 'c'\norder = '010.0'\n",
+)
 # The files of `extras/` of each case, by its name.
 VIDEO_CASES = {
     'a name out of the library form': ['Trailer 2.mkv'],
@@ -135,7 +141,7 @@ class HeldExtrasTests(TestCase):
 
     def test_folder_that_keeps_its_name(t) -> None:
         for number, (held, (name, extras)) in enumerate(
-            product((SHOW,), (VIDEO_CASES | OTHER_CASES).items())
+            product((SHOW, FILM), (VIDEO_CASES | OTHER_CASES).items())
         ):
             with t.subTest(name, folder=held.folder):
                 files = [
@@ -171,7 +177,7 @@ class HeldExtrasTests(TestCase):
                 t.assertEqual(code, 0)
 
     def test_folder_that_gets_a_new_name(t) -> None:
-        for number, held in enumerate((SHOW,)):
+        for number, held in enumerate((SHOW, FILM)):
             with t.subTest(folder=held.folder):
                 side, name = held.folder.split('/')
                 moved = {
@@ -261,5 +267,47 @@ class HeldExtrasTests(TestCase):
                 t.assertEqual(
                     [row for row in rows if '.nomedia' in f'{row}'],
                     [[action, old, new]],
+                )
+                t.assertEqual(code, 0)
+
+    def test_new_extra_of_a_film(t) -> None:
+        for number, held in enumerate((FILM, FILM_OF_A_COLLECTION)):
+            with t.subTest(folder=held.folder):
+                name = held.folder.rpartition('/')[2]
+                stay = [
+                    f'{held.folder}/{path}'
+                    for path in (
+                        held.video,
+                        'extras/Book One.pdf',
+                        'extras/Clip.mkv',
+                    )
+                ]
+                base = t.base / f'{number}'
+                inputs = inputs_of(
+                    base,
+                    info_of(['Clip.mkv', held.video], ['Clip.mkv']),
+                    catalog_of(held, held.folder)
+                    + f"\n[[rule]]\nmatch = '^New/'\n{held.keys}extra = true\n",
+                    (
+                        f'{held.folder}/INFO.yaml',
+                        *stay,
+                        'New/Clip Two.en.srt',
+                        'New/Clip Two.mkv',
+                    ),
+                )
+
+                rows, _, code = plan_and_check(inputs, base, held)
+
+                stem = f'{held.folder}/extras/{name}.clip.two'
+                t.assertCountEqual(
+                    rows,
+                    [
+                        *(['keep', path, path] for path in stay),
+                        ['move', 'New/Clip Two.en.srt', f'{stem}.en.srt'],
+                        ['move', 'New/Clip Two.mkv', f'{stem}.mkv'],
+                        *info_rows(held.folder, held.folder),
+                        ['create', '', f'{held.folder}/extras/.nomedia'],
+                        ['rmdir', 'New', ''],
+                    ],
                 )
                 t.assertEqual(code, 0)

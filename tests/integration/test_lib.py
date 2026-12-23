@@ -2619,7 +2619,6 @@ class WritePlanTests(TestCase):
 
         for name, fields in (
             ('stops at an episode', ''),
-            ('stops at a film extra', "movie = 'x'\nextra = true\n"),
             (
                 'stops with an action rule after the rule that fits it',
                 "\n[[rule]]\nmatch = '^New/'\naction = 'delete'\n",
