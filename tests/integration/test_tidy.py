@@ -2992,6 +2992,58 @@ class SymbolNotePlanTests(TestCase):
             )
 
 
+class WholeTitlePlanTests(TestCase):
+    """Integration tests for the title of a video of 2 episodes of
+    video_library.tidy, with video_library.cli.main."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_title(t) -> None:
+        for label, titles, video, row in (
+            (
+                'the title that the episodes share',
+                ('A (1)', 'A (2)'),
+                'Show.X.S01E01E02-GRP.avi',
+                ['move', 'show.x.s01e01e02.a.avi', ''],
+            ),
+            (
+                'a video that holds its name',
+                ('A (1)', 'A (2)'),
+                'show.x.s01e01e02.a.avi',
+                ['keep', 'show.x.s01e01e02.a.avi', ''],
+            ),
+            (
+                'a ruling for 2 titles',
+                ('A', 'B'),
+                'Show.X.S01E01E02-GRP.avi',
+                ['move', 'show.x.s01e01e02.a.avi', 'two-codes.1'],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+                document = proof_document()
+                episodes = document['facts']['seasons'][1]['episodes']
+                for episode, title in zip(episodes, titles, strict=True):
+                    episode['title'] = title
+
+                codes, printed, rows, tables = proof_run(
+                    base, SHOW, False, [f'{SHOW}/{video}'], document
+                )
+
+                action, name, ruling = row
+                rulings = [each['id'] for each in tables.get('ruling', [])]
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertIn(
+                    [action, f'{SHOW}/{video}', f'{SHOW}/{name}', ruling],
+                    rows,
+                )
+                t.assertEqual(rulings, [ruling] if ruling else [])
+
+
 def noted(printed: str) -> list[str]:
     """Return each line of `printed` that is a note of a title."""
     return [

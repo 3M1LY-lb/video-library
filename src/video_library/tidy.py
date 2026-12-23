@@ -1159,6 +1159,11 @@ class Tidy(_Tidy):
         its episode number."""
         return self._entry.episodes
 
+    def _whole_title(self, placement: Placement) -> str:
+        """Return the title that the episodes of the video of `placement`
+        share, or ''."""
+        raise NotImplementedError
+
     def _title_keys(self, title: str | None) -> str:
         """Return the show keys, with the key `title` when `title` is not
         None."""
