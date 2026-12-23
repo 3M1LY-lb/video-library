@@ -1172,6 +1172,19 @@ label = 'b'
 collection = 'x'
 order = '010.0'
 """
+ROOTLESS_NFO_CATALOG = r"""
+[[rule]]
+match = '^staging/film\.one/ruled\.nfo$'
+action = 'remove'
+
+[[rule]]
+match = '^staging/film\.one/'
+movie = 'film.one.2001'
+
+[[rule]]
+match = '^staging/film\.two/'
+movie = 'film.two.2002'
+"""
 RULED_NFO_CATALOG = f"""
 [[rule]]
 match = '^staging/film\\.one/extra\\.nfo$'
@@ -3704,6 +3717,68 @@ class WritePlanTests(TestCase):
                 ),
             ],
         )
+
+    def test_note_of_nfo_files_without_a_root(t) -> None:
+        for name, texts, expected in (
+            ('no file', {}, []),
+            ('a Kodi file', {'film.one/film.one.nfo': '<movie/>'}, []),
+            (
+                'a root element that fits no rule',
+                {'film.one/info.nfo': '<tvshow/>'},
+                [],
+            ),
+            (
+                'a file of plain text',
+                {'film.one/info.nfo': RELEASE_NFO_TEXT},
+                [('1 .nfo file', 0)],
+            ),
+            (
+                'a file of white space',
+                {'film.one/info.nfo': ' \n\t\n'},
+                [('1 .nfo file', 1)],
+            ),
+            (
+                'empty files, files of NUL bytes and of plain text',
+                {
+                    'film.one/film.one.nfo': '',
+                    'film.one/info.nfo': RELEASE_NFO_TEXT,
+                    'film.two/film.two.nfo': '\0' * 8,
+                    'film.two/fits.no.rule.nfo': '<tvshow/>',
+                },
+                [('3 .nfo files', 2)],
+            ),
+        ):
+            with t.subTest(name):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                inputs = listed_inputs(
+                    folder,
+                    {f'staging/{path}': text for path, text in texts.items()},
+                    [
+                        'staging/film.one/film.one.mkv',
+                        # The plan reads no text of this file: it has no
+                        # text copy.
+                        'staging/film.one/ruled.nfo',
+                        'staging/film.two/film.two.mkv',
+                        *(f'staging/{path}' for path in texts),
+                    ],
+                    ROOTLESS_NFO_CATALOG,
+                )
+
+                library = write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+                notes = library.notes
+
+                t.assertEqual(
+                    notes,
+                    [
+                        f'note: plan removes {files} without an XML root '
+                        f'element ({empty} empty): a damaged file looks the '
+                        'same; see the remove rows'
+                        for files, empty in expected
+                    ],
+                )
 
     def test_kept_movie_folder(t) -> None:
         # The second sub-test extends the listing of the first one.

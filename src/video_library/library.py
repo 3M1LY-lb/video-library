@@ -569,6 +569,27 @@ class Library:
                 and values.root in roots
         }  # fmt: skip
 
+    @cached_property
+    def _nfo_values(self) -> dict[str, NfoValues]:
+        """The values of each `.nfo` file that the plan reads.
+
+        Raises
+        ------
+        ValueError
+            A text copy holds more than the read limit or a DOCTYPE.
+        OSError
+            A text copy is missing or unreadable.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _nfo_roots(self) -> dict[str, tuple[str, ...]]:
+        """The root elements of a Kodi `.nfo` file under the rule of each
+        `.nfo` file that the plan reads. The plan reads each listed `.nfo`
+        file outside `_removed` whose rule gives root elements and sets
+        neither `action` nor `readme`."""
+        raise NotImplementedError
+
     def _nfo_text(self, path: str) -> NfoText:
         """Return the text copy of the `.nfo` file at `path`."""
         return NfoText(self._read_text(path, NFO_LIMIT), path)
@@ -1029,6 +1050,19 @@ class Library:
             f'{folder} takes {show.width(folder)} digits for episode '
             f'{show.last_episode(folder)}: {count} {files} renamed'
         )
+
+    @cached_property
+    def _rootless_notes(self) -> list[str]:
+        """One line with the count of the `.nfo` files that the plan
+        removes because their text gives no XML root element, and the count
+        of the empty files of them, or no line without such a file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _rootless_nfos(self) -> list[NfoValues]:
+        """The values of each file of `_nfo_values` without a root element.
+        The plan removes each of these files."""
+        raise NotImplementedError
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2057,6 +2091,12 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
     if path.rpartition('/')[2].lower() == SHOW_NFO:
         return ('tvshow',)
     return ('episodedetails',)
+
+
+def _rootless_note(count: int, empty: int) -> str:
+    """Return the note of the `count` `.nfo` files without an XML root
+    element that the plan removes, `empty` of them empty."""
+    raise NotImplementedError
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:

@@ -209,6 +209,12 @@ class NfoText:
             return self._outline.text(_SET_NAME)
         return self._outline.text(_SET)
 
+    @property
+    def _empty(self) -> bool:
+        """Whether the file is empty: a size of 0, or only white space or
+        NUL bytes."""
+        raise NotImplementedError
+
 
 class NfoValues(NamedTuple):
     """The values of one `.nfo` file that the plan keeps after the read."""

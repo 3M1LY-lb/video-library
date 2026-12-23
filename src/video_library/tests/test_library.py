@@ -952,13 +952,44 @@ class LibraryTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'first')
 
+    def test__movie_nfos(t) -> None:
+        nfos = {
+            name: Mock(spec=['root'], root=root)
+            for name, root in (
+                ('f.nfo', 'movie'),
+                ('e.nfo', 'episodedetails'),
+                ('r.nfo', 'tvshow'),
+                ('plain.nfo', ''),
+            )
+        }
+        t.library._nfo_values = nfos
+        t.library._nfo_roots = dict.fromkeys(nfos, ('movie', 'episodedetails'))
+
+        ret = t.library._movie_nfos
+
+        t.assertEqual(ret, {name: nfos[name] for name in ('f.nfo', 'e.nfo')})
+
     @patch.object(Library, '_nfo_text', autospec=True)
-    def test__movie_nfos(t, nfo_text: Mock) -> None:
+    def test__nfo_values(t, nfo_text: Mock) -> None:
+        t.library._nfo_roots = {'f.nfo': ('movie',), 'e.nfo': ('movie',)}
+        nfo_text.side_effect = [
+            Mock(spec=['values'], values=values)
+            for values in (sentinel.film, sentinel.episode)
+        ]
+
+        ret = t.library._nfo_values
+
+        t.assertEqual(ret, {'f.nfo': sentinel.film, 'e.nfo': sentinel.episode})
+        t.assertEqual(
+            nfo_text.mock_calls,
+            [call(t.library, 'f.nfo'), call(t.library, 'e.nfo')],
+        )
+
+    def test__nfo_roots(t) -> None:
         film_rule = rule(movie='f', collection='x', order='010.0')
         rules = {
             'f/f.nfo': film_rule,
             'f/F.NFO': film_rule,
-            'f/r.nfo': film_rule,
             'f/f.mkv': film_rule,
             'f/action.nfo': rule(
                 action='remove', movie='f', collection='x', order='010.0'
@@ -967,56 +998,26 @@ class LibraryTests(TestCase):
                 readme=True, movie='f', collection='x', order='010.0'
             ),
             's/e.nfo': rule(show='x'),
-            's/m.nfo': rule(show='x'),
             's/tvshow.nfo': rule(show='x'),
             'm/m.nfo': rule(movie='m'),
             'n/n.nfo': None,
+            'o/o.nfo': rule(),
             '_removed/f/f.nfo': film_rule,
-            'f/e.nfo': film_rule,
         }
         t.listing.files = [Mock(spec=['path'], path=name) for name in rules]
         t.catalog.rule.side_effect = rules.get
-        roots = (
-            'movie',
-            'movie',
-            'tvshow',
-            'episodedetails',
-            'movie',
-            'tvshow',
-            'movie',
-            'episodedetails',
-        )
-        texts = [
-            Mock(spec=['values'], values=Mock(spec=['root'], root=root))
-            for root in roots
-        ]
-        nfo_text.side_effect = texts
 
-        ret = t.library._movie_nfos
+        ret = t.library._nfo_roots
 
         t.assertEqual(
             ret,
             {
-                'f/f.nfo': texts[0].values,
-                'f/F.NFO': texts[1].values,
-                's/e.nfo': texts[3].values,
-                's/tvshow.nfo': texts[5].values,
-                'm/m.nfo': texts[6].values,
-                'f/e.nfo': texts[7].values,
+                'f/f.nfo': ('movie', 'episodedetails'),
+                'f/F.NFO': ('movie', 'episodedetails'),
+                's/e.nfo': ('episodedetails',),
+                's/tvshow.nfo': ('tvshow',),
+                'm/m.nfo': ('movie', 'episodedetails'),
             },
-        )
-        t.assertEqual(
-            nfo_text.mock_calls,
-            [
-                call(t.library, 'f/f.nfo'),
-                call(t.library, 'f/F.NFO'),
-                call(t.library, 'f/r.nfo'),
-                call(t.library, 's/e.nfo'),
-                call(t.library, 's/m.nfo'),
-                call(t.library, 's/tvshow.nfo'),
-                call(t.library, 'm/m.nfo'),
-                call(t.library, 'f/e.nfo'),
-            ],
         )
 
     @patch(f'{SRC}.NfoText', autospec=True)
@@ -1039,6 +1040,7 @@ class LibraryTests(TestCase):
         t.library._nfo_notes = ['nfo note one', 'nfo note two']
         t.library._language_notes = ['language note']
         t.library._reflow_notes = ['reflow note']
+        t.library._rootless_notes = ['rootless note']
 
         ret = t.library.notes
 
@@ -1057,8 +1059,45 @@ class LibraryTests(TestCase):
                 'nfo note two',
                 'language note',
                 'reflow note',
+                'rootless note',
             ],
         )
+
+    @patch(f'{SRC}._rootless_note', autospec=True)
+    def test__rootless_notes(t, rootless_note: Mock) -> None:
+        with t.subTest('no line without such a file'):
+            t.library._rootless_nfos = []
+
+            ret = t.library._rootless_notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('counts the files and the empty files of them'):
+            t.library.__dict__.pop('_rootless_notes', None)
+            t.library._rootless_nfos = [
+                Mock(spec=['empty'], empty=empty)
+                for empty in (True, False, True)
+            ]
+
+            ret = t.library._rootless_notes
+
+            t.assertEqual(ret, [rootless_note.return_value])
+            rootless_note.assert_called_once_with(3, 2)
+
+    def test__rootless_nfos(t) -> None:
+        nfos = {
+            f'{name}.nfo': Mock(spec=['root'], root=root)
+            for name, root in (
+                ('without_a_root', ''),
+                ('kodi_root', 'movie'),
+                ('other_root', 'tvshow'),
+            )
+        }
+        t.library._nfo_values = nfos
+
+        ret = t.library._rootless_nfos
+
+        t.assertEqual(ret, [nfos['without_a_root.nfo']])
 
     def test__language_notes(t) -> None:
         t.library._subtitle_placements = {
@@ -5627,6 +5666,26 @@ class KodiRootsTests(TestCase):
                 ret = library._kodi_roots(rule(**fields), path)
 
                 t.assertEqual(ret, expected)
+
+
+class RootlessNoteTests(TestCase):
+    """Unit tests for video_library.library._rootless_note."""
+
+    def test__rootless_note(t) -> None:
+        for count, empty, files in (
+            (1, 0, '1 .nfo file'),
+            (2, 1, '2 .nfo files'),
+            (3, 3, '3 .nfo files'),
+        ):
+            with t.subTest(count=count, empty=empty):
+                ret = library._rootless_note(count, empty)
+
+                t.assertEqual(
+                    ret,
+                    f'note: plan removes {files} without an XML root element '
+                    f'({empty} empty): a damaged file looks the same; see the '
+                    'remove rows',
+                )
 
 
 class StandsBesidePlainTests(TestCase):

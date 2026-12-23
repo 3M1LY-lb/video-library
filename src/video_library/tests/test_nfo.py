@@ -259,6 +259,7 @@ class NfoTextTests(TestCase):
                 t.nfo_text._outline.fault = True
                 t.nfo_text._outline.text.return_value = 'pre0100'
                 t.nfo_text._set = 'set one'
+                t.nfo_text._raw_text = ' '
 
                 ret = t.nfo_text.values
 
@@ -269,9 +270,25 @@ class NfoTextTests(TestCase):
                         set='set one',
                         sort_title='pre0100',
                         fault=True,
+                        empty=True,
                     ),
                 )
                 t.nfo_text._outline.text.assert_called_once_with(SORT_TITLE)
+
+    def test__empty(t) -> None:
+        for name, text, expected in (
+            ('no text', '', True),
+            ('white space', ' \t\r\n', True),
+            ('NUL bytes', '\0\0', True),
+            ('NUL bytes and white space', ' \0\n\0', True),
+            ('release text', ' GRP presents\n', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.nfo_text._raw_text = text
+
+                ret = t.nfo_text._empty
+
+                t.assertIs(ret, expected)
 
     @patch(f'{SRC}._Outline', autospec=True)
     def test__outline(t, outline_class: Mock) -> None:
