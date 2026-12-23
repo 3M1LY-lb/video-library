@@ -23,4 +23,5 @@ that gives each name.
 | 0054 | [Give a show folder a year only when the library holds 2 shows of 1 name](0054-show-year-for-namesakes.md) |
 | 0057 | [Give each name of a film and of a show 1 builder](0057-one-name-object-per-title.md) |
 | 0058 | [Break a word at a symbol, and note a title that loses one](0058-break-a-word-at-a-symbol.md) |
+| 0059 | [Keep a held extra in `extras/` under its own name](0059-held-extras-stay.md) |
 | 0060 | [Give a video of 2 episodes the title that they share](0060-title-of-a-whole-video.md) |

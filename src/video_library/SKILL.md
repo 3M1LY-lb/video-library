@@ -176,8 +176,8 @@ Rule keys:
 - `title`: the episode title. An empty text gives no title.
 - `pattern`: a regular expression that `plan` searches in the old stem.
   Its named groups `season`, `episode`, `title`, and `name` give values.
-- `extra`: `true` places the video in the `extras/` folder of its show
-  or collection.
+- `extra`: `true` places the video in the `extras/` folder of its show,
+  film, or collection.
 - `name`: the name of an extra, in place of the old stem.
 - `pad`: the digit count of each number word in the name of an extra.
 - `language`: the language code of each subtitle.

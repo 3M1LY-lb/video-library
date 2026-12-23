@@ -58,6 +58,7 @@ decisions, grouped as the folders are.
 | [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Accepted | 2026-12-22 |
 | [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Proposed | 2026-12-22 |
 | [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted | 2026-12-22 |
+| [0059](0000-foundational/0024-library-format/0059-held-extras-stay.md) | Keep a held extra in `extras/` under its own name | Accepted | 2026-12-22 |
 | [0060](0000-foundational/0024-library-format/0060-title-of-a-whole-video.md) | Give a video of 2 episodes the title that they share | Accepted | 2026-12-22 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |

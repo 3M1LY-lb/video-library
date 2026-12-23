@@ -781,7 +781,8 @@ changes no mode and no owner.
   other key places moves to `_removed/`, apart from a video and an
   `INFO.yaml` file in any case: each still stops `plan` with
   `unplanned files`. An `INFO.yaml` file can hold entries that its new
-  file drops. `plan` stops at another word, such as with
+  file drops. A file of `extras/` under a rule with `extra = true` stays
+  (see the held extras below). `plan` stops at another word, such as with
   `unknown rest: 'keep'; rule '^New/'; one of remove`. `add --plan`
   writes `rest = "remove"` in the rule of each new folder.
 - A rule with `other` places its files outside the Kodi libraries. The
@@ -843,8 +844,7 @@ changes no mode and no owner.
   for the file ends the stop when it stands above each rule that fits the
   file.
   `plan` also cannot place a video whose rule names no `show`, `movie`,
-  `collection`, or `other`, or a video under a rule with `extra` and
-  `movie` and without `show`.
+  `collection`, or `other`.
 - `plan` stops with `thumb without a video: <old path>; give it an action
   rule above each rule that fits it` when it places no video for the thumb
   of an episode, such as a video under a rule with `action`. An action rule
@@ -915,7 +915,9 @@ changes no mode and no owner.
   - an image whose name holds an empty word after the stem, such as
     `__art`;
   - an image whose name holds an artwork word after a `.`, `-` or `_`,
-    in any case, such as `-Poster`, `.poster` or `_thumb`;
+    in any case, such as `-Poster`, `.poster` or `_thumb`, apart from a
+    lower-case `-<word>`, such as `-poster`, of an extra of a film (see the
+    held extras below);
   - an image whose name holds a word that the tool reads as a tag, such as
     `en`, `2` or `copy1`, or the word `sample`;
   - an image whose name holds a part of a Kodi stack, such as `cd2`;
@@ -941,7 +943,9 @@ changes no mode and no owner.
   <old path> and <old path> kept by rule '<match>'`.
 - Under a rule with `show`, a show image `<word>.<ext>`, such as
   `poster.jpg`, and a season image go to the show folder `shows/<show>/`,
-  in the lower-case name that Kodi reads. The word is an artwork word of
+  in the lower-case name that Kodi reads. An image in the `extras/` folder
+  of a library folder under a rule with `extra = true` stays there (see
+  the held extras below). The word is an artwork word of
   `ARTWORK`, and a show image can also take the name `folder.<ext>`. A
   season image takes the name `season<number>-<word>.<ext>` with two
   digits or more, such as `shows/some.show/season01-poster.jpg` for
@@ -988,6 +992,48 @@ changes no mode and no owner.
   `action = 'remove'` for that file lets `plan` create the new file, and
   `kept_entries` in that rule keeps entries of the old file, as for the
   `INFO.yaml` of a show.
+- A rule with `movie` and `extra = true` places the extras of a film. Such a
+  video takes the path `movies/<movie>/extras/<movie>.<name>.<ext>`, such as
+  `movies/film.2001/extras/film.2001.making.of.mp4`, with the name that an
+  extra of a show takes, also when the rule sets `show`. In a collection, the
+  path starts with the folder of the film, and the name of that folder, the
+  order tag included, leads the file name. The entry of the video goes into
+  the `INFO.yaml` of the film folder, and `plan` creates `extras/.nomedia` as
+  for a collection.
+- An extra that a library folder holds stays in `extras/`. A rule with
+  `extra = true` that matches it, of a show, a film, or a collection, does
+  1 of 2 things:
+
+  - The library folder keeps its name: each file below its `extras/` folder
+    keeps its path in a `keep` row, also a name out of the library form, a
+    file in a sub folder, and 2 names of 1 form. Each video gets a new entry
+    with the values of its old entry. A subtitle, a Kodi `.nfo` file, and an
+    image that follow a held video keep their paths too. A key `language`,
+    `region`, `role`, or `tagless` applies to such a subtitle only when the
+    file name of the video and each folder above it have the library form and
+    hold no word `sample`. When the rule sets `name`, `pattern`, or `pad`,
+    the videos take their new names instead. 2 videos of 1 file name, such as
+    in 2 sub folders, stop `plan` with `files of one name in <INFO.yaml
+    path>` (see below).
+  - The library folder gets a new name: each file moves along into the new
+    `extras/` folder. A video takes the path of a new extra. A file that is
+    no video keeps its sub folder, and each name takes the library form,
+    such as `extras/more/book.one.pdf` for `extras/more/Book One.pdf`.
+    `plan` stops at such a file when its name or its sub folder keeps no
+    ASCII letter or digit, or when it is a dot file other than `.nomedia`,
+    such as with `new name without a stem in the rule '<match>': <old
+    path>; give it an action rule above each rule that fits it`. A rule
+    with `action` above the rule of the extras ends the stop.
+
+  A subtitle, a Kodi `.nfo` file, and an image that follow a video take the
+  new stem of a video that gets a new name. Under a rule of the extras of a
+  film, an image with a lower-case artwork word after a `-`, such as
+  `-poster`, also follows the video, and it never becomes the artwork of the
+  film. Under a rule of a collection, such an image follows no extra. A
+  subtitle or a Kodi `.nfo` file without its video beside it stops `plan`. An
+  advert file, an `.sfv` file, and another `.nfo` file still move to
+  `_removed/`. The rule also places a `.nomedia` file that it matches. A rule
+  with `action` above the rule of the extras decides its files first.
 - A collection takes the form of a library name: words of lower-case ASCII
   letters and digits, joined by dots, with a hyphen allowed inside a word.
   It is not `shows` or `movies`. `plan` stops at another text, such as
@@ -1150,8 +1196,8 @@ changes no mode and no owner.
   because the plan does not know it. Else the `.nomedia` gets a `remove`
   row, so that the plan can remove the folder. Another `.nomedia` that no
   rule matches is no such file.
-  An unlisted `.nomedia` of an extras folder that gets a new
-  extra gets a `create` row: `apply` reports an empty one as
+  An unlisted `.nomedia` of an extras folder with an extra that a rule
+  places gets a `create` row: `apply` reports an empty one as
   `done before: <path>` and leaves it, and `preflight` refuses a
   non-empty one with `new path exists: <path>`. A listing that holds the
   whole library folder gives its `.nomedia` a `keep` row in place of it.
@@ -1294,8 +1340,8 @@ changes no mode and no owner.
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
   rule of the subtitle sets `movie`, the video is the only kept video of
-  `movies/<movie>/`. When the old folder holds no listed video at all, a
-  video that the plan places in `movies/<movie>/` also counts. When the
+  `movies/<movie>/` outside `extras/`. When the old folder holds no listed
+  video at all, a video that the plan places there also counts. When the
   rule also sets `label`, the video is the only kept or placed video of
   that folder with the stem `<movie>.<label>`. When the rule sets `show`,
   the video is the only kept video of `shows/<show>/`
@@ -2649,8 +2695,9 @@ The copies have these limits:
     value has none.
 - `preview/`: each `INFO.yaml`, `README.md` and `.nomedia` file that the
   apply step creates. The plan creates an empty `.nomedia` in each extras
-  folder that gets a new extra and holds no kept one, so that Kodi does
-  not scan the extras. In `INFO.yaml`, a folder key such as `extras`
+  folder with an extra that a rule places and without a listed one, so
+  that Kodi does not scan the extras. In `INFO.yaml`, a folder key such as
+  `extras`
   covers each file of that folder that has no key of its own, and a range
   key such as `s01e01-s01e02` covers each file of its episodes that has no
   key of its own. Each file of `preview/` must resolve inside it:
