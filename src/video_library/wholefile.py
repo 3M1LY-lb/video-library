@@ -1,4 +1,5 @@
-"""The writes of a file of the tool, and the checks of a JSON load."""
+"""The writes of a file of the tool, the read of a file that takes an
+append, and the checks of a JSON load."""
 
 import os
 import re
@@ -23,14 +24,8 @@ _PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
 _TEMPORARY_FLAGS = (
     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
 )
-_APPEND_FLAGS = (
-    os.O_WRONLY
-    | os.O_APPEND
-    | os.O_NOFOLLOW
-    | os.O_NONBLOCK
-    | os.O_NOCTTY
-    | os.O_CLOEXEC
-)
+_REGULAR_FLAGS = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
+_APPEND_FLAGS = os.O_WRONLY | os.O_APPEND | _REGULAR_FLAGS
 _CREATE_FLAGS = _APPEND_FLAGS | os.O_CREAT | os.O_EXCL
 _SURROGATE = re.compile('[\ud800-\udfff]')
 
@@ -160,7 +155,7 @@ def append_flushed(path: Path, data: bytes, noun: str) -> None:
         descriptor = os.open(path, _CREATE_FLAGS, _FILE_MODE)
         new = True
     except FileExistsError:
-        descriptor = _open_regular(path, noun)
+        descriptor = _open_regular(path, noun, _APPEND_FLAGS)
         new = False
     with os.fdopen(descriptor, 'ab') as file:
         if new:
@@ -170,9 +165,8 @@ def append_flushed(path: Path, data: bytes, noun: str) -> None:
         os.fsync(descriptor)
 
 
-def _open_regular(path: Path, noun: str) -> int:
-    """Return a descriptor of the regular file at `path`, open for an
-    append.
+def _open_regular(path: Path, noun: str, flags: int) -> int:
+    """Return a descriptor of the regular file at `path`, open by `flags`.
 
     Raises
     ------
@@ -184,15 +178,15 @@ def _open_regular(path: Path, noun: str) -> int:
     name = f'{noun} {escaped(str(path))}'
     refusal = f'{name} is not a regular file; give a regular file'
     try:
-        descriptor = os.open(path, _APPEND_FLAGS)
+        descriptor = os.open(path, flags)
     except OSError as error:
         if error.errno == ELOOP:
             raise BadTarget(
                 f'{name} is a symbolic link; put the {noun} itself in place '
                 'of the link'
             ) from error
-        # A folder gives EISDIR. A socket, or a FIFO without a reader,
-        # gives ENXIO.
+        # At an append, a folder gives EISDIR, and a FIFO without a reader
+        # gives ENXIO. A socket always gives ENXIO.
         if error.errno in (EISDIR, ENXIO):
             raise BadTarget(refusal) from error
         raise
@@ -200,6 +194,31 @@ def _open_regular(path: Path, noun: str) -> int:
         os.close(descriptor)
         raise BadTarget(refusal)
     return descriptor
+
+
+def read_regular(path: Path, noun: str, most: int) -> bytes:
+    """Return the bytes of the regular file at `path`. The open follows no
+    link at `path` and does not block.
+
+    Parameters
+    ----------
+    path
+        The file to read.
+    noun
+        The name of the file in a stop line, such as `journal`.
+    most
+        The most bytes that the read takes.
+
+    Raises
+    ------
+    BadTarget
+        `path` is a link, or is not a regular file.
+    OSError
+        The open or the read of the file fails.
+    """
+    descriptor = _open_regular(path, noun, os.O_RDONLY | _REGULAR_FLAGS)
+    with os.fdopen(descriptor, 'rb') as file:
+        return file.read(most)
 
 
 def shown(text: str, cut: int = _SHOWN) -> str:
@@ -252,7 +271,7 @@ def finite_number(text: str) -> float:
 
 
 class BadTarget(ValueError):
-    """A path that an append refuses before it writes."""
+    """A file that an append or a read refuses, with its way out."""
 
 
 class BadMember(ValueError):

@@ -28,6 +28,7 @@ from video_library.wholefile import (
     append_flushed,
     finite_number,
     members,
+    read_regular,
     shown,
     write_whole,
 )
@@ -374,6 +375,53 @@ class AppendFlushedTests(TestCase):
             append_flushed(t.path, b'line', 'journal')
 
         t.assertIs(caught.exception, stop)
+
+
+class ReadRegularTests(TestCase):
+    """Unit tests for video_library.wholefile.read_regular."""
+
+    def setUp(t) -> None:
+        t.path = Path('journal.tsv')
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.os.O_RDONLY = O_RDONLY
+
+    def test_reads_the_regular_file_without_a_block(t) -> None:
+        t.os.open.return_value = sentinel.descriptor
+        t.os.fstat.return_value.st_mode = S_IFREG
+        file = t.os.fdopen.return_value.__enter__.return_value
+        file.read.return_value = b'line'
+
+        ret = read_regular(t.path, 'journal', 4)
+
+        t.assertEqual(ret, b'line')
+        t.os.open.assert_called_once_with(
+            t.path,
+            O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC,
+        )
+        t.os.fdopen.assert_called_once_with(sentinel.descriptor, 'rb')
+
+    def test_refuses_a_path_that_is_no_regular_file(t) -> None:
+        for label, effect, closes, text in (
+            ('a link', OSError(ELOOP, 'loop'), [],
+             ('journal journal.tsv is a symbolic link; put the journal '
+              'itself in place of the link')),
+            ('an entry that opens', [sentinel.descriptor],
+             [call(sentinel.descriptor)],
+             ('journal journal.tsv is not a regular file; give a regular '
+              'file')),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.os.reset_mock()
+                t.os.open.side_effect = effect
+                t.os.fstat.return_value.st_mode = S_IFIFO
+
+                with t.assertRaises(BadTarget) as caught:
+                    read_regular(t.path, 'journal', 4)
+
+                t.assertEqual(str(caught.exception), text)
+                t.assertEqual(t.os.close.call_args_list, closes)
 
 
 class ShownTests(TestCase):

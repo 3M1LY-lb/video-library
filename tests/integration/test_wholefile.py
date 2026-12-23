@@ -6,12 +6,13 @@ import ast
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from signal import SIGALRM, alarm, signal
 from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import video_library
-from video_library.wholefile import BadTarget, append_flushed
+from video_library.wholefile import BadTarget, append_flushed, read_regular
 
 PACKAGE = Path(video_library.__file__).parent
 WRITER = 'wholefile.py'
@@ -158,6 +159,11 @@ def mode_writes(call: ast.Call) -> bool:
     )
 
 
+def stop_the_wait(*_: object) -> None:
+    """Raise at the alarm of a test."""
+    raise TimeoutError('the read waits')
+
+
 class AppendFlushedTests(TestCase):
     """Integration tests for video_library.wholefile.append_flushed."""
 
@@ -219,6 +225,64 @@ class AppendFlushedTests(TestCase):
             with t.subTest(path.name):
                 with t.assertRaises(BadTarget) as caught:
                     append_flushed(path, b'line\n', 'journal')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'journal {path} is not a regular file; give a regular '
+                    'file',
+                )
+
+
+class ReadRegularTests(TestCase):
+    """Integration tests for video_library.wholefile.read_regular."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.folder = Path(folder.name)
+        t.path = t.folder / 'journal.tsv'
+
+    def test_reads_the_whole_file(t) -> None:
+        t.path.write_bytes(b'first\nsecond\n')
+        ret = read_regular(t.path, 'journal', 13)
+        t.assertEqual(ret, b'first\nsecond\n')
+
+    def test_refuses_a_link(t) -> None:
+        for label, target in (
+            ('a link to no file', t.folder / 'missing'),
+            ('a link to a file', t.folder / 'target.tsv'),
+        ):
+            with t.subTest(label):
+                (t.folder / 'target.tsv').write_bytes(b'line\n')
+                t.path.unlink(missing_ok=True)
+                t.path.symlink_to(target)
+
+                with t.assertRaises(BadTarget) as caught:
+                    read_regular(t.path, 'journal', 13)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'journal {t.path} is a symbolic link; put the journal '
+                    'itself in place of the link',
+                )
+
+    def test_refuses_a_file_that_is_not_regular(t) -> None:
+        # No process writes to the FIFO, so an open with a block waits. The
+        # alarm turns the wait into an error.
+        t.addCleanup(signal, SIGALRM, signal(SIGALRM, stop_the_wait))
+        t.addCleanup(alarm, 0)
+        alarm(10)
+        fifo = t.folder / 'fifo'
+        os.mkfifo(fifo)
+        listener = socket(AF_UNIX)
+        t.addCleanup(listener.close)
+        listener.bind(str(t.folder / 'socket'))
+        for path in (
+            fifo, t.folder / 'socket', t.folder, Path('/dev/null')
+        ):  # fmt: skip
+            with t.subTest(path.name):
+                with t.assertRaises(BadTarget) as caught:
+                    read_regular(path, 'journal', 13)
 
                 t.assertEqual(
                     str(caught.exception),
