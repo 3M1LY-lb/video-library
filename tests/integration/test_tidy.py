@@ -1243,9 +1243,9 @@ class TidyFilmPlanTests(TestCase):
                 run.printed.splitlines(),
                 [
                     (
-                        f'question: the film of {OLD} takes the name '
-                        'film.x.2001 of the film folder movies/Film.X.2001: '
-                        "pin the film of each folder with 'lookup pin'"
+                        'question: the film takes the name film.x.2001 of '
+                        'another film folder: merge the 2 folders by hand'
+                        f'\tpath={OLD}\tother=movies/Film.X.2001'
                     )
                 ],
             )
@@ -1266,9 +1266,9 @@ class TidyFilmPlanTests(TestCase):
                 run.printed.splitlines(),
                 [
                     (
-                        f'question: the film of {folder} takes the name '
-                        'film.x of the film folder movies/Film X: pin the '
-                        "film of each folder with 'lookup pin'"
+                        'question: the film takes the name film.x of '
+                        'another film folder: merge the 2 folders by hand'
+                        f'\tpath={folder}\tother=movies/Film X'
                     )
                 ],
             )
@@ -1680,10 +1680,11 @@ class TidyFilmPlanTests(TestCase):
                     film_document({'title': 'Film Q', 'year': 2005}, 1002),
                 ],
                 (
-                    'question: the cache holds no single film for '
-                    "movies/Film Q (2003): look up the film 'Film Q' of 2003 "
+                    'question: the cache holds no single film for the folder: '
+                    "look up the film 'film.q' of 2003 "
                     "and hand over the answer with 'lookup take', or pin 1 "
-                    "film with 'lookup pin'"
+                    "film with 'lookup pin --kind film --name film.q --id "
+                    "<id>'\tpath=movies/Film Q (2003)"
                 ),
             ),
         ):
@@ -1736,10 +1737,11 @@ class TidyFilmPlanTests(TestCase):
                 run.printed.splitlines(),
                 [
                     (
-                        'question: the cache holds no single film for '
-                        f"{OLD}: look up the film 'Film X' of 2001 and hand "
+                        'question: the cache holds no single film for the '
+                        "folder: look up the film 'film.x' of 2001 and hand "
                         "over the answer with 'lookup take', or pin 1 film with "
-                        "'lookup pin'"
+                        "'lookup pin --kind film --name film.x --id <id>'"
+                        f'\tpath={OLD}'
                     )
                 ],
             )

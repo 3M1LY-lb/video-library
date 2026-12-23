@@ -8,7 +8,9 @@ from tempfile import mkdtemp
 from unittest import TestCase
 
 from tests.cli.test_cli import run
+from tests.integration.test_folder_name import write_library as write_titles
 from tests.integration.test_show_title import scratch, show, write_library
+from tests.integration.test_tidy import film_document
 
 _PIN = re.compile(r'lookup pin(?: --[a-z]+(?: [\w<][\w.<>-]*)?)+')
 
@@ -46,6 +48,14 @@ class WaysOutTests(TestCase):
         out = Path(mkdtemp(dir=t.base)) / 'tidy'
         return run(
             'tidy', f'shows/{folder}', '--batch', f'{t.base}/lib.json',
+            '--cache', f'{t.base}/cache', '--out', str(out),
+        )  # fmt: skip
+
+    def tidy_film(t, folder: str) -> CompletedProcess[str]:
+        """Run tidy on the film folder `folder` into a new folder."""
+        out = Path(mkdtemp(dir=t.base)) / 'tidy'
+        return run(
+            'tidy', f'movies/{folder}', '--batch', f'{t.base}/lib.json',
             '--cache', f'{t.base}/cache', '--out', str(out),
         )  # fmt: skip
 
@@ -189,6 +199,72 @@ class WaysOutTests(TestCase):
             ret = t.identify(*arrival)
 
             t.assert_settled(ret)
+
+    def test_tidy_film_pin(t) -> None:
+        facts = {'title': 'Film X', 'year': 2001}
+        films = [film_document(facts, 1001), film_document(facts, 1002)]
+        write_titles(t.base, ['movies/Film X (2001)'], films)
+
+        # Two cycles, because the printed command changes the cache.
+        asked = t.tidy_film('Film X (2001)')
+        [command] = pins(asked.stdout)
+        typed = t.enter(command.replace('<id>', '1002'))
+        ret = t.tidy_film('Film X (2001)')
+
+        t.assertEqual(typed.returncode, 0, typed.stdout)
+        t.assert_settled(ret)
+
+    def test_tidy_film_namesake(t) -> None:
+        facts = {'title': 'Film X', 'original_title': 'Film Y', 'year': 2001}
+        films = [
+            film_document(facts, 1001),
+            film_document({'title': 'Film Z', 'year': 2001}, 1002),
+        ]
+        folders = ['movies/Film Y (2001)', 'movies/film.x.2001']
+        write_titles(t.base, folders, films)
+
+        # Two cycles, because the printed commands change the cache.
+        asked = t.tidy_film('Film Y (2001)')
+        own, other = pins(asked.stdout)
+        typed = [
+            t.enter(own.replace('<id>', '1002')).returncode,
+            t.enter(other.replace('<id>', '1001')).returncode,
+        ]
+        ret = t.tidy_film('Film Y (2001)')
+
+        t.assertEqual(typed, [0, 0])
+        t.assert_settled(ret)
+
+    def test_tidy_film_merge(t) -> None:
+        films = [film_document()]
+        folders = ['movies/Film X (2001)', 'movies/film.x.2001']
+        write_titles(t.base, folders, films)
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.tidy_film('Film X (2001)')
+
+        t.assertIn('merge the 2 folders by hand', asked.stdout)
+        t.assertEqual(pins(asked.stdout), [])
+
+        write_titles(t.base, ['movies/film.x.2001'], films)
+        ret = t.tidy_film('film.x.2001')
+
+        t.assert_settled(ret)
+
+    def test_tidy_film_rename(t) -> None:
+        films = [film_document()]
+        write_titles(t.base, ['movies/あ (2001)'], films)
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.tidy_film('あ (2001)')
+
+        t.assertIn('rename the folder', asked.stdout)
+        t.assertEqual(pins(asked.stdout), [])
+
+        write_titles(t.base, ['movies/Film X (2001)'], films)
+        ret = t.tidy_film('Film X (2001)')
+
+        t.assert_settled(ret)
 
     def test_tidy_pin_of_another_year(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]

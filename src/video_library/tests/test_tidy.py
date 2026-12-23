@@ -2169,18 +2169,20 @@ class FilmTidyTests(TestCase):
                 'asks for a film that the cache lacks',
                 ' of 2001',
                 (
-                    'question: the cache holds no single film for movies/x: look '
-                    "up the film 'Film X' of 2001 and hand over the answer with "
-                    "'lookup take', or pin 1 film with 'lookup pin'"
+                    'question: the cache holds no single film for the folder: look '
+                    "up the film 'film.x' of 2001 and hand over the answer with "
+                    "'lookup take', or pin 1 film with 'lookup pin --kind film "
+                    "--name film.x --id <id>'\tpath=movies/x"
                 ),
             ),
             (
                 'asks without a year when the name has none',
                 '',
                 (
-                    'question: the cache holds no single film for movies/x: look '
-                    "up the film 'Film X' and hand over the answer with 'lookup "
-                    "take', or pin 1 film with 'lookup pin'"
+                    'question: the cache holds no single film for the folder: look '
+                    "up the film 'film.x' and hand over the answer with 'lookup "
+                    "take', or pin 1 film with 'lookup pin --kind film --name "
+                    "film.x --id <id>'\tpath=movies/x"
                 ),
             ),
         ):
@@ -2191,6 +2193,19 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy.question
 
                 t.assertEqual(ret, question)
+
+        with t.subTest('asks for another name of a title without a form'):
+            _read_title.return_value = 'あ'
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the title of movies/x holds no Latin letter and no '
+                'digit: rename the folder to a title with a Latin letter or a '
+                'digit',
+            )
+            _read_title.return_value = 'Film Y'
 
         for label, title, movie, other_year, owner, question in (
             (
@@ -2238,9 +2253,11 @@ class FilmTidyTests(TestCase):
                 '',
                 'movies/Film X',
                 (
-                    'question: the film of movies/x takes the name film.x of '
-                    'the film folder movies/Film X: pin the film of each '
-                    "folder with 'lookup pin'"
+                    'question: the film takes the name film.x of another film '
+                    'folder: pin the film of each '
+                    "folder with 'lookup pin --kind film --name film.y --id "
+                    "<id>' and 'lookup pin --kind film --name film.x --id "
+                    "<id>'\tpath=movies/x\tother=movies/Film X"
                 ),
             ),
             (
@@ -2262,6 +2279,19 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy.question
 
                 t.assertEqual(ret, question)
+
+        with t.subTest('asks for a merge of 2 folders of 1 title'):
+            _read_title.return_value = 'Film X'
+            _name_owner.return_value = 'movies/Film X'
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the film takes the name film.x of another film '
+                'folder: merge the 2 folders by hand'
+                '\tpath=movies/x\tother=movies/Film X',
+            )
 
     @patch(
         f'{SRC}.FilmTidy._film_id',
