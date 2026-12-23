@@ -21,7 +21,7 @@ from .film_title import FilmTitle
 from .folder_name import FolderName
 from .kodi import clean_title
 from .listing import ListedFile, Listing
-from .names import NAME_LIMIT, long_names, slug
+from .names import NAME_LIMIT, long_names, slug, symbol_note
 from .paths import Layout, is_video
 from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
@@ -1226,7 +1226,11 @@ class Identity:
     def symbol_note(self) -> str:
         """The `symbol_note` of the cache title of `table`, or an empty text
         while a question is open."""
-        raise NotImplementedError
+        if not self.table:
+            return ''
+        return symbol_note(
+            self._answer.entry.title, f'{self._kind.key} of the rule'
+        )
 
     @cached_property
     def replaced(self) -> str:

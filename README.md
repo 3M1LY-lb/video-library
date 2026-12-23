@@ -2924,6 +2924,16 @@ in the field `path=`, and the show then gets no `new` record and no table:
 A held folder whose name joins 2 words of the title can give no question:
 [`tidy`](#tidy) states the case and the way out.
 
+When the cache title of a folder without a question loses a symbol in the
+name of its rule, 1 `note:` line follows the records of the folder. It
+names the title, each lost symbol, and the key that sets the words by hand,
+`movie` or `show`. The note does not change the exit code:
+
+```text
+note: the title 'Film$X' loses $ in its name: to set the words by hand,
+  change the key movie of the rule
+```
+
 After the records, each folder without a question gets 1 `[[rule]]`
 table, after a blank line: `match`, `movie`, or `show` with
 `--type series`, then `tmdb` and the key of each flag. The catalog reads
