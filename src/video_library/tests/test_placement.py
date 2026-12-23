@@ -202,6 +202,37 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        for path, fields, expected in (
+            ('New/a-thumb.jpg', {}, 'image'),
+            ('New/a-poster.jpg', {}, 'image'),
+            ('New/a-poster.jpg', {'show': 'x'}, 'image'),
+            ('New/www.x.example-thumb.jpg', {}, 'image'),
+            ('movies/m/extras/a-thumb.jpg', {}, 'image'),
+            ('New/b-poster.jpg', {}, 'unplanned'),
+            ('New/poster.jpg', {'show': 'x'}, 'unplanned'),
+            ('New/.actors/Some_Name.jpg', {}, 'artwork'),
+        ):
+            with t.subTest('places no film artwork', path=path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(movie='m', extra=True, **fields)
+                t.placement._listed_videos = frozenset(
+                    {'New/a', 'New/www.x.example', 'movies/m/extras/a'}
+                )
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, expected)
+
+        for fields in ({'show': 'x'}, {'collection': 'c'}):
+            with t.subTest('leaves out a poster of an extra', fields=fields):
+                t.placement._path = 'New/a-poster.jpg'
+                t.placement._rule = rule(extra=True, **fields)
+                t.placement._listed_videos = frozenset({'New/a'})
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, 'unplanned')
+
         with t.subTest('returns nfo for a movie .nfo file'):
             t.placement._path = 'Film/film.one.nfo'
             t.placement._rule = rule(
@@ -1051,6 +1082,9 @@ class PlacementTests(TestCase):
             ('x/f.one.txt', {'movie': 'f.2001'}, False),
             ('x/f.one-poster.jpg', {'show': 'x'}, False),
             ('x/f.one_art-poster.jpg', {'show': 'x'}, False),
+            ('x/f.one-poster.jpg', {'movie': 'f'}, False),
+            ('x/f.one-poster.jpg', {'movie': 'f', 'extra': True}, True),
+            ('x/f.two-poster.jpg', {'movie': 'f', 'extra': True}, False),
             ('x/f.onex.jpg', {'movie': 'f.2001'}, False),
             ('y/f.one.jpg', {'movie': 'f.2001'}, False),
             ('x/f.one.extras/cover.jpg', {'movie': 'f.2001'}, False),

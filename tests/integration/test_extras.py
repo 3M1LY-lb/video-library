@@ -325,6 +325,34 @@ class HeldExtrasTests(TestCase):
                 )
                 t.assertEqual(code, 0)
 
+    def test_pictures_of_a_new_extra_of_a_film(t) -> None:
+        inputs = inputs_of(
+            t.base / 'x',
+            info_of([FILM.video], [FILM.video]),
+            catalog_of(FILM, FILM.folder)
+            + f"\n[[rule]]\nmatch = '^New/'\n{FILM.keys}extra = true\n",
+            (
+                f'{FILM.folder}/INFO.yaml',
+                f'{FILM.folder}/{FILM.video}',
+                'New/Clip Two-poster.jpg',
+                'New/Clip Two-thumb.jpg',
+                'New/Clip Two.mkv',
+            ),
+        )
+
+        rows, _, code = plan_and_check(inputs, t.base / 'x', FILM)
+
+        stem = f'{FILM.folder}/extras/x.2001.clip.two'
+        t.assertCountEqual(
+            [row for row in rows if row[0] == 'move'],
+            [
+                ['move', 'New/Clip Two-poster.jpg', f'{stem}-poster.jpg'],
+                ['move', 'New/Clip Two-thumb.jpg', f'{stem}-thumb.jpg'],
+                ['move', 'New/Clip Two.mkv', f'{stem}.mkv'],
+            ],
+        )
+        t.assertEqual(code, 0)
+
     def test_subtitle_key_beside_a_held_extra(t) -> None:
         for number, (old, new) in enumerate(
             (
