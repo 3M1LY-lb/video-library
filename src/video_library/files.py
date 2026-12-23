@@ -18,6 +18,7 @@ from .wholefile import write_whole
 FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY
+_PREVIEW = PurePosixPath('preview')
 TABLE_LIMIT = 33_554_432
 """The most bytes that the read of a table or of the catalog takes:
 32 MiB."""
@@ -353,58 +354,79 @@ class PlanFolder:
         try:
             with _open_folder(self._path) as root:
                 self._check_folders(root, preview)
+                self._write(root, files, preview)
         except BadFile as error:
             raise BadFile(
                 f'bad plan folder {escaped(str(self._path))}: {error}'
             ) from error
-        self._folder(self._path)
-        for name, text in files.items():
-            self._file(self._path / name, text)
-        shutil.rmtree(self._preview, ignore_errors=True)
-        self._folder(self._preview)
-        for name, text in preview.items():
-            target = self._preview / name
-            for folder in reversed(target.relative_to(self._path).parents):
-                self._folder(self._path / folder)
-            write_whole(
-                target, text.encode(), 'preview file', flags=os.O_NOFOLLOW
-            )
 
     def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of
         `preview`, is a link or lies on another device than `root`."""
-        top = PurePosixPath('preview')
-        folders = [top, *((top / name).parent for name in preview)]
+        folders = [_PREVIEW, *((_PREVIEW / name).parent for name in preview)]
         for folder in dict.fromkeys(folders):
             # The write makes a folder that is missing.
             with (
                 suppress(FileNotFoundError, NotADirectoryError),
+                _named(self._path / folder),
                 folder_below(root, folder),
             ):
                 pass
 
-    @property
-    def _preview(self) -> Path:
-        """The folder of the new files that the apply step creates."""
-        return self._path / 'preview'
+    def _write(
+        self, root: int, files: dict[str, str], preview: dict[str, str]
+    ) -> None:
+        """Write the plan files and the preview tree below the open plan
+        folder `root`. Each step walks from `root` again, so that a link
+        that replaces a folder stops it.
 
-    def _folder(self, path: Path) -> None:
-        """Make one folder with the shared folder mode.
+        The removal of the old preview tree does not test the device, as
+        only root or the owner of a folder can mount a disk there.
+        """
+        self._folder(root, PurePosixPath())
+        for name, text in files.items():
+            self._file(root, PurePosixPath(name), text, 'plan file')
+        shutil.rmtree(_PREVIEW, ignore_errors=True, dir_fd=root)
+        self._folder(root, _PREVIEW)
+        for name, text in preview.items():
+            target = _PREVIEW / name
+            for folder in reversed(target.parents[:-1]):
+                self._folder(root, folder)
+            self._file(root, target, text, 'preview file')
+
+    def _folder(self, root: int, path: PurePosixPath) -> None:
+        """Make the folder at `path` below `root` with the shared folder
+        mode.
 
         The mode adds bits and does not clear any, so a folder keeps the
         group bit of its parent folder.
         """
-        path.mkdir(exist_ok=True)
-        path.chmod(path.stat().st_mode | FOLDER_MODE)
+        with _named(self._path / path):
+            with (
+                folder_below(root, path.parent) as above,
+                suppress(FileExistsError),
+            ):
+                # The plan folder itself has no name below `root`.
+                os.mkdir(path.name or '.', dir_fd=above)
+            with folder_below(root, path) as folder:
+                os.fchmod(folder, os.fstat(folder).st_mode | FOLDER_MODE)
 
-    def _file(self, path: Path, text: str) -> None:
-        """Write one plan file. The stop at a folder in its place names
-        the plan file, not the temporary file of the write."""
+    def _file(
+        self, root: int, path: PurePosixPath, text: str, noun: str
+    ) -> None:
+        """Write the file at `path` below `root`. The stop at a folder in
+        its place names the file, not the temporary file of the write."""
+        target = self._path / path
+        # A write by descriptor also makes a file whose path is too long for
+        # an open by path. The lstat stops at such a path.
+        with suppress(FileNotFoundError):
+            os.lstat(target)
         try:
-            write_whole(path, text.encode(), 'plan file')
+            with folder_below(root, path.parent) as folder:
+                write_whole(target, text.encode(), noun, folder=folder)
         except IsADirectoryError as error:
             raise IsADirectoryError(
-                error.errno, error.strerror, str(path)
+                error.errno, error.strerror, str(target)
             ) from error
 
 
