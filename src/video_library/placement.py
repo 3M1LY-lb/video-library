@@ -509,6 +509,7 @@ class Placement:
                 and bool(ADVERT.search(name))
                 and not (
                     self._episode_thumb
+                    or self._extra_artwork
                     or (self._video_artwork and self._artwork)
                 )
             )
@@ -554,6 +555,15 @@ class Placement:
         )
 
     @property
+    def _extra_artwork(self) -> bool:
+        """Whether the file is artwork of a listed video of its folder
+        under a rule of the extras of a film."""
+        return (
+            bool(self._rule and self._rule.movie and self._rule.extra)
+            and self._video_artwork
+        )
+
+    @property
     def in_actors(self) -> bool:
         """Whether the file is in a folder `.actors/`."""
         return '/.actors/' in f'/{self._path}'
@@ -566,11 +576,14 @@ class Placement:
     @property
     def _artwork(self) -> bool:
         """Whether the file is artwork of a movie or of a show that Kodi
-        reads."""
+        reads. A rule of the extras of a film places only the actor
+        images."""
         if self.extension not in IMAGES or not self._rule:
             return False
         if self.in_actors:
             return bool(self._rule.movie or self._rule.show)
+        if self._rule.movie and self._rule.extra:
+            return False
         if self._rule.show:
             return bool(self.show_artwork_path)
         return bool(self._rule.movie) and bool(ARTWORK.search(self._stem))
@@ -628,8 +641,9 @@ class Placement:
     def follows_video(self) -> bool:
         """Whether the file is an image that follows a listed video of its
         folder (`image_owner`) under a rule. Its tail (`_raw_tail`) holds
-        words of `_IMAGE_TAIL`, and no artwork word or tag."""
-        return (
+        words of `_IMAGE_TAIL`, and no artwork word or tag. The artwork of
+        an extra of a film follows its video too."""
+        return self._extra_artwork or (
             bool(self._rule)
             and self.extension in IMAGES
             and self.image_owner in self._listed_videos
