@@ -3169,8 +3169,16 @@ digit, the question asks for a rule by hand.
     `season01.nfo`). The ruling offers to remove the file, or to keep
     it in place because its video comes to that folder.
   - A video of a code that the cache lacks gets the show keys and a
-    ruling. A video of 2 or more episodes gets the title of the first
-    episode and a ruling.
+    ruling. A video of 2 or more episodes gets the title that its
+    episodes share, without a ruling: the title of each when all are
+    equal, or the text before their part markers, such as `A` for
+    `A (1)` and `A (2)`. That text must be equal, letter case ignored,
+    and the numbers must rise by 1. A part marker is `(1)`, `Part 1`,
+    `(Part 1)`, or `Pt. 1`, also with a Roman number or a number word up
+    to 10, and digits count up to 99. When the title leaves out part
+    markers, the command prints 1 `note:` line with the path of the video,
+    the count of its episodes, and the title. Without a shared title, the
+    video gets the title of the first episode and a ruling.
 - The show rule of each other file: `show`, `regular_seasons`, and
   `tmdb` from the cache, without `rest`.
 
