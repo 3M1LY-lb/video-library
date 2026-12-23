@@ -1472,9 +1472,20 @@ class TidyTests(TestCase):
 
             t.assertEqual(
                 ret,
-                tidy._Step('title', KEYS + 'title = "Whole"\n', title='Whole'),
+                tidy._Step(
+                    'title', KEYS + 'title = "Whole"\n', title='Whole', parts=2
+                ),
             )
             _whole_title.assert_called_once_with(t.tidy, placement)
+
+        with t.subTest('counts no part of a video of equal titles'):
+            _whole_title.return_value = 'Pilot One'
+
+            ret = t.tidy._video_step(placement_of('episode', 1, 1, 2))
+
+            t.assertEqual(
+                ret, tidy._Step('title', KEYS + title, title='Pilot One')
+            )
 
     @patch(f'{SRC}.WholeTitle', autospec=True)
     @patch(
@@ -1506,6 +1517,38 @@ class TidyTests(TestCase):
         t.assertEqual(
             symbol_note.mock_calls, [call('a', '<key>'), call('b', '<key>')]
         )
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda v: f'<{v}>')
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    def test_whole_title_notes(t, _steps: PropertyMock, escaped: Mock) -> None:
+        for label, step, notes in (
+            (
+                'names a title without its part markers',
+                tidy._Step('title', KEYS, title='Whole', parts=2),
+                [
+                    (
+                        "note: the video '<shows/x/a.mkv>' of 2 episodes "
+                        "takes the title '<Whole>', without its part markers"
+                    ),
+                ],
+            ),
+            (
+                'is empty for equal titles',
+                tidy._Step('title', KEYS, title='Equal'),
+                [],
+            ),
+            (
+                'is empty for a ruling',
+                tidy._Step('ruling', KEYS, 'two-codes', 'First'),
+                [],
+            ),
+        ):
+            with t.subTest(label):
+                _steps.return_value = {'shows/x/a.mkv': step}
+
+                ret = t.tidy.whole_title_notes
+
+                t.assertEqual(ret, notes)
 
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)

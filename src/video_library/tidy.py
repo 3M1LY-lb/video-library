@@ -933,6 +933,12 @@ class _Tidy:
                 if (note := symbol_note(title, key))
         ]  # fmt: skip
 
+    @property
+    def whole_title_notes(self) -> list[str]:
+        """The note of each video of `_steps` whose title leaves out the
+        part markers of its episodes. Raises as `records` does."""
+        raise NotImplementedError
+
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
         or the new path of a file that follows it: the stem of `new`, then
@@ -1621,13 +1627,15 @@ class FilmTidy(_Tidy):
 
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
-    the keys of its own rule or '', the case of its ruling or '', and the
-    cache title of the key `title` or ''."""
+    the keys of its own rule or '', the case of its ruling or '', the
+    cache title of the key `title` or '', and the count of the episodes
+    whose part markers that title leaves out."""
 
     rule: str
     keys: str = ''
     case: str = ''
     title: str = ''
+    parts: int = 0
 
 
 def _rule_table(path: str, keys: str, ruling: str) -> str:

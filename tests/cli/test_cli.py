@@ -6225,6 +6225,30 @@ class TidyCommandTests(TestCase):
             ret.stdout.splitlines(),
         )
 
+    def test_whole_title_note(t) -> None:
+        video = 'shows/x/x.s01e01e02.mkv'
+        saved = json.loads(
+            save_file_text([('d', 'shows'), ('d', 'shows/x'), ('f', video)])
+        )
+        saved['root'] = str(t.base / 'drive')
+        t.batch.write_text(json.dumps(saved))
+        show = tmdb_show(recent())
+        first, second = show['facts']['seasons'][1]['episodes']
+        first['title'], second['title'] = 'A (1)', 'A (2)'
+        store(t.cache, show)
+
+        ret = run(
+            'tidy', 'shows/x', '--batch', str(t.batch),
+            '--cache', str(t.cache), '--out', str(t.base / 'tidy'),
+        )  # fmt: skip
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertIn(
+            f"note: the video '{video}' of 2 episodes takes the title 'A', "
+            'without its part markers',
+            ret.stdout.splitlines(),
+        )
+
     def test_way_out_of_a_kept_video(t) -> None:
         extras = ['x.s01e01.mkv', 'extras/x.a.avi', 'extras/x.b.avi']
         episodes = ['x.s00e01.mkv', 'X.S01E01.X.One.mkv', 'X.S01E02.X.Two.mkv']
