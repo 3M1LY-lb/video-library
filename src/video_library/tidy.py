@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 from .batch import SaveFile
 from .catalog import Catalog, Rule
-from .catalog_text import entries_line, match_line, toml_value
+from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped
 from .film import Film
 from .film_title import FilmTitle
@@ -44,7 +44,7 @@ from .placement import (
 )
 from .records import printed, record_fields
 from .show_folder import ShowFolder
-from .show_title import ShowTitle
+from .show_title import ShowTitle, show_keys
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss, pin_command
 from .whole_title import WholeTitle
@@ -1498,13 +1498,8 @@ class Tidy(_Tidy):
 
     @cached_property
     def _show_keys(self) -> str:
-        """The keys `show`, `regular_seasons` and `tmdb` of a rule of the
-        show, 1 line each."""
-        return (
-            f'show = {toml_value(self._show)}\n'
-            f'regular_seasons = {self._entry.regular_seasons}\n'
-            f'tmdb = {self._entry.id}\n'
-        )
+        """The `show_keys` of the show as TOML text, 1 line each."""
+        return key_lines(show_keys(self._show, self._entry))
 
     @cached_property
     def _show(self) -> str:

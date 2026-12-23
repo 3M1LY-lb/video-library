@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from .batch import SaveFile
 from .catalog import Catalog, Rule
-from .catalog_text import toml_value
+from .catalog_text import key_lines
 from .film import Film
 from .film_title import FilmTitle
 from .folder_name import FolderName
@@ -581,28 +581,27 @@ class Identity:
     @cached_property
     def _table(self) -> str:
         """The `[[rule]]` table of the folder as TOML text."""
-        lines = [
-            f'{key} = {toml_value(value)}'
-            for key, value in self._table_keys.items()
-        ]
-        return '\n'.join(['[[rule]]', *lines]) + '\n'
+        return f'[[rule]]\n{key_lines(self._table_keys)}'
 
     @cached_property
     def _table_keys(self) -> dict[str, str | int]:
-        """The keys of the rule: the match of the folder name, the name of
-        the title, the TMDb id, then the keys of the flags."""
-        return {
-            'match': self._match,
-            self._kind.key: self._name_form,
-            'tmdb': self._answer.entry.id,
-            **self._keys,
-        }
+        """The keys of the rule: the match of the folder name, the keys of
+        the title, then the keys of the flags."""
+        return {'match': self._match, **self._title_keys, **self._keys}
 
     @cached_property
     def _match(self) -> str:
         """The match of the rule: the path of the folder below the root, at
         the start of a listed path."""
         return f'^{re.escape(self.place)}/'
+
+    @cached_property
+    def _title_keys(self) -> dict[str, str | int]:
+        """The keys of the title: its name and its TMDb id."""
+        return {
+            self._kind.key: self._name_form,
+            'tmdb': self._answer.entry.id,
+        }
 
     @cached_property
     def _entry_matches(self) -> list[Folder]:

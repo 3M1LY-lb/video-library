@@ -892,11 +892,8 @@ class IdentityTests(TestCase):
                 t.assertEqual(rule.match.pattern, keys['match'])
 
     def test__table_keys(t) -> None:
-        t.identity._kind = FILM
         t.identity._match = '(?:^|/)F1/'
-        t.identity._name_form = 'f1.2001'
-        entry = Mock(spec=identity.Entry, id=1001)
-        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._title_keys = {'movie': 'f1.2001', 'tmdb': 1001}
         t.identity._keys = {'label': 'x'}
 
         ret = t.identity._table_keys
@@ -917,6 +914,19 @@ class IdentityTests(TestCase):
         ret = t.identity._match
 
         t.assertEqual(ret, '^in/F1\\.2001\\-GRP/')
+
+    def test__title_keys(t) -> None:
+        entry = Mock(spec=identity.Entry, id=1001)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._name_form = 'x.2001'
+        with t.subTest('returns the name and the id of a film'):
+            t.identity._kind = FILM
+
+            ret = t.identity._title_keys
+
+            t.assertEqual(
+                list(ret.items()), [('movie', 'x.2001'), ('tmdb', 1001)]
+            )
 
     @patch(f'{SRC}.Holdings', autospec=True)
     def test__entry_matches(t, holdings: Mock) -> None:

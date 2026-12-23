@@ -18,6 +18,13 @@ def match_line(path: str) -> str:
     return f'match = {toml_value(f"^{re.escape(path)}\\Z")}'
 
 
+def key_lines(keys: dict[str, str | int]) -> str:
+    """Return the lines of `keys` in a table, 1 line for each key."""
+    return ''.join(
+        f'{key} = {toml_value(value)}\n' for key, value in keys.items()
+    )
+
+
 def toml_value(value: str | int) -> str:
     """Return `value` as a TOML value: an integer as it is, and a text as a
     basic string, so that the escape form of the table is the table."""

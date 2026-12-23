@@ -1630,6 +1630,25 @@ class TidyTests(TestCase):
         ret = t.tidy._folder_keys
         t.assertEqual(ret, KEYS)
 
+    @patch(f'{SRC}.key_lines', autospec=True)
+    @patch(f'{SRC}.show_keys', autospec=True)
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__show_keys(
+        t,
+        _entry: PropertyMock,
+        _show: PropertyMock,
+        show_keys: Mock,
+        key_lines: Mock,
+    ) -> None:
+        ret = t.tidy._show_keys
+
+        t.assertIs(ret, key_lines.return_value)
+        key_lines.assert_called_once_with(show_keys.return_value)
+        show_keys.assert_called_once_with(
+            _show.return_value, _entry.return_value
+        )
+
     @patch(f'{SRC}.ShowTitle', autospec=True)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show(t, _entry: PropertyMock, show_title: Mock) -> None:

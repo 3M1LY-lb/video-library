@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from video_library import catalog_text
 
@@ -62,3 +62,16 @@ class TomlCharTests(TestCase):
                 ret = catalog_text._toml_char(char)
 
                 t.assertEqual(ret, expected)
+
+
+class KeyLinesTests(TestCase):
+    """Unit tests for video_library.catalog_text.key_lines."""
+
+    @patch('video_library.catalog_text.toml_value', autospec=True)
+    def test_key_lines(t, toml_value: Mock) -> None:
+        toml_value.side_effect = ['value 1', 'value 2']
+
+        ret = catalog_text.key_lines({'key1': 'text', 'key2': 2})
+
+        t.assertEqual(ret, 'key1 = value 1\nkey2 = value 2\n')
+        toml_value.assert_has_calls([call('text'), call(2)])

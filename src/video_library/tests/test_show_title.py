@@ -105,3 +105,21 @@ class ShowTitleTests(TestCase):
                 ret = t.show_title._has_namesake
 
                 t.assertIs(ret, expected)
+
+
+class ShowKeysTests(TestCase):
+    """Unit tests for video_library.show_title.show_keys."""
+
+    def test_show_keys(t) -> None:
+        entry = Mock(spec=show_title.Entry, id=1001, regular_seasons=2)
+        with t.subTest('returns the keys in their order'):
+            ret = show_title.show_keys('show.x', entry)
+            t.assertEqual(
+                list(ret.items()),
+                [('show', 'show.x'), ('regular_seasons', 2), ('tmdb', 1001)],
+            )
+
+        with t.subTest('keeps a count of 0'):
+            entry.regular_seasons = 0
+            ret = show_title.show_keys('show.x', entry)
+            t.assertEqual(ret['regular_seasons'], 0)

@@ -1,10 +1,11 @@
 """The library name of a show, from its cache entry, its given name, and the
-other shows of the library."""
+other shows of the library, and the rule keys of the show."""
 
 from collections.abc import Collection
 
 from .folder_name import FolderName
 from .names import slug
+from .tmdb import Entry
 
 
 class ShowTitle:
@@ -76,3 +77,32 @@ class ShowTitle:
         return any(
             FolderName(other).words == self._words for other in self._others
         )
+
+
+def show_keys(name: str, entry: Entry) -> dict[str, str | int]:
+    """Return the keys that each rule of a show holds.
+
+    Parameters
+    ----------
+    name
+        The library name of the show.
+    entry
+        The cache entry of the show.
+
+    Returns
+    -------
+    dict[str, str | int]
+        The keys `show`, `regular_seasons` and `tmdb`, in this order.
+
+    Raises
+    ------
+    OSError
+        The file of the entry cannot be read.
+    ValueError
+        The file breaks the entry form.
+    """
+    return {
+        'show': name,
+        'regular_seasons': entry.regular_seasons,
+        'tmdb': entry.id,
+    }
