@@ -28,7 +28,7 @@ from .reading import DriveScan
 from .records import record_fields
 from .release_name import ReleaseName
 from .show_folder import ShowFolder, show_id
-from .show_title import ShowTitle
+from .show_title import ShowTitle, show_keys
 from .tmdb import Cache, Entry, Miss, pin_command
 from .tree import Folder, Holdings, LibraryTree
 
@@ -597,11 +597,11 @@ class Identity:
 
     @cached_property
     def _title_keys(self) -> dict[str, str | int]:
-        """The keys of the title: its name and its TMDb id."""
-        return {
-            self._kind.key: self._name_form,
-            'tmdb': self._answer.entry.id,
-        }
+        """The keys of the title: the keys `movie` and `tmdb` of a film, or
+        the `show_keys` of a show."""
+        if self._kind.key == 'show':
+            return show_keys(self._name_form, self._answer.entry)
+        return {'movie': self._name_form, 'tmdb': self._answer.entry.id}
 
     @cached_property
     def _entry_matches(self) -> list[Folder]:
