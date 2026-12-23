@@ -1877,9 +1877,10 @@ class Library:
 
     def _rule_videos(self, path: str, placed: bool) -> list[str]:
         """Return the videos, placed or kept, of the film folder or the
-        show of the rule of a file: the candidates of `_rule_video`. A
-        rule with `extra` gives none, because an extra is not the film and
-        no episode."""
+        show of the rule of a file: the candidates of `_rule_video`. An
+        extra is not the film and no episode, so a rule with `extra` gives
+        none, and a video whose new path lies in `extras/` does not
+        count."""
         rule = self._rules[path]
         if rule and rule.extra:
             return []
@@ -1891,6 +1892,7 @@ class Library:
                 copy.source
                 for copy in (media.videos if media else [])
                     if placed or copy.kept
+                    if not self._tree.place(copy.new).in_extras
                     if not rule.label or PurePosixPath(copy.new).stem == stem
             ]  # fmt: skip
         if rule and rule.show:

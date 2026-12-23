@@ -1,0 +1,5 @@
+move	late/f1.2001.en.srt	movies/f1.2001/f1.2001.en.srt	
+keep	movies/f1.2001/extras/.nomedia	movies/f1.2001/extras/.nomedia	
+keep	movies/f1.2001/extras/e1.mkv	movies/f1.2001/extras/e1.mkv	
+keep	movies/f1.2001/f1.2001.mkv	movies/f1.2001/f1.2001.mkv	
+rmdir	late		
