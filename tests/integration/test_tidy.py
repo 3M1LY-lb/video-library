@@ -1278,12 +1278,15 @@ class TidyFilmPlanTests(TestCase):
 
             t.assertEqual(run.codes, [0, 0, 0], run.printed)
             t.assertEqual(run.faults, [])
-            t.assertEqual(
-                run.rulings,
+            t.assertEqual(run.rulings, [])
+            t.assertIn(
                 [
-                    (f'{OLD}/extras/a.mkv', 'extra.1'),
-                    (f'{OLD}/extras/b.mkv', 'extra.2'),
+                    'move',
+                    f'{OLD}/extras/a.mkv',
+                    f'{NEW}/extras/film.x.2001.a.mkv',
+                    '',
                 ],
+                run.rows,
             )
 
         with t.subTest('(f) orphan artwork, subtitle and .nfo file'):

@@ -460,22 +460,33 @@ class _TidyTests(TestCase):
                 t.assertEqual(ret, part)
         _case_part.assert_called_once_with('m/x/A.mkv', 'm/x/a.mkv')
 
+    @patch.object(
+        tidy._Tidy,
+        '_in_extras',
+        autospec=True,
+        side_effect=lambda _, path: '/extras/' in path,
+    )
     @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
     def test__placed_videos(
-        t, _draft_plan: PropertyMock, _files: PropertyMock
+        t,
+        _draft_plan: PropertyMock,
+        _files: PropertyMock,
+        _in_extras: Mock,
     ) -> None:
         _files.return_value = [
             'm/x/A.mkv',
             'm/x/b.mkv',
             'm/x/c.mkv',
             'm/x/d.srt',
+            'm/x/extras/f.mkv',
         ]
         _draft_plan.return_value = Mock(
             spec=['rows'],
             rows=[
                 row_of('move', 'm/x/A.mkv', 'm/x/a.mkv'),
                 row_of('keep', 'm/x/b.mkv', 'm/x/b.mkv'),
+                row_of('keep', 'm/x/extras/f.mkv', 'm/x/extras/f.mkv'),
                 row_of('remove', 'm/x/c.mkv', '_removed/m/x/c.mkv'),
                 row_of('move', 'm/x/d.srt', 'm/x/a.srt'),
                 row_of('keep', '_removed/m/x/e.mkv', '_removed/m/x/e.mkv'),
@@ -897,6 +908,290 @@ class _TidyTests(TestCase):
             [call('x/s.a.mkv'), call('x/s.b.mkv'), call('')],
         )
 
+    @patch(
+        f'{SRC}._Tidy._extras_table',
+        new_callable=PropertyMock,
+        return_value='<extras>',
+    )
+    def test__extras_tables(t, _extras_table: Mock) -> None:
+        for label, word, tables in (
+            ('holds the rule of a placed extra', 'extra', ['<extras>']),
+            ('is empty without a placed extra', 'keep', []),
+        ):
+            with t.subTest(label):
+                steps = {
+                    'shows/Show.X/a.srt': tidy._Step('show'),
+                    'shows/Show.X/extras/b.mkv': tidy._Step(word),
+                }
+
+                ret = t.tidy._extras_tables(steps)
+
+                t.assertEqual(ret, tables)
+
+    @patch.object(
+        tidy._Tidy, '_pattern', autospec=True, return_value='<match>'
+    )
+    def test__extras_table(t, _pattern: Mock) -> None:
+        t.tidy._folder_keys = '<keys>\n'
+
+        ret = t.tidy._extras_table
+
+        t.assertEqual(ret, '[[rule]]\nmatch = <match>\n<keys>\nextra = true\n')
+        _pattern.assert_called_once_with(t.tidy, 'shows/Show.X/extras')
+
+    @patch(f'{SRC}.Catalog', autospec=True)
+    @patch(
+        f'{SRC}._Tidy._extras_table',
+        new_callable=PropertyMock,
+        return_value='<extras>',
+    )
+    def test__extras_rule(t, _extras_table: Mock, Catalog: Mock) -> None:
+        ret = t.tidy._extras_rule
+
+        t.assertEqual(ret, Catalog.return_value.rule.return_value)
+        Catalog.assert_called_once_with('<extras>')
+        Catalog.return_value.rule.assert_called_once_with(
+            'shows/Show.X/extras/'
+        )
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__extra_placement(t, Placement: Mock) -> None:
+        t.tidy._extras_rule = sentinel.rule
+        t.tidy._videos = sentinel.videos
+
+        ret = t.tidy._extra_placement('shows/Show.X/extras/a.srt')
+
+        t.assertEqual(ret, Placement.return_value)
+        Placement.assert_called_once_with(
+            'shows/Show.X/extras/a.srt',
+            sentinel.rule,
+            listed_videos=sentinel.videos,
+        )
+
+    def test__in_extras(t) -> None:
+        for label, path, below in (
+            ('finds a file', 'shows/Show.X/extras/a.mkv', True),
+            ('finds a file of a sub folder', 'shows/Show.X/extras/b/a', True),
+            ('passes another case', 'shows/Show.X/Extras/a.mkv', False),
+            ('passes a season', 'shows/Show.X/s01/extras/a.mkv', False),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._in_extras(path)
+                t.assertEqual(ret, below)
+
+    @patch(
+        f'{SRC}._Tidy._named_extras',
+        new_callable=PropertyMock,
+        return_value=frozenset(
+            f'shows/Show.X/extras/{name}'
+            for name in ('a.mkv', 'b/a.pdf', 'a.sfv', 'INFO.yaml', 'a.jpg')
+        ),
+    )
+    @patch.object(tidy._Tidy, '_stem_video', autospec=True, return_value='')
+    @patch.object(tidy._Tidy, '_subtitle_video', autospec=True)
+    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    def test__is_extra(
+        t,
+        _extra_placement: Mock,
+        _subtitle_video: Mock,
+        _stem_video: Mock,
+        _named_extras: Mock,
+    ) -> None:
+        extras = 'shows/Show.X/extras'
+        kinds = {'srt': 'subtitle', 'yaml': 'unplanned'}
+        _extra_placement.side_effect = lambda _, path: placement_of(
+            kinds.get(path.rpartition('.')[2], 'extra')
+        )
+        for label, path, placed in (
+            ('places a video', f'{extras}/a.mkv', True),
+            ('places a book', f'{extras}/b/a.pdf', True),
+            ('leaves clutter to plan', f'{extras}/a.sfv', True),
+            ('passes a file without its own name', f'{extras}/$.mkv', False),
+            ('passes an INFO.yaml', f'{extras}/INFO.yaml', False),
+            ('passes a sample', f'{extras}/Sample/a.mkv', False),
+            ('passes a file outside extras/', 'shows/Show.X/a.mkv', False),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._is_extra(path)
+                t.assertEqual(ret, placed)
+
+        for label, video, placed in (
+            ('goes with a placed video', f'{extras}/a.mkv', True),
+            ('goes with a video that is not placed', f'{extras}/$.mkv', False),
+        ):
+            with t.subTest('a subtitle ' + label):
+                _subtitle_video.return_value = video
+
+                ret = t.tidy._is_extra(f'{extras}/a.srt')
+
+                t.assertEqual(ret, placed)
+
+            with t.subTest('an image ' + label):
+                _stem_video.side_effect = lambda _, path, video=video: (
+                    video if path.endswith('.jpg') else ''
+                )
+
+                ret = t.tidy._is_extra(f'{extras}/a.jpg')
+
+                t.assertEqual(ret, placed)
+
+        with t.subTest('passes an image without its own name'):
+            _stem_video.side_effect = lambda _, path: (
+                f'{extras}/a.mkv' if path.endswith('.JPG') else ''
+            )
+
+            ret = t.tidy._is_extra(f'{extras}/a.JPG')
+
+            t.assertEqual(ret, False)
+
+        with t.subTest('passes a subtitle without its video'):
+            _subtitle_video.return_value = ''
+
+            ret = t.tidy._is_extra(f'{extras}/b.srt')
+
+            t.assertEqual(ret, False)
+
+    @patch.object(
+        tidy._Tidy,
+        '_extra_key',
+        autospec=True,
+        side_effect=lambda _, path: path.rpartition('/')[2].strip('$'),
+    )
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    def test__named_extras(t, _files: PropertyMock, _extra_key: Mock) -> None:
+        extras = 'shows/Show.X/extras'
+        _files.return_value = [
+            f'{extras}/{name}'
+            for name in ('own', '$', '1/shared', '2/shared', 'Sample/own')
+        ]
+
+        ret = t.tidy._named_extras
+
+        t.assertEqual(ret, frozenset({f'{extras}/own'}))
+
+    @patch(f'{SRC}.rule_folder', autospec=True)
+    @patch(f'{SRC}.extra_path', autospec=True)
+    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    def test__extra_key(
+        t, _extra_placement: Mock, extra_path: Mock, rule_folder: Mock
+    ) -> None:
+        t.tidy._extras_rule = sentinel.rule
+        old = 'shows/Show.X/extras/b/Old 1.mkv'
+        for label, kind, name, new, key in (
+            ('takes the new file name of a video', 'extra', 'old.1',
+             'shows/x/extras/x.old.1.mkv', 'x.old.1.mkv'),
+            ('takes the name of a held video', 'extra', '', old,
+             'Old 1.mkv'),
+            ('is empty for a new video without a name', 'extra', '',
+             'shows/x/extras/x..mkv', ''),
+            ('takes the new path of a book', 'extra_file', '',
+             'shows/x/extras/b/old.1.pdf', 'shows/x/extras/b/old.1.pdf'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                extra_path.reset_mock()
+                extra_path.return_value = new
+                placement = Mock(
+                    spec=['kind', 'extra_name'], kind=kind, extra_name=name
+                )
+                _extra_placement.return_value = placement
+
+                ret = t.tidy._extra_key(old)
+
+                t.assertEqual(ret, key)
+                extra_path.assert_called_once_with(
+                    rule_folder.return_value, placement
+                )
+                rule_folder.assert_called_with(sentinel.rule)
+
+        with t.subTest('is empty for a book without a name'):
+            extra_path.side_effect = ValueError
+            ret = t.tidy._extra_key('shows/Show.X/extras/$.pdf')
+            t.assertEqual(ret, '')
+
+        with t.subTest('takes the old path of clutter'):
+            _extra_placement.return_value = placement_of('remove')
+            ret = t.tidy._extra_key('shows/Show.X/extras/a.sfv')
+            t.assertEqual(ret, 'shows/Show.X/extras/a.sfv')
+
+    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    def test__stem_video(
+        t, _files: PropertyMock, _extra_placement: Mock
+    ) -> None:
+        extras = 'shows/Show.X/extras'
+        _files.return_value = [f'{extras}/a.pdf', f'{extras}/a.mkv']
+        for label, name, kind, video in (
+            ('finds the video of an image', 'a-b.jpg', 'image', 'a.mkv'),
+            ('finds the video of a thumb', 'a-thumb.jpg', 'thumb', 'a.mkv'),
+            ('finds the video of an .nfo file', 'a.NFO', 'remove', 'a.mkv'),
+            ('is empty without a video', 'b.nfo', 'remove', ''),
+            ('is empty for a book', 'a.pdf', 'extra_file', ''),
+        ):
+            with t.subTest(label):
+                _extra_placement.return_value = Mock(
+                    spec=['kind', 'image_owner'],
+                    kind=kind,
+                    image_owner=f'{extras}/a',
+                )
+
+                ret = t.tidy._stem_video(f'{extras}/{name}')
+
+                t.assertEqual(ret, video and f'{extras}/{video}')
+
+    @patch(f'{SRC}.matching_video', autospec=True)
+    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    def test__subtitle_video(
+        t, _files: PropertyMock, _extra_placement: Mock, matching_video: Mock
+    ) -> None:
+        extras = 'shows/Show.X/extras'
+        _extra_placement.return_value = placement_of('subtitle')
+        _files.return_value = [
+            f'{extras}/a.mkv',
+            f'{extras}/a.en.srt',
+            f'{extras}/b/c.mkv',
+        ]
+        for label, name, stem, key, in_subs in (
+            ('beside its video', 'a.en.srt', 'a.en', '', False),
+            ('in a subtitle folder', 'Subs/a.srt', 'a', '', True),
+            ('below a subtitle folder', 'Subs/a/2.srt', '2', 'a', True),
+        ):
+            with t.subTest(label):
+                matching_video.reset_mock()
+
+                ret = t.tidy._subtitle_video(f'{extras}/{name}')
+
+                t.assertEqual(ret, matching_video.return_value)
+                matching_video.assert_called_once_with(
+                    [f'{extras}/a.mkv'], stem, key, in_subs, False
+                )
+
+    @patch.object(tidy._Tidy, '_is_extra', autospec=True, return_value=False)
+    def test__placed_step(t, _is_extra: Mock) -> None:
+        t.tidy._nomedia = frozenset({'shows/Show.X/extras/.nomedia'})
+        t.tidy._step = Mock(spec=[], return_value=tidy._Step('<step>'))
+
+        with t.subTest('keeps a .nomedia file without a rule'):
+            ret = t.tidy._placed_step('shows/Show.X/extras/.nomedia')
+            t.assertEqual(ret, tidy._Step('keep'))
+
+        with t.subTest('gives each other file the step of its title'):
+            ret = t.tidy._placed_step('shows/Show.X/a.mkv')
+
+            t.assertEqual(ret, tidy._Step('<step>'))
+            t.tidy._step.assert_called_once_with('shows/Show.X/a.mkv')
+
+        with t.subTest('gives an extra the rule of the extras'):
+            _is_extra.reset_mock()
+            _is_extra.return_value = True
+
+            ret = t.tidy._placed_step('shows/Show.X/extras/a.mkv')
+
+            t.assertEqual(ret, tidy._Step('extra'))
+            _is_extra.assert_called_once_with(
+                t.tidy, 'shows/Show.X/extras/a.mkv'
+            )
+
 
 class TidyTests(TestCase):
     """Unit tests for video_library.tidy.Tidy."""
@@ -1202,6 +1497,13 @@ class TidyTests(TestCase):
             'tmdb = 1001\n',
         )
 
+    @patch(
+        f'{SRC}.Tidy._show_keys', new_callable=PropertyMock, return_value=KEYS
+    )
+    def test__folder_keys(t, _show_keys: Mock) -> None:
+        ret = t.tidy._folder_keys
+        t.assertEqual(ret, KEYS)
+
     @patch(f'{SRC}.ShowTitle', autospec=True)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show(t, _entry: PropertyMock, show_title: Mock) -> None:
@@ -1267,8 +1569,14 @@ class TidyTests(TestCase):
         autospec=True,
         side_effect=lambda _, path: path.rpartition('/')[2],
     )
+    @patch(
+        f'{SRC}.Tidy._extras_table',
+        new_callable=PropertyMock,
+        return_value='[[rule]]\nextras\n',
+    )
     def test__catalog(
         t,
+        _extras_table: Mock,
         _recommendation: Mock,
         match_line: Mock,
         toml_value: Mock,
@@ -1280,6 +1588,7 @@ class TidyTests(TestCase):
             'shows/x/b.srt': tidy._Step('show'),
             'shows/x/c.mkv': tidy._Step('title', KEYS),
             'shows/x/d.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
+            'shows/x/extras/e.mkv': tidy._Step('extra'),
         }
 
         ret = t.tidy._catalog
@@ -1301,6 +1610,7 @@ class TidyTests(TestCase):
             '\n[[rule]]\nmatch = <^shows/x/c\\.mkv\\Z>\nshow = "x"\n'
             '\n[[rule]]\nmatch = <^shows/x/d\\.mkv\\Z>\n'
             'action = "remove"\nruling = <no-code.2>\n'
+            '\n[[rule]]\nextras\n'
             '\n[[rule]]\nshow\n',
         )
 
@@ -1373,6 +1683,12 @@ class TidyTests(TestCase):
                 'shows/x/notes.txt',
                 'unplanned',
                 tidy._Step('ruling', REMOVE, 'unknown'),
+            ),
+            (
+                'keeps a file of extras/ under a ruling',
+                'shows/x/extras/x.s01e01.mkv',
+                'episode',
+                tidy._Step('ruling', KEEP, 'held-extra'),
             ),
         ):
             with t.subTest(label):
@@ -1680,10 +1996,18 @@ class TidyTests(TestCase):
             'shows/x/INFO.yaml': tidy._Step('remove', 'r'),
             'shows/x/a.srt': tidy._Step('show'),
             'shows/x/b.srt': tidy._Step('show'),
+            'shows/x/extras/c.pdf': tidy._Step('extra'),
         }
+        held = tidy._Step('ruling', KEEP, 'held-extra')
+        _placed_steps.return_value['shows/x/extras/e.srt'] = held
         _placed_steps.return_value['shows/x/.nomedia'] = tidy._Step('keep')
         _own_paths.return_value = frozenset(
-            {'shows/x/a.srt', 'shows/x/.nomedia'}
+            {
+                'shows/x/a.srt',
+                'shows/x/.nomedia',
+                'shows/x/extras/c.pdf',
+                'shows/x/extras/e.srt',
+            }
         )
         t.tidy._nomedia_step = Mock(
             spec=[], return_value=tidy._Step('<nomedia step>')
@@ -1699,6 +2023,8 @@ class TidyTests(TestCase):
                 'shows/x/INFO.yaml': tidy._Step('<info step>'),
                 'shows/x/a.srt': tidy._Step('keep', KEEP),
                 'shows/x/b.srt': tidy._Step('show'),
+                'shows/x/extras/c.pdf': tidy._Step('extra'),
+                'shows/x/extras/e.srt': held,
                 'shows/x/.nomedia': tidy._Step('<nomedia step>'),
             },
         )
@@ -1962,18 +2288,28 @@ class TidyTests(TestCase):
         new_callable=PropertyMock,
         return_value='<show>',
     )
+    @patch(
+        f'{SRC}.Tidy._extras_table',
+        new_callable=PropertyMock,
+        return_value='<extras>',
+    )
     @patch(f'{SRC}.Tidy._placed_steps', new_callable=PropertyMock)
     def test__draft(
-        t, _placed_steps: PropertyMock, _show_table: Mock, _rule_table: Mock
+        t,
+        _placed_steps: PropertyMock,
+        _extras_table: Mock,
+        _show_table: Mock,
+        _rule_table: Mock,
     ) -> None:
         _placed_steps.return_value = {
             'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
             'shows/x/b.srt': tidy._Step('show'),
+            'shows/x/extras/c.mkv': tidy._Step('extra'),
         }
 
         ret = t.tidy._draft
 
-        t.assertEqual(ret, f'<shows/x/a.mkv {REMOVE}>\n<show>')
+        t.assertEqual(ret, f'<shows/x/a.mkv {REMOVE}>\n<extras>\n<show>')
 
     @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
     def test__own_videos(t, _draft_plan: PropertyMock) -> None:
@@ -2750,7 +3086,13 @@ class FilmTidyTests(TestCase):
                 tidy._Step('remove', REMOVE),
             ),
             (
-                'rules a file below extras/',
+                'keeps a file of extras/ under a ruling',
+                'movies/x/extras/e.mkv',
+                'extra',
+                tidy._Step('ruling', KEEP, 'held-extra'),
+            ),
+            (
+                'rules a file below another folder of extras',
                 'movies/x/Extras/e.mkv',
                 'extra',
                 tidy._Step('ruling', REMOVE, 'extra'),
@@ -3289,6 +3631,57 @@ class FilmTidyTests(TestCase):
                     'movie of the rule of the film folder in catalog.toml',
                 )
             ],
+        )
+
+
+class StepTests(TestCase):
+    """Unit tests for video_library.tidy._Step."""
+
+    def test_is_kept(t) -> None:
+        for label, step, kept in (
+            ('holds for a rule', tidy._Step('keep', KEEP), True),
+            ('holds for a ruling', tidy._Step('ruling', KEEP, 'c'), True),
+            ('fails for a removed file', tidy._Step('remove', REMOVE), False),
+            ('fails without a rule of its own', tidy._Step('keep'), False),
+        ):
+            with t.subTest(label):
+                ret = step.is_kept
+                t.assertEqual(ret, kept)
+
+
+class RulingTableTests(TestCase):
+    """Unit tests for video_library.tidy._ruling_table."""
+
+    @patch(
+        f'{SRC}.toml_value',
+        autospec=True,
+        side_effect=lambda text: f'<{text}>',
+    )
+    def test_held_extra(t, toml_value: Mock) -> None:
+        ret = tidy._ruling_table('<id>', '<path>', 'held-extra', '<option>')
+
+        t.assertEqual(
+            ret,
+            '[[ruling]]\nid = <<id>>\n'
+            'case = <<path>: '
+            'a file of extras/ that the rule of the extras cannot place. '
+            'The cause is 1 of these: 2 files take 1 name; its name or the '
+            'name of its sub folder holds no Latin letter and no digit; its '
+            'name starts with a dot; it is an INFO.yaml; it is a subtitle '
+            'without its video; it follows a video that has a ruling. '
+            'To place the file, act before you apply the plan: give 1 of the '
+            'files a name with another start, or put the video beside the '
+            "subtitle. Then run 'inspect scan' and 'tidy' again. "
+            'The option keep leaves the file at its path. In a folder that '
+            'gets a new name, that path lies in the old folder, so the '
+            'folder splits. After an apply, move the file by hand to extras/ '
+            'of the new folder. '
+            'When the old INFO.yaml holds an entry of a video with a ruling, '
+            'plan can stop. Then give the video and its key there another '
+            'name. In a folder that gets a new name, action = "keep" in the '
+            'rule of that INFO.yaml also ends the stop.>\n'
+            'options = [<keep>, <remove>]\n'
+            'recommendation = <<option>>\n',
         )
 
 
