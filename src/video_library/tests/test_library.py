@@ -4661,20 +4661,23 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, ['staging/en.mkv'])
 
-        with t.subTest('returns the videos of the extras folder of the film'):
+        with t.subTest('leaves out the extras of the film'):
             t.library._rules = {'a.srt': rule(movie='one')}
             t.library._film_media = film_media(
                 {
                     'movies/one': {
                         'staging/one.mkv': 'movies/one/one.mkv',
                         'staging/x.mkv': 'movies/one/extras/x.mkv',
+                        'movies/one/extras/b/Y.mkv': (
+                            'movies/one/extras/b/Y.mkv'
+                        ),
                     },
                 }
             )
 
             ret = t.library._rule_videos('a.srt', True)
 
-            t.assertEqual(ret, ['staging/one.mkv', 'staging/x.mkv'])
+            t.assertEqual(ret, ['staging/one.mkv'])
 
         with t.subTest('returns the kept videos of the episode of the show'):
             t.library._rules = {'d.srt': rule(show='x')}

@@ -353,6 +353,29 @@ class HeldExtrasTests(TestCase):
         )
         t.assertEqual(code, 0)
 
+    def test_late_subtitle_of_a_film(t) -> None:
+        inputs = inputs_of(
+            t.base / 'x',
+            info_of(['Clip One.mkv', FILM.video], ['Clip One.mkv']),
+            f'{catalog_of(FILM, FILM.folder)}\n'
+            f"[[rule]]\nmatch = '^New/'\n{FILM.keys}extra = true\n\n"
+            f"[[rule]]\nmatch = '^late/'\n{FILM.keys}",
+            (
+                f'{FILM.folder}/INFO.yaml',
+                f'{FILM.folder}/{FILM.video}',
+                f'{FILM.folder}/extras/Clip One.mkv',
+                'New/ja.mkv',
+                'late/a.en.srt',
+            ),
+        )
+
+        rows, _, code = plan_and_check(inputs, t.base / 'x', FILM)
+
+        t.assertIn(
+            ['move', 'late/a.en.srt', f'{FILM.folder}/x.2001.en.srt'], rows
+        )
+        t.assertEqual(code, 0)
+
     def test_subtitle_key_beside_a_held_extra(t) -> None:
         for number, (old, new) in enumerate(
             (
