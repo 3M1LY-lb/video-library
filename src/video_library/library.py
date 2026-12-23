@@ -523,7 +523,7 @@ class Library:
             for path, rule in rules.items()
         }
         readme_paths = {
-            _readme_path(_rule_folder(rules[path]))
+            _readme_path(rule_folder(rules[path]))
             for path, placement in placements.items()
                 if placement.kind == 'readme'
         }  # fmt: skip
@@ -1486,7 +1486,7 @@ class Library:
         for path in sorted(self._placements):
             rule = self._rules[path]
             if self._placements[path].kind == 'readme' and rule:
-                sources.setdefault(_rule_folder(rule), []).append(path)
+                sources.setdefault(rule_folder(rule), []).append(path)
         return sources
 
     @cached_property
@@ -1575,7 +1575,7 @@ class Library:
         if kind == 'extra_file' or (
             kind == 'extra' and (rule.movie or not rule.show)
         ):
-            return extra_path(_rule_folder(rule), placement)
+            return extra_path(rule_folder(rule), placement)
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
             lead, part_3d = _split_3d(label)
@@ -1613,11 +1613,11 @@ class Library:
         if kind == 'movie':
             return Film.of(rule).path(placement.extension)
         if kind == 'tvshow':
-            return Layout.of(_rule_folder(rule)).show_nfo
+            return Layout.of(rule_folder(rule)).show_nfo
         if kind == 'folder_readme':
-            return _readme_path(_rule_folder(rule))
+            return _readme_path(rule_folder(rule))
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
-            return f'{_rule_folder(rule)}/{placement.show_artwork_path}'
+            return f'{rule_folder(rule)}/{placement.show_artwork_path}'
         if kind == 'artwork':
             return _artwork_target(path, rule, placement.extension)
         return other_target(path, rule, placement.extension)
@@ -2028,7 +2028,7 @@ def removed_files(files: list[ListedFile]) -> frozenset[str]:
     )  # fmt: skip
 
 
-def _rule_folder(rule: Rule) -> str:
+def rule_folder(rule: Rule) -> str:
     """Return the library folder that a rule targets."""
     if rule.movie:
         return Film.of(rule).folder
@@ -2091,7 +2091,7 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     if '/.actors/' in f'/{path}':
         if rule.movie:
             return Film.of(rule).actor_path(name)
-        return f'{_rule_folder(rule)}/.actors/{name}'
+        return f'{rule_folder(rule)}/.actors/{name}'
     return Film.of(rule).picture_path(path, extension)
 
 
