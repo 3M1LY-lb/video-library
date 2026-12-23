@@ -1,1 +1,0 @@
-Stop of plan: a rule with movie and extra = true leaves the file unplanned. A later fix that places such a file changes this expectation.

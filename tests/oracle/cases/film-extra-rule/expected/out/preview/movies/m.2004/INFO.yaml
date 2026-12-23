@@ -1,0 +1,11 @@
+files:
+  m.2004.m.featurette.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: AAC 2.0
+    languages: English
+  m.2004.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: AAC 2.0
+    languages: English

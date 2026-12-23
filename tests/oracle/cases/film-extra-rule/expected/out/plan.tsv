@@ -1,0 +1,5 @@
+move	in/m.featurette.mkv	movies/m.2004/extras/m.2004.m.featurette.mkv	
+move	in/m.mkv	movies/m.2004/m.2004.mkv	
+create		movies/m.2004/INFO.yaml	
+create		movies/m.2004/extras/.nomedia	
+rmdir	in		

@@ -1,0 +1,1 @@
+F1: a rule with movie and extra = true places a new extra in the extras folder of its film.

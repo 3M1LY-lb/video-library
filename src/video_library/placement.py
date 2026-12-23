@@ -693,15 +693,16 @@ class Placement:
 
     @property
     def _video_kind(self) -> str:
-        """The kind of a video file that a rule matches. A rule with
+        """The kind that the rule gives a video file. A rule with
         `collection` and without `movie` places an extra of the collection.
-        Another episode or extra of a rule without `show` is `unplanned`."""
+        An episode or an extra of a rule without `show`, `movie`, and
+        `collection` is `unplanned`."""
         rule = self._rule
         if rule.other:
             return 'other'
-        if rule.movie and not rule.extra:
-            return 'movie'
-        if rule.collection and not rule.movie:
+        if rule.movie:
+            return 'extra' if rule.extra else 'movie'
+        if rule.collection:
             return 'extra'
         if not rule.show:
             return 'unplanned'
