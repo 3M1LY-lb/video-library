@@ -1837,7 +1837,7 @@ class Library:
             ]  # fmt: skip
         placed = base not in self._video_folders
         found = (
-            _matching_video(videos, stem, key, in_subs, by_episode)
+            matching_video(videos, stem, key, in_subs, by_episode)
             if videos
             else self._rule_video(path, placed=placed)
         )
@@ -2190,7 +2190,7 @@ def is_3d_label(label: str) -> bool:
     )
 
 
-def _matching_video(
+def matching_video(
     videos: list[str], stem: str, key: str, in_subs: bool, by_episode: bool
 ) -> str:
     """Return the video whose name matches a subtitle, or ''.

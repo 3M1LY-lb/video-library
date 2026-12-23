@@ -5494,9 +5494,9 @@ class Count3dPartsTests(TestCase):
 
 
 class MatchingVideoTests(TestCase):
-    """Unit tests for video_library.library._matching_video."""
+    """Unit tests for video_library.library.matching_video."""
 
-    def test__matching_video(t) -> None:
+    def test_matching_video(t) -> None:
         videos = ['F/Show.S01E1.mkv', 'F/Show.S01E10.mkv', 'F/Other.mkv']
         for stem, key, in_subs, expected in (
             ('Show.S01E10.en', '', False, 'F/Show.S01E10.mkv'),
@@ -5513,55 +5513,53 @@ class MatchingVideoTests(TestCase):
             ('2_English', '', True, ''),
         ):
             with t.subTest(f'{stem} {key}'):
-                ret = library._matching_video(
-                    videos, stem, key, in_subs, False
-                )
+                ret = library.matching_video(videos, stem, key, in_subs, False)
                 t.assertEqual(ret, expected)
 
         with t.subTest('takes the only video of a Subs folder'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 ['F/Film.mkv'], '2_Eng', '', True, False
             )
             t.assertEqual(ret, 'F/Film.mkv')
 
         with t.subTest('takes the only video for a language name alone'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 ['F/Film.mkv'], 'English-SDH', '', False, False
             )
             t.assertEqual(ret, 'F/Film.mkv')
 
         with t.subTest('takes the only video for a language and a role'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 ['F/Film.mkv'], 'English-FORCED', '', False, False
             )
             t.assertEqual(ret, 'F/Film.mkv')
 
         with t.subTest('takes the video of the episode that the stem names'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 videos, 'Pack.S01E10.English', '', True, True
             )
             t.assertEqual(ret, 'F/Show.S01E10.mkv')
 
         with t.subTest('finds no episode without by_episode'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 videos, 'Pack.S01E10.English', '', True, False
             )
             t.assertEqual(ret, '')
 
         with t.subTest('finds none by_episode for another episode'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 videos, 'Pack.S02E05.English', '', True, True
             )
             t.assertEqual(ret, '')
 
         with t.subTest('finds none beside the only video for another stem'):
-            ret = library._matching_video(
+            ret = library.matching_video(
                 ['F/Film.mkv'], 'Other', '', False, False
             )
             t.assertEqual(ret, '')
 
         with t.subTest('finds none of several videos for a language name'):
-            ret = library._matching_video(videos, 'English', '', False, False)
+            ret = library.matching_video(videos, 'English', '', False, False)
             t.assertEqual(ret, '')
 
 
