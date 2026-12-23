@@ -3234,9 +3234,11 @@ digit, the question asks for a rule by hand.
     and the numbers must rise by 1. A part marker is `(1)`, `Part 1`,
     `(Part 1)`, or `Pt. 1`, also with a Roman number or a number word up
     to 10, and digits count up to 99. When the title leaves out part
-    markers, the command prints 1 `note:` line with the path of the video,
-    the count of its episodes, and the title. Without a shared title, the
-    video gets the title of the first episode and a ruling.
+    markers and the video gets the field `renamed=yes`, the command prints
+    1 `note:` line with the path of the video, the count of its episodes,
+    and the title. When the plan of the catalog stops, the line comes for
+    each video whose title leaves out part markers. Without a shared title,
+    the video gets the title of the first episode and a ruling.
 - 1 rule of the held extras, when the folder `extras/` directly in the
   show folder holds a file that the rule places: the keys of the show rule
   and `extra = true`. The extras get no ruling, and a video among them
