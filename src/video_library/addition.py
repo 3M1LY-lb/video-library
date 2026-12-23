@@ -11,9 +11,10 @@ from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
+from .catalog_text import toml_value
 from .controls import escaped
 from .files import table_lines
-from .identity import SIDES, Identity, toml_value
+from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder

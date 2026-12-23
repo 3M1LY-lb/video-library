@@ -1,3 +1,4 @@
+import re
 from os import O_NOFOLLOW
 from pathlib import Path
 from unittest import TestCase
@@ -724,7 +725,7 @@ class _TidyTests(TestCase):
 
                 t.assertEqual(ret, note)
 
-    @patch(f'{SRC}.toml_value', autospec=True, side_effect=lambda v: f'<{v}>')
+    @patch(f'{SRC}.entries_line', autospec=True, side_effect='<{}>'.format)
     @patch(f'{SRC}._Tidy._kept_names', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
@@ -733,7 +734,7 @@ class _TidyTests(TestCase):
         _info_kept: PropertyMock,
         _files: PropertyMock,
         _kept_names: PropertyMock,
-        toml_value: MagicMock,
+        entries_line: MagicMock,
     ) -> None:
         info = ['shows/Show.X/INFO.yaml']
         for label, kept, files, names, line, calls in (
@@ -742,8 +743,8 @@ class _TidyTests(TestCase):
                 False,
                 info,
                 ['a.mkv', 'b.mkv'],
-                'kept_entries = [<a.mkv>, <b.mkv>]',
-                [call('a.mkv'), call('b.mkv')],
+                "<['a.mkv', 'b.mkv']>",
+                [call(['a.mkv', 'b.mkv'])],
             ),
             (
                 'is empty when the catalog keeps the INFO.yaml',
@@ -764,7 +765,7 @@ class _TidyTests(TestCase):
             ('is empty without a kept video', False, info, [], '', []),
         ):
             with t.subTest(label):
-                toml_value.reset_mock()
+                entries_line.reset_mock()
                 _info_kept.return_value = kept
                 _files.return_value = files
                 _kept_names.return_value = names
@@ -772,7 +773,7 @@ class _TidyTests(TestCase):
                 ret = t.tidy._entries_line
 
                 t.assertEqual(ret, line)
-                t.assertEqual(toml_value.mock_calls, calls)
+                t.assertEqual(entries_line.mock_calls, calls)
 
     @patch(f'{SRC}._Tidy._own_paths', new_callable=PropertyMock)
     def test__kept_names(t, _own_paths: PropertyMock) -> None:
@@ -1254,6 +1255,11 @@ class TidyTests(TestCase):
     )
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
     @patch(f'{SRC}.toml_value', autospec=True, side_effect=lambda v: f'<{v}>')
+    @patch(
+        f'{SRC}.match_line',
+        autospec=True,
+        side_effect=lambda path: f'match = <^{re.escape(path)}\\Z>',
+    )
     @patch.object(
         tidy.Tidy,
         '_recommendation',
@@ -1263,6 +1269,7 @@ class TidyTests(TestCase):
     def test__catalog(
         t,
         _recommendation: Mock,
+        match_line: Mock,
         toml_value: Mock,
         _steps: PropertyMock,
         _show_table: Mock,

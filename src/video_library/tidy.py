@@ -16,11 +16,11 @@ from typing import NamedTuple
 
 from .batch import SaveFile
 from .catalog import Catalog, Rule
+from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped
 from .film import Film
 from .film_title import FilmTitle
 from .health import Crc32Table, DamageRecord
-from .identity import toml_value
 from .kodi import clean_title
 from .library import SUBTITLE_FOLDERS, Library, folders_of, starts_with_stem
 from .listing import Listing
@@ -879,11 +879,7 @@ class _Tidy:
             or not self._kept_names
         ):
             return ''
-        return (
-            'kept_entries = ['
-            + ', '.join(map(toml_value, self._kept_names))
-            + ']'
-        )
+        return entries_line(self._kept_names)
 
     @property
     def _kept_names(self) -> list[str]:
@@ -1574,9 +1570,8 @@ class _Step(NamedTuple):
 def _rule_table(path: str, keys: str, ruling: str) -> str:
     """Return the `[[rule]]` table that matches only `path`, with `keys`,
     and with the ruling id `ruling` when it is not empty."""
-    pattern = toml_value(f'^{re.escape(path)}\\Z')
     ruled = f'ruling = {toml_value(ruling)}\n' if ruling else ''
-    return f'[[rule]]\nmatch = {pattern}\n{keys}{ruled}'
+    return f'[[rule]]\n{match_line(path)}\n{keys}{ruled}'
 
 
 def _ruling_table(

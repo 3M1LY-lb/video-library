@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from .batch import SaveFile
 from .catalog import Catalog, Rule
-from .controls import escaped
+from .catalog_text import toml_value
 from .film import Film
 from .film_title import FilmTitle
 from .folder_name import FolderName
@@ -44,7 +44,6 @@ _NAMESAKES = {
     ('below-show', 'unknown'): 'a namesake below a show',
     ('other-side', 'show'): 'a show of this title',
 }
-_TOML_ESCAPES = {'"': '\\"', '\\': '\\\\'}
 
 
 class _Kind(NamedTuple):
@@ -1295,22 +1294,3 @@ def _key_text(folder: Folder) -> str:
     """Return the name and the year of a library folder, joined by a
     space."""
     return ' '.join(str(part) for part in folder.key if part is not None)
-
-
-def toml_value(value: str | int) -> str:
-    """Return `value` as a TOML value: an integer as it is, and a text as a
-    basic string, so that the escape form of the table is the table."""
-    if isinstance(value, int):
-        return str(value)
-    return '"' + ''.join(_toml_char(char) for char in value) + '"'
-
-
-def _toml_char(char: str) -> str:
-    """Return 1 character of a TOML basic string: a quote and a backslash
-    with a backslash before it, each character that `escaped` changes in
-    its `\\U` form, and each other character as it is."""
-    if char in _TOML_ESCAPES:
-        return _TOML_ESCAPES[char]
-    if escaped(char) != char:
-        return f'\\U{ord(char):08X}'
-    return char
