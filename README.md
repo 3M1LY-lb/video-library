@@ -1526,13 +1526,32 @@ changes no mode and no owner.
   To drop the entry, leave the key out of `kept_entries`. When the owner
   of the key leaves while a file of that name stays, also give that file
   a rule that places it, because `plan` otherwise stops with
-  `kept videos without kept entries: <paths>;
-  kept_entries leaves out an entry of each`.
+  `kept videos without kept entries: <paths>` (see below).
+  `plan` stops with `no entry <keys> in <INFO.yaml>` when the old file
+  does not hold a key in `kept_entries`. This stop goes on as the next
+  stop does. When the old file holds no entry of a kept video, it ends
+  with `the file holds no entry of a kept video: take the key out of
+  kept_entries`.
 - `plan` stops with `kept videos without kept entries: <paths>;
-  kept_entries leaves out an entry of each` when a new
+  kept_entries leaves out an entry of each; give "<INFO.yaml>" the rule
+  below, above each rule that fits it` when a new
   `INFO.yaml` replaces the old file of a folder, the old file holds an
   entry of a kept video, and no key in `kept_entries` is an entry of that
-  video. A kept episode in a file type that the tool does not list as a
+  video. After the stop, `plan` prints 1 rule for each such old file, each
+  line of it on an output line of its own: the `[[rule]]` header, a
+  `match` line that fits only that file, the `action` line of the present
+  rule of the file, and the `kept_entries` line. Paste the rule as it is
+  above each rule that fits the file, such as at the top of the catalog.
+  It holds no other key of the present rule, such as `ruling`. The
+  `kept_entries` line lists each key of the rule that the old file
+  holds, and the key of the old entry of each kept video. A key that also
+  covers a video that the plan places would stop the plan again, with
+  `kept entries cover new files`. The stop then prints no line for that
+  file and ends with `in the rule of "<INFO.yaml>", leave out "<key>",
+  which also covers a video that the plan places, and give each kept video
+  of such a key a rule that places it at its own path or under another
+  name`.
+  A kept episode in a file type that the tool does not list as a
   video, such as `.webm`, is not a kept video for this stop. An entry of a
   video is its own key, the key of one of its episode codes, such as
   `s01e02`, the key of its folder, such as `extras`, or a range key of
@@ -1564,7 +1583,8 @@ changes no mode and no owner.
   rule of `shows/x/INFO.yaml` in the second recipe of "Two copies of an
   episode" leaves out `kept_entries`, `plan` stops
   with `kept videos without kept entries: shows/x/x.s01e02.second.mkv;
-  kept_entries leaves out an entry of each`.
+  kept_entries leaves out an entry of each; give "shows/x/INFO.yaml" the rule
+  below, above each rule that fits it`.
   `plan` also reads the text copy of each old `INFO.yaml` without a `keep`
   row, a `remove` rule without `kept_entries` included, because the old
   file can hold a TMDb id. A folder that leaves the library whole is the
@@ -3244,17 +3264,17 @@ the same questions.
 
 When the plan places a video beside a video that keeps a path of another
 letter case, the plan writes a new `INFO.yaml`. `plan` then stops with
-`kept videos without kept entries: <paths>; kept_entries leaves out an
-entry of each` when the old file holds an entry of the kept video under
+`kept videos without kept entries: <paths>` and a rule to paste when
+the old file holds an entry of the kept video under
 its file name, its episode code, or a range key. For that stop, the
 rule of the old `INFO.yaml` in `catalog.toml` holds the line
 `kept_entries = [<names>]` as a comment, with the file name of each
 kept video as a TOML text. After the count lines, the command prints 1
 `note:` line with that line: remove the `#` before it, then run `plan`
 again. Where the old entry has an episode code or a range key over kept
-videos only, put that key in place of the file name. A range key that
-also covers a placed video has no hand step: `plan` then stops with
-`kept entries cover new files`. The command reads no `INFO.yaml`, so it
+videos only, put that key in place of the file name. For a range key
+that also covers a placed video, the stop of `plan` names the step. The
+command reads no `INFO.yaml`, so it
 cannot name such a key, and it cannot tell whether `plan` stops. The
 line stays a comment, because a file name that is not a key of the old
 file stops `plan` with `no entry <name> in <INFO.yaml>`.
@@ -3579,8 +3599,9 @@ a rule group and an old resolution that the rule and the stream row of a
 moved video override, and the faults that stop `plan`: a late test date,
 a kept key that `kept_entries` leaves out, and a key of `kept_entries`
 that the old file lacks. Some of these inputs stop `plan`, and then the
-2 runs must stop with the same text. Only `library.py` comes from
-`REFERENCE`: each other module is the module of the tree in both runs,
+2 runs must stop with the same text, apart from the way out of a stop on
+`kept_entries`, which the reference does not print. Only `library.py` comes
+from `REFERENCE`: each other module is the module of the tree in both runs,
 so a change of another module reaches both runs. The parity test sits
 in `tests/property/`. It needs git and the commit `REFERENCE` in the
 object store of the repository.

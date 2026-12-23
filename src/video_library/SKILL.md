@@ -193,7 +193,7 @@ Rule keys:
   `INFO.yaml` entry. Without it, `plan` reads the old entry, then the old name.
 - `readme`: `true` makes the file the release notes of its new folder.
 - `kept_entries`: a list of the keys of an old `INFO.yaml` that the new
-  file keeps. Put it on the `remove` rule of that old file.
+  file keeps. Put it on the `remove` rule of that old file. `plan` prints it.
 - `ruling`: the `id` of a `[[ruling]]` table, on each row of the rule.
 - `film_folder`: the folder of a film of a show, `s<NN>.<name>` or
   `s<NN>.<k>.<name>`, with `show` and `season = 0`, without `extra`.

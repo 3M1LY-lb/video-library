@@ -147,9 +147,10 @@ class Carryover:
             )
         if self._dropped:
             names = escaped(', '.join(self._dropped))
-            raise ValueError(
+            raise _entries_stop(
                 f'kept videos without kept entries: {names}; '
-                'kept_entries leaves out an entry of each'
+                'kept_entries leaves out an entry of each',
+                self._dropped_ways,
             )
         if self._lost_folders:
             path = escaped(Layout.of(self._lost_folders[0]).info)
@@ -419,7 +420,10 @@ class Carryover:
             missing = [key for key in rule.kept_entries if key not in blocks]
             if missing:
                 keys = escaped(', '.join(missing))
-                raise ValueError(f'no entry {keys} in {escaped(path)}')
+                raise _entries_stop(
+                    f'no entry {keys} in {escaped(path)}',
+                    [self._way_out(folder, blocks)],
+                )
             kept[folder] = {key: blocks[key] for key in rule.kept_entries}
         return kept
 
@@ -430,23 +434,87 @@ class Carryover:
         `_covering_keys` stops the plan again, so the way out then names
         that key. Without a key of a kept video, the way out takes the key
         out of the rule."""
-        raise NotImplementedError
+        video_keys = self._video_keys(folder, entries)
+        if not video_keys:
+            return _WayOut(
+                'the file holds no entry of a kept video: take the key out '
+                'of kept_entries'
+            )
+        path = Layout.of(folder).info
+        held = [
+            key for key in self._rules[path].kept_entries if key in entries
+        ]
+        keys = [*dict.fromkeys([*held, *video_keys])]
+        covering = self._covering_keys(folder, keys)
+        if covering:
+            names = ', '.join(map(toml_value, covering))
+            return _WayOut(
+                f'in the rule of {toml_value(path)}, leave out {names}, '
+                'which also covers a video that the plan places, and give '
+                'each kept video of such a key a rule that places it at its '
+                'own path or under another name'
+            )
+        return _WayOut(
+            f'give {toml_value(path)} the rule below, above each rule that '
+            'fits it',
+            (
+                '[[rule]]',
+                match_line(path),
+                f'action = {toml_value(self._rules[path].action)}',
+                entries_line(keys),
+            ),
+        )
 
     def _video_keys(self, folder: str, entries: dict[str, str]) -> list[str]:
         """Return the key of `entries` of each kept video of `folder` that
         has one: its file name, else the key of `entry_key`."""
-        raise NotImplementedError
+        keys = [
+            item.name if item.name in entries else entry_key(entries, item)
+            for item in self.kept_files.get(folder, [])
+        ]
+        return [key for key in keys if key is not None]
 
     def _covering_keys(self, folder: str, keys: list[str]) -> list[str]:
         """Return each key of `keys` that, as a kept key, covers a video
         that the plan places in `folder`. A renamed or moved video that owns
         a key of `keys` takes its entry along, so no key covers it."""
-        raise NotImplementedError
+        items = [
+            self._new_item(path)
+            for path, new in zip(self._videos, self.new_folders, strict=True)
+                if new == folder
+                and not (
+                    path in self._renamed
+                    and path.rpartition('/')[2] in keys
+                    and self._owns(path)
+                )
+        ]  # fmt: skip
+        return [
+            key
+            for key in keys
+                if any(key_covers(key, item) for item in items)
+        ]  # fmt: skip
 
     def _new_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of the video `path` at its new path,
         without attributes."""
-        raise NotImplementedError
+        placement = self._placements[path]
+        episodic = placement.kind == 'episode'
+        target = self._targets[path]
+        place = self._tree.place(target)
+        return InfoItem(
+            place.name,
+            (placement.season, placement.episode) if episodic else None,
+            {},
+            '',
+            False,
+            place.sub,
+            placement.episode_count if episodic else 1,
+            copy=path in self._copy_cases,
+            moved=(
+                target != path
+                and self._tree.place(path).folder == place.folder
+            ),
+        )
 
     def _owns(self, path: str) -> bool:
         """Return whether a listed file owns the bare key of its file name
@@ -483,12 +551,17 @@ class Carryover:
     def _dropped_ways(self) -> list['_WayOut']:
         """The way out of the stop on `_dropped` for each folder of
         `_dropped_folders`."""
-        raise NotImplementedError
+        return [
+            self._way_out(folder, self.old_infos[folder].entries)
+            for folder in sorted(self._dropped_folders)
+        ]
 
     @cached_property
     def _dropped_folders(self) -> frozenset[str]:
         """The library folder of each video of `_dropped`."""
-        raise NotImplementedError
+        return frozenset(
+            self._tree.place(path).folder for path in self._dropped
+        )
 
     @cached_property
     def _lost_folders(self) -> list[str]:
@@ -1015,7 +1088,11 @@ class _WayOut(NamedTuple):
 def _entries_stop(text: str, ways: list[_WayOut]) -> ValueError:
     """Return the stop `text` with its ways out. Each catalog line is a
     note of the error, so that `plan` prints it on a line of its own."""
-    raise NotImplementedError
+    stop = ValueError('; '.join([text, *(way.text for way in ways)]))
+    for way in ways:
+        for line in way.lines:
+            stop.add_note(line)
+    return stop
 
 
 class _VideoCrc32(NamedTuple):

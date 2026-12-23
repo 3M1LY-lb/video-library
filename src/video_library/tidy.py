@@ -865,7 +865,8 @@ class _Tidy:
             f'{escaped(self._info_path)} in catalog.toml, then run plan '
             'again; where the old entry has an episode code or a range key '
             'over kept videos only, put that key in place of the file name; '
-            'a range key that also covers a placed video has no hand step'
+            'for a range key that also covers a placed video, the stop of '
+            'plan names the step'
         )
 
     @property

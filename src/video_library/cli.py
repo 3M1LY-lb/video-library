@@ -414,7 +414,7 @@ def _plan(arguments: Namespace) -> int:
             **inputs, verified_on=arguments.verified_on, out=arguments.out
         )
     except PLAN_STOPS as stop:
-        _print(f'plan stopped: {stop}')
+        _print_stop(stop)
         return 1
     _print_plan(library, arguments.out)
     return 0
@@ -423,7 +423,9 @@ def _plan(arguments: Namespace) -> int:
 def _print_stop(stop: Exception) -> None:
     """Print the text of the stop of a plan, then each note of it on a
     line of its own: a line for the catalog."""
-    raise NotImplementedError
+    _print(f'plan stopped: {stop}')
+    for line in getattr(stop, '__notes__', ()):
+        _print(line)
 
 
 def _print_plan(library: Library, out: Path) -> None:
@@ -717,7 +719,7 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
             _print(line)
         _print_plan(library, arguments.out)
     except PLAN_STOPS as stop:
-        _print(f'plan stopped: {stop}')
+        _print_stop(stop)
         return 1
     if arguments.streams is None:
         _print('note: no --streams file: the plan holds no stream facts')
