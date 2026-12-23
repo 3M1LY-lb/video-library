@@ -141,7 +141,8 @@ class Placement:
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`, `file`,
         `subtitle`, `nfo`, `tvshow`, `folder_readme`, `thumb`, `artwork`,
-        `image`, `readme`, `remove`, `delete`, `keep`, or `unplanned`."""
+        `image`, `extra_file`, `readme`, `remove`, `delete`, `keep`, or
+        `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
@@ -155,6 +156,8 @@ class Placement:
             return 'remove'
         if self.extension in SUBTITLES:
             return 'subtitle'
+        if self._extra_file:
+            return 'extra_file'
         if self._episode_thumb or self._late_thumb:
             return 'thumb'
         if self._artwork:
@@ -232,18 +235,27 @@ class Placement:
     @property
     def held_path(self) -> str:
         """The old path of an extra, which it keeps in the `extras/` folder
-        of a library folder that keeps its name, or an empty text when its
-        rule sets `name`, `pattern`, or `pad`."""
+        of a library folder that keeps its name, or an empty text for a
+        video whose rule sets `name`, `pattern`, or `pad`."""
         rule = self._rule
         named = rule.name or rule.pattern or rule.pad
-        return '' if named else self._path
+        return '' if named and self.extension in VIDEOS else self._path
 
     @property
     def extra_inner(self) -> str:
         """The path below `extras/` of a file of the kind `extra_file`, such
         as `more/book.one.pdf`, with each name in the form that `slug`
         gives."""
-        raise NotImplementedError
+        _, *folders, _ = self._extras_place.inner.split('/')
+        suffix = f'.{self.extension}' if self.extension else ''
+        name = f'{slug(self._stem)}{suffix}'
+        return '/'.join([*map(slug, folders), name])
+
+    @property
+    def _extras_place(self) -> LibraryPath:
+        """The place of the file in the library, where the folder between
+        `movies/<name>/` and `extras/` is a film folder of a collection."""
+        return read_path(self._path, (self._library_path.top,))
 
     @property
     def title_holds_label(self) -> bool:
@@ -500,6 +512,22 @@ class Placement:
                     or (self._video_artwork and self._artwork)
                 )
             )
+        )
+
+    @property
+    def _extra_file(self) -> bool:
+        """Whether the file lies in the `extras/` folder of a library folder
+        under a rule that places extras, is no video, and follows none. An
+        `INFO.yaml` file is none, because its new file drops its entries."""
+        return (
+            self._rule is not None
+            and self._video_kind == 'extra'
+            and self._extras_place.side != ''
+            and self._extras_place.in_extras
+            and self._file_name.lower() != 'info.yaml'
+            and self.extension not in VIDEOS
+            and not self._episode_thumb
+            and not self.follows_video
         )
 
     @property
@@ -1168,10 +1196,13 @@ def extra_path(folder: str, placement: ShowFile) -> str:
     folder `folder`, with the name of `folder` first. An extra name that
     starts with that name and a dot does not take it again. An extra that
     lies in that `extras/` folder already keeps its path
-    (`Placement.held_path`)."""
+    (`Placement.held_path`). A file that is no video keeps its place below
+    `extras/` (`Placement.extra_inner`)."""
     extras = Layout.of(folder).extras
     if placement.held_path.startswith(f'{extras}/'):
         return placement.held_path
+    if placement.kind == 'extra_file':
+        return f'{extras}/{placement.extra_inner}'
     title = folder.rpartition('/')[2]
     name = placement.extra_name.removeprefix(f'{title}.')
     return f'{extras}/{title}.{name}.{placement.extension}'

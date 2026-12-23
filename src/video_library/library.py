@@ -617,7 +617,8 @@ class Library:
 
     @cached_property
     def _show_members(self) -> dict[str, list[Placement]]:
-        """The episodes and the extras of each show folder.
+        """The episodes and the extras of each show folder. An extra under a
+        rule with `movie` is an extra of the film.
 
         Raises
         ------
@@ -630,7 +631,12 @@ class Library:
         members: dict[str, list[Placement]] = {}
         for path, placement in self._placements.items():
             rule = self._rules[path]
-            if rule and rule.show and placement.kind in ('episode', 'extra'):
+            if (
+                rule
+                and rule.show
+                and not rule.movie
+                and placement.kind in ('episode', 'extra')
+            ):
                 if rule.regular_seasons is None:
                     raise ValueError(
                         'show rule without regular_seasons: '
@@ -1452,14 +1458,16 @@ class Library:
 
     @cached_property
     def _nomedia(self) -> dict[str, str]:
-        """The empty .nomedia file of each extras folder without a kept one."""
+        """The empty .nomedia file of each extras folder that gets no listed
+        one."""
         folders = {
             self._tree.place(self._targets[path]).folder
             for path, placement in self._placements.items()
                 if placement.kind == 'extra'
         }  # fmt: skip
         paths = {f'{Layout.of(folder).extras}/.nomedia' for folder in folders}
-        return {path: '' for path in sorted(paths - self._kept_paths)}
+        listed = set(self._targets.values())
+        return {path: '' for path in sorted(paths - listed)}
 
     @cached_property
     def _videos(self) -> list[str]:
@@ -1531,8 +1539,10 @@ class Library:
                 "or a rule with action = 'keep' or 'remove', above each rule "
                 'that fits it'
             )
-        if kind == 'extra' and not rule.show:
-            return extra_path(Film.of(rule).collection_folder, placement)
+        if kind == 'extra_file' or (
+            kind == 'extra' and (rule.movie or not rule.show)
+        ):
+            return extra_path(_rule_folder(rule), placement)
         if kind in ('episode', 'extra'):
             label = self._provisional_labels.get(path, rule.label)
             lead, part_3d = _split_3d(label)
@@ -1985,6 +1995,8 @@ def _rule_folder(rule: Rule) -> str:
         return Film.of(rule).folder
     if rule.show:
         return Layout('shows', rule.show).folder
+    if rule.collection:
+        return Film.of(rule).collection_folder
     return rule.other
 
 
