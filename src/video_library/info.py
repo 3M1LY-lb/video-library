@@ -235,7 +235,7 @@ class InfoFile:
             key
             for item in self._items
             for key in self._kept_entries
-                if _key_covers(key, item)
+                if key_covers(key, item)
         })  # fmt: skip
 
     @property
@@ -742,7 +742,7 @@ def _episode_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     return spans
 
 
-def _key_covers(key: str, item: InfoItem) -> bool:
+def key_covers(key: str, item: InfoItem) -> bool:
     """Return whether one kept key covers a new file: the key of its name,
     a key of an episode file of one of its episodes, or a range key of one
     of its episodes when the plan moves the video in its folder. A copy of

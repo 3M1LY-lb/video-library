@@ -545,7 +545,7 @@ class InfoFileTests(TestCase):
         t.assertIs(ret, episode_spans.return_value)
         episode_spans.assert_called_once_with({'x.s01e01.mkv': 'entry'})
 
-    @patch(f'{SRC}._key_covers', autospec=True)
+    @patch(f'{SRC}.key_covers', autospec=True)
     def test__cover_keys(t, key_covers: Mock) -> None:
         covers = {
             ('b-key', 'x.s01e01.mkv'),
@@ -1785,11 +1785,11 @@ class EpisodeSpansTests(TestCase):
 
 
 class KeyCoversTests(TestCase):
-    """Unit tests for video_library.info._key_covers."""
+    """Unit tests for video_library.info.key_covers."""
 
     @patch(f'{SRC}._range_spans', autospec=True)
     @patch(f'{SRC}._episode_spans', autospec=True)
-    def test__key_covers(t, episode_spans: Mock, range_spans: Mock) -> None:
+    def test_key_covers(t, episode_spans: Mock, range_spans: Mock) -> None:
         plain = item('x.s01e02.mkv', (1, 2), PLAIN)
         moved = moved_video('x.s01e02.mkv', (1, 2), PLAIN)
         en_copy = episode_copy('x.s01e02.en.mkv', (1, 2), PLAIN)
@@ -1815,7 +1815,7 @@ class KeyCoversTests(TestCase):
                 episode_spans.return_value = list(spans)
                 range_spans.return_value = ranges
 
-                ret = info._key_covers(key, new)
+                ret = info.key_covers(key, new)
 
                 t.assertEqual(ret, expected)
 
@@ -1825,7 +1825,7 @@ class KeyCoversTests(TestCase):
             episode_spans.return_value = []
             range_spans.return_value = meets
 
-            ret = info._key_covers('r-key', moved)
+            ret = info.key_covers('r-key', moved)
 
             t.assertTrue(ret)
             episode_spans.assert_called_once_with(['r-key'])
