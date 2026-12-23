@@ -2,7 +2,7 @@
 most bytes of 1 name of a path. It also holds the range of a TMDb id."""
 
 import re
-from unicodedata import combining, normalize
+from unicodedata import category, combining, normalize
 
 JOINERS = re.compile(r'[\s._&+/]+')
 DROPPED = re.compile(r'[^a-z0-9 -]')
@@ -28,15 +28,38 @@ def slug(text: str) -> str:
     Returns
     -------
     str
-        The words of `text`. A hyphen inside a word stays, and other
-        punctuation goes.
+        The words of `text`. A hyphen inside a word stays, a symbol or
+        another dash breaks a word, and other punctuation goes.
     """
-    decomposed = normalize('NFKD', text.lower())
-    bare = ''.join(char for char in decomposed if not combining(char))
-    spaced = JOINERS.sub(' ', bare)
+    broken = ''.join(' ' if _breaks(char) else char for char in _bare(text))
+    spaced = JOINERS.sub(' ', broken)
     kept = DROPPED.sub('', spaced)
     words = LOOSE_HYPHEN.sub(' ', kept)
     return '.'.join(words.split())
+
+
+def _breaks(char: str) -> bool:
+    """Return whether `char` is a symbol, or a dash other than `-`."""
+    return _is_symbol(char) or (category(char) == 'Pd' and char != '-')
+
+
+def _is_symbol(char: str) -> bool:
+    """Return whether `char` is of a Unicode category S."""
+    return category(char).startswith('S')
+
+
+def _bare(text: str) -> str:
+    """Return `text` in lower case and decomposed, without its combining
+    marks, U+0060 and U+00B4. The last 2 stand for an apostrophe."""
+    # NFKD turns U+00B4 into a space and gives U+0060 for its variants.
+    plain = text.replace('\u00b4', '')
+    decomposed = normalize('NFKD', plain.lower())
+    return ''.join(
+        char
+        for char in decomposed
+            if char != '`'
+            and not combining(char)
+    )  # fmt: skip
 
 
 def padded(name: str, width: int) -> str:

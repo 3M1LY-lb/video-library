@@ -3160,6 +3160,21 @@ digit, the question asks for a rule by hand.
 - The show rule of each other file: `show`, `regular_seasons`, and
   `tmdb` from the cache, without `rest`.
 
+The library name of a title holds the words of the title in lower
+case, joined by dots: `a-z`, `0-9`, and a hyphen inside a word. A symbol,
+such as a currency or a mathematical sign, breaks a word, and so does a
+dash other than `-`: a title of 2 words with only a symbol between
+them gives `word.word`. The joiners `.`, `_`, `&`, `+`, and `/` break a
+word as a space does. An apostrophe and each other punctuation mark go
+without a break, and so do U+0060 and U+00B4, 2 symbols that stand for an
+apostrophe in titles.
+
+A held folder whose name joins such 2 words, such as `wordword`, does not
+match its title. `tidy` then asks a question, and a pin ends it.
+`identify` and `add` can give an arrival of that title a new folder beside
+the held folder without a question. So run `tidy` on the held folder
+first, apply its plan, and scan the library again. Then bring the arrival.
+
 The show takes the library name of the cache title, with the year of
 the show when another folder of `shows/` in the save file has that name,
 a year aside. A title that ends in a year word always takes the year of
