@@ -755,12 +755,13 @@ def _tidy(arguments: Namespace) -> int:
     """Write the files of the tidy of 1 library folder, or report a stop
     without a traceback. Print the `plan` command only when the plan of
     the catalog does not stop, because that `plan` stops with the same
-    text."""
+    text. Write each `skipped:` line of the cache to the standard error."""
     kind = FilmTidy if arguments.folder.partition('/')[0] == 'movies' else Tidy
     try:
         cache = _cache(arguments.cache)
         tidy = kind(arguments.folder, arguments.batch, cache)
         tidy.write(arguments.out)
+        _print_skipped(cache)
         if tidy.question:
             _print_question(tidy.question)
             return 0

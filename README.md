@@ -3057,6 +3057,7 @@ the year word (see [`identify`](#identify)). A pin of the whole folder
 name, or else a pin of the words, decides. The command does not look for
 the whole name while an entry of the words is expired or has no year, or
 while an entry does not load.
+A `skipped:` line on the standard error names each such damaged entry.
 
 When the cache holds no single show of the name, the command prints 1
 `question:` line, writes only `listing.tsv` into `--out`, and exits 0.
