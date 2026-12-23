@@ -3126,7 +3126,11 @@ digit, the question asks for a rule by hand.
     folder (see "Inputs"), and its record holds the word of that row.
   - A file in a sample folder, a video without an episode code, and a
     file of a kind that `plan` does not place get `remove` and a
-    ruling.
+    ruling. For a video without an episode code, such as one in
+    `extras/`, the ruling says that `keep` also needs the key of the
+    video in `kept_entries` when the old `INFO.yaml` holds an entry of
+    it (see "Inputs"): the stop of `plan` prints the rule to
+    paste.
   - A subtitle or a thumb with an episode code gets `remove` and a
     ruling `orphan.<n>` when no video of that episode stands in its
     folder. For a file in a subtitle folder, the video stands in the

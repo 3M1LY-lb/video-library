@@ -69,7 +69,13 @@ _HAND = ('remove it', 'place it by a hand row in the folder of the film')
 # recommendation first.
 _CASES = {
     'sample': ('a file in a sample folder', ('remove', 'keep')),
-    'no-code': ('a video without an episode code', ('remove', 'keep')),
+    'no-code': (
+        (
+            'a video without an episode code; when the old INFO.yaml '
+            'holds an entry of it, keep also needs that key in kept_entries'
+        ),
+        ('remove', 'keep'),
+    ),
     'unknown': (
         'a file of a kind that plan does not place',
         ('remove', 'keep'),
