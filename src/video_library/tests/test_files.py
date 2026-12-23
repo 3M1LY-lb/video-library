@@ -297,6 +297,7 @@ class TextCopiesTests(TestCase):
     def test_read(t, os: Mock, escaped: MagicMock) -> None:
         os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
         os.O_NONBLOCK, os.O_NOFOLLOW = O_NONBLOCK, O_NOFOLLOW
+        os.dup.return_value = 7
         text_copies = TextCopies(Path('copies'))
         with t.subTest('opens each part by the descriptor of its folder'):
             os.stat.side_effect = [
@@ -316,7 +317,7 @@ class TextCopiesTests(TestCase):
                 os.open.mock_calls,
                 [
                     call(Path('copies'), O_RDONLY | O_DIRECTORY),
-                    call('a', below, dir_fd=3),
+                    call('a', below, dir_fd=7),
                     call('b', below, dir_fd=4),
                     call(
                         'notes.txt',
@@ -326,7 +327,8 @@ class TextCopiesTests(TestCase):
                 ],
             )
             t.assertEqual(
-                os.close.mock_calls, [call(3), call(4), call(6), call(5)]
+                os.close.mock_calls,
+                [call(7), call(4), call(6), call(5), call(3)],
             )
 
         with t.subTest('closes each folder at a refusal'):
@@ -345,7 +347,7 @@ class TextCopiesTests(TestCase):
                 'bad text copy <a/b/notes.txt>: folder <a/b> is a symbolic '
                 'link; put the folder itself in place of the link',
             )
-            t.assertEqual(os.close.mock_calls, [call(3), call(4)])
+            t.assertEqual(os.close.mock_calls, [call(7), call(4), call(3)])
 
         with t.subTest('names the whole path of a copy that does not open'):
             os.stat.side_effect = FileNotFoundError(

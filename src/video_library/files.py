@@ -206,25 +206,51 @@ class TextCopies:
         copy = PurePosixPath(path)
         try:
             with (
-                _folder_below(self._root, copy.parent) as folder,
+                _named(self._root / path),
+                _open_folder(self._root) as root,
+                folder_below(root, copy.parent) as folder,
                 _regular_file(copy.name, os.O_NOFOLLOW, folder) as file,
             ):
                 return read_limited(file, path, limit)
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
-        except OSError as error:
-            # The error of a call by descriptor names 1 part of the path.
-            raise OSError(
-                error.errno, error.strerror, str(self._root / path)
-            ) from error
 
 
 @contextmanager
-def _folder_below(root: Path, path: PurePosixPath) -> Iterator[int]:
-    """Open the folder at the relative `path` below `root`, and yield its
+def _named(path: Path) -> Iterator[None]:
+    """Name `path` in each OSError of a `with` block. The error of a call
+    by descriptor names at most 1 part of a path."""
+    try:
+        yield
+    except OSError as error:
+        raise OSError(error.errno, error.strerror, str(path)) from error
+
+
+@contextmanager
+def _open_folder(path: Path) -> Iterator[int]:
+    """Open the folder at `path`, which can be a link, and yield its
+    descriptor for the length of a `with` block."""
+    descriptor = os.open(path, _FOLDER_FLAGS)
+    try:
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+@contextmanager
+def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
+    """Open the folder at `path` below an open folder, and yield its
     descriptor for the length of a `with` block. Each folder opens by the
     descriptor of its parent, so that a swap for a link cannot lead out of
-    `root`. `root` itself can be a link.
+    `root`.
+
+    Parameters
+    ----------
+    root
+        The descriptor of the open folder. It stays open.
+    path
+        The relative path of the folder. An empty path gives `root`
+        itself, by a descriptor of its own.
 
     Raises
     ------
@@ -233,7 +259,7 @@ def _folder_below(root: Path, path: PurePosixPath) -> Iterator[int]:
     BadFile
         A folder below `root` is a link.
     """
-    descriptor = os.open(root, _FOLDER_FLAGS)
+    descriptor = os.dup(root)
     try:
         for count, part in enumerate(path.parts, start=1):
             status = os.stat(part, dir_fd=descriptor, follow_symlinks=False)
@@ -308,7 +334,14 @@ class PlanFolder:
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
-        self._check_folders(preview)
+        self._path.mkdir(exist_ok=True)
+        try:
+            with _open_folder(self._path) as root:
+                self._check_folders(root, preview)
+        except BadFile as error:
+            raise BadFile(
+                f'bad plan folder {escaped(str(self._path))}: {error}'
+            ) from error
         self._folder(self._path)
         for name, text in files.items():
             self._file(self._path / name, text)
@@ -322,23 +355,18 @@ class PlanFolder:
                 target, text.encode(), 'preview file', flags=os.O_NOFOLLOW
             )
 
-    def _check_folders(self, preview: dict[str, str]) -> None:
+    def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of
         `preview`, is a link."""
         top = PurePosixPath('preview')
         folders = [top, *((top / name).parent for name in preview)]
         for folder in dict.fromkeys(folders):
-            try:
-                # The write makes a folder that is missing.
-                with (
-                    suppress(FileNotFoundError, NotADirectoryError),
-                    _folder_below(self._path, folder),
-                ):
-                    pass
-            except BadFile as error:
-                raise BadFile(
-                    f'bad plan folder {escaped(str(self._path))}: {error}'
-                ) from error
+            # The write makes a folder that is missing.
+            with (
+                suppress(FileNotFoundError, NotADirectoryError),
+                folder_below(root, folder),
+            ):
+                pass
 
     @property
     def _preview(self) -> Path:
