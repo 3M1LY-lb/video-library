@@ -1,7 +1,7 @@
 from errno import ELOOP, ENXIO
 from io import BytesIO
 from os import O_DIRECTORY, O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch
@@ -12,6 +12,7 @@ from video_library.files import (
     TextCopies,
     _check_inside,
     catalog_text,
+    folder_below,
     read_limited,
     read_whole,
     table_lines,
@@ -305,7 +306,9 @@ class TextCopiesTests(TestCase):
                 for mode in (S_IFDIR, S_IFDIR, S_IFREG)
             ]
             os.open.side_effect = [3, 4, 5, 6]
-            os.fstat.return_value = Mock(spec=['st_mode'], st_mode=S_IFREG)
+            os.fstat.return_value = Mock(
+                spec=['st_mode', 'st_dev'], st_mode=S_IFREG, st_dev=1
+            )
             file = os.fdopen.return_value.__enter__.return_value
             file.read.return_value = b'notes'
 
@@ -362,6 +365,36 @@ class TextCopiesTests(TestCase):
                 str(caught.exception),
                 "[Errno 2] No such file or directory: 'copies/notes.txt'",
             )
+
+
+class FolderBelowTests(TestCase):
+    """Unit tests for video_library.files.folder_below."""
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_folder_on_another_device(
+        t, os: Mock, escaped: MagicMock
+    ) -> None:
+        devices = {3: 1, 5: 1, 6: 2}
+        os.dup.return_value = 4
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFDIR)
+        os.open.side_effect = [5, 6]
+        os.fstat.side_effect = lambda descriptor: Mock(
+            spec=['st_dev'], st_dev=devices[descriptor]
+        )
+
+        with (
+            t.assertRaises(BadFile) as caught,
+            folder_below(3, PurePosixPath('a/b')),
+        ):
+            pass
+
+        t.assertEqual(
+            str(caught.exception),
+            'other device: <a/b>; put the folder on the device of the '
+            'folder above it',
+        )
+        t.assertEqual(os.close.mock_calls, [call(4), call(5), call(6)])
 
 
 class CheckInsideTests(TestCase):

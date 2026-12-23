@@ -4,6 +4,7 @@ from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
 from tracemalloc import get_traced_memory, start, stop
+from typing import Any
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -18,6 +19,21 @@ from video_library.nfo import NFO_LIMIT
 
 # The line breaks of str.splitlines without LF and CR.
 LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
+
+
+def other_device(folder: Path) -> Any:
+    """Return a patch of `os.fstat` that puts `folder` on another device
+    than its parent folder."""
+    fstat = os.fstat
+    inode = folder.stat().st_ino
+
+    def stand_in(descriptor: int) -> os.stat_result:
+        facts = fstat(descriptor)
+        if facts.st_ino != inode:
+            return facts
+        return os.stat_result((*facts[:2], facts.st_dev + 1, *facts[3:]))
+
+    return patch('video_library.files.os.fstat', new=stand_in)
 
 
 class TableLinesTests(TestCase):
@@ -245,6 +261,22 @@ class TextCopiesTests(TestCase):
                     'link; put the folder itself in place of the link',
                 )
 
+    def test_refuses_a_folder_on_another_device(t) -> None:
+        (t.root / 'a' / 'b').mkdir(parents=True)
+        (t.root / 'a' / 'b' / 'notes.txt').write_bytes(b'notes')
+        for folder in ('a', 'a/b'):
+            with t.subTest(folder):
+                device = other_device(t.root / folder)
+
+                with device, t.assertRaises(ValueError) as caught:
+                    t.text_copies.read('a/b/notes.txt')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad text copy a/b/notes.txt: other device: {folder}; '
+                    'put the folder on the device of the folder above it',
+                )
+
     def test_names_the_whole_path_of_a_copy_that_does_not_open(t) -> None:
         (t.root / 'file').write_bytes(b'x')
         for label, path, expected in (
@@ -397,6 +429,23 @@ class PlanFolderTests(TestCase):
                 t.assertEqual(sorted(outside.iterdir()), [])
                 t.assertFalse((t.root / 'plan.tsv').exists())
             rmtree(t.root)
+
+    def test_refuses_a_folder_on_another_device(t) -> None:
+        shows = t.root / 'preview' / 'shows'
+        shows.mkdir(parents=True)
+        device = other_device(shows)
+
+        with device, t.assertRaises(ValueError) as caught:
+            t.plan_folder.write(
+                {'plan.tsv': 'rows\n'}, preview={'shows/INFO.yaml': 'a\n'}
+            )
+
+        t.assertEqual(
+            str(caught.exception),
+            f'bad plan folder {t.root}: other device: preview/shows; put '
+            'the folder on the device of the folder above it',
+        )
+        t.assertEqual(sorted(t.root.rglob('*')), [t.root / 'preview', shows])
 
     def test_refuses_a_linked_preview_folder_without_a_file(t) -> None:
         outside = t.root.parent / 'outside'
