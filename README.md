@@ -2803,7 +2803,9 @@ question: the new path is taken: --label <word>
 question: a namesake below a show: --type film or --type series
 question: a show of this title: --type film or --type series
 question: no video in the folder: give a folder with 1 video
-question: <n> videos in the folder: give a folder with 1 video
+question: <n> videos in the folder: --type series
+question: <n> videos in the folder: give a folder with 1 video, or
+  --type series for a season folder
 question: the library holds the show at another name: run tidy on it first,
   or merge its 2 folders by hand
 question: the library holds the show at another name: run tidy on it first,
@@ -2826,6 +2828,9 @@ question: a name of the new path passes 255 bytes: write the rule by hand
 question: the match fits a path outside the arrival: rename the arrival folder
 question: another arrival gets the path: identify 1 folder with --label <word>
 ```
+
+The line with only `--type series` stands for a folder where each video
+name holds an episode code.
 
 A field after a tab holds data, such as `stop=`, `refusal=`, `path=` and
 `holds=`; the remedy ends the first field. The `match` of a rule starts

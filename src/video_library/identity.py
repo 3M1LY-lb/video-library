@@ -755,11 +755,22 @@ class Identity:
                 [
                     (
                         f'question: {len(self._videos)} videos in the '
-                        'folder: give a folder with 1 video'
+                        f'folder: {self._videos_way}'
                     )
                 ]
             ]
         return []
+
+    @property
+    def _videos_way(self) -> str:
+        """The way out of a film folder with 2 or more videos: only the flag
+        of a series when each video name states a season."""
+        names = (path.rpartition('/')[2] for path in self._videos)
+        if all(ReleaseName(name).season is not None for name in names):
+            return '--type series'
+        return (
+            'give a folder with 1 video, or --type series for a season folder'
+        )
 
     @cached_property
     def _held_questions(self) -> list[list[str]]:
