@@ -6,29 +6,64 @@ from .placement import ARTWORK
 
 
 class Film:
-    """The layout of one film folder in the library: the names that the
-    rule of the film gives."""
+    """The layout of one film folder in the library, and the names of one
+    copy of the film in it.
 
-    def __init__(self, rule: Rule) -> None:
-        self._rule = rule
+    Parameters
+    ----------
+    name
+        The library name of the film, such as `film.one.2001`.
+    label
+        The label of the copy, or an empty text for the plain copy.
+    collection
+        The folder name of the collection of the film, or an empty text.
+    order
+        The order tag of the film in the collection, such as `001.0`, or
+        an empty text.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        label: str = '',
+        collection: str = '',
+        order: str = '',
+    ) -> None:
+        self._name = name
+        self._label = label
+        self._collection = collection
+        self._order = order
+
+    @classmethod
+    def of(cls, rule: Rule) -> 'Film':
+        """Return the film of a catalog rule.
+
+        Parameters
+        ----------
+        rule
+            A rule with `movie`, or with `collection` alone.
+
+        Returns
+        -------
+        Film
+            The film with the movie of `rule` as its name, and with its
+            label, its collection, and its order.
+        """
+        return cls(rule.movie, rule.label, rule.collection, rule.order)
 
     @property
     def folder(self) -> str:
-        """The folder of the film: `movies/<movie>`,
-        `movies/<collection>/<order>.<movie>` for a film with an order in a
-        collection, or `movies/<collection>/<movie>` for a film without
+        """The folder of the film: `movies/<name>`,
+        `movies/<collection>/<order>.<name>` for a film with an order in a
+        collection, or `movies/<collection>/<name>` for a film without
         one."""
-        if self._rule.order:
+        if self._order:
             return Layout(
-                'movies',
-                self._rule.collection,
-                f'{self._rule.order}.{self._rule.movie}',
+                'movies', self._collection, f'{self._order}.{self._name}'
             ).folder
-        if self._rule.collection:
-            return Layout(
-                'movies', self._rule.collection, self._rule.movie
-            ).folder
-        return Layout('movies', self._rule.movie).folder
+        if self._collection:
+            return Layout('movies', self._collection, self._name).folder
+        return Layout('movies', self._name).folder
 
     def path(self, extension: str) -> str:
         """Return the library path of a video of the film.
@@ -41,18 +76,17 @@ class Film:
         Returns
         -------
         str
-            The path in `folder`, with the movie and the label of the
-            copy as its stem.
+            The path in `folder`, with `stem` as its stem.
         """
         return f'{self.folder}/{self.stem}.{extension}'
 
     @property
     def stem(self) -> str:
-        """The stem of a video of the film: the movie, with the label of
+        """The stem of a video of the film: the name, with the label of
         the copy after it, if any."""
-        if self._rule.label:
-            return f'{self._rule.movie}.{self._rule.label}'
-        return self._rule.movie
+        if self._label:
+            return f'{self._name}.{self._label}'
+        return self._name
 
     def picture_path(self, path: str, extension: str) -> str:
         """Return the library path of a picture of the film.
@@ -87,6 +121,6 @@ class Film:
         Returns
         -------
         str
-            The end of `stem` after the movie and the dot after it.
+            The end of `stem` after the name and the dot after it.
         """
-        return stem.removeprefix(self._rule.movie).removeprefix('.')
+        return stem.removeprefix(self._name).removeprefix('.')

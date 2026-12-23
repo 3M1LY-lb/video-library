@@ -1070,7 +1070,7 @@ class LibraryTests(TestCase):
 
     @patch(f'{SRC}.Film', autospec=True)
     def test__film_folders(t, film_class: Mock) -> None:
-        film_class.side_effect = lambda film: Mock(
+        film_class.of.side_effect = lambda film: Mock(
             spec=['folder'], folder=f'{film.movie} folder'
         )
         t.library._placements = {
@@ -1096,7 +1096,7 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, {'a folder', 'b folder'})
         films = [t.library._rules['a.mkv'], t.library._rules['b.mkv']]
-        t.assertEqual(film_class.mock_calls, [call(film) for film in films])
+        t.assertEqual(film_class.mock_calls, [call.of(film) for film in films])
 
     def test__nfo_folders(t) -> None:
         t.library._nfo_targets = {'f/f.nfo': 'movies/x/010.0.a/a.nfo'}
@@ -2312,6 +2312,7 @@ class LibraryTests(TestCase):
     def test__target(
         t, extra_path: Mock, kept_target: Mock, film_class: Mock
     ) -> None:
+        film_class.of.return_value = film_class.return_value
         t.library._rules = {
             'x/c.mkv': rule(collection='coll', extra=True),
             'shows/x/s01/x.kept.mkv': rule(action='keep'),
@@ -2350,7 +2351,7 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 'film path')
             t.assertEqual(
-                film_class.mock_calls, [call(film), call().path('mkv')]
+                film_class.mock_calls, [call.of(film), call().path('mkv')]
             )
 
     def test__library_shows(t) -> None:
@@ -4660,6 +4661,7 @@ class LibraryTests(TestCase):
 
     @patch(f'{SRC}.Film', autospec=True)
     def test__plain_copy(t, film_class: Mock) -> None:
+        film_class.of.return_value = film_class.return_value
         film_class.return_value.label_of.side_effect = {
             'one': '',
             'one.extended': 'extended',
@@ -4679,14 +4681,10 @@ class LibraryTests(TestCase):
             )
 
             t.assertEqual(ret, 'movies/one/one.mkv')
+            t.assertEqual(film_class.of.mock_calls, [call(film), call(film)])
             t.assertEqual(
-                film_class.mock_calls,
-                [
-                    call(film),
-                    call().label_of('one.extended'),
-                    call(film),
-                    call().label_of('one'),
-                ],
+                film_class.return_value.label_of.mock_calls,
+                [call('one.extended'), call('one')],
             )
 
         with t.subTest('finds none of two labelled copies of a film'):
@@ -5129,6 +5127,7 @@ class ArtworkTargetTests(TestCase):
 
     @patch(f'{SRC}.Film', autospec=True)
     def test__artwork_target(t, film_class: Mock) -> None:
+        film_class.of.return_value = film_class.return_value
         film_class.return_value.folder = 'film folder'
         film_class.return_value.picture_path.return_value = 'picture path'
 
@@ -5136,7 +5135,7 @@ class ArtworkTargetTests(TestCase):
             film = rule(movie='m.2001')
             ret = library._artwork_target('f/.actors/A_B.jpg', film, 'jpg')
             t.assertEqual(ret, 'film folder/.actors/A_B.jpg')
-            t.assertEqual(film_class.mock_calls, [call(film)])
+            film_class.of.assert_called_once_with(film)
 
         with t.subTest('takes the picture path of the film'):
             film_class.reset_mock()
@@ -5145,7 +5144,10 @@ class ArtworkTargetTests(TestCase):
             t.assertEqual(ret, 'picture path')
             t.assertEqual(
                 film_class.mock_calls,
-                [call(film), call().picture_path('l/m-clearlogo.png', 'png')],
+                [
+                    call.of(film),
+                    call().picture_path('l/m-clearlogo.png', 'png'),
+                ],
             )
 
 

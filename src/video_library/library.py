@@ -899,7 +899,7 @@ class Library:
     def _film_folders(self) -> set[str]:
         """The film folder of each placed film with an order."""
         return {
-            Film(self._rules[path]).folder
+            Film.of(self._rules[path]).folder
             for path, placement in self._placements.items()
                 if placement.kind == 'movie'
                 and self._rules[path].order
@@ -1102,7 +1102,7 @@ class Library:
         elif name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems:
             return self._video_of(path)
         else:
-            folder = Film(self._rules[path]).folder
+            folder = Film.of(self._rules[path]).folder
             media = self._film_media.get(folder)
             videos = [
                 copy.source
@@ -1543,7 +1543,7 @@ class Library:
                 )
             return new
         if kind == 'movie':
-            return Film(rule).path(placement.extension)
+            return Film.of(rule).path(placement.extension)
         if kind == 'tvshow':
             return Layout.of(_rule_folder(rule)).show_nfo
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
@@ -1810,7 +1810,7 @@ class Library:
         show of the rule of a file: the candidates of `_rule_video`."""
         rule = self._rules[path]
         if rule and rule.movie:
-            film = Film(rule)
+            film = Film.of(rule)
             stem = film.stem
             media = self._film_media.get(film.folder)
             return [
@@ -1840,7 +1840,7 @@ class Library:
             PurePosixPath(self._video_targets[copy]).stem for copy in copies
         ]
         if rule.movie:
-            labels = [Film(rule).label_of(stem) for stem in stems]
+            labels = [Film.of(rule).label_of(stem) for stem in stems]
         else:
             labels = [self._rules[copy].label for copy in copies]
         plain_stems = [
@@ -1955,7 +1955,7 @@ def removed_files(files: list[ListedFile]) -> frozenset[str]:
 def _rule_folder(rule: Rule) -> str:
     """Return the library folder that a rule targets."""
     if rule.movie:
-        return Film(rule).folder
+        return Film.of(rule).folder
     if rule.show:
         return Layout('shows', rule.show).folder
     return rule.other
@@ -2001,7 +2001,7 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     name = path.rsplit('/', 1)[-1]
     if '/.actors/' in f'/{path}':
         return f'{_rule_folder(rule)}/.actors/{name}'
-    return Film(rule).picture_path(path, extension)
+    return Film.of(rule).picture_path(path, extension)
 
 
 def _holds_label(path: str, label: str) -> bool:

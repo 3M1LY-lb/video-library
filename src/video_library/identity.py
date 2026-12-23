@@ -352,7 +352,7 @@ class Identity:
         """The folder of the film of the rule, or an empty text."""
         if self._rule is None or self._kind.key != 'movie':
             return ''
-        return Film(self._rule).folder
+        return Film.of(self._rule).folder
 
     @cached_property
     def _rule(self) -> Rule | None:
@@ -610,7 +610,7 @@ class Identity:
             return Layout('shows', self._rule.show).folder
         if len(self._videos) != 1:
             return ''
-        return Film(self._rule).path(self._extension)
+        return Film.of(self._rule).path(self._extension)
 
     @cached_property
     def _extension(self) -> str:
