@@ -1961,32 +1961,41 @@ class TidyTests(TestCase):
         )
 
     @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda v: f'<{v}>')
+    @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._renamed', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
-    def test_whole_title_notes(t, _steps: PropertyMock, escaped: Mock) -> None:
-        for label, step, notes in (
+    def test_whole_title_notes(
+        t,
+        _steps: PropertyMock,
+        _renamed: PropertyMock,
+        note: PropertyMock,
+        escaped: Mock,
+    ) -> None:
+        whole = tidy._Step('title', KEYS, title='Whole', parts=2)
+        equal = tidy._Step('title', KEYS, title='Equal')
+        ruling = tidy._Step('ruling', KEYS, 'two-codes', 'First')
+        moved = ('shows/x/a.mkv',)
+        line = (
+            "note: the video '<shows/x/a.mkv>' of 2 episodes takes the title "
+            "'<Whole>', without its part markers"
+        )
+        for label, step, renamed, stop, notes in (
+            ('names a video of a new name', whole, moved, '', [line]),
+            ('is empty for a video of no new name', whole, (), '', []),
             (
-                'names a title without its part markers',
-                tidy._Step('title', KEYS, title='Whole', parts=2),
-                [
-                    (
-                        "note: the video '<shows/x/a.mkv>' of 2 episodes "
-                        "takes the title '<Whole>', without its part markers"
-                    ),
-                ],
+                'names each video when the plan stops',
+                whole,
+                (),
+                'note: n',
+                [line],
             ),
-            (
-                'is empty for equal titles',
-                tidy._Step('title', KEYS, title='Equal'),
-                [],
-            ),
-            (
-                'is empty for a ruling',
-                tidy._Step('ruling', KEYS, 'two-codes', 'First'),
-                [],
-            ),
+            ('is empty for equal titles', equal, moved, '', []),
+            ('is empty for a ruling', ruling, moved, '', []),
         ):
             with t.subTest(label):
                 _steps.return_value = {'shows/x/a.mkv': step}
+                _renamed.return_value = frozenset(renamed)
+                note.return_value = stop
 
                 ret = t.tidy.whole_title_notes
 

@@ -3046,6 +3046,70 @@ class WholeTitlePlanTests(TestCase):
                 )
                 t.assertEqual(rulings, [ruling] if ruling else [])
 
+    def test_whole_title_notes(t) -> None:
+        old, new = 'Show.X.S01E01E02-GRP.mkv', 'show.x.s01e01e02.a.mkv'
+        other = 'Show.X.S01E03E04-GRP.mkv'
+        old_folder = 'shows/Show X 720p'
+        done = [0, 0, 0]
+        for label, show, names, expected, videos in (
+            ('a new name', SHOW, [old], done, [(old, 'A')]),
+            ('the exact new name', SHOW, [new], done, []),
+            (
+                'another letter case',
+                SHOW,
+                ['Show.X.S01E01E02.A.mkv'],
+                done,
+                [],
+            ),
+            ('1 of 2 new names', SHOW, [new, other], done, [(other, 'B')]),
+            (
+                'a new folder name',
+                old_folder,
+                [new],
+                [0, *done],
+                [(new, 'A')],
+            ),
+            (
+                'a plan that stops',
+                SHOW,
+                [new, other, 'Subs/2_English.srt'],
+                [0, 1, 1],
+                [(other, 'B'), (new, 'A')],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+                document = proof_document()
+                document['facts']['seasons'][1]['episodes'] = [
+                    {'number': number, 'title': title}
+                    for number, title in enumerate(
+                        ('A (1)', 'A (2)', 'B (1)', 'B (2)'), start=1
+                    )
+                ]
+
+                codes, printed, _, _ = proof_run(
+                    base,
+                    show,
+                    show != SHOW,
+                    [f'{SHOW}/{name}' for name in names],
+                    document,
+                )
+
+                t.assertEqual(codes, expected, printed)
+                t.assertEqual(
+                    [
+                        line
+                        for line in printed.splitlines()
+                            if line.startswith('note: the video')
+                    ],
+                    [
+                        f"note: the video '{show}/{name}' of 2 episodes "
+                        f"takes the title '{title}', without its part markers"
+                        for name, title in videos
+                    ],
+                )  # fmt: skip
+
 
 def noted(printed: str) -> list[str]:
     """Return each line of `printed` that is a note of a title."""
