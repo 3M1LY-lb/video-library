@@ -128,6 +128,13 @@ class ShowTitleTests(TestCase):
                 'Show.1999.2001.S02',
                 'show.1999.2001',
             ),
+            (
+                'a title with a symbol between 2 words',
+                ['show.x'],
+                [show(1001, 'Show\u221eX', 2001)],
+                'Show.X.2001.S02',
+                'show.x',
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')

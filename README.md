@@ -2921,6 +2921,9 @@ in the field `path=`, and the show then gets no `new` record and no table:
 - Another show holds the folder of the name, for example when the cache
   and the arrival give no year. Write the rule of the show by hand.
 
+A held folder whose name joins 2 words of the title can give no question:
+[`tidy`](#tidy) states the case and the way out.
+
 After the records, each folder without a question gets 1 `[[rule]]`
 table, after a blank line: `match`, `movie`, or `show` with
 `--type series`, then `tmdb` and the key of each flag. The catalog reads

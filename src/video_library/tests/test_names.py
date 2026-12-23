@@ -25,6 +25,33 @@ class SlugTests(TestCase):
             ('(round) [square]', 'round.square'),
             ('x&y', 'x.y'),
             ('3.0+1.0', '3.0.1.0'),
+            ('owner\u2019s word', 'owners.word'),
+            ('owner`s word', 'owners.word'),
+            ('owner\u00b4s word', 'owners.word'),
+            ('owner\uff40s word', 'owners.word'),
+            ('owner\u1fefs word', 'owners.word'),
+            ('Word:Word', 'wordword'),
+        ):
+            with t.subTest(text):
+                ret = slug(text)
+                t.assertEqual(ret, expected)
+
+    def test_symbols(t) -> None:
+        for text, expected in (
+            ('Word\u221eWord', 'word.word'),
+            ('Word$Word', 'word.word'),
+            ('Word^Word', 'word.word'),
+            ('Word\u2665Word', 'word.word'),
+        ):
+            with t.subTest(text):
+                ret = slug(text)
+                t.assertEqual(ret, expected)
+
+    def test_dashes(t) -> None:
+        for text, expected in (
+            ('Word\u2013Word', 'word.word'),
+            ('Word\u2014Word', 'word.word'),
+            ('Word\uff0dWord', 'word-word'),
         ):
             with t.subTest(text):
                 ret = slug(text)

@@ -1316,6 +1316,7 @@ class IdentifyTests(TestCase):
         with t.subTest('passes the flags of 1 folder'):
             t.identities.reset_mock()
             t.identities.return_value = [free]
+            free.symbol_note = ''
 
             ret = cli._identify(
                 identify_arguments(
