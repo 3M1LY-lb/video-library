@@ -707,11 +707,11 @@ def _add(arguments: Namespace) -> int:
 def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     """Write the plan of the addition of the arrivals `found` and print it,
     or report a stop without a traceback. Each identity of `found` holds
-    the root folder of the call. A call without a streams file prints a
-    note. The lines of `_next_commands` come last. A note replaces them when
-    a line holds a backslash or a character that does not print. A shell
-    that reads a backslash inside single quotes as an escape splits such a
-    word."""
+    the root folder of the call. The symbol note of each identity follows
+    the plan. A call without a streams file prints a note. The lines of
+    `_next_commands` come last. A note replaces them when a line holds a
+    backslash or a character that does not print. A shell that reads a
+    backslash inside single quotes as an escape splits such a word."""
     try:
         addition = Addition(
             arguments.batch, found, found[0].root, arguments.streams
@@ -723,6 +723,9 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     except PLAN_STOPS as stop:
         _print_stop(stop)
         return 1
+    for identity in found:
+        if identity.symbol_note:
+            _print(identity.symbol_note)
     if arguments.streams is None:
         _print('note: no --streams file: the plan holds no stream facts')
     commands = _next_commands(arguments.out, found[0].root)

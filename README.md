@@ -3054,6 +3054,10 @@ plan, each option with its value as 1 word quoted for a shell. When
 print, a note replaces the 3 lines. Give the journal of the plan in place of
 `<journal>`. Each line shows each control character in its escape form.
 
+Before the note on `--streams`, the command prints the `note:` line of
+`identify` for each film title that loses a symbol in its name. The rule
+that the line names stands in `catalog.toml` of the plan folder.
+
 The command has 4 limits:
 
 - An `INFO.yaml` file of a new folder stops the plan with
