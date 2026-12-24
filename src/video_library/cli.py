@@ -561,8 +561,7 @@ def _lookup(arguments: Namespace) -> int:
         _print(f'lookup stopped: {stop}')
         return 1
     finally:
-        for line in cache.skipped:
-            sys.stderr.write(f'{line}\n')
+        _print_skipped(cache)
     for line in lines:
         print_record(line)
     return 0
