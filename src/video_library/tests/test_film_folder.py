@@ -312,6 +312,43 @@ class FilmFolderTests(TestCase):
 
         has_year_word.assert_called_with(t.film_folder, entry)
 
+    @patch(f'{SRC}.FilmFolder.library_name', autospec=True)
+    def test_hand_name(t, library_name: Mock) -> None:
+        entry = Mock(spec=film_folder.Entry, year=2001)
+        part = '3d.tab.f1.2001'
+        hand = 'f1.2001'
+        for label, name, title_name, stems, expected in (
+            ('a 3D copy', hand, part, ['f1.2001.3d.hsbs'], hand),
+            ('signs', 'F1 (2001)', part, ['F1 (2001).3D.HSBS'], hand),
+            ('the old order', hand, part, ['f1.2001.ou.3d'], hand),
+            ('2 videos', hand, part, [hand, 'f1.2001.3d.hsbs'], hand),
+            ('a plain copy', hand, part, [hand], ''),
+            ('another stem', hand, part, ['f2.2001.3d.hsbs'], ''),
+            ('a word after it', hand, part, ['f1.2001.3d.hsbs.a'], ''),
+            ('no 3D part', hand, 'f.1.2001', ['f1.2001.3d.hsbs'], ''),
+            ('no year', 'f1', part, ['f1.3d.hsbs'], ''),
+            ('another year', 'f1.2002', part, ['f1.2002.3d.hsbs'], ''),
+            ('a 3D part', '3d.sbs.2001', part, ['3d.sbs.2001.3d.hsbs'], ''),
+        ):
+            with t.subTest(label):
+                library_name.return_value = title_name
+                t.film_folder._name = name
+                videos = [f'movies/F1/{stem}.mkv' for stem in stems]
+
+                ret = t.film_folder.hand_name(entry, videos)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('no year in the cache'):
+            entry.year = None
+            library_name.return_value = part
+            t.film_folder._name = hand
+
+            ret = t.film_folder.hand_name(entry, ['a/f1.2001.3d.hsbs.mkv'])
+
+            t.assertEqual(ret, hand)
+            library_name.assert_called_with(t.film_folder, entry)
+
 
 class FilmVideosTests(TestCase):
     """Unit tests for video_library.film_folder.film_videos."""

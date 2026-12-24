@@ -8,6 +8,7 @@ from .film_title import FilmTitle
 from .folder_name import FolderName
 from .held_title import held_by_year, held_entries, held_id
 from .kodi import clean_title
+from .library import count_3d_parts, is_3d_label
 from .names import joined, slug
 from .paths import is_video
 from .tmdb import Cache, Entry, Miss, OtherYear
@@ -219,6 +220,60 @@ class FilmFolder:
         """
         year = None if self.has_year_word(entry) else self.year
         return FilmTitle(entry.title, entry.year, year).name
+
+    def hand_name(self, entry: Entry, videos: Iterable[str]) -> str:
+        """Return the name by hand that the folder keeps in place of its
+        library name.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the film.
+        videos
+            The paths of the videos of the folder that can be the film.
+
+        Returns
+        -------
+        str
+            The name of the folder in the form of `_has_hand_form`, when the
+            library name holds a 3D part and a video has the name of the
+            folder and a 3D label; or an empty text.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache folder is a symbolic link.
+        """
+        name = slug(self._name)
+        stems = [
+            slug(video.rpartition('/')[2].rpartition('.')[0])
+            for video in videos
+        ]
+        is_labelled = any(
+            stem.startswith(f'{name}.')
+            and is_3d_label(stem.removeprefix(name))
+            for stem in stems
+        )
+        is_kept = (
+            self._has_hand_form(entry)
+            and is_labelled
+            and count_3d_parts(self.library_name(entry))
+        )
+        return name if is_kept else ''
+
+    def _has_hand_form(self, entry: Entry) -> bool:
+        """Return whether the name can be a name by hand of the film of
+        `entry`: it holds the year of the film and no 3D part. Without a year
+        in the cache, it holds any year, and `tidy` asks about that year."""
+        name = slug(self._name)
+        year = FolderName(name).year
+        return (
+            year is not None
+            and entry.year in (None, year)
+            and not count_3d_parts(name)
+        )
 
 
 def film_videos(folder: str, paths: Iterable[str]) -> list[str]:

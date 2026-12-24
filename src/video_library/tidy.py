@@ -2550,14 +2550,10 @@ class FilmTidy(_Tidy):
 
     @cached_property
     def _movie(self) -> str:
-        """The library name of the film, or the name of the target folder
-        when `check` refuses the 3D label beside a title with a 3D part and
-        the video has a name by hand (`_hand_label`). Raises as `_entry`
-        does."""
-        name = self._film_folder.library_name(self._entry)
-        if self._hand_label and count_3d_parts(name):
-            return slug(self._name)
-        return name
+        """The name by hand of the target folder (`FilmFolder.hand_name`), or
+        else the library name of the film. Raises as `_entry` does."""
+        hand_name = self._film_folder.hand_name(self._entry, self._copies)
+        return hand_name or self._film_folder.library_name(self._entry)
 
     def _step(self, path: str) -> '_Step':
         """Return the step of the saved file `path` below the target

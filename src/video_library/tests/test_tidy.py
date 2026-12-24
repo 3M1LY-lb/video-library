@@ -4866,31 +4866,26 @@ class FilmTidyTests(TestCase):
         t.assertEqual(ret, 'movie = "film.x"\ntmdb = 1001\n')
 
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
-    @patch(f'{SRC}.FilmTidy._name', new_callable=PropertyMock)
-    @patch(f'{SRC}.FilmTidy._hand_label', new_callable=PropertyMock)
-    def test__movie(
-        t, _hand_label: PropertyMock, _name: PropertyMock, _entry: PropertyMock
-    ) -> None:
-        film_folder = Mock(spec=['library_name'])
+    @patch(f'{SRC}.FilmTidy._copies', ['movies/x/a.mkv'])
+    def test__movie(t, _entry: PropertyMock) -> None:
+        film_folder = Mock(spec=['hand_name', 'library_name'])
+        film_folder.library_name.return_value = 'film.x.2001'
         t.tidy._film_folder = film_folder
-        _name.return_value = 'Tale (2003)'
-        for label, title_name, hand_label, movie in (
-            ('the name of the title', 'film.x.2001', '3d.sbs', 'film.x.2001'),
-            ('a title with a 3D part', '3d.tab.2001', '', '3d.tab.2001'),
-            ('the name by hand', '3d.tab.2001', '3d.sbs', 'tale.2003'),
+        for label, hand_name, movie in (
+            ('the name of the title', '', 'film.x.2001'),
+            ('the name by hand', 'tale.2001', 'tale.2001'),
         ):
             with t.subTest(label):
                 vars(t.tidy).pop('_movie', None)
-                film_folder.library_name.reset_mock()
-                film_folder.library_name.return_value = title_name
-                _hand_label.return_value = hand_label
+                film_folder.hand_name.return_value = hand_name
 
                 ret = t.tidy._movie
 
                 t.assertEqual(ret, movie)
-                film_folder.library_name.assert_called_once_with(
-                    _entry.return_value
-                )
+        film_folder.hand_name.assert_called_with(
+            _entry.return_value, ['movies/x/a.mkv']
+        )
+        film_folder.library_name.assert_called_once_with(_entry.return_value)
 
     @patch(f'{SRC}.Film', autospec=True)
     @patch(

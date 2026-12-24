@@ -21,7 +21,6 @@ from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle
 from .folder_name import FolderName
 from .kodi import clean_title
-from .library import count_3d_parts, is_3d_label
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, joined, long_names, slug, symbol_note
 from .paths import Layout, is_video
@@ -983,44 +982,22 @@ class Identity:
             if in_collection:
                 return _collection_question(folder.place.top)
             return ''
-        hand_name = '' if in_collection else self._hand_name(folder, name)
+        videos = film_videos(folder.path, self._listed_paths)
+        hand_name = (
+            '' if in_collection else film.hand_name(self._answer.entry, videos)
+        )
         if folder.untagged == hand_name:
             return f'{head}write the rule by hand with movie = "{hand_name}"'
         name = hand_name or name
         # `tidy` stops at such a folder, or asks for its year.
         if (
             in_collection
-            or len(film_videos(folder.path, self._listed_paths)) > 1
+            or len(videos) > 1
             or film.year not in (None, self._answer.entry.year)
             or is_year_word
         ):
             return f'{head}rename its folder by hand to {name}'
         return f'{head}{_rename_way(folder.untagged, name)}'
-
-    def _hand_name(self, folder: Folder, name: str) -> str:
-        """Return the name by hand that `tidy` keeps for `folder` in place
-        of the library name `name`, or an empty text. `name` holds a 3D part.
-        The name by hand holds the year of the film and no 3D part. When the
-        cache gives no year, it holds any year, and `tidy` asks about that
-        year. A video of the folder has that name and a 3D label."""
-        hand_name = slug(folder.untagged)
-        year = FolderName(hand_name).year
-        stems = [
-            slug(video.rpartition('/')[2].rpartition('.')[0])
-            for video in film_videos(folder.path, self._listed_paths)
-        ]
-        kept = (
-            count_3d_parts(name)
-            and not count_3d_parts(hand_name)
-            and year is not None
-            and self._answer.entry.year in (None, year)
-            and any(
-                stem.startswith(f'{hand_name}.')
-                and is_3d_label(stem.removeprefix(hand_name))
-                for stem in stems
-            )
-        )
-        return hand_name if kept else ''
 
     @cached_property
     def _joins(self) -> bool:

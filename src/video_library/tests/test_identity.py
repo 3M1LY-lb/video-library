@@ -1551,8 +1551,12 @@ class IdentityTests(TestCase):
                     untagged=untagged,
                 )
                 film = Mock(
-                    spec=['has_year_word', 'library_name', 'year'], year=2001
-                )
+                    spec=[
+                        'hand_name', 'has_year_word', 'library_name', 'year'
+                    ],
+                    year=2001,
+                )  # fmt: skip
+                film.hand_name.return_value = ''
                 film.library_name.return_value = name
                 film.has_year_word.return_value = False
 
@@ -1592,8 +1596,12 @@ class IdentityTests(TestCase):
                     untagged=name,
                 )
                 film = Mock(
-                    spec=['has_year_word', 'library_name', 'year'], year=year
-                )
+                    spec=[
+                        'hand_name', 'has_year_word', 'library_name', 'year'
+                    ],
+                    year=year,
+                )  # fmt: skip
+                film.hand_name.return_value = ''
                 film.library_name.return_value = name
                 film.has_year_word.return_value = name == 'f.2049'
 
@@ -1621,9 +1629,8 @@ class IdentityTests(TestCase):
     @patch.object(
         identity.Identity, '_name_taken', autospec=True, return_value=False
     )
-    @patch.object(identity.Identity, '_hand_name', autospec=True)
     def test__name_question_of_a_3d_title(
-        t, _hand_name: Mock, _name_taken: Mock, film_videos: Mock
+        t, _name_taken: Mock, film_videos: Mock
     ) -> None:
         t.identity._listed_paths = ['movies/a']
         t.identity._keys = {}
@@ -1646,7 +1653,6 @@ class IdentityTests(TestCase):
             ('in a collection', hand, hand, 'c', 1, rename + name),
         ):
             with t.subTest(label):
-                _hand_name.return_value = hand_name
                 film_videos.return_value = ['v'] * videos
                 folder = Mock(
                     spec=['path', 'place', 'untagged'],
@@ -1657,61 +1663,18 @@ class IdentityTests(TestCase):
                     untagged=untagged,
                 )
                 film = Mock(
-                    spec=['has_year_word', 'library_name', 'year'], year=2001
-                )
+                    spec=[
+                        'hand_name', 'has_year_word', 'library_name', 'year'
+                    ],
+                    year=2001,
+                )  # fmt: skip
+                film.hand_name.return_value = hand_name
                 film.has_year_word.return_value = False
                 film.library_name.return_value = name
 
                 ret = t.identity._name_question(folder, film)
 
                 t.assertEqual(ret, expected)
-
-    @patch(f'{SRC}.film_videos', autospec=True)
-    def test__hand_name(t, film_videos: Mock) -> None:
-        t.identity._listed_paths = ['movies/a']
-        entry = Mock(spec=identity.Entry, year=2001)
-        t.identity._answer = identity._Answer([], entry, '')
-        part = '3d.tab.f1.2001'
-        hand = 'f1.2001'
-        for label, untagged, name, stems, expected in (
-            ('a 3D copy', hand, part, ['f1.2001.3d.hsbs'], hand),
-            ('signs', 'F1 (2001)', part, ['F1 (2001).3D.HSBS'], hand),
-            ('the old order', hand, part, ['f1.2001.ou.3d'], hand),
-            ('2 videos', hand, part, [hand, 'f1.2001.3d.hsbs'], hand),
-            ('a plain copy', hand, part, [hand], ''),
-            ('another stem', hand, part, ['f2.2001.3d.hsbs'], ''),
-            ('a word after it', hand, part, ['f1.2001.3d.hsbs.a'], ''),
-            ('no 3D part', hand, 'f.1.2001', ['f1.2001.3d.hsbs'], ''),
-            ('no year', 'f1', part, ['f1.3d.hsbs'], ''),
-            ('another year', 'f1.2002', part, ['f1.2002.3d.hsbs'], ''),
-            ('a 3D part', '3d.sbs.2001', part, ['3d.sbs.2001.3d.hsbs'], ''),
-        ):
-            with t.subTest(label):
-                folder = Mock(
-                    spec=['path', 'untagged'],
-                    path='movies/F1',
-                    untagged=untagged,
-                )
-                film_videos.return_value = [
-                    f'movies/F1/{stem}.mkv' for stem in stems
-                ]
-
-                ret = t.identity._hand_name(folder, name)
-
-                t.assertEqual(ret, expected)
-
-        with t.subTest('no year in the cache'):
-            entry.year = None
-            folder = Mock(
-                spec=['path', 'untagged'], path='movies/F1', untagged=hand
-            )
-            film_videos.return_value = ['movies/F1/f1.2001.3d.hsbs.mkv']
-
-            ret = t.identity._hand_name(folder, part)
-
-            t.assertEqual(ret, hand)
-
-        film_videos.assert_called_with('movies/F1', ['movies/a'])
 
     def test__joins(t) -> None:
         t.tree.folders = {'movies/f1': None}
