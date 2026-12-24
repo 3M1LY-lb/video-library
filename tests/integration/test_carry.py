@@ -1667,6 +1667,22 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+        with t.subTest('2 letter cases of 1 episode code stop the plan'):
+            info = info_of(entry('s01e02', '480p'), entry('S01E02', '576p'))
+            inputs = inputs_of(t.base / 'twin', info, PLAIN_CATALOG)
+            out = t.base / 'twin/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'keys s01e02 and S01E02 of shows/x/INFO.yaml name the same '
+                'episodes: remove one of them in the old file and its copy, '
+                'then scan the drive again',
+            )
+            t.assertFalse(out.exists())
+
         with t.subTest('an old INFO.yaml without a copy stops the plan'):
             inputs = inputs_of(t.base / 'n', OLD_INFO, PLAIN_CATALOG)
             copy = inputs['texts'] / 'shows/x/INFO.yaml'

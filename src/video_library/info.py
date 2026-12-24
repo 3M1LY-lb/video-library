@@ -1007,6 +1007,17 @@ class InfoText:
                 f'block of it in {OLD_FILES}'
             )
 
+    def refuse_twin_keys(self) -> None:
+        """Raise the stop at 2 keys of 1 section that name the same episodes
+        in 2 forms, such as `s01e01` and `S01E01`.
+
+        Raises
+        ------
+        ValueError
+            The text holds 2 such keys under `files` or under `crc32`.
+        """
+        raise NotImplementedError
+
     @property
     def repeated_keys(self) -> dict[str, int]:
         """The count of each key under `files` that the text holds more

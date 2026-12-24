@@ -1603,6 +1603,42 @@ class InfoTextTests(TestCase):
                 'then scan the drive again',
             )
 
+    @patch.object(InfoText, 'crc32', new_callable=PropertyMock)
+    @patch.object(InfoText, 'entries', new_callable=PropertyMock)
+    def test_refuse_twin_keys(t, entries: Mock, crc32: Mock) -> None:
+        entries.return_value = {
+            's01e01': '', 's01e02': '', 'x.S01E01.mkv': '', 's01-s02': '',
+        }  # fmt: skip
+        crc32.return_value = {'S01E01': '', 'x.s01e01.mkv': ''}
+
+        with t.subTest('passes 1 key of each episode in each section'):
+            ret = t.info_text.refuse_twin_keys()
+            t.assertIsNone(ret)
+
+        for name, section, keys, words in (
+            ('2 letter cases of a code', entries, ('s01e01', 'S01E01'),
+             'keys s01e01 and S01E01'),
+            ('2 widths of a code', entries, ('s01e1', 's01e01'),
+             'keys s01e1 and s01e01'),
+            ('2 letter cases of a range', entries, ('S01-S02', 's01-s02'),
+             'keys S01-S02 and s01-s02'),
+            ('2 letter cases under crc32', crc32, ('s01e01', 'S01E01'),
+             'crc32 keys s01e01 and S01E01'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                entries.return_value = crc32.return_value = {}
+                section.return_value = dict.fromkeys(keys, '')
+
+                with t.assertRaises(ValueError) as caught:
+                    t.info_text.refuse_twin_keys()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'{words} of shows/x/INFO.yaml name the same episodes: '
+                    'remove one of them in the old file and its copy, '
+                    'then scan the drive again',
+                )
+
     def test_crc32(t) -> None:
         with t.subTest('reads the value of each file name'):
             ret = t.info_text.crc32
