@@ -814,8 +814,9 @@ class Info:
 
     @cached_property
     def _facts(self) -> dict[str, str | int | None]:
-        """The `show`, `collection`, `order`, `entries` and `tmdb` fields of
-        a text that reads, the `line` field of an unreadable text, or none."""
+        """The `show`, `collection`, `order`, `entries`, `tmdb` and
+        `held_titles` fields of a text that reads, the `line` field of an
+        unreadable text, or none."""
         if self._state == 'read':
             return {
                 'show': self._text.show or None,
@@ -823,6 +824,7 @@ class Info:
                 'order': self._text.order or None,
                 'entries': len(self._text.entries),
                 'tmdb': self._text.tmdb,
+                'held_titles': 'true' if self._text.held_titles else None,
             }
         if self._state == 'unreadable':
             return {'line': self._line}
