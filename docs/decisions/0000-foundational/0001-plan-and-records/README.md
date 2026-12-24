@@ -22,3 +22,4 @@ that the package ships.
 | 0052 | [Keep a batch in 1 JSON save file with its facts and its state](0052-json-save-file.md) |
 | 0055 | [Choose a note, a question, or a stop by the effect on the result](0055-message-ladder.md) |
 | 0073 | [Cap the printed guide at 480 lines and 24576 bytes](0073-guide-cap.md) |
+| 0080 | [Count the files beside a plan part from recorded inputs](0080-files-beside-a-part.md) |
