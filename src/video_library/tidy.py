@@ -2423,13 +2423,27 @@ class FilmTidy(_Tidy):
                 f'and tidy reads no layout from it: {self._layout_way}, or '
                 "take the word out, then run 'inspect scan' and 'tidy' again"
             )
-        return self._misread_question or super().question
+        return self._misread_question or super().question or self._cut_question
 
     @property
     def _cut_question(self) -> str:
-        """The question of a name that holds a film of the cache only without
-        the words that Kodi cuts, or ''."""
-        raise NotImplementedError
+        """The question of a name that holds the film only without the words
+        that Kodi cuts (`FilmFolder.whole_title`), or ''. Raises as `_entry`
+        does."""
+        title = self._film_folder.whole_title
+        if not title:
+            return ''
+        wanted = f"'{slug(title)}'{self._of_year}"
+        pin = pin_command(self._name, self._entry.id, kind='film')
+        question = (
+            f'question: Kodi cuts words of the name {slug(self._name)}, and '
+            f'the cache holds no film {wanted}, but the film '
+            f"'{self._entry.title}'{year_words(self._entry)}: when the folder "
+            f"holds that film, pin it with '{pin}' (for another film, "
+            f'its id); else look up the film {wanted} and hand over the '
+            "answer with 'lookup take'"
+        )
+        return printed(record_fields(question, path=self._folder))
 
     @property
     def _taken_question(self) -> str:
@@ -2713,11 +2727,12 @@ class FilmTidy(_Tidy):
     @property
     def _is_sure(self) -> bool:
         """Whether a pin of the whole name of the target folder tells the
-        film, or its year beside the title of `_name_owner`. An original
-        title can also be the title of another film. Raises as `_entry`
-        does."""
+        film, or its year beside the title of `_name_owner`, but not the
+        title of a name with a `whole_title`. An original title can also be the
+        title of another film. Raises as `_entry` does."""
         return self._cache.is_pinned('movie', self._name) or (
-            slug(self._read_title) == slug(self._owner_film.title)
+            not self._film_folder.whole_title
+            and slug(self._read_title) == slug(self._owner_film.title)
             and _is_year(self._year, self._entry)
         )
 
@@ -2744,7 +2759,7 @@ class FilmTidy(_Tidy):
 
     @property
     def _read_title(self) -> str:
-        """The title that Kodi reads from the name of the target folder."""
+        """The title of the name of the target folder."""
         return self._film_folder.title
 
     @property

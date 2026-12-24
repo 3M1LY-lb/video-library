@@ -4911,6 +4911,26 @@ film with its id and asks for a pin of the whole folder name. A pin to 1 of them
 ends the question. A folder with more words in its name, such as
 `Tale (2001) [x]`, needs a second pin after the plan renames it.
 
+Kodi cuts a word such as `extended` or `3d` from a name, with each word after
+it. When such a word stands before the year, the command first looks for the
+film of the whole title, such as `Tale Extended` for `tale.extended.2001`. When
+no film fits the whole title, and only the film `Tale` of 2001 fits the rest,
+`tidy` asks which film the folder holds. It prints this `question:` line after
+the other questions of the folder, wrapped here:
+
+```text
+question: Kodi cuts words of the name <name>, and the cache holds no film
+  '<words>' of <year>, but the film '<title>' of <year>: when the folder holds
+  that film, pin it with '<pin>' (for another film, its id); else look up the
+  film '<words>' of <year> and hand over the answer with 'lookup take'
+```
+
+The pin holds the whole folder name: a pin of the title `Tale` does not end the
+question. A word after the year, as in `Tale.2001.Extended`, and a 3D part of
+which Kodi cuts each word, such as `3D.HSBS`, give no question. A name without a
+year gives no question when no film has the whole name as its title: nothing
+tells a release word from a title word there.
+
 When a pin gives a folder to a film of another year, and the cache also holds
 the film of the year in the name, `tidy` asks which film the folder holds. Run
 the `lookup pin` command of the line when it holds the film of that year, or

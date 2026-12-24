@@ -5,13 +5,15 @@ import re
 from functools import cached_property
 from typing import NamedTuple
 
-from .catalog import ORDER
-from .kodi import clean_title
+from .catalog import LAYOUT, ORDER
+from .kodi import clean_title, dated_text, kept_title, spaced
 from .names import YEAR_WORD, joined, slug, without_article
 
 # The slug of a folder name: the words, then a year word or nothing.
 _FORM = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 _ORDER_TAG = re.compile(rf'({ORDER.pattern})\.')
+# A 3D part at the end of a title, in words joined by dots.
+_PART_3D = re.compile(rf'\.(?:3d\.?{LAYOUT}|{LAYOUT}\.3d)$')
 
 
 class FolderName:
@@ -24,7 +26,8 @@ class FolderName:
     def title_read(self) -> 'TitleRead':
         """The titles and the year that Kodi reads from the name, with the
         words that it cuts before the year."""
-        raise NotImplementedError
+        text, year = dated_text(self._name)
+        return read_title(text)._replace(year=year)
 
     @property
     def words(self) -> str:
@@ -152,6 +155,21 @@ def read_title(text: str) -> TitleRead:
     -------
     TitleRead
         The titles without a year. The words of a 3D part at the end of
-        `text`, such as `3D.HSBS`, are no words of the title.
+        `text`, such as `3D.HSBS`, are no words of the title when Kodi cuts
+        each of them. A part that ends in `Tab.3D` or `OU.3D`, such as
+        `Half.Tab.3D`, stays in the title with each of its words. A kept
+        title without a Latin letter or a digit gives an empty `cut`.
     """
-    raise NotImplementedError
+    kept, whole = kept_title(text), spaced(text)
+    words, kept_words = slug(whole), slug(kept)
+    part = _PART_3D.search(words.replace('-', '.'))
+    if (
+        part
+        and part.start() >= len(kept_words)
+        and not part[0].endswith(('.tab.3d', '.ou.3d'))
+    ):
+        words = words[: part.start()]
+        whole = words.replace('.', ' ')
+    if kept_words in ('', words):
+        return TitleRead(kept, '')
+    return TitleRead(whole, kept)

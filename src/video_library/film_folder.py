@@ -8,7 +8,6 @@ from functools import cached_property
 from .film_title import FilmTitle
 from .folder_name import FolderName, TitleRead
 from .held_title import held_by_year, held_entries, held_id
-from .kodi import clean_title
 from .library import count_3d_parts, is_3d_label
 from .names import joined, slug
 from .paths import is_video
@@ -28,31 +27,40 @@ class FilmFolder:
 
     @property
     def title(self) -> str:
-        """The title that Kodi reads from the name."""
+        """The title of the name: with the words that Kodi cuts when
+        `_fits_whole` holds, or else the title that Kodi reads."""
         return self._name_read[0]
 
     @cached_property
     def _name_read(self) -> tuple[str, str]:
-        """The title and the year text that Kodi reads from the name."""
-        return clean_title(self._name)
+        """The `title` and the year text of the name."""
+        title, cut, year = self._title_read
+        return (cut if cut and not self._fits_whole else title), year
 
     @cached_property
     def _title_read(self) -> TitleRead:
         """The titles and the year text of the name."""
-        raise NotImplementedError
+        return FolderName(self._name).title_read
 
     @cached_property
     def _fits_whole(self) -> bool:
         """Whether a film of the cache fits the title with the words that
         Kodi cuts, or a pin of that title tells the film."""
-        raise NotImplementedError
+        title, _, year = self._title_read
+        whole = FilmFolder(self._name, self._cache)
+        whole._name_read = (title, year)
+        is_told = not self._is_pinned and whole._pinned_id is not None
+        return is_told or bool(whole._fitting_films)
 
     @property
     def whole_title(self) -> str:
         """The title with the words that Kodi cuts before the year, when only
         the title that Kodi reads can find the film: no film fits the whole
         title, and no pin of the whole name tells the film. Else ''."""
-        raise NotImplementedError
+        title, cut, year = self._title_read
+        if not cut or not year or self._is_pinned or self._fits_whole:
+            return ''
+        return title
 
     @property
     def year(self) -> int | None:
@@ -173,10 +181,10 @@ class FilmFolder:
     @property
     def pin_name(self) -> str:
         """The name for a pin that tells the film of the folder: the whole
-        name beside `candidates` or a film of `_whole_films`, or else the
-        title. A pin of the title to a film without a year fits each
-        year."""
-        if self.candidates or self._whole_films:
+        name beside `candidates`, a film of `_whole_films`, or a
+        `whole_title`, or else the title. A pin of the title to a film without
+        a year fits each year."""
+        if self.candidates or self._whole_films or self.whole_title:
             return self._name
         return self.title
 
