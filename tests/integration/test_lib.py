@@ -3038,6 +3038,40 @@ class WritePlanTests(TestCase):
 
             t.assertIn(joined, rows)
 
+    def test_subtitle_of_a_key_folder_beside_an_extra(t) -> None:
+        show = "show = 'show.x'\nregular_seasons = 1\n"
+        episode = 'shows/show.x/show.x.s01e02.en.srt'
+        extra = 'shows/show.x/extras/show.x.s01e02.bonus.x.en.srt'
+        for name, others, own, tail, key, new in (
+            ('the episode', [], '', 'WEB.x264', 'Show.X.S01E02.WEB', episode),
+            ('the episode, beside a video without a show',
+             ['in/Alpha.S01E02.mkv'], '', 'WEB.x264', 'Show.X.S01E02.WEB',
+             episode),
+            ('the episode, with the show in the rule of the subtitle',
+             [], show, 'WEB.x264', 'Show.X.S01E02.WEB', episode),
+            ('the extra', [], '', 'A', 'Show.X.S01E02.Bonus', extra),
+        ):  # fmt: skip
+            with t.subTest('takes the video that the key names', name=name):
+                path = f'in/Subs/{key}/2_English.srt'
+                videos = [
+                    f'in/Show.X.S01E02.{tail}.mkv',
+                    'in/Show.X.S01E02.Bonus.x.mkv',
+                ]
+                t.inputs['listing'].write_text(
+                    listing_of([*others, *videos, path])
+                )
+                t.inputs['catalog'].write_text(
+                    f"[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n{own}"
+                    "[[rule]]\nmatch = '^in/(?=[^/]*Bonus)'\nextra = true\n"
+                    f"{show}[[rule]]\nmatch = '^in/Show'\n{show}"
+                    "[[rule]]\nmatch = '^in/'\nother = 'other/pack'\n"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(f'move\t{path}\t{new}\t', rows)
+
     def test_subtitle_of_a_key_folder_beside_two_copies(t) -> None:
         show = "show = 'show.x'\nregular_seasons = 1\n"
         film = "movie = 'film.one.2001'\n"

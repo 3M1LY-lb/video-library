@@ -5082,6 +5082,29 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, 'F/Show.X.S01E02.x.mkv')
 
+        extra = 'F/Show.X.S01E02.Bonus.mkv'
+        episode = 'F/Show.X.S01E02.named.episode.mkv'
+        path = 'F/Subs/Show.X.S01E02.named/2_English.srt'
+        t.library._copy_cases = {}
+        t.library._ruled_ids = frozenset()
+        for name, own in (('no show', None), ('the show', rule(show='x'))):
+            with t.subTest('takes the video of the key, no extra', own=name):
+                t.library._placements = {
+                    extra: placement('extra'),
+                    episode: placement('episode'),
+                    path: placement('subtitle'),
+                }
+                t.library.__dict__.pop('_videos', None)
+                t.library._rules = {
+                    extra: rule(show='x', extra=True),
+                    episode: rule(show='x'),
+                    path: own,
+                }
+
+                ret = t.library._video_of(path)
+
+                t.assertEqual(ret, episode)
+
         with t.subTest('takes a video of another show that its key names'):
             t.library._placements = {
                 'F/Show.W.S01E02.x.mkv': placement('episode'),
