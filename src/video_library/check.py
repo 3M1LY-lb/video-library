@@ -1535,6 +1535,12 @@ def _order_tag(folder: str, stems: list[str]) -> str | None:
     return None
 
 
+def _read_movie(stem: str) -> str:
+    """Return the title and the year that Kodi reads from `stem` in the form
+    of a folder name: dotted words, and no year word without a year."""
+    raise NotImplementedError
+
+
 def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
     """Return whether the stem `second` is a labelled copy beside the
     plain stem `first`: `stands_beside_plain` must pass the label, and

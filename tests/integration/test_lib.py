@@ -6754,6 +6754,20 @@ collection = 'film.x.collection'
 
             t.assertEqual(problems, [])
 
+        with t.subTest('check passes a stem that Kodi reads as the film'):
+            plan = t.out / 'plan.tsv'
+            folder = 'movies/x/film.one.2001'
+            t.inputs['listing'].write_text(listing_of(['staging/a.mkv']))
+            plan.write_text(
+                f'move\tstaging/a.mkv\t{folder}/film.one.2001-dc.mkv\t\n'
+                f'create\t\t{folder}/INFO.yaml\t\n'
+                'rmdir\tstaging\t\t\n'
+            )
+
+            problems = check_plan(t.inputs['listing'], plan).problems
+
+            t.assertEqual(problems, [])
+
         for title, movie, expected in (
             ('check passes a labelled copy with the year', 'film.2001', []),
             (

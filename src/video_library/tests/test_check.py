@@ -22,6 +22,7 @@ from video_library.check import (
     _order_tag,
     _PreviewFolder,
     _read_info,
+    _read_movie,
     _reading_line,
     _reading_problems,
     _videos_by_folder,
@@ -4176,7 +4177,8 @@ class VideosByFolderTests(TestCase):
 class OrderTagTests(TestCase):
     """Unit tests for video_library.check._order_tag."""
 
-    def test__order_tag(t) -> None:
+    @patch(f'{SRC}._read_movie', autospec=True, return_value='x')
+    def test__order_tag(t, read_movie: Mock) -> None:
         for folder, stems in (
             ('movies/saga/020.0.film.2001', ['film.2001']),
             ('movies/saga/020.0.9.film.one.1999', ['9.film.one.1999']),
@@ -4214,6 +4216,25 @@ class OrderTagTests(TestCase):
                 ret = _order_tag(folder, stems)
                 t.assertEqual(ret, '')
 
+        for folder, movie, expected in (
+            ('movies/saga/film.one.2001', 'film.one.2001', ''),
+            ('movies/saga/010.0.film.one.2001', 'film.one.2001', '010.0'),
+            ('movies/saga/film.one.2001', 'film.one.2002', None),
+        ):
+            with t.subTest(
+                'reads the movie as Kodi reads the stem',
+                folder=folder,
+                movie=movie,
+            ):
+                read_movie.reset_mock()
+                read_movie.return_value = movie
+
+                ret = _order_tag(folder, ['cut'])
+
+                t.assertEqual(ret, expected)
+                read_movie.assert_called_once_with('cut')
+
+        read_movie.return_value = 'x'
         for folder, stems in (
             ('movies/saga/030.5.', ['.2001']),
             ('movies/saga/020.0.film.2001', ['clip']),
@@ -4224,6 +4245,25 @@ class OrderTagTests(TestCase):
             ):
                 ret = _order_tag(folder, stems)
                 t.assertIsNone(ret)
+
+
+class ReadMovieTests(TestCase):
+    """Unit tests for video_library.check._read_movie."""
+
+    @patch(f'{SRC}.clean_title', autospec=True)
+    def test__read_movie(t, clean_title: Mock) -> None:
+        for reading, expected in (
+            (('film one', '2001'), 'film.one.2001'),
+            (('film one', ''), 'film.one'),
+        ):
+            with t.subTest(reading=reading):
+                clean_title.reset_mock()
+                clean_title.return_value = reading
+
+                ret = _read_movie('cut')
+
+                t.assertEqual(ret, expected)
+                clean_title.assert_called_once_with('cut')
 
 
 class ReadInfoTests(TestCase):
