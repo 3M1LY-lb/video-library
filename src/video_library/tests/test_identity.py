@@ -2412,20 +2412,25 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test__has_rule_name(t) -> None:
+    @patch(f'{SRC}.LibraryName', autospec=True)
+    def test__has_rule_name(t, library_name: Mock) -> None:
         entry = Mock(spec=identity.Entry)
         t.identity._answer = identity._Answer([], entry, '')
         t.identity.film_folder = 'movies/c/1.f1'
+        is_of_other = library_name.return_value.is_of_other
         film = Mock(spec=['other_film'])
-        for label, form, path, other, expected in (
-            ('the name', 'f1', 'movies/f1', None, True),
-            ('an order in the title', '1.f1', 'movies/c/1.f1', film, True),
-            ('its own film', '1.f1', 'movies/c/1.f1', None, False),
-            ('another folder', '1.f1', 'movies/c/2.f1', film, False),
+        rule = 'movies/c/1.f1'
+        for label, form, path, other, is_pinned, expected in (
+            ('the name', 'f1', 'movies/f1', None, False, True),
+            ('an order in the title', '1.f1', rule, film, False, True),
+            ('a pin of the rest', '1.f1', rule, None, True, True),
+            ('its own film', '1.f1', rule, None, False, False),
+            ('another folder', '1.f1', 'movies/c/2.f1', film, True, False),
         ):
             with t.subTest(label):
                 t.identity._name_form = form
                 film.other_film.return_value = other
+                is_of_other.return_value = is_pinned
                 folder = Mock(
                     spec=['path', 'untagged'], path=path, untagged='F1'
                 )
@@ -2434,6 +2439,8 @@ class IdentityTests(TestCase):
 
                 t.assertIs(ret, expected)
         film.other_film.assert_called_with(entry)
+        library_name.assert_called_with('F1', 'movie', t.cache)
+        is_of_other.assert_called_with(entry)
 
     def test__pin_questions(t) -> None:
         t.identity._new_folder = 'new/f1.2001'

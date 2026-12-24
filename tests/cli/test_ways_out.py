@@ -1174,6 +1174,33 @@ class WaysOutTests(TestCase):
             ret.stdout,
         )
 
+    def test_identify_pinned_name_with_an_order(t) -> None:
+        films = [
+            film_document({'title': title, 'year': 2001}, ident)
+            for ident, title in ((1001, 'Tale Extended'), (1003, '101.5 Tale'))
+        ]
+        t.write_films(['movies/c/101.5.tale.2001'], films)
+        pin = 'lookup pin --kind film --name tale.2001 --replace --id'
+        t.enter(f'{pin} 1001')
+        arrival = ('X.2001', '--id', '1003', '--custom-collection', 'c')
+        for flags in (('--label', 'b'), ('--replace',)):
+            with t.subTest(flags=flags):
+                asked = t.identify(*arrival, *flags)
+                refused = t.add(*arrival, *flags)
+
+                t.assertIn(
+                    'question: another film holds the folder of this name: ',
+                    asked.stdout,
+                )
+                t.assertIn('no plan written', refused.stdout)
+
+        with t.subTest('a pin of the name without its order'):
+            t.enter(f'{pin} 1003')
+
+            ret = t.identify(*arrival, '--label', 'b')
+
+            t.assert_settled(ret)
+
     def test_identify_pin_of_another_title(t) -> None:
         for ident, title in ((1001, 'Tale Extended'), (1002, 'Tale')):
             facts = {'title': title, 'year': 2001}
