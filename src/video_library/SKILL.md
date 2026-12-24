@@ -371,6 +371,10 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     `journal line <n> matches no row of the plan: <row>; journal <file>`:
     the journal does not match the plan, or is damaged. Do not edit
     the journal. Stop and report the line.
+  - `new path missing, put the file of <old path> back there: <new path>` or
+    `new folder missing, make it again: <folder>`: a stop of `undo`. Repair
+    it, then run the dry run of `undo` first, because only the dry run
+    tests the size of each file.
   - Another reason or `journal line <n>: <refusal>`: remove the cause, then
     run the same command again. It continues from the journal.
   - `dry run found <n> problems, nothing changed`: each problem line above

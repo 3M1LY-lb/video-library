@@ -1003,6 +1003,23 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._undone(MOVE)
                 t.assertIs(ret, expected)
 
+    @patch.object(apply.DriveRun, '_old_refusal', autospec=True)
+    def test__reverse_refusal(t, old_refusal: MagicMock) -> None:
+        drive = create_autospec(apply._DriveModel, instance=True)
+        old_refusal.return_value = 'old path problem'
+        for name, row in (
+            ('stops the reversal of a move', MOVE),
+            ('stops the reversal of a removed folder', MADE_AGAIN),
+        ):
+            with t.subTest(name):
+                old_refusal.reset_mock()
+
+                with t.assertRaises(apply.RunStopped) as caught:
+                    t.drive_run._reverse(row, drive)
+
+                t.assertEqual(str(caught.exception), 'old path problem')
+                old_refusal.assert_called_once_with(t.drive_run, row, drive)
+
     @patch.object(apply.DriveRun, '_moved_out', autospec=True)
     def test__old_failures(t, moved_out: MagicMock) -> None:
         entry = t.drive_run._drive.entry

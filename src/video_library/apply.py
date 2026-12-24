@@ -252,7 +252,8 @@ class DriveRun:
         """Reverse the done steps of the journal in reverse order.
 
         A dry run takes each reversal only in a model of the drive, and
-        tests each step in that model.
+        tests each step in that model. A real run does the same before its
+        first change.
 
         Yields
         ------
@@ -265,8 +266,9 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, the preview file of a
             journal step leaves the preview folder, the probe fails, the
-            drive refuses a path of a step, an old path exists, or a dry
-            run finds a problem.
+            drive refuses a path of a step, an old path exists, an old
+            folder is a file, a moved file or a made folder is missing at
+            its new path, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -274,24 +276,22 @@ class DriveRun:
         self._check_journal()
         self._check_previews()
         if real:
+            self._check_undo()
             self._probe()
             self._resume()
         drive = _DriveModel(self._drive)
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
-            if row.action == 'delete':
-                yield f'delete has no undo: {row.old}'
-            elif row.action == 'create' and not self._created(row):
-                yield f'changed since the run, kept: {row.new}'
-            elif not real and (
-                failures := self._undo_failures(row, drive, real)
-            ):
+            failures = self._undo_failures(row, drive, real)
+            if real and failures:
+                raise RunStopped(failures[0])
+            if failures:
                 problems += len(failures)
                 drive.reverse(row)
                 yield from failures
-            elif row.action == 'mkdir' and drive.names(row.new):
-                yield f'not empty, kept: {row.new}'
+            elif kept := self._kept_text(row, drive):
+                yield kept
             elif not real:
                 drive.reverse(row)
                 yield _undo_text(row)
@@ -313,34 +313,44 @@ class DriveRun:
     def _check_undo(self) -> None:
         """Raise RunStopped with the first problem that a real run meets at
         a step, before the run changes anything."""
-        raise NotImplementedError
+        drive = _DriveModel(self._drive, self._leftovers)
+        for row in self._undo_rows:
+            self._refuse(row)
+            if failures := self._undo_failures(row, drive, real=True):
+                raise RunStopped(failures[0])
+            if not self._kept_text(row, drive):
+                drive.reverse(row)
 
     def _undo_failures(
         self, row: Row, drive: '_DriveModel', real: bool
     ) -> list[str]:
         """Return each problem that the reversal of one step meets in the
-        model of the drive."""
-        if row.action == 'mkdir' and drive.entry(row.new) is None:
-            return [f'new folder missing, make it again: {row.new}']
-        failures = [
-            self._new_failure(row, drive) if row.action in MOVES else '',
-            self._old_refusal(row, drive),
-        ]
+        model of the drive. Only a dry run tests the size of a moved
+        file."""
+        if real or row.action not in MOVES:
+            new_failure = _missing_text(row, drive.entry(row.new))
+        else:
+            new_failure = self._new_failure(row, drive)
+        failures = [self._old_refusal(row, drive), new_failure]
         return [failure for failure in failures if failure]
 
     def _kept_text(self, row: Row, drive: '_DriveModel') -> str:
         """Return the line of a done step that undo does not reverse, or
         ''."""
-        raise NotImplementedError
+        if row.action == 'delete':
+            return f'delete has no undo: {row.old}'
+        if row.action == 'create' and not self._created(row):
+            return f'changed since the run, kept: {row.new}'
+        if row.action == 'mkdir' and drive.names(row.new):
+            return f'not empty, kept: {row.new}'
+        return ''
 
     def _new_failure(self, row: Row, drive: '_DriveModel') -> str:
         """Return why the new path of a move does not hold the listed file,
         or ''."""
         new = drive.entry(row.new)
-        if new is None or not new.is_file:
-            return (
-                f'new path missing, put the moved file back there: {row.new}'
-            )
+        if missing := _missing_text(row, new):
+            return missing
         if new.size != self._expected_size(row):
             return (
                 'new path has another size, put the listed file back '
@@ -351,11 +361,19 @@ class DriveRun:
     def _old_refusal(self, row: Row, drive: '_DriveModel') -> str:
         """Return why the reversal of a move or a removed folder refuses its
         old path, or ''."""
-        reads = row.action in MOVES or row.action == 'rmdir'
-        old = drive.entry(row.old) if reads else None
-        if old is None or not (row.action in MOVES or old.is_file):
+        if row.action not in MOVES and row.action != 'rmdir':
             return ''
-        return f'old path exists: {row.old}'
+        old = drive.entry(row.old)
+        if old and (row.action in MOVES or old.is_file):
+            return f'old path exists: {row.old}'
+        for folder in folders_of(row.old):
+            entry = drive.entry(folder)
+            if entry and not entry.is_folder:
+                return (
+                    f'old folder is a file: {folder}; move the file away, '
+                    'then run the command again'
+                )
+        return ''
 
     @property
     def done_count(self) -> int:
@@ -1056,7 +1074,14 @@ class _DriveModel:
 def _missing_text(row: Row, new: DriveEntry | None) -> str:
     """Return the line of a move or a made folder whose new path holds
     nothing to reverse, or ''."""
-    raise NotImplementedError
+    if row.action == 'mkdir' and (new is None or not new.is_folder):
+        return f'new folder missing, make it again: {row.new}'
+    if row.action in MOVES and (new is None or not new.is_file):
+        return (
+            f'new path missing, put the file of {row.old} back there: '
+            f'{row.new}'
+        )
+    return ''
 
 
 def _undo_text(row: Row) -> str:

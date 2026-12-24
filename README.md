@@ -591,13 +591,22 @@ python3 -I bin/video-library <command> \
   (see "Stops and refusals"), such as through a link that took the place of
   a folder during the run, stops it. A change of the drive between that
   test and the step stays untested.
+  Before its first change, a real run tests each step as the dry run does,
+  but not the size of a file. It stops at the first problem with the line
+  of the dry run, such as
+  `run stopped: new folder missing, make it again: <new folder>` or
+  `run stopped: new path missing, put the file of <old path> back there:
+  <new path>`. The drive and the journal then stay unchanged. After the
+  repair, run the dry run of `undo` first, because only the dry run tests
+  the size of each file.
   Without `--real` it is a dry run, which changes nothing on the drive.
   The dry run walks the steps in the order of the real run, and a model of the
   drive in memory takes each earlier reversal. At each step it tests the paths.
   A problem is a missing new folder, a moved file that is missing at its new
   path or has another size than the listing, an entry at the old path of a
-  moved file, and a file at the old path of a removed folder. The dry run
-  prints one line per problem, then
+  moved file, a file at the old path of a removed folder, and a file in
+  place of a folder above an old path. The dry run prints one line per
+  problem, then
   `run stopped: dry run found <n> problems, nothing changed`, and exits
   with 1. For a count of 1, the line has `1 problem` in place of
   `<n> problems`. As in the real run, a created file that differs from its
