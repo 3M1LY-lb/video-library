@@ -1127,7 +1127,7 @@ class _Tidy:
         return [
             f'note: a new name of {escaped(video)} or of a file that follows '
             f'it passes {NAME_LIMIT} bytes, which check refuses: '
-            f'{self._REMEDY}, then run plan again'
+            f'{self._REMEDY}, then run plan again{self._long_name_way(video)}'
             for video in self.long_videos
         ]
 
@@ -1565,7 +1565,7 @@ class Tidy(_Tidy):
     @cached_property
     def _held_tidy(self) -> 'Tidy':
         """The tidy of the same folder with the held titles."""
-        raise NotImplementedError
+        return Tidy(self._folder, self._batch, self._cache, titles='held')
 
     @cached_property
     def _entry(self) -> Entry:
@@ -1965,6 +1965,24 @@ class Tidy(_Tidy):
             for path in self._files
                 if is_video(path)
         )  # fmt: skip
+
+    def _long_name_way(self, video: str) -> str:
+        """Return the words that name the option of the held titles, or ''.
+        A video of `_other_titles` gets them, unless the show keeps its held
+        titles, the held name is long too, or the plan of the held titles
+        stops. The option is the second remedy, because it covers the whole
+        show."""
+        if (
+            self._keeps_titles
+            or video not in self._other_titles
+            or self._held_tidy.note
+            or video in self._held_tidy.long_videos
+        ):
+            return ''
+        return (
+            ', or run tidy again with --titles held to keep the held titles '
+            'of the show'
+        )
 
     @property
     def title_notes(self) -> list[str]:
