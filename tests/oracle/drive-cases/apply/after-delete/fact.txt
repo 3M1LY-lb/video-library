@@ -1,0 +1,1 @@
+A run after a delete removes the folder that the delete emptied.

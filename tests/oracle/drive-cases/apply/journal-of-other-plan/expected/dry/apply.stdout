@@ -1,0 +1,12 @@
+journal line 1 matches no row of the plan: move in/film.z.mkv movies/film.z.2001/film.z.2001.mkv; journal <work>/journal.tsv
+journal line 2 matches no row of the plan: move in/film.z.mkv movies/film.z.2001/film.z.2001.mkv; journal <work>/journal.tsv
+make folder: movies
+make folder: movies/film.x.2001
+move: in/film.x.mkv -> movies/film.x.2001/film.x.2001.mkv
+make folder: _removed
+make folder: _removed/in
+remove: in/film.x.sample.mkv -> _removed/in/film.x.sample.mkv
+create: movies/film.x.2001/INFO.yaml
+not empty: bad
+remove folder if empty: in
+run stopped: dry run found 2 problems, nothing changed

@@ -1,0 +1,7 @@
+new folder is a file: movies
+make folder: _removed
+make folder: _removed/in
+remove: in/film.x.sample.mkv -> _removed/in/film.x.sample.mkv
+not empty: bad
+remove folder if empty: in
+run stopped: dry run found 1 problem, nothing changed

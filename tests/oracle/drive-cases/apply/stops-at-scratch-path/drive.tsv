@@ -1,0 +1,8 @@
+d	0	bad	
+f	3	bad/film.x.url	"url"
+d	0	in	
+f	6	in/film.x.mkv	"film x"
+f	4	in/film.x.sample.mkv	"part"
+d	0	movies	
+d	0	movies/film.x.2001	
+f	5	movies/film.x.2001/.INFO.yaml.video-library-partial	"other"

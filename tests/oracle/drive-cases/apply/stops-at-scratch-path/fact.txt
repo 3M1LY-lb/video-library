@@ -1,0 +1,1 @@
+A run stops in the middle at a file that a change by hand put at the scratch path of a create, and verifies the steps that it took.

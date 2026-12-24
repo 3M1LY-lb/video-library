@@ -1,0 +1,7 @@
+move	in/film.x.mkv	movies/film.x.2001/film.x.2001.mkv	
+remove	in/film.x.sample.mkv	_removed/in/film.x.sample.mkv	
+delete	bad/film.x.url		
+create		movies/film.x.2001/INFO.yaml	
+rmdir	bad		
+rmdir	in		
+keep	notes/film.y.txt	notes/film.y.txt	

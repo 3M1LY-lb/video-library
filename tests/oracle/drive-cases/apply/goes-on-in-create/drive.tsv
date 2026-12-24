@@ -1,0 +1,10 @@
+d	0	_removed	
+d	0	_removed/in	
+f	4	_removed/in/film.x.sample.mkv	"part"
+d	0	bad	
+f	3	bad/film.x.url	"url"
+d	0	in	
+d	0	movies	
+d	0	movies/film.x.2001	
+f	6	movies/film.x.2001/.INFO.yaml.video-library-partial	"files:"
+f	6	movies/film.x.2001/film.x.2001.mkv	"film x"

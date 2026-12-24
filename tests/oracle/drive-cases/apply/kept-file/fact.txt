@@ -1,0 +1,1 @@
+A keep row gets no step, no journal line and no count.

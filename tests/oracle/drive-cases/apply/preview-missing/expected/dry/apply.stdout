@@ -1,0 +1,11 @@
+note: no planned INFO.yaml: movies/film.x.2001
+make folder: movies
+make folder: movies/film.x.2001
+move: in/film.x.mkv -> movies/film.x.2001/film.x.2001.mkv
+make folder: _removed
+make folder: _removed/in
+remove: in/film.x.sample.mkv -> _removed/in/film.x.sample.mkv
+preview file missing: <work>/preview/movies/film.x.2001/INFO.yaml
+not empty: bad
+remove folder if empty: in
+run stopped: dry run found 1 problem, nothing changed

@@ -1,0 +1,1 @@
+A created file without its preview file refuses the run.

@@ -1,0 +1,16 @@
+start	mkdir		_removed
+done	mkdir		_removed
+start	mkdir		_removed/movies
+done	mkdir		_removed/movies
+start	mkdir		_removed/movies/film.x.2001
+done	mkdir		_removed/movies/film.x.2001
+start	remove	movies/film.x.2001/INFO.yaml	_removed/movies/film.x.2001/INFO.yaml
+done	remove	movies/film.x.2001/INFO.yaml	_removed/movies/film.x.2001/INFO.yaml
+start	remove	movies/film.x.2001/film.x.2001.mkv	_removed/movies/film.x.2001/film.x.2001.mkv
+done	remove	movies/film.x.2001/film.x.2001.mkv	_removed/movies/film.x.2001/film.x.2001.mkv
+start	move	in/film.x.mkv	movies/film.x.2001/film.x.2001.mkv
+done	move	in/film.x.mkv	movies/film.x.2001/film.x.2001.mkv
+start	create		movies/film.x.2001/INFO.yaml
+done	create		movies/film.x.2001/INFO.yaml
+start	rmdir	in	
+done	rmdir	in	

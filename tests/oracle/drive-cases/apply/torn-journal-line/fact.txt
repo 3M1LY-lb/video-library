@@ -1,0 +1,1 @@
+A last journal line without its line end stops the run.

@@ -1,0 +1,10 @@
+make folder: _removed
+make folder: _removed/movies
+make folder: _removed/movies/film.x.2001
+remove: movies/film.x.2001/INFO.yaml -> _removed/movies/film.x.2001/INFO.yaml
+remove: movies/film.x.2001/film.x.2001.mkv -> _removed/movies/film.x.2001/film.x.2001.mkv
+move: in/film.x.mkv -> movies/film.x.2001/film.x.2001.mkv
+create: movies/film.x.2001/INFO.yaml
+removed folder: in
+run done: 8 steps
+verify passed: 5 rows

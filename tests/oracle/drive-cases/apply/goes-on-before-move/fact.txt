@@ -1,0 +1,1 @@
+A run goes on after a stop between the start line of a move and the move.

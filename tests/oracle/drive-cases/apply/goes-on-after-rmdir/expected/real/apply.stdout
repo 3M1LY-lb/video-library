@@ -1,0 +1,7 @@
+done before: in/film.x.mkv
+done before: in/film.x.sample.mkv
+done before: movies/film.x.2001/INFO.yaml
+not empty: bad
+done before: in
+run done: 5 steps
+verify passed: 4 rows

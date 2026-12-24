@@ -1,0 +1,1 @@
+A run goes on after a stop between a created file and its done line.

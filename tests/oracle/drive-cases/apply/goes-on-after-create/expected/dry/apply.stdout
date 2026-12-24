@@ -1,0 +1,6 @@
+done before: in/film.x.mkv
+done before: in/film.x.sample.mkv
+done before: movies/film.x.2001/INFO.yaml
+not empty: bad
+remove folder if empty: in
+dry run: 5 steps, nothing changed

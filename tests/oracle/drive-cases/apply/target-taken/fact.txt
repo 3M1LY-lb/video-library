@@ -1,0 +1,1 @@
+A file that a change by hand put at the new path of a move refuses the run.

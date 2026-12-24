@@ -1,0 +1,5 @@
+start	mkdir		movies
+done	mkdir		movies
+start	mkdir		movies/film.x.2001
+done	mkdir		movies/film.x.2001
+start	move	in/film
