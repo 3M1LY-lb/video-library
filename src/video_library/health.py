@@ -3,8 +3,8 @@
 from functools import cached_property
 from pathlib import Path
 
+from .controls import quoted, quoted_if_needed
 from .table import double_path_fault, header_fault, row_fields
-from .wholefile import shown
 
 DAMAGE_MARKS = (
     ('TRUNCATED', 'truncated'),
@@ -14,6 +14,8 @@ DAMAGE_MARKS = (
 # The results that a row of the CRC32 table can hold.
 _CRC32_RESULTS = ('ok', 'mismatch')
 _CRC32_COLUMNS = ('path', 'size', 'expected', 'actual', 'result')
+# The most characters of a wrong header line in a stop.
+_LINE_CUT = 40
 
 
 class DamageRecord:
@@ -55,8 +57,9 @@ class Crc32Table:
         for path, result in results.items():
             if result not in _CRC32_RESULTS:
                 raise ValueError(
-                    f'bad CRC32 result: {result!r}; path {path} in '
-                    f'{self._path}; a result is '
+                    f'bad CRC32 result: {quoted(result)}; path '
+                    f'{quoted_if_needed(path)} in '
+                    f'{quoted_if_needed(str(self._path))}; a result is '
                     + ' or '.join(sorted(_CRC32_RESULTS))
                 )
         return results
@@ -99,12 +102,14 @@ class Crc32Table:
     def _columns_fault(self) -> str:
         """The stop text of a line 1 other than the columns in their order,
         or empty."""
-        if self._lines[0].split('\t') == list(_CRC32_COLUMNS):
+        line = self._lines[0]
+        if line.split('\t') == list(_CRC32_COLUMNS):
             return ''
+        cut = '...' if len(line) > _LINE_CUT else ''
         return (
             'line 1 of the crc32 file is not the header line: '
-            f'{shown(self._lines[0])}; correct it, or add the header line '
-            'above it, with a tab between 2 columns: '
+            f'{quoted(line[:_LINE_CUT])}{cut}; correct it, or add the '
+            'header line above it, with a tab between 2 columns: '
             + ', '.join(_CRC32_COLUMNS)
         )
 

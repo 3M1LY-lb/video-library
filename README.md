@@ -890,15 +890,20 @@ changes no mode and no owner.
   line below the header line is no row, and the tool skips it.
   `plan` stops at a result other than `ok` or `mismatch`, such as
   `bad CRC32 result: 'ok\r'; path movies/film.2001/film.2001.mkv in
-  crc32.tsv; a result is mismatch or ok`.
+  crc32.tsv; a result is mismatch or ok`. A path in this line, or in the
+  stop at a double path below, stands in single quote signs, in the form of
+  a catalog text (see the `[[rule]]` tables below), when it holds a
+  character other than an ASCII letter, a digit, `_`, `.`, `/` or `-`, or
+  has a hyphen first.
   `plan` also stops at a table out of form. Each stop line and its remedy:
   - `line 1 of the crc32 file is empty; give it the columns: path, size,
     expected, actual, result`: write the header line.
-  - `line 1 of the crc32 file is not the header line: <line>; correct it, or
-    add the header line above it, with a tab between 2 columns: path, size,
-    expected, actual, result`: add the header line above a row, and correct
-    a header line with other names or another order. The stop line cuts
-    `<line>` after 40 characters, with `...` at the cut.
+  - `line 1 of the crc32 file is not the header line: '<line>'; correct it,
+    or add the header line above it, with a tab between 2 columns: path,
+    size, expected, actual, result`: add the header line above a row, and
+    correct a header line with other names or another order. The stop line
+    shows at most 40 characters of the line, with `...` after the quote
+    signs when the line is longer.
   - `line <n> of the crc32 file lacks a field; give the row a field for each
     column: path, size, expected, actual, result`: add the field.
   - `line <n> of the crc32 file holds more than 5 fields; remove the extra
