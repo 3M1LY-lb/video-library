@@ -6,6 +6,8 @@ from video_library.streams import (
     StreamTable,
     Track,
     _channel_count,
+    _track_cell,
+    stream_line,
 )
 
 SRC = 'video_library.streams'
@@ -302,6 +304,67 @@ class StreamRowTests(TestCase):
                 t.stream_row._track_cells = cells
 
                 ret = t.stream_row._tracks
+
+                t.assertEqual(ret, expected)
+
+
+class StreamLineTests(TestCase):
+    """Unit tests for video_library.streams.stream_line."""
+
+    @patch(f'{SRC}._track_cell', autospec=True, side_effect=['a', 'b\x1bc'])
+    def test_stream_line(t, track_cell: Mock) -> None:
+        with t.subTest('replaces each character that breaks the form'):
+            ret = stream_line(
+                path='in/a\tb.mkv',
+                container='Matro\nska',
+                video_format='A\rVC',
+                size=(1920, 1080),
+                bit_depth=10,
+                hdr_format='x\u2028y\ud800z',
+                tracks=[sentinel.first, sentinel.second],
+            )
+
+            t.assertEqual(
+                ret,
+                'in/a b.mkv\tMatro ska\tA VC\t1920\t1080\t10\tx y z\ta | b c',
+            )
+            t.assertEqual(
+                track_cell.mock_calls,
+                [call(sentinel.first), call(sentinel.second)],
+            )
+
+        with t.subTest('leaves the field of an absent value empty'):
+            ret = stream_line(
+                path='a.mkv',
+                container='',
+                video_format='',
+                size=None,
+                bit_depth=None,
+                hdr_format='',
+                tracks=[],
+            )
+
+            t.assertEqual(ret, 'a.mkv\t\t\t\t\t\t\t')
+
+
+class TrackCellTests(TestCase):
+    """Unit tests for video_library.streams._track_cell."""
+
+    def test__track_cell(t) -> None:
+        for label, track, expected in (
+            (
+                'joins the 4 parts',
+                Track('en', 'AAC', 2, 'One: Two'),
+                'en:AAC:2:One: Two',
+            ),
+            (
+                'replaces each separator inside a part',
+                Track('e:n', 'A:A|C', None, 'One | Two |'),
+                'e n:A A/C::One / Two /',
+            ),
+        ):
+            with t.subTest(label):
+                ret = _track_cell(track)
 
                 t.assertEqual(ret, expected)
 

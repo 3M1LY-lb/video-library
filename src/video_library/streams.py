@@ -19,6 +19,9 @@ HDR_NAMES = {
 }
 FORMAT_NAMES = {'MLP FBA': 'TrueHD'}
 LAYOUTS = {1: '1.0', 2: '2.0', 6: '5.1', 8: '7.1'}
+_UNFIT = re.compile(rf'{CONTROLS.pattern}|[\ud800-\udfff]')
+"""Each character that a field cannot hold: a control character or a lone
+surrogate, which has no UTF-8 form."""
 _NUMBER = re.compile(r'[0-9]{1,9}')
 _TRACK = re.compile(r'[^:]*:[^:]*:([0-9]{1,9}( / [0-9]{1,9})?)?:.*')
 
@@ -403,6 +406,61 @@ class StreamRow:
             Track(language, name, _channel_count(channels), title)
             for language, name, channels, title in parts
         ]
+
+
+def stream_line(
+    path: str,
+    container: str,
+    video_format: str,
+    size: tuple[int, int] | None,
+    bit_depth: int | None,
+    hdr_format: str,
+    tracks: list[Track],
+) -> str:
+    """Return the row of 1 video in a table with the header `COLUMNS`.
+
+    `StreamTable` reads the row back as the same values. A space replaces
+    each control character and each lone surrogate of a text, and each
+    colon of a language or a track format. A slash replaces each `|` of a
+    track. No command calls this function yet.
+
+    Parameters
+    ----------
+    path
+        The path of the video file, as listed, never empty.
+    container
+        The container format, empty for a video without one.
+    video_format
+        The format of the video track.
+    size
+        The width and the height, each from 0 to 999999999.
+    bit_depth
+        The bit depth, from 0 to 999999999.
+    hdr_format
+        The HDR formats, with ` / ` between them.
+    tracks
+        The audio tracks, each channel count from 0 to 999999999.
+
+    Returns
+    -------
+    str
+        The fields of the row, joined by tabs, without a line end.
+    """
+    width, height = size or ('', '')
+    depth = '' if bit_depth is None else bit_depth
+    audio = ' | '.join(map(_track_cell, tracks))
+    values = [
+        path, container, video_format, width, height, depth, hdr_format, audio,
+    ]  # fmt: skip
+    return '\t'.join(_UNFIT.sub(' ', str(value)) for value in values)
+
+
+def _track_cell(track: Track) -> str:
+    """Return the text of 1 audio track of a row."""
+    names = [track.language, track.format]
+    language, name = [text.replace(':', ' ') for text in names]
+    channels = '' if track.channels is None else track.channels
+    return f'{language}:{name}:{channels}:{track.title}'.replace('|', '/')
 
 
 def _channel_count(value: str) -> int | None:
