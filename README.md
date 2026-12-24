@@ -1082,8 +1082,18 @@ changes no mode and no owner.
     `plan` stops at such a file when its name or its sub folder keeps no
     ASCII letter or digit, or when it is a dot file other than `.nomedia`,
     such as with `new name without a stem in the rule '<match>': <old
-    path>; give it an action rule above each rule that fits it`. A rule
-    with `action` above the rule of the extras ends the stop.
+    path>; give it an action rule above each rule that fits it`. It also
+    stops at an extension outside a-z and 0-9, such as the text after the
+    last dot of `Vol. 1 notes`, with `new name with an extension outside a-z
+    and 0-9 in the rule '<match>': <old path>; give it an action rule above
+    each rule that fits it`. A rule with `action` above the rule of the
+    extras ends each of these stops.
+
+  `plan` stops at an extra video, new or held, whose new name keeps no ASCII
+  letter or digit, with `new name without a stem in the rule '<match>': <old
+  path>; rename the file by hand, or give it a rule with the key name above
+  each rule that fits it`. Give that rule the other keys of the rule of the
+  extras too. A held video that keeps its path does not stop `plan`.
 
   A subtitle, a Kodi `.nfo` file, and an image that follow a video take the
   new stem of a video that gets a new name. Under a rule of the extras of a
@@ -2241,7 +2251,9 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   a season folder: `staging/Season 1/TVShow.NFO` becomes
   `shows/some.show/tvshow.nfo`. Two such files of one show, or one such
   file and a kept `tvshow.nfo` file of the show, give one new path twice,
-  and `plan` stops.
+  and `plan` stops. A `tvshow.nfo` file that a show folder holds in
+  `extras/` stays in `extras/` under a rule with `show` and `extra = true`,
+  as each held extra does (see Inputs).
 - A rule with `movie` and without `collection` places a Kodi `.nfo` file
   as a collection does, under `movies/`:
   `staging/film/Film.One.2001.1080p.nfo` becomes
@@ -3448,11 +3460,12 @@ digit, the question asks for a rule by hand.
     - 2 videos of 1 file name in 2 sub folders;
     - in a folder that gets a new name, each of 2 files that take 1 new
       name, a file whose name or sub folder keeps no ASCII letter or
-      digit, and a dot file;
+      digit, a dot file, and a file with an extension outside a-z and
+      0-9, such as `a.$$$`;
     - a subtitle, an image, or an `.nfo` file of such a video.
   - To place such a file, act before you apply the plan: give 1 of the
-    files a name with another start, or put the video beside the subtitle.
-    Then run `inspect scan` and `tidy` again.
+    files a name with another start or another extension, or put the video
+    beside the subtitle. Then run `inspect scan` and `tidy` again.
   - In a folder that gets a new name, `keep` leaves the file in the old
     folder, so the folder splits. After an apply, move the file by hand to
     `extras/` of the new folder.
@@ -3469,8 +3482,7 @@ digit, the question asks for a rule by hand.
   - In a folder that gets a new name, `check` can refuse the plan without
     a ruling of `tidy`: for 2 extras whose new stems share a start, such
     as `Trailer` and `Trailer 2`, for 2 extras of 1 stem with 2
-    extensions, for a name with the word `sample`, and for an extension
-    with other signs, such as `a.$$$`.
+    extensions, and for a name with the word `sample`.
   - When the folder differs from its new name only in letter case, or when
     the old `INFO.yaml` gets `keep`, each extra gets a `keep` rule of its
     own in place of this rule. The clutter still goes out. In the first
