@@ -223,6 +223,17 @@ def folder_link(folder: str) -> str:
     )
 
 
+def long_name(path: str) -> str:
+    """Return the refusal of a `path` whose last name is too long."""
+    return (
+        f'path holds a name that is too long: {path}; at most 255 bytes: '
+        'when the journal holds a line, run undo --real with that journal '
+        'first, with the version of the tool that wrote the line, then give '
+        'a plan with a shorter name and a new journal, then run the command '
+        'again'
+    )
+
+
 def other_kind(scratch: str) -> str:
     """Return the refusal of an entry at a `scratch` path that is not a
     regular file."""
@@ -1448,6 +1459,52 @@ class DriveRunTests(TestCase):
         t.root = link
         list(t.make([row]).undo(real=True))
         t.assertEqual(tree(root), before)
+
+    def test_long_scratch_name(t) -> None:
+        for name, refused in (
+            ('x' * 232, False),
+            ('x' * 233, True),
+            ('\u00e9' * 116, False),
+            ('\u00e9' * 116 + 'x', True),
+        ):
+            with t.subTest('a new run', size=len(os.fsencode(name))):
+                t.reset()
+                row = Row('create', '', f'shows/x/{name}', '')
+                (t.paths['preview'] / row.new).write_text('files:\n')
+                if refused:
+                    scratch = f'shows/x/.{name}.video-library-partial'
+                    t.assert_refused(row, long_name(scratch))
+                else:
+                    list(t.make([row]).apply(real=True))
+                    t.assertTrue((t.root / row.new).is_file())
+
+    def test_resume_long_scratch_name(t) -> None:
+        # Each command needs the drive as the command before it leaves it.
+        for name in ('x' * 240, '\u00e9' * 120):
+            with t.subTest(size=len(name)):
+                t.reset()
+                row = Row('create', '', f'shows/x/{name}', '')
+                rows = [ROWS[0], row]
+                start = tree(t.root)
+                list(t.make(ROWS[:1]).apply(real=True))
+                with t.paths['journal'].open('a') as lines:
+                    lines.write(entry_line('start', row))
+
+                problems = t.make(rows).verify_problems
+                dry = t.dry_undo(rows)
+                ret = list(t.make(rows).undo(real=True))
+
+                t.assertEqual(problems, [])
+                t.assertEqual(dry, (ret, ''))
+                t.assertEqual(
+                    ret,
+                    [
+                        'move back: shows/x/x.s01e01.mkv -> Old/a.mkv',
+                        'remove new folder: shows/x',
+                        'remove new folder: shows',
+                    ],
+                )
+                t.assertEqual(tree(t.root), start)
 
     def test_scratch_other_kind(t) -> None:
         scratch = 'shows/x/.INFO.yaml.video-library-partial'
