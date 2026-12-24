@@ -4,6 +4,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .table import double_path_fault, header_fault, row_fields
+from .wholefile import shown
 
 DAMAGE_MARKS = (
     ('TRUNCATED', 'truncated'),
@@ -66,6 +67,8 @@ class Crc32Table:
         in form."""
         if self._header_fault:
             return self._header_fault
+        if self._columns_fault:
+            return self._columns_fault
         for number, fields in self._fields.items():
             if len(fields) < len(_CRC32_COLUMNS):
                 return (
@@ -91,7 +94,14 @@ class Crc32Table:
     def _columns_fault(self) -> str:
         """The stop text of a line 1 other than the columns in their order,
         or empty."""
-        raise NotImplementedError
+        if self._lines[0].split('\t') == list(_CRC32_COLUMNS):
+            return ''
+        return (
+            'line 1 of the crc32 file is not the header line: '
+            f'{shown(self._lines[0])}; correct it, or add the header line '
+            'above it, with a tab between 2 columns: '
+            + ', '.join(_CRC32_COLUMNS)
+        )
 
     @cached_property
     def _double_path_fault(self) -> str:

@@ -844,6 +844,7 @@ changes no mode and no owner.
   evidence of each damaged file. A line feed ends each line, and no other
   character ends a line.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
+  Line 1 is the header line, which names these 5 columns in this order.
   A line feed ends each line, and no other character ends a line. An empty
   line below the header line is no row, and the tool skips it.
   `plan` stops at a result other than `ok` or `mismatch`, such as
@@ -852,6 +853,11 @@ changes no mode and no owner.
   `plan` also stops at a table out of form. Each stop line and its remedy:
   - `line 1 of the crc32 file is empty; give it the columns: path, size,
     expected, actual, result`: write the header line.
+  - `line 1 of the crc32 file is not the header line: <line>; correct it, or
+    add the header line above it, with a tab between 2 columns: path, size,
+    expected, actual, result`: add the header line above a row, and correct
+    a header line with other names or another order. The stop line cuts
+    `<line>` after 40 characters, with `...` at the cut.
   - `line <n> of the crc32 file lacks a field; give the row a field for each
     column: path, size, expected, actual, result`: add the field.
   - `line <n> of the crc32 file holds more than 5 fields; remove the extra
