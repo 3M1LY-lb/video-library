@@ -373,28 +373,17 @@ class AdditionTests(TestCase):
         table = Mock(spec=['paths'])
         t.addition._table = table
         t.addition._arrival_files = {'in/a/a.mkv', 'in/a/b.mkv'}
-        for label, paths, expected in (
-            (
-                'stops on a second row of 1 path, in its escape form',
-                ['in/a/a\x1b.mkv', 'in/a/a\x1b.mkv'],
-                'the streams file names a path twice: in/a/a\\x1b.mkv',
-            ),
-            (
-                'stops on a path outside the arrivals, in its escape form',
-                ['in/a/a.mkv', 'in/b/b\x1b.mkv'],
-                (
-                    'the streams file names a path that is not a file of an '
-                    'arrival: in/b/b\\x1b.mkv'
-                ),
-            ),
-        ):
-            with t.subTest(label):
-                table.paths = paths
+        with t.subTest('stops on a path outside the arrivals, in escape form'):
+            table.paths = ['in/a/a.mkv', 'in/b/b\x1b.mkv']
 
-                with t.assertRaises(ValueError) as caught:
-                    _ = t.addition.streams
+            with t.assertRaises(ValueError) as caught:
+                _ = t.addition.streams
 
-                t.assertEqual(str(caught.exception), expected)
+            t.assertEqual(
+                str(caught.exception),
+                'the streams file names a path that is not a file of an '
+                'arrival: in/b/b\\x1b.mkv',
+            )
 
         with t.subTest('returns the table of a streams file of arrival files'):
             table.paths = ['in/a/a.mkv', 'in/a/b.mkv']

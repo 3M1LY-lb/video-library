@@ -7,7 +7,6 @@ device of the root folder. The addition writes nothing.
 """
 
 import re
-from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
@@ -288,14 +287,10 @@ class Addition:
             The read of the streams file fails.
         ValueError
             The streams file holds more than 1 MiB or a byte that is not
-            UTF-8, lacks a column or a field, or names a path twice or a
-            path that is not a file of an arrival.
+            UTF-8, is out of form, or names a path that is not a file of an
+            arrival.
         """
-        for path, count in Counter(self._table.paths).items():
-            if count > 1:
-                raise ValueError(
-                    f'the streams file names a path twice: {escaped(path)}'
-                )
+        for path in self._table.paths:
             if path not in self._arrival_files:
                 raise ValueError(
                     'the streams file names a path that is not a file of an '

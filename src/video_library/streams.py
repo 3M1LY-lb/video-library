@@ -1,9 +1,10 @@
 """Stream data of the video files, as `mediainfo` reports it."""
 
+from collections import defaultdict
 from functools import cached_property
 from typing import NamedTuple
 
-from .controls import CONTROLS
+from .controls import CONTROLS, escaped
 
 COLUMNS = (
     'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
@@ -101,6 +102,12 @@ class StreamTable:
                 f'line {self._short_rows[0]} of the streams file lacks a '
                 'field; give the row a field for each column of line 1'
             )
+        if self._double_rows:
+            path, first, second = self._double_rows[0]
+            return (
+                f'the streams file names a path twice: {escaped(path)}; keep '
+                f'1 of line {first} and line {second}'
+            )
         return ''
 
     @cached_property
@@ -162,12 +169,19 @@ class StreamTable:
     def _double_rows(self) -> list[tuple[str, int, int]]:
         """Each path that more than 1 row names, with the line numbers of
         its first 2 rows."""
-        raise NotImplementedError
+        return [
+            (path, numbers[0], numbers[1])
+            for path, numbers in self._row_numbers.items()
+                if len(numbers) > 1
+        ]  # fmt: skip
 
     @cached_property
     def _row_numbers(self) -> dict[str, list[int]]:
         """The line numbers of the rows of each path."""
-        raise NotImplementedError
+        numbers = defaultdict(list)
+        for number, row in self._unchecked_rows.items():
+            numbers[row.path].append(number)
+        return numbers
 
     @cached_property
     def _unchecked_rows(self) -> dict[int, 'StreamRow']:
