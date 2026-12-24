@@ -2309,6 +2309,8 @@ class FilmTidy(_Tidy):
                     'Latin letter and no digit: rename the folder to a title '
                     'with a Latin letter or a digit'
                 )
+            if self._other_films:
+                return self._year_question(self._other_films)
             fields = record_fields(
                 'question: the cache holds no single film for the folder: '
                 f"look up the film '{slug(self._read_title)}'{self._of_year} "
@@ -2325,12 +2327,8 @@ class FilmTidy(_Tidy):
                 'the film by hand'
             )
         if self._other_year:
-            return (
-                f'question: the cache holds no film of {self._year} for '
-                f'{escaped(self._folder)}, but the film '
-                f"'{escaped(self._entry.title)}'{self._other_year}: look up "
-                f'the film of {self._year} and hand over the answer with '
-                "'lookup take', or correct the year of the folder name"
+            return self._year_question(
+                f"the film '{escaped(self._entry.title)}'{self._other_year}"
             )
         if self._name_owner:
             fields = record_fields(
@@ -2352,6 +2350,37 @@ class FilmTidy(_Tidy):
                 "take the word out, then run 'inspect scan' and 'tidy' again"
             )
         return super().question
+
+    @property
+    def _other_films(self) -> str:
+        """The title and the year of each cached film of the title of the
+        folder name, or '' when the name has no year or one film has it. A
+        pin of that title stops the next run, because no film fits the year.
+        Raises as `Cache.named` does."""
+        if self._year is None or any(
+            film.year == self._year for film in self._titled_films
+        ):
+            return ''
+        return ' and '.join(
+            f"'{escaped(film.title)}'{_film_year(film)}"
+            for film in self._titled_films
+        )
+
+    @cached_property
+    def _titled_films(self) -> list[Entry]:
+        """Each cached film of the title of the folder name."""
+        return self._cache.named('movie', self._read_title)
+
+    def _year_question(self, others: str) -> str:
+        """Return the question of a folder name with a year of which the
+        cache holds no film, where `others` names the cached films of the
+        title."""
+        return (
+            f'question: the cache holds no film of {self._year} for '
+            f'{escaped(self._folder)}, but {others}: look up the film of '
+            f"{self._year} and hand over the answer with 'lookup take', or "
+            'correct the year of the folder name'
+        )
 
     @property
     def _bare_3d(self) -> bool:
@@ -2448,9 +2477,7 @@ class FilmTidy(_Tidy):
         such a film. Raises as `_entry` does."""
         if self._year is None or self._entry.year == self._year:
             return ''
-        if self._entry.year is None:
-            return ' without a year'
-        return f' of {self._entry.year}'
+        return _film_year(self._entry)
 
     @property
     def _name_owner(self) -> str:
@@ -2831,6 +2858,12 @@ def _pin_or_merge(title_word: str, pin: str, owner_pin: str) -> str:
     return (
         f"pin the {title_word} of each folder with '{pin}' and '{owner_pin}'"
     )
+
+
+def _film_year(film: Entry) -> str:
+    """Return the words ` of <year>` of the cached film `film`, or
+    ` without a year`."""
+    return ' without a year' if film.year is None else f' of {film.year}'
 
 
 def _film_pin(title: str) -> str:

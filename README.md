@@ -4372,10 +4372,16 @@ folder, the title, and the year, writes no catalog, and exits 0. It
 does the same when the look-up by the title alone finds a film of
 another year, or a film without a year while the folder name holds a
 year: the question names both years, or says that the film has no
-year. It also does so when the cache title holds no Latin letter and
+year. When the cache holds 2 or more films of the title and none of that
+year, the question names each film with its year. It also does so for 1
+film whose title differs from the folder name only in its word breaks,
+such as `Film X` for the folder `FilmX (2001)`. A pin of the title does
+not end these 2 questions: hand over the film of that year with
+`lookup take`, or correct the year of the folder name. The command
+also writes no catalog when the cache title holds no Latin letter and
 no digit, so that it gives no folder name.
 
-On a miss, hand over the TMDb answer with `lookup take`, or pin 1 film
+On another miss, hand over the TMDb answer with `lookup take`, or pin 1 film
 with the `lookup pin` command of the line, where `<id>` stands for the
 TMDb id of the film. Then run `tidy` again into a new folder. A title
 without a Latin letter or a digit has no pin: the line then asks for a
