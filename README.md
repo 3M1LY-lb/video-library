@@ -3046,6 +3046,8 @@ question: the library holds the film at another name:
   merge its 2 folders by hand
 question: the library holds the film at another name:
   rename its folder by hand to <name>
+question: the library holds the film at another name:
+  write the rule by hand with movie = "<folder>"
 question: the library holds the film in a collection:
   give the --custom-collection of its path, and the --order where its name
   has one
@@ -3113,6 +3115,13 @@ the next step. Scan the library again after a step that changes it:
 - `tidy` gives the folder another name, such as `movies/Film X (2001)`:
   run `tidy` on that folder and apply its plan. `--label` does not end
   this question, because the copy would get a second folder of the film.
+- The title of the film holds a 3D part, such as `3D Tab Tale`, and a 3D copy
+  outside a collection has a name by hand, with the year and without a 3D part,
+  such as `movies/tale.2001/tale.2001.3d.hsbs.mkv`. `tidy` keeps that name.
+  Write the rule of the arrival by hand, with the folder name as `movie`, the
+  `tmdb` of the film, and a `label` where another copy has the plain name.
+  `identify` asks this at each arrival, because it reads no catalog, and the
+  rule by hand files the arrival.
 - Another folder has the library name, beside the folder or at the new path:
   merge the 2 folders by hand. `--label` ends this question when the copy
   joins a folder with the library name.
@@ -3729,6 +3738,10 @@ because a title can hold these words. `3D` can also join each form, as in
   film `The Tab` gives no label. Where the old name holds the title in other
   words, no layout word of the title gives a label: `Tale.and.Tab.3D.1080p` of
   the film `Tale & Tab` counts as a name without a layout.
+- The library name of an episode can hold a title and a label by hand, such as
+  `x.s01e01.pilot.3d.tab.mkv`. That label counts also when it is the whole
+  title of the show or of the episode, such as `3D Tab`. For a show such as
+  `3D-Tab`, the ruling `label-form` below asks for the label.
 
 `plan` or `check` refuses the label of some 3D copies. `tidy` then does not
 drop the label. A 3D copy of an episode keeps its name by a `keep` rule with
@@ -3742,6 +3755,9 @@ keys to write by hand:
   such as `3d.tab`. Give the rule a `show` and a `title` without a 3D part.
   Another `show` splits the show over 2 folders: pin the name of the new
   folder to the show with `lookup pin`, and `tidy` leaves the 3D copies there.
+  A 3D copy of an episode whose title starts with `3D`, such as `3D-Tab`, gets
+  this ruling too, because Kodi reads `s01e01.3d` as a sub-episode. Give its
+  rule a `title` without the word `3D`.
 - `label-twice.<n>`: 2 or more copies of the episode have 1 layout. Give the
   rule of each copy the title of the cache and a label of its own, such as
   `copy1.3d.hsbs`.
