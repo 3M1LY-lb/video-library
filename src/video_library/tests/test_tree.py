@@ -1354,13 +1354,17 @@ class InfoTests(TestCase):
 
     def test__facts(t) -> None:
         text = Mock(
-            spec=['show', 'collection', 'order', 'entries', 'tmdb'],
+            spec=[
+                'show', 'collection', 'order', 'entries', 'tmdb',
+                'held_titles',
+            ],
             show='x',
             collection='',
             order='',
             entries={'s01e01': '  s01e01:'},
             tmdb=7,
-        )
+            held_titles=True,
+        )  # fmt: skip
         for label, state, expected in (
             (
                 'the facts of a text that reads',
@@ -1371,6 +1375,7 @@ class InfoTests(TestCase):
                     'order': None,
                     'entries': 1,
                     'tmdb': 7,
+                    'held_titles': 'true',
                 },
             ),
             ('the bad line of an unreadable text', 'unreadable', {'line': 3}),
@@ -1385,6 +1390,16 @@ class InfoTests(TestCase):
                 ret = t.info._facts
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('no value for a text without the line held_titles'):
+            vars(t.info).pop('_facts', None)
+            t.info._state = 'read'
+            t.info._text = text
+            text.held_titles = False
+
+            ret = t.info._facts
+
+            t.assertIsNone(ret['held_titles'])
 
     @patch(f'{SRC}.record_fields', autospec=True)
     def test__entry_records(t, record_fields: Mock) -> None:

@@ -5089,6 +5089,24 @@ class InspectNodeCommandTests(TestCase):
                 'followers=0\n',
             )
 
+        with t.subTest('prints the line held_titles of a text copy'):
+            texts = t.root / 'held'
+            (texts / 'shows/x').mkdir(parents=True)
+            (texts / 'shows/x/INFO.yaml').write_text(
+                'held_titles: true\nfiles:\n  s01e01:\n'
+            )
+
+            ret = run(
+                'inspect', 'node', '--listing', str(t.listing),
+                '--path', 'shows/x', '--texts', str(texts),
+            )  # fmt: skip
+
+            t.assertIn(
+                'info\tpath=shows/x/INFO.yaml\tstate=read\tentries=1\t'
+                'held_titles=true\n',
+                ret.stdout,
+            )
+
         with t.subTest('reads a save file, and no copy without --texts'):
             batch = t.root / 'batch.json'
             imported = run(
