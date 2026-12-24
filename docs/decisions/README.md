@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 60
+to this table and to the README of the group. The table lists all 61
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -41,6 +41,7 @@ decisions, grouped as the folders are.
 | [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted | 2026-11-27 |
 | [0022](0000-foundational/0019-untrusted-input/0022-bounded-reads.md) | Cap the size, depth, and count of each read | Accepted | 2026-12-08 |
 | [0023](0000-foundational/0019-untrusted-input/0023-stay-in-the-tree.md) | Open by folder descriptor, follow no link, and stay on 1 device | Accepted | 2026-12-08 |
+| [0064](0000-foundational/0019-untrusted-input/0064-stream-reader-in-a-sandbox.md) | Start the stream reader in a sandbox, by a fixed path | Accepted | 2026-12-23 |
 | [0068](0000-foundational/0019-untrusted-input/0068-change-only-the-made-folder.md) | Change only the plan folder that the run made | Accepted | 2026-12-23 |
 | [0024](0000-foundational/0024-library-format/) | **Library format** | | |
 | [0025](0000-foundational/0024-library-format/0025-episode-width-by-folder.md) | Give episode numbers one width per folder | Accepted | 2026-11-30 |
@@ -70,7 +71,7 @@ decisions, grouped as the folders are.
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
 | [0040](0000-foundational/0037-development-process/0040-one-gate.md) | Run 1 gate, `pixi run matrix` | Accepted | 2026-11-25 |
-| [0041](0000-foundational/0037-development-process/0041-stdlib-only.md) | Use no third-party package at run time, and run as `python3 -I` | Accepted | 2026-11-24 |
+| [0041](0000-foundational/0037-development-process/0041-stdlib-only.md) | Use no third-party package at run time, and run as `python3 -I` | Accepted, changed in part by 0064 | 2026-11-24 |
 | [0042](0000-foundational/0037-development-process/0042-security-review-per-input.md) | Review the security of each new input path before it merges | Accepted | 2026-11-27 |
 | [0043](0043-tree-model/) | **Tree model** | | |
 | [0044](0043-tree-model/0044-library-tree.md) | Model the library as 1 tree that each reader asks for a fact | Proposed | 2026-12-12 |

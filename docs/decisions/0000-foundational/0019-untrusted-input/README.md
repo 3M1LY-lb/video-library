@@ -11,4 +11,5 @@ run inside its root.
 | 0021 | [Show each hidden character in its escape form](0021-escape-in-review-files.md) |
 | 0022 | [Cap the size, depth, and count of each read](0022-bounded-reads.md) |
 | 0023 | [Open by folder descriptor, follow no link, and stay on 1 device](0023-stay-in-the-tree.md) |
+| 0064 | [Start the stream reader in a sandbox, by a fixed path](0064-stream-reader-in-a-sandbox.md) |
 | 0068 | [Change only the plan folder that the run made](0068-change-only-the-made-folder.md) |
