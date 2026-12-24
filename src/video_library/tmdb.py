@@ -104,7 +104,7 @@ _EPISODE = {
 _SEASON = {
     'number': (True, range(1000)),
     'name': (False, ''),
-    'episodes': (True, [_EPISODE, 1, 5000]),
+    'episodes': (True, [_EPISODE, 0, 5000]),
 }
 _FACTS = {
     'tv': {
