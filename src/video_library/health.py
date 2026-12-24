@@ -11,6 +11,7 @@ DAMAGE_MARKS = (
     ('short copy', 'short copy'),
     ('suspect', 'suspect'),
 )
+_DAMAGE_COLUMNS = ('path', 'size', 'match kind', 'evidence')
 # The results that a row of the CRC32 table can hold.
 _CRC32_RESULTS = ('ok', 'mismatch')
 _CRC32_COLUMNS = ('path', 'size', 'expected', 'actual', 'result')
@@ -47,6 +48,16 @@ class DamageRecord:
     def _fault(self) -> str:
         """The stop text of the first fault of the record, empty for a
         record in form."""
+        for number, fields in self._fields.items():
+            if len(fields) < len(_DAMAGE_COLUMNS):
+                return _short_row_fault('damage', number, _DAMAGE_COLUMNS)
+            if len(fields) > len(_DAMAGE_COLUMNS):
+                return (
+                    f'line {number} of the damage file holds more than '
+                    f'{len(_DAMAGE_COLUMNS)} fields: '
+                    + ', '.join(_DAMAGE_COLUMNS)
+                    + '; remove the extra tab or field'
+                )
         return self._double_path_fault
 
     @cached_property
@@ -105,10 +116,7 @@ class Crc32Table:
             return self._columns_fault
         for number, fields in self._fields.items():
             if len(fields) < len(_CRC32_COLUMNS):
-                return (
-                    f'line {number} of the crc32 file lacks a field; give the '
-                    'row a field for each column: ' + ', '.join(_CRC32_COLUMNS)
-                )
+                return _short_row_fault('crc32', number, _CRC32_COLUMNS)
             if len(fields) > len(_CRC32_COLUMNS):
                 return (
                     f'line {number} of the crc32 file holds more than '
@@ -157,6 +165,14 @@ class Crc32Table:
     def _fields(self) -> dict[int, list[str]]:
         """The fields of each row, by line number. An empty line is no row."""
         return row_fields(self._lines)
+
+
+def _short_row_fault(file: str, number: int, columns: tuple[str, ...]) -> str:
+    """Return the stop text of a row with fewer fields than columns."""
+    return (
+        f'line {number} of the {file} file lacks a field; give the row a field '
+        'for each column: ' + ', '.join(columns)
+    )
 
 
 def _reason(evidence: str) -> str:
