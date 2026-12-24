@@ -2806,6 +2806,29 @@ class PlanCheckTests(TestCase):
             ]
         )
 
+    def test__library_case_problems(t) -> None:
+        with t.subTest('returns none without a library'):
+            ret = t.plan_check._library_case_problems
+            t.assertEqual(ret, [])
+
+        with t.subTest('names both folders and the way out'):
+            t.plan_check._standing = Mock(
+                spec=['case_pairs'], case_pairs=[('shows/X', 'shows/x')]
+            )
+
+            ret = t.plan_check._library_case_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'library folder differs only in case: "shows/X" and '
+                        'shows/x; rename the library folder to shows/x, and '
+                        'make a new save file'
+                    )
+                ],
+            )
+
     def test__standing_paths(t) -> None:
         with t.subTest('returns none without a library'):
             ret = t.plan_check._standing_paths

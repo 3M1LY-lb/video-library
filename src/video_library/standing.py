@@ -35,6 +35,12 @@ class Standing:
                 and path.casefold() not in self._row_paths
         ]  # fmt: skip
 
+    @property
+    def case_pairs(self) -> list[tuple[str, str]]:
+        """Each library folder, or folder in it, that stays and differs from
+        a folder of the plan only in letter case, with that folder."""
+        raise NotImplementedError
+
     def holds(self, path: str) -> bool:
         """Return whether the library lists `path`, with case ignored."""
         return path.casefold() in map(str.casefold, self._files)

@@ -9344,6 +9344,42 @@ class CheckPlanTests(TestCase):
                 heads = [line.partition(';')[0] for line in ret]
                 t.assertEqual(heads, expected)
 
+    def test_library_letter_case(t) -> None:
+        new = 'shows/x/x.s01e002.mkv'
+        season = 'shows/x/s01/x.s01e002.mkv'
+        widths = 'episode numbers of 2 and 3 digits in shows/x'
+        names = 'x.s01e01.mkv, x.s01e002.mkv'
+        differs = 'library folder differs only in case: '
+        for library, kept, path, expected in (
+            ('shows/X/x.s01e01.mkv', [], new,
+             [f'{differs}"shows/X" and shows/x', f'{widths}: {names}']),
+            ('Shows/x/x.s01e01.mkv', [], new,
+             [f'{differs}"Shows/x" and shows/x', f'{widths}: {names}']),
+            ('shows/x/S01/x.s01e01.mkv', [], season,
+             [f'{differs}"shows/x/S01" and shows/x/s01',
+              f'{widths}/s01: {names}']),
+            ('shows/X/x.s01e01.mkv', ['shows/X/x.s01e01.mkv'], new,
+             [f'{differs}"shows/X" and shows/x']),
+            ('shows/X/x.s01e02.mkv', [], 'shows/x/x.s01e02.en.srt',
+             [f'{differs}"shows/X" and shows/x']),
+            ('shows/Y/y.s01e01.mkv', [], new, []),
+        ):  # fmt: skip
+            with t.subTest(library=library, kept=kept, new=path):
+                ret = t.library_problems([library], kept, [path])
+
+                # The way out after the names has its own test.
+                heads = [line.partition(';')[0] for line in ret]
+                t.assertEqual(heads, expected)
+
+        with t.subTest('passes a plan that renames the library folder'):
+            old = 'shows/X/x.s01e02.mkv'
+            t.listing.write_text(listing_of([old]))
+            t.plan.write_text(f'move\t{old}\t{new}\t\nrmdir\tshows/X\t\t\n')
+
+            ret = t.problems_beside([old])
+
+            t.assertEqual(ret, [])
+
     def test_library_film_of_a_collection(t) -> None:
         folder = 'movies/c/010.0.f.2001'
         t.listing.write_text('')
