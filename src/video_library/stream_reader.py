@@ -6,6 +6,7 @@ and a read-only view of 1 video and of the libraries of the system.
 """
 
 import os
+import re
 from collections.abc import Iterator
 from contextlib import suppress
 from enum import StrEnum
@@ -41,6 +42,11 @@ _COMMAND = """
     /usr/bin/prlimit --as=2147483648 --cpu=120 --fsize=0 --core=1
     /reader {request}
 """
+_VERSION = re.compile(rb'MediaInfoLib - v([0-9]{1,4}(?:\.[0-9]{1,4}){1,3})')
+# The first version with a JSON output.
+_OLDEST = (18, 3)
+_VERSION_SECONDS = 10
+_VERSION_SIZE = 4096
 _KILL_SECONDS = 10
 _CHUNK = 65536
 
@@ -88,12 +94,74 @@ class StreamReader:
 
     @property
     def version(self) -> str:
-        raise NotImplementedError
+        """The version of MediaInfoLib, such as `24.01`.
+
+        This start also proves that the sandbox takes each option, so read
+        the version before the first video.
+
+        Raises
+        ------
+        ReaderStop
+            When the sandbox does not start, or when the program gives no
+            version in time or a version before 18.03.
+        """
+        if not self._version_found:
+            raise ReaderStop(
+                self._version_stop, self._version_errors or self._shown_path
+            )
+        if tuple(map(int, self._version_found.split('.'))) < _OLDEST:
+            raise ReaderStop(_Stop.OLD_VERSION, self._version_found)
+        return self._version_found
 
     @property
     def _shown_path(self) -> str:
         """The path of the program for a stop line."""
         return shown(self._path, SHOWN_PATH)
+
+    @property
+    def _version_found(self) -> str:
+        """The version in the output, or no text."""
+        found = _VERSION.search(self._version_answer.output)
+        return found[1].decode('ascii') if found else ''
+
+    @property
+    def _version_stop(self) -> '_Stop':
+        """The stop for an answer without a version."""
+        if self._version_errors.startswith('bwrap: '):
+            return _Stop.SANDBOX_FAILED
+        return _Stop.NO_VERSION
+
+    @property
+    def _version_errors(self) -> str:
+        """The error output of the version test for a stop line."""
+        errors = self._version_answer.errors
+        return escaped(errors.decode('utf-8', 'backslashreplace').strip())
+
+    @cached_property
+    def _version_answer(self) -> '_Answer':
+        """The answer of the program to the question for its version."""
+        run = _Run(
+            self._command(video_bind='', request='--Version'),
+            (self._program,),
+            seconds=_VERSION_SECONDS,
+            size=_VERSION_SIZE,
+            stderr=PIPE,
+        )
+        try:
+            return run.answer()
+        except _Failed as failed:
+            stop = (
+                _Stop.SLOW_VERSION
+                if failed.cause is Cause.NO_ANSWER
+                else _Stop.LONG_VERSION
+            )
+            raise ReaderStop(stop, self._shown_path) from failed
+
+    def _command(self, video_bind: str, request: str) -> list[str]:
+        """Return the command of one run."""
+        return _COMMAND.format(
+            program=self._program, video_bind=video_bind, request=request
+        ).split()
 
 
 class _Stop(StrEnum):
