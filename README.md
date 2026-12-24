@@ -4876,8 +4876,10 @@ moves into its season folder, their old `INFO.yaml` with CRC32 values,
 and the videos that arrive for it, some with a CRC32 tag that the run
 tests. Each test states an invariant that holds for each drawn input,
 such as that `undo --real` after `apply --real` gives back the drive
-byte for byte. The suite needs Hypothesis, which the pixi environment
-holds. The environment variable `HYPOTHESIS_PROFILE` picks the budget:
+byte for byte. The strategy `key_folders` draws a folder of videos beside
+a subtitle in a `Subs/<key>/` folder. The suite needs Hypothesis, which
+the pixi environment holds. The environment variable
+`HYPOTHESIS_PROFILE` picks the budget:
 
 ```bash
 pixi run property                        # dev: 100 examples per test

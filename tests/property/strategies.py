@@ -135,6 +135,11 @@ def parity_inputs() -> st.SearchStrategy['Show']:
     )
 
 
+KEY_KINDS = ('episode', 'extra', 'other', 'labelled', 'plain')
+# The text after the title and the episode in the name of a `KeyVideo`.
+KEY_TAILS = ('', '.Extended', '.Bonus', '-GRP', '_GRP', ' GRP', ' [GRP]')
+
+
 @st.composite
 def shows(
     draw: st.DrawFn,
@@ -918,3 +923,154 @@ def plan_options(work: Path, out: str = 'out') -> list[str]:
         '--verified-on', VERIFIED_ON,
         '--out', str(work / out),
     ]  # fmt: skip
+
+
+@st.composite
+def key_folders(draw: st.DrawFn) -> 'KeyFolder':
+    """Draw a folder of 1 to 4 videos beside a subtitle in `Subs/<key>/`.
+
+    The key comes from the stem of 1 video, or from no video. A folder with
+    an added extra of the episode of that video has a key that names the
+    video. The folder holds 1 video per episode of a show, 1 labelled copy
+    and 1 plain copy at most, because `plan` stops at 2 videos with 1 new
+    path. No 2 names differ only in separators, because `plan` stops at 2
+    files of 1 name."""
+    videos = draw(
+        st.lists(
+            st.builds(
+                KeyVideo,
+                st.sampled_from(KEY_KINDS),
+                st.sampled_from(('Alpha', 'Show.X')),
+                st.sampled_from(('S01E02', 'S01E03')),
+                st.sampled_from(KEY_TAILS),
+            ),
+            min_size=1,
+            max_size=3,
+            unique_by=(lambda video: video.name, lambda video: video.place),
+        )
+    )
+    video = draw(st.sampled_from(videos))
+    keys = st.sampled_from(
+        (video.stem, video.stem.swapcase(), f'{video.title}.{video.code}')
+    )
+    used = {video.name for video in videos}
+    extras = [
+        extra
+        for tail in KEY_TAILS
+            if (extra := video._replace(kind='extra', tail=tail)).name
+            not in used
+    ]  # fmt: skip
+    if draw(st.booleans()):
+        videos.append(draw(st.sampled_from(extras)))
+    else:
+        keys |= st.sampled_from(
+            (f'{video.stem}.WEB', 'Nobody.S01E02', 'English')
+        )
+        ends = st.integers(1, len(video.stem) - 1)
+        keys |= ends.map(lambda end: video.stem[:end])
+    return KeyFolder(tuple(videos), draw(st.booleans()), draw(keys))
+
+
+class KeyVideo(NamedTuple):
+    """A video of a `KeyFolder`. `kind` is `episode` or `extra` (of the
+    show `title`), `other`, `labelled` or `plain` (a copy)."""
+
+    kind: str
+    title: str
+    code: str
+    tail: str
+
+    @property
+    def stem(self) -> str:
+        """The name of the video without its extension. An extra has a word
+        of its own, because the new name of an episode can end at its code."""
+        word = '.Extra' if self.kind == 'extra' else ''
+        return f'{self.title}.{self.code}{word}{self.tail}'
+
+    @property
+    def name(self) -> str:
+        """The stem with 1 space for each inner run of separators."""
+        return re.sub(r'[\W_]+', ' ', self.stem).strip()
+
+    @property
+    def place(self) -> str:
+        """The part of the new path that 1 video of a folder can take."""
+        if self.kind == 'episode':
+            return f'{self.title}.{self.code}'
+        return self.name if self.kind in ('extra', 'other') else self.kind
+
+
+class KeyFolder(NamedTuple):
+    """The folder `in` with `videos` and 1 subtitle in `Subs/<key>/`. `film`
+    states whether the copies are copies of a film, not of an episode."""
+
+    videos: tuple[KeyVideo, ...]
+    film: bool
+    key: str
+
+    def write(self, work: Path) -> None:
+        """Write the inputs of `plan` into `work`."""
+        paths = [f'in/{video.stem}.mkv' for video in self.videos]
+        listing = [f'f\t9\t{path}\n' for path in (*paths, self.subtitle)]
+        (work / 'listing.tsv').write_text(''.join(listing))
+        (work / 'streams.tsv').write_text(STREAM_HEADER)
+        (work / 'streams.tsv').chmod(0o600)
+        (work / 'damage.tsv').write_text('')
+        (work / 'crc32.tsv').write_text(
+            'path\tsize\texpected\tactual\tresult\n'
+        )
+        (work / 'catalog.toml').write_text(self.catalog)
+        (work / 'texts').mkdir()
+
+    @property
+    def subtitle(self) -> str:
+        """The old path of the subtitle."""
+        return f'in/Subs/{self.key}/2_English.srt'
+
+    @property
+    def catalog(self) -> str:
+        """The catalog: a rule for the subtitle without `show`, `movie` and
+        `label`, a rule for each video, and the ruling that keeps both
+        copies of an episode."""
+        rules = [
+            f"[[rule]]\nmatch = '^in/(?={re.escape(video.stem)}[.]mkv$)'\n"
+            f'{self._keys(video, number)}'
+            for number, video in enumerate(self.videos)
+        ]
+        return ''.join(
+            ["[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n", *rules]
+            + [self._ruling]
+        )
+
+    def _keys(self, video: KeyVideo, number: int) -> str:
+        """Return the keys of the rule of a video."""
+        if video.kind == 'other':
+            return f"other = 'other/pack.{number}'\n"
+        if video.kind in ('episode', 'extra'):
+            show = video.title.lower()
+            extra = 'extra = true\n' if video.kind == 'extra' else ''
+            return f"show = '{show}'\nregular_seasons = 1\n{extra}"
+        copy = (
+            "movie = 'film.one.2001'\n"
+            if self.film
+            else "show = 'copies'\nregular_seasons = 1\ntitle = 'pilot'\n"
+        )
+        label = "label = 'extended'\n" if video.kind == 'labelled' else ''
+        return copy + label
+
+    @property
+    def _ruling(self) -> str:
+        """The ruling of the copies case, or '' without 2 copies of 1
+        episode. An open case gives the subtitle to the first copy until
+        the ruling, so each case has its ruling here."""
+        codes = [
+            video.code
+            for video in self.videos
+                if video.kind in ('labelled', 'plain')
+        ]  # fmt: skip
+        if self.film or len(codes) < 2 or len(set(codes)) > 1:
+            return ''
+        return (
+            f"[[ruling]]\nid = 'copies-copies.{codes[0].lower()}'\n"
+            "question = 'q'\noutcome = 'both'\n"
+        )
