@@ -12,11 +12,28 @@ from video_library.stream_reader import (
     Cause,
     ReaderStop,
     StreamReader,
+    _Answer,
     _Failed,
     _Run,
 )
 
 SRC = 'video_library.stream_reader'
+SANDBOX = (
+    '/usr/bin/bwrap',
+    '--unshare-user', '--unshare-all', '--disable-userns',
+    '--cap-drop', 'ALL',
+    '--uid', '65534', '--gid', '65534', '--hostname', 'reader',
+    '--die-with-parent', '--new-session',
+    '--clearenv', '--setenv', 'LC_ALL', 'C.UTF-8',
+    '--ro-bind', '/usr/lib', '/usr/lib',
+    '--ro-bind', '/usr/lib64', '/usr/lib64',
+    '--ro-bind', '/usr/bin/prlimit', '/usr/bin/prlimit',
+    '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
+)  # fmt: skip
+LIMITS = (
+    '/usr/bin/prlimit',
+    '--as=2147483648', '--cpu=120', '--fsize=0', '--core=1',
+)  # fmt: skip
 
 
 def status(mode: int = S_IFREG | 0o755, user: int = 0) -> Mock:
@@ -124,6 +141,112 @@ class StreamReaderTests(TestCase):
         t.reader._program = sentinel.program
         t.reader.__exit__(None, None, None)
         t.os.close.assert_called_once_with(sentinel.program)
+
+    @patch(f'{SRC}._Run', autospec=True)
+    def test_version(t, run: Mock) -> None:
+        t.reader._program = 7
+        answer = run.return_value.answer
+        with t.subTest('starts the program 1 time, in the sandbox'):
+            answer.return_value = _Answer(
+                0, b'MediaInfo Command line, \nMediaInfoLib - v24.01\n'
+            )
+
+            ret = [t.reader.version, t.reader.version]
+
+            t.assertEqual(ret, ['24.01', '24.01'])
+            run.assert_called_once_with(
+                [
+                    *SANDBOX,
+                    *('--ro-bind-fd', '7', '/reader'),
+                    *('--remount-ro', '/', '--chdir', '/'),
+                    *LIMITS,
+                    *('/reader', '--Version'),
+                ],
+                (7,),
+                seconds=10,
+                size=4096,
+                stderr=PIPE,
+            )
+
+        for output, version in (
+            (b'MediaInfoLib - v18.03', '18.03'),
+            (b'MediaInfoLib - v25.04.1\x1b[31m', '25.04.1'),
+        ):
+            with t.subTest('gives digits and dots alone', version=version):
+                t.reader.__dict__.pop('_version_answer', None)
+                # The version decides, not the exit code.
+                answer.return_value = _Answer(255, output)
+
+                ret = t.reader.version
+
+                t.assertEqual(ret, version)
+
+        old = (
+            'the reader program is older than MediaInfoLib 18.03; install a '
+            'later mediainfo: '
+        )
+        none = (
+            'the reader program gives no version of MediaInfoLib; give '
+            '--reader </absolute/path/of/mediainfo>: '
+        )
+        for label, result, stop in (
+            (
+                'an old version',
+                _Answer(0, b'MediaInfoLib - v17.12'),
+                f'{old}17.12',
+            ),
+            (
+                'a very old version',
+                _Answer(0, b'MediaInfoLib - v0.7.99'),
+                f'{old}0.7.99',
+            ),
+            (
+                'no version and no error output',
+                _Answer(0, b'hello'),
+                f'{none}/opt/mediainfo',
+            ),
+            (
+                'no version and an error output',
+                _Answer(127, b'', b'reader: no \x1b\xff library\n'),
+                f'{none}reader: no \\x1b\\xff library',
+            ),
+            (
+                'an error output of the sandbox program',
+                _Answer(1, b'', b'bwrap: Unknown option --ro-bind-fd\n'),
+                (
+                    'the sandbox does not start; install a bubblewrap with '
+                    'the options --ro-bind-fd and --disable-userns, and '
+                    'permit user name spaces for it: bwrap: Unknown option '
+                    '--ro-bind-fd'
+                ),
+            ),
+            (
+                'no answer',
+                _Failed(Cause.NO_ANSWER),
+                (
+                    'the reader program gives no version within 10 seconds; '
+                    'run the command again, or give --reader '
+                    '</absolute/path/of/mediainfo>: /opt/mediainfo'
+                ),
+            ),
+            (
+                'too much output',
+                _Failed(Cause.LONG_OUTPUT),
+                (
+                    'the reader program gives more than 4 KiB for its '
+                    'version; give --reader </absolute/path/of/mediainfo>: '
+                    '/opt/mediainfo'
+                ),
+            ),
+        ):
+            with t.subTest('stops', label=label):
+                t.reader.__dict__.pop('_version_answer', None)
+                answer.side_effect = [result]
+
+                with t.assertRaises(ReaderStop) as caught:
+                    t.reader.version
+
+                t.assertEqual(str(caught.exception), stop)
 
 
 class RunTests(TestCase):

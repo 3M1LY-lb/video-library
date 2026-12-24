@@ -25,6 +25,22 @@ _PROGRAM_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 _OTHERS_WRITE = 0o022
 SHOWN_PATH = 200
 _SANDBOX = '/usr/bin/bwrap'
+# The whole command of a run. No value that fills it holds a space, apart
+# from the spaces between 2 arguments.
+_COMMAND = """
+    /usr/bin/bwrap
+    --unshare-user --unshare-all --disable-userns --cap-drop ALL
+    --uid 65534 --gid 65534 --hostname reader
+    --die-with-parent --new-session
+    --clearenv --setenv LC_ALL C.UTF-8
+    --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64
+    --ro-bind /usr/bin/prlimit /usr/bin/prlimit
+    --symlink usr/lib /lib --symlink usr/lib64 /lib64
+    --ro-bind-fd {program} /reader {video_bind}
+    --remount-ro / --chdir /
+    /usr/bin/prlimit --as=2147483648 --cpu=120 --fsize=0 --core=1
+    /reader {request}
+"""
 _KILL_SECONDS = 10
 _CHUNK = 65536
 
@@ -71,6 +87,10 @@ class StreamReader:
         os.close(self._program)
 
     @property
+    def version(self) -> str:
+        raise NotImplementedError
+
+    @property
     def _shown_path(self) -> str:
         """The path of the program for a stop line."""
         return shown(self._path, SHOWN_PATH)
@@ -108,6 +128,27 @@ class _Stop(StrEnum):
     NOT_STARTED = (
         'cannot start the sandbox program; close other programs, then run '
         'the command again'
+    )
+    SANDBOX_FAILED = (
+        'the sandbox does not start; install a bubblewrap with the options '
+        '--ro-bind-fd and --disable-userns, and permit user name spaces '
+        'for it'
+    )
+    NO_VERSION = (
+        'the reader program gives no version of MediaInfoLib; give --reader '
+        '</absolute/path/of/mediainfo>'
+    )
+    SLOW_VERSION = (
+        'the reader program gives no version within 10 seconds; run the '
+        'command again, or give --reader </absolute/path/of/mediainfo>'
+    )
+    LONG_VERSION = (
+        'the reader program gives more than 4 KiB for its version; give '
+        '--reader </absolute/path/of/mediainfo>'
+    )
+    OLD_VERSION = (
+        'the reader program is older than MediaInfoLib 18.03; install a '
+        'later mediainfo'
     )
     STILL_RUNS = (
         'a reader still runs 10 seconds after its kill; restart the mount '
