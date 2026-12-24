@@ -12,7 +12,12 @@ from unittest import TestCase
 from tests.cli.test_cli import run
 from tests.integration.test_folder_name import write_library as write_titles
 from tests.integration.test_show_title import scratch, show, write_library
-from tests.integration.test_tidy import film_document
+from tests.integration.test_tidy import (
+    STREAM_HEADER,
+    film_document,
+    store,
+    write_save_file,
+)
 
 _PIN = re.compile(r'lookup pin(?: --[a-z]+(?: [\w<][\w.<>-]*)?)+')
 
@@ -619,6 +624,88 @@ class WaysOutTests(TestCase):
         ret = t.tidy_film('Film X (2001)')
 
         t.assert_settled(ret)
+
+    def tidy_3d(t, name: str, stem: str) -> tuple[Path, str]:
+        """Run tidy on the film folder `name` with the video `stem`, and
+        return the output folder and the printed text."""
+        video = f'movies/{name}/{stem}.mkv'
+        write_save_file(
+            t.base / 'lib.json',
+            t.base / 'drive',
+            [('d', f'movies/{name}'), ('f', video)],
+        )
+        (t.base / 'streams.tsv').write_text(
+            f'{STREAM_HEADER}\n{video}\t1\tMatroska\t60\t\tAVC\t\t1280\t720'
+            '\t8\t\t\ten:AAC:2:\t\t\n'
+        )
+        out = Path(mkdtemp(dir=t.base)) / 'tidy'
+        ret = run(
+            'tidy', f'movies/{name}', '--batch', f'{t.base}/lib.json',
+            '--cache', f'{t.base}/cache', '--out', str(out),
+        )  # fmt: skip
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        return out, ret.stdout
+
+    def assert_planned(t, out: Path, target: str) -> None:
+        """Assert that plan and check pass on the tidy folder `out`, and
+        that the plan holds the path `target`."""
+        (t.base / 'damage.tsv').write_text('')
+        (t.base / 'texts').mkdir(exist_ok=True)
+        (t.base / 'crc32.tsv').write_text(
+            'path\tsize\texpected\tactual\tresult\n'
+        )
+        tables = ('--listing', f'{out}/listing.tsv',
+                  '--catalog', f'{out}/catalog.toml')  # fmt: skip
+        planned = run(
+            'plan', *tables, '--streams', f'{t.base}/streams.tsv',
+            '--damage', f'{t.base}/damage.tsv',
+            '--crc32', f'{t.base}/crc32.tsv', '--texts', f'{t.base}/texts',
+            '--verified-on', '2001-02-03', '--out', f'{out}/plan',
+        )  # fmt: skip
+        checked = run('check', *tables, '--plan', f'{out}/plan/plan.tsv')
+        t.assertEqual(planned.returncode, 0, planned.stdout + planned.stderr)
+        t.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        rows = (out / 'plan' / 'plan.tsv').read_text().splitlines()
+        t.assertIn(target, [row.split('\t')[2] for row in rows])
+
+    def test_tidy_film_3d_title(t) -> None:
+        facts = {'title': '3D Tab Tale', 'year': 2001}
+        store(t.base / 'cache', film_document(facts))
+        old = '3d.tab.tale.2001'
+
+        # Two cycles for each name, because the remedy changes the library.
+        for held, layout in (
+            (f'{old}.3d.hsbs', 'hsbs'),
+            (f'{old}.3d.tab', 'tab'),
+            ('Tale.3D.1080p', 'hsbs'),
+        ):
+            with t.subTest(held):
+                _, asked = t.tidy_3d(old, held)
+
+                t.assertIn('a movie name that holds the year', asked)
+                t.assertIn('for the video name <folder>.<label>', asked)
+                t.assertNotIn(f"{old}.3d.hsbs'", asked)
+
+                t.enter('lookup pin --kind film --name tale --id 1001')
+                stem = f'tale.2001.3d.{layout}'
+                out, printed = t.tidy_3d('tale.2001', stem)
+
+                t.assertNotIn('question:', printed)
+                t.assert_planned(out, f'movies/tale.2001/{stem}.mkv')
+
+    def test_tidy_film_layout(t) -> None:
+        facts = {'title': 'Tale & Tab', 'year': 2001}
+        store(t.base / 'cache', film_document(facts))
+        t.enter('lookup pin --kind film --name tale.and.tab --id 1001')
+        folder = 'Tale and Tab (2001)'
+
+        # Two cycles, because the remedy changes the library.
+        _, asked = t.tidy_3d(folder, 'Tale.and.Tab.3D.1080p')
+        [name] = re.findall(r"such as '([\w.]+)\.3d\.hsbs'", asked)
+        out, printed = t.tidy_3d(folder, f'{name}.3d.tab')
+
+        t.assertNotIn('question:', printed)
+        t.assert_planned(out, 'movies/tale.tab.2001/tale.tab.2001.3d.tab.mkv')
 
     def test_tidy_pin_of_another_year(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]

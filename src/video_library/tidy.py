@@ -53,6 +53,8 @@ from .tmdb import Cache, Entry, Miss, pin_command
 from .whole_title import WholeTitle
 from .wholefile import write_whole
 
+# The season and the episode of a video.
+type _Code = tuple[int | None, int | None]
 # The season, the episode, the count of the episodes and the 3D label of a
 # video.
 type _LabelledCode = tuple[int | None, int | None, int, str]
@@ -83,6 +85,12 @@ _NO_ROWS = {
 # `FilmTidy._recommendation` recommends the second for a file of the film
 # stem.
 _HAND = ('remove it', 'place it by a hand row in the folder of the film')
+# The end of the text of each case of a 3D copy that keeps its name.
+_HELD = (
+    '. Each file that follows the video keeps its name too, by a keep rule: '
+    'remove that rule when the video gets a rule by hand. Then also write '
+    'action = "remove" in the rule of the old INFO.yaml where it holds keep'
+)
 # The text of each case of a ruling, and its options, the default
 # recommendation first.
 _CASES = {
@@ -105,6 +113,60 @@ _CASES = {
     'two-codes': (
         'a video of 2 or more episodes',
         ('the title of the first episode', 'another title'),
+    ),
+    'label-title': (
+        (
+            'a 3D copy of an episode whose title holds no Latin letter and '
+            f'no digit, or that has no title: plan refuses it{_HELD}'
+        ),
+        (
+            (
+                'keep the name until its rule holds the keys of the show '
+                'rule, a title and the label by hand'
+            ),
+            'remove',
+        ),
+    ),
+    'label-part': (
+        (
+            'a 3D copy of an episode whose title or show name holds a 3D '
+            f'part, such as 3d.tab: plan or check refuses it{_HELD}'
+        ),
+        (
+            (
+                'keep the name until its rule holds the keys of the show '
+                'rule, a show and a title without a 3D part, and the label '
+                'by hand'
+            ),
+            'remove',
+        ),
+    ),
+    'label-twice': (
+        (
+            '1 of 2 or more 3D copies of an episode in 1 layout: plan '
+            f'refuses copies of 1 name{_HELD}'
+        ),
+        (
+            (
+                'keep the name until its rule holds the keys of the show '
+                'rule, the title of the cache and a label of its own by hand'
+            ),
+            'remove',
+        ),
+    ),
+    'label-form': (
+        (
+            'a 3D copy whose name holds the word 3D and no layout that tidy '
+            f'reads, such as hsbs or tab{_HELD}'
+        ),
+        (
+            (
+                'keep the name until its rule holds the keys of the show '
+                'rule, the title of the cache and the label by hand, such as '
+                '3d.hsbs'
+            ),
+            'remove',
+        ),
     ),
     'orphan': (
         'a file of an episode without a video of that episode in its folder',
@@ -1316,6 +1378,14 @@ class Tidy(_Tidy):
             return printed(fields)
         return super().question
 
+    @property
+    def _undecided(self) -> str:
+        """The first subtitle or thumb under the show rule that can follow
+        a video of `_held_stems` and that does not name its video alone, or
+        ''. `plan` reads no kept video there, so it gives such a file to
+        another video."""
+        raise NotImplementedError
+
     @cached_property
     def _entry(self) -> Entry:
         """The cache entry of the show of the target folder.
@@ -1444,6 +1514,26 @@ class Tidy(_Tidy):
         label_key = _label_key(self._label(path, title))
         return f'{self._show_keys}{title_key}{label_key}'
 
+    def _label_case(self, path: str, title: str | None) -> str:
+        """Return the case of the ruling of the video `path` whose 3D label
+        `plan` or `check` refuses with `title`, or whose name holds the word
+        `3d` without a label that `tidy` reads, or ''."""
+        raise NotImplementedError
+
+    def _held_step(self, path: str, case: str) -> '_Step':
+        """Return the step of the video `path` of the case `case` of
+        `_label_case`: `keep` and a ruling. Where the cache title is the
+        fault, a library name that holds a title and a label by hand gives
+        the keys of its rule, without a ruling. Beside a show name with a 3D
+        part, such a name of the target folder gets `keep` alone."""
+        raise NotImplementedError
+
+    def _rule_title(self, placement: Placement) -> str | None:
+        """Return the title of the rule of the video of `placement`:
+        `_whole_title`, or else the title of its first episode, or None for
+        an episode that the cache lacks."""
+        raise NotImplementedError
+
     def _label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the name of the video `path`, or '' where
         `plan` or `check` stops at that label: when the words of `title` are
@@ -1478,6 +1568,37 @@ class Tidy(_Tidy):
                 and not self._in_extras(path)
                 and not _in_folder(path, ('sample',))
         )  # fmt: skip
+
+    def _follows_held(self, path: str) -> bool:
+        """Return whether the saved file `path` other than a video names
+        only videos of `_held_stems` (`_named_stems`)."""
+        raise NotImplementedError
+
+    def _named_stems(self, path: str) -> frozenset[str]:
+        """Return the path without extension of each video that the name of
+        the file `path` gives in the folder of its video: the longest stem
+        that starts the name, or else each video of its episode code. A
+        subtitle or a thumb without a code names the only video there. The
+        name of a folder in a subtitle folder goes before the file name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _folder_stems(self) -> dict[str, dict[str, _Code]]:
+        """The videos of `_stem_codes` in each folder that holds a video, by
+        the path of the folder."""
+        raise NotImplementedError
+
+    @cached_property
+    def _stem_codes(self) -> dict[str, _Code]:
+        """The season and the episode of each saved video below the target
+        folder, by its path without extension."""
+        raise NotImplementedError
+
+    @cached_property
+    def _held_stems(self) -> frozenset[str]:
+        """The path without extension of each video that keeps its name for
+        its 3D label (`_held_step`)."""
+        raise NotImplementedError
 
     def _orphan(self, path: str, placement: Placement) -> bool:
         """Return whether the saved file `path` of `placement` follows a
@@ -1669,6 +1790,29 @@ class FilmTidy(_Tidy):
         return super().question
 
     @property
+    def _bare_3d(self) -> bool:
+        """Whether the name of the video of the film holds the word `3d`
+        outside the title and gives no label. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _layout_way(self) -> str:
+        """The step that gives the video of the film a 3D label: a name with
+        the layout, or `_part_way` for a film name with a 3D part."""
+        raise NotImplementedError
+
+    @property
+    def _part_way(self) -> str:
+        """The way out of a film name with a 3D part."""
+        raise NotImplementedError
+
+    @property
+    def _label_fault(self) -> str:
+        """The reason why `check` refuses the 3D label of the video of the
+        film, with the way out, or ''. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
     def _owner_way(self) -> str:
         """The way out of a name that `_name_owner` holds: a pin for each
         of the 2 folders, or a merge when both have 1 pin name."""
@@ -1757,6 +1901,19 @@ class FilmTidy(_Tidy):
         if FolderName(self._movie).year is None or count_3d_parts(self._movie):
             return ''
         return label_3d(self._copies[0].rpartition('/')[2])
+
+    @property
+    def _hand_label(self) -> str:
+        """The 3D label of a video that a rule by hand names: the name of
+        its folder, which holds the year and no 3D part, then the label. It
+        is '' for a name of another form."""
+        raise NotImplementedError
+
+    @property
+    def _video_stem(self) -> str:
+        """The words of the name of the video of the film, without its
+        extension."""
+        raise NotImplementedError
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
@@ -1934,6 +2091,44 @@ class _Step(NamedTuple):
         """Whether a `keep` rule holds the file, with or without a
         ruling."""
         return self.keys == _KEEP
+
+
+def _label_beside(path: str, titles: tuple[str, ...]) -> str:
+    """Return the 3D label of the name of the file `path`. A word of a
+    title of `titles` is no word of a label (`_untitled`)."""
+    raise NotImplementedError
+
+
+def _untitled(path: str, titles: tuple[str, ...]) -> str:
+    """Return the words of the name of the file `path`, joined by dots, with
+    the word `x` in place of each title of `titles` (`_without_title`)."""
+    raise NotImplementedError
+
+
+def _without_title(words: str, title: str) -> str:
+    """Return `words` with the word `x` in place of the first copy of the
+    words `title`, or, without a copy, of each layout word of `title`. Such a
+    word gives no label by itself."""
+    raise NotImplementedError
+
+
+def _library_words(path: str) -> str:
+    """Return the words after the episode code of the name of the video
+    `path`, or '' for a name that is no library name (`_LIBRARY_STEM`)."""
+    raise NotImplementedError
+
+
+def _label_lead(words: str, title: str) -> str:
+    """Return the words between `title` and the 3D part that ends `words`,
+    or '' for words of another form or with 2 3D parts after the title."""
+    raise NotImplementedError
+
+
+def _hand_keys(words: str) -> tuple[str, str]:
+    """Return the title and the label that a rule by hand gives for the
+    `words` of a library name, or 2 empty texts. `plan` takes a label without
+    a title only in the old order, such as `hsbs.3d`."""
+    raise NotImplementedError
 
 
 def _label_key(label: str) -> str:
