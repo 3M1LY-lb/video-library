@@ -15,6 +15,8 @@ from collections.abc import Iterable
 from string import ascii_lowercase, ascii_uppercase
 from typing import NamedTuple
 
+from .names import YEAR_WORD
+
 Episode = tuple[int, int, int]
 
 
@@ -86,7 +88,8 @@ ROMAN = {'i': 1, 'v': 5, 'x': 10}
 LEADING_NUMBER = re.compile(r'[0-9]*')
 
 YEAR = re.compile(
-    r'(.*[^ _\,\.\(\)\[\]\-])[ _\.\(\)\[\]\-]+(19[0-9][0-9]|20[0-9][0-9])'
+    r'(.*[^ _\,\.\(\)\[\]\-])[ _\.\(\)\[\]\-]+'
+    rf'({YEAR_WORD})'
     r'([ _\,\.\(\)\[\]\-]|[^0-9]$)?'
 )
 CLEANUP = (
