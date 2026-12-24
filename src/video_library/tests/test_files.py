@@ -1,4 +1,4 @@
-from errno import ELOOP, ENXIO
+from errno import EACCES, ELOOP, ENXIO
 from io import BytesIO
 from os import O_DIRECTORY, O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
 from pathlib import Path, PurePosixPath
@@ -399,6 +399,29 @@ class FolderBelowTests(TestCase):
             'folder above it',
         )
         t.assertEqual(os.close.mock_calls, [call(4), call(5), call(6)])
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_folder_without_read_permission(
+        t, os: Mock, escaped: MagicMock
+    ) -> None:
+        os.dup.return_value = 4
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFDIR)
+        os.fstat.return_value = Mock(spec=['st_dev'], st_dev=1)
+        os.open.side_effect = [5, PermissionError(EACCES, 'Permission denied')]
+
+        with (
+            t.assertRaises(BadFile) as caught,
+            folder_below(3, PurePosixPath('a/b')),
+        ):
+            pass
+
+        t.assertEqual(
+            str(caught.exception),
+            'folder <a/b> does not open: Permission denied; give the folder '
+            'read permission',
+        )
+        t.assertEqual(os.close.mock_calls, [call(4), call(5)])
 
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
     @patch(f'{SRC}.os', autospec=True)

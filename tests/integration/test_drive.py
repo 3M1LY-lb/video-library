@@ -1,0 +1,247 @@
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from tests.integration.test_apply import on_other_device
+from tests.integration.test_files import other_device
+from video_library.drive import Drive, DriveEntry, DriveRefusal
+
+FILE = DriveEntry(is_file=True, is_folder=False, size=4, other_device=False)
+
+
+class DriveTests(TestCase):
+    """Integration tests for video_library.drive.Drive."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        t.root = t.base / 'root'
+        (t.root / 'a/b').mkdir(parents=True)
+        (t.root / 'a/b/c.mkv').write_bytes(b'cccc')
+        (t.base / 'outside').mkdir()
+        (t.base / 'outside/c.mkv').write_bytes(b'outside')
+        t.drive = Drive(t.root)
+
+    def test___enter__(t) -> None:
+        with t.subTest('opens a root that is a link'):
+            linked = t.base / 'linked'
+            linked.symlink_to(t.root)
+            with Drive(linked) as opened:
+                ret = opened.entry('a/b/c.mkv')
+            t.assertEqual(ret, FILE)
+
+        for name, path, cause in (
+            ('refuses a missing root', 'gone\x1b',
+             'No such file or directory'),
+            ('refuses a root that is a file', 'outside/c.mkv',
+             'Not a directory'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                shown = f'{t.base / path}'.replace('\x1b', '\\x1b')
+
+                with (
+                    t.assertRaises(DriveRefusal) as caught,
+                    Drive(t.base / path),
+                ):
+                    t.fail('the block ran')
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'root does not open: {shown}: {cause}; connect the '
+                    'drive, or fix --root',
+                )
+
+        with t.subTest('refuses a root without read permission'):
+            t.root.chmod(0o311)
+            t.addCleanup(t.root.chmod, 0o755)
+
+            with t.assertRaises(DriveRefusal) as caught, t.drive:
+                t.fail('the block ran')
+
+            t.assertEqual(
+                str(caught.exception),
+                f'root does not open: {t.root}: Permission denied; give the '
+                'folder read permission and each folder above it search '
+                'permission, then run the command again',
+            )
+
+        with t.subTest('opens a root after the act that the line names'):
+            t.root.chmod(0o755)
+            t.base.chmod(0o600)
+            t.addCleanup(t.base.chmod, 0o700)
+
+            with t.assertRaises(DriveRefusal) as caught, t.drive:
+                t.fail('the block ran')
+
+            t.base.chmod(0o700)
+            t.assertEqual(
+                str(caught.exception),
+                f'root does not open: {t.root}: Permission denied; give the '
+                'folder read permission and each folder above it search '
+                'permission, then run the command again',
+            )
+            with t.drive as opened:
+                ret = opened.entry('a/b/c.mkv')
+            t.assertEqual(ret, FILE)
+
+    def test_writable(t) -> None:
+        t.addCleanup(t.root.chmod, 0o755)
+        for mode, expected in ((0o755, True), (0o555, False)):
+            with t.subTest(expected=expected):
+                t.root.chmod(mode)
+                with t.drive as opened:
+                    ret = opened.writable
+                t.assertIs(ret, expected)
+
+    def test_refusal(t) -> None:
+        (t.root / 'inside').symlink_to('a')
+        (t.root / 'outside').symlink_to(t.base / 'outside')
+        (t.root / 'a/file.mkv').symlink_to('b/c.mkv')
+        (t.root / 'a/nowhere').symlink_to('gone')
+        (t.root / 'a/odd\x1b').symlink_to('b')
+        folder = 'is a symbolic link; put the folder itself in place of the'
+        last = (
+            'is a symbolic link; put the file or the folder itself in place '
+            'of the'
+        )
+        for path, expected in (
+            ('a/b/c.mkv', ''),
+            ('a/b', ''),
+            ('a/gone/x.mkv', ''),
+            ('a/b/c.mkv/x', ''),
+            ('/a', 'path leaves the root: /a; a path below the root'),
+            ('..', 'path leaves the root: ..; a path below the root'),
+            ('a/..', 'path leaves the root: a/..; a path below the root'),
+            ('inside/b/c.mkv', f'folder inside {folder} link'),
+            ('outside/c.mkv', f'folder outside {folder} link'),
+            ('inside', f'path inside {last} link'),
+            ('a/file.mkv', f'path a/file.mkv {last} link'),
+            ('a/nowhere', f'path a/nowhere {last} link'),
+            ('a/odd\x1b', f'path a/odd\\x1b {last} link'),
+        ):
+            with t.subTest(path):
+                way = ', then run the command again' if expected else ''
+                with t.drive as opened:
+                    ret = opened.refusal(path)
+                t.assertEqual(ret, expected + way)
+
+        for name, path, device in (
+            ('a folder of the path', 'a/b/c.mkv', other_device),
+            ('the folder at the path', 'a/b', on_other_device),
+        ):
+            with t.subTest(name):
+                with t.drive as opened, device(t.root / 'a/b'):
+                    ret = opened.refusal(path)
+
+                t.assertEqual(
+                    ret,
+                    'other device: a/b; put the folder on the device of the '
+                    'folder above it, then run the command again',
+                )
+
+        with t.subTest('a folder without read permission'):
+            (t.root / 'a/b').chmod(0o311)
+            t.addCleanup((t.root / 'a/b').chmod, 0o755)
+
+            with t.drive as opened:
+                ret = opened.refusal('a/b/c.mkv')
+
+            t.assertEqual(
+                ret,
+                'folder a/b does not open: Permission denied; give the folder '
+                'read permission, then run the command again',
+            )
+
+    def test_entry(t) -> None:
+        with t.subTest('gives a file and its size'):
+            with t.drive as opened:
+                ret = opened.entry('a/b/c.mkv')
+            t.assertEqual(ret, FILE)
+
+        for path in ('', '.'):
+            with t.subTest('gives the root folder', path=path):
+                with t.drive as opened:
+                    ret = opened.entry(path)
+                t.assertIs(ret.is_folder, True)
+
+        with t.subTest('marks a file on another device'):
+            with t.drive as opened, on_other_device(t.root / 'a/b/c.mkv'):
+                ret = opened.entry('a/b/c.mkv')
+            t.assertEqual(ret, FILE._replace(other_device=True))
+
+        with t.subTest('names the full path of an error'):
+            name = 'é' * 200
+            with t.assertRaises(OSError) as caught, t.drive as opened:
+                opened.entry(f'a/{name}')
+            t.assertEqual(caught.exception.filename, f'{t.root}/a/{name}')
+
+        with t.subTest('closes each folder of a refused walk'):
+            (t.root / 'a/b/link').symlink_to('.')
+            with t.drive as opened:
+                before = len(os.listdir('/proc/self/fd'))
+                with t.assertRaises(DriveRefusal):
+                    opened.entry('a/b/link/c.mkv')
+                ret = len(os.listdir('/proc/self/fd'))
+            t.assertEqual(ret, before)
+
+    def test_names(t) -> None:
+        with t.subTest('gives the name of each entry'):
+            with t.drive as opened:
+                ret = opened.names('a')
+            t.assertEqual(ret, ['b'])
+
+        with t.subTest('refuses a link to a folder'):
+            (t.root / 'inside').symlink_to('a')
+            with t.assertRaises(DriveRefusal), t.drive as opened:
+                opened.names('inside')
+
+        with t.subTest('names the full path of a missing folder'):
+            with (
+                t.assertRaises(FileNotFoundError) as caught,
+                t.drive as opened,
+            ):
+                opened.names('a/gone')
+            t.assertEqual(caught.exception.filename, f'{t.root}/a/gone')
+
+    def test_content(t) -> None:
+        (t.root / 'a/file.mkv').symlink_to('b/c.mkv')
+        with t.subTest('reads no more than the limit'):
+            with t.drive as opened:
+                ret = opened.content('a/b/c.mkv', 3)
+            t.assertEqual(ret, b'ccc')
+
+        for path, cause in (
+            (
+                'a/file.mkv',
+                ('a symbolic link; put the file itself in place of the link'),
+            ),
+            ('a/b', 'not a regular file; a regular file'),
+        ):
+            with t.subTest('refuses a path without a regular file', path=path):
+                with (
+                    t.assertRaises(DriveRefusal) as caught,
+                    t.drive as opened,
+                ):
+                    opened.content(path, 3)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad drive file {path}: {cause}, then run the command '
+                    'again',
+                )
+
+    def test_holds(t) -> None:
+        (t.base / 'linked').symlink_to(t.root)
+        (t.base / 'loop').symlink_to('loop')
+        for path, expected in (
+            ('loop', False),
+            ('root/journal', True),
+            ('linked/a/journal', True),
+            ('journal', False),
+            ('root-2/journal', False),
+        ):
+            with t.subTest(path):
+                ret = t.drive.holds(t.base / path)
+                t.assertIs(ret, expected)
