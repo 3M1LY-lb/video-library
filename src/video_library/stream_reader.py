@@ -2,7 +2,8 @@
 
 The reader program and its output are not trusted. A video can name other
 files, so the program runs in a sandbox: it has no network, no home folder,
-and a read-only view of 1 video and of the libraries of the system.
+no key calls, and a read-only view of 1 video and of the libraries of the
+system.
 """
 
 import os
@@ -32,8 +33,9 @@ _OTHERS_WRITE = 0o022
 SHOWN_PATH = 200
 _SANDBOX = '/usr/bin/bwrap'
 _JOIN_SESSION_KEYRING = 1
-# The whole command of a run. No value that fills it holds a space, apart
-# from the spaces between 2 arguments.
+# The whole command of a run, apart from the key filter, which each start
+# adds. No value that fills it holds a space, apart from the spaces between
+# 2 arguments.
 _COMMAND = """
     /usr/bin/bwrap
     --unshare-user --unshare-all --disable-userns --cap-drop ALL
@@ -387,17 +389,24 @@ class _Run:
         """The process of the sandbox program."""
         _check_sandbox()
         try:
-            return Popen(
-                self._command,
-                env={},
-                stdin=DEVNULL,
-                stdout=PIPE,
-                stderr=self._stderr,
-                cwd='/',
-                start_new_session=True,
-                pass_fds=self._descriptors,
-                bufsize=0,
-            )
+            with _key_filter() as key_filter:
+                command = [
+                    self._command[0],
+                    '--seccomp',
+                    str(key_filter),
+                    *self._command[1:],
+                ]
+                return Popen(
+                    command,
+                    env={},
+                    stdin=DEVNULL,
+                    stdout=PIPE,
+                    stderr=self._stderr,
+                    cwd='/',
+                    start_new_session=True,
+                    pass_fds=(*self._descriptors, key_filter),
+                    bufsize=0,
+                )
         except OSError as error:
             raise ReaderStop(
                 _Stop.NOT_STARTED, escaped(error.strerror)
@@ -455,7 +464,17 @@ def _check_sandbox() -> None:
 def _key_filter() -> Iterator[int]:
     """Give the read end of a new pipe that holds the filter of the key
     calls. The end of the block closes it."""
-    raise NotImplementedError
+    program = _key_calls().filter
+    read_end, write_end = os.pipe()
+    try:
+        try:
+            # A pipe takes 4096 bytes before a write waits for a read.
+            os.write(write_end, program)
+        finally:
+            os.close(write_end)
+        yield read_end
+    finally:
+        os.close(read_end)
 
 
 def _chunks(
