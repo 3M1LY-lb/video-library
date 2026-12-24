@@ -109,6 +109,7 @@ class PlanCheck:
             *self._file_problems,
             *self._shared_problems,
             *self._case_problems,
+            *self._library_case_problems,
             *self._delete_problems,
             *self._name_problems,
             *self._two_3d_problems,
@@ -358,6 +359,21 @@ class PlanCheck:
                     f'{met[1]} and {row.new}'
                 )
         return problems
+
+    @property
+    def _library_case_problems(self) -> list[str]:
+        """Library folders that differ from a folder of the plan only in
+        letter case."""
+        if self._standing is None:
+            return []
+        return [
+            (
+                f'library folder differs only in case: {_quoted(folder)} and '
+                f'{planned}; rename the library folder to {planned}, and '
+                'make a new save file'
+            )
+            for folder, planned in self._standing.case_pairs
+        ]
 
     @property
     def _delete_problems(self) -> list[str]:
