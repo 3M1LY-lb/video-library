@@ -255,6 +255,7 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_known', autospec=True)
     @patch.object(apply.DriveRun, '_last_entries', new_callable=PropertyMock)
     def test__leftovers(t, last_entries: MagicMock, known: MagicMock) -> None:
+        t.drive_run._drive.is_long_name.return_value = False
         other = Row('create', '', 'other/INFO.yaml', '')
         known.side_effect = lambda run, row: row is not other
         last_entries.return_value = [
@@ -910,6 +911,8 @@ class DriveRunTests(TestCase):
     def test__scratch_refusal(t, known: MagicMock) -> None:
         refusal = t.drive_run._drive.scratch_refusal
         refusal.return_value = 'scratch refusal'
+        is_long_name = t.drive_run._drive.is_long_name
+        is_long_name.return_value = False
         for name, state, in_plan, expected in (
             ('refuses a started create row', 'start', True,
              'scratch refusal'),
@@ -933,6 +936,17 @@ class DriveRunTests(TestCase):
                     if expected
                     else [],
                 )
+
+        with t.subTest('passes a scratch name that is too long'):
+            refusal.reset_mock()
+            known.return_value = is_long_name.return_value = True
+
+            ret = t.drive_run._scratch_refusal(
+                apply.Entry(1, 'start', CREATED)
+            )
+
+            t.assertEqual(ret, '')
+            refusal.assert_not_called()
 
         with t.subTest('reads no scratch path without an entry'):
             refusal.reset_mock()

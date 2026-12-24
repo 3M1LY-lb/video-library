@@ -558,9 +558,12 @@ class DriveRun:
 
     def _leaves_scratch(self, entry: Entry) -> bool:
         """Return whether a stop at the last journal entry of a step can
-        leave the scratch file of a create row."""
-        started = (entry.state, entry.row.action) == ('start', 'create')
-        return started and self._known(entry.row)
+        leave the scratch file of a create row. A run makes no
+        scratch file with a name that is too long."""
+        if (entry.state, entry.row.action) != ('start', 'create'):
+            return False
+        scratch = self._scratch(entry.row)
+        return self._known(entry.row) and not self._drive.is_long_name(scratch)
 
     def _entry_failure(self, entry: Entry) -> str:
         """Return why a journal line cannot serve a run, or ''."""

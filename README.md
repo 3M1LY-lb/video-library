@@ -757,7 +757,11 @@ without `--real`:
 - `path holds a name that is too long: <path>; at most <n> bytes: when the
   journal holds a line, run undo --real with that journal first, with the
   version of the tool that wrote the line, then give a plan with a shorter
-  name and a new journal, then run the command again`
+  name and a new journal, then run the command again`. The scratch name of a
+  `create` row counts too, in bytes. The journal of an older run can hold the
+  `start` line of such a row. `verify`, `undo` and `delete` then pass over the
+  scratch name, because a run makes no file of that name. A new `apply`
+  refuses the row.
 - `scratch path is not a regular file: <path>; remove that entry, then run the
   command again`, at a link, a folder or another entry at the scratch path of
   a `create` row

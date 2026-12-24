@@ -190,7 +190,8 @@ class Drive:
 
     def scratch_refusal(self, path: str) -> str:
         """Return why a run must not write or remove a scratch file at a
-        path, or ''. A free path and a regular file pass.
+        path, or ''. A free path and a regular file pass, when the name
+        fits.
 
         Parameters
         ----------
@@ -204,6 +205,8 @@ class Drive:
         """
         try:
             with self._refusals(path):
+                if self.is_long_name(path):
+                    raise self._long_name(path)
                 status = self._status(path)
         except DriveRefusal as refusal:
             return str(refusal)
@@ -213,6 +216,18 @@ class Drive:
             f'scratch path is not a regular file: {escaped(path)}; remove '
             'that entry, then run the command again'
         )
+
+    def is_long_name(self, path: str) -> bool:
+        """Return whether the last name of a path holds more bytes than a
+        name can hold. A run makes no file of that name.
+
+        Parameters
+        ----------
+        path
+            A path relative to the root.
+        """
+        name = PurePosixPath(path).name
+        return len(os.fsencode(name)) > self._name_limit
 
     def names(self, folder: str) -> list[str]:
         """Return the name of each entry of a folder.
@@ -293,13 +308,18 @@ class Drive:
         # Some filesystems count a name in UTF-16 units, not in bytes. A name
         # with more characters than the limit is too long for each.
         if any(len(n) > self._name_limit for n in PurePosixPath(path).parts):
-            raise BadFile(
-                f'path holds a name that is too long: {escaped(path)}; at '
-                f'most {self._name_limit} bytes: when the journal holds a '
-                'line, run undo --real with that journal first, with the '
-                'version of the tool that wrote the line, then give a plan '
-                'with a shorter name and a new journal'
-            )
+            raise self._long_name(path)
+
+    def _long_name(self, path: str) -> BadFile:
+        """Return the refusal of a path that holds a name that is too
+        long."""
+        return BadFile(
+            f'path holds a name that is too long: {escaped(path)}; at '
+            f'most {self._name_limit} bytes: when the journal holds a '
+            'line, run undo --real with that journal first, with the '
+            'version of the tool that wrote the line, then give a plan '
+            'with a shorter name and a new journal'
+        )
 
     @property
     def _path_limit(self) -> int:

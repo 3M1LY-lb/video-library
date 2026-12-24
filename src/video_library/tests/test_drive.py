@@ -308,11 +308,27 @@ class DriveTests(TestCase):
                 'bad drive file <a/b.yaml>: no regular file',
             )
 
+    @patch.object(
+        drive.Drive, '_name_limit', new_callable=PropertyMock, return_value=4
+    )
+    def test_is_long_name(t, name_limit: PropertyMock) -> None:
+        for path, expected in (
+            ('long-folder/abcd', False),
+            ('a/abcde', True),
+            ('a/\u00e9\u00e9', False),
+            ('a/\u00e9\u00e9b', True),
+        ):
+            with t.subTest(path):
+                ret = t.drive.is_long_name(path)
+                t.assertIs(ret, expected)
+
+    @patch.object(drive.Drive, 'is_long_name', autospec=True)
     @patch.object(drive.Drive, '_status', autospec=True)
     @patch.object(drive.Drive, '_refusals', autospec=True)
     def test_scratch_refusal(
-        t, refusals: MagicMock, status: MagicMock
+        t, refusals: MagicMock, status: MagicMock, is_long_name: MagicMock
     ) -> None:
+        is_long_name.return_value = False
         other = (
             'scratch path is not a regular file: new/scratch; remove that '
             'entry, then run the command again'
