@@ -138,6 +138,12 @@ class PathProblemTests(TestCase):
              'path holds a control character: <a\x1bb\u202ec>'),
             ('refuses a line separator', 'a\u2028b',
              'path holds a control character: <a\u2028b>'),
+            ('refuses U+FFFE', 'a\ufffeb',
+             ('path holds U+FFFE or U+FFFF; give the file or the folder '
+              'another name: <a\ufffeb>')),
+            ('refuses U+FFFF', 'a\uffffb/c',
+             ('path holds U+FFFE or U+FFFF; give the file or the folder '
+              'another name: <a\uffffb/c>')),
         ):  # fmt: skip
             with t.subTest(name):
                 escaped.reset_mock()

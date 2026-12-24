@@ -2094,6 +2094,10 @@ class PlanCommandTests(TestCase):
             ('a control character', 'Empty Folder/a\x1b[2J\u202e.mkv',
              ('listing path holds a control character: '
               'Empty Folder/a\\x1b[2J\\u202e.mkv')),
+            ('a code point that a YAML reader refuses',
+             'Empty Folder/a\ufffeb.mkv',
+             ('listing path holds U+FFFE or U+FFFF; give the file or the '
+              'folder another name: Empty Folder/a\\ufffeb.mkv')),
         ):  # fmt: skip
             with t.subTest(name):
                 t.inputs['listing'].write_text(f'{listing}f\t1\t{path}\n')
