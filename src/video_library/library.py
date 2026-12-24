@@ -349,7 +349,8 @@ class Library:
         read. Then one line for each folder where the plan renames kept
         files to the width of the folder. Then one line for the `.nfo` files
         without an XML root element that the plan removes. Then one line
-        for the videos whose entry in a new INFO.yaml holds no value. Then
+        for the videos whose entry in a new INFO.yaml holds no value and for
+        the episode-code keys that the plan drops. Then
         one line for the new README.md files with a source that does not
         decode, and one line for those with a source that does not decode
         after its byte order mark."""
@@ -1226,10 +1227,15 @@ class Library:
     @cached_property
     def _valueless_notes(self) -> list[str]:
         """One line with the count of the videos whose entry in a new
-        INFO.yaml holds no value, or no line without such a video."""
-        if not self._info_renewal.valueless_count:
-            return []
-        return [_valueless_note(self._info_renewal.valueless_count)]
+        INFO.yaml holds no value and of the episode-code keys that the plan
+        drops, or no line without such a video or key."""
+        notes = []
+        if self._info_renewal.valueless_count:
+            notes.append(_valueless_note(self._info_renewal.valueless_count))
+        if self._carryover.lost_code_keys:
+            clause = _lost_clause(self._carryover.lost_code_keys)
+            notes.append(clause if notes else f'note: {clause}')
+        return ['; '.join(notes)] if notes else []
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2526,8 +2532,13 @@ def _rootless_note(count: int, empty: int) -> str:
 
 
 def _lost_clause(keys: list[tuple[str, str]]) -> str:
-    """Return the clause of the note on the lost code keys."""
-    raise NotImplementedError
+    """Return the clause of the note on the episode-code keys that the plan
+    drops (`Carryover.lost_code_keys`)."""
+    words = 'key' if len(keys) == 1 else 'keys'
+    return (
+        f'plan drops the entry or the CRC32 value of {len(keys)} episode-code '
+        f'{words} of an old INFO.yaml'
+    )
 
 
 def _valueless_note(count: int) -> str:

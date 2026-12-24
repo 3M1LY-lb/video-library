@@ -14,7 +14,7 @@ from typing import NamedTuple
 from .catalog import Rule
 from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped
-from .episode_name import name_codes
+from .episode_name import key_codes, name_codes
 from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
@@ -25,13 +25,13 @@ from .info import (
     Code,
     InfoItem,
     InfoText,
-    code_key,
     covers,
     entry_key,
     key_covers,
     key_owner,
     names_episodes,
     rekeyed,
+    wide_key,
 )
 from .nfo import NFO_LIMIT
 from .paths import VIDEOS, Layout
@@ -678,55 +678,102 @@ class Carryover:
     def _crc32_key(self, path: str, info: InfoText) -> str | None:
         """Return the key under `crc32` of the old INFO.yaml `info` that
         holds the value of one file, or None: its old file name when the file
-        owns that key, else the key of one of its episode codes. A code that
-        another video shares gives None (`_shares_code`)."""
+        owns that key, else the code key that it takes alone
+        (`_takes_alone`)."""
         if self._has_own_key(path, info.crc32):
             return path.rpartition('/')[2]
-        # `_shares_code` decides for a copy, as for each other video.
-        key = code_key(info.crc32, self._old_item(path)._replace(copy=False))
-        if key is None or self._shares_code(path, info.crc32):
+        key = self._code_key(path, info.crc32)
+        if key is None or not self._takes_alone(path, key, info.crc32):
             return None
         return key
 
-    def _shares_code(self, path: str, keys: Collection[str]) -> bool:
-        """Return whether another listed video of the library folder of
-        `path` holds an episode of its old name, stays in the library, and
-        has no key of its own in `keys` (`_has_own_key`). The key of an
-        episode code then does not say which of them it names."""
-        folder = self._tree.place(path).folder
-        return any(
-            other != path
-            and placement.extension in VIDEOS
-            and self._tree.place(other).folder == folder
-            and self._tree.place(self._targets[other]).folder != ''
-            and not self._has_own_key(other, keys)
-            and not {*self._old_codes(path)}.isdisjoint(self._old_codes(other))
-            for other, placement in self._placements.items()
-        )
-
     @cached_property
     def lost_code_keys(self) -> list[tuple[str, str]]:
-        """The library folder and the key of each lost code key."""
-        raise NotImplementedError
+        """The library folder and the key of each episode code in an old
+        INFO.yaml whose entry with a value or whose CRC32 value reaches no
+        new file. The values of a key leave with its videos when each of them
+        leaves the library, and do not count."""
+        lost: list[tuple[str, str]] = []
+        for folder, info in self.old_infos.items():
+            kept = self._kept_entries.get(folder, {})
+            keys = [
+                key
+                for key, lines in info.entries.items()
+                    if '\n' in lines
+                    and key not in kept
+                    and self._loses(folder, key, info.entries)
+            ]  # fmt: skip
+            # A rule with kept_entries keeps each CRC32 value of a code key.
+            if folder not in self._kept_infos:
+                keys += [
+                    key
+                    for key in info.crc32
+                        if self._loses(folder, key, info.crc32)
+                ]  # fmt: skip
+            lost += [(folder, key) for key in dict.fromkeys(keys)]
+        return lost
+
+    def _loses(self, folder: str, key: str, keys: Collection[str]) -> bool:
+        """Return whether `key` of `keys` is an episode code whose values go
+        to no video: no video takes them alone (`_takes_alone`), and they do
+        not leave the library with each video of the key."""
+        if not key_codes(key):
+            return False
+        videos = self._code_videos(folder, key, keys)
+        if len(videos) == 1 and self._takes_alone(videos[0], key, keys):
+            return False
+        return not videos or any(
+            self._tree.place(self._targets[path]).folder for path in videos
+        )
 
     def _takes_alone(self, path: str, key: str, keys: Collection[str]) -> bool:
-        """Return whether one video alone takes the values of a code key."""
-        raise NotImplementedError
+        """Return whether one video takes the values of the code key `key`
+        of `keys`: the plan places it as an episode, and no other video
+        answers the key (`_code_videos`)."""
+        folder = self._tree.place(path).folder
+        return self._placements[path].kind == 'episode' and self._code_videos(
+            folder, key, keys
+        ) == [path]
 
     def _code_key(self, path: str, keys: Collection[str]) -> str | None:
-        """Return the code key of exactly the episodes of one video."""
-        raise NotImplementedError
+        """Return the key of `keys` that is an episode code of exactly the
+        episodes of the old name of one video, or None."""
+        episodes = {*self._old_codes(path)}
+        return next(
+            (
+                key
+                for key in keys
+                    if episodes
+                    and {*key_codes(key)} == episodes
+            ),
+            None,
+        )  # fmt: skip
 
     def _code_videos(
         self, folder: str, key: str, keys: Collection[str]
     ) -> list[str]:
-        """Return the listed videos that answer a code key."""
-        raise NotImplementedError
+        """Return the listed videos of a library folder that answer the code
+        key `key` of `keys`: each video of exactly its episodes without a key
+        of its own in `keys` (`_has_own_key`). A video that the plan keeps or
+        removes counts."""
+        episodes = frozenset(key_codes(key))
+        return [
+            path
+            for path in self._episode_videos.get((folder, episodes), [])
+                if not self._has_own_key(path, keys)
+        ]  # fmt: skip
 
     @cached_property
     def _episode_videos(self) -> dict[tuple[str, frozenset[Code]], list[str]]:
-        """The listed videos by their library folder and episodes."""
-        raise NotImplementedError
+        """The listed videos with an episode code in the old name, by their
+        library folder and their episodes (`_old_codes`)."""
+        videos: dict[tuple[str, frozenset[Code]], list[str]] = {}
+        for path, placement in self._placements.items():
+            episodes = frozenset(self._old_codes(path))
+            if episodes and placement.extension in VIDEOS:
+                folder = self._tree.place(path).folder
+                videos.setdefault((folder, episodes), []).append(path)
+        return videos
 
     @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
@@ -1000,14 +1047,20 @@ class Carryover:
     def _old_key(self, path: str, info: InfoText) -> str | None:
         """Return the key of the old entry of one video in its old
         INFO.yaml, or None: its old file name when the video owns that key
-        (`_owns`), else the key of one of its episode codes, of a range of
-        its episodes, or of its folder (`entry_key`). A key that the folder
-        keeps gives None: its entry stands as it is."""
+        (`_owns`), else the code key of its episodes (`_code_key`), else a
+        range key or the key of its folder (`wide_key`). A code key that it
+        does not take alone gives None, because the old file does not say
+        which video the key names. A key that the folder keeps gives None:
+        its entry stands as it is."""
         name = path.rpartition('/')[2]
         if self._has_own_key(path, info.attributes):
             key = name
         else:
-            key = entry_key(info.attributes, self._old_item(path))
+            key = self._code_key(path, info.attributes)
+            if key is None:
+                key = wide_key(info.attributes, self._old_item(path))
+            elif not self._takes_alone(path, key, info.attributes):
+                return None
         kept = self._kept_entries.get(self._tree.place(path).folder, {})
         return None if key in kept else key
 
@@ -1209,17 +1262,19 @@ class Carryover:
     def _wide_keys(
         self, path: str, keys: Collection[str]
     ) -> list[tuple[str, Code | None]]:
-        """Return the wide key of `keys` for each episode of the old name of
-        a listed video, with the code of the episode: an episode key or a
-        range key. Without such a key, return the key of the folder of the
-        video with None in place of a code, because it names each file of
-        that folder. A key of an episode or a range form is no folder key
-        (`names_episodes`)."""
+        """Return the range key of `keys` for each episode of the old name of
+        a listed video, with the code of the episode. Without such a key,
+        return the key of the folder of the video with None in place of a
+        code, because it names each file of that folder. A key of an episode
+        or a range form is no folder key (`names_episodes`). A video with a
+        code key (`_code_key`) has no wide key."""
+        if self._code_key(path, keys) is not None:
+            return []
         place = self._tree.place(path)
         pairs: list[tuple[str, Code | None]] = []
         for code in self._old_codes(path):
             item = InfoItem(place.name, code, {}, '', False)
-            key = entry_key(keys, item)
+            key = wide_key(keys, item)
             if key is not None:
                 pairs.append((key, code))
         if pairs or place.sub not in keys or names_episodes(place.sub):

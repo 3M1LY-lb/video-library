@@ -807,17 +807,13 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
 def _episode_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     """Return the episode codes that each key of an episode file of `keys`
     covers: from the first code up to the second, without it."""
-    return _spans_of(EpisodeName(key).codes for key in keys)
-
-
-def _spans_of(groups: Iterable[list[Code]]) -> list[tuple[Code, Code]]:
-    """Return the span of each list of episode codes that is not empty:
-    from the first code up to the code after the last, without it."""
-    return [
-        (codes[0], (codes[-1][0], codes[-1][1] + 1))
-        for codes in groups
-            if codes
-    ]  # fmt: skip
+    spans = []
+    for key in keys:
+        codes = EpisodeName(key).codes
+        if codes:
+            (season, first), (_, last) = codes[0], codes[-1]
+            spans.append(((season, first), (season, last + 1)))
+    return spans
 
 
 def key_covers(key: str, item: InfoItem) -> bool:
@@ -873,13 +869,16 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys`, other than the name of the file of `item`,
     whose entry holds the values of that file: the key of one of its
     episode codes, else a range key of one of its episodes, else the key
-    of its folder, or None. An item with `copy` takes only the key of its
-    name."""
+    of its folder, or None (`code_key`, `wide_key`)."""
+    return code_key(keys, item) or wide_key(keys, item)
+
+
+def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
+    """Return the key of `keys` that is a range key of an episode of the
+    file of `item`, else the key of its folder, or None. An item with `copy`
+    takes none."""
     if item.copy:
         return None
-    code = code_key(keys, item)
-    if code is not None:
-        return code
     for key in keys:
         if _holds_episode(_range_spans([key]), item):
             return key
@@ -888,17 +887,10 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     return None
 
 
-def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
-    """Return the range key or the folder key of the file of `item`."""
-    raise NotImplementedError
-
-
 def code_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys` that is a code of an episode of the file of
     `item`, or None: the key of the fewest episodes, and the first of 2 such
-    keys. An item with `copy` takes none."""
-    if item.copy:
-        return None
+    keys."""
     found = [key for key in keys if _holds_episode(_code_spans([key]), item)]
     return min(found, key=lambda key: len(key_codes(key)), default=None)
 
@@ -911,10 +903,24 @@ def names_episodes(key: str) -> bool:
 
 
 def _code_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
-    """Return the episode codes that each episode code key of `keys`
-    covers (`key_codes`): from the first code up to the code after the
-    last, without it."""
-    return _spans_of(map(key_codes, keys))
+    """Return the span of each episode that an episode code key of `keys`
+    names (`key_codes`): from its code up to the next code, without it."""
+    return [
+        ((season, number), (season, number + 1))
+        for key in keys
+        for season, number in key_codes(key)
+    ]
+
+
+def _merged_spans(key: str) -> tuple[tuple[Code, Code], ...]:
+    """Return the spans of the episodes that an episode code or a range key
+    names, in order, with 2 spans that follow each other as 1 span."""
+    merged: list[tuple[Code, Code]] = []
+    for start, end in sorted({*_code_spans([key]), *_range_spans([key])}):
+        if merged and merged[-1][1] == start:
+            start = merged.pop()[0]
+        merged.append((start, end))
+    return tuple(merged)
 
 
 def _holds_episode(spans: list[tuple[Code, Code]], item: InfoItem) -> bool:
@@ -1022,20 +1028,18 @@ class InfoText:
             The text holds 2 such keys under `files` or under `crc32`.
         """
         for word, keys in (('keys', self.entries), ('crc32 keys', self.crc32)):
-            firsts: dict[tuple[Code, Code], str] = {}
-            for key in keys:
-                for span in _code_spans([key]) or _range_spans([key]):
-                    first = firsts.setdefault(span, key)
-                    if first != key:
-                        names = ' and '.join(
-                            escaped(name[:VALUE_LIMIT])
-                            for name in (first, key)
-                        )
-                        raise ValueError(
-                            f'{word} {names} of {escaped(self._path)} name '
-                            'the same episodes: remove one of them in '
-                            f'{OLD_FILES}'
-                        )
+            firsts: dict[tuple[tuple[Code, Code], ...], str] = {}
+            for key in filter(names_episodes, keys):
+                first = firsts.setdefault(_merged_spans(key), key)
+                if first != key:
+                    names = ' and '.join(
+                        escaped(name[:VALUE_LIMIT]) for name in (first, key)
+                    )
+                    raise ValueError(
+                        f'{word} {names} of {escaped(self._path)} name the '
+                        'same episodes: remove one of them in '
+                        f'{OLD_FILES}'
+                    )
 
     @property
     def repeated_keys(self) -> dict[str, int]:

@@ -2233,9 +2233,16 @@ changes no mode and no owner.
   such as `S01E02`. In an old file name, the code is a word between
   characters that are no letter and no digit, such as in
   `Show.X.S01E02-GRP.mkv`.
+  An episode code names exactly its own episodes. `s01e02e03` is the key of a
+  video of episodes 2 and 3 and of no other video, and `s01e01e05` does not
+  name an episode between 1 and 5. A video takes the entry of its episode code
+  only when no other video without its own key has the same episodes. A video
+  that the plan keeps or removes counts too. With 2 or more such videos, no
+  video takes the entry or a wider one.
   The first key found gives the whole entry: a narrower entry
   replaces a wider one, and the two do not merge. A copy of an episode
-  without the key of its file name takes a wider key only when no other
+  without the key of its file name takes a range key or the key of its folder
+  only when no other
   video without its own key takes that key for the same episode. The key
   of a folder names no episode, so each other such video of that folder
   counts. A key with the form of an episode code or of a range is not the
@@ -2254,9 +2261,9 @@ changes no mode and no owner.
   own heading, `CARRIED DAMAGE MARK CLEARED`.
   An old CRC32 value under the file name of the video, or else under its
   episode code, carries with the `crc32_verified` date of its old
-  file. A value under an episode code that 2 videos share goes to none of
-  them, but a video that leaves the library does not count
-  here. Beside a carried value, and when its kept values come with two or
+  file. A value under an episode code goes only to the 1 video that has
+  exactly the episodes of the key, as an entry does.
+  Beside a carried value, and when its kept values come with two or
   more dates, the new file holds the oldest date of its values, or no
   `crc32_verified` line when a value has no date: each value passed its
   test on that date or later. `DISAGREEMENTS.txt` names
@@ -2793,7 +2800,9 @@ keeps its extension
 <folder> takes <n> digits for episode <number>: <count> files renamed
 note: plan removes <count> .nfo files without an XML root element
 (<count> empty): a damaged file looks the same; see the remove rows
-note: plan writes an INFO.yaml entry without a value for <count> videos
+note: plan writes an INFO.yaml entry without a value for <count> videos; plan
+drops the entry or the CRC32 value of <count> episode-code keys of an old
+INFO.yaml
 note: the source of <count> README.md files holds bytes that do not decode,
 such as <old path>: set encoding = 'cp437' or 'cp1252' in the readme rule of
 the source
@@ -2857,7 +2866,11 @@ mark that does not decode, such as <old path>
   names. A video that a rule keeps does not count. A copy that stays under
   a kept range key does not count. A video whose old entry the plan carries
   into the new `INFO.yaml` as it stands does not count, also when that
-  entry holds no value.
+  entry holds no value. The part from `plan drops` counts the old keys with
+  the form of an episode code, such as `s01e02`, whose entry or CRC32 value no
+  new `INFO.yaml` holds. An entry without a value does not count, and neither
+  does a key whose videos all leave the library with the plan. Each part
+  stands without the other one when only its case occurs.
 - The fourteenth note is 1 line in all with the count of the new `README.md`
   files whose text copy holds a byte that does not decode, and with the old
   path of the first such copy. The `README.md` holds U+FFFD there. The key
