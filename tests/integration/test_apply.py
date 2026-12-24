@@ -10,7 +10,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, patch
 
 from tests.integration.test_files import other_device
-from tests.integration.test_journal import journal_changed
+from tests.integration.test_journal import journal_changed, journal_missing
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.drive import Drive, DriveRefusal
 from video_library.journal import Journal, JournalError
@@ -117,14 +117,7 @@ def stop_before(state: str, row: Row) -> Callable[..., None]:
 def plant_after(state: str, row: Row, path: Path) -> Callable[..., None]:
     """Return a stand-in for Journal.record that writes `path` after one
     entry."""
-    record = Journal.record
-
-    def stand_in(journal: Journal, entry_state: str, entry_row: Row) -> None:
-        record(journal, entry_state, entry_row)
-        if (entry_state, entry_row) == (state, row):
-            path.write_bytes(b'planted')
-
-    return stand_in
+    return call_after(state, row, lambda: path.write_bytes(b'planted'))
 
 
 def swap_after(
@@ -132,13 +125,25 @@ def swap_after(
 ) -> Callable[..., None]:
     """Return a stand-in for Journal.record that moves `folder` to
     `outside` after one entry, and links `folder` to it."""
+
+    def swap() -> None:
+        folder.rename(outside)
+        folder.symlink_to(outside)
+
+    return call_after(state, row, swap)
+
+
+def call_after(
+    state: str, row: Row, act: Callable[[], object]
+) -> Callable[..., None]:
+    """Return a stand-in for Journal.record that calls `act` after one
+    entry."""
     record = Journal.record
 
     def stand_in(journal: Journal, entry_state: str, entry_row: Row) -> None:
         record(journal, entry_state, entry_row)
         if (entry_state, entry_row) == (state, row):
-            folder.rename(outside)
-            folder.symlink_to(outside)
+            act()
 
     return stand_in
 
@@ -2695,6 +2700,168 @@ class DriveRunTests(TestCase):
                     str(caught.exception), journal_changed(journal, held[0])
                 )
                 t.assertEqual(snapshot(t.base), changed)
+
+    def test_journal_changed_before_step(t) -> None:
+        journal = t.paths['journal']
+        changed, held = {}, []
+
+        def change() -> None:
+            held[:] = [journal.read_text()]
+            with journal.open('a') as lines:
+                lines.write(entry_line('done', ROWS[1]))
+            changed.clear()
+            changed.update(snapshot(t.base))
+
+        for command, state, row in (
+            ('apply', 'start', Row('mkdir', '', 'shows', '')),
+            ('apply', 'start', ROWS[0]),
+            ('apply', 'start', ROWS[4]),
+            ('apply', 'start', ROWS[6]),
+            ('undo', 'undo', ROWS[6]),
+            ('undo', 'undo', ROWS[4]),
+            ('undo', 'undo', ROWS[0]),
+            ('undo', 'undo', Row('mkdir', '', 'shows/x', '')),
+            ('delete', 'start', ROWS[3]),
+        ):
+            with t.subTest(command, row=row):
+                t.reset()
+                if command == 'undo':
+                    list(t.drive_run.apply(real=True))
+                options = {} if command == 'delete' else {'real': True}
+                run = getattr(t.make(ROWS), command)(**options)
+                stand_in = call_after(state, row, change)
+
+                with (
+                    patch.object(
+                        Journal, 'record', autospec=True, side_effect=stand_in
+                    ),
+                    t.assertRaises(JournalError) as caught,
+                ):
+                    list(run)
+
+                t.assertEqual(
+                    str(caught.exception), journal_changed(journal, held[0])
+                )
+                t.assertEqual(snapshot(t.base), changed)
+
+        with t.subTest('apply, at the rename of a new file'):
+            t.reset()
+            write = DriveRun._write_partial
+
+            def write_then_change(run: DriveRun, row: Row) -> Path:
+                partial = write(run, row)
+                change()
+                return partial
+
+            with (
+                patch.object(
+                    DriveRun,
+                    '_write_partial',
+                    autospec=True,
+                    side_effect=write_then_change,
+                ),
+                t.assertRaises(JournalError) as caught,
+            ):
+                list(t.drive_run.apply(real=True))
+
+            t.assertEqual(
+                str(caught.exception), journal_changed(journal, held[0])
+            )
+            t.assertEqual(snapshot(t.base), changed)
+
+        with t.subTest('undo, after the parent folder of a moved file'):
+            t.reset()
+            list(t.make(ROWS[:1]).apply(real=True))
+            mkdir = Path.mkdir
+
+            def mkdir_then_change(folder: Path, **options: bool) -> None:
+                mkdir(folder, **options)
+                change()
+
+            with (
+                patch.object(
+                    Path, 'mkdir', autospec=True, side_effect=mkdir_then_change
+                ),
+                t.assertRaises(JournalError) as caught,
+            ):
+                list(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(
+                str(caught.exception), journal_changed(journal, held[0])
+            )
+            t.assertEqual(snapshot(t.base), changed)
+
+    def test_journal_changed_by_second_run(t) -> None:
+        before = snapshot(t.root)
+        second_runs = [t.make(ROWS)]
+
+        def run_second() -> None:
+            while second_runs:
+                list(second_runs.pop().apply(real=True))
+
+        stand_in = call_after('start', ROWS[0], run_second)
+        with (
+            patch.object(
+                Journal, 'record', autospec=True, side_effect=stand_in
+            ),
+            t.assertRaises(JournalError),
+        ):
+            list(t.make(ROWS).apply(real=True))
+
+        list(t.make(ROWS).apply(real=True))
+        list(t.make(ROWS).undo(real=True))
+
+        t.assertEqual(snapshot(t.root), before)
+
+    def test_journal_changed_before_resume(t) -> None:
+        journal = t.paths['journal']
+        started = entry_line('start', ROWS[4])
+        partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+        resume = DriveRun._resume
+
+        def add() -> None:
+            journal.write_text(started + entry_line('done', ROWS[4]))
+
+        def replace() -> None:
+            copy = t.base / 'copy'
+            copy.write_text(started * 3)
+            copy.rename(journal)
+
+        changed = journal_changed(journal, started)
+        for name, change, line in (
+            ('a line of another program', add, changed),
+            ('a longer file', replace, changed),
+            ('no file', journal.unlink, journal_missing(journal, started)),
+        ):
+            for command, options in (
+                ('apply', {'real': True}),
+                ('undo', {'real': True}),
+                ('delete', {}),
+            ):
+                with t.subTest(command, change=name):
+                    t.reset()
+                    partial.parent.mkdir(parents=True)
+                    partial.write_bytes(b'fil')
+                    journal.write_text(started)
+                    before = snapshot(t.root)
+
+                    def stand_in(run: DriveRun, change=change) -> None:
+                        change()
+                        resume(run)
+
+                    with (
+                        patch.object(
+                            DriveRun,
+                            '_resume',
+                            autospec=True,
+                            side_effect=stand_in,
+                        ),
+                        t.assertRaises(JournalError) as caught,
+                    ):
+                        list(getattr(t.drive_run, command)(**options))
+
+                    t.assertEqual(str(caught.exception), line)
+                    t.assertEqual(snapshot(t.root), before)
 
     def test_journal_link(t) -> None:
         create = ROWS[4]
