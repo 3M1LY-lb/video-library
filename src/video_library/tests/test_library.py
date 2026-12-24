@@ -150,8 +150,9 @@ class LibraryTests(TestCase):
                 'new path used 3 times: b/two.mkv; second',
             )
 
+    @patch.object(Library, '_readme_ways', autospec=True)
     @patch.object(Library, '_source', autospec=True)
-    def test__shared_problems(t, source: Mock) -> None:
+    def test__shared_problems(t, source: Mock, readme_ways: Mock) -> None:
         moved = Row('move', 'b/one.jpg', 'x/poster.jpg', '')
         kept = Row('keep', 'x/poster.jpg', 'x/poster.jpg', '')
         placed = Row('move', 'a/one.jpg', 'x/poster.jpg', '')
@@ -172,6 +173,9 @@ class LibraryTests(TestCase):
             'y/one.mkv': [alone],
         }
         source.side_effect = lambda _, row: sources[row]
+        readme_ways.side_effect = lambda _, rows: (
+            '; the ways out' if rows == [follower, created] else ''
+        )
 
         ret = t.library._shared_problems
 
@@ -180,7 +184,8 @@ class LibraryTests(TestCase):
             [
                 (
                     'new path used 2 times: w/one\\t.nfo; '
-                    'c/one\\t.nfo by its video and the new file'
+                    'c/one\\t.nfo by its video and the new file; the ways '
+                    'out'
                 ),
                 (
                     'new path used 3 times: x/poster.jpg; a/one.jpg by rule '
@@ -188,6 +193,35 @@ class LibraryTests(TestCase):
                 ),
             ],
         )
+
+    def test__readme_ways(t) -> None:
+        t.library._placements = {
+            'a\t/README.md': placement('folder_readme'),
+            'b/README.md': placement('collection_readme'),
+            'c/INFO.yaml': placement('file'),
+        }
+        created = Row('create', '', 'x/README.md', '')
+        show = Row('move', 'a\t/README.md', 'x/README.md', '')
+        collection = Row('keep', 'b/README.md', 'x/README.md', '')
+        other = Row('move', 'c/INFO.yaml', 'x/README.md', '')
+        ways = (
+            "; give {} a rule with action = 'remove', or a copy of the rule "
+            'of the new file with readme = true, which joins both texts, '
+            'above each rule that fits it'
+        )
+        for label, rows, expected in (
+            ('a README.md of a folder', [show, created],
+             ways.format('a\\t/README.md')),
+            ('a README.md of a collection', [collection, created],
+             ways.format('b/README.md')),
+            ('another file', [other, created], ''),
+            ('no new file', [show, collection], ''),
+            ('two old files', [show, collection, created], ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = t.library._readme_ways(rows)
+
+                t.assertEqual(ret, expected)
 
     def test__new_path_rows(t) -> None:
         moved = Row('move', 'a/one.jpg', 'x/poster.jpg', '')

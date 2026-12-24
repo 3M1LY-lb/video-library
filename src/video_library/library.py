@@ -358,6 +358,10 @@ class Library:
                 )
         return problems
 
+    def _readme_ways(self, rows: list[Row]) -> str:
+        """Return the ways out for the `rows` of one new path."""
+        raise NotImplementedError
+
     @cached_property
     def _new_path_rows(self) -> dict[str, list[Row]]:
         """The rows of each new path."""

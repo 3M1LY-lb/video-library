@@ -11,6 +11,7 @@ from unittest import TestCase
 
 from tests.cli.test_cli import run
 from tests.integration.test_folder_name import write_library as write_titles
+from tests.integration.test_lib import listed_inputs
 from tests.integration.test_show_title import scratch, show, write_library
 from tests.integration.test_tidy import (
     STREAM_HEADER,
@@ -28,7 +29,7 @@ def pins(printed: str) -> list[str]:
 
 
 class WaysOutTests(TestCase):
-    """CLI tests for the ways out of video-library identify and tidy."""
+    """CLI tests for the ways out of video-library identify, tidy and plan."""
 
     def setUp(t) -> None:
         t.base = scratch(t)
@@ -70,6 +71,79 @@ class WaysOutTests(TestCase):
         """Assert that a command passes without a question."""
         t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
         t.assertNotIn('question:', ret.stdout)
+
+    def plan(
+        t, name: str, files: dict[str, str], catalog: str
+    ) -> CompletedProcess[str]:
+        """Run plan on the listed `files`, each with its text, into the
+        folder `name`."""
+        base = t.base / name
+        base.mkdir()
+        inputs = listed_inputs(base, files, list(files), catalog)
+        tables = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
+        options = [
+            part
+            for key in tables
+            for part in (f'--{key}', str(inputs[key]))
+        ]  # fmt: skip
+        return run(
+            'plan', *options,
+            '--verified-on', '2001-02-03', '--out', f'{base}/plan',
+        )  # fmt: skip
+
+    def test_plan_readme(t) -> None:
+        show = "show = 'show.y'\nregular_seasons = 1\n"
+        film = "movie = 'film.y.2001'\n"
+        in_collection = f"{film}collection = 'c'\n"
+        for name, old, video, keys, notes, new in (
+            ('show', 'shows/show.x', 'show.x.s01e01.mkv', show, show,
+             'shows/show.y'),
+            ('kept-show', 'shows/show.y', 'show.y.s01e01.mkv', show, show,
+             'shows/show.y'),
+            ('film', 'movies/film.x', 'film.x.mkv', film, film,
+             'movies/film.y.2001'),
+            # The catalog refuses readme for a collection alone, so the rule
+            # of the release notes names the folder by other.
+            ('collection', 'movies/b', 'film.x/film.x.mkv', in_collection,
+             "other = 'movies/c'\n", 'movies/c'),
+        ):  # fmt: skip
+            readme = f'{old}/README.md'
+            files = {
+                f'{old}/{video}': '',
+                readme: 'Old text\n',
+                'New/notes.txt': 'New text\n',
+            }
+            join = f'{notes}readme = true\n'
+            catalog = (
+                f"[[rule]]\nmatch = '^{old}/'\n{keys}\n"
+                f"[[rule]]\nmatch = '^New/'\n{join}\n"
+            )
+            with t.subTest(name, way='none'):
+                ret = t.plan(f'{name}-none', files, catalog)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(
+                    f"creates; give {readme} a rule with action = 'remove', "
+                    'or a copy of the rule of the new file with readme = '
+                    'true, which joins both texts, above each rule that fits '
+                    'it\n',
+                    ret.stdout,
+                )
+            joined = f'# New\n\nNew text\n\n# {Path(old).name}\n\nOld text\n'
+            for way, first, text in (
+                ('remove', "action = 'remove'\n", 'New text\n'),
+                ('join', join, joined),
+            ):
+                with t.subTest(name, way=way):
+                    rule = f"[[rule]]\nmatch = '^{readme}$'\n{first}\n"
+
+                    ret = t.plan(f'{name}-{way}', files, rule + catalog)
+
+                    t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+                    preview = t.base / f'{name}-{way}/plan/preview'
+                    t.assertEqual(
+                        (preview / new / 'README.md').read_text(), text
+                    )
 
     def test_identify_pin(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]

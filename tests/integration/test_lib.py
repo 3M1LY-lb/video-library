@@ -5959,7 +5959,10 @@ class WritePlanTests(TestCase):
         t.assertEqual(
             str(caught.exception),
             'new path used 2 times: shows/y/README.md; shows/x/README.md by '
-            "rule '^shows/x/' and the new file that plan creates",
+            "rule '^shows/x/' and the new file that plan creates; give "
+            "shows/x/README.md a rule with action = 'remove', or a copy of "
+            'the rule of the new file with readme = true, which joins both '
+            'texts, above each rule that fits it',
         )
 
     def test_word_before_a_subtitle_role(t) -> None:
