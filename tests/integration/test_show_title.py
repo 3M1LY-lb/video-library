@@ -43,11 +43,12 @@ def write_library(
         store(base / 'cache', document)
 
 
-def pin(base: Path, name: str, ident: int) -> None:
-    """Pin the show name `name` to the id `ident` in the cache of `base`."""
+def pin(base: Path, name: str, ident: int, kind: str = 'tv') -> None:
+    """Pin the name `name` of `kind` to the TMDb id `ident` in the cache of
+    `base`."""
     with redirect_stdout(StringIO()):
         main(
-            ['lookup', 'pin', '--kind', 'tv', '--name', name,
+            ['lookup', 'pin', '--kind', kind, '--name', name,
              '--id', str(ident), '--cache', f'{base}/cache']
         )  # fmt: skip
 

@@ -9,7 +9,7 @@ from tempfile import mkdtemp
 from typing import Any
 from unittest import TestCase
 
-from tests.integration.test_show_title import scratch, show
+from tests.integration.test_show_title import pin, scratch, show
 from tests.integration.test_tidy import film_document, store, write_save_file
 from video_library.cli import main
 
@@ -53,15 +53,6 @@ def matched(printed: str) -> list[str]:
         for field in fields
             if field.startswith('path=')
     ]  # fmt: skip
-
-
-def pin(base: Path, kind: str, name: str, ident: int) -> None:
-    """Pin the name `name` of `kind` to the TMDb id `ident`."""
-    with redirect_stdout(StringIO()):
-        main(
-            ['lookup', 'pin', '--kind', kind, '--name', name,
-             '--id', str(ident), '--cache', f'{base}/cache']
-        )  # fmt: skip
 
 
 def tidied(base: Path, folder: str) -> int:
@@ -135,7 +126,7 @@ class FolderNameTests(TestCase):
             with t.subTest('finds the folder by its whole name', kind=kind):
                 base = Path(mkdtemp(dir=t.base))
                 write_library(base, [folder], titles)
-                pin(base, kind, '!!.2001', 1001)
+                pin(base, '!!.2001', 1001, kind)
 
                 ident = tidied(base, folder)
                 ret = identified(base, 'film' if kind == 'film' else 'series')
