@@ -1447,21 +1447,22 @@ class Tidy(_Tidy):
 
     @property
     def _title_question(self) -> str:
-        """The question of a show whose held titles differ from the
-        database (`_other_titles`), or ''. The saved INFO.yaml can hold the
-        choice of the titles. The question asks for that choice when the run
-        neither has it nor reads the file."""
+        """The question of a show with a video of `_open_titles`, or ''.
+        The saved INFO.yaml can hold the choice of the titles. The question
+        asks for that choice when the run neither has it nor reads the
+        file."""
         known = self._title_choice or self._read_text is not None
         if (
             known
             or self._info_path not in self._files
-            or not self._other_titles
+            or not self._open_titles
         ):
             return ''
         return (
-            f'question: {self._differ_text} from the database, and tidy did '
-            'not read the INFO.yaml of the show: give --texts, or --titles '
-            'held, or --titles database'
+            'question: the choice of the titles can change the name of '
+            f'{len(self._open_titles)} of the videos, and tidy did not read '
+            'the INFO.yaml of the show: give --texts, or --titles held, or '
+            '--titles database'
         )
 
     @property
@@ -1495,12 +1496,22 @@ class Tidy(_Tidy):
 
     @property
     def _open_titles(self) -> list[str]:
-        """The path of each video whose name the choice can change."""
-        raise NotImplementedError
+        """The path of each video of `_episode_videos` whose name the choice
+        of the titles can change: it holds a title, and the cache gives
+        another title or lacks an episode of its code."""
+        return [
+            path
+            for path in self._episode_videos
+                if self._held_title(path, self._placement(path))
+                and (
+                    self._title_differs(path)
+                    or not self._has_episodes(self._placement(path))
+                )
+        ]  # fmt: skip
 
     def _has_episodes(self, placement: Placement) -> bool:
         """Return whether the cache holds each episode of `placement`."""
-        raise NotImplementedError
+        return all(code in self._episodes for code in episode_codes(placement))
 
     def _title_differs(self, path: str) -> bool:
         """Return whether the video `path` holds a title other than the
@@ -1619,7 +1630,7 @@ class Tidy(_Tidy):
         if case := self._label_case(path, held):
             return self._held_step(path, case)
         keys = self._title_keys(path, held)
-        if all(code in self._episodes for code in episode_codes(placement)):
+        if self._has_episodes(placement):
             return _Step('title', keys, title=held)
         return _Step('ruling', keys, 'missing-code', held)
 
