@@ -991,9 +991,11 @@ class Identity:
     def _hand_name(self, folder: Folder, name: str) -> str:
         """Return the name by hand that `tidy` keeps for `folder` in place
         of the library name `name`, or an empty text. `name` holds a 3D part.
-        The name by hand holds the year and no 3D part, and a video of the
-        folder has that name and a 3D label."""
+        The name by hand holds the year of the film and no 3D part. When the
+        cache gives no year, it holds any year, and `tidy` asks about that
+        year. A video of the folder has that name and a 3D label."""
         hand_name = slug(folder.untagged)
+        year = FolderName(hand_name).year
         stems = [
             slug(video.rpartition('/')[2].rpartition('.')[0])
             for video in film_videos(folder.path, self._listed_paths)
@@ -1001,7 +1003,8 @@ class Identity:
         kept = (
             count_3d_parts(name)
             and not count_3d_parts(hand_name)
-            and FolderName(hand_name).year is not None
+            and year is not None
+            and self._answer.entry.year in (None, year)
             and any(
                 stem.startswith(f'{hand_name}.')
                 and is_3d_label(stem.removeprefix(hand_name))
