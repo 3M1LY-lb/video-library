@@ -387,7 +387,8 @@ class Catalog:
         Raises
         ------
         ValueError
-            The text is not TOML, or it holds a number of over 4300 digits.
+            The text is not TOML, or it holds a number of over 4300 digits
+            or too many nested levels (`_long_key`).
         """
         if self._long_key is not None:
             raise ValueError(
@@ -398,8 +399,21 @@ class Catalog:
 
     @cached_property
     def _long_key(self) -> str | None:
-        """The key of the first number of over 4300 digits, or None."""
-        return _long_number_key(self._parsed)
+        """The key of the first number of over 4300 digits, or None.
+
+        Raises
+        ------
+        ValueError
+            The text is not TOML, or its arrays and tables have more levels
+            than the parse or the search for the number can follow.
+        """
+        try:
+            return _long_number_key(self._parsed)
+        except RecursionError as error:
+            raise ValueError(
+                'arrays or tables nested too deep in the catalog; write fewer '
+                'levels'
+            ) from error
 
     @cached_property
     def _parsed(self) -> dict[str, Any]:

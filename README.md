@@ -909,7 +909,9 @@ changes no mode and no owner.
   9999. Another number stops it, such as `episode = 12345` with `bad episode in the rule
   '^New/': 12345; a whole number from 0 to 9999`. A number of over 4300
   digits stops it in each key, such as with `number of over 4300 digits in
-  the key 'episode'; write a shorter number`. The sum of `episode` and
+  the key 'episode'; write a shorter number`. Arrays or tables with some
+  hundred levels stop it with `arrays or tables nested too deep in the
+  catalog; write fewer levels`. The sum of `episode` and
   `episode_offset` of one rule also stays in 0 to 9999. Another sum stops
   it, such as with `bad sum of episode and episode_offset in the rule
   '^New/': 9999 and 1; change episode_offset, so that the sum is from 0 to
