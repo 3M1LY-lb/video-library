@@ -7,6 +7,7 @@ from video_library.kodi import (
     _walk,
     clean_title,
     episodes,
+    holds_sub_episode,
     stacks,
 )
 
@@ -62,6 +63,25 @@ class EpisodesTests(TestCase):
             with t.subTest(name):
                 ret = episodes(f'{SHOW}/{name}')
                 t.assertEqual(ret, expected)
+
+
+class HoldsSubEpisodeTests(TestCase):
+    """Unit tests for video_library.kodi.holds_sub_episode."""
+
+    def test_digit_after_the_code(t) -> None:
+        for name, holds in (
+            ('show.s01e05.2.fast.mkv', True),
+            ('show.s01e05.2nd.tale.mkv', True),
+            ('show.s01e05.2.mkv', True),
+            ('show.s01e05.20.tales.mkv', False),
+            ('show.s01e05.0.tales.mkv', False),
+            ('show.s01e05.title.2.mkv', False),
+            ('show.s01e05e06.2.fast.mkv', False),
+            ('nothing.mkv', False),
+        ):
+            with t.subTest(name):
+                ret = holds_sub_episode(f'{SHOW}/{name}')
+                t.assertIs(ret, holds)
 
 
 class CleanTitleTests(TestCase):

@@ -1260,18 +1260,28 @@ class TidyPlanTests(TestCase):
                 [f'{first}.hand.3d.hsbs'],
             ),
             (
-                'label-part',
+                'sub-episode',
                 '3D',
                 [release],
                 ['title = "Hand"\nlabel = "3d.hsbs"\n'],
                 [f'{first}.hand.3d.hsbs'],
             ),
             (
-                'label-part',
+                'sub-episode',
                 '3D-Tab',
                 [f'{first}.3d-tab.3d.tab'],
                 ['title = "Hand"\nlabel = "3d.tab"\n'],
                 [f'{first}.hand.3d.tab'],
+            ),
+            (
+                'sub-episode',
+                '5 Tales',
+                [f'{release}.1080p-GRP', f'{release}.720p-GRP'],
+                [
+                    f'title = "Hand"\nlabel = "copy{number}.3d.hsbs"\n'
+                    for number in (1, 2)
+                ],
+                [f'{first}.hand.copy{n}.3d.hsbs' for n in (1, 2)],
             ),
             (
                 'label-twice',
@@ -1403,6 +1413,83 @@ class TidyPlanTests(TestCase):
             t.assertNotIn('ruling', tables)
             t.assertIn(['keep', path, path], [row[:3] for row in rows])
 
+    def test_sub_episode(t) -> None:
+        for title, name, target in (
+            ('5 Tales', 'Show.X.S01E01.1080p-GRP', None),
+            ('5 Tales', 'Show.X.S01E01.3D.HSBS.1080p-GRP', None),
+            ('5th Tale', 'Show.X.S01E01.1080p-GRP', None),
+            ('3D Tale', 'Show.X.S01E01.1080p-GRP', None),
+            ('3Dimensional Tale', 'Show.X.S01E01.1080p-GRP', None),
+            ('3Dimensional Tale', 'Show.X.S01E01.3D.HSBS.1080p-GRP', None),
+            ('Pilot One', 'Show.X.S01E09.3D.TAB', None),
+            ('Pilot One', 'Show.X.S01E09.5.Tales.1080p-GRP', None),
+            ('5 Tales', 'Show.X.s01e01.1080p-GRP', None),
+            ('5 Tales', 'show.x.s01e01.hand.3d', None),
+            ('10 Tales', 'Show.X.S01E01.1080p-GRP', 's01e01.10.tales'),
+        ):
+            with t.subTest(title, name=name):
+                base = t.base / f'{title} {name}'
+                base.mkdir()
+                document = proof_document()
+                season = document['facts']['seasons'][1]
+                season['episodes'][0]['title'] = title
+                path = f'{SHOW}/{name}.mkv'
+                new = f'{SHOW}/show.x.{target}.mkv' if target else path
+
+                codes, printed, rows, tables = proof_run(
+                    base, SHOW, False, [path], document
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertIn([path, new], [row[1:3] for row in rows])
+                t.assertEqual(
+                    [ruling['id'] for ruling in tables.get('ruling', [])],
+                    [] if target else ['sub-episode.1'],
+                )
+
+    def test_sub_episode_cycle(t) -> None:
+        for title, name, keys, target in (
+            (
+                '5 Tales',
+                'Show.X.S01E01.1080p-GRP',
+                'title = "Hand"\n',
+                'show.x.s01e01.hand',
+            ),
+            (
+                '5 Tales',
+                'Show.X.S01E01.3D.HSBS.1080p-GRP',
+                'title = "Hand"\nlabel = "3d.hsbs"\n',
+                'show.x.s01e01.hand.3d.hsbs',
+            ),
+        ):
+            with t.subTest(title, name=name):
+                base = t.base / name
+                base.mkdir()
+                document = proof_document()
+                season = document['facts']['seasons'][1]
+                season['episodes'][0]['title'] = title
+                files = [f'{SHOW}/INFO.yaml', f'{SHOW}/{name}.mkv']
+                new = f'{SHOW}/{target}.mkv'
+                run = info_run(
+                    base / 'ruled',
+                    files,
+                    old_info(files[1]),
+                    document,
+                    ruled('sub-episode', [keys]),
+                )
+                t.assertEqual(run[0], [0, 0, 0], run[1])
+                t.assertIn([files[1], new], [row[1:3] for row in run[2]])
+
+                # The next run reads no text copy and gets no choice, and the
+                # held title is no open question.
+                after = info_run(
+                    base / 'after', [files[0], new], run[3], document
+                )
+
+                t.assertEqual(after[0], [0, 0, 0], after[1])
+                t.assertNotIn('sub-episode', after[1])
+                t.assertIn(['keep', new, new], [row[:3] for row in after[2]])
+
     def test_label_hyphen_title(t) -> None:
         for show, pinned, title, episode, words in (
             ('shows/hand', True, '3D-Tab', 'Pilot One', 'pilot.one'),
@@ -1425,7 +1512,7 @@ class TidyPlanTests(TestCase):
                 t.assertEqual(codes, [0] * (3 + pinned), printed)
                 t.assertIn(['keep', path, path], [row[:3] for row in rows])
 
-    def test_label_3d_title(t) -> None:
+    def test_sub_episode_text(t) -> None:
         document = proof_document()
         season = document['facts']['seasons'][1]
         season['episodes'][0]['title'] = '3D'
@@ -1438,16 +1525,49 @@ class TidyPlanTests(TestCase):
         t.assertEqual(codes, [0, 0, 0], printed)
         [ruling] = tables['ruling']
         t.assertIn(
-            'a 3D copy of an episode whose title or show name holds a 3D '
-            'part, such as 3d.tab, or whose title starts with 3D: plan or '
-            'check refuses it. ',
+            'a video whose new name has 1 digit from 1 to 9, and no second '
+            'digit, directly after its episode code: Kodi reads a sub-episode '
+            'there, and plan refuses the name. ',
             ruling['case'],
         )
         t.assertEqual(
             ruling['options'][0],
             'keep the name until its rule holds the keys of the show rule, a '
-            'show without a 3D part, a title without the word 3D, and the '
-            'label by hand',
+            'title by hand that does not start with such a digit, and for a '
+            '3D copy the label by hand; each of 2 or more 3D copies of an '
+            'episode in 1 layout needs a label of its own, such as '
+            'copy1.3d.hsbs',
+        )
+
+    def test_label_part_text(t) -> None:
+        document = proof_document()
+        document['facts']['title'] = '3D Tab'
+        season = document['facts']['seasons'][1]
+        season['episodes'][0]['title'] = '5 Tales'
+        folder = 'shows/3d.tab'
+        files = [
+            f'{folder}/INFO.yaml',
+            f'{folder}/3D.Tab.S01E01.3D.HSBS-GRP.mkv',
+        ]
+
+        codes, printed, rows, _ = info_run(
+            t.base / 'ruled',
+            files,
+            old_info(files[1]),
+            document,
+            ruled('label-part', ['title = "Hand"\nlabel = "3d.hsbs"\n']),
+        )
+
+        t.assertEqual(codes, [0, 0, 0], printed)
+        t.assertIn(
+            [files[1], f'{SHOW}/show.x.s01e01.hand.3d.hsbs.mkv'],
+            [row[1:3] for row in rows],
+        )
+        t.assertIn(
+            'a show without a 3D part, a title without the word 3D that does '
+            'not start with 1 digit from 1 to 9 (and no second digit), and '
+            'the label by hand',
+            printed,
         )
 
     def test_label_beside_no_code(t) -> None:

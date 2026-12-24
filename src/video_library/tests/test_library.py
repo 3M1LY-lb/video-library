@@ -1946,14 +1946,14 @@ class LibraryTests(TestCase):
         staged.assert_called_once_with(t.library, 'y')
         media_class.assert_called_once_with(staged.return_value)
 
-    @patch(f'{SRC}.episodes', autospec=True)
-    def test__targets(t, episodes: Mock) -> None:
+    @patch(f'{SRC}.holds_sub_episode', autospec=True)
+    def test__targets(t, holds_sub_episode: Mock) -> None:
         t.library._left_nomedia = Mock(spec=[], return_value={})
         t.library._actor_namesake_targets = {}
         t.library._kept_follows = {}
 
         with t.subTest('places each kind of file'):
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.mkv'
             t.library._shows = {'x': show}
@@ -2164,8 +2164,8 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a name with a sub-episode'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.reset_mock()
-            episodes.return_value = ('', [(1, 1, 3)])
+            holds_sub_episode.reset_mock()
+            holds_sub_episode.return_value = True
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01\t.3d.mkv'
             t.library._shows = {'x': show}
@@ -2188,12 +2188,14 @@ class LibraryTests(TestCase):
                 'episode name that Kodi reads as a sub-episode in the rule '
                 "'^e\\u3164': x.s01e01\\t.3d.mkv",
             )
-            episodes.assert_called_once_with('shows/x/x.s01e01\t.3d.mkv')
+            holds_sub_episode.assert_called_once_with(
+                'shows/x/x.s01e01\t.3d.mkv'
+            )
 
         with t.subTest('passes the lead and the 3D part to the show'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv'
             t.library._shows = {'x': show}
@@ -2298,7 +2300,7 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a 3D copy with a coded title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.e03.ja.3d.hsbs.mkv'
             t.library._shows = {'x': show}
@@ -2328,7 +2330,7 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a 3D episode without a title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.3d.hsbs.mkv'
             t.library._shows = {'x': show}
@@ -2352,7 +2354,7 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a 3D part in a title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.3d.hsbs.mkv'
             t.library._shows = {'x': show}
@@ -2378,7 +2380,7 @@ class LibraryTests(TestCase):
         with t.subTest('places a 3D episode with 3d in its title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             new = 'shows/x/x.s01e01.the.3d.pilot.3d.hsbs.mkv'
             show = Mock(spec=['path'])
             show.path.return_value = new
@@ -2401,7 +2403,7 @@ class LibraryTests(TestCase):
         with t.subTest('places a 2D episode with 3d in its title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.return_value = ('', [(1, 1, 0)])
+            holds_sub_episode.return_value = False
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.3d.pilot.mkv'
             t.library._shows = {'x': show}
@@ -2423,8 +2425,8 @@ class LibraryTests(TestCase):
         with t.subTest('places an extra with a sub-episode name'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            episodes.reset_mock()
-            episodes.return_value = ('', [(1, 1, 3)])
+            holds_sub_episode.reset_mock()
+            holds_sub_episode.return_value = True
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/extras/x.s01e01.3d.mkv'
             t.library._shows = {'x': show}

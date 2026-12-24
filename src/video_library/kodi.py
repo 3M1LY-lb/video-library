@@ -154,6 +154,24 @@ def episodes(path: str) -> tuple[str, list[Episode]]:
     return '', []
 
 
+def holds_sub_episode(path: str) -> bool:
+    """Return whether Kodi reads a sub-episode from a TV show file path, such
+    as `x.s01e01.5.tales.mkv`: 1 digit from 1 to 9 after the episode code and
+    a dot, with no digit after it.
+
+    Parameters
+    ----------
+    path
+        The path of the file, with `/` between folders.
+
+    Returns
+    -------
+    bool
+        Whether an episode of `episodes` has a sub-episode.
+    """
+    raise NotImplementedError
+
+
 def _following(
     match: re.Match[str], expression: Expression, first: Episode
 ) -> list[Episode]:
