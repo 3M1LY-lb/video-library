@@ -77,7 +77,8 @@ python3 -I bin/video-library check \
   --listing <listing.tsv> \
   --plan <plan folder>/plan.tsv \
   [--preview <preview folder of another plan part>] \
-  [--catalog <catalog.toml that plan read>]
+  [--catalog <catalog.toml that plan read>] \
+  [--library <batch.json of the library>]
 ```
 
 `--verified-on` takes a date of the calendar in the form `2001-02-03`.
@@ -496,6 +497,75 @@ takes the videos of the other width, such as `'^shows/some[.]show/'`.
 This rule stands before the keep rule of the library folder, because the
 first matching rule decides a file. `plan` then moves the videos to
 names of the new width.
+
+`check --library <batch.json>` also counts the library videos that the
+plan leaves in its folders. Give the option when the listing holds only
+new files, such as a staging folder. `inspect scan` or `inspect import`
+makes the save file. Make it from the folder that holds `shows/` and
+`movies/`. A save file of the new files alone counts no library video:
+`check` stops at a save file without a file below `shows/` or `movies/`.
+Each other run prints the count of the videos below these 2 folders and
+of the videos of them that count beside the plan, such as `note:
+--library: 212 videos read, 8 counted beside the plan`. Compare the first
+number with the count of the videos of your library: a lower number shows
+a save file of a part of it. The second number is 0 for a new show or
+film. For a folder that the library holds, 0 shows a wrong save file,
+unless the plan has a row for each library video of the folder.
+
+In each library folder that gets a new path, a library video then counts
+as a kept video does: for the digit counts, the subtitle names, and the
+three tests of video stems and stacks. It gets no row. A library file
+that a row names counts by its row, and at its old path when the row has
+an open ruling, because `apply` holds such a row back. A library file at
+the new path of such a row counts too. So a save file from before or
+after a run of the plan gives the same answer. Apart from the test of
+folder names below, the other tests of `check` do not read the save file,
+also not the tests of a film collection.
+`check` reads the save file and not the drive. A save file from before
+another change of the library gives no valid answer, so make a new one
+first. `preflight`, `apply` and `delete` do not take the option yet, so
+their pass does not cover these videos. Do not apply a plan that
+`check --library` refuses.
+
+For these tests, `check` takes 2 folder names that differ only in case as
+1 folder. When such a folder holds a library file that no row names,
+`check` refuses the plan: `library folder differs only in case: "shows/X"
+and shows/x; rename the library folder to shows/x, and make a new save
+file`. The subtitle test and the 2 tests of video stems compare file names
+with their letter case: a subtitle and its video, or 2 equal stems, that
+differ in case do not match.
+
+A line of `check` holds a name from `--library` in quotes, and cut after
+200 characters. When a library video is an example in the line on two
+digit counts, the line ends in a way out. It is 1 of 3:
+
+- A row with an open ruling holds the video back, or has its path as the
+  new path: `the row of "shows/x/x.s01e99.a.mkv" has an open ruling:
+  answer it in the catalog, and run plan again`.
+- The save file lists an `INFO.yaml` in the library folder: `--library
+  holds videos of 2 digits: list all files of shows/x and the new videos
+  in 1 listing, give INFO.yaml a remove rule with kept_entries, each video
+  outside extras/ with a capital letter in its name or without an entry a
+  rule with the show, and each other file a keep rule, and run plan
+  again`. `plan` then renames the videos of the other digit count, and the
+  new `INFO.yaml` holds their entries.
+- It lists none: `--library holds videos of 2 digits: list all files of
+  shows/x and the new videos in 1 listing, give each file of shows/x
+  outside extras/ a rule with the show, not a keep rule, and run plan
+  again`. `plan` then writes an entry for each of these videos. With a
+  keep rule, `check` refuses the renamed videos, because they have no
+  entry. A file in `extras/` takes a keep rule.
+
+`plan` does not read the library, so it can write a name that
+`check --library` refuses. When the library videos of the folder have 3
+digits, the rule of the new videos can take `episode_digits = 3`, and the
+library videos then need no line in the listing. An `INFO.yaml` of the
+folder needs one, and a remove rule with `kept_entries`, because
+`preflight` refuses a new `INFO.yaml` at a path that the drive holds.
+
+A save file that `check` cannot read, or that is not valid, stops it, such
+as `check stopped: --library: bad save file library.json: not a regular
+file; a regular file`.
 
 `plan` itself renames kept files in a folder where it places an episode
 video, to the width of that folder: 3 digits when an episode number of
