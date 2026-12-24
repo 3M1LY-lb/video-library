@@ -61,7 +61,10 @@ class FolderName:
         """The title and the year that Kodi reads from a video of this name,
         such as `'tale' 2001` for `tale.3d.2001`; empty when Kodi reads each
         word of the name."""
-        raise NotImplementedError
+        title, year = clean_title(f'{self._name}.mkv')
+        if slug(title) == self.words:
+            return ''
+        return f'{title!r} {year}'.rstrip()
 
     @property
     def forms(self) -> set[str]:

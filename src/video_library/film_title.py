@@ -1,5 +1,6 @@
 """The library name of a film, from its cache entry and its name."""
 
+from .folder_name import FolderName
 from .names import slug
 from .tmdb import Entry
 
@@ -66,4 +67,14 @@ def misread_question(entry: Entry, name: str, label: str) -> str:
         The question with a rule by hand and a pin as its way out, or an
         empty text for a name that Kodi reads whole.
     """
-    raise NotImplementedError
+    reading = FolderName(name).misreading
+    if not reading:
+        return ''
+    label_key = f'label = "{label}" and ' if label else ''
+    return (
+        f"question: the database title '{entry.title}' gives the film the "
+        f'name {name}, and Kodi reads {reading} from it: write the rule of '
+        f'the film by hand, with {label_key}a movie name that holds the year '
+        'and no 3D part, and that Kodi reads whole, then pin that name with '
+        f"'lookup pin --kind film --name <movie> --id {entry.id}'"
+    )

@@ -235,9 +235,11 @@ class FilmFolder:
         Returns
         -------
         str
-            The name of the folder in the form of `_has_hand_form`, when the
-            library name holds a 3D part and a video has the name of the
-            folder and a 3D label; or an empty text.
+            The name of the folder in the form of `_has_hand_form`, when
+            Kodi does not read the library name whole and a video has the
+            name of the folder, with or without a 3D label, or when the
+            library name holds a 3D part and a video has that label; or an
+            empty text.
 
         Raises
         ------
@@ -246,33 +248,34 @@ class FilmFolder:
         ValueError
             The cache folder is a symbolic link.
         """
-        name = slug(self._name)
+        if not self._has_hand_form(entry):
+            return ''
         stems = [
             slug(video.rpartition('/')[2].rpartition('.')[0])
             for video in videos
         ]
         is_labelled = any(
-            stem.startswith(f'{name}.')
-            and is_3d_label(stem.removeprefix(name))
+            stem.startswith(f'{self._name}.')
+            and is_3d_label(stem.removeprefix(self._name))
             for stem in stems
         )
-        is_kept = (
-            self._has_hand_form(entry)
-            and is_labelled
-            and count_3d_parts(self.library_name(entry))
-        )
-        return name if is_kept else ''
+        name = self.library_name(entry)
+        if FolderName(name).misreading:
+            is_kept = is_labelled or self._name in stems
+        else:
+            is_kept = is_labelled and count_3d_parts(name) > 0
+        return self._name if is_kept else ''
 
     def _has_hand_form(self, entry: Entry) -> bool:
         """Return whether the name can be a name by hand of the film of
-        `entry`: it holds the year of the film and no 3D part. Without a year
-        in the cache, it holds any year, and `tidy` asks about that year."""
-        name = slug(self._name)
-        year = FolderName(name).year
+        `entry`: a library name that Kodi reads whole, with the year of the
+        film and without a 3D part. Without a year in the cache, it holds any
+        year, and `tidy` asks about that year."""
+        name = FolderName(self._name)
         return (
-            year is not None
-            and entry.year in (None, year)
-            and not count_3d_parts(name)
+            self._name.endswith(f'.{entry.year or name.year}')
+            and not count_3d_parts(self._name)
+            and not name.misreading
         )
 
 

@@ -23,6 +23,7 @@ from .controls import escaped
 from .episode_name import EpisodeName, episode_words
 from .film import Film
 from .film_folder import FilmFolder, film_videos
+from .film_title import misread_question
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .info import HELD_LINE
@@ -2356,13 +2357,32 @@ class FilmTidy(_Tidy):
                 f'and tidy reads no layout from it: {self._layout_way}, or '
                 "take the word out, then run 'inspect scan' and 'tidy' again"
             )
-        return super().question
+        return self._misread_question or super().question
 
     @property
     def _misread_question(self) -> str:
         """The `misread_question` of the film with the path of the target
         folder, or ''. Raises as `_entry` does."""
-        raise NotImplementedError
+        question = misread_question(self._entry, self._movie, self._label)
+        if not question:
+            return ''
+        return printed(record_fields(question, path=self._folder))
+
+    @property
+    def title_notes(self) -> list[str]:
+        """The note of a film that keeps a name by hand because Kodi does
+        not read the name of its title whole, or no note. Raises as `_entry`
+        does."""
+        name = self._film_folder.library_name(self._entry)
+        if not FolderName(name).misreading:
+            return super().title_notes
+        return [
+            (
+                f'note: the film keeps the name {self._movie} by hand, because '
+                'Kodi does not read the name of the database title '
+                f"'{escaped(self._entry.title)}' whole"
+            )
+        ]
 
     @property
     def _other_films(self) -> str:
@@ -2398,19 +2418,28 @@ class FilmTidy(_Tidy):
     @property
     def _bare_3d(self) -> bool:
         """Whether the name of the video of the film holds the word `3d`
-        outside the title and gives no label. Raises as `_entry` does."""
-        words = _untitled(self._copies[0], (self._entry.title,)).split('.')
+        outside the title and the film name, and gives no label. Raises as
+        `_entry` does."""
+        titles = (self._movie, self._entry.title)
+        words = _untitled(self._copies[0], titles).split('.')
         return not self._label and '3d' in words
 
     @property
     def _layout_way(self) -> str:
         """The step that gives the video of the film a 3D label: a name with
-        the layout, or `_part_way` for a film name with a 3D part."""
+        the layout, or `_part_way` for a film name with a 3D part. The name
+        is the name by hand of the folder, or else the film name; it is
+        `<folder>` where Kodi does not read the film name whole."""
         if count_3d_parts(self._movie):
             return self._part_way
+        video = f'{self._name}.3d.hsbs.mkv'
+        name = self._film_folder.hand_name(self._entry, [video])
+        if not name:
+            is_misread = FolderName(self._movie).misreading
+            name = '<folder>' if is_misread else self._movie
         return (
             'give the video the name of the film and the layout, such as '
-            f"'{self._movie}.3d.hsbs'"
+            f"'{name}.3d.hsbs'"
         )
 
     @property
