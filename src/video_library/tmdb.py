@@ -84,6 +84,9 @@ _PIN_FORM = (
     'a JSON object of keys tv:<name form> or movie:<name form>, each with '
     'an id from 1 to 999999999'
 )
+# A placeholder that a database gives in place of a title, in folded
+# letters.
+_PLACEHOLDER = re.compile(r'episode\s+[0-9]+')
 _DAY = '%Y-%m-%d'
 _TIME = '%Y-%m-%dT%H:%M:%SZ'
 _MOST_SEASONS = 500
@@ -905,10 +908,12 @@ class Entry:
     @property
     def episodes(self) -> dict[tuple[int, int], str]:
         """The title of each episode of a show by its season number and its
-        episode number, an empty title for an episode without one. Raises
-        as `kind` does."""
+        episode number, an empty title for an episode without one or with
+        a placeholder. Raises as `kind` does."""
         return {
-            (season['number'], episode['number']): episode.get('title') or ''
+            (season['number'], episode['number']): _real_title(
+                episode.get('title') or ''
+            )
             for season in self._facts['seasons']
             for episode in season['episodes']
         }  # fmt: skip
@@ -1313,7 +1318,9 @@ def _season_record(season: dict[str, Any]) -> str:
 def _real_title(title: str) -> str:
     """Return the episode title `title`, or '' for a placeholder such as
     `Episode 5`."""
-    raise NotImplementedError
+    if _PLACEHOLDER.fullmatch(title.strip().casefold()):
+        return ''
+    return title
 
 
 def _episode_record(season: int, episode: dict[str, Any]) -> str:

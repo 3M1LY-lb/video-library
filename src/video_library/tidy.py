@@ -1405,7 +1405,7 @@ class Tidy(_Tidy):
             return _Step('ruling', _REMOVE, 'no-code')
         title = self._episodes.get(code)
         if placement.episode_count > 1:
-            if whole := self._whole_title(placement):
+            if (whole := self._whole_title(placement)) is not None:
                 parts = 0 if whole == title else placement.episode_count
                 keys = self._title_keys(whole)
                 return _Step('title', keys, title=whole, parts=parts)
@@ -1422,11 +1422,12 @@ class Tidy(_Tidy):
         its episode number."""
         return self._entry.episodes
 
-    def _whole_title(self, placement: Placement) -> str:
+    def _whole_title(self, placement: Placement) -> str | None:
         """Return the title that the episodes of the video of `placement`
-        share, or ''."""
+        share, '' when the cache holds each episode and none has a title,
+        or None."""
         titles = [
-            self._episodes.get(code, '') for code in episode_codes(placement)
+            self._episodes.get(code) for code in episode_codes(placement)
         ]
         return WholeTitle(titles).text
 

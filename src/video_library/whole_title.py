@@ -34,20 +34,26 @@ class WholeTitle:
     ----------
     titles
         The title of each episode of the video, in the order of the
-        episodes. The title of an unknown episode is ''.
+        episodes: '' for an episode without a title, and None for an
+        unknown episode.
     """
 
-    def __init__(self, titles: list[str]) -> None:
+    def __init__(self, titles: list[str | None]) -> None:
         self._titles = titles
 
     @property
-    def text(self) -> str:
+    def text(self) -> str | None:
         """The title of each episode when all are equal, or the text before
         the part markers when the titles are consecutive parts of 1 title,
-        or ''."""
+        or None. The text is '' when each episode is known and none has a
+        title."""
+        if None in self._titles:
+            return None
         if len(set(self._titles)) == 1:
             return self._titles[0]
-        return self._parts[0].title if self._consecutive else ''
+        if self._consecutive:
+            return self._parts[0].title or None
+        return None
 
     @property
     def _parts(self) -> list['_Part']:
