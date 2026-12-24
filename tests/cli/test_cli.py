@@ -4532,6 +4532,63 @@ class InspectCommandTests(TestCase):
             )
             t.assertFalse(batch.exists())
 
+    def test_scan_root_that_does_not_print(t) -> None:
+        for number, (raw, form) in enumerate(
+            (('\n', '\\n'), ('\x1b', '\\x1b'), ('\ufffe', '\\ufffe'))
+        ):
+            with t.subTest('scans after the way out of the stop', form=form):
+                library = t.root / f'li{raw}b'
+                library.mkdir()
+                (library / 'a.mkv').write_bytes(b'')
+                link = t.root / f'link{number}'
+                batch = t.root / f'root{number}.json'
+
+                # Two cycles, because the way out changes the root.
+                stopped = run(
+                    'inspect', 'scan', '--root', str(library),
+                    '--batch', str(batch),
+                )  # fmt: skip
+
+                t.assertEqual(stopped.returncode, 1, stopped.stderr)
+                t.assertEqual(
+                    stopped.stdout,
+                    'inspect stopped: root folder holds a character that '
+                    f'does not print: {t.root}/li{form}b; give the folder by '
+                    'a path without it, such as a symbolic link to the '
+                    'folder\n',
+                )
+                t.assertFalse(batch.exists())
+
+                link.symlink_to(library)
+
+                ret = run(
+                    'inspect', 'scan', '--root', str(link),
+                    '--batch', str(batch),
+                )  # fmt: skip
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                saved = json.loads(batch.read_text())
+                t.assertEqual(saved['root'], str(link))
+
+        with t.subTest('stops at the absolute path of a relative root'):
+            library = t.root.resolve() / 'lo\nw'
+            library.mkdir()
+            batch = t.root / 'relative.json'
+
+            ret = run(
+                'inspect', 'scan', '--root', '.', '--batch', str(batch),
+                cwd=library,
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'inspect stopped: root folder holds a character that does '
+                f'not print: {library.parent}/lo\\nw; give the folder by a '
+                'path without it, such as a symbolic link to the folder\n',
+            )
+            t.assertFalse(batch.exists())
+
 
 class UsageErrorTests(TestCase):
     """CLI tests for the usage errors of the video-library commands."""

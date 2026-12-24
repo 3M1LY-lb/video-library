@@ -758,6 +758,21 @@ class SaveFileTests(TestCase):
                 new=True,
                 mode=0o600,
             )
+        with t.subTest('reads the root before the lines'):
+            stop = ValueError('stop at the root')
+            unread = Mock(spec=ListingFile, state={'path': 'listing.tsv'})
+            lines = PropertyMock()
+            type(unread).lines = lines
+            type(unread).root = PropertyMock(side_effect=stop)
+            write_whole.reset_mock()
+
+            with t.assertRaises(ValueError) as caught:
+                t.save_file.make(unread)
+
+            t.assertIs(caught.exception, stop)
+            lines.assert_not_called()
+            write_whole.assert_not_called()
+
         for label, entries, line in (
             (
                 'refuses a path listed 2 times',

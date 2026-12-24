@@ -954,6 +954,19 @@ class DriveScanTests(TestCase):
 
             t.assertEqual(ret, '/d/lib')
 
+        with t.subTest('raises ValueError when a character does not print'):
+            absolute_root.return_value = '/d/li\nb'
+
+            with t.assertRaises(ValueError) as caught:
+                t.drive_scan.root
+
+            t.assertEqual(
+                str(caught.exception),
+                'root folder holds a character that does not print: '
+                '/d/li\\nb; give the folder by a path without it, such as a '
+                'symbolic link to the folder',
+            )
+
     def test__absolute_root(t) -> None:
         for label, raw, expected in (
             ('returns an absolute root as it is', '/d/lib', '/d/lib'),
