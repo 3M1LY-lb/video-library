@@ -1,0 +1,8 @@
+move	movies/Film X/Film X.mkv	movies/film.x.2001/film.x.2001.mkv	
+move	movies/Film X/extras/Trailer 2.en.srt	movies/film.x.2001/extras/film.x.2001.trailer.2.en.srt	
+move	movies/Film X/extras/Trailer 2.mkv	movies/film.x.2001/extras/film.x.2001.trailer.2.mkv	
+move	movies/Film X/extras/Trailer.mkv	movies/film.x.2001/extras/film.x.2001.trailer.mkv	
+create		movies/film.x.2001/INFO.yaml	
+create		movies/film.x.2001/extras/.nomedia	
+rmdir	movies/Film X/extras		
+rmdir	movies/Film X		

@@ -394,6 +394,75 @@ class TidyExtrasTests(TestCase):
                     ],
                 )
 
+    def test_stems_that_meet(t) -> None:
+        for title, folder in (
+            (SHOW, 'shows/Show X (2001)'),
+            (FILM, 'movies/Film X (2001)'),
+        ):
+            for label, extras in (
+                (
+                    'a stem that starts another stem',
+                    {
+                        'Trailer 2.en.srt': 'trailer.2.en.srt',
+                        'Trailer 2.mkv': 'trailer.2.mkv',
+                        'Trailer.mkv': 'trailer.mkv',
+                    },
+                ),
+            ):
+                new = f'{title.folder}/extras/{title.name}'
+                with t.subTest(label, folder=folder):
+                    codes, printed, rows, _ = info_run(
+                        t.base / f'{title.name} {label}',
+                        [
+                            f'{folder}/INFO.yaml',
+                            f'{folder}/{title.video}',
+                            *(f'{folder}/extras/{name}' for name in extras),
+                        ],
+                        info_of([title.video.rpartition('/')[2]], []),
+                        title.document,
+                    )
+
+                    t.assertEqual(codes, [0, 0, 0], printed)
+                    t.assertEqual(ruled(printed), [])
+                    t.assertEqual(
+                        rows_below(rows, f'{folder}/extras'),
+                        [
+                            [
+                                'move',
+                                f'{folder}/extras/{name}',
+                                f'{new}.{moved}',
+                            ]
+                            for name, moved in extras.items()
+                        ],
+                    )
+
+    def test_names_that_check_refuses(t) -> None:
+        for title, folder in (
+            (SHOW, 'shows/Show X (2001)'),
+            (FILM, 'movies/Film X (2001)'),
+        ):
+            new = f'{title.folder}/extras'
+            for name, line in (
+                (
+                    'a.sample.mkv',
+                    f'sample in path: {new}/{title.name}.a.sample.mkv\n',
+                ),
+            ):
+                with t.subTest(name, folder=folder):
+                    codes, printed, _, _ = info_run(
+                        t.base / f'{title.name} {name}',
+                        [
+                            f'{folder}/INFO.yaml',
+                            f'{folder}/{title.video}',
+                            f'{folder}/extras/{name}',
+                        ],
+                        info_of([title.video.rpartition('/')[2]], []),
+                        title.document,
+                    )
+
+                    t.assertEqual(codes, [0, 0, 1], printed)
+                    t.assertIn(line, printed)
+
     def test_files_that_keep_a_ruling(t) -> None:
         for title, cases in (
             (

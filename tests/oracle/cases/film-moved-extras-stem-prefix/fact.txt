@@ -1,0 +1,1 @@
+F1: extras that move along with a film folder: a stem that starts another stem passes check in extras/.

@@ -1267,6 +1267,59 @@ class PlanCheckTests(TestCase):
             {'folder': ['first', 'second.title', 'kept'], 'other': ['third']},
         )
 
+    @patch(f'{SRC}._labelled_beside_plain', autospec=True)
+    @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
+    def test__prefix_problems(
+        t,
+        new_stems: PropertyMock,
+        listed_collections: PropertyMock,
+        labelled_beside_plain: Mock,
+    ) -> None:
+        t.plan_check._collections = {'movies/c'}
+        listed_collections.return_value = {'movies/d'}
+        labelled_beside_plain.return_value = False
+        for folder in (
+            'shows/x/extras',
+            'shows/x/extras/more',
+            'movies/x.2001/extras',
+            'movies/c/extras',
+            'movies/c/f.2001/extras',
+            'movies/d/f.2001/extras',
+        ):
+            with t.subTest('accepts a pair in extras', folder=folder):
+                stems = {folder: ['x.trailer', 'x.trailer.2']}
+                new_stems.return_value = stems
+                t.plan_check._video_stems = stems
+
+                ret = t.plan_check._prefix_problems
+
+                t.assertEqual(ret, [])
+
+        for folder in (
+            'shows/x',
+            'shows/extras',
+            'movies/x.2001',
+            'movies/extras',
+            'movies/x.2001/f.2001/extras',
+            'extras',
+        ):
+            with t.subTest('refuses a pair elsewhere', folder=folder):
+                labelled_beside_plain.reset_mock()
+                stems = {folder: ['x.trailer', 'x.trailer.2']}
+                new_stems.return_value = stems
+                t.plan_check._video_stems = stems
+
+                ret = t.plan_check._prefix_problems
+
+                t.assertEqual(
+                    ret,
+                    [f'stem x.trailer is a prefix of x.trailer.2 in {folder}'],
+                )
+                labelled_beside_plain.assert_called_once_with(
+                    folder, 'x.trailer', 'x.trailer.2'
+                )
+
     @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
     def test__equal_stem_problems(

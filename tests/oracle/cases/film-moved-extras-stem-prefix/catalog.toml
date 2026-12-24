@@ -1,0 +1,8 @@
+[[rule]]
+match = '^movies/Film X/extras/'
+movie = 'film.x.2001'
+extra = true
+
+[[rule]]
+match = '^movies/Film X/'
+movie = 'film.x.2001'

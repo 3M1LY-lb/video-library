@@ -8388,11 +8388,9 @@ class CheckPlanTests(TestCase):
             ('refuses a second episode code after the plain code',
              ['shows/x/x.s01e01.mkv'], ['shows/x/x.s01e01e02.pilot.mkv'],
              ['stem x.s01e01 is a prefix of x.s01e01e02.pilot in shows/x']),
-            ('refuses an edition label in extras',
+            ('passes an edition label in extras',
              ['shows/x/extras/x.interview.mkv'],
-             ['shows/x/extras/x.interview.director.mkv'],
-             [('stem x.interview is a prefix of x.interview.director in '
-               'shows/x/extras')]),
+             ['shows/x/extras/x.interview.director.mkv'], []),
         ):  # fmt: skip
             with t.subTest(name):
                 listing, plan = copies_plan(kept, new)
