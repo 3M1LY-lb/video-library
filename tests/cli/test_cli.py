@@ -4050,6 +4050,21 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(ret.stderr, '')
 
+            with t.subTest('a link loop stops the command', command=command):
+                journal.unlink(missing_ok=True)
+                journal.symlink_to(journal)
+
+                ret = run(*command, *t.common)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    f'run stopped: journal {journal} is a symbolic link; put '
+                    'the journal itself in place of the link\n',
+                )
+                t.assertFalse((t.root / 'shows').exists())
+
     def test_apply_journal_mode(t) -> None:
         t.addCleanup(os.umask, os.umask(0o077))
 
