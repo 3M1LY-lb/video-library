@@ -2978,6 +2978,66 @@ class WritePlanTests(TestCase):
                 f'move\t{subtitle}\tshows/show.x/show.x.s01e02.en.srt\t', rows
             )
 
+    def test_subtitle_of_a_key_folder_that_names_no_video(t) -> None:
+        videos = ['in/Alpha.S01E02.mkv', 'in/Show.X.S01E02.mkv']
+        subtitle = 'in/Subs/Alpha.S01E02.GRP/2_English.srt'
+        show = "show = 'show.x'\nregular_seasons = 1\n"
+        catalog = (
+            "[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n"
+            f"[[rule]]\nmatch = '^in/Show'\n{show}"
+            "[[rule]]\nmatch = '^in/'\nother = 'other/pack'\n"
+        )
+        joined = f'move\t{subtitle}\tshows/show.x/show.x.s01e02.en.srt\t'
+        t.inputs['catalog'].write_text(catalog)
+
+        for key in ('Alpha.S01E02.GRP', 'Alpha S01E02', 'English'):
+            with t.subTest('stops beside a video without a show', key=key):
+                path = f'in/Subs/{key}/2_English.srt'
+                t.inputs['listing'].write_text(listing_of([*videos, path]))
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'cannot choose a video for the subtitle: {path}; '
+                    f'{", ".join(videos)}; give it a rule with the show or '
+                    'the movie of its video, if its folder names an episode, '
+                    "or with action = 'keep' or 'remove', above each rule "
+                    'that fits it',
+                )
+
+        t.inputs['listing'].write_text(listing_of([*videos, subtitle]))
+        for case, keys, row in (
+            ('the show', show, joined),
+            ('keep', "action = 'keep'\n",
+             f'keep\t{subtitle}\t{subtitle}\t'),
+            ('remove', "action = 'remove'\n",
+             f'remove\t{subtitle}\t_removed/{subtitle}\t'),
+        ):  # fmt: skip
+            with t.subTest('the way out', case=case):
+                alone = f"[[rule]]\nmatch = '^{subtitle}$'\n{keys}"
+                t.inputs['catalog'].write_text(alone + catalog)
+                plan = t.out / 'plan.tsv'
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = plan.read_text().splitlines()
+                problems = check_plan(
+                    t.inputs['listing'], plan, catalog=t.inputs['catalog']
+                ).problems
+
+                t.assertIn(row, rows)
+                t.assertEqual(problems, [])
+
+        with t.subTest('joins the one show of a folder without other videos'):
+            t.inputs['listing'].write_text(listing_of([videos[1], subtitle]))
+            t.inputs['catalog'].write_text(catalog)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(joined, rows)
+
     def test_subtitle_of_a_key_folder_beside_two_copies(t) -> None:
         show = "show = 'show.x'\nregular_seasons = 1\n"
         film = "movie = 'film.one.2001'\n"

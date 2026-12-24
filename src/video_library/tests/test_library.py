@@ -4600,18 +4600,42 @@ class LibraryTests(TestCase):
                     'movie of its video above each rule that fits it',
                 )
 
+        for name, key in (
+            ('the episode of a show', 'Z\t.S01E02'),
+            ('the episode of the video without a show', 'Z\t.S01E03'),
+            ('no episode', 'Z\t'),
+        ):
+            with t.subTest('raises ValueError on no named video', name=name):
+                t.library._rules = shows | {three: pack}
+
+                with t.assertRaises(ValueError) as caught:
+                    t.library._key_videos(
+                        f'F/Subs/{key}/a.srt', key, list(shows)
+                    )
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'cannot choose a video for the subtitle: '
+                    f'F/Subs/{key}/a.srt; F/W.S01E02.a.mkv, F/X\t.S01E02.mkv, '
+                    'F/X.S01E03.mkv; give it a rule with the show or the '
+                    'movie of its video, if its folder names an episode, or '
+                    "with action = 'keep' or 'remove', above each rule that "
+                    'fits it'.replace('\t', '\\t'),
+                )
+
         for name, key, rules, expected in (
             ('one video of the episode', 'Z.S01E03', {}, [three]),
             ('two videos of one show', 'Z.S01E02',
              {two: rule(show='w')}, [one, two]),
-            ('a video without a show beside a show', 'Z.S01E02',
-             {one: pack}, [two]),
+            ('the key of a show beside a video without a show',
+             'X\t.S01E02', {one: pack}, [two]),
             ('the key of a video without a show beside two shows', 'W.S01E02',
              {one: pack, five: rule(show='z')}, [one]),
             ('the key of a video without a show and of a show', 'W.S01E02',
              {one: pack, two: pack, four: rule(show='w')}, [four]),
-            ('no video with a show', 'Z.S01E03',
-             {three: pack}, [one, two, three]),
+            ('no video of the episode', 'Z.S01E04', {}, [one, two, three]),
+            ('no named video beside an extra', 'Z.S01E03',
+             {two: rule(show='y', extra=True)}, [three]),
             ('a key without an episode', 'Z', {}, [one, two, three]),
             ('the key of a video without a show, without an episode', 'W',
              {one: pack}, [one, two, three]),
