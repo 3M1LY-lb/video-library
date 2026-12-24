@@ -51,14 +51,13 @@ class PlanAdditionTests(TestCase):
             t.Library.assert_called_once_with(
                 t.Listing.return_value,
                 t.Catalog.return_value,
-                t.StreamTable.return_value,
+                t.addition.streams,
                 t.DamageRecord.return_value,
                 t.Crc32Table.return_value,
                 t.addition.read_text,
                 '',
             )
             t.Catalog.assert_called_once_with('k')
-            t.StreamTable.assert_called_once_with(t.addition.streams)
             t.DamageRecord.assert_called_once_with([])
             t.Crc32Table.assert_called_once_with(
                 ['path\tsize\texpected\tactual\tresult'],

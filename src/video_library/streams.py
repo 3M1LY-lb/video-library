@@ -5,6 +5,11 @@ from typing import NamedTuple
 
 from .controls import CONTROLS
 
+COLUMNS = (
+    'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
+    'hdr_format', 'audio',
+)  # fmt: skip
+"""The columns of a stream table that the plan reads."""
 HDR_NAMES = {
     'Dolby Vision': 'Dolby Vision',
     'SMPTE ST 2086': 'HDR10',
@@ -38,6 +43,57 @@ class StreamTable:
         names = header.split('\t')
         rows = (dict(zip(names, line.split('\t'))) for line in lines)
         return {row['path']: StreamRow(row) for row in rows}
+
+    @cached_property
+    def paths(self) -> list[str]:
+        """The path of each row, from its last `path` field.
+
+        Raises
+        ------
+        ValueError
+            The table lacks a column, or a row lacks a field.
+        """
+        if self._fault:
+            raise ValueError(self._fault)
+        return [
+            dict(zip(self._names, fields))['path'] for fields in self._fields
+        ]
+
+    @cached_property
+    def _fault(self) -> str:
+        """The stop text of the first fault of the table, empty for a table
+        in form."""
+        if self._missing_columns:
+            names = ', '.join(self._missing_columns)
+            return f'the streams file lacks the columns: {names}'
+        if self._short_rows:
+            number = self._short_rows[0]
+            return f'line {number} of the streams file lacks a field'
+        return ''
+
+    @cached_property
+    def _missing_columns(self) -> list[str]:
+        """The columns of `COLUMNS` that the header line lacks."""
+        return [name for name in COLUMNS if name not in self._names]
+
+    @cached_property
+    def _names(self) -> list[str]:
+        """The column names of the header line, none for an empty table."""
+        return self._lines[0].split('\t') if self._lines else []
+
+    @cached_property
+    def _short_rows(self) -> list[int]:
+        """The line number of each row with fewer fields than the header."""
+        return [
+            number
+            for number, fields in enumerate(self._fields, start=2)
+                if len(fields) < len(self._names)
+        ]  # fmt: skip
+
+    @cached_property
+    def _fields(self) -> list[list[str]]:
+        """The fields of each row."""
+        return [line.split('\t') for line in self._lines[1:]]
 
 
 class StreamRow:

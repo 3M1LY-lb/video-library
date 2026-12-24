@@ -154,6 +154,90 @@ class StreamTableTests(TestCase):
             ret = t.stream_table.row('folder/other.mkv')
             t.assertIsNone(ret)
 
+    def test_paths(t) -> None:
+        with t.subTest('raises ValueError on a table out of form'):
+            t.stream_table._fault = 'the fault'
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.stream_table.paths
+
+            t.assertEqual(str(caught.exception), 'the fault')
+
+        with t.subTest('returns the last path field of each row'):
+            t.stream_table._fault = ''
+            t.stream_table._names = ['path', 'x', 'path']
+            t.stream_table._fields = [['a', 'b', 'c'], ['d', 'e', 'f', 'g']]
+
+            ret = t.stream_table.paths
+
+            t.assertEqual(ret, ['c', 'f'])
+
+    def test__fault(t) -> None:
+        for label, missing, short, expected in (
+            (
+                'names the columns that the header lacks',
+                ['path', 'audio'],
+                [3],
+                'the streams file lacks the columns: path, audio',
+            ),
+            (
+                'names the first row that lacks a field',
+                [],
+                [3, 5],
+                'line 3 of the streams file lacks a field',
+            ),
+            ('is empty for a table in form', [], [], ''),
+        ):
+            with t.subTest(label):
+                vars(t.stream_table).pop('_fault', None)
+                t.stream_table._missing_columns = missing
+                t.stream_table._short_rows = short
+
+                ret = t.stream_table._fault
+
+                t.assertEqual(ret, expected)
+
+    def test__missing_columns(t) -> None:
+        t.stream_table._names = ['audio', 'x', 'path', 'width', 'height']
+
+        ret = t.stream_table._missing_columns
+
+        t.assertEqual(
+            ret, ['container', 'video_format', 'bit_depth', 'hdr_format']
+        )
+
+    def test__names(t) -> None:
+        for label, lines, expected in (
+            (
+                'returns the names of the header line',
+                ['a\tb', 'x'],
+                ['a', 'b'],
+            ),
+            ('returns no name for an empty table', [], []),
+        ):
+            with t.subTest(label):
+                vars(t.stream_table).pop('_names', None)
+                t.stream_table._lines = lines
+
+                ret = t.stream_table._names
+
+                t.assertEqual(ret, expected)
+
+    def test__short_rows(t) -> None:
+        t.stream_table._names = ['a', 'b']
+        t.stream_table._fields = [['1', '2'], ['1'], ['1', '2', '3'], ['']]
+
+        ret = t.stream_table._short_rows
+
+        t.assertEqual(ret, [3, 5])
+
+    def test__fields(t) -> None:
+        t.stream_table._lines = ['a\tb', '1\t2', '']
+
+        ret = t.stream_table._fields
+
+        t.assertEqual(ret, [['1', '2'], ['']])
+
 
 class StreamRowDisagreementsTests(TestCase):
     """Unit tests for video_library.streams.StreamRow.disagreements."""

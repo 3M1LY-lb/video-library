@@ -19,14 +19,10 @@ from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder
 from .records import record_fields
+from .streams import COLUMNS, StreamTable
 
 _STREAMS_LIMIT = 1_048_576
 """The most bytes that the read of a streams file takes: 1 MiB."""
-_STREAM_COLUMNS = (
-    'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
-    'hdr_format', 'audio',
-)  # fmt: skip
-"""The columns of a streams file that the plan reads."""
 
 
 class Addition:
@@ -282,9 +278,9 @@ class Addition:
         ]
 
     @cached_property
-    def streams(self) -> list[str]:
-        """The lines of the stream table of the plan: the lines of the
-        streams file, or a header line alone without one.
+    def streams(self) -> StreamTable:
+        """The stream table of the plan: the table of the streams file, or
+        a header line alone without one.
 
         Raises
         ------
@@ -295,16 +291,7 @@ class Addition:
             UTF-8, lacks a column or a field, or names a path twice or a
             path that is not a file of an arrival.
         """
-        if self._missing_columns:
-            raise ValueError(
-                'the streams file lacks the columns: '
-                + ', '.join(self._missing_columns)
-            )
-        if self._short_rows:
-            raise ValueError(
-                f'line {self._short_rows[0]} of the streams file lacks a field'
-            )
-        for path, count in Counter(self._stream_paths).items():
+        for path, count in Counter(self._table.paths).items():
             if count > 1:
                 raise ValueError(
                     f'the streams file names a path twice: {escaped(path)}'
@@ -314,51 +301,19 @@ class Addition:
                     'the streams file names a path that is not a file of an '
                     f'arrival: {escaped(path)}'
                 )
-        return self._stream_lines
+        return self._table
 
     @cached_property
-    def _missing_columns(self) -> list[str]:
-        """The columns of `_STREAM_COLUMNS` that the header line lacks."""
-        return [
-            name
-            for name in _STREAM_COLUMNS
-                if name not in self._stream_names
-        ]  # fmt: skip
-
-    @cached_property
-    def _stream_names(self) -> list[str]:
-        """The column names of the header line, none for an empty file."""
-        return self._stream_lines[0].split('\t') if self._stream_lines else []
+    def _table(self) -> StreamTable:
+        """The stream table of `_stream_lines`."""
+        return StreamTable(self._stream_lines)
 
     @cached_property
     def _stream_lines(self) -> list[str]:
         """The lines of the streams file, or the header line alone."""
         if self._raw_streams is None:
-            return ['\t'.join(_STREAM_COLUMNS)]
+            return ['\t'.join(COLUMNS)]
         return table_lines(self._raw_streams, _STREAMS_LIMIT)
-
-    @cached_property
-    def _short_rows(self) -> list[int]:
-        """The line number of each row with fewer fields than the header."""
-        return [
-            number
-            for number, fields in enumerate(self._stream_fields, start=2)
-                if len(fields) < len(self._stream_names)
-        ]  # fmt: skip
-
-    @cached_property
-    def _stream_fields(self) -> list[list[str]]:
-        """The fields of each row of the streams file."""
-        return [line.split('\t') for line in self._stream_lines[1:]]
-
-    @cached_property
-    def _stream_paths(self) -> list[str]:
-        """The path of each row, from its last `path` field, as the stream
-        table reads it."""
-        return [
-            dict(zip(self._stream_names, fields))['path']
-            for fields in self._stream_fields
-        ]
 
     @cached_property
     def _arrival_files(self) -> set[str]:

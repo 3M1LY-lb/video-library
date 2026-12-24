@@ -370,32 +370,18 @@ class AdditionTests(TestCase):
         t.assertEqual(ret, ['ta\nrest = "remove"\n', 'tb\nrest = "remove"\n'])
 
     def test_streams(t) -> None:
-        state = {
-            '_missing_columns': [],
-            '_short_rows': [],
-            '_stream_paths': ['in/a/a.mkv', 'in/a/b.mkv'],
-            '_arrival_files': {'in/a/a.mkv', 'in/a/b.mkv'},
-            '_stream_lines': sentinel.lines,
-        }
-        for label, values, expected in (
-            (
-                'stops on a header that lacks columns',
-                {'_missing_columns': ['path', 'audio']},
-                'the streams file lacks the columns: path, audio',
-            ),
-            (
-                'stops on a row that lacks a field',
-                {'_short_rows': [3, 5]},
-                'line 3 of the streams file lacks a field',
-            ),
+        table = Mock(spec=['paths'])
+        t.addition._table = table
+        t.addition._arrival_files = {'in/a/a.mkv', 'in/a/b.mkv'}
+        for label, paths, expected in (
             (
                 'stops on a second row of 1 path, in its escape form',
-                {'_stream_paths': ['in/a/a\x1b.mkv', 'in/a/a\x1b.mkv']},
+                ['in/a/a\x1b.mkv', 'in/a/a\x1b.mkv'],
                 'the streams file names a path twice: in/a/a\\x1b.mkv',
             ),
             (
                 'stops on a path outside the arrivals, in its escape form',
-                {'_stream_paths': ['in/a/a.mkv', 'in/b/b\x1b.mkv']},
+                ['in/a/a.mkv', 'in/b/b\x1b.mkv'],
                 (
                     'the streams file names a path that is not a file of an '
                     'arrival: in/b/b\\x1b.mkv'
@@ -403,47 +389,28 @@ class AdditionTests(TestCase):
             ),
         ):
             with t.subTest(label):
-                added = addition.Addition(t.save_file, [], Path('/r'), None)
-                vars(added).update(state | values)
+                table.paths = paths
 
                 with t.assertRaises(ValueError) as caught:
-                    _ = added.streams
+                    _ = t.addition.streams
 
                 t.assertEqual(str(caught.exception), expected)
 
-        with t.subTest('returns the lines of a streams file of arrival files'):
-            added = addition.Addition(t.save_file, [], Path('/r'), None)
-            vars(added).update(state)
+        with t.subTest('returns the table of a streams file of arrival files'):
+            table.paths = ['in/a/a.mkv', 'in/a/b.mkv']
 
-            ret = added.streams
+            ret = t.addition.streams
 
-            t.assertIs(ret, sentinel.lines)
+            t.assertIs(ret, table)
 
-    def test__missing_columns(t) -> None:
-        t.addition._stream_names = ['audio', 'x', 'path', 'width', 'height']
+    @patch(f'{SRC}.StreamTable', autospec=True)
+    def test__table(t, stream_table: Mock) -> None:
+        t.addition._stream_lines = ['path']
 
-        ret = t.addition._missing_columns
+        ret = t.addition._table
 
-        t.assertEqual(
-            ret, ['container', 'video_format', 'bit_depth', 'hdr_format']
-        )
-
-    def test__stream_names(t) -> None:
-        for label, lines, expected in (
-            (
-                'returns the names of the header line',
-                ['a\tb', 'x'],
-                ['a', 'b'],
-            ),
-            ('returns no name for an empty file', [], []),
-        ):
-            with t.subTest(label):
-                added = addition.Addition(t.save_file, [], Path('/r'), None)
-                added._stream_lines = lines
-
-                ret = added._stream_names
-
-                t.assertEqual(ret, expected)
+        t.assertIs(ret, stream_table.return_value)
+        stream_table.assert_called_once_with(['path'])
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test__stream_lines(t, table_lines: Mock) -> None:
@@ -469,29 +436,6 @@ class AdditionTests(TestCase):
                     )
                 ],
             )
-
-    def test__short_rows(t) -> None:
-        t.addition._stream_names = ['a', 'b']
-        t.addition._stream_fields = [['1', '2'], ['1'], ['1', '2', '3'], ['']]
-
-        ret = t.addition._short_rows
-
-        t.assertEqual(ret, [3, 5])
-
-    def test__stream_fields(t) -> None:
-        t.addition._stream_lines = ['a\tb', '1\t2', '']
-
-        ret = t.addition._stream_fields
-
-        t.assertEqual(ret, [['1', '2'], ['']])
-
-    def test__stream_paths(t) -> None:
-        t.addition._stream_names = ['path', 'x', 'path']
-        t.addition._stream_fields = [['a', 'b', 'c'], ['d', 'e', 'f', 'g']]
-
-        ret = t.addition._stream_paths
-
-        t.assertEqual(ret, ['c', 'f'])
 
     def test__arrival_files(t) -> None:
         t.addition._arrival_scans = [
