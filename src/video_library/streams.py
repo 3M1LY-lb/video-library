@@ -32,7 +32,8 @@ _OTHER_WRITERS = (
     'the owner or the mode of the streams file lets another account write '
     'it, so its rows can be false; when your account owns the file and no '
     'other account wrote it, take the write access of group and others away '
-    'with chmod go-w, else make the table again with inspect streams'
+    'with chmod go-w, else make a new table with inspect streams; the file '
+    'is'
 )
 _NUMBER = re.compile(r'[0-9]{1,9}')
 _TRACK = re.compile(r'[^:]*:[^:]*:([0-9]{1,9}( / [0-9]{1,9})?)?:.*')

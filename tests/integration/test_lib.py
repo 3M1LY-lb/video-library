@@ -1515,7 +1515,8 @@ class StreamsFileTests(TestCase):
                 with t.assertRaisesRegex(
                     ValueError,
                     '^the owner or the mode of the streams file lets .* '
-                    f'chmod go-w, else .* streams: {inputs["streams"]}$',
+                    'chmod go-w, else .* streams; the file is: '
+                    f'{inputs["streams"]}$',
                 ):
                     write_plan(**inputs, verified_on='2001-02-03', out=out)
 

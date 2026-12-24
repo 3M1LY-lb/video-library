@@ -816,7 +816,8 @@ class PlanCommandTests(TestCase):
             'another account write it, so its rows can be false; when your '
             'account owns the file and no other account wrote it, take the '
             'write access of group and others away with chmod go-w, else make '
-            f'the table again with inspect streams: {t.inputs["streams"]}\n',
+            'a new table with inspect streams; the file is: '
+            f'{t.inputs["streams"]}\n',
         )
         t.assertFalse(t.out.exists())
 
@@ -6917,7 +6918,8 @@ class AddCommandTests(TestCase):
             t.assertRegex(
                 ret.stdout,
                 '\nplan stopped: the owner or the mode of the streams file '
-                f'lets .* chmod go-w, else .* inspect streams: {streams}\n$',
+                'lets .* chmod go-w, else .* inspect streams; the file is: '
+                f'{streams}\n$',
             )
             t.assertFalse(out.exists())
 

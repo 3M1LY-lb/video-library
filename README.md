@@ -968,8 +968,8 @@ changes no mode and no owner.
   the owner or the mode of the streams file lets another account write it, so
   its rows can be false; when your account owns the file and no other account
   wrote it, take the write access of group and others away with chmod go-w,
-  else make the table again with inspect streams: <file>`. `inspect streams`
-  also stops at such a table, so give it a new `--out`.
+  else make a new table with inspect streams; the file is: <file>`.
+  `inspect streams` also stops at such a table, so give it a new `--out`.
 
   A table without a row needs only the column `path`.
   `plan` and `add` stop at a table out of form. `plan` checks the table when
