@@ -1638,9 +1638,13 @@ changes no mode and no owner.
   same case, can hold tags of the convention after that stem. The tags
   take one of four forms. The first form is a language code or name that
   the tool knows, such as `en`, `eng` or `English`, then an optional
-  region, number and role. The second form is a code of 2 or 3 letters
+  region, number and role. The second form is a word of 2 or 3 letters
   that is not a role word, then the same tags with a region or a role
-  among them. The third form is a number alone. The fourth form is a role
+  among them. A word before a role is a code only when the tool knows it
+  or a region follows it. Another word, such as in
+  `<video stem>.WEB.SDH.srt`, gives `und` and the case
+  `subtitle-language`, which a rule with `language` answers with any code.
+  The third form is a number alone. The fourth form is a role
   alone after a hyphen, such as `<video stem>-SDH.srt`. A dot leads each
   tag. An underscore can also lead a language code or name, such as
   `<video stem>_ENG.srt`, and a hyphen can also lead `forced` or `sdh`, such as

@@ -69,7 +69,7 @@ TRAILING_TAGS = (
 )
 # The forms of the tags that follow the video stem in a subtitle name, in
 # the order that they apply. The first form is a language word, then an
-# optional region, number and role. The second form is a short code that
+# optional region, number and role. The second form is a short word that
 # is not a role, then the same tags with a region or a role among them.
 # The third form is a number alone, and the fourth form is a role alone
 # after a hyphen. An underscore can also lead a language word, and a
@@ -378,11 +378,12 @@ class Placement:
         text.
 
         A language tag after the video stem replaces the last word of the
-        stem.
+        stem. A word that `LANGUAGES` does not hold is a code only before a
+        region.
         """
         if 'language' in self._tags:
             return LANGUAGES[self._tags['language']]
-        if 'code' in self._tags:
+        if 'region' in self._tags:
             return self._tags['code']
         found = SUBTITLE_LANGUAGE.search(self._stem) or self._language_name
         word = found.group(1).lower() if found else ''
