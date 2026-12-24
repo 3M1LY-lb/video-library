@@ -33,60 +33,98 @@ class StreamTable:
         self._lines = lines
 
     def row(self, path: str) -> 'StreamRow | None':
-        """Return the stream row of `path`, or None when it has none."""
-        return self._rows.get(path)
-
-    @cached_property
-    def _rows(self) -> dict[str, 'StreamRow']:
-        """The stream row of each path."""
-        header, *lines = self._lines
-        names = header.split('\t')
-        rows = (dict(zip(names, line.split('\t'))) for line in lines)
-        return {row['path']: StreamRow(row) for row in rows}
-
-    @cached_property
-    def paths(self) -> list[str]:
-        """The path of each row, from its last `path` field.
+        """Return the stream row of `path`, or None when it has none.
 
         Raises
         ------
         ValueError
-            The table lacks a column, or a row lacks a field.
+            The table is out of form.
+        """
+        return self._by_path.get(path)
+
+    @cached_property
+    def _by_path(self) -> dict[str, 'StreamRow']:
+        """The stream row of each path."""
+        return {row.path: row for row in self._rows}
+
+    @cached_property
+    def _rows(self) -> list['StreamRow']:
+        """The rows of a table in form.
+
+        Raises
+        ------
+        ValueError
+            The table is out of form.
         """
         if self._fault:
             raise ValueError(self._fault)
-        return [
-            dict(zip(self._names, fields))['path'] for fields in self._fields
-        ]
+        return list(self._unchecked_rows.values())
+
+    @cached_property
+    def paths(self) -> list[str]:
+        """The path of each row.
+
+        Raises
+        ------
+        ValueError
+            The table is out of form.
+        """
+        return [row.path for row in self._rows]
 
     @cached_property
     def _fault(self) -> str:
         """The stop text of the first fault of the table, empty for a table
-        in form."""
+        in form. Each check reads a table that passes the checks above it."""
+        if not any(self._names):
+            return (
+                'line 1 of the streams file is empty; give it the columns: '
+                + ', '.join(COLUMNS)
+            )
+        if self._return_lines:
+            return (
+                f'line {self._return_lines[0]} of the streams file holds a '
+                'carriage return; end each line with a line feed alone'
+            )
         if self._missing_columns:
             names = ', '.join(self._missing_columns)
-            return f'the streams file lacks the columns: {names}'
+            return (
+                f'the streams file lacks the columns: {names}; name each in '
+                'line 1 and give each row its field'
+            )
+        if self._pathless_rows:
+            return (
+                f'line {self._pathless_rows[0]} of the streams file holds no '
+                'path; remove the line, or give it a path'
+            )
         if self._short_rows:
-            number = self._short_rows[0]
-            return f'line {number} of the streams file lacks a field'
+            return (
+                f'line {self._short_rows[0]} of the streams file lacks a '
+                'field; give the row a field for each column of line 1'
+            )
         return ''
 
     @cached_property
     def _return_lines(self) -> list[int]:
         """The number of each line that holds a carriage return out of
         place: at its end, or in the header line."""
-        raise NotImplementedError
+        return [
+            number
+            for number, line in enumerate(self._lines, start=1)
+                if line.endswith('\r') or (number == 1 and '\r' in line)
+        ]  # fmt: skip
 
     @cached_property
     def _missing_columns(self) -> list[str]:
-        """The columns of `COLUMNS` that the header line lacks."""
-        return [name for name in COLUMNS if name not in self._names]
+        """The needed columns that the header line lacks."""
+        return [
+            name for name in self._needed_columns if name not in self._names
+        ]
 
     @cached_property
     def _needed_columns(self) -> tuple[str, ...]:
         """The columns that the table needs: only the path for a header
         line alone."""
-        raise NotImplementedError
+        return COLUMNS if self._fields else COLUMNS[:1]
 
     @cached_property
     def _names(self) -> list[str]:
@@ -96,31 +134,37 @@ class StreamTable:
     @cached_property
     def _pathless_rows(self) -> list[int]:
         """The line number of each row without a path."""
-        raise NotImplementedError
+        return [
+            number
+            for number, row in self._unchecked_rows.items()
+                if not row.path
+        ]  # fmt: skip
 
     @cached_property
     def _short_rows(self) -> list[int]:
         """The line number of each row with fewer fields than the header."""
         return [
             number
-            for number, fields in enumerate(self._fields, start=2)
+            for number, fields in self._fields.items()
                 if len(fields) < len(self._names)
         ]  # fmt: skip
 
     @cached_property
-    def _fields(self) -> list[list[str]]:
-        """The fields of each row."""
-        return [line.split('\t') for line in self._lines[1:]]
-
-    @cached_property
-    def _by_path(self) -> dict[str, 'StreamRow']:
-        """The stream row of each path."""
-        raise NotImplementedError
+    def _fields(self) -> dict[int, list[str]]:
+        """The fields of each row, by line number. An empty line is no row."""
+        return {
+            number: line.split('\t')
+            for number, line in enumerate(self._lines[1:], start=2)
+                if line
+        }  # fmt: skip
 
     @cached_property
     def _unchecked_rows(self) -> dict[int, 'StreamRow']:
         """The stream rows by line number, before the checks."""
-        raise NotImplementedError
+        return {
+            number: StreamRow(dict(zip(self._names, fields)))
+            for number, fields in self._fields.items()
+        }
 
 
 class StreamRow:
@@ -132,7 +176,7 @@ class StreamRow:
     @property
     def path(self) -> str:
         """The path of the video file, empty in a row that ends before it."""
-        raise NotImplementedError
+        return self._fields.get('path', '')
 
     @property
     def container(self) -> str:
