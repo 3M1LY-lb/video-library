@@ -2533,6 +2533,8 @@ note: plan gives .ass to <count> subtitles with an ASS script under another
 extension
 note: plan keeps the extension of <count> subtitles with an ASS script: with
 .ass, 2 files take one name
+note: plan cannot read the start of <count> subtitles: an ASS script there
+keeps its extension
 <folder> takes <n> digits for episode <number>: <count> files renamed
 note: plan removes <count> .nfo files without an XML root element
 (<count> empty): a damaged file looks the same; see the remove rows
@@ -2580,10 +2582,14 @@ note: plan writes an INFO.yaml entry without a value for <count> videos
 - The ninth note is 1 line in all with the count of the subtitles that hold
   an ASS script and keep another extension, because with `.ass` 2 files
   take one name (see Inputs).
-- The tenth note names a folder where the plan renames kept files to a
+- The tenth note is 1 line in all with the count of the `.srt`, `.sub`
+  and `.smi` subtitles whose text copy `plan` cannot read. `add --plan`
+  counts the files of the drive that it cannot read. A subtitle without a
+  text copy does not count.
+- The eleventh note names a folder where the plan renames kept files to a
   new width. It gives the width, the highest episode number of the folder,
   and the count of the renamed files.
-- The eleventh note is 1 line in all for the `.nfo` files without an XML
+- The twelfth note is 1 line in all for the `.nfo` files without an XML
   root element (see "Kodi .nfo files").
 - The last note is 1 line in all with the count of the videos whose entry
   in a new `INFO.yaml` holds no value. `plan` finds no value for them in

@@ -334,7 +334,8 @@ class Library:
         subtitle whose rule language replaces another language of its old
         name. Then one line for the subtitles that take `.ass` from their
         content, and one line for the ASS scripts that keep another
-        extension. Then one line for each folder where the plan renames kept
+        extension. Then one line for the subtitles that the plan cannot
+        read. Then one line for each folder where the plan renames kept
         files to the width of the folder. Then one line for the `.nfo` files
         without an XML root element that the plan removes. Then one line
         for the videos whose entry in a new INFO.yaml holds no value."""
@@ -1071,12 +1072,14 @@ class Library:
     def _script_notes(self) -> list[str]:
         """One line with the count of the subtitles that take `.ass` in
         place of another extension, and one line with the count of the ASS
-        scripts that keep their extension. A count of 0 gives no line."""
+        scripts that keep their extension. Then one line with the count of
+        the copies that do not read. A count of 0 gives no line."""
         return [
             note_of(count)
             for note_of, count in (
                 (_script_note, self._script_count),
                 (_kept_script_note, self._kept_script_count),
+                (_unread_note, self._unread_count),
             )
                 if count
         ]  # fmt: skip
@@ -1104,7 +1107,7 @@ class Library:
     def _unread_count(self) -> int:
         """The count of the subtitles of `_subtitle_starts` whose text copy
         does not read. A subtitle without a copy does not count."""
-        raise NotImplementedError
+        return list(self._subtitle_starts.values()).count(None)
 
     @cached_property
     def _ass_scripts(self) -> frozenset[str]:
@@ -2263,7 +2266,11 @@ def _kept_script_note(count: int) -> str:
 def _unread_note(count: int) -> str:
     """Return the note of the `count` subtitles whose text copy does not
     read."""
-    raise NotImplementedError
+    subtitles = 'subtitle' if count == 1 else 'subtitles'
+    return (
+        f'note: plan cannot read the start of {count} {subtitles}: an ASS '
+        'script there keeps its extension'
+    )
 
 
 def _starts_ass_script(text: str) -> bool:
