@@ -7,12 +7,13 @@ journal outside the drive records each step before and after it runs.
 """
 
 import os
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
 from tempfile import mkstemp
 
 from .drive import Drive, DriveEntry, DriveRefusal
+from .drive_model import DriveModel
 from .journal import Entry, Journal
 from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
@@ -32,13 +33,6 @@ MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete', 'keep'))
 PROBE_PREFIX = '.video-library-probe-'
-_MADE_FOLDER = DriveEntry(
-    is_file=False, is_folder=True, size=0, other_device=False
-)
-# The model of a dry run holds no content, so a new file has no true size.
-_MADE_FILE = DriveEntry(
-    is_file=True, is_folder=False, size=0, other_device=False
-)
 
 
 class RunStopped(Exception):
@@ -50,7 +44,7 @@ class DriveRun:
 
     def __init__(
         self,
-        drive: 'Drive | _DriveModel',
+        drive: Drive | DriveModel,
         rows: list[Row],
         sizes: dict[str, int],
         preview: Path,
@@ -143,7 +137,7 @@ class DriveRun:
         RunStopped
             The real run refuses a row, the root or the journal.
         """
-        drive = _DriveModel(self._drive, self._leftovers)
+        drive = DriveModel(self._drive, self._leftovers)
         modelled = DriveRun(
             drive,
             self._rows,
@@ -306,7 +300,7 @@ class DriveRun:
             self._check_undo()
             self._probe()
             self._resume()
-        drive = _DriveModel(self._drive, self._leftovers)
+        drive = DriveModel(self._drive, self._leftovers)
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
@@ -340,7 +334,7 @@ class DriveRun:
     def _check_undo(self) -> None:
         """Raise RunStopped with the first problem that a real run meets at
         a step, before the run changes anything."""
-        drive = _DriveModel(self._drive, self._leftovers)
+        drive = DriveModel(self._drive, self._leftovers)
         for row in self._undo_rows:
             self._refuse(row)
             if failures := self._undo_failures(row, drive, real=True):
@@ -349,7 +343,7 @@ class DriveRun:
                 drive.reverse(row)
 
     def _undo_failures(
-        self, row: Row, drive: '_DriveModel', real: bool
+        self, row: Row, drive: DriveModel, real: bool
     ) -> list[str]:
         """Return each problem that the reversal of one step meets in the
         model of the drive. Only a dry run tests the size of a moved
@@ -361,7 +355,7 @@ class DriveRun:
         failures = [self._old_refusal(row, drive), new_failure]
         return [failure for failure in failures if failure]
 
-    def _kept_text(self, row: Row, drive: '_DriveModel') -> str:
+    def _kept_text(self, row: Row, drive: DriveModel) -> str:
         """Return the line of a done step that undo does not reverse, or
         ''."""
         if row.action == 'delete':
@@ -372,7 +366,7 @@ class DriveRun:
             return f'not empty, kept: {row.new}'
         return ''
 
-    def _new_failure(self, row: Row, drive: '_DriveModel') -> str:
+    def _new_failure(self, row: Row, drive: DriveModel) -> str:
         """Return why the new path of a move does not hold the listed file,
         or ''."""
         new = drive.entry(row.new)
@@ -385,7 +379,7 @@ class DriveRun:
             )
         return ''
 
-    def _old_refusal(self, row: Row, drive: '_DriveModel') -> str:
+    def _old_refusal(self, row: Row, drive: DriveModel) -> str:
         """Return why the reversal of a move or a removed folder refuses its
         old path, or ''."""
         if row.action not in MOVES and row.action != 'rmdir':
@@ -818,12 +812,12 @@ class DriveRun:
         size = self._sizes.get(row.old, UNLISTED) if listed else None
         return MoveFile(row.old, row.new, size, row.action)
 
-    def _view(self, row: Row) -> '_DriveModel':
+    def _view(self, row: Row) -> DriveModel:
         """Return the drive for the tests of a row. Its old path is free
         when the file of the row has left it, also when a later step fills
         the path."""
         left = [row.old] if self._moved_out(row) else []
-        return _DriveModel(self._drive, left)
+        return DriveModel(self._drive, left)
 
     def _refusal(self, row: Row) -> str:
         """Return why the tool refuses a row, or ''."""
@@ -1003,7 +997,7 @@ class DriveRun:
             if not self._exists(folder):
                 yield folder
 
-    def _reverse(self, row: Row, drive: '_DriveModel') -> None:
+    def _reverse(self, row: Row, drive: DriveModel) -> None:
         """Reverse one done step."""
         refusal = self._old_refusal(row, drive)
         if refusal:
@@ -1073,72 +1067,6 @@ def _failing_rows_text(failures: list[str]) -> str:
     if len(failures) == 1:
         return '1 row fails the check'
     return f'{len(failures)} rows fail the check'
-
-
-class _DriveModel:
-    """The paths of a drive as the steps of a dry run leave them.
-
-    The model starts equal to the drive without the `freed` paths. `take`
-    and `reverse` change only the model, which gives no root to write to.
-    """
-
-    def __init__(
-        self, drive: 'Drive | _DriveModel', freed: Iterable[str] = ()
-    ) -> None:
-        self._drive = drive
-        self._freed = set(freed)
-        self._filled: dict[str, str] = {}
-        self._made: dict[str, DriveEntry] = {}
-
-    def entry(self, path: str) -> DriveEntry | None:
-        """Return the facts of the file or folder at a path, or None."""
-        if path in self._freed:
-            return None
-        if path in self._made:
-            return self._made[path]
-        return self._drive.entry(self._place(path))
-
-    def scratch_refusal(self, path: str) -> str:
-        """Return why a run must not use a scratch path, or ''."""
-        if path in self._freed:
-            return ''
-        return self._drive.scratch_refusal(path)
-
-    def names(self, folder: str) -> list[str]:
-        """Return the name of each entry of a folder that no step frees."""
-        return [
-            name
-            for name in self._drive.names(self._place(folder))
-                if f'{folder}/{name}' not in self._freed
-        ]  # fmt: skip
-
-    def content(self, path: str, most: int) -> bytes:
-        """Return the first `most` bytes of a file."""
-        return self._drive.content(self._place(path), most)
-
-    def take(self, row: Row) -> None:
-        """Take one step of `apply` in the model."""
-        if row.action in RUN_ACTIONS:
-            self._made |= dict.fromkeys(folders_of(row.new), _MADE_FOLDER)
-            self._freed.discard(row.new)
-        if row.action == 'create':
-            self._made[row.new] = _MADE_FILE
-        if row.action in MOVES:
-            self._filled[row.new] = self._place(row.old)
-        if row.action in MOVES or row.action == 'rmdir':
-            self._freed.add(row.old)
-
-    def reverse(self, row: Row) -> None:
-        """Take the reversal of one step in the model."""
-        if row.action in MOVES:
-            self._filled[row.old] = self._place(row.new)
-            self._freed.discard(row.old)
-        if row.action != 'rmdir':
-            self._freed.add(row.new)
-
-    def _place(self, path: str) -> str:
-        """Return the drive path that holds the content of a plan path."""
-        return self._filled.get(path, path)
 
 
 def _missing_text(row: Row, new: DriveEntry | None) -> str:
