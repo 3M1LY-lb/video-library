@@ -838,7 +838,11 @@ class WaysOutTests(TestCase):
         facts = {'title': 'Film X', 'year': 2001}
         films = [film_document(facts, 1001), film_document(facts, 1002)]
         arrival = ('Film.X.2001', '--id', '1001', '--label', 'extended')
-        for ident, step in (('1001', 'run tidy on it first'), ('1002', '')):
+        other = (
+            'run tidy on the folder, and answer its question or apply its '
+            'plan, then run identify again'
+        )
+        for ident, step in (('1001', 'run tidy on it first'), ('1002', other)):
             with t.subTest(ident):
                 write_titles(t.base, ['movies/Film X (2001)'], films)
                 (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
@@ -851,8 +855,7 @@ class WaysOutTests(TestCase):
 
                 t.assertEqual(typed.returncode, 0, typed.stdout)
                 t.assertEqual(
-                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
-                    [step] if step else [],
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout), [step]
                 )
 
     def test_identify_film_pin_of_another_year(t) -> None:
@@ -1050,6 +1053,65 @@ class WaysOutTests(TestCase):
                 ret = t.add_beside(hand, hand, *arrival, *label)
 
                 t.assertEqual(ret, f'movies/{hand}/{hand}.extended.mkv')
+
+    def test_identify_folder_of_another_film(t) -> None:
+        for ident, title in ((1001, 'Tale Extended'), (1002, 'Tale')):
+            facts = {'title': title, 'year': 2001}
+            store(t.base / 'cache', film_document(facts, ident))
+        pin = 'lookup pin --kind film --name tale.2001 --replace --id'
+        arrival = ('Tale.2001.1080p', '--id', '1002')
+        for held, flags in (
+            ('tale.2001', ()),
+            ('tale.2001', ('--label', 'extended')),
+            ('tale.2001', ('--replace',)),
+            ('Tale.2001', ('--label', 'extended')),
+        ):
+            with t.subTest(held, flags=flags):
+                t.enter(f'{pin} 1001')
+                _, printed = t.tidy_3d(held, held)
+
+                # Two cycles, because the way out changes the cache.
+                asked = t.identify(*arrival, *flags)
+                refused = t.add(*arrival, *flags)
+
+                t.assertEqual(
+                    re.findall('(question: .*)\tholds=', asked.stdout),
+                    [
+                        (
+                            'question: another film holds the folder of this '
+                            'name: run tidy on the folder, and answer its '
+                            'question or apply its plan, then run identify '
+                            f'again\tpath=movies/{held}'
+                        )
+                    ],
+                )
+                t.assertEqual(asked.stdout.count('question: '), 1)
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+                t.assertFalse(Path(refused.args[-1]).exists())
+
+                [give] = re.findall(f"'({pin} 1002)'", printed)
+                t.enter(give)
+                t.tidy_3d('tale.2001', 'tale.2001')
+                ret = t.identify(*arrival, '--label', 'extended')
+
+                t.assert_settled(ret)
+
+    def test_identify_title_with_an_order(t) -> None:
+        films = [
+            film_document({'title': title, 'year': 2001}, ident)
+            for ident, title in ((1002, 'Tale'), (1003, '101.5 Tale'))
+        ]
+        t.write_films(['movies/c/101.5.tale.2001'], films)
+        flags = ('--id', '1003', '--custom-collection', 'c', '--label', 'b')
+
+        ret = t.identify('X.2001', *flags)
+
+        t.assertIn(
+            'question: another film holds the folder of this name: ',
+            ret.stdout,
+        )
 
     def test_identify_film_3d_title_of_another_year(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}

@@ -1473,19 +1473,14 @@ class IdentityTests(TestCase):
             spec=spec, path='movies/f1', key=('f1', None), question=''
         )
         t.identity.held = [folder, settled]
-        path = 'movies/f1.2001'
         asked = [['q', 'path=movies/f1.2001', 'holds=f1 2001']]
-        for label, kind, replaced, misread, expected in (
-            ('asks about each folder with a question', FILM, '', [], asked),
-            ('asks nothing of a series', SERIES, '', [], []),
-            ('skips the replaced film folder', FILM, path, [], []),
-            ('asks before it replaces a cut name', FILM, path, [path], asked),
+        for label, kind, expected in (
+            ('asks about each folder with a question', FILM, asked),
+            ('asks nothing of a series', SERIES, []),
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_holder_questions', None)
                 t.identity._kind = kind
-                t.identity._replaced_folder = replaced
-                t.identity._misread_folders = misread
 
                 ret = t.identity._holder_questions
 
@@ -1522,22 +1517,23 @@ class IdentityTests(TestCase):
         label_question = (
             'question: the library holds the title: --label <word>'
         )
-        for label, question, keys, expected in (
-            ('asks for a label', '', {}, label_question),
-            ('asks nothing with a label', '', {'label': 'x'}, ''),
-            ('asks for another step first', 'question: f', {}, 'question: f'),
-            (
-                'asks for another step with a label',
-                'question: f',
-                {'label': 'x'},
-                'question: f',
-            ),
+        folder = Mock(spec=['path'], path='movies/f1')
+        path = 'movies/f1'
+        first = 'question: f'
+        for label, question, keys, replaced, expected in (
+            ('asks for a label', '', {}, '', label_question),
+            ('asks nothing with a label', '', {'label': 'x'}, '', ''),
+            ('asks nothing at the replaced folder', '', {}, path, ''),
+            ('asks for another step first', first, {}, '', first),
+            ('asks for it with a label', first, {'label': 'x'}, '', first),
+            ('asks before it replaces the folder', first, {}, path, first),
         ):
             with t.subTest(label):
                 film_question.return_value = question
                 t.identity._keys = keys
+                t.identity._replaced_folder = replaced
 
-                ret = t.identity._holder_question(sentinel.folder)
+                ret = t.identity._holder_question(folder)
 
                 t.assertEqual(ret, expected)
 
@@ -1546,9 +1542,16 @@ class IdentityTests(TestCase):
     def test__film_question(t, name_question: Mock, film_folder: Mock) -> None:
         entry = Mock(spec=identity.Entry, id=1001)
         t.identity._answer = identity._Answer([], entry, '')
-        folder = Mock(spec=['path', 'untagged'], path='movies/F1')
+        folder = Mock(
+            spec=['path', 'untagged'], path='movies/F1', untagged='F1'
+        )
         film = film_folder.return_value
         film.title = 'F1'
+        another = (
+            'question: another film holds the folder of this name: run tidy '
+            'on the folder, and answer its question or apply its plan, then '
+            'run identify again'
+        )
         pin = (
             'question: the cache does not tell the film of the folder: lookup '
             'pin --kind film --name f1{} --id 1001 for this film (for another '
@@ -1564,7 +1567,6 @@ class IdentityTests(TestCase):
         with t.subTest('asks for tidy, also at the rule'):
             t.identity._name_form = 'f1'
             t.identity.film_folder = 'movies/F1'
-            t.identity._film_folders = {'movies/F1': True}
             t.identity._misread_folders = ['movies/F1']
 
             ret = t.identity._film_question(folder)
@@ -1572,24 +1574,30 @@ class IdentityTests(TestCase):
             t.assertEqual(ret, tidy)
 
         t.identity._misread_folders = []
-        for label, form, rule_folder, holds, expected in (
-            ('asks nothing without a name form', '', '', True, ''),
-            ('asks nothing at the rule', 'f1', 'movies/F1', True, ''),
-            ('asks nothing about another film', 'f1', '', False, ''),
-            ('asks for a pin', 'f1', '', None, pin.format('')),
-            ('replaces a pin', 'f1', '', None, pin.format(' --replace')),
-            ('asks about the name', 'f1', '', True, named),
+        rule = 'movies/F1'
+        for label, form, rule_folder, holds, misread, expected in (
+            ('asks nothing without a name form', '', '', True, '', ''),
+            ('asks nothing at the rule', 'f1', rule, True, '', ''),
+            ('asks nothing about another film', 'f2', '', False, '', ''),
+            ('asks at the name of the rule', 'f1', rule, False, '', another),
+            ('asks beside the rule', 'f1', '', False, '', another),
+            ('asks for a whole name first', 'f1', rule, False, 'm', ''),
+            ('asks for a pin', 'f1', rule, None, '', pin.format('')),
+            ('replaces a pin', 'f1', '', None, '', pin.format(' --replace')),
+            ('asks about the name', 'f1', '', True, '', named),
         ):
             with t.subTest(label):
                 t.identity._name_form = form
                 t.identity.film_folder = rule_folder
-                t.identity._film_folders = {'movies/F1': holds}
+                t.identity._misread_question = misread
+                film.holds.return_value = holds
 
                 ret = t.identity._film_question(folder)
 
                 t.assertEqual(ret, expected)
 
-        film_folder.assert_called_with(folder.untagged, t.cache)
+        film_folder.assert_called_with('F1', t.cache)
+        film.holds.assert_called_with(entry)
         name_question.assert_called_once_with(t.identity, folder, film)
         t.cache.is_pinned.assert_called_with('movie', 'F1')
 
@@ -2402,6 +2410,29 @@ class IdentityTests(TestCase):
                 ret = t.identity._side_folders
 
                 t.assertEqual(ret, expected)
+
+    def test__has_rule_name(t) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity.film_folder = 'movies/c/1.f1'
+        film = Mock(spec=['other_film'])
+        for label, form, path, other, expected in (
+            ('the name', 'f1', 'movies/f1', None, True),
+            ('an order in the title', '1.f1', 'movies/c/1.f1', film, True),
+            ('its own film', '1.f1', 'movies/c/1.f1', None, False),
+            ('another folder', '1.f1', 'movies/c/2.f1', film, False),
+        ):
+            with t.subTest(label):
+                t.identity._name_form = form
+                film.other_film.return_value = other
+                folder = Mock(
+                    spec=['path', 'untagged'], path=path, untagged='F1'
+                )
+
+                ret = t.identity._has_rule_name(folder, film)
+
+                t.assertIs(ret, expected)
+        film.other_film.assert_called_with(entry)
 
     def test__rule_questions(t) -> None:
         entry = Mock(spec=identity.Entry)
