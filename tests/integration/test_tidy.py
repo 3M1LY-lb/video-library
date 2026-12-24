@@ -3497,9 +3497,9 @@ class HeldTitlesPlanTests(TestCase):
 
     def test_unread_note(t) -> None:
         way = (
-            'words that tidy cannot keep, and the plan gives the '
-            'database title: to give another title, set the key title of the '
-            'rule of the video in catalog.toml, then run plan'
+            'words that tidy cannot keep, and the new name lacks them: to '
+            'give another title, set the key title of the rule of the video '
+            'in catalog.toml, then run plan'
         )
         one, two = f'note: 1 video holds {way}', f'note: 2 videos hold {way}'
         spaced = 'Show X - S01E01 - A Tale'
@@ -3521,6 +3521,8 @@ class HeldTitlesPlanTests(TestCase):
             ('web first', ['Show.X.S01E01.Web.Tale'], 'held', [one]),
             ('internal', ['Show.X.S01E01.Internal.Tale'], 'held', [one]),
             ('proper', ['Show.X.S01E01.Proper.Tale'], 'held', [one]),
+            ('a lacking code', ['Show.X.S01E09.The.Web.Tale'], 'held', [one]),
+            ('a kept word', ['Show.X.S01E09.Tale.1080p-GRP'], 'held', []),
             ('2 videos', [spaced, 'Show.X.S01E02.B.Tale'], 'held', [two]),
             ('the database', [spaced], 'database', []),
             ('a held title', ['show.x.s01e01.a.tale'], 'held', []),

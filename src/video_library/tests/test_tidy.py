@@ -53,7 +53,7 @@ def placement_of(
     """Return a double of the placement of a file of `kind` with the code
     of `season` and `episode` and `count` episodes."""
     return Mock(
-        spec=['kind', 'season', 'episode', 'episode_count'],
+        spec=['kind', 'season', 'episode', 'episode_count', 'title'],
         kind=kind,
         season=season,
         episode=episode,
@@ -3096,9 +3096,9 @@ class TidyTests(TestCase):
         t, _unread_titles: PropertyMock, _keeps_titles: PropertyMock
     ) -> None:
         end = (
-            ' words that tidy cannot keep, and the plan gives the '
-            'database title: to give another title, set the key title of the '
-            'rule of the video in catalog.toml, then run plan'
+            ' words that tidy cannot keep, and the new name lacks them: to '
+            'give another title, set the key title of the rule of the video '
+            'in catalog.toml, then run plan'
         )
         for label, titles, keeps, note in (
             ('of 1 video', ['a'], True, f'note: 1 video holds{end}'),
@@ -3142,6 +3142,7 @@ class TidyTests(TestCase):
         _label: Mock,
     ) -> None:
         named = placement_of('episode', 1, 1)
+        named.title = 'c'
         step = tidy._Step('title', KEYS)
         kept = tidy._Step('ruling', KEEP, 'label-form')
         for label, placement, held, a_step, title, words, name_label, ret_ in (
@@ -3158,7 +3159,8 @@ class TidyTests(TestCase):
             ('a label', named, '', step, 'A', 'a.3d.tab', '3d.tab', False),
             ('a held title', named, 'b', step, 'A', 'b', '', False),
             ('a kept name', named, '', kept, 'A', 'b', '', False),
-            ('a lacking code', named, '', step, None, 'b', '', False),
+            ('a lacking code', named, '', step, None, 'c.d', '', True),
+            ('a kept word', named, '', step, None, 'c', '', False),
             ('no code', placement_of('episode'), '', step, 'A', 'b', '',
              False),
         ):  # fmt: skip
