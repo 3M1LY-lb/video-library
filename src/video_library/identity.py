@@ -1077,19 +1077,39 @@ class Identity:
     def _other_year_shows(self) -> list[str]:
         """The name of each folder of the title with a year that the cache
         does not know, where the arrival name can mean that year."""
-        raise NotImplementedError
+        return [
+            name
+            for name in self._other_shows
+                if self._can_mean_year(name)
+                and ShowFolder(name, self._cache).has_unknown_year(
+                    self._answer.entry
+                )
+        ]  # fmt: skip
+
+    def _can_mean_year(self, name: str) -> bool:
+        """Return whether the arrival name gives the year of the folder
+        `name`, or gives no year, without an id or a pin of the title."""
+        if self._year is not None:
+            return self._year == FolderName(name).year
+        is_pinned = any(fields[0] == 'pin' for fields in self._answer.records)
+        return 'tmdb' not in self._keys and not is_pinned
 
     def _other_year_question(self, name: str) -> str:
         """Return the question of the folder `name` of `_other_year_shows`: a
         pin of the whole name settles the folder."""
-        raise NotImplementedError
+        ident = self._answer.entry.id
+        return (
+            'question: the library holds a show of this title and another '
+            f'year: {pin_command(name, ident, kind="tv")} for the same show '
+            f'(for another show, its id), then --id {ident}'
+        )
 
     @cached_property
     def _show_questions(self) -> list[list[str]]:
         """The question of each folder of `_unclear_shows`, or else of each
         folder that holds the show at another name than the rule gives,
-        and of the folder of another show at the name of the rule; none
-        without a name form."""
+        of the folder of another show at the name of the rule, and of each
+        folder of `_other_year_shows`; none without a name form."""
         if not self._name_form:
             return []
         if self._unclear_shows:
@@ -1115,6 +1135,12 @@ class Identity:
                 )
                 for name in self._other_shows
                     if slug(name) == self._name_form
+            ),
+            *(
+                record_fields(
+                    self._other_year_question(name), path=f'shows/{name}'
+                )
+                for name in self._other_year_shows
             ),
         ]  # fmt: skip
 

@@ -124,7 +124,15 @@ class ShowFolder:
         ValueError
             The cache holds a fault.
         """
-        raise NotImplementedError
+        return self._same_year(entry) is False and not self._is_known
+
+    @property
+    def _is_known(self) -> bool:
+        """Whether the cache finds 1 show for the name."""
+        try:
+            return bool(self.id)
+        except (Miss, OtherYear):
+            return False
 
     def library_name(self, entry: Entry, others: list[str]) -> str:
         """Return the name that the library gives the folder.
