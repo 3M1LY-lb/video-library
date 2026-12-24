@@ -18,6 +18,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from tests.integration.test_carry import entry, info_of
+from tests.integration.text_copies import list_copies
 from video_library.batch import SaveFile
 from video_library.catalog import Catalog
 from video_library.cli import main
@@ -1549,6 +1550,7 @@ def proof_run(
     (base / 'streams.tsv').write_text(
         '\n'.join([STREAM_HEADER, *streams]) + '\n'
     )
+    list_copies(base / 'lib.json', base / 'texts')
     (base / 'damage.tsv').write_text('')
     (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
     tidy, plan = base / 'tidy', base / 'plan'
@@ -2634,6 +2636,7 @@ def film_run(
     (base / 'streams.tsv').write_text(
         '\n'.join([STREAM_HEADER, *streams]) + '\n'
     )
+    list_copies(base / 'lib.json', base / 'texts')
     (base / 'damage.tsv').write_text('')
     (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
     tidy, plan = base / 'tidy', base / 'plan'
@@ -3223,6 +3226,7 @@ def info_run(
     for path, text in copies.items():
         (base / 'texts' / path).parent.mkdir(parents=True, exist_ok=True)
         (base / 'texts' / path).write_text(text)
+    list_copies(base / 'lib.json', base / 'texts')
     tidy = base / 'tidy'
     with redirect_stdout(StringIO()) as printed:
         codes = [
@@ -3834,7 +3838,7 @@ class HeldTitlesPlanTests(TestCase):
             ),
             (
                 'no copy', info, t.base / 'none', 1,
-                f'none/{SHOW}/INFO.yaml',
+                f'tidy stopped: no file {SHOW}/INFO.yaml, or no text copy ',
             ),
         ):  # fmt: skip
             with t.subTest(label):

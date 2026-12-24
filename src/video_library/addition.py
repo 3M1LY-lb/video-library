@@ -319,7 +319,9 @@ class Addition:
             for file in Listing(scan.lines).files
         }
 
-    def read_text(self, path: str, limit: int = NFO_LIMIT) -> str:
+    def read_text(
+        self, path: str, limit: int = NFO_LIMIT, size: int | None = None
+    ) -> str:
         """Return the text of the file at the listed `path` on the drive.
 
         Parameters
@@ -328,6 +330,8 @@ class Addition:
             A listed path below an arrival or a touched folder.
         limit
             The most bytes that the read takes.
+        size
+            The listed size of the file, or None for any size.
 
         Returns
         -------
@@ -340,7 +344,8 @@ class Addition:
             A call of the system fails.
         ValueError
             The path is not below an arrival or a touched folder, the read
-            refuses the file, or the file holds more than `limit` bytes.
+            refuses the file, the file holds more than `limit` bytes, or
+            its size is not `size`.
         """
         if not path.startswith(self._readable):
             raise ValueError(

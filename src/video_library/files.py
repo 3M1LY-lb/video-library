@@ -192,7 +192,9 @@ class TextCopies:
     def __init__(self, root: Path) -> None:
         self._root = root
 
-    def read(self, path: str, limit: int = NFO_LIMIT) -> str:
+    def read(
+        self, path: str, limit: int = NFO_LIMIT, size: int | None = None
+    ) -> str:
         """Return the text of the copy of the file at the old `path`.
 
         Parameters
@@ -201,16 +203,19 @@ class TextCopies:
             The old path of the file.
         limit
             The most bytes that the read takes.
+        size
+            The listed size of the file, or None for any size.
 
         Raises
         ------
         OSError
             The copy cannot be read.
         ValueError
-            The path leaves the folder of the copies, a folder of the path
-            is a link, lies on another device than the folder of the
-            copies, or gives no permission, or the copy is a link, is not
-            a regular file, or holds more than `limit` bytes.
+            The size of the copy is not `size`, the path leaves the folder
+            of the copies, a folder of the path is a link, lies on another
+            device than the folder of the copies, or gives no permission,
+            or the copy is a link, is not a regular file, or holds more
+            than `limit` bytes.
         """
         _check_inside(path, 'copies')
         copy = PurePosixPath(path)
@@ -373,7 +378,9 @@ def other_device(folder: str) -> BadFile:
     )
 
 
-def read_limited(stream: BinaryIO, path: str, limit: int) -> str:
+def read_limited(
+    stream: BinaryIO, path: str, limit: int, size: int | None = None
+) -> str:
     """Return the text of a small text file from its open `stream`.
 
     Parameters
@@ -384,6 +391,8 @@ def read_limited(stream: BinaryIO, path: str, limit: int) -> str:
         The path of the file, for the stop.
     limit
         The most bytes that the read takes.
+    size
+        The listed size of the file, or None for any size.
 
     Returns
     -------
@@ -395,6 +404,8 @@ def read_limited(stream: BinaryIO, path: str, limit: int) -> str:
     ------
     LimitError
         The file holds more than `limit` bytes.
+    ValueError
+        The size of the file is not `size`.
     """
     data = stream.read(limit + 1)
     if len(data) > limit:

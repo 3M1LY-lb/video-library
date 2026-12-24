@@ -54,6 +54,20 @@ class ReadLimitedTests(TestCase):
                 '(it moves under _removed/) above each rule that fits it',
             )
             escaped.assert_called_once_with('a/b.nfo')
+        with t.subTest('reads a file of the listed size'):
+            ret = read_limited(BytesIO(b'notes'), 'a/b.nfo', 5, 5)
+
+            t.assertEqual(ret, 'notes')
+        with t.subTest('stops at another size with the escaped path'):
+            with t.assertRaises(ValueError) as caught:
+                read_limited(BytesIO(b'notes'), 'a/b.nfo', 5, 4)
+
+            t.assertEqual(
+                str(caught.exception),
+                'text copy of 5 bytes, where the listing holds 4: <a/b.nfo>; '
+                'copy the file from the drive again, or scan the drive again '
+                'when the file changed',
+            )
 
 
 class TableLinesTests(TestCase):

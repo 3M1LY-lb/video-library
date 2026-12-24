@@ -12,6 +12,8 @@ from typing import Any
 from unittest import TestCase, skipIf
 from unittest.mock import patch
 
+from tests.integration.text_copies import list_copies
+
 COMMAND = Path(__file__).resolve().parents[2] / 'bin' / 'video-library'
 STREAM_HEADER = (
     'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
@@ -433,6 +435,7 @@ def _cover_check(
     inputs['damage'].write_text('')
     inputs['catalog'].write_text(catalog)
     inputs['listing'].write_text(''.join(f'f\t10\t{path}\n' for path in files))
+    list_copies(inputs['listing'], inputs['texts'])
     planned = run(*plan_arguments[:-1], str(out))
     with (
         inputs['listing'].open('a') as listing,
@@ -511,6 +514,7 @@ def _write_kept_extras(
         '    audio: AAC 2.0\n'
         '    languages: English\n'
     )
+    list_copies(inputs['listing'], inputs['texts'])
 
 
 class PlanCommandTests(TestCase):
@@ -3542,6 +3546,51 @@ class PlanCommandTests(TestCase):
             r'shows/hand\.show\ncheck passed: \d+ rows\n\Z',
         )
 
+    def test_plan_stops_at_a_text_copy(t) -> None:
+        copy = t.inputs['texts'] / 'shows/x/INFO.yaml'
+        copy.parent.mkdir(parents=True)
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/x/INFO\\.yaml$'\n"
+            "action = 'remove'\n\n"
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\n"
+            'regular_seasons = 1\n'
+        )
+        t.inputs['listing'].write_text(
+            'f\t7\tshows/x/INFO.yaml\nf\t10\tstaging/X.S01E05.mkv\n'
+        )
+        for text, reason in (
+            (
+                '',
+                (
+                    'text copy of 0 bytes, where the listing holds 7: '
+                    'shows/x/INFO.yaml; copy the file from the drive again, '
+                    'or scan the drive again when the file changed'
+                ),
+            ),
+            (
+                None,
+                (
+                    'no file shows/x/INFO.yaml, or no text copy of it: copy '
+                    'the file from the '
+                    'drive to that path below the folder of --texts, or scan '
+                    'the drive again when it does not hold the file'
+                ),
+            ),
+        ):
+            with t.subTest(reason):
+                copy.unlink(missing_ok=True)
+                if text is not None:
+                    copy.write_text(text)
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(
+                    (ret.returncode, ret.stdout),
+                    (1, f'plan stopped: {reason}\n'),
+                )
+                t.assertFalse(t.out.exists())
+
     def test_plan_kept_files_take_the_width_of_a_new_episode(t) -> None:
         old_info = t.inputs['texts'] / 'shows/x/INFO.yaml'
         old_info.parent.mkdir(parents=True)
@@ -3561,6 +3610,7 @@ class PlanCommandTests(TestCase):
             'f\t10\tshows/x/s01/x.s01e99.d.mkv\n'
             'f\t10\tstaging/X.S01E100.mkv\n'
         )
+        list_copies(t.inputs['listing'], t.inputs['texts'])
 
         planned = run(*t.plan_arguments)
         checked = run(
@@ -3712,6 +3762,7 @@ class PlanCommandTests(TestCase):
             + ''.join(f'f\t10\t{path}\n' for path in written)
             + 'f\t10\tstaging/X.S01E05.mkv\n'
         )
+        list_copies(t.inputs['listing'], t.inputs['texts'])
         second = t.root / 'second'
 
         planned = run(*t.plan_arguments[:-1], str(second))
@@ -7037,6 +7088,7 @@ class TidyCommandTests(TestCase):
         texts = t.base / name / 'texts'
         (texts / 'shows/x').mkdir(parents=True)
         (texts / 'shows/x/INFO.yaml').write_text(info)
+        list_copies(t.batch, texts)
         out = t.base / name / 'tidy'
         ret = run(
             'tidy', 'shows/x', '--batch', str(t.batch),

@@ -243,7 +243,9 @@ class RootFolder:
                 with suppress(OSError):
                     os.close(descriptor)
 
-    def text(self, path: str, limit: int | None = None) -> str:
+    def text(
+        self, path: str, limit: int | None = None, size: int | None = None
+    ) -> str:
         """Return the text of the listed file at `path`, read and decoded
         as a text copy.
 
@@ -253,6 +255,8 @@ class RootFolder:
             A listed path, relative to the root folder.
         limit
             The most bytes that the read takes, or None for `NFO_LIMIT`.
+        size
+            The listed size of the file, or None for any size.
 
         Returns
         -------
@@ -264,8 +268,8 @@ class RootFolder:
         OSError
             A call of the system fails.
         ValueError
-            The read refuses the file, such as a link, or the file holds
-            more than `limit` bytes.
+            The read refuses the file, such as a link, the file holds more
+            than `limit` bytes, or its size is not `size`.
         """
         most_bytes = NFO_LIMIT if limit is None else limit
         with (

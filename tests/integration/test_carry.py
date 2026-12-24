@@ -7,8 +7,9 @@ from tests.integration.test_lib import (
     listing_of,
     replacement_inputs,
 )
+from tests.integration.text_copies import write_plan
 from video_library.info import InfoText
-from video_library.lib import check_plan, write_plan
+from video_library.lib import check_plan
 
 SHOW_FILES = (
     'shows/x/INFO.yaml',
@@ -1565,10 +1566,16 @@ class CarriedValuesTests(TestCase):
             copy.unlink()
             out = t.base / 'n/plan'
 
-            with t.assertRaises(FileNotFoundError) as caught:
+            with t.assertRaises(ValueError) as caught:
                 write_plan(**inputs, verified_on='2001-02-03', out=out)
 
-            t.assertEqual(caught.exception.filename, str(copy))
+            t.assertEqual(
+                str(caught.exception),
+                'no file shows/x/INFO.yaml, or no text copy of it: copy the '
+                'file from the '
+                'drive to that path below the folder of --texts, or scan '
+                'the drive again when it does not hold the file',
+            )
             t.assertFalse(out.exists())
 
         with t.subTest('an old INFO.yaml over the byte limit stops the plan'):

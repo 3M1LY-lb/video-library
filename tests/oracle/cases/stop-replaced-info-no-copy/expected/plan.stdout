@@ -1,1 +1,1 @@
-plan stopped: [Errno 2] No such file or directory: '<work>/texts/shows/x/INFO.yaml'
+plan stopped: no file shows/x/INFO.yaml, or no text copy of it: copy the file from the drive to that path below the folder of --texts, or scan the drive again when it does not hold the file

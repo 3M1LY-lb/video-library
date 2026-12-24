@@ -1361,8 +1361,9 @@ class _Tidy:
 class Tidy(_Tidy):
     """The tidy of 1 show folder of a library, such as `shows/x`, from the
     save file of the library and the TMDb cache. `read_text` reads a text
-    copy, by its old path and the most bytes that the read takes. `titles`
-    is the choice of the episode titles, `held` or `database`, or None."""
+    copy, by its old path, the most bytes that the read takes, and its size.
+    `titles` is the choice of the episode titles, `held` or `database`, or
+    None."""
 
     def __init__(
         self,
@@ -1370,7 +1371,7 @@ class Tidy(_Tidy):
         batch: SaveFile,
         cache: Cache,
         *,
-        read_text: Callable[[str, int], str] | None = None,
+        read_text: Callable[[str, int, int], str] | None = None,
         titles: str | None = None,
     ) -> None:
         super().__init__(folder, batch, cache)
@@ -1692,7 +1693,12 @@ class Tidy(_Tidy):
         that `plan` cannot read, with that line in its escape form."""
         if not self._reads_choice:
             return False
-        return old_info(self._read_text, self._info_path).held_titles
+        size = next(
+            size
+            for _, size, path in self._entries
+                if path == self._info_path
+        )  # fmt: skip
+        return old_info(self._read_text, self._info_path, size).held_titles
 
     @property
     def _reads_choice(self) -> bool:
@@ -2775,7 +2781,9 @@ def _drops_sign(words: str) -> bool:
     return any(sign.isalnum() and not slug(sign) for sign in words)
 
 
-def _no_text(path: str, limit: int | None = None) -> str:
+def _no_text(
+    path: str, limit: int | None = None, size: int | None = None
+) -> str:
     """Return the empty text of the listed file at `path`: the plan of a
     tidy reads no file."""
     return ''

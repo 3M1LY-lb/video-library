@@ -6,13 +6,13 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock
 
+from tests.integration.text_copies import write_plan
 from video_library.apply import RunStopped
 from video_library.journal import Journal
 from video_library.lib import (
     check_plan,
     drive_run,
     plan_addition,
-    write_plan,
 )
 
 STREAM_HEADER = (
@@ -23,7 +23,7 @@ STREAM_HEADER = (
 NEW = 'New/Show.X.S01E01.1080p.WEB-DL.x264-GRP.mkv'
 DRIVE = {
     'shows/x/x.s01e01.mkv': b'old!',
-    'shows/x/INFO.yaml': b'old\n',
+    'shows/x/INFO.yaml': b'files:\n',
     NEW: b'newer',
 }
 CATALOG = """
@@ -8589,8 +8589,9 @@ class CheckPlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'cannot read line 2 of shows/x/INFO.yaml: '
-                "'held_titles: false'",
+                "cannot read line 2 of shows/x/INFO.yaml: 'held_titles: "
+                "false'; write the line held_titles: true 1 time, or remove "
+                'it, in the file and each copy of it',
             )
 
         with t.subTest('refuses the line in a film folder'):

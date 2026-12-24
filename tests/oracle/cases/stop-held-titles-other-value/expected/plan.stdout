@@ -1,1 +1,1 @@
-plan stopped: cannot read line 2 of shows/x/INFO.yaml: 'held_titles: false'
+plan stopped: cannot read line 2 of shows/x/INFO.yaml: 'held_titles: false'; write the line held_titles: true 1 time, or remove it, in the file and each copy of it

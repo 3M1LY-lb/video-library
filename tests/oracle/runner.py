@@ -14,6 +14,7 @@ from shutil import copytree, ignore_patterns, rmtree
 from tempfile import TemporaryDirectory
 
 from tests.cli.test_cli import tree_bytes
+from tests.integration.text_copies import list_copies
 from video_library.cli import main
 
 _CASES = Path(__file__).resolve().parent / 'cases'
@@ -49,6 +50,8 @@ def run_case(case: Path) -> dict[str, bytes]:
         work = Path(temp).resolve()
         copytree(case, work, ignore=_CASE_ONLY, dirs_exist_ok=True)
         (work / 'texts').mkdir(exist_ok=True)
+        if not (work / 'plan.tsv').exists():
+            list_copies(work / 'listing.tsv', work / 'texts')
         outputs = _outputs(work)
     folder = str(work).encode()
     return {

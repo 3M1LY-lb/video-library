@@ -73,6 +73,7 @@ class CarryoverTests(TestCase):
             reflowed={},
             copy_cases={},
             read_text=t.read_text,
+            sizes={'shows/w/INFO.yaml': 6, 'shows/x/INFO.yaml': 5},
             verified_on='2001-02-03',
             crc32=t.crc32,
             damage=t.damage,
@@ -624,7 +625,7 @@ class CarryoverTests(TestCase):
         ret = t.carryover._kept_infos
 
         t.assertEqual(ret, {'shows/x': info_text_class.return_value})
-        t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+        t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576, 5)
         info_text_class.assert_called_once_with(
             sentinel.text, 'shows/x/INFO.yaml'
         )
@@ -950,7 +951,9 @@ class CarryoverTests(TestCase):
                     'shows/x': info_text_class.return_value,
                 },
             )
-            t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+            t.read_text.assert_called_once_with(
+                'shows/x/INFO.yaml', 1_048_576, 5
+            )
             info_text_class.assert_called_once_with(
                 sentinel.text, 'shows/x/INFO.yaml'
             )
@@ -972,7 +975,9 @@ class CarryoverTests(TestCase):
                     'shows/w': info_text_class.return_value,
                 },
             )
-            t.read_text.assert_called_once_with('shows/w/INFO.yaml', 1_048_576)
+            t.read_text.assert_called_once_with(
+                'shows/w/INFO.yaml', 1_048_576, 6
+            )
             info_text_class.assert_called_once_with(
                 sentinel.text, 'shows/w/INFO.yaml'
             )
@@ -985,7 +990,9 @@ class CarryoverTests(TestCase):
             ret = t.carryover._old_info('shows/x/INFO.yaml')
 
             t.assertEqual(ret, info_text_class.return_value)
-            t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576)
+            t.read_text.assert_called_once_with(
+                'shows/x/INFO.yaml', 1_048_576, 5
+            )
             info_text_class.assert_called_once_with(
                 sentinel.text, 'shows/x/INFO.yaml'
             )
@@ -1000,6 +1007,35 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'old INFO.yaml over 1048576 bytes: shows/x/INFO.yaml; shorten '
                 'the old file and its copy under the limit',
+            )
+
+        with t.subTest('stops without a copy'):
+            t.read_text.side_effect = FileNotFoundError(2, 'No such file')
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(
+                str(caught.exception),
+                'no file shows/x/INFO.yaml, or no text copy of it: copy the '
+                'file from the '
+                'drive to that path below the folder of --texts, or scan '
+                'the drive again when it does not hold the file',
+            )
+
+        with t.subTest('stops at an empty copy'):
+            t.read_text.side_effect = None
+            t.read_text.return_value = ''
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._old_info('shows/x/INFO.yaml')
+
+            t.assertEqual(
+                str(caught.exception),
+                'empty file shows/x/INFO.yaml, or empty text copy of it: '
+                'copy the file from '
+                'the drive again, or remove an empty file from the drive and '
+                'scan the drive again',
             )
 
         with t.subTest('keeps the text of another read error'):

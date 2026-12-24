@@ -799,6 +799,7 @@ class LibraryTests(TestCase):
         t.library._kept_paths = sentinel.kept_paths
         t.library._reflowed = sentinel.reflowed
         t.library._copy_cases = sentinel.copy_cases
+        t.library._sizes = sentinel.sizes
 
         ret = t.library._carryover
 
@@ -814,6 +815,7 @@ class LibraryTests(TestCase):
             reflowed=sentinel.reflowed,
             copy_cases=sentinel.copy_cases,
             read_text=t.read_text,
+            sizes=sentinel.sizes,
             verified_on='2001-02-03',
             crc32=t.crc32,
             damage=t.damage,

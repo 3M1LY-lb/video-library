@@ -213,7 +213,9 @@ class Disagreement(NamedTuple):
 class _TextReader(Protocol):
     """The read of the text copy of a file at its old path."""
 
-    def __call__(self, path: str, limit: int = NFO_LIMIT) -> str: ...
+    def __call__(
+        self, path: str, limit: int = NFO_LIMIT, size: int | None = None
+    ) -> str: ...
 
 
 class Library:
@@ -1545,6 +1547,7 @@ class Library:
             reflowed=self._reflowed,
             copy_cases=self._copy_cases,
             read_text=self._read_text,
+            sizes=self._sizes,
             verified_on=self._verified_on,
             crc32=self._crc32,
             damage=self._damage,

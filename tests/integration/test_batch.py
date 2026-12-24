@@ -15,11 +15,12 @@ from tests.cli.test_cli import (
     tree_bytes,
     write_drive,
 )
+from tests.integration.text_copies import write_plan
 from video_library.batch import (
     ListingFile,
     SaveFile,
 )
-from video_library.lib import check_plan, write_plan
+from video_library.lib import check_plan
 from video_library.listing import (
     ListedFile,
 )

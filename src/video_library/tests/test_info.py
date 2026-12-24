@@ -1825,6 +1825,14 @@ class InfoTextTests(TestCase):
             ('an order of another form', "order: '10.0'\n",
              ('cannot read line 1 of shows/x/INFO.yaml: '
               '"order: \'10.0\'"')),
+            ('another value of held_titles', 'held_titles: false\n',
+             ("cannot read line 1 of shows/x/INFO.yaml: 'held_titles: "
+              "false'; write the line held_titles: true 1 time, or remove "
+              'it, in the file and each copy of it')),
+            ('held_titles 2 times', 'held_titles: true\n' * 2,
+             ("cannot read line 2 of shows/x/INFO.yaml: 'held_titles: "
+              "true'; write the line held_titles: true 1 time, or remove "
+              'it, in the file and each copy of it')),
             ('a line separator in a line',
              'files:\n  a.mkv:     group: hidden\n',
              ("cannot read line 2 of shows/x/INFO.yaml: "

@@ -11,8 +11,8 @@ from typing import NamedTuple
 from unittest import TestCase
 
 from tests.integration.test_carry import entry, inputs_of
+from tests.integration.text_copies import write_plan
 from video_library.cli import main
-from video_library.lib import write_plan
 
 NFO_STOP = (
     ".nfo file without a video: {}; give it a rule with action = 'keep' (it "

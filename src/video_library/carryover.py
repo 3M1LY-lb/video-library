@@ -54,7 +54,8 @@ class Carryover:
         kept_paths: frozenset[str],
         reflowed: dict[str, str],
         copy_cases: dict[str, str],
-        read_text: Callable[[str, int], str],
+        read_text: Callable[[str, int, int], str],
+        sizes: dict[str, int],
         verified_on: str,
         crc32: Crc32Table,
         damage: DamageRecord,
@@ -71,6 +72,7 @@ class Carryover:
         self._reflowed = reflowed
         self._copy_cases = copy_cases
         self._read_text = read_text
+        self._sizes = sizes
         self._verified_on = verified_on
         self._crc32 = crc32
         self._damage = damage
@@ -753,7 +755,7 @@ class Carryover:
     def _old_info(self, path: str) -> InfoText:
         """Return the text of the copy of the old INFO.yaml at `path`.
         Raises as `old_info` does."""
-        return old_info(self._read_text, path)
+        return old_info(self._read_text, path, self._sizes[path])
 
     @cached_property
     def _id_folders(self) -> dict[str, set[str]]:
@@ -1208,24 +1210,28 @@ class Carryover:
         return keys
 
 
-def old_info(read_text: Callable[[str, int], str], path: str) -> InfoText:
+def old_info(
+    read_text: Callable[[str, int, int], str], path: str, size: int
+) -> InfoText:
     """Return the text of the copy of the old INFO.yaml at `path`.
 
     Parameters
     ----------
     read_text
-        The reader of a text copy, by its old path and the most bytes that
-        the read takes.
+        The reader of a text copy, by its old path, the most bytes that
+        the read takes, and the size that the copy must have.
     path
         The old path of the INFO.yaml.
+    size
+        The listed size of the INFO.yaml.
 
     Raises
     ------
     OSError
         The copy cannot be read.
     ValueError
-        `read_text` refuses the copy, or the copy holds more than
-        `NFO_LIMIT` bytes.
+        `read_text` refuses the copy, the copy does not exist, is empty,
+        or holds more than `NFO_LIMIT` bytes.
     """
     try:
         text = read_text(path, NFO_LIMIT)

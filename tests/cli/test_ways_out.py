@@ -19,6 +19,7 @@ from tests.integration.test_tidy import (
     store,
     write_save_file,
 )
+from tests.integration.text_copies import list_copies
 
 _PIN = re.compile(r'lookup pin(?: --[a-z]+(?: [\w<][\w.<>-]*)?)+')
 
@@ -1395,6 +1396,7 @@ class WaysOutTests(TestCase):
         info = t.base / 'texts' / folder / 'INFO.yaml'
         info.parent.mkdir(parents=True)
         info.write_text('held_titles: true\n')
+        list_copies(t.base / 'lib.json', t.base / 'texts')
 
         asked = t.tidy('show.x')
         ways = re.findall(r'--titles \w+|--texts', asked.stdout)
@@ -1414,6 +1416,122 @@ class WaysOutTests(TestCase):
                 held = way != '--titles database'
                 t.assertEqual('title = "a.tale"\n' in catalog, held)
                 t.assertEqual('held_titles = true\n' in catalog, held)
+
+    def test_tidy_text_copy(t) -> None:
+        folder = 'shows/show.x'
+        path = f'{folder}/INFO.yaml'
+        held = 'held_titles: true\n'
+        entries = [
+            ('d', folder), ('f', path),
+            ('f', f'{folder}/show.x.s01e01.a.tale.mkv'),
+        ]  # fmt: skip
+        store(t.base / 'cache', show(7, 'Show X', 2001))
+        copy = t.base / 'texts' / path
+        copy.parent.mkdir(parents=True)
+
+        def scan(text: str) -> None:
+            """Write `text` to the copy, and list its size."""
+            copy.write_text(text)
+            write_save_file(t.base / 'lib.json', t.base / 'drive', entries)
+            list_copies(t.base / 'lib.json', t.base / 'texts')
+
+        again = (
+            'copy the file from the drive again, or scan the drive again '
+            'when the file changed'
+        )
+        line_way = (
+            'write the line held_titles: true 1 time, or remove it, in the '
+            'file and each copy of it'
+        )
+        for label, listed, text, reason in (
+            (
+                'an empty copy',
+                held,
+                '',
+                (
+                    'text copy of 0 bytes, where the listing holds 18: '
+                    f'{path}; {again}'
+                ),
+            ),
+            (
+                'a copy of another size',
+                held,
+                'files:\n',
+                (
+                    'text copy of 7 bytes, where the listing holds 18: '
+                    f'{path}; {again}'
+                ),
+            ),
+            (
+                'an empty file',
+                '',
+                '',
+                (
+                    f'empty file {path}, or empty text copy of it: copy the '
+                    'file from the drive again, or remove an empty file '
+                    'from the drive and scan the drive again'
+                ),
+            ),
+            (
+                'no copy',
+                held,
+                None,
+                (
+                    f'no file {path}, or no text copy of it: copy the file '
+                    'from the drive to that path below the '
+                    'folder of --texts, or scan the drive again when it '
+                    'does not hold the file'
+                ),
+            ),
+            (
+                'the value false',
+                'held_titles: false\n',
+                '=',
+                (
+                    f"cannot read line 1 of {path}: 'held_titles: false'; "
+                    f'{line_way}'
+                ),
+            ),
+            (
+                'the value yes',
+                'held_titles: yes\n',
+                '=',
+                (
+                    f"cannot read line 1 of {path}: 'held_titles: yes'; "
+                    f'{line_way}'
+                ),
+            ),
+            (
+                'the line 2 times',
+                held * 2,
+                '=',
+                (
+                    f"cannot read line 2 of {path}: 'held_titles: true'; "
+                    f'{line_way}'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                scan(listed)
+                if text is None:
+                    copy.unlink()
+                elif text != '=':
+                    copy.write_text(text)
+
+                ret = t.tidy('show.x', '--texts', f'{t.base}/texts')
+
+                t.assertEqual(
+                    (ret.returncode, ret.stdout),
+                    (1, f'tidy stopped: {reason}\n'),
+                )
+                out = Path(ret.args[ret.args.index('--out') + 1])
+                t.assertFalse(out.exists())
+
+                scan(held)
+
+                ret = t.tidy('show.x', '--texts', f'{t.base}/texts')
+
+                t.assert_settled(ret)
 
     def test_tidy_film_pin(t) -> None:
         facts = {'title': 'Film X', 'year': 2001}

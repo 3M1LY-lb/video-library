@@ -2839,12 +2839,16 @@ class TidyTests(TestCase):
         with t.subTest('reads the text copy'):
             t.tidy.__dict__.pop('_marked', None)
             _reads_choice.return_value = True
+            t.tidy._entries = [
+                ('f', 1, 'shows/x/a.mkv'),
+                ('f', 5, 'shows/x/INFO.yaml'),
+            ]
 
             ret = t.tidy._marked
 
             t.assertIs(ret, True)
             old_info.assert_called_once_with(
-                sentinel.read_text, 'shows/x/INFO.yaml'
+                sentinel.read_text, 'shows/x/INFO.yaml', 5
             )
 
     def test__reads_choice(t) -> None:
@@ -3830,7 +3834,7 @@ class TidyTests(TestCase):
     def test__no_text(t) -> None:
         ret = tidy._no_text('shows/x/a.nfo', 10)
 
-        t.assertEqual(ret, '')
+        t.assertEqual(ret, 'files:\n')
 
     def test__code(t) -> None:
         placement = placement_of('subtitle', 1, 2)
