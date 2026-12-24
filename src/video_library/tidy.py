@@ -2279,7 +2279,8 @@ def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
     hand_title, label = _hand_keys(_library_words(path))
     label_words = set(label.split('.'))
     return bool(hand_title) and any(
-        label_words.issuperset(slug(title).split('.')) for title in titles
+        label_words.issuperset(slug(title).replace('-', '.').split('.'))
+        for title in titles
     )
 
 
