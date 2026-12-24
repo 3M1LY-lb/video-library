@@ -234,6 +234,8 @@ class Catalog:
             type, also a false value, or a boolean in place of an
             integer.
             A rule holds a number outside its range in `_NUMBER_RANGES`.
+            A rule holds an episode and an episode_offset whose sum is
+            outside the range of episode.
             A rule holds a show that is not a library name.
             A rule holds a key of `_TRUTH_KEYS` with a value other than
             true or false.
@@ -625,6 +627,16 @@ class Catalog:
                 raise ValueError(
                     f'bad {key} in the rule {match!r}: {table[key]!r}; '
                     f'a whole number from {numbers[0]} to {numbers[-1]}'
+                )
+        if 'episode' in table:
+            total = table['episode'] + table.get('episode_offset', 0)
+            episodes = _NUMBER_RANGES['episode']
+            if total not in episodes:
+                raise ValueError(
+                    'bad sum of episode and episode_offset in the rule '
+                    f'{match!r}: {table["episode"]} and '
+                    f'{table["episode_offset"]}; change episode_offset, so '
+                    f'that the sum is from {episodes[0]} to {episodes[-1]}'
                 )
         show = table.get('show', '')
         if show and not NAME.fullmatch(show):
