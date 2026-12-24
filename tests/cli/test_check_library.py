@@ -80,6 +80,39 @@ class CheckLibraryTests(TestCase):
                 ret.stdout,
             )
 
+    def test_prints_the_count_of_the_library_videos(t) -> None:
+        for name, paths, count in (
+            ('a video of the folder', ['shows/show.x/show.x.s01e001.a.mkv'],
+             '1 video read, 1 counted'),
+            ('videos of other folders',
+             ['shows/show.y/show.y.s01e01.mkv', 'movies/z.2001/z.2001.mkv'],
+             '2 videos read, 0 counted'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library.write_text(document(*paths))
+
+                ret = t.check('--library', str(t.library))
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertIn(
+                    f'note: --library: {count} beside the plan\n', ret.stdout
+                )
+
+    def test_refuses_a_save_file_without_a_library(t) -> None:
+        for name, paths in (
+            ('the new files alone', ['staging/Show.X.S01E02.B.mkv']),
+            ('the files of shows/', ['show.x/show.x.s01e01.a.mkv']),
+            ('the folder above', ['drive/shows/show.x/show.x.s01e01.a.mkv']),
+            ('a file with the name shows', ['shows']),
+            ('no file', []),
+        ):
+            with t.subTest(name):
+                t.library.write_text(document(*paths))
+
+                ret = t.check('--library', str(t.library))
+
+                t.assert_refused(ret, 'no file below shows/ or movies/')
+
     def test_names_the_option_and_the_file_at_a_refusal(t) -> None:
         for name, text, reason in (
             ('text that is not JSON', '{', 'not JSON'),

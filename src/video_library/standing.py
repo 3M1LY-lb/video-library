@@ -51,6 +51,11 @@ class Standing:
                 if self._folders.get(folder.casefold(), folder) != folder
         ]  # fmt: skip
 
+    @property
+    def videos(self) -> list[str]:
+        """The path of each video below `shows/` or `movies/`."""
+        raise NotImplementedError
+
     def holds(self, path: str) -> bool:
         """Return whether the library lists `path`, with case ignored."""
         return path.casefold() in map(str.casefold, self._files)

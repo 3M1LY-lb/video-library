@@ -2806,6 +2806,26 @@ class PlanCheckTests(TestCase):
             ]
         )
 
+    def test__library_notes(t) -> None:
+        with t.subTest('returns none without a library'):
+            ret = t.plan_check._library_notes
+            t.assertEqual(ret, [])
+
+        for name, videos, paths, expected in (
+            ('counts the videos', ['a.mkv', 'b.mkv'], ['a.mkv', 'a.srt'],
+             'note: --library: 2 videos read, 1 counted beside the plan'),
+            ('names a count of none', ['a.mkv'], [],
+             'note: --library: 1 video read, 0 counted beside the plan'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.plan_check._standing = Mock(
+                    spec=['videos', 'paths'], videos=videos, paths=paths
+                )
+
+                ret = t.plan_check._library_notes
+
+                t.assertEqual(ret, [expected])
+
     def test__library_case_problems(t) -> None:
         with t.subTest('returns none without a library'):
             ret = t.plan_check._library_case_problems

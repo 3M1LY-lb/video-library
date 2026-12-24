@@ -352,6 +352,7 @@ class CheckPlanTests(TestCase):
         plan.is_dir.return_value = False
         save_file = Mock(spec=SaveFile)
         library = Mock(spec=SaveFile)
+        library.files = [Mock(spec=['path'], path='Shows/x/a.mkv')]
 
         ret = check_plan(save_file, plan, library=library)
 
@@ -360,6 +361,29 @@ class CheckPlanTests(TestCase):
         standing.assert_called_once_with(library, plan_rows.return_value)
         plan_rows.assert_called_once_with(table_rows.return_value)
         table_rows.assert_called_once_with(table_lines.return_value)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_refuses_a_save_file_without_a_library(
+        t, table_lines: Mock
+    ) -> None:
+        plan = MagicMock(spec=Path)
+        plan.is_dir.return_value = False
+        table_lines.return_value = []
+        library = Mock(spec=SaveFile)
+        library.name = 'library.json'
+        library.files = [
+            Mock(spec=['path'], path='staging/a.mkv'),
+            Mock(spec=['path'], path='shows'),
+        ]
+
+        with t.assertRaises(ValueError) as caught:
+            check_plan(Mock(spec=SaveFile), plan, library=library)
+
+        t.assertEqual(
+            str(caught.exception),
+            '--library: no file below shows/ or movies/: library.json; make '
+            'the save file from the folder that holds shows/ and movies/',
+        )
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_names_the_option_at_a_refused_library(

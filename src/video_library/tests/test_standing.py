@@ -67,6 +67,23 @@ class StandingTests(TestCase):
             ],
         )
 
+    def test_videos(t) -> None:
+        t.library.files = [
+            Mock(spec=['path'], path=path)
+            for path in (
+                'shows/x/x.s01e01.mkv',
+                'Movies/f.2001/f.2001.MP4',
+                'shows/x/x.s01e01.en.srt',
+                'staging/a.mkv',
+            )
+        ]
+
+        ret = t.standing.videos
+
+        t.assertEqual(
+            ret, ['shows/x/x.s01e01.mkv', 'Movies/f.2001/f.2001.MP4']
+        )
+
     def test_holds(t) -> None:
         t.library.files = [Mock(spec=['path'], path='shows/X/INFO.yaml')]
         for path, expected in (
