@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from functools import cached_property
 
 from .film_title import FilmTitle
+from .folder_name import FolderName
 from .held_title import held_by_year, held_entries, held_id
 from .kodi import clean_title
 from .names import joined, slug
@@ -46,11 +47,17 @@ class FilmFolder:
         if self._is_pinned:
             return self._cache.find('movie', self._name, None)
         try:
-            return held_id(self._cache, 'movie', self.title, self.year)
+            return self._dated_id
         except Miss as miss:
             if self.year is None or len(miss.lines) > 1:
                 raise
         return self._cache.find('movie', self.title, None)
+
+    @property
+    def _dated_id(self) -> int:
+        """The TMDb id of the film of the title and the year of the name.
+        Raises as `held_id` does."""
+        return held_id(self._cache, 'movie', self.title, self.year)
 
     @property
     def _is_pinned(self) -> bool:
@@ -116,7 +123,18 @@ class FilmFolder:
         ValueError
             The cache holds a fault.
         """
-        raise NotImplementedError
+        name = FolderName(self._name)
+        differs = name.differs_by_article(entry.names, entry.year)
+        return differs and not self._is_known
+
+    @property
+    def _is_known(self) -> bool:
+        """Whether a pin of the whole name, or else the title and the year of
+        the name, finds a film."""
+        try:
+            return self._is_pinned or bool(self._dated_id)
+        except (Miss, OtherYear):
+            return False
 
     def has_year_word(self, entry: Entry) -> bool:
         """Return whether the year word of the name is the last word of a

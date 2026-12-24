@@ -14,6 +14,7 @@ NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 # The names of the library that do not fit `NAME`.
 _MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
+_ARTICLES = ('the', 'a', 'an')
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 TMDB_IDS = range(1, 1000000000)
@@ -75,7 +76,12 @@ def without_article(text: str) -> str:
         its start, or else without `the` at its end, as in `film.x.the`. A
         last `a` or `an` stays, as in `plan.a`. A text of 1 word keeps it.
     """
-    raise NotImplementedError
+    first, *rest = slug(text).split('.')
+    if first in _ARTICLES and rest:
+        return ''.join(rest)
+    if rest and rest[-1] == 'the':
+        return ''.join([first, *rest[:-1]])
+    return joined(text)
 
 
 def _breaks(char: str) -> bool:

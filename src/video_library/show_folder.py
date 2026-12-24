@@ -124,7 +124,9 @@ class ShowFolder:
         ValueError
             The cache holds a fault.
         """
-        raise NotImplementedError
+        name = self._folder_name
+        differs = name.differs_by_article(entry.names, entry.year)
+        return differs and not self._is_known
 
     def has_unknown_year(self, entry: Entry) -> bool:
         """Return whether the words of the name are a title of a show, and

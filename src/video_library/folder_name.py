@@ -6,7 +6,7 @@ from functools import cached_property
 
 from .catalog import ORDER
 from .kodi import clean_title
-from .names import YEAR_WORD, joined, slug
+from .names import YEAR_WORD, joined, slug, without_article
 
 # The slug of a folder name: the words, then a year word or nothing.
 _FORM = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
@@ -42,12 +42,22 @@ class FolderName:
 
     @property
     def forms(self) -> set[str]:
-        """The `joined` form of each title that the name can hold: the whole
-        name, its words, and the title that Kodi reads from a name with a
-        suffix, such as `Film.X.2001.1080p`, without and with the year."""
+        """The `joined` form of each title of `_readings`."""
+        return {joined(title) for title, _ in self._readings}
+
+    @property
+    def _readings(self) -> list[tuple[str, int | None]]:
+        """Each title that the name can hold, with the year beside it or
+        None: the whole name, its words, and the title that Kodi reads from
+        a name with a suffix, such as `Film.X.2001.1080p`, without and with
+        the year."""
         title, year = clean_title(self._name)
-        names = (self._slug, self.words, title, f'{title} {year}')
-        return {joined(name) for name in names}
+        return [
+            (self._slug, None),
+            (self.words, self.year),
+            (title, int(year) if year else None),
+            (f'{title} {year}', None),
+        ]
 
     def differs_by_article(self, titles: set[str], year: int | None) -> bool:
         """Return whether the name is 1 of `titles` after an English article
@@ -67,7 +77,13 @@ class FolderName:
             `titles` in the form of `without_article`. 2 years that differ
             tell 2 titles.
         """
-        raise NotImplementedError
+        wanted = {without_article(title) for title in titles}
+        return any(
+            without_article(title) in wanted
+            for title, stated in self._readings
+                if None in (stated, year)
+                or stated == year
+        )  # fmt: skip
 
     @property
     def order(self) -> str | None:

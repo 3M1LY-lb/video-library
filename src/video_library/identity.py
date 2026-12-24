@@ -392,13 +392,15 @@ class Identity:
         """The rule of `_table` as the catalog reads it, or the refusal of
         the catalog; None without the facts of a rule: a folder below the
         root, a name form of a cache entry, a walk that does not stop, a
-        folder name in UTF-8, and no question of a show folder."""
+        folder name in UTF-8, and no question of a show folder or of an
+        article."""
         if (
             not self.place
             or not self._name_form
             or self._walk.stop
             or self._name_questions
             or self._show_questions
+            or self._article_questions
         ):
             return None
         try:
@@ -626,10 +628,9 @@ class Identity:
         whether it holds the film, as `FilmFolder.holds` gives it."""
         entry = self._answer.entry
         return {
-            folder.path: FilmFolder(folder.untagged, self._cache).holds(entry)
-            for folder in self._tree.titles
-                if folder.place.side == 'movies'
-                and self._has_name(folder.untagged)
+            path: FilmFolder(name, self._cache).holds(entry)
+            for path, name in self._side_folders.items()
+                if self._has_name(name)
         }  # fmt: skip
 
     @cached_property
@@ -697,8 +698,8 @@ class Identity:
     @cached_property
     def _found_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
-        library, the cache, the show folders, the rule, the new path, the
-        match, and the other arrivals."""
+        library, the cache, the show folders, the articles, the rule, the
+        new path, the match, and the other arrivals."""
         return [
             *self._walk_questions,
             *self._name_questions,
@@ -709,6 +710,7 @@ class Identity:
             *self._namesake_questions,
             *self._answer_questions,
             *self._show_questions,
+            *self._article_questions,
             *self._rule_questions,
             *self._path_questions,
             *self._fit_questions,
@@ -1212,13 +1214,42 @@ class Identity:
     def _article_questions(self) -> list[list[str]]:
         """The question of each folder that only an English article tells
         from the title; none where a folder holds the title."""
-        raise NotImplementedError
+        if not self._name_form:
+            return []
+        is_film = self._kind.key == 'movie'
+        held = self._film_folders if is_film else self._title_folders
+        if set(held.values()) - {False}:
+            return []
+        title_folder = FilmFolder if is_film else ShowFolder
+        entry = self._answer.entry
+        return [
+            record_fields(self._article_question(name), path=path)
+            for path, name in self._side_folders.items()
+                if title_folder(name, self._cache).differs_by_article(entry)
+        ]  # fmt: skip
+
+    def _article_question(self, name: str) -> str:
+        """Return the question of the folder `name` that only an article
+        tells from the title: a pin of the whole name settles the folder."""
+        ident = self._answer.entry.id
+        kind = 'film' if self._kind.key == 'movie' else 'tv'
+        return (
+            'question: only an article tells a folder from this title: '
+            f'{pin_command(name, ident, kind=kind)} for the same title (for '
+            f'another title, its id), then --id {ident}'
+        )
 
     @cached_property
     def _side_folders(self) -> dict[str, str]:
         """The name of each show folder, or of each film folder without its
         order tag, by its path."""
-        raise NotImplementedError
+        if self._kind.key != 'movie':
+            return {f'shows/{name}': name for name in self._library_shows}
+        return {
+            folder.path: folder.untagged
+            for folder in self._tree.titles
+                if folder.place.side == 'movies'
+        }  # fmt: skip
 
     @cached_property
     def _rule_questions(self) -> list[list[str]]:
