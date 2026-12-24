@@ -9,12 +9,14 @@ import os
 import re
 from collections.abc import Iterator
 from contextlib import suppress
+from ctypes import CDLL, c_long, get_errno
 from enum import StrEnum
 from functools import cached_property
 from json import dumps, loads
 from select import POLLIN, poll
 from signal import SIGKILL
 from stat import S_ISREG, S_ISUID
+from struct import calcsize
 from subprocess import DEVNULL, PIPE, Popen, TimeoutExpired
 from time import monotonic
 from typing import IO, Any, NamedTuple, Self
@@ -30,6 +32,7 @@ SHOWN_PATH = 200
 _SANDBOX = '/usr/bin/bwrap'
 # The number of the call keyctl by the processor type and its bits.
 _KEYCTL = {('x86_64', 64): 250, ('aarch64', 64): 219}
+_JOIN_SESSION_KEYRING = 1
 # The whole command of a run. No value that fills it holds a space, apart
 # from the spaces between 2 arguments.
 _COMMAND = """
@@ -76,17 +79,18 @@ class StreamReader:
         self._path = program
 
     def __enter__(self) -> Self:
-        """Open the program.
+        """Give this process a new session keyring, and open the program.
 
         Raises
         ------
         ReaderStop
-            When the path is not absolute, or when the program is not a
-            regular file that root or the user of the run owns and that no
-            other user can write.
+            When the path is not absolute, when the kernel gives no new
+            keyring, or when the program is not a regular file that root or
+            the user of the run owns and that no other user can write.
         """
         if not self._path.startswith('/'):
             raise ReaderStop(_Stop.NOT_ABSOLUTE, self._shown_path)
+        _join_new_keyring()
         try:
             self._program = os.open(self._path, _PROGRAM_FLAGS)
         except OSError as error:
@@ -313,7 +317,17 @@ def _join_new_keyring() -> None:
     """Give this process a new, empty session keyring, which each program
     that it starts inherits. Raise ReaderStop on a processor type that is
     not in `_KEYCTL`, and when the call fails."""
-    raise NotImplementedError
+    processor = os.uname().machine
+    bits = calcsize('P') * 8
+    number = _KEYCTL.get((processor, bits))
+    if number is None:
+        raise ReaderStop(
+            _Stop.OTHER_PROCESSOR, f'{shown(processor)}, {bits} bits'
+        )
+    syscall = CDLL(None, use_errno=True).syscall
+    # Without a name, the keyring is new.
+    if syscall(c_long(number), c_long(_JOIN_SESSION_KEYRING), None) < 0:
+        raise ReaderStop(_Stop.NO_KEYRING, os.strerror(get_errno()))
 
 
 def _program_problem(status: os.stat_result) -> _Stop | None:

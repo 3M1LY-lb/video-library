@@ -306,7 +306,8 @@ def scan_streams(
     program: str,
     say: Callable[[str], None],
 ) -> None:
-    """Write the streams table of the listed videos.
+    """Write the streams table of the listed videos. The call gives this
+    process a new, empty session keyring.
 
     Parameters
     ----------
