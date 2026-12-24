@@ -942,16 +942,13 @@ class Identity:
 
     @cached_property
     def _holder_questions(self) -> list[list[str]]:
-        """The question of each folder that holds the film, apart from each
-        folder that the flags settle, and from the replaced film folder
-        unless it is 1 of `_misread_folders`."""
+        """The question of each folder of `held` that the flags do not
+        settle."""
         if self._kind.key != 'movie':
             return []
         return [
             record_fields(question, path=folder.path, holds=_key_text(folder))
             for folder in self.held
-                if folder.path != self._replaced_folder
-                or folder.path in self._misread_folders
             for question in [self._holder_question(folder)]
                 if question
         ]  # fmt: skip
@@ -972,16 +969,22 @@ class Identity:
         ]  # fmt: skip
 
     def _holder_question(self, folder: Folder) -> str:
-        """Return the question of a folder that holds the film, or an empty
-        text when `--label` settles it."""
+        """Return the question of a folder of `held`, or an empty text when
+        `--label` settles it, or `--replace` for the replaced film
+        folder."""
         question = self._film_question(folder)
-        if question or 'label' in self._keys:
+        if (
+            question
+            or 'label' in self._keys
+            or folder.path == self._replaced_folder
+        ):
             return question
         return 'question: the library holds the title: --label <word>'
 
     def _film_question(self, folder: Folder) -> str:
-        """Return the question of a folder that holds the film and that a
-        copy cannot join yet, or an empty text."""
+        """Return the question of a folder of `held` that a copy cannot join
+        yet, or an empty text. A folder of another film counts only at the
+        name of the rule."""
         if not self._name_form:
             return ''
         if folder.path in self._misread_folders:
@@ -990,10 +993,8 @@ class Identity:
                 'its library name whole: run tidy on the folder and answer '
                 'its question, then run identify again'
             )
-        if folder.path == self.film_folder:
-            return ''
         film = FilmFolder(folder.untagged, self._cache)
-        holds = self._film_folders.get(folder.path, False)
+        holds = film.holds(self._answer.entry)
         ident = self._answer.entry.id
         if holds is None:
             return (
@@ -1001,7 +1002,30 @@ class Identity:
                 f'{self._film_pin(film)} for this film '
                 f'(for another film, its id), then --id {ident}'
             )
-        return self._name_question(folder, film) if holds else ''
+        if holds and folder.path != self.film_folder:
+            return self._name_question(folder, film)
+        # The question of a cut name comes first: no film has that name yet.
+        if (
+            holds
+            or not self._has_rule_name(folder, film)
+            or self._misread_question
+        ):
+            return ''
+        return (
+            'question: another film holds the folder of this name: run tidy '
+            'on the folder, and answer its question or apply its plan, then '
+            'run identify again'
+        )
+
+    def _has_rule_name(self, folder: Folder, film: FilmFolder) -> bool:
+        """Return whether `folder` of `film` has the name of the rule. A
+        title can start with the form of an order tag: then the folder of
+        the rule counts when the rest is the name of another film."""
+        if slug(folder.untagged) == self._name_form:
+            return True
+        if folder.path != self.film_folder:
+            return False
+        return film.other_film(self._answer.entry) is not None
 
     def _film_pin(self, film: FilmFolder) -> str:
         """Return the command that pins the title of `film` to the film of

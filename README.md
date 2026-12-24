@@ -3705,6 +3705,8 @@ question: the library holds the film at another name:
 question: the library holds the film, and Kodi does not read its library name
   whole: run tidy on the folder and answer its question, then run identify
   again
+question: another film holds the folder of this name: run tidy on the folder,
+  and answer its question or apply its plan, then run identify again
 question: the library holds the film in a collection:
   give the --custom-collection of its path, and the --order where its name
   has one
@@ -3840,6 +3842,14 @@ folder. Scan the library again after a step that changes it:
   held name"): the arrival takes that name and joins the folder. Give
   `--label` for the second copy. `identify` finds the folder by the pin of its
   name.
+- Another film holds the folder of the new name, such as `movies/tale.2001`
+  with a pin to the film `Tale Extended` for an arrival of the film `Tale`: run
+  `tidy` on that folder, and answer its question or apply its plan. Neither
+  `--label` nor `--replace` ends this question.
+  `tidy` gives 2 films of 1 title and 1 year the
+  same name, so the question has no lasting way out for them. `tidy` stops at a
+  folder in a collection and at a folder of 2 or more videos, so the question
+  stays open there.
 - Another folder has the library name, beside the folder or at the new path:
   merge the 2 folders by hand. `--label` ends this question when the copy
   joins a folder with the library name.
