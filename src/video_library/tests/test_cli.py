@@ -1008,7 +1008,11 @@ class LookupTests(TestCase):
     def test_writes_the_skipped_lines(
         t, cache: Mock, lookup_lines: Mock, stdout: StringIO, stderr: StringIO
     ) -> None:
-        cache.return_value.skipped = ['skipped: tv/8.json: a', 'skipped: b']
+        cache.return_value.skipped = [
+            'skipped: tv/8.json: a\x1b',
+            'skipped: b',
+            'skipped: b',
+        ]
         rows = (
             ('after the lines', ['taken: tv 7'], 0),
             ('after a miss', cli.Miss('miss: tv 9'), 1),
@@ -1024,7 +1028,8 @@ class LookupTests(TestCase):
 
                 t.assertEqual(ret, code)
                 t.assertEqual(
-                    stderr.getvalue(), 'skipped: tv/8.json: a\nskipped: b\n'
+                    stderr.getvalue(),
+                    'skipped: tv/8.json: a\\x1b\nskipped: b\n',
                 )
 
 
