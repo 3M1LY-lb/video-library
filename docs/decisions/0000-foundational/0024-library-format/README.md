@@ -32,4 +32,5 @@ that gives each name.
 | 0067 | [Let the title of the database win, except in a show that keeps its held titles](0067-database-title-wins.md) |
 | 0070 | [Find a held folder by each name of its title, and drop none for a year](0070-find-each-held-folder.md) |
 | 0072 | [Accept 2 videos of `extras/` whose stems meet](0072-stems-that-meet-in-extras.md) |
-| 0076 | [Keep a film name by hand when Kodi does not read the name of the title whole](0076-film-name-by-hand.md) |
+| 0076 | [Keep a film name by hand when Kodi does not read the name of the title whole](0076-film-name-by-hand.md), superseded in part by 0077 |
+| 0077 | [Give a folder name to 1 title only](0077-one-title-per-name.md) |

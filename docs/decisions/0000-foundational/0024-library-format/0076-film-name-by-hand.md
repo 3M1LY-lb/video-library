@@ -3,6 +3,8 @@
 Date: 2026-12-24
 Status: Accepted
 
+> **Superseded in part** by 0077
+
 ## Context
 
 A film folder takes its name from the title of the database and the year
