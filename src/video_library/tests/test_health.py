@@ -124,6 +124,14 @@ class Crc32TableTests(TestCase):
                     'remove the extra tab or field'
                 ),
             ),
+            (
+                'names the first row without a path',
+                {2: row, 4: ['', *row[1:]], 5: ['b']},
+                (
+                    'line 4 of the crc32 file holds no path; remove the '
+                    'line, or give it a path'
+                ),
+            ),
             ('is empty for a table in form', {2: row}, ''),
             ('is empty for a table without a row', {}, ''),
         ):

@@ -1445,6 +1445,11 @@ class PlanCommandTests(TestCase):
              f'{header}{row}\tok\t\n', f'{header}{row}\tok\n',
              ('line 2 of the crc32 file holds more than 5 fields; remove the '
               'extra tab or field')),
+            ('a row without a path',
+             f'{header}\t10\t0\t1\tmismatch\n',
+             f'{header}{row}\tmismatch\n',
+             ('line 2 of the crc32 file holds no path; remove the line, or '
+              'give it a path')),
         ):  # fmt: skip
             with t.subTest(
                 'stops, and the way out ends the stop', table=label
