@@ -1,6 +1,9 @@
 """The library name of a title, and the pin that gives it to a title."""
 
-from .tmdb import Cache, Entry
+from .film_folder import FilmFolder
+from .folder_name import FolderName
+from .show_folder import ShowFolder
+from .tmdb import Cache, Entry, pin_command
 
 
 class LibraryName:
@@ -34,17 +37,19 @@ class LibraryName:
         ValueError
             The cache holds a fault.
         """
-        raise NotImplementedError
+        return self._is_pinned and self._folder.holds(entry) is False
 
     @property
     def _is_pinned(self) -> bool:
         """Whether a pin holds the name, with or without its year."""
-        raise NotImplementedError
+        names = (self._name, FolderName(self._name).words)
+        return any(self._cache.is_pinned(self._kind, name) for name in names)
 
     @property
-    def _folder(self) -> object:
+    def _folder(self) -> FilmFolder | ShowFolder:
         """The title that the cache finds by the name."""
-        raise NotImplementedError
+        folder = FilmFolder if self._kind == 'movie' else ShowFolder
+        return folder(self._name, self._cache)
 
     def pin(self, entry: Entry) -> str:
         """Return the command that gives the name to a title.
@@ -59,4 +64,9 @@ class LibraryName:
         str
             The `lookup pin` command, which also replaces another id.
         """
-        raise NotImplementedError
+        return pin_command(
+            self._name,
+            entry.id,
+            kind='film' if self._kind == 'movie' else 'tv',
+            replace=True,
+        )

@@ -3744,6 +3744,9 @@ question: the year word of a folder does not tell its show:
   lookup pin --kind tv --name <words> --id <id>, or
   lookup pin --kind tv --name <words>.<year> --id <id>
 question: another show holds the folder of this name: write the rule by hand
+question: a pin gives this name to another title:
+  lookup pin --kind <kind> --name <name> --replace --id <id> for the arriving
+  title, then run identify again
 question: no letter or digit in the cache title: write the rule by hand
 question: the database title '<title>' gives the film the name <name>, and
   Kodi reads '<words>' <year> from it: write the rule of the film by hand
@@ -3936,6 +3939,14 @@ no table:
   the folder, because it holds for a later show of that name and year too.
 - Another show holds the folder of the name, for example when the cache
   and the arrival give no year. Write the rule of the show by hand.
+
+A pin can stay in the cache after its folder is gone or has another name. When
+such a pin gives the new name of the arrival to another title, `identify` asks
+for a pin of that name to the arriving title, for a film and for a show. Run
+the `lookup pin` command of the question. Without it, `tidy` and `identify`
+would take the new folder for the other title. `identify` does not ask when the
+pin also tells the title of a held folder, such as `movies/film.x.2001` for the
+new name `film.x` of a film without a year.
 
 When the cache title of a folder without a question loses a symbol in the
 name of its rule, 1 `note:` line follows the records of the folder. It

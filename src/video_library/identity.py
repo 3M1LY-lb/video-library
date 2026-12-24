@@ -21,6 +21,7 @@ from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle, misread_question
 from .folder_name import FolderName
 from .kodi import clean_title
+from .library_name import LibraryName
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, joined, long_names, slug, symbol_note
 from .paths import Layout, is_video
@@ -734,7 +735,7 @@ class Identity:
     def _found_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
         library, the cache, the show folders, the articles, the rule, the
-        new path, the match, and the other arrivals."""
+        pins, the new path, the match, and the other arrivals."""
         return [
             *self._walk_questions,
             *self._name_questions,
@@ -747,6 +748,7 @@ class Identity:
             *self._show_questions,
             *self._article_questions,
             *self._rule_questions,
+            *self._pin_questions,
             *self._path_questions,
             *self._fit_questions,
             *self._clash_questions,
@@ -1342,6 +1344,53 @@ class Identity:
             return ''
         return misread_question(
             self._answer.entry, self._name_form, self._keys.get('label', '')
+        )
+
+    @cached_property
+    def _pin_questions(self) -> list[list[str]]:
+        """The question of a pin that gives the name of `_new_folder` to
+        another title: later commands would read the new folder as that
+        title."""
+        if not self._is_name_of_other:
+            return []
+        return [
+            record_fields(
+                'question: a pin gives this name to another title: '
+                f'{self._library_name.pin(self._answer.entry)} for the '
+                'arriving title, then run identify again',
+                path=self._new_folder,
+            )
+        ]
+
+    @cached_property
+    def _library_name(self) -> LibraryName:
+        """The name of the rule."""
+        return LibraryName(self._name_form, self._kind.cache, self._cache)
+
+    @cached_property
+    def _is_name_of_other(self) -> bool:
+        """Whether a pin gives the name of `_new_folder` to another
+        title."""
+        return bool(self._new_folder) and self._library_name.is_of_other(
+            self._answer.entry
+        )
+
+    @cached_property
+    def _new_folder(self) -> str:
+        """The folder of the rule, or an empty text without a rule or when
+        `_is_name_held`."""
+        if self._rule is None or self._is_name_held:
+            return ''
+        return self.film_folder or self._new_path
+
+    @cached_property
+    def _is_name_held(self) -> bool:
+        """Whether a folder of the library has the name of the rule, with or
+        without its own year. A pin of that name also tells the title of such
+        a folder."""
+        return any(
+            self._name_form in (slug(name), FolderName(name).words)
+            for name in self._side_folders.values()
         )
 
     @cached_property
