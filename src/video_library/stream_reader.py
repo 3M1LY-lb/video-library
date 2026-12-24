@@ -409,6 +409,8 @@ class Cause(StrEnum):
     NOT_A_REPORT = 'output that is not a report on 1 video'
     OTHER_FILE = 'a report on another file'
     OTHER_SIZE = 'a report with another file size'
+    MANY_TRACKS = 'more than 64 audio tracks'
+    LONG_CELLS = 'more than 8 KiB of stream facts'
 
 
 class _Report:
@@ -418,6 +420,10 @@ class _Report:
         self._output = output
         self._name = name
         self._size = size
+
+    @property
+    def cells(self) -> 'StreamCells':
+        raise NotImplementedError
 
     @cached_property
     def _tracks(self) -> list[dict[str, Any]]:
@@ -457,3 +463,16 @@ class _Report:
             return loads(self._output.decode('utf-8'))
         except (ValueError, RecursionError) as error:
             raise _Failed(Cause.NOT_A_REPORT) from error
+
+
+class StreamCells(NamedTuple):
+    """The cells of 1 row of the streams table, apart from its path. A cell
+    without a fact is empty."""
+
+    container: str
+    video_format: str
+    width: str
+    height: str
+    bit_depth: str
+    hdr_format: str
+    audio: str

@@ -5,6 +5,7 @@ from os import O_CLOEXEC, O_NOCTTY, O_NONBLOCK, O_RDONLY
 from select import POLLIN
 from signal import SIGKILL
 from stat import S_IFDIR, S_IFLNK, S_IFREG
+from string import punctuation
 from subprocess import DEVNULL, PIPE, TimeoutExpired
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
@@ -12,6 +13,7 @@ from unittest.mock import Mock, patch, sentinel
 from video_library.stream_reader import (
     Cause,
     ReaderStop,
+    StreamCells,
     StreamReader,
     _Answer,
     _Failed,
@@ -435,6 +437,13 @@ class RunTests(TestCase):
 
 
 GENERAL = {'@type': 'General', 'FileSize': '20'}
+NAMED = {**GENERAL, 'Format': 'Matroska'}
+# Each sign of ASCII that a format name does not hold, and 1 character of
+# each other kind.
+OUTSIDE = (
+    ''.join(sorted(set(punctuation) - set('.,+/()_-')))
+    + '\t\n\x1b\u00e9\u200b\u202e\ud800'
+)
 
 
 def output_of(tracks: object, name: object = '/video.mkv') -> bytes:
@@ -502,3 +511,179 @@ class ReportTests(TestCase):
                     t.report._tracks
 
                 t.assertIs(caught.exception.cause, Cause.OTHER_SIZE)
+
+    def test_cells(t) -> None:
+        with t.subTest('gives each fact of the video'):
+            t.report._tracks = [
+                {**GENERAL, 'Format': 'Matroska'},
+                {
+                    '@type': 'Video',
+                    'Format': 'HEVC',
+                    'Width': '3840',
+                    'Height': '2160',
+                    'BitDepth': '10',
+                    'HDR_Format': 'Dolby Vision / SMPTE ST 2086',
+                },
+                {'@type': 'Video', 'Format': 'JPEG'},
+                {
+                    '@type': 'Audio',
+                    'Language': 'en-US',
+                    'Format': 'E-AC-3',
+                    'Channels': '6',
+                    'Title': 'Surround with ATMOS',
+                },
+                {
+                    '@type': 'Audio',
+                    'Format': 'AAC LC',
+                    'Channels': '2',
+                    'Title': 'Stereo',
+                },
+                {'@type': 'Text', 'Format': 'UTF-8'},
+            ]
+
+            ret = t.report.cells
+
+            t.assertEqual(
+                ret,
+                StreamCells(
+                    container='Matroska',
+                    video_format='HEVC',
+                    width='3840',
+                    height='2160',
+                    bit_depth='10',
+                    hdr_format='Dolby Vision / SMPTE ST 2086',
+                    audio='en-US:E-AC-3:6:Atmos | :AAC LC:2:',
+                ),
+            )
+
+        with t.subTest('leaves each cell empty without a fact'):
+            t.report._tracks = [GENERAL]
+            ret = t.report.cells
+            t.assertEqual(ret, StreamCells('', '', '', '', '', '', ''))
+
+        for label, width, height, cells in (
+            ('no height', '1920', None, ('', '')),
+            ('no width', None, '1080', ('', '')),
+            ('6 digits', '192000', '1080', ('', '')),
+            ('a line end', '1920', '1080\n', ('', '')),
+            ('digits of another script', '\u0661\u0662', '1080', ('', '')),
+            ('a number', 1920, 1080, ('', '')),
+            ('5 digits', '19200', '10800', ('19200', '10800')),
+        ):
+            with t.subTest('width and height', label=label):
+                t.report._tracks = [
+                    NAMED,
+                    {'@type': 'Video', 'Width': width, 'Height': height},
+                ]
+
+                ret = t.report.cells
+
+                t.assertEqual((ret.width, ret.height), cells)
+
+        for value, cell in (('8', '8'), ('100', ''), ('1O', ''), (10, '')):
+            with t.subTest('bit depth', value=value):
+                t.report._tracks = [
+                    NAMED,
+                    {'@type': 'Video', 'BitDepth': value},
+                ]
+
+                ret = t.report.cells
+
+                t.assertEqual(ret.bit_depth, cell)
+
+        for value, cell in (
+            ('Aa9 .,+/()_-', 'Aa9 .,+/()_-'),
+            (f'A{OUTSIDE}B', f'A{"_" * len(OUTSIDE)}B'),
+            ('x' * 81, 'x' * 80),
+            ('x' * 79 + ' x', 'x' * 79),
+            ('  ', ''),
+            (['Matroska'], ''),
+        ):
+            with t.subTest('a format', value=value):
+                t.report._tracks = [
+                    NAMED,
+                    {'@type': 'Video', 'Format': value, 'HDR_Format': value},
+                    {'@type': 'Audio', 'Format': value},
+                ]
+
+                ret = t.report.cells
+
+                t.assertEqual(
+                    (ret.video_format, ret.hdr_format, ret.audio),
+                    (cell, cell, f':{cell}::'),
+                )
+
+        for name, value, audio in (
+            ('Language', 'x' * 35, f'{"x" * 35}:::'),
+            ('Language', 'x' * 36, ':::'),
+            ('Language', 'en_US', ':::'),
+            ('Language', ['en'], ':::'),
+            ('Channels', '128', '::128:'),
+            ('Channels', '1280', ':::'),
+            ('Channels', '8 / 6', ':::'),
+            ('Title', 'With Dolby atmos', ':::Atmos'),
+            ('Title', 'At\tmos', ':::'),
+            ('Title', ['Atmos'], ':::'),
+        ):
+            with t.subTest('an audio track', name=name, value=value):
+                t.report._tracks = [NAMED, {'@type': 'Audio', name: value}]
+                ret = t.report.cells
+                t.assertEqual(ret.audio, audio)
+
+    def test_cells_container(t) -> None:
+        for value, cell in (
+            (f'Aa9{OUTSIDE}B', f'Aa9{"_" * len(OUTSIDE)}B'),
+            ('x' * 81, 'x' * 80),
+            ('', ''),
+        ):
+            with t.subTest('gives the name', value=value):
+                t.report._tracks = [{**GENERAL, 'Format': value}]
+                ret = t.report.cells
+                t.assertEqual(ret.container, cell)
+        for label, name, others in (
+            ('a list', {'Format': ['Matroska']}, []),
+            ('no value', {'Format': None}, []),
+            ('spaces', {'Format': '  '}, []),
+            ('80 spaces before the name', {'Format': ' ' * 80 + 'AVI'}, []),
+            ('no name beside a video track', {}, [{'@type': 'Video'}]),
+            (
+                'an empty name beside an audio track',
+                {'Format': ''},
+                [{'@type': 'Audio'}],
+            ),
+        ):
+            with t.subTest('fails', label=label):
+                t.report._tracks = [{**GENERAL, **name}, *others]
+
+                with t.assertRaises(_Failed) as caught:
+                    t.report.cells
+
+                t.assertIs(caught.exception.cause, Cause.NOT_A_REPORT)
+
+    def test_cells_has_a_limit(t) -> None:
+        short = {'@type': 'Audio', 'Format': 'AAC'}
+        long = {'@type': 'Audio', 'Format': 'x' * 80, 'Language': 'x' * 35}
+        with t.subTest('gives 64 audio tracks'):
+            t.report._tracks = [NAMED, *[short] * 64]
+            ret = t.report.cells
+            t.assertEqual(ret.audio, ' | '.join([':AAC::'] * 64))
+        # 64 long tracks and their separators hold 7741 characters, the 3
+        # formats 240, and the 6 tabs of a row 6.
+        others = [
+            {**GENERAL, 'Format': 'x' * 80},
+            {'@type': 'Video', 'Format': 'x' * 80, 'HDR_Format': 'x' * 80},
+        ]
+        with t.subTest('gives long cells below 8 KiB'):
+            t.report._tracks = [*others, *[long] * 64]
+            ret = t.report.cells
+            t.assertEqual(len('\t'.join(ret)), 7987)
+        with t.subTest('fails with cells above 8 KiB'):
+            t.report._tracks = [*others, *[{**long, 'Title': 'Atmos'}] * 64]
+            with t.assertRaises(_Failed) as caught:
+                t.report.cells
+            t.assertIs(caught.exception.cause, Cause.LONG_CELLS)
+        with t.subTest('fails with 65 audio tracks'):
+            t.report._tracks = [NAMED, *[short] * 65]
+            with t.assertRaises(_Failed) as caught:
+                t.report.cells
+            t.assertIs(caught.exception.cause, Cause.MANY_TRACKS)
