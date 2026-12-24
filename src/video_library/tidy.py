@@ -567,7 +567,7 @@ class _Tidy:
             (row.old, row.new)
             for row in self._draft_plan.rows
                 if row.action in ('move', 'keep')
-                and row.old in self._files
+                and row.old in self._placed_steps
                 and is_video(row.old)
                 and not self._in_extras(row.old)
         ]  # fmt: skip

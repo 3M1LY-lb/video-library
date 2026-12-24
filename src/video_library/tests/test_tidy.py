@@ -505,13 +505,15 @@ class _TidyTests(TestCase):
         _files: PropertyMock,
         _in_extras: Mock,
     ) -> None:
-        _files.return_value = [
+        paths = [
             'm/x/A.mkv',
             'm/x/b.mkv',
             'm/x/c.mkv',
             'm/x/d.srt',
             'm/x/extras/f.mkv',
         ]
+        _files.return_value = paths
+        t.tidy._placed_steps = dict.fromkeys(paths, tidy._Step('keep'))
         _draft_plan.return_value = Mock(
             spec=['rows'],
             rows=[
@@ -529,6 +531,7 @@ class _TidyTests(TestCase):
         t.assertEqual(
             ret, [('m/x/A.mkv', 'm/x/a.mkv'), ('m/x/b.mkv', 'm/x/b.mkv')]
         )
+        _files.assert_not_called()
 
     @patch(f'{SRC}._Tidy._info_part', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._info_target', new_callable=PropertyMock)
