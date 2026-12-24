@@ -4519,6 +4519,12 @@ class FilmTidyTests(TestCase):
         base_question: PropertyMock,
     ) -> None:
         t.tidy._titled_films = []
+        t.tidy._film_folder = Mock(
+            spec=['candidates', 'pin_name', 'hand_name'],
+            candidates=[],
+            pin_name='Film X',
+        )
+        t.tidy._film_folder.hand_name.return_value = ''
         for label, of_year, question in (
             (
                 'asks for a film that the cache lacks',
@@ -4561,6 +4567,16 @@ class FilmTidyTests(TestCase):
                 "answer with 'lookup take', or correct the year of the folder "
                 'name',
             )
+
+        with (
+            t.subTest('asks for the film of a folder that 2 films fit'),
+            patch.object(tidy.FilmTidy, '_candidates_question', 'question: c'),
+        ):
+            t.tidy._film_folder.candidates = [sentinel.film, sentinel.other]
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, 'question: c')
 
         with t.subTest('asks for another name of a title without a form'):
             _read_title.return_value = 'あ'
@@ -4708,6 +4724,23 @@ class FilmTidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, 'question: m')
+
+    def test__candidates_question(t) -> None:
+        films = [entry_of('Tale', 2001), entry_of('Tale\t2001', None)]
+        for ident, film in zip((1002, 1003), films, strict=True):
+            film.id = ident
+        t.tidy._film_folder = Mock(spec=['candidates'], candidates=films)
+        t.tidy._folder = 'movies/tale.2001'
+
+        ret = t.tidy._candidates_question
+
+        t.assertEqual(
+            ret,
+            "question: the folder can hold the film 'Tale' of 2001 (id 1002) "
+            "or the film 'Tale\\t2001' without a year (id 1003): pin the film "
+            "that it holds with 'lookup pin --kind film --name tale.2001 --id "
+            "<id>'\tpath=movies/tale.2001",
+        )
 
     @patch(f'{SRC}.FilmTidy._year', 2001)
     def test__year_film(t) -> None:

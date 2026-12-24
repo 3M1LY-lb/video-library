@@ -101,6 +101,41 @@ class FilmFolder:
                 return self._cache.find('movie', self.title, self.year)
         return None
 
+    @property
+    def candidates(self) -> list[Entry]:
+        """The films that the folder can hold: each of `_fitting_films` when
+        2 or more fit and no pin tells the film, or an empty list. Raises as
+        `Cache.named` does."""
+        raise NotImplementedError
+
+    @property
+    def _fitting_films(self) -> list[Entry]:
+        """Each film of the cache that fits the name: by its title and its
+        year, where a side without a year fits each year, or by a title that
+        is the whole name. A title of the exact name goes before a title of
+        which the name joins the words."""
+        raise NotImplementedError
+
+    @property
+    def _dated_films(self) -> list[Entry]:
+        """Each film of the title of the name, but not of another year."""
+        raise NotImplementedError
+
+    @property
+    def _title_forms(self) -> set[str]:
+        """The form of each title that the name can hold: the title, the
+        title with the year as a word, and the title without its last
+        word."""
+        raise NotImplementedError
+
+    @property
+    def pin_name(self) -> str:
+        """The name for a pin that tells the film of the folder: the whole
+        name beside `candidates` or a film of `_whole_films`, or else the
+        title. A pin of the title to a film without a year fits each
+        year."""
+        raise NotImplementedError
+
     def holds(self, entry: Entry) -> bool | None:
         """Return whether the folder holds the film of `entry`.
 

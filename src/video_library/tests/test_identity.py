@@ -1547,7 +1547,7 @@ class IdentityTests(TestCase):
             spec=['path', 'untagged'], path='movies/F1', untagged='F1'
         )
         film = film_folder.return_value
-        film.title = 'F1'
+        film.pin_name = 'F1'
         another = (
             'question: another film holds the folder of this name: run tidy '
             'on the folder, and answer its question or apply its plan, then '

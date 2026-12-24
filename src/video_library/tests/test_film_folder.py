@@ -111,6 +111,22 @@ class FilmFolderTests(TestCase):
                 t.assertIs(caught.exception, stop)
                 t.cache.find.assert_not_called()
 
+        with t.subTest('misses 2 films that fit'):
+            two = [
+                Mock(spec=['candidate'], candidate=f'fitting film {number}')
+                for number in (1, 2)
+            ]
+            t.enterContext(patch(f'{SRC}.FilmFolder.candidates', two))
+            held_id.reset_mock()
+
+            with t.assertRaises(film_folder.Miss) as caught:
+                t.film_folder.id
+
+            t.assertEqual(
+                [*caught.exception.lines], ['fitting film 1', 'fitting film 2']
+            )
+            held_id.assert_not_called()
+
         with t.subTest('finds the film of a pin of the whole name'):
             t.cache.is_pinned.return_value = True
 
@@ -231,19 +247,38 @@ class FilmFolderTests(TestCase):
             t.assertIs(ret, other_year.return_value)
             other_year.assert_called_once_with(t.film_folder, entry)
 
-        with (
-            t.subTest('reads the year word as a word of the title'),
-            patch.object(
-                film_folder.FilmFolder, '_holds_whole_title', autospec=True
-            ) as whole_title,
+        year_word.return_value = True
+        pinned = t.enterContext(
+            patch(f'{SRC}.FilmFolder._pinned_id', new_callable=PropertyMock)
+        )
+        fitting = t.enterContext(
+            patch(
+                f'{SRC}.FilmFolder._fitting_films', new_callable=PropertyMock
+            )
+        )
+        film = Mock(spec=['id'], id=1001)
+        for label, ident, films, holds in (
+            ('reads the year word as a word of the title', None, [film], True),
+            ('tells a title of joined words', None, [], False),
+            ('takes a pin of the title', 1001, [], True),
+            ('tells a pin of the title to another film', 1002, [film], False),
         ):
-            year_word.return_value = True
+            with t.subTest(label):
+                pinned.return_value = ident
+                fitting.return_value = films
+
+                ret = t.film_folder.holds(entry)
+
+                t.assertIs(ret, holds)
+        year_word.assert_called_with(t.film_folder, entry)
+
+        with t.subTest('does not know which of 2 films fits'):
+            films = [Mock(spec=['id'], id=ident) for ident in (1002, 1001)]
+            t.enterContext(patch(f'{SRC}.FilmFolder.candidates', films))
 
             ret = t.film_folder.holds(entry)
 
-            t.assertIs(ret, whole_title.return_value)
-            year_word.assert_called_with(t.film_folder, entry)
-            whole_title.assert_called_once_with(t.film_folder, entry)
+            t.assertIsNone(ret)
 
         found.side_effect = None
         t.cache.is_pinned.return_value = True
@@ -309,30 +344,6 @@ class FilmFolderTests(TestCase):
                 t.assertIs(ret, expected)
 
         held_entries.assert_called_with(t.cache, 'movie', 'F', 2049)
-
-    @patch.object(film_folder.FilmFolder, '_other_films', autospec=True)
-    def test__holds_whole_title(t, _other_films: Mock) -> None:
-        t.film_folder._name_read = ('F', '2049')
-        entry = Mock(spec=film_folder.Entry, id=1001)
-        clash = film_folder.OtherYear('pin of another year')
-        for label, is_pinned, found, others, holds in (
-            ('finds the one film', False, None, [], True),
-            ('does not tell 2 films', False, None, [sentinel.film], None),
-            ('takes a pin of the title', True, [1001], [sentinel.film], True),
-            ('tells a pin to another film', True, [1002], [], False),
-            ('skips a pin of another year', True, clash, [], True),
-        ):
-            with t.subTest(label):
-                t.cache.is_pinned.return_value = is_pinned
-                t.cache.find.side_effect = found
-                _other_films.return_value = others
-
-                ret = t.film_folder._holds_whole_title(entry)
-
-                t.assertIs(ret, holds)
-        t.cache.is_pinned.assert_called_with('movie', 'F')
-        t.cache.find.assert_called_with('movie', 'F', 2049)
-        _other_films.assert_called_with(t.film_folder, entry)
 
     @patch(f'{SRC}.held_entries', autospec=True)
     def test__holds_other_year(t, held_entries: Mock) -> None:
@@ -493,11 +504,110 @@ class FilmFolderTests(TestCase):
         t.assertEqual(ret, [sentinel.named, sentinel.ending, sentinel.whole])
         t.cache.named.assert_called_once_with('movie', 'F1')
 
+    @patch(f'{SRC}.FilmFolder._fitting_films', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmFolder._pinned_id', new_callable=PropertyMock)
+    def test_candidates(
+        t, _pinned_id: PropertyMock, _fitting_films: PropertyMock
+    ) -> None:
+        films = [sentinel.film, sentinel.other]
+        for label, ident, fitting, expected in (
+            ('finds 2 films', None, films, films),
+            ('is empty for 1 film', None, films[:1], []),
+            ('is empty beside a pin', 1001, films, []),
+        ):
+            with t.subTest(label):
+                _pinned_id.return_value = ident
+                _fitting_films.return_value = fitting
+
+                ret = t.film_folder.candidates
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FilmFolder._title_forms', {'f'})
+    @patch(f'{SRC}.FilmFolder._whole_films', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmFolder._ending_films', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmFolder._dated_films', new_callable=PropertyMock)
+    def test__fitting_films(
+        t,
+        _dated_films: PropertyMock,
+        _ending_films: PropertyMock,
+        _whole_films: PropertyMock,
+    ) -> None:
+        film, other, third, joins = (
+            Mock(spec=['id', 'names'], id=ident, names=names)
+            for ident, names in (
+                (1001, {'f'}), (1002, {'f', 'g'}), (1003, {'f'}),
+                (1004, {'f.f'}),
+            )
+        )  # fmt: skip
+        for label, dated, ending, whole, expected in (
+            ('finds 3 films', [film], [other], [third], [film, other, third]),
+            ('counts a film once', [film], [], [film], [film]),
+            ('takes the exact title first', [joins, film], [], [], [film]),
+            ('finds a title of joined words', [joins], [], [], [joins]),
+        ):
+            with t.subTest(label):
+                _dated_films.return_value = dated
+                _ending_films.return_value = ending
+                _whole_films.return_value = whole
+
+                ret = t.film_folder._fitting_films
+
+                t.assertEqual(ret, expected)
+
+    def test__dated_films(t) -> None:
+        film, other, bare = (
+            Mock(spec=['year'], year=year) for year in (2001, 2005, None)
+        )
+        t.cache.named.return_value = [film, other, bare]
+        for label, year, expected in (
+            ('drops a film of another year', '2001', [film, bare]),
+            ('takes each year without a year', '', [film, other, bare]),
+        ):
+            with t.subTest(label):
+                t.film_folder._name_read = ('F', year)
+
+                ret = t.film_folder._dated_films
+
+                t.assertEqual(ret, expected)
+        t.cache.named.assert_called_with('movie', 'F')
+
+    def test__title_forms(t) -> None:
+        for title, year, expected in (
+            ('F G', '2049', {'f.g', 'f.g.2049'}),
+            ('F 1895', '', {'f.1895', 'f'}),
+        ):
+            with t.subTest(title):
+                t.film_folder._name_read = (title, year)
+
+                ret = t.film_folder._title_forms
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FilmFolder._whole_films', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmFolder.candidates', new_callable=PropertyMock)
+    def test_pin_name(
+        t, candidates: PropertyMock, _whole_films: PropertyMock
+    ) -> None:
+        film = sentinel.film
+        for label, films, whole, expected in (
+            ('takes the title', [], [], 'F1'),
+            ('takes the whole name of 2 films', [film], [], 'F1 (2001)'),
+            ('takes the whole name of a title', [], [film], 'F1 (2001)'),
+        ):
+            with t.subTest(label):
+                candidates.return_value = films
+                _whole_films.return_value = whole
+
+                ret = t.film_folder.pin_name
+
+                t.assertEqual(ret, expected)
+
     def test__whole_films(t) -> None:
         bare, dated = (Mock(spec=['year'], year=year) for year in (None, 2001))
         t.cache.named.return_value = [bare, dated]
         for label, year, films in (
-            ('finds a film without a year', '2049', [bare]),
+            ('finds a film of each year', '2049', [bare, dated]),
             ('needs a year in the name', '', []),
         ):
             with t.subTest(label):

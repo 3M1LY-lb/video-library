@@ -1126,6 +1126,61 @@ class WaysOutTests(TestCase):
                     t.assertFalse(Path(refused.args[-1]).exists())
                     t.assert_settled(ret)
 
+    def test_identify_name_of_2_films(t) -> None:
+        for ident, facts in (
+            (1002, {'title': 'Tale', 'year': 2001}),
+            (1003, {'title': 'Tale 2001'}),
+        ):
+            store(t.base / 'cache', film_document(facts, ident))
+        pin = 'lookup pin --kind film --name tale.2001'
+        for ident, other in ((1002, 1003), (1003, 1002)):
+            for flags in (('--label', 'b'), ('--replace',)):
+                with t.subTest(ident, flags=flags):
+                    arrival = ('Tale.2001.1080p', '--id', str(ident), *flags)
+                    (t.base / 'cache/pins.json').unlink(missing_ok=True)
+                    t.tidy_3d('tale.2001', 'tale.2001')
+
+                    # Three cycles, because each pin changes the cache.
+                    asked = t.identify(*arrival)
+                    refused = t.add(*arrival)
+                    [command] = pins(asked.stdout)
+                    t.enter(command)
+                    ret = t.identify(*arrival)
+                    t.enter(f'{pin} --replace --id {other}')
+                    told = t.identify(*arrival)
+
+                    t.assertEqual(command, f'{pin} --id {ident}')
+                    t.assertIn('no plan written', refused.stdout)
+                    t.assert_settled(ret)
+                    t.assertIn(
+                        'question: another film holds the folder of this '
+                        'name: ',
+                        told.stdout,
+                    )
+
+    def test_tidy_name_of_2_films(t) -> None:
+        for one, other in (
+            ({'title': 'Tale', 'year': 2001}, {'title': 'Tale 2001'}),
+            ({'title': 'Tale', 'year': 2001}, {'title': 'Tale'}),
+            ({'title': 'Tale 2001'}, {'title': 'Tale 2001'}),
+        ):
+            with t.subTest(one=one, other=other):
+                store(t.base / 'cache', film_document(one, 1002))
+                store(t.base / 'cache', film_document(other, 1003))
+                (t.base / 'cache/pins.json').unlink(missing_ok=True)
+
+                # Three cycles, because each pin changes the cache.
+                _, asked = t.tidy_3d('tale.2001', 'tale.2001')
+                [command] = re.findall("'(lookup pin [^']*)'", asked)
+                t.enter(command.replace('<id>', '1002'))
+                _, first = t.tidy_3d('tale.2001', 'tale.2001')
+                t.enter(command.replace('<id>', '1003 --replace'))
+                _, second = t.tidy_3d('tale.2001', 'tale.2001')
+
+                t.assertIn('question: the folder can hold the film ', asked)
+                t.assertNotIn('question: ', first)
+                t.assertNotIn('question: ', second)
+
     def test_tidy_pin_beside_the_film_of_the_year(t) -> None:
         store(t.base / 'cache', film_document({'title': 'Tale 2001'}, 1007))
         for ident, year in ((1002, 2001), (1003, 2005)):
