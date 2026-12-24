@@ -198,10 +198,9 @@ Rule keys:
 - `film_folder`: the folder of a film of a show, `s<NN>.<name>` or
   `s<NN>.<k>.<name>`, with `show` and `season = 0`, without `extra`.
 - `tmdb`: the TMDb id of the show or film, for its `INFO.yaml`. It needs
-  `show` or `movie`, and it does not go with `film_folder`.
-
-The README, section "Commands", holds the episode width that `plan`
-gives each folder of a show.
+  `show` or `movie`, without `film_folder`.
+- `held_titles`: `true` marks a show's `INFO.yaml` for held titles,
+  `false` unmarks it. Only with `show`, not `movie`. `tidy` ignores it.
 
 Ruling keys:
 
@@ -242,9 +241,9 @@ video-library plan --listing listing.tsv --streams streams.tsv \
 - `preview/`: each `INFO.yaml`, release-notes file, and `.nomedia` that
   `apply` creates.
 
-`plan` then prints `plan written to <folder>`, `rows: <n>`, one line
-`<action>: <n>` per action, `actor namesakes: <n>` when it removes an
-actor image of equal size, `rulings: <n>`, and its notes.
+`plan` then prints `rows: <n>`, one line `<action>: <n>` per action,
+`actor namesakes: <n>` when it removes an actor image of equal size,
+`rulings: <n>`, and its notes.
 
 ## `check`
 

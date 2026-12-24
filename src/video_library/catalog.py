@@ -103,7 +103,9 @@ VALUE_TYPES = {
 # The words of each type of `VALUE_TYPES` in a stop line.
 _TYPE_FORMS = {str: 'a text', int: 'an integer'}
 # The rule keys that take a truth value.
-_TRUTH_KEYS = ('extra', 'tagless', 'subtitle_folder', 'readme')
+_TRUTH_KEYS = (
+    'extra', 'tagless', 'subtitle_folder', 'readme', 'held_titles',
+)  # fmt: skip
 
 
 class Rule(NamedTuple):
@@ -140,6 +142,7 @@ class Rule(NamedTuple):
     ruling: str = ''
     film_folder: str = ''
     tmdb: int | None = None
+    held_titles: bool | None = None
 
 
 class Ruling(NamedTuple):
@@ -210,6 +213,7 @@ class Catalog:
             A rule holds a tmdb that is not a whole number from 1 to
             999999999, a tmdb without a show or a movie, or a tmdb with a
             film_folder.
+            A rule holds a held_titles without a show or with a movie.
             A rule holds a key of `VALUE_TYPES` with a value of another
             type, also a false value, or a boolean in place of an
             integer.
@@ -544,6 +548,12 @@ class Catalog:
             )
         if tmdb is not None and folder:
             raise ValueError(f'tmdb with film_folder in the rule {match!r}')
+        if 'held_titles' in table and (movie or not table.get('show')):
+            fault = 'with movie' if movie else 'without show'
+            raise ValueError(
+                f'held_titles {fault} in the rule {match!r}: only the rule of '
+                'a show takes the key; take it out of the rule'
+            )
         kept = table.get('kept_entries', [])
         fits = isinstance(kept, list) and all(
             isinstance(key, str) for key in kept
