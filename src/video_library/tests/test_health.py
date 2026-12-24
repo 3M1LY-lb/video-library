@@ -72,6 +72,14 @@ class DamageRecordTests(TestCase):
                     'or field'
                 ),
             ),
+            (
+                'names the first row with a byte order mark',
+                {1: ['\ufeffa'], 2: ['b']},
+                (
+                    'line 1 of the damage file holds a path that starts with '
+                    'a byte order mark; save the table again without the mark'
+                ),
+            ),
         ):
             with t.subTest(label):
                 t.damage_record.__dict__.pop('_fault', None)

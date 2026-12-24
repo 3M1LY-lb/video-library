@@ -1548,6 +1548,11 @@ class PlanCommandTests(TestCase):
              f'{film}\t10\tpath\tsuspect\t', f'{film}\t10\tpath\tsuspect',
              ('line 2 of the damage file holds more than 4 fields: path, '
               'size, match kind, evidence; remove the extra tab or field')),
+            ('a path that starts with a byte order mark',
+             f'\ufeff{film}\t10\tpath\tsuspect',
+             f'{film}\t10\tpath\tsuspect',
+             ('line 2 of the damage file holds a path that starts with a byte '
+              'order mark; save the table again without the mark')),
         ):  # fmt: skip
             with t.subTest(
                 'stops, and the way out ends the stop', record=label
