@@ -371,7 +371,8 @@ class PlanFolder:
             plan folder itself can be a link when it exists before the
             write. Another folder that holds an entry takes the place of
             the plan folder that the write made, or the plan folder holds
-            `preview` without `plan.tsv`.
+            `preview` without `plan.tsv`. Another account owns the plan
+            folder that exists before the write, or its `preview` folder.
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
@@ -415,6 +416,8 @@ class PlanFolder:
                 try:
                     if made:
                         self._share(root)
+                    else:
+                        self._check_owner(root)
                     self._check_folders(root, preview)
                     self._check_preview(root)
                     self._write(root, files, preview)
@@ -441,7 +444,20 @@ class PlanFolder:
     def _check_owner(self, root: int) -> None:
         """Raise BadFile when another account than the one that runs the
         command owns the open plan folder `root` or its preview folder."""
-        raise NotImplementedError
+        for path, noun in (
+            (PurePosixPath(), 'folder'),
+            (_PREVIEW, 'preview folder'),
+        ):
+            # The write makes a preview folder that is missing.
+            with (
+                suppress(FileNotFoundError, NotADirectoryError),
+                _named(self._path / path),
+                folder_below(root, path) as folder,
+            ):
+                if os.fstat(folder).st_uid != os.geteuid():
+                    raise BadFile(
+                        f'another account owns the {noun}; give a new folder'
+                    )
 
     def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of
