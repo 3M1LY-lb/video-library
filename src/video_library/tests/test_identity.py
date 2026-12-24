@@ -748,6 +748,7 @@ class IdentityTests(TestCase):
                     'title-1999',
                 ]
                 t.identity._known_names = {'s1', 'title-1999'}
+                t.identity._pin_names = []
 
                 ret = t.identity._title_folders
 
@@ -801,34 +802,45 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, ['S 1'])
 
     @patch(f'{SRC}.FolderName', autospec=True)
-    def test__has_name(t, folder_name: Mock) -> None:
+    @patch(f'{SRC}.slug', autospec=True)
+    def test__has_name(t, slug: Mock, folder_name: Mock) -> None:
         t.identity._known_names = {'s1', 's2'}
-        for label, forms, expected in (
-            ('finds a name in another form', {'s1.2001', 's1'}, True),
-            ('finds no other name', {'s3'}, False),
+        t.identity._pin_names = ['2001']
+        for label, forms, whole, expected in (
+            ('finds a name in another form', {'s1'}, 's1.2001', True),
+            ('finds a pin of the whole name', {''}, '2001', True),
+            ('finds no other name', {'s3'}, 's3.2001', False),
         ):
             with t.subTest(label):
                 folder_name.return_value.forms = forms
+                slug.return_value = whole
 
                 ret = t.identity._has_name('S1 (2001)')
 
                 t.assertIs(ret, expected)
 
         folder_name.assert_called_with('S1 (2001)')
+        slug.assert_called_with('S1 (2001)')
 
     @patch(f'{SRC}.joined', autospec=True, return_value='pinx')
     def test__known_names(t, joined: Mock) -> None:
-        t.identity._kind = SERIES
-        entry = Mock(
-            spec=identity.Entry, id=1001, joined_names={'title', 'original'}
-        )
+        entry = Mock(spec=identity.Entry, joined_names={'title', 'original'})
         t.identity._answer = identity._Answer([], entry, '')
-        t.cache.pin_names.return_value = ['pin.x']
+        t.identity._pin_names = ['pin.x']
 
         ret = t.identity._known_names
 
         t.assertEqual(ret, {'title', 'original', 'pinx'})
         joined.assert_called_once_with('pin.x')
+
+    def test__pin_names(t) -> None:
+        t.identity._kind = SERIES
+        entry = Mock(spec=identity.Entry, id=1001)
+        t.identity._answer = identity._Answer([], entry, '')
+
+        ret = t.identity._pin_names
+
+        t.assertIs(ret, t.cache.pin_names.return_value)
         t.cache.pin_names.assert_called_once_with('tv', 1001)
 
     def test__table(t) -> None:

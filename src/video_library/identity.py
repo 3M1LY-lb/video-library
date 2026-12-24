@@ -570,6 +570,11 @@ class Identity:
         return self._answer.entry.joined_names.union(map(joined, pins))
 
     @cached_property
+    def _pin_names(self) -> list[str]:
+        """The name form of each pin of the cache entry."""
+        raise NotImplementedError
+
+    @cached_property
     def _table(self) -> str:
         """The `[[rule]]` table of the folder as TOML text."""
         return f'[[rule]]\n{key_lines(self._table_keys)}'

@@ -55,6 +55,15 @@ def matched(printed: str) -> list[str]:
     ]  # fmt: skip
 
 
+def pin(base: Path, kind: str, name: str, ident: int) -> None:
+    """Pin the name `name` of `kind` to the TMDb id `ident`."""
+    with redirect_stdout(StringIO()):
+        main(
+            ['lookup', 'pin', '--kind', kind, '--name', name,
+             '--id', str(ident), '--cache', f'{base}/cache']
+        )  # fmt: skip
+
+
 def tidied(base: Path, folder: str) -> int:
     """Return the TMDb id of the title that tidy finds for `folder`."""
     out = Path(mkdtemp(dir=base)) / 'tidy'
@@ -112,6 +121,46 @@ class FolderNameTests(TestCase):
                 ret = identified(base, kind, '2001')
 
                 t.assertNotIn(folder, ret)
+
+    def test_pin(t) -> None:
+        films = [
+            film_document({'title': 'Title X', 'year': 2001}, 1001),
+            film_document({'title': '2001', 'year': 2001}, 1002),
+        ]
+        shows = [show(1001, 'Title X', 2001), show(1002, '2001', 2001)]
+        for kind, word, folder, titles in (
+            ('film', 'film', 'movies/!!.2001', films),
+            ('tv', 'show', 'shows/!!.2001', shows),
+        ):
+            with t.subTest('finds the folder by its whole name', kind=kind):
+                base = Path(mkdtemp(dir=t.base))
+                write_library(base, [folder], titles)
+                pin(base, kind, '!!.2001', 1001)
+
+                ident = tidied(base, folder)
+                ret = identified(base, 'film' if kind == 'film' else 'series')
+
+                t.assertEqual(ident, 1001)
+                t.assertIn(
+                    f'question: the library holds the {word} at another '
+                    f'name: run tidy on it first\tpath={folder}',
+                    ret,
+                )
+
+        with t.subTest('tidy asks for the pin beside a show of the year word'):
+            base = Path(mkdtemp(dir=t.base))
+            write_library(base, ['shows/!!.2001'], shows)
+
+            with redirect_stdout(StringIO()) as printed:
+                main(
+                    ['tidy', 'shows/!!.2001', '--batch', f'{base}/lib.json',
+                     '--cache', f'{base}/cache', '--out', f'{base}/tidy']
+                )  # fmt: skip
+
+            t.assertIn(
+                "'lookup pin --kind tv --name 2001 --id <id>'",
+                printed.getvalue(),
+            )
 
     def test_year(t) -> None:
         folder = 'movies/!!.2001'

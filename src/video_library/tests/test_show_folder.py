@@ -279,6 +279,7 @@ class ReadingsTests(TestCase):
             ('a pin of the words', ['s1'], [words], [words]),
             ('a pin of the name', ['s1', 's1 1999'], [words], [whole]),
             ('no year', [], [('s1', None)], [('s1', None)]),
+            ('a year without words', [], [('', 1999)], [('', 1999)]),
             (
                 'each name in turn',
                 ['s1'],
