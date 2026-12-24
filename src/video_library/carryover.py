@@ -21,6 +21,7 @@ from .info import (
     ATTRIBUTES,
     STREAM_ATTRIBUTES,
     VALUE_LIMIT,
+    Code,
     InfoItem,
     InfoText,
     covers,
@@ -1112,6 +1113,39 @@ class Carryover:
             codes[-1][1] - codes[0][1] + 1 if codes else 1,
             copy=path in self._copy_cases,
         )
+
+    @cached_property
+    def _sole_videos(self) -> frozenset[str]:
+        """The old paths of the videos of `_wide_key_videos` that share no
+        wide key. The old file does not say which video a shared key
+        names."""
+        raise NotImplementedError
+
+    @cached_property
+    def _wide_key_videos(
+        self,
+    ) -> dict[tuple[str, str, Code | None], list[str]]:
+        """The listed videos without an own key in their old INFO.yaml
+        (`_has_own_key`), by their library folder and each pair of
+        `_wide_keys`. A video that the plan keeps or removes counts."""
+        raise NotImplementedError
+
+    def _wide_keys(
+        self, path: str, keys: Collection[str]
+    ) -> list[tuple[str, Code | None]]:
+        """Return the wide key of `keys` for each episode of the old name of
+        a listed video, with the code of the episode: an episode key or a
+        range key. Without such a key, return the key of the folder of the
+        video with None in place of a code, because it names each file of
+        that folder. A key of an episode or a range form is no folder key
+        (`names_episodes`)."""
+        raise NotImplementedError
+
+    def _old_codes(self, path: str) -> list[Code]:
+        """Return the episode codes of the old name of a listed video. A
+        name below `extras/` holds none, unless the plan places the video
+        as an episode."""
+        raise NotImplementedError
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry

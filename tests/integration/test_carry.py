@@ -412,6 +412,238 @@ class CarriedValuesTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        files = (
+            'shows/x/INFO.yaml',
+            'shows/x/x.s01e01.ja.mkv',
+            'shows/x/x.s01e01.mkv',
+            'shows/x/x.s01e02.mkv',
+        )
+
+        with t.subTest('an episode code key gives the one copy its values'):
+            info = info_of(
+                entry('x.s01e01.ja.mkv', '480p'),
+                entry('s01e01', '720p'),
+                crc32='',
+            )
+            inputs = inputs_of(t.base / 'p4', info, PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.copy1.mkv': entry(
+                        'x.s01e01.x.copy1.mkv', '480p'
+                    ),
+                    'x.s01e01.x.copy2.mkv': entry(
+                        'x.s01e01.x.copy2.mkv', '720p'
+                    ),
+                    'x.s01e02.mkv': '  x.s01e02.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a range key gives the one copy its values'):
+            info = info_of(
+                entry('x.s01e01.ja.mkv', '480p'),
+                entry('s01e01-s01e02', '720p'),
+                crc32='',
+            )
+            inputs = inputs_of(t.base / 'p5', info, PLAIN_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.copy1.mkv': entry(
+                        'x.s01e01.x.copy1.mkv', '480p'
+                    ),
+                    'x.s01e01.x.copy2.mkv': entry(
+                        'x.s01e01.x.copy2.mkv', '720p'
+                    ),
+                    'x.s01e02.mkv': entry('x.s01e02.mkv', '720p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a removed copy that shares the key stops the values'):
+            rule = (
+                "[[rule]]\nmatch = '^shows/x/x\\.s01e01\\.en'\n"
+                "action = 'remove'\n"
+            )
+            info = info_of(
+                entry('x.s01e01.ja.mkv', '480p'),
+                entry('s01e01', '720p'),
+                crc32='',
+            )
+            inputs = inputs_of(
+                t.base / 'p6',
+                info,
+                rule + PLAIN_CATALOG,
+                (*files, 'shows/x/x.s01e01.en.mkv'),
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.x.copy1.mkv': entry(
+                        'x.s01e01.x.copy1.mkv', '480p'
+                    ),
+                    'x.s01e01.x.copy2.mkv': '  x.s01e01.x.copy2.mkv:',
+                    'x.s01e02.mkv': '  x.s01e02.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('an extra with the code of the episode has no part'):
+            rule = "[[rule]]\nmatch = '^shows/x/extras/'\naction = 'keep'\n"
+            info = info_of(
+                entry('x.s01e01.ja.mkv', '480p'),
+                entry('s01e01', '720p'),
+                crc32='',
+            )
+            inputs = inputs_of(
+                t.base / 'p7',
+                info,
+                rule + PLAIN_CATALOG,
+                (*files, 'shows/x/extras/x.s01e01.making.mkv'),
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries['x.s01e01.x.copy2.mkv'],
+                entry('x.s01e01.x.copy2.mkv', '720p'),
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('two copies that share a second episode take no value'):
+            info = info_of(entry('s01e01-s01e02', '480p'), crc32='')
+            inputs = inputs_of(
+                t.base / 'p8',
+                info,
+                PLAIN_CATALOG,
+                (
+                    'shows/x/INFO.yaml',
+                    'shows/x/x.s01e01e02.mkv',
+                    'shows/x/x.s01e02.mkv',
+                ),
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01e02.copy1.mkv': '  x.s01e01e02.copy1.mkv:',
+                    'x.s01e02.copy2.mkv': '  x.s01e02.copy2.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        extras = (
+            'shows/x/INFO.yaml',
+            'shows/x/extras/a.mkv',
+            'shows/x/extras/b.mkv',
+        )
+        placed = (
+            "[[rule]]\nmatch = '^shows/x/extras/'\nshow = 'x'\n"
+            'regular_seasons = 1\nseason = 1\nepisode = 1\n'
+        )
+
+        with t.subTest('a folder key gives the one copy its values'):
+            info = info_of(
+                entry('a.mkv', '480p'), entry('extras', '720p'), crc32=''
+            )
+            inputs = inputs_of(
+                t.base / 'p9', info, placed + PLAIN_CATALOG, extras
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.copy1.mkv': entry('x.s01e01.copy1.mkv', '480p'),
+                    'x.s01e01.copy2.mkv': entry('x.s01e01.copy2.mkv', '720p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a folder key gives two copies no value'):
+            info = info_of(entry('extras', '480p'), crc32='')
+            inputs = inputs_of(
+                t.base / 'p10', info, placed + PLAIN_CATALOG, extras
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.copy1.mkv': '  x.s01e01.copy1.mkv:',
+                    'x.s01e01.copy2.mkv': '  x.s01e01.copy2.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a sub-folder named as the key adds no copy to it'):
+            info = info_of(entry('s01e01', '480p'), crc32='')
+            inputs = inputs_of(
+                t.base / 'p11',
+                info,
+                PLAIN_CATALOG,
+                (
+                    'shows/x/INFO.yaml',
+                    'shows/x/s01e01/x.s01e01.a.mkv',
+                    'shows/x/x.s01e01.b.mkv',
+                ),
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.a.copy1.mkv': '  x.s01e01.a.copy1.mkv:',
+                    'x.s01e01.x.copy2.mkv': '  x.s01e01.x.copy2.mkv:',
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a range key is not the key of a folder of its name'):
+            rule = (
+                "[[rule]]\nmatch = '/a'\nshow = 'x'\n"
+                'regular_seasons = 1\nseason = 1\nepisode = 1\n'
+            )
+            info = info_of(entry('s01e01-s01e02', '480p'), crc32='')
+            inputs = inputs_of(
+                t.base / 'p12',
+                info,
+                rule + PLAIN_CATALOG,
+                (
+                    'shows/x/INFO.yaml',
+                    'shows/x/s01e01-s01e02/a.mkv',
+                    'shows/x/x.s01e01.b.mkv',
+                ),
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.copy1.mkv': '  x.s01e01.copy1.mkv:',
+                    'x.s01e01.x.copy2.mkv': entry(
+                        'x.s01e01.x.copy2.mkv', '480p'
+                    ),
+                },
+            )
+            t.assertEqual(problems, [])
+
         suspect = info_of(
             entry('x.s01e01.mkv', '480p'),
             entry('x.s01e02.mkv', '576p', damaged='suspect'),

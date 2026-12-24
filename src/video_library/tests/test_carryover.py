@@ -1688,6 +1688,7 @@ class CarryoverTests(TestCase):
             t.assertIs(ret, False)
 
     def test__old_item(t) -> None:
+        t.carryover._sole_videos = frozenset()
         t.carryover._placements = {
             'shows/x/x.s01e02e03.mkv': Mock(spec=['kind'], kind='episode'),
             'shows/x/x.pilot.mkv': Mock(spec=['kind'], kind='episode'),
@@ -1725,6 +1726,182 @@ class CarryoverTests(TestCase):
                 ret,
                 carryover.InfoItem('x.s01e04.mkv', None, {}, '', False, 's'),
             )
+
+        with t.subTest('is no copy as the sole video of a wide key'):
+            t.carryover._sole_videos = frozenset({'shows/x/x.s01e02e03.mkv'})
+
+            ret = t.carryover._old_item('shows/x/x.s01e02e03.mkv')
+
+            t.assertEqual(
+                ret,
+                carryover.InfoItem(
+                    'x.s01e02e03.mkv', (1, 2), {}, '', False, 's', 2
+                ),
+            )
+
+    def test__sole_videos(t) -> None:
+        t.carryover._wide_key_videos = {
+            ('shows/x', 's01e01-s01e02', (1, 1)): ['shows/x/double.mkv'],
+            ('shows/x', 's01e01-s01e02', (1, 2)): [
+                'shows/x/double.mkv',
+                'shows/x/second.mkv',
+            ],
+            ('shows/x', 'extras', None): ['shows/x/extras/alone.mkv'],
+        }
+
+        ret = t.carryover._sole_videos
+
+        t.assertEqual(ret, frozenset({'shows/x/extras/alone.mkv'}))
+
+    @patch.object(
+        Carryover,
+        '_wide_keys',
+        autospec=True,
+        side_effect=lambda _, path, keys: {
+            'shows/x/a.mkv': [('s01e01', (1, 1)), ('s01e02', (1, 2))],
+            'shows/x/b.mkv': [('s01e02', (1, 2))],
+        }.get(path, []),
+    )
+    @patch.object(
+        Carryover,
+        '_has_own_key',
+        autospec=True,
+        side_effect=lambda _, path, keys: path == 'shows/x/keyed.mkv',
+    )
+    def test__wide_key_videos(t, has_own_key: Mock, wide_keys: Mock) -> None:
+        video = Mock(spec=['extension'], extension='mkv')
+        subtitle = Mock(spec=['extension'], extension='srt')
+        t.carryover._placements = {
+            'shows/x/a.mkv': video,
+            'shows/x/a.srt': subtitle,
+            'shows/x/b.mkv': video,
+            'shows/x/keyed.mkv': video,
+            'shows/y/no-info.mkv': video,
+        }
+        info = Mock(spec=['entries'], entries=sentinel.entries)
+        t.carryover.old_infos = {'shows/x': info}
+
+        ret = t.carryover._wide_key_videos
+
+        t.assertEqual(
+            ret,
+            {
+                ('shows/x', 's01e01', (1, 1)): ['shows/x/a.mkv'],
+                ('shows/x', 's01e02', (1, 2)): [
+                    'shows/x/a.mkv',
+                    'shows/x/b.mkv',
+                ],
+            },
+        )
+        t.assertEqual(
+            has_own_key.mock_calls,
+            [
+                call(t.carryover, 'shows/x/a.mkv', sentinel.entries),
+                call(t.carryover, 'shows/x/b.mkv', sentinel.entries),
+                call(t.carryover, 'shows/x/keyed.mkv', sentinel.entries),
+            ],
+        )
+        t.assertEqual(
+            wide_keys.mock_calls,
+            [
+                call(t.carryover, 'shows/x/a.mkv', sentinel.entries),
+                call(t.carryover, 'shows/x/b.mkv', sentinel.entries),
+            ],
+        )
+
+    @patch(f'{SRC}.names_episodes', autospec=True, return_value=False)
+    @patch(f'{SRC}.entry_key', autospec=True)
+    @patch.object(Carryover, '_old_codes', autospec=True)
+    def test__wide_keys(
+        t, old_codes: Mock, entry_key: Mock, names_episodes: Mock
+    ) -> None:
+        with t.subTest('returns the key of each episode of the video'):
+            keys = {'s01e01', 's01e02-s01e03', 's01'}
+            old_codes.return_value = [(1, 1), (1, 2)]
+            entry_key.side_effect = ['s01e01', 's01e02-s01e03']
+
+            ret = t.carryover._wide_keys('shows/x/s01/x.s01e01e02.mkv', keys)
+
+            t.assertEqual(ret, [('s01e01', (1, 1)), ('s01e02-s01e03', (1, 2))])
+            old_codes.assert_called_once_with(
+                t.carryover, 'shows/x/s01/x.s01e01e02.mkv'
+            )
+            t.assertEqual(
+                entry_key.mock_calls,
+                [
+                    call(
+                        keys,
+                        carryover.InfoItem(
+                            'x.s01e01e02.mkv', code, {}, '', False
+                        ),
+                    )
+                    for code in ((1, 1), (1, 2))
+                ],
+            )
+
+        with t.subTest('returns the folder key without a code'):
+            old_codes.reset_mock()
+            old_codes.return_value = []
+
+            ret = t.carryover._wide_keys('shows/x/extras/a.mkv', {'extras'})
+
+            t.assertEqual(ret, [('extras', None)])
+            old_codes.assert_called_once_with(
+                t.carryover, 'shows/x/extras/a.mkv'
+            )
+            names_episodes.assert_called_once_with('extras')
+
+        with t.subTest('returns the folder key without an episode key'):
+            old_codes.reset_mock()
+            old_codes.return_value = [(1, 1)]
+            entry_key.side_effect = [None]
+
+            ret = t.carryover._wide_keys('shows/x/s01/x.s01e01.mkv', {'s01'})
+
+            t.assertEqual(ret, [('s01', None)])
+
+        with t.subTest('returns no folder key of an episode form'):
+            old_codes.reset_mock()
+            old_codes.return_value = []
+            names_episodes.return_value = True
+
+            ret = t.carryover._wide_keys('shows/x/s01e01/a.mkv', {'s01e01'})
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('returns nothing for a video without a wide key'):
+            old_codes.reset_mock()
+            old_codes.return_value = [(1, 1)]
+            entry_key.side_effect = [None]
+            names_episodes.return_value = False
+
+            ret = t.carryover._wide_keys('shows/x/x.s01e01.mkv', {'extras'})
+
+            t.assertEqual(ret, [])
+
+    def test__old_codes(t) -> None:
+        kept = Mock(spec=['kind'], kind='keep')
+        episode = Mock(spec=['kind'], kind='episode')
+        t.carryover._placements = {
+            'shows/x/x.s01e01e02.mkv': kept,
+            'shows/x/extras/x.s01e01.kept.mkv': kept,
+            'shows/x/extras/x.s01e01.placed.mkv': episode,
+        }
+
+        with t.subTest('returns each code of the name'):
+            ret = t.carryover._old_codes('shows/x/x.s01e01e02.mkv')
+
+            t.assertEqual(ret, [(1, 1), (1, 2)])
+
+        with t.subTest('returns no code of an extra'):
+            ret = t.carryover._old_codes('shows/x/extras/x.s01e01.kept.mkv')
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('returns the code of an extra that becomes an episode'):
+            ret = t.carryover._old_codes('shows/x/extras/x.s01e01.placed.mkv')
+
+            t.assertEqual(ret, [(1, 1)])
 
     @patch.object(
         Carryover,

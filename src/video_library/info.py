@@ -864,6 +864,12 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     return None
 
 
+def names_episodes(key: str) -> bool:
+    """Return whether a key has the form of an episode code, such as
+    `s01e02`, or of a range, such as `s01e01-s01e03` or `s01-s02`."""
+    raise NotImplementedError
+
+
 def _code_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     """Return the episode code that each episode code key of `keys`
     covers: from the code up to the next code, without it."""

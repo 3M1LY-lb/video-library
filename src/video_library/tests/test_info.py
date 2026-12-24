@@ -9,6 +9,7 @@ from video_library.info import (
     covers,
     entry_key,
     key_owner,
+    names_episodes,
     rekeyed,
     scalar,
 )
@@ -2096,6 +2097,23 @@ class CoversTests(TestCase):
                 t.assertEqual(ret, expected)
 
         range_spans.assert_called_with(keys)
+
+
+class NamesEpisodesTests(TestCase):
+    """Unit tests for video_library.info.names_episodes."""
+
+    def test_names_episodes(t) -> None:
+        for name, key, expected in (
+            ('an episode code', 's01e02', True),
+            ('a range of episodes', 's01e01-s01e03', True),
+            ('a range of seasons', 's01-s02', True),
+            ('a season folder', 's01', False),
+            ('another folder', 'extras', False),
+        ):
+            with t.subTest(name):
+                ret = names_episodes(key)
+
+                t.assertIs(ret, expected)
 
 
 class EntryKeyTests(TestCase):
