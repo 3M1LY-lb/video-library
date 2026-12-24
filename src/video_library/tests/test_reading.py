@@ -675,6 +675,7 @@ class RootFolderTests(TestCase):
                 None,
                 cut=False,
                 encoding='utf-8',
+                errors='replace',
             )
             t.assertEqual(
                 t.os.close.mock_calls,
@@ -693,6 +694,7 @@ class RootFolderTests(TestCase):
                 5,
                 cut=False,
                 encoding='utf-8',
+                errors='replace',
             )
         with t.subTest('cuts the text at the limit'):
             read_limited.reset_mock()
@@ -707,6 +709,7 @@ class RootFolderTests(TestCase):
                 None,
                 cut=True,
                 encoding='utf-8',
+                errors='replace',
             )
         with t.subTest('raises a refusal as a ValueError'):
             open_file.side_effect = _Refusal('link')

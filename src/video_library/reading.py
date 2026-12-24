@@ -276,6 +276,7 @@ class RootFolder:
         *,
         cut: bool = False,
         encoding: str = 'utf-8',
+        errors: str = 'replace',
     ) -> str:
         """Return the text of the listed file at `path`, read and decoded
         as a text copy.
@@ -293,6 +294,8 @@ class RootFolder:
             bytes in place of a stop. The read then ignores `size`.
         encoding
             The codec of the file, which a byte order mark overrules.
+        errors
+            The error handler of the decode, such as `strict`.
 
         Returns
         -------

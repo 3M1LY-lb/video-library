@@ -1086,6 +1086,7 @@ class LibraryTests(TestCase):
         t.library._reflow_notes = ['reflow note']
         t.library._rootless_notes = ['rootless note']
         t.library._valueless_notes = ['valueless note']
+        t.library._undecoded_notes = ['undecoded note']
 
         ret = t.library.notes
 
@@ -1107,6 +1108,7 @@ class LibraryTests(TestCase):
                 'reflow note',
                 'rootless note',
                 'valueless note',
+                'undecoded note',
             ],
         )
 
@@ -4570,14 +4572,103 @@ class LibraryTests(TestCase):
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
 
     def test__note_text(t) -> None:
-        t.read_text.return_value = 'notes'
-        t.library._note_codec = Mock(spec=[], return_value='<codec>')
-
+        t.library._release_notes = {'a.txt': library._ReleaseNote('notes')}
         ret = t.library._note_text('a.txt')
-
         t.assertEqual(ret, 'notes')
-        t.read_text.assert_called_once_with('a.txt', encoding='<codec>')
-        t.library._note_codec.assert_called_once_with('a.txt')
+
+    @patch(f'{SRC}._marked_note', autospec=True)
+    @patch(f'{SRC}._undecoded_note', autospec=True)
+    @patch.object(Library, '_undecoded_sources', autospec=True)
+    def test__undecoded_notes(
+        t, undecoded_sources: Mock, undecoded_note: Mock, marked_note: Mock
+    ) -> None:
+        with t.subTest('no line without such a source'):
+            undecoded_sources.return_value = []
+
+            ret = t.library._undecoded_notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('one line of each fault with its first source'):
+            t.library.__dict__.pop('_undecoded_notes', None)
+            undecoded_sources.side_effect = lambda _, fault: {
+                'bytes': ['a.txt', 'b.txt'], 'mark': ['c.txt']
+            }[fault]  # fmt: skip
+
+            ret = t.library._undecoded_notes
+
+            t.assertEqual(
+                ret, [undecoded_note.return_value, marked_note.return_value]
+            )
+            undecoded_note.assert_called_once_with(2, 'a.txt')
+            marked_note.assert_called_once_with(1, 'c.txt')
+
+    def test__undecoded_sources(t) -> None:
+        t.library._readme_sources = {
+            'shows/y': ['c.txt'],
+            'shows/x': ['a.txt', 'b.txt', 'd.txt', 'f.txt'],
+            'shows/z': ['e.txt'],
+        }
+        t.library._release_notes = {
+            'a.txt': library._ReleaseNote('a'),
+            'b.txt': library._ReleaseNote('b', 'bytes'),
+            'c.txt': library._ReleaseNote('c', 'bytes'),
+            'd.txt': library._ReleaseNote('d', 'mark'),
+            'e.txt': library._ReleaseNote('e'),
+            'f.txt': library._ReleaseNote('f', 'bytes'),
+        }
+        for fault, expected in (
+            ('bytes', ['b.txt', 'c.txt']), ('mark', ['d.txt'])
+        ):  # fmt: skip
+            with t.subTest(fault=fault):
+                ret = t.library._undecoded_sources(fault)
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(Library, '_release_note', autospec=True)
+    def test__release_notes(t, release_note: Mock) -> None:
+        t.library._readme_sources = {'y': ['c.txt'], 'x': ['a.txt', 'b.txt']}
+        release_note.side_effect = lambda _, path: f'<{path}>'
+
+        ret = t.library._release_notes
+
+        t.assertEqual(
+            ret, {'a.txt': '<a.txt>', 'b.txt': '<b.txt>', 'c.txt': '<c.txt>'}
+        )
+        t.assertEqual(
+            release_note.mock_calls,
+            [
+                call(t.library, 'a.txt'),
+                call(t.library, 'b.txt'),
+                call(t.library, 'c.txt'),
+            ],
+        )
+
+    def test__release_note(t) -> None:
+        t.library._note_codec = Mock(spec=[], return_value='cp1252')
+        for name, data, expected in (
+            ('a text that decodes', None, ('text', '')),
+            ('a byte that does not decode', b'\xe9\x81',
+             ('\xe9\ufffd', 'bytes')),
+            ('a byte after a UTF-8 mark', b'\xef\xbb\xbfa\xff',
+             ('\ufeffa\ufffd', 'mark')),
+            ('a byte after a UTF-16 mark', b'\xff\xfea\x00b',
+             ('a\ufffd', 'mark')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.read_text.reset_mock()
+                t.read_text.side_effect = (
+                    UnicodeDecodeError('utf-8', data, 0, 1, 'fault')
+                    if data
+                    else ['text']
+                )
+
+                ret = t.library._release_note('a.txt')
+
+                t.assertEqual(ret, expected)
+                t.read_text.assert_called_once_with(
+                    'a.txt', encoding='cp1252', errors='strict'
+                )
 
     def test__note_codec(t) -> None:
         t.library._rules = {
@@ -6474,6 +6565,41 @@ class UnreadNoteTests(TestCase):
                     ret,
                     f'note: plan cannot read the start of {subtitles}: an '
                     'ASS script there keeps its extension',
+                )
+
+
+class UndecodedNoteTests(TestCase):
+    """Unit tests for video_library.library._undecoded_note."""
+
+    def test__undecoded_note(t) -> None:
+        for count, readmes in (
+            (1, '1 README.md file'), (2, '2 README.md files')
+        ):  # fmt: skip
+            with t.subTest(count=count):
+                ret = library._undecoded_note(count, 'New/a\t.nfo')
+
+                t.assertEqual(
+                    ret,
+                    f'note: the source of {readmes} holds bytes that do not '
+                    "decode, such as New/a\\t.nfo: set encoding = 'cp437' or "
+                    "'cp1252' in the readme rule of the source",
+                )
+
+
+class MarkedNoteTests(TestCase):
+    """Unit tests for video_library.library._marked_note."""
+
+    def test__marked_note(t) -> None:
+        for count, readmes in (
+            (1, '1 README.md file'), (2, '2 README.md files')
+        ):  # fmt: skip
+            with t.subTest(count=count):
+                ret = library._marked_note(count, 'New/a\t.nfo')
+
+                t.assertEqual(
+                    ret,
+                    f'note: the source of {readmes} holds text after its byte '
+                    'order mark that does not decode, such as New/a\\t.nfo',
                 )
 
 

@@ -55,6 +55,11 @@ class ReadLimitedTests(TestCase):
             )
 
             t.assertEqual(ret, 'n\N{REPLACEMENT CHARACTER}')
+        with (
+            t.subTest('raises on a byte that does not decode'),
+            t.assertRaises(UnicodeDecodeError),
+        ):
+            read_limited(BytesIO(b'n\xff'), 'a/b.nfo', 2, errors='strict')
         for mark, data in (
             ('UTF-8', b'\xef\xbb\xbf\xc3\xa9'),
             ('UTF-16', b'\xff\xfe\xe9\x00'),

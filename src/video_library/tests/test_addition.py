@@ -465,6 +465,7 @@ class AdditionTests(TestCase):
                 None,
                 cut=False,
                 encoding='utf-8',
+                errors='replace',
             )
         with t.subTest('reads a file of a touched folder up to the limit'):
             root.text.reset_mock()
@@ -478,12 +479,13 @@ class AdditionTests(TestCase):
                 5,
                 cut=False,
                 encoding='utf-8',
+                errors='replace',
             )
         with t.subTest('cuts the text at the limit'):
             root.text.reset_mock()
 
             ret = t.addition.read_text(
-                'm/x/x.srt', 9, cut=True, encoding='cp437'
+                'm/x/x.srt', 9, cut=True, encoding='cp437', errors='strict'
             )
 
             t.assertEqual(ret, 'notes')
@@ -493,6 +495,7 @@ class AdditionTests(TestCase):
                 None,
                 cut=True,
                 encoding='cp437',
+                errors='strict',
             )
         with t.subTest('refuses a path outside the scope of the add'):
             root_folder.reset_mock()

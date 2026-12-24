@@ -327,6 +327,7 @@ class Addition:
         *,
         cut: bool = False,
         encoding: str = 'utf-8',
+        errors: str = 'replace',
     ) -> str:
         """Return the text of the file at the listed `path` on the drive.
 
@@ -343,6 +344,8 @@ class Addition:
             bytes in place of a stop. The read then ignores `size`.
         encoding
             The codec of the file, which a byte order mark overrules.
+        errors
+            The error handler of the decode, such as `strict`.
 
         Returns
         -------

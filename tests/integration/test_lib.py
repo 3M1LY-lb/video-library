@@ -2876,6 +2876,78 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
+    def test_note_of_release_notes_that_do_not_decode(t) -> None:
+        for name, keys, data, count in (
+            ('no key', '', b'Caf\xe9\n', 1),
+            ('an undefined byte', "encoding = 'cp1252'\n", b'a\x81\n', 1),
+            ('a code page', "encoding = 'cp1252'\n", b'Caf\xe9\n', 0),
+            ('U+FFFD in the source', '', b'\xef\xbf\xbd\n', 0),
+        ):
+            with t.subTest(name):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                inputs = listed_inputs(
+                    folder,
+                    {'New/notes.nfo': ''},
+                    ['New/notes.nfo', 'New/Film.One.2001.1080p.WEB-DL.mkv'],
+                    "[[rule]]\nmatch = 'notes'\nreadme = true\n"
+                    f"movie = 'film.one.2001'\n{keys}"
+                    "[[rule]]\nmatch = '^New/'\nmovie = 'film.one.2001'\n",
+                )
+                (inputs['texts'] / 'New/notes.nfo').write_bytes(data)
+
+                library = write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+                notes = library.notes
+
+                t.assertEqual(
+                    notes,
+                    [
+                        (
+                            'note: the source of 1 README.md file holds bytes '
+                            'that do not decode, such as New/notes.nfo: set '
+                            "encoding = 'cp437' or 'cp1252' in the readme "
+                            'rule of the source'
+                        )
+                    ]
+                    * count,
+                )
+
+    def test_note_of_release_notes_after_a_byte_order_mark(t) -> None:
+        for name, data in (
+            ('UTF-8', b'\xef\xbb\xbfCaf\xe9\n'),
+            ('UTF-16', b'\xff\xfea\x00\n'),
+        ):
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                inputs = listed_inputs(
+                    folder,
+                    {'New/notes.nfo': ''},
+                    ['New/notes.nfo', 'New/Film.One.2001.1080p.WEB-DL.mkv'],
+                    "[[rule]]\nmatch = 'notes'\nreadme = true\n"
+                    "movie = 'film.one.2001'\nencoding = 'cp437'\n"
+                    "[[rule]]\nmatch = '^New/'\nmovie = 'film.one.2001'\n",
+                )
+                (inputs['texts'] / 'New/notes.nfo').write_bytes(data)
+
+                library = write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+                notes = library.notes
+
+                t.assertEqual(
+                    notes,
+                    [
+                        (
+                            'note: the source of 1 README.md file holds text '
+                            'after its byte order mark that does not decode, '
+                            'such as New/notes.nfo'
+                        )
+                    ],
+                )
+
     def test_release_notes_in_a_code_page(t) -> None:
         note, video = 'New/notes.nfo', 'New/Film.One.2001.mkv'
         readme = 'movies/film.one.2001/README.md'

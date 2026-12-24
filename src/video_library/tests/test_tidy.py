@@ -3965,7 +3965,13 @@ class TidyTests(TestCase):
                 t.assertIs(ret, drops)
 
     def test__no_text(t) -> None:
-        ret = tidy._no_text('shows/x/a.srt', 10, cut=True, encoding='cp437')
+        ret = tidy._no_text(
+            'shows/x/a.srt',
+            10,
+            cut=True,
+            encoding='cp437',
+            errors='strict',
+        )
 
         t.assertEqual(ret, 'files:\n')
 

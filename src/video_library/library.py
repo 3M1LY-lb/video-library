@@ -225,7 +225,16 @@ class _TextReader(Protocol):
         *,
         cut: bool = False,
         encoding: str = 'utf-8',
+        errors: str = 'replace',
     ) -> str: ...
+
+
+class _ReleaseNote(NamedTuple):
+    """The text of a release note, and its fault: `bytes` when a byte does
+    not decode, `mark` when that byte follows a byte order mark, or ''."""
+
+    text: str
+    fault: str = ''
 
 
 class Library:
@@ -2001,6 +2010,26 @@ class Library:
         that its rule names, or UTF-8."""
         return ENCODINGS.get(self._rules[path].encoding, 'utf-8')
 
+    @cached_property
+    def _undecoded_notes(self) -> list[str]:
+        """One line for the new README.md files of `_undecoded_sources` of
+        each fault."""
+        raise NotImplementedError
+
+    def _undecoded_sources(self, fault: str) -> list[str]:
+        """Return the first release note with the `fault` of each new
+        README.md that has one, in the order of the new folders."""
+        raise NotImplementedError
+
+    @cached_property
+    def _release_notes(self) -> dict[str, _ReleaseNote]:
+        """The release notes of the new README.md files, by old path."""
+        raise NotImplementedError
+
+    def _release_note(self, path: str) -> _ReleaseNote:
+        """Return the release note at `path`, from 1 read."""
+        raise NotImplementedError
+
     def _video_of(self, path: str) -> str:
         """Return the video of a subtitle or of a movie `.nfo` file
         (`_found_video`).
@@ -2425,6 +2454,19 @@ def _unread_note(count: int) -> str:
         f'note: plan cannot read the start of {count} {subtitles}: an ASS '
         'script there keeps its extension'
     )
+
+
+def _undecoded_note(count: int, path: str) -> str:
+    """Return the note of the `count` new README.md files with a source
+    that does not decode, such as the release note at `path`."""
+    raise NotImplementedError
+
+
+def _marked_note(count: int, path: str) -> str:
+    """Return the note of the `count` new README.md files with a source
+    whose text after its byte order mark does not decode, such as the
+    release note at `path`."""
+    raise NotImplementedError
 
 
 def _starts_ass_script(text: str) -> bool:

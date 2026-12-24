@@ -225,6 +225,7 @@ class TextCopies:
         *,
         cut: bool = False,
         encoding: str = 'utf-8',
+        errors: str = 'replace',
     ) -> str:
         """Return the text of the copy of the file at the old `path`.
 
@@ -241,6 +242,8 @@ class TextCopies:
             bytes in place of a stop. The read then ignores `size`.
         encoding
             The codec of the file, which a byte order mark overrules.
+        errors
+            The error handler of the decode, such as `strict`.
 
         Raises
         ------
@@ -429,6 +432,7 @@ def read_limited(
     *,
     cut: bool = False,
     encoding: str = 'utf-8',
+    errors: str = 'replace',
 ) -> str:
     """Return the text of a small text file from its open `stream`.
 
@@ -447,12 +451,15 @@ def read_limited(
         in place of a stop. The read then ignores `size`.
     encoding
         The codec of a file without a byte order mark.
+    errors
+        The error handler of the decode, such as `strict`.
 
     Returns
     -------
     str
         The text: UTF-16 after a UTF-16 mark, UTF-8 after a UTF-8 mark,
-        else in `encoding`, with each byte that does not decode as U+FFFD.
+        else in `encoding`. By default, each byte that does not decode
+        gives U+FFFD.
 
     Raises
     ------
