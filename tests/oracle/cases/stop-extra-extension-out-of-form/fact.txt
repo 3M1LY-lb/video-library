@@ -1,0 +1,1 @@
+Stop of plan: the extension of a file in extras/ of a film folder that gets a new name holds a space.

@@ -119,6 +119,8 @@ LABEL_NUMBER_TAGS = re.compile(
 )
 SUBTITLE_TRACK = re.compile(r'(\d+)_')
 FACT_NAMES = ('source', 'edition', 'group')
+# The way out of a stop at a file that is no video.
+_ACTION_RULE = '; give it an action rule above each rule that fits it'
 
 
 class Placement:
@@ -261,7 +263,8 @@ class Placement:
         Raises
         ------
         ValueError
-            The new name has no stem, or a new folder has no name.
+            The new name has no stem, a new folder has no name, or `check`
+            refuses the extension.
         """
         _, *folders, _ = self._extras_place.inner.split('/')
         new_folders = [
@@ -273,8 +276,7 @@ class Placement:
     def _new_part(self, old: str, fault: str) -> str:
         """Return the new name of a part of the path (`_new_name`), with a
         way out in the stop."""
-        way_out = '; give it an action rule above each rule that fits it'
-        return _new_name(old, fault, self._path, self._rule, way_out)
+        return _new_name(old, fault, self._path, self._rule, _ACTION_RULE)
 
     @property
     def _extra_file_name(self) -> str:
@@ -282,8 +284,23 @@ class Placement:
         `.nomedia` has no stem and stays."""
         if self._file_name.lower() == '.nomedia':
             return '.nomedia'
-        suffix = f'.{self.extension}' if self.extension else ''
-        return f'{self._new_part(self._stem, "name without a stem")}{suffix}'
+        return f'{self._extra_stem}{self._extra_suffix}'
+
+    @property
+    def _extra_stem(self) -> str:
+        """The new stem of a file of the kind `extra_file`."""
+        return self._new_part(self._stem, 'name without a stem')
+
+    @property
+    def _extra_suffix(self) -> str:
+        """The extension of a file of the kind `extra_file` after its dot, or
+        an empty text."""
+        if not self.extension:
+            return ''
+        if not NAME.fullmatch(self.extension):
+            fault = 'name with an extension outside a-z and 0-9'
+            raise _name_error(fault, self._path, self._rule, _ACTION_RULE)
+        return f'.{self.extension}'
 
     @property
     def _extras_place(self) -> LibraryPath:
@@ -880,11 +897,16 @@ def _new_name(
     or digit."""
     name = slug(old)
     if not name:
-        raise ValueError(
-            f'new {fault} in the rule {rule.match.pattern!r}: '
-            f'{escaped(path)}{way_out}'
-        )
+        raise _name_error(fault, path, rule, way_out)
     return name
+
+
+def _name_error(fault: str, path: str, rule: Rule, way_out: str) -> ValueError:
+    """Return the error of a new name of `path` with `fault`."""
+    return ValueError(
+        f'new {fault} in the rule {escaped(repr(rule.match.pattern))}: '
+        f'{escaped(path)}{way_out}'
+    )
 
 
 class ShowFile(Protocol):
