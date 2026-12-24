@@ -2590,15 +2590,22 @@ class FilmTidy(_Tidy):
     def _name_way(self) -> str:
         """The step that gives the film of the folder a name of its own: its
         library name, or a name by hand, which needs the year of the film.
+        When the folder has the library name, a pin of it tells the film. A
+        year in the name of a film without a year brings the question back.
         Raises as `_entry` does."""
-        if not self._needs_hand_name:
-            return f'rename the folder by hand to {self._movie}'
+        if self._needs_hand_name:
+            if self._entry.year is None:
+                return (
+                    'look up the film with its year, hand over the answer '
+                    f"with 'lookup take', {self._hand_way}"
+                )
+            return self._hand_way
+        if self._movie == slug(self._name):
+            pin = self._held_name.pin(self._entry)
+            return f"pin the name to the film{self._other_year} with '{pin}'"
         if self._entry.year is None:
-            return (
-                'look up the film with its year, hand over the answer with '
-                f"'lookup take', {self._hand_way}"
-            )
-        return self._hand_way
+            return f'rename the folder by hand to {slug(self._entry.title)}'
+        return f'rename the folder by hand to {self._movie}'
 
     @property
     def _year_way(self) -> str:
@@ -2749,24 +2756,26 @@ class FilmTidy(_Tidy):
         """The words ` of <year>` of the cache film when its year differs
         from the year of the folder name, ` without a year` when it has no
         year, or '': only the look-up by the title alone or a pin finds
-        such a film. A film without a year fits the name when its title ends
-        in the year word, or when it shares the name with `_year_film`. Raises
-        as `_entry` does."""
+        such a film. A film without a year can fit the name (`_fits_name`).
+        Raises as `_entry` does."""
         if self._year is None or self._entry.year == self._year:
             return ''
-        if self._entry.year is None and self._film_folder.has_year_word(
-            self._entry
-        ):
-            return ''
-        if self._entry.year is None and self._shares_name:
+        if self._entry.year is None and self._fits_name:
             return ''
         return _film_year(self._entry)
 
     @property
-    def _shares_name(self) -> bool:
-        """Whether the name of the target folder is the library name of its
-        film and also fits `_year_film`. Raises as `_entry` does."""
-        return bool(self._year_film) and self._movie == slug(self._name)
+    def _fits_name(self) -> bool:
+        """Whether the name of the target folder fits its film without a
+        year: the title of the film ends in the year word, or the film shares
+        its library name with `_year_film`. Beside `_year_film`, only a pin of
+        the whole name tells the film. Raises as `_entry` does."""
+        has_year_word = self._film_folder.has_year_word(self._entry)
+        if not self._year_film:
+            return has_year_word
+        return self._cache.is_pinned('movie', self._name) and (
+            has_year_word or self._movie == slug(self._name)
+        )
 
     @property
     def _name_owner(self) -> str:

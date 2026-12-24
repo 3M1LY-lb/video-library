@@ -4812,6 +4812,11 @@ that rename: follow the 3 steps above for such a name. When the cache also holds
 no year of it, the line first asks for a look-up of the film with its year,
 because the name by hand holds the year.
 
+The same question comes when a pin of the title alone gives the folder to a film
+without a year. When the name of the folder is also the library name of that
+film, the line gives 1 pin of the whole folder name for each of the 2 films.
+Else the new name in the line is the title alone, such as `tale.long`.
+
 On another miss, hand over the TMDb answer with `lookup take`, or pin 1 film
 with the `lookup pin` command of the line, where `<id>` stands for the
 TMDb id of the film. Then run `tidy` again into a new folder. A title
