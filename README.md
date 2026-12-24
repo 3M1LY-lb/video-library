@@ -697,8 +697,55 @@ changes no mode and no owner.
   A later step adds its data to `state` and to the `facts` of an entry
   without a new version, so the load accepts an unknown member there
   and refuses one elsewhere.
-- The stream table holds a header line, then 0 or 1 `mediainfo` row per video.
-  A line feed ends each line, and no other character ends a line.
+- The stream table holds a header line, then 0 or 1 row per video, as a
+  stream reader reports it. A line feed ends each line, and no other
+  character ends a line. An empty line below the header line is no row, and
+  the tool skips it. A tab stands between 2 fields, and each row has a path
+  and a field for each column of the header line. The header line names
+  these columns in any order, and the tool skips each other column:
+  - `path`: the path of the video, as listed.
+  - `container`: the container format.
+  - `video_format`: the format of the video track.
+  - `width` and `height`: a number of 1 to 9 digits each, or 2 empty
+    fields.
+  - `bit_depth`: a number of 1 to 9 digits, or an empty field.
+  - `hdr_format`: the HDR formats, with ` / ` between 2 formats.
+  - `audio`: each audio track as `<Language>:<Format>:<Channels>:<Title>`,
+    with ` | ` between 2 tracks. A language and a format hold no colon, and
+    no part holds ` | `. `<Channels>` is a number, such as `6`, or 2
+    numbers, such as `8 / 6`, and `INFO.yaml` takes the first. It can be
+    empty, and `INFO.yaml` then takes the format alone, such as `AAC`.
+
+  A table without a row needs only the column `path`. The tool skips a
+  field after the last column, and of 2 columns with 1 name it reads the
+  last.
+  `plan` and `add` stop at a table out of form. `plan` checks the table when
+  it looks up the first video, so a plan that looks up no video takes a
+  table out of form. Each stop line and its remedy:
+  - `line 1 of the streams file is empty; give it the columns: <columns>`:
+    write the header line.
+  - `line <n> of the streams file holds a carriage return; end each line
+    with a line feed alone`: write the table without carriage returns.
+  - `the streams file lacks the columns: <columns>; name each in line 1 and
+    give each row its field`: add the columns.
+  - `line <n> of the streams file holds no path; remove the line, or give it
+    a path`: do so. A line of tabs alone is a row without a path.
+  - `line <n> of the streams file lacks a field; give the row a field for
+    each column of line 1`: add the field, also when it is empty.
+  - `the streams file names a path twice: <path>; keep 1 of line <n> and
+    line <n>`: remove the row that is out of date.
+  - `line <n> of the streams file holds a <column> that is not a number of
+    1 to 9 digits: <value>, for <path>; correct it, or leave <columns>
+    empty`: correct the width, the height, or the bit depth.
+  - `line <n> of the streams file holds a width without a height: <value>,
+    for <path>; give both or leave both empty`: do so. The line of a height
+    without a width reads the same way.
+  - `line <n> of the streams file holds an audio track out of form: <track>,
+    for <path>; give each track as
+    <Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, as 8 / 6,
+    or empty, and with ' | ' only between 2 tracks`: correct the track, or
+    replace the ` | ` inside its title.
+
   A video whose `container` field is empty, or holds only white space and
   control characters, opens the case `stream-unreadable`.
   A video without a row takes the stream keys of its old entry in the old
@@ -3157,12 +3204,8 @@ command again. Each stop line and its remedy:
   add compares only the files.
 - `plan stopped: bad table <file>: more than 1048576 bytes; a table of at
   most 1048576 bytes`: give a smaller streams file.
-- `plan stopped: the streams file lacks the columns: <columns>`: add
-  the columns to the header line.
-- `plan stopped: line <n> of the streams file lacks a field`: give each
-  row a field for each column.
-- `plan stopped: the streams file names a path twice: <path>`: keep 1
-  row of the path.
+- `plan stopped: <stop>`: a stop at a stream table out of form. Do what
+  the line names (see [Inputs](#inputs)).
 - `plan stopped: the streams file names a path that is not a file of an
   arrival: <path>`: remove the row, or give its arrival folder.
 - `plan stopped: <reason>`: a walk, a read, or the plan stops. Fix what

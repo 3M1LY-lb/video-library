@@ -6,7 +6,6 @@ description: Read this guide before the first video-library command of a run.
 # video-library
 
 `video-library` makes a rename plan from the listing of a media drive.
-Its drive commands apply, verify, and undo that plan.
 
 ## Use
 
@@ -115,7 +114,7 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
   - `video_format`, `width`, `height`, `bit_depth`, `hdr_format`: the
     values of the first video track of `mediainfo --Output=JSON <file>`.
   - `audio`: each audio track as `<Language>:<Format>:<Channels>:<Title>`,
-    with ` | ` between tracks.
+    with ` | ` between tracks. `<Channels>` is `6`, `8 / 6`, or empty.
 - `--damage <file>`: no header line. One line per damaged or suspect
   file: the path, the size, the match kind, and the evidence. The
   evidence `TRUNCATED` gives `truncated`, `short copy` and `suspect` give
