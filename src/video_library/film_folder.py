@@ -183,9 +183,18 @@ class FilmFolder:
         Returns
         -------
         str
-            The name of the `FilmTitle` of the film.
+            The name of the `FilmTitle` of the film. A year word of a title
+            of the film gives no year.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache folder is a symbolic link.
         """
-        return FilmTitle(entry.title, entry.year, self.year).name
+        year = None if self.has_year_word(entry) else self.year
+        return FilmTitle(entry.title, entry.year, year).name
 
 
 def film_videos(folder: str, paths: Iterable[str]) -> list[str]:
