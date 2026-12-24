@@ -6,6 +6,7 @@ from typing import NamedTuple, NoReturn
 from xml.parsers.expat import ExpatError, ParserCreate
 
 from .catalog import CollectionTable, Rule
+from .controls import quoted_if_needed
 
 # The most bytes that the plan reads of the text copy of a `.nfo` file.
 NFO_LIMIT = 1_048_576
@@ -305,7 +306,8 @@ class _Outline:
 def _refuse_doctype(path: str, *_: object) -> NoReturn:
     """Raise ValueError for the DOCTYPE of the `.nfo` file at `path`."""
     raise ValueError(
-        f'.nfo file with a DOCTYPE: {path}; give it a rule with '
+        f'.nfo file with a DOCTYPE: {quoted_if_needed(path)}; give it a '
+        'rule with '
         "action = 'keep' (it stays at its path) or 'remove' (it moves under "
         '_removed/) above each rule that fits it'
     )

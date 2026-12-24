@@ -20,10 +20,10 @@ FIRST_FIELD_CALLS = frozenset(('pin_command', 'slug', 'counted', 'len'))
 # module leaves the set when it takes the form.
 WAITING = frozenset(
     (
-        'addition.py', 'apply.py', 'batch.py', 'carryover.py', 'check.py',
+        'addition.py', 'apply.py', 'carryover.py', 'check.py',
         'cli.py', 'drive.py', 'files.py', 'film_title.py', 'folder_name.py',
-        'info.py', 'journal.py', 'lib.py', 'library.py', 'listing.py',
-        'names.py', 'nfo.py', 'placement.py', 'reading.py', 'renewal.py',
+        'info.py', 'journal.py', 'lib.py', 'library.py',
+        'names.py', 'nfo.py', 'placement.py', 'reading.py',
         'stream_reader.py', 'tidy.py', 'tmdb.py', 'wholefile.py',
     )
 )  # fmt: skip

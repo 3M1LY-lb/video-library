@@ -3,7 +3,7 @@
 from functools import cached_property
 from typing import NamedTuple, Protocol
 
-from .controls import CONTROLS, escaped
+from .controls import CONTROLS, quoted, quoted_if_needed
 
 
 class ListedFile(NamedTuple):
@@ -71,7 +71,7 @@ class Listing:
                 )
             kind, size, path = fields
             if kind not in ('f', 'd'):
-                raise ValueError(f'bad listing line: {kind!r}')
+                raise ValueError(f'bad listing line: {quoted(kind)}')
             problem = path_problem(path)
             if problem:
                 raise ValueError(f'listing {problem}')
@@ -79,7 +79,7 @@ class Listing:
                 size_in_bytes = int(size)
             except ValueError as error:
                 raise ValueError(
-                    f"bad --listing line {number}: size '{escaped(size)}'; "
+                    f'bad --listing line {number}: size {quoted(size)}; '
                     'a whole number of bytes'
                 ) from error
             rows.append((kind, size_in_bytes, path))
@@ -103,7 +103,7 @@ def path_problem(path: str, cut: int | None = None) -> str:
     str
         The problem of a path that is absolute, has a `.`, `..` or empty
         part, or holds a control character, U+FFFE, or U+FFFF, with the
-        path in its escape form, or ''.
+        path in the form that `quoted_if_needed` gives, or ''.
     """
     parts = path.split('/')
     if path.startswith('/'):
@@ -121,4 +121,4 @@ def path_problem(path: str, cut: int | None = None) -> str:
         )
     else:
         return ''
-    return f'path {reason}: {escaped(path)}'
+    return f'path {reason}: {quoted_if_needed(path, cut)}'

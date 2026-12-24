@@ -5,7 +5,7 @@ from functools import cached_property
 
 from .carryover import Carryover
 from .catalog import Rule
-from .controls import escaped
+from .controls import quoted_if_needed, quoted_list
 from .health import DamageRecord
 from .info import (
     ATTRIBUTES,
@@ -18,6 +18,7 @@ from .paths import VIDEOS, Layout
 from .placement import Placement, Show
 from .streams import StreamTable
 from .tree import LibraryTree
+from .wholefile import SHOWN_PATH
 
 
 class InfoRenewal:
@@ -69,9 +70,10 @@ class InfoRenewal:
             kind = self._placements[path].kind
             key = 'name' if kind == 'extra' else 'label'
             raise ValueError(
-                f'files of one name in {escaped(info)}: {escaped(path)}, '
-                f'{escaped(kept)}; the plan keeps the second file; give the '
-                f'first a rule with the key {key}'
+                f'files of one name in {quoted_if_needed(info)}: '
+                f'{quoted_if_needed(path)}, {quoted_if_needed(kept)}; '
+                'the plan keeps the second file; '
+                f'give the first a rule with the key {key}'
             )
         return self._info_texts
 
@@ -158,14 +160,16 @@ class InfoRenewal:
             Two rules give two values of `held_titles` to one new file.
         """
         if self._carryover.leaving_files:
-            names = escaped(', '.join(self._carryover.leaving_files))
+            names = quoted_list(self._carryover.leaving_files, SHOWN_PATH)
             raise ValueError(
                 f'kept entries of files that leave their folder: {names}'
             )
         if self._new_namesakes:
             path, videos = self._new_namesakes[0]
-            names = escaped(', '.join(videos))
-            raise ValueError(f'files of one name in {escaped(path)}: {names}')
+            raise ValueError(
+                f'files of one name in {quoted_if_needed(path)}: '
+                f'{quoted_list(videos, SHOWN_PATH)}'
+            )
         items: dict[str, list[tuple[str, InfoItem]]] = {}
         for path in self._videos:
             target = self._targets[path]

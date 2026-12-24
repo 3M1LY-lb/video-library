@@ -10,7 +10,7 @@ from types import NoneType
 from typing import Any, Protocol
 
 from .apply import counted
-from .controls import escaped
+from .controls import SHOWN_VALUE, quoted, quoted_if_needed, typed
 from .files import (
     BadFile,
     read_whole,
@@ -26,7 +26,6 @@ from .wholefile import (
     BadMember,
     finite_number,
     members,
-    shown,
     write_whole,
 )
 
@@ -203,7 +202,8 @@ class SaveFile:
             if path in entries:
                 raise ValueError(
                     f'{self._stop_head}: files entry {number}: path listed 2 '
-                    f'times: {shown(path, SHOWN_PATH)}; one entry per path'
+                    f'times: {quoted_if_needed(path, SHOWN_PATH)}; one entry '
+                    'per path'
                 )
             entries[path] = entry
         return entries
@@ -233,13 +233,13 @@ class SaveFile:
         if self._unknown_members:
             raise ValueError(
                 f'{self._stop_head}: unknown member '
-                f'{shown(dumps(self._unknown_members[0]))}; a JSON object '
-                'with format, version, root, state and files'
+                f'{quoted_if_needed(self._unknown_members[0], SHOWN_VALUE)}; '
+                'a JSON object with format, version, root, state and files'
             )
-        if self._format != f'format {dumps(_FORMAT)}, version {_VERSION}':
+        if self._format != f'format {quoted(_FORMAT)}, version {_VERSION}':
             raise ValueError(
                 f'{self._stop_head}: {self._format}; the tool reads format '
-                f'{dumps(_FORMAT)}, version {_VERSION}'
+                f'{quoted(_FORMAT)}, version {_VERSION}'
             )
         if type(self._document['files']) is not list:
             raise ValueError(f'{self._stop_head}: files; a list of entries')
@@ -281,13 +281,13 @@ class SaveFile:
     def _stop_head(self) -> str:
         """The start of a stop line on the document."""
         if self._source is not None:
-            return f'bad listing {escaped(str(self._source))}'
+            return f'bad listing {quoted_if_needed(str(self._source))}'
         return f'bad save file {self._name}'
 
     @property
     def _name(self) -> str:
         """The path of the save file, as a stop line prints it."""
-        return escaped(str(self._path))
+        return quoted_if_needed(str(self._path))
 
     @property
     def _missing_members(self) -> list[str]:
@@ -312,8 +312,8 @@ class SaveFile:
         """The format and the version of the document, as a stop line
         shows them."""
         return (
-            f'format {shown(dumps(self._document["format"]))}, version '
-            f'{shown(dumps(self._document["version"]))}'
+            f'format {typed(self._document["format"], SHOWN_VALUE)}, version '
+            f'{typed(self._document["version"], SHOWN_VALUE)}'
         )
 
     def _entry(self, number: int, value: Any) -> dict[str, Any]:
@@ -334,52 +334,52 @@ class SaveFile:
         if not isinstance(path, str) or not path:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: path '
-                f'{shown(dumps(path))}; a non-empty text'
+                f'{typed(path, SHOWN_VALUE)}; a non-empty text'
             )
-        problem = path_problem(path)
+        problem = path_problem(path, SHOWN_PATH)
         if problem:
             raise ValueError(
-                f'{self._stop_head}: files entry {number}: '
-                f'{shown(problem, SHOWN_PATH)}; a path inside the root'
+                f'{self._stop_head}: files entry {number}: {problem}; a path '
+                'inside the root'
             )
+        shown_path = quoted_if_needed(path, SHOWN_PATH)
         if value['kind'] not in ('f', 'd'):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: kind of '
-                f'{shown(path, SHOWN_PATH)}: '
-                f'{shown(dumps(value["kind"]))}; f for a file or d for a '
-                'folder'
+                f'{shown_path}: {typed(value["kind"], SHOWN_VALUE)}; f for a '
+                'file or d for a folder'
             )
         size = value['size']
         if type(size) is not int or size < 0:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: size of '
-                f'{shown(path, SHOWN_PATH)}: {shown(dumps(size))}; a '
+                f'{shown_path}: {typed(size, SHOWN_VALUE)}; a '
                 'whole number of bytes, 0 or more'
             )
         if size > _LARGEST:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: size of '
-                f'{shown(path, SHOWN_PATH)}: {shown(dumps(size))}; a '
+                f'{shown_path}: {typed(size, SHOWN_VALUE)}; a '
                 f'whole number of bytes, at most {_LARGEST}'
             )
         mtime = value['mtime_ns']
         if mtime is not None and (type(mtime) is not int or mtime < 0):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
-                f'{shown(path, SHOWN_PATH)}: {shown(dumps(mtime))}; a '
+                f'{shown_path}: {typed(mtime, SHOWN_VALUE)}; a '
                 'whole number of nanoseconds, 0 or more, or null'
             )
         if mtime is not None and mtime > _LARGEST:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
-                f'{shown(path, SHOWN_PATH)}: {shown(dumps(mtime))}; a '
+                f'{shown_path}: {typed(mtime, SHOWN_VALUE)}; a '
                 f'whole number of nanoseconds, at most {_LARGEST}'
             )
         if type(value['facts']) is not dict:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: facts of '
-                f'{shown(path, SHOWN_PATH)}: '
-                f'{shown(dumps(value["facts"]))}; an object'
+                f'{shown_path}: {typed(value["facts"], SHOWN_VALUE)}; an '
+                'object'
             )
         return value
 
@@ -437,9 +437,14 @@ class SaveFile:
         """The line of `inspect status` that names the listing and its
         change time."""
         return (
-            f'listing: {shown(self._listing_state["path"], SHOWN_PATH)}, '
+            f'listing: {self._listing_path}, '
             f'modified {self._listing_state["modified"]}'
         )
+
+    @property
+    def _listing_path(self) -> str:
+        """The path of the listing, as `inspect status` prints it."""
+        return quoted_if_needed(self._listing_state['path'], SHOWN_PATH)
 
     @property
     def _listing_state(self) -> dict[str, str]:
