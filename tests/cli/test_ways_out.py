@@ -1107,6 +1107,29 @@ class WaysOutTests(TestCase):
                 t.assert_settled(other)
                 t.assertIn('path=movies/tale.2001/', other.stdout)
 
+    def test_identify_film_cut_arrival(t) -> None:
+        arrival = 'Tale.Extended.2001.1080p-GRP'
+        tale = film_document({'title': 'Tale', 'year': 2001}, 1002)
+        t.write_films(['movies/other.2001'], [tale])
+
+        # Each cycle follows 1 way out of the question.
+        asked = t.identify(arrival)
+        refused = t.add(arrival)
+        [flag] = re.findall(r'(--id \d+) for that title', asked.stdout)
+        ret = t.add(arrival, *flag.split())
+
+        t.assertEqual(asked.stdout.count('question:'), 1, asked.stdout)
+        t.assertIn('1 arrival with a question; no plan', refused.stdout)
+        t.assert_settled(ret)
+        t.assertIn('path=movies/tale.2001/', ret.stdout)
+
+        facts = {'title': 'Tale Extended', 'year': 2001}
+        store(t.base / 'cache', film_document(facts))
+        ret = t.identify(arrival)
+
+        t.assertIn('id=1001\ttitle=Tale Extended\t', ret.stdout)
+        t.assertNotIn('Kodi cuts words', ret.stdout)
+
     def test_identify_folder_of_another_film(t) -> None:
         for ident, title in ((1001, 'Tale Extended'), (1002, 'Tale')):
             facts = {'title': title, 'year': 2001}

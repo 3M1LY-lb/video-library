@@ -128,39 +128,77 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    @patch(f'{SRC}.ReleaseName', autospec=True)
-    def test__title(t, release_name: Mock) -> None:
-        t.identity._name_read = ('S1 S05', '2001')
-        with t.subTest('keeps the title of a film'):
-            t.identity._kind = FILM
+    def test__title(t) -> None:
+        t.identity._kept_names = ['F1 S05', 'F1']
+        for label, held, expected in (
+            ('takes a title of the entry', ['F1 S05', 'F1'], 'F1 S05'),
+            ('takes the title that Kodi reads', [], 'F1'),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_title', None)
+                t.identity._held_titles = held
 
-            ret = t.identity._title
+                ret = t.identity._title
 
-            t.assertEqual(ret, 'S1 S05')
+                t.assertEqual(ret, expected)
 
-        t.identity._held_titles = []
-        with t.subTest('ends before the season word of a series'):
-            vars(t.identity).pop('_title', None)
-            t.identity._kind = SERIES
-            release_name.return_value.show_names = ['S1 S05', 'S1']
+    def test__ends_title(t) -> None:
+        for text, expected in (('2001', True), ('', False)):
+            with t.subTest(text=text):
+                vars(t.identity).pop('_ends_title', None)
+                t.identity._name_read = ('F1', text)
 
-            ret = t.identity._title
+                ret = t.identity._ends_title
 
-            t.assertEqual(ret, 'S1')
-            release_name.assert_called_once_with('S1 S05')
-
-        with t.subTest('takes the title of a series that the entry holds'):
-            vars(t.identity).pop('_title', None)
-            t.identity._held_titles = ['S1 S05', 'S1']
-
-            ret = t.identity._title
-
-            t.assertEqual(ret, 'S1 S05')
+                t.assertIs(ret, expected)
 
     @patch(f'{SRC}.ReleaseName', autospec=True)
-    def test__held_titles(t, release_name: Mock) -> None:
-        release_name.return_value.show_names = ['S1 S05', 'S1', 'S']
-        t.identity._name_read = ('S1 S05', '2001')
+    @patch(f'{SRC}.kept_title', autospec=True, return_value='F1')
+    def test__kept_names(t, kept_title: Mock, release_name: Mock) -> None:
+        release_name.return_value.show_names = ['F1 S05', 'F1']
+        t.identity._name_read = ('F1 Pal', '2001')
+        for label, kind, expected in (
+            ('the title of a film', FILM, ['F1']),
+            ('the names of a series', SERIES, ['F1 S05', 'F1']),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_kept_names', None)
+                t.identity._kind = kind
+
+                ret = t.identity._kept_names
+
+                t.assertEqual(ret, expected)
+        kept_title.assert_called_with('F1 Pal')
+        release_name.assert_called_once_with('F1')
+
+    def test__names(t) -> None:
+        t.identity._kind = FILM
+        t.identity._kept_names = ['F1']
+        for label, cut, expected in (
+            ('the whole title of a film', 'F1', ['F1 Pal']),
+            ('the kept title without a cut word', '', ['F1']),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_names', None)
+                t.identity._title_read = identity.TitleRead('F1 Pal', cut)
+
+                ret = t.identity._names
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.read_title', autospec=True)
+    def test__title_read(t, read_title: Mock) -> None:
+        t.identity._kind = FILM
+        t.identity._name_read = ('F1 Pal', '2001')
+
+        ret = t.identity._title_read
+
+        t.assertIs(ret, read_title.return_value)
+        read_title.assert_called_once_with('F1 Pal')
+
+    def test__held_titles(t) -> None:
+        t.identity._names = ['S1 Pal', 'S1 S05']
+        t.identity._kept_names = ['S1', 'S']
         entry = Mock(spec=identity.Entry, names={'s1.s05', 's1'})
         for label, held, expected in (
             ('gives each title of the entry', entry, ['S1 S05', 'S1']),
@@ -499,9 +537,8 @@ class IdentityTests(TestCase):
 
             t.assertIsNone(ret)
 
-    @patch.object(identity.Identity, '_answer_of', autospec=True)
     @patch.object(identity.Identity, '_lookup', autospec=True)
-    def test__answer(t, lookup: Mock, answer_of: Mock) -> None:
+    def test__kept_answer(t, lookup: Mock) -> None:
         entry = Mock(spec=identity.Entry, year=2002, id=1001)
         hit = identity._Answer([['film']], entry, '')
         dated = identity._Answer([['miss: d']], None, NO_ENTRY)
@@ -516,45 +553,139 @@ class IdentityTests(TestCase):
             entry,
             'question: the name gives 2001 and the cache gives 2002: --id 1001',
         )
-        for label, keys, year, answers, expected, years in (
-            ('returns a hit', {}, 2001, [hit], hit, [2001]),
-            ('returns candidates', {}, 2001, [two], two, [2001]),
-            ('returns a miss without a year', {}, None, [dated], dated, [None]),
-            ('asks of another year', {}, 2001, [dated, hit], later, [2001, None]),
-            ('returns candidates of any year', {}, 2001, [dated, two], two, [2001, None]),
-            ('returns the miss of the year', {}, 2001, [dated, undated], dated, [2001, None]),
-            ('returns the miss beside a show of the year', {}, 2002, [dated, hit], dated, [2002, None]),
+        for label, year, answers, expected, years in (
+            ('returns a hit', 2001, [hit], hit, [2001]),
+            ('returns candidates', 2001, [two], two, [2001]),
+            ('returns a miss without a year', None, [dated], dated, [None]),
+            ('asks of another year', 2001, [dated, hit], later, [2001, None]),
+            ('returns candidates of any year', 2001, [dated, two], two, [2001, None]),
+            ('returns the miss of the year', 2001, [dated, undated], dated, [2001, None]),
+            ('returns the miss beside a show of the year', 2002, [dated, hit], dated, [2002, None]),
         ):  # fmt: skip
             with t.subTest(label):
-                vars(t.identity).pop('_answer', None)
+                vars(t.identity).pop('_kept_answer', None)
                 lookup.reset_mock()
-                t.identity._keys = keys
                 t.identity._year = year
+                t.identity._kept_names = ['F1']
                 lookup.side_effect = answers
+
+                ret = t.identity._kept_answer
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    lookup.mock_calls,
+                    [call(t.identity, ['F1'], y) for y in years],
+                )
+
+    @patch.object(identity.Identity, '_answer_of', autospec=True)
+    @patch.object(identity.Identity, '_cut_question', autospec=True)
+    def test__answer(t, cut_question: Mock, answer_of: Mock) -> None:
+        entry = Mock(spec=identity.Entry)
+        hit = identity._Answer([['film']], entry, '')
+        miss = identity._Answer([['miss: w']], None, NO_ENTRY)
+        kept_miss = identity._Answer([['miss: k']], None, NO_ENTRY)
+        two = identity._Answer([['candidate']], None, 'question: 2')
+        asks = identity._Answer([['miss: w']], None, cut_question.return_value)
+        t.identity._keys = {}
+        t.identity._names = ['F1 Pal']
+        for label, whole, ends, kept, expected in (
+            ('a hit of the whole title', hit, True, two, hit),
+            ('candidates of the whole title', two, True, hit, two),
+            ('a hit of the kept title', miss, True, hit, asks),
+            ('a hit without a year', miss, False, hit, hit),
+            ('a question of the kept title', miss, True, two, two),
+            ('2 misses', miss, True, kept_miss, kept_miss),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_answer', None)
+                t.identity._kept_names = ['F1']
+                t.identity._whole_answer = whole
+                t.identity._kept_answer = kept
+                t.identity._ends_title = ends
 
                 ret = t.identity._answer
 
                 t.assertEqual(ret, expected)
-                t.assertEqual(
-                    lookup.mock_calls, [call(t.identity, y) for y in years]
-                )
+        cut_question.assert_called_once_with(t.identity, entry)
+
+        with t.subTest('a name without a cut word'):
+            vars(t.identity).pop('_answer', None)
+            t.identity._kept_names = ['F1 Pal']
+            t.identity._whole_answer = hit
+
+            ret = t.identity._answer
+
+            t.assertIs(ret, kept_miss)
 
         with t.subTest('reads the entry of --id'):
             vars(t.identity).pop('_answer', None)
-            lookup.reset_mock()
             t.identity._keys = {'tmdb': 1001}
 
             ret = t.identity._answer
 
             t.assertIs(ret, answer_of.return_value)
             answer_of.assert_called_once_with(t.identity, 1001, [])
-            lookup.assert_not_called()
+
+    @patch.object(identity.Identity, '_lookup', autospec=True)
+    def test__whole_answer(t, lookup: Mock) -> None:
+        later, bare = (
+            Mock(spec=identity.Entry, year=year, id=1001)
+            for year in (2005, None)
+        )
+        hit = identity._Answer([['film']], later, '')
+        undated = identity._Answer([['film']], bare, '')
+        miss = identity._Answer([['miss: w']], None, NO_ENTRY)
+        asks = undated._replace(
+            question='question: the name gives 2001 and the cache gives none: '
+            '--id 1001'
+        )
+        t.identity._names = ['F1 Pal']
+        for label, year, answers, expected in (
+            ('a hit', 2001, [hit], hit),
+            ('a miss without a year', None, [miss], miss),
+            ('a title without a year', 2001, [miss, undated], asks),
+            ('a title of another year', 2001, [miss, hit], miss),
+            ('2 misses', 2001, [miss, miss], miss),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_whole_answer', None)
+                lookup.reset_mock()
+                lookup.side_effect = answers
+                t.identity._year = year
+
+                ret = t.identity._whole_answer
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    lookup.mock_calls,
+                    [
+                        call(t.identity, ['F1 Pal'], asked)
+                        for asked in (year, None)[: len(answers)]
+                    ],
+                )
+
+    def test__cut_question(t) -> None:
+        entry = Mock(spec=identity.Entry, id=1002, title='F1', year=2001)
+        t.identity._names = ['F1 Pal S05', 'F1 Pal']
+        for year, words in ((2001, "'f1 pal' of 2001"), (None, "'f1 pal'")):
+            with t.subTest(year=year):
+                t.identity._year = year
+
+                ret = t.identity._cut_question(entry)
+
+                t.assertEqual(
+                    ret,
+                    'question: Kodi cuts words of the arrival name, and the '
+                    f"cache holds no {words}, but 'F1' of 2001: --id 1002 for "
+                    'that title (for another title, its id), or lookup take '
+                    '--answer <file> for '
+                    "'f1 pal'",
+                )
 
     @patch.object(identity.Identity, '_answer_of', autospec=True)
     @patch(f'{SRC}.show_id', autospec=True, return_value=1002)
     def test__lookup(t, show_id: Mock, answer_of: Mock) -> None:
         t.identity._kind = FILM
-        t.identity._title = 'F1'
         with t.subTest('returns the entry after the pins of the title'):
             t.cache.pinned = ['pin\tkind=movie\tname=f0\tid=1000']
 
@@ -564,7 +695,7 @@ class IdentityTests(TestCase):
 
             t.cache.find.side_effect = pinned
 
-            ret = t.identity._lookup(2001)
+            ret = t.identity._lookup(['F1'], 2001)
 
             t.assertIs(ret, answer_of.return_value)
             t.cache.find.assert_called_once_with('movie', 'F1', 2001)
@@ -574,11 +705,10 @@ class IdentityTests(TestCase):
 
         with t.subTest('finds a series by each of its names'):
             t.identity._kind = SERIES
-            t.identity._name_read = ('S1 S05', '1999')
             t.cache.pinned = []
             answer_of.reset_mock()
 
-            ret = t.identity._lookup(1999)
+            ret = t.identity._lookup(['S1 S05', 'S1'], 1999)
 
             t.assertIs(ret, answer_of.return_value)
             show_id.assert_called_once_with(
@@ -602,7 +732,7 @@ class IdentityTests(TestCase):
             with t.subTest(label):
                 t.cache.find.side_effect = identity.Miss(*lines)
 
-                ret = t.identity._lookup(None)
+                ret = t.identity._lookup(['F1'], None)
 
                 t.assertEqual(
                     ret,

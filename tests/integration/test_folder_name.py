@@ -69,6 +69,80 @@ def tidied(base: Path, folder: str) -> int:
     ]
 
 
+class CutTitleTests(TestCase):
+    """Integration tests for video_library.identity.Identity: an arrival
+    name with a word that Kodi cuts."""
+
+    def setUp(t) -> None:
+        t.base = scratch(t)
+
+    def assert_title(
+        t, kind: str, name: str, titles: list[dict[str, Any]], expected: str
+    ) -> None:
+        """Assert that identify prints `expected` for the arrival `name`
+        beside the cache entries `titles`, and asks about the cut words only
+        when `expected` is that question."""
+        base = t.base / str(len(list(t.base.iterdir())))
+        base.mkdir()
+        write_library(base, ['movies/other.2001'], titles)
+
+        ret = identified(base, kind, name)
+
+        t.assertIn(expected, ret)
+        asks = 'question: Kodi cuts words of the arrival name'
+        t.assertEqual(asks in ret, expected.startswith(asks), ret)
+
+    def test_film(t) -> None:
+        def film(ident: int, title: str, year: int = 2001) -> dict[str, Any]:
+            return film_document({'title': title, 'year': year}, ident)
+
+        def asks(words: str, title: str = 'Tale') -> str:
+            return (
+                'question: Kodi cuts words of the arrival name, and the cache '
+                f"holds no '{words}' of 2001, but '{title}' of 2001: --id 1002 "
+                'for that title (for another title, its id), or lookup take '
+                f"--answer <file> for '{words}'\n"
+            )
+
+        tale, extended = film(1002, 'Tale'), film(1001, 'Tale Extended')
+        extended_asks = asks('tale extended')
+        taken, whole = 'new\tpath=movies/tale.2001/', 'film\tid=1001\t'
+        dated = 'question: the name gives 2001 and the cache gives 2005: '
+        later = film(1001, 'Tale Extended', 2005)
+        bare = film(1001, 'Tale Extended')
+        del bare['facts']['year']
+        undated = 'question: the name gives 2001 and the cache gives none: '
+        big, tab = film(1001, 'The Big'), film(1002, 'The Big Tab')
+        tab_asks = asks('the big tab 3d', 'The Big Tab')
+        missing = 'question: no cache entry: lookup take --answer <file> or '
+        wordless = '\tstop=no word in the name: give a name with a letter or '
+        for name, films, expected in (
+            ('The.Big.Tab.3D.2001', [tab, big], tab_asks),
+            ('The.Big.Tab.3D.2001', [big], missing),
+            ('Tale.HSBS.3D.2001', [tale], missing),
+            ('!!.Limited.2001', [film(1001, 'Limited')], wordless),
+            (
+                'Tale.Extended.2001',
+                [film(1002, 'Tale\\')],
+                asks('tale extended', 'Tale\\\\\\\\'),
+            ),
+            ('Tale.Extended.Tab.3D.2001', [extended], missing),
+            ('Tale.Extended.2001.1080p-GRP', [tale], extended_asks),
+            ('Tale.Extended.2001.1080p-GRP', [tale, extended], whole),
+            ('Tale.Extended.2001.1080p-GRP', [tale, later], extended_asks),
+            ('Tale.Extended.2001.1080p-GRP', [tale, bare], undated),
+            ('Tale.Extended.2001', [film(1002, 'Tale', 2005)], dated),
+            ('Tale.3D.2001', [tale], asks('tale 3d')),
+            ('tale.opus.2001', [tale], asks('tale opus')),
+            ('Tale.2001.Extended.1080p-GRP', [tale, extended], taken),
+            ('Tale.3D.HSBS.2001', [tale], taken),
+            ('Tale.Extended.1080p-GRP', [tale], taken),
+            ('Tale.Extended', [tale, extended], whole),
+        ):
+            with t.subTest(name, films=[film['facts'] for film in films]):
+                t.assert_title('film', name, films, expected)
+
+
 class FolderNameTests(TestCase):
     """Integration tests for video_library.folder_name.FolderName: the
     commands read 1 title from the name of 1 library folder."""

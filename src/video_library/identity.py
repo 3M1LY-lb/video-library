@@ -19,7 +19,7 @@ from .catalog_text import key_lines
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle, misread_question
-from .folder_name import FolderName
+from .folder_name import FolderName, TitleRead
 from .kodi import clean_title
 from .library_name import LibraryName
 from .listing import ListedFile, Listing
@@ -264,6 +264,28 @@ class Identity:
         return self._name_read[0]
 
     @cached_property
+    def _ends_title(self) -> bool:
+        """Whether a year ends the title of the folder name. Without it,
+        words that Kodi cuts can be release words."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_names(self) -> list[str]:
+        """Each title of the words that Kodi keeps, the longest first."""
+        raise NotImplementedError
+
+    @cached_property
+    def _names(self) -> list[str]:
+        """Each title of the folder name with the words that Kodi cuts, the
+        longest first; the `_kept_names` when Kodi cuts none."""
+        raise NotImplementedError
+
+    @cached_property
+    def _title_read(self) -> TitleRead:
+        """The titles of the text before the year."""
+        raise NotImplementedError
+
+    @cached_property
     def _held_titles(self) -> list[str]:
         """Each text of the name of a series that is a title of its cache
         entry, the longest first; none without an entry and after a stop of
@@ -446,6 +468,18 @@ class Identity:
             # The dated miss is a doubt about another show of the name.
             return dated
         return undated._replace(question=self._year_question(undated.entry))
+
+    @cached_property
+    def _kept_answer(self) -> '_Answer':
+        """The answer of the cache by `_kept_names` and the year of the name;
+        after a miss of the year, by the names alone, with a question when
+        that finds the title of another year."""
+        raise NotImplementedError
+
+    def _cut_question(self, entry: Entry) -> str:
+        """Return the question of an entry that has only the title that Kodi
+        reads."""
+        raise NotImplementedError
 
     def _lookup(self, year: int | None) -> '_Answer':
         """Return the answer of the cache on the title of the name and
