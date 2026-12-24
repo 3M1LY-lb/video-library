@@ -1081,23 +1081,15 @@ class Identity:
     @cached_property
     def _other_year_shows(self) -> list[str]:
         """The name of each folder of the title with a year that the cache
-        does not know, where the arrival name can mean that year."""
+        does not know, where the arrival name gives that year or none."""
         return [
             name
             for name in self._other_shows
-                if self._can_mean_year(name)
+                if self._year in (None, FolderName(name).year)
                 and ShowFolder(name, self._cache).has_unknown_year(
                     self._answer.entry
                 )
         ]  # fmt: skip
-
-    def _can_mean_year(self, name: str) -> bool:
-        """Return whether the arrival name gives the year of the folder
-        `name`, or gives no year, without an id or a pin of the title."""
-        if self._year is not None:
-            return self._year == FolderName(name).year
-        is_pinned = any(fields[0] == 'pin' for fields in self._answer.records)
-        return 'tmdb' not in self._keys and not is_pinned
 
     def _other_year_question(self, name: str) -> str:
         """Return the question of the folder `name` of `_other_year_shows`: a
