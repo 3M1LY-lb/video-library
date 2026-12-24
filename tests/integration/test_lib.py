@@ -5962,6 +5962,34 @@ class WritePlanTests(TestCase):
             "rule '^shows/x/' and the new file that plan creates",
         )
 
+    def test_word_before_a_subtitle_role(t) -> None:
+        film = "[[rule]]\nmatch = '^New/'\nmovie = 'film.2001'\n"
+        answer = (
+            "[[rule]]\nmatch = 'it[.]sdh[.]srt$'\nmovie = 'film.2001'\n"
+            "language = 'it'\n\n"
+        )
+        for name, tags, catalog, new, case in (
+            ('dot', 'WEB.SDH', film, 'und.sdh', 'subtitle-language'),
+            ('hyphen', 'WEB-SDH', film, 'und.sdh', 'subtitle-language'),
+            ('unlisted-code', 'it.sdh', film, 'und.sdh', 'subtitle-language'),
+            ('answered-case', 'it.sdh', answer + film, 'it.sdh', ''),
+            ('known-code', 'EN.SDH', film, 'en.sdh', ''),
+            ('region', 'pt.brazil.sdh', film, 'pt.brazil.sdh', ''),
+        ):
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                old = f'New/Film.2001.{tags}.srt'
+                files = ['New/Film.2001.mkv', old]
+                inputs = listed_inputs(folder, {}, files, catalog)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                path = f'movies/film.2001/film.2001.{new}.srt'
+                t.assertIn(f'move\t{old}\t{path}\t{case}', rows)
+
     def test_readme_of_a_collection(t) -> None:
         one_film = """
 [[rule]]

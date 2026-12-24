@@ -667,7 +667,12 @@ class PlacementTests(TestCase):
                 t.assertEqual(ret, expected)
 
         for path, expected in (
-            ('Film/Film.2001.it.sdh.srt', 'it'),
+            ('Film/Film.2001.WEB.SDH.srt', ''),
+            ('Film/Film.2001.WEB-SDH.srt', ''),
+            ('Film/Film.2001.it.2.sdh.srt', ''),
+            ('Film/Film.2001.eng.sdh.srt', 'en'),
+            ('Film/Film.2001.pt.brazil.srt', 'pt'),
+            ('Film/Film.2001.pt.brazil.sdh.srt', 'pt'),
             ('Film/Film.2001_ENG.srt', 'en'),
         ):
             with t.subTest(path, video_stem='Film.2001'):
