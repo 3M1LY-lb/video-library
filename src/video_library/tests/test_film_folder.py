@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, patch
+from unittest.mock import Mock, PropertyMock, call, patch
 
 from video_library import film_folder
 
@@ -37,46 +37,42 @@ class FilmFolderTests(TestCase):
 
                 t.assertEqual(ret, year)
 
-    def test_id(t) -> None:
-        for label, text, found, lookups in (
-            (
-                'finds the film of the title and the year',
-                '2001',
-                [1001],
-                [('movie', 'F1', 2001)],
-            ),
-            (
-                'falls back to the title alone',
-                '2001',
-                [film_folder.Miss('miss: movie f1'), 1001],
-                [('movie', 'F1', 2001), ('movie', 'F1', None)],
-            ),
-            (
-                'finds the film of a name without a year',
-                '',
-                [1001],
-                [('movie', 'F1', None)],
-            ),
+    @patch(f'{SRC}.held_id', autospec=True)
+    def test_id(t, held_id: Mock) -> None:
+        t.cache.find.return_value = 1001
+        miss = film_folder.Miss('miss: movie f1')
+        alone = [call('movie', 'F1', None)]
+        for label, text, found, year, lookups in (
+            ('finds the film of the title', '2001', [1001], 2001, []),
+            ('falls back to the title alone', '2001', miss, 2001, alone),
+            ('finds the film without a year', '', [1001], None, []),
         ):
             with t.subTest(label):
-                t.cache.reset_mock()
-                t.cache.find.side_effect = found
+                t.cache.find.reset_mock()
+                held_id.side_effect = found
                 t.film_folder._name_read = ('F1', text)
 
                 ret = t.film_folder.id
 
                 t.assertEqual(ret, 1001)
-                t.assertEqual(
-                    [made.args for made in t.cache.find.call_args_list],
-                    lookups,
-                )
+                held_id.assert_called_with(t.cache, 'movie', 'F1', year)
+                t.assertEqual(t.cache.find.mock_calls, lookups)
 
-        with t.subTest('misses a name without a year'):
-            t.cache.find.side_effect = film_folder.Miss('miss: movie f1')
-            t.film_folder._name_read = ('F1', '')
+        t.cache.find.reset_mock()
+        films = film_folder.Miss('candidate 1', 'candidate 2')
+        for label, text, stop in (
+            ('misses a name without a year', '', miss),
+            ('misses 2 films of the year', '2001', films),
+        ):
+            with t.subTest(label):
+                held_id.side_effect = stop
+                t.film_folder._name_read = ('F1', text)
 
-            with t.assertRaises(film_folder.Miss):
-                t.film_folder.id
+                with t.assertRaises(film_folder.Miss) as caught:
+                    t.film_folder.id
+
+                t.assertIs(caught.exception, stop)
+                t.cache.find.assert_not_called()
 
     def test_holds(t) -> None:
         found = PropertyMock()
@@ -119,19 +115,18 @@ class FilmFolderTests(TestCase):
 
         t.film_folder._name_read = ('F1', 2001)
         found.side_effect = film_folder.OtherYear('pin')
-        for label, names, entry_year, holds in (
-            ('reads the year at a pin of another year', {'f1'}, 2001, True),
-            ('does not know an entry without a year', {'f1'}, None, None),
-            ('tells a pin of another title', {'f2'}, 2001, False),
-        ):
-            with t.subTest(label):
-                entry = Mock(
-                    spec=film_folder.Entry, names=names, year=entry_year
-                )
+        entry = Mock(spec=film_folder.Entry, id=1001, year=2001)
+        with t.subTest('reads the years at a pin of another year'):
+            by_year = t.enterContext(
+                patch(f'{SRC}.held_by_year', autospec=True)
+            )
 
-                ret = t.film_folder.holds(entry)
+            ret = t.film_folder.holds(entry)
 
-                t.assertIs(ret, holds)
+            t.assertIs(ret, by_year.return_value)
+            by_year.assert_called_once_with(
+                t.cache, 'movie', 'F1', 2001, entry
+            )
 
         with t.subTest('raises the stop of a bad pin file'):
             bad = ValueError('bad pin file')

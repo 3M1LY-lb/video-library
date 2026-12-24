@@ -276,6 +276,88 @@ class WaysOutTests(TestCase):
             )
             t.assert_film_settled(['movies/film.x.2001'], *ident, facts=facts)
 
+    def test_identify_film_year(t) -> None:
+        films = [film_document({'title': 'Film X'})]
+        give = 'give the arrival name the year of the folder'
+        leave = 'leave the year out of the arrival name'
+        for folder, arrival, way, remedy, flags in (
+            ('movies/film.x.2001', 'Film.X', give, 'Film.X.2001', ()),
+            ('movies/film.x', 'Film.X.2001', leave, 'Film.X', ()),
+            (
+                'movies/c/film.x.2001',
+                'Film.X',
+                give,
+                'Film.X.2001',
+                ('--custom-collection', 'c'),
+            ),
+        ):
+            with t.subTest(folder):
+                t.write_films([folder], films)
+                labelled = ('--id', '1001', '--label', 'extended', *flags)
+
+                # Two cycles, because the remedy changes the arrival.
+                asked = t.identify(arrival, *labelled)
+                refused = t.add(arrival, *labelled)
+
+                t.assertIn(
+                    f'another name: {way}\tpath={folder}\t', asked.stdout
+                )
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+                t.assertFalse(Path(refused.args[-1]).exists())
+
+                ret = t.identify(remedy, *labelled)
+                added = t.add(remedy, *labelled)
+
+                t.assert_settled(ret)
+                t.assert_settled(added)
+
+    def test_identify_film_pin_without_a_year(t) -> None:
+        plain = {'title': 'Film X'}
+        films = [
+            film_document(plain, 1001),
+            film_document({'title': 'Film X', 'year': 2011}, 1002),
+        ]
+        folders = ['movies/Film X (2001)']
+        flags = ('--id', '1001', '--label', 'extended')
+        with t.subTest('1 film that fits the year'):
+            write_titles(t.base, folders, films)
+            t.enter('lookup pin --kind film --name film.x --id 1002')
+
+            # Two cycles, because the remedy changes the library.
+            asked = t.identify('Film.X.2001', *flags)
+
+            t.assertIn(
+                'rename its folder by hand to film.x.2001', asked.stdout
+            )
+            t.assertEqual(pins(asked.stdout), [])
+
+            write_titles(t.base, ['movies/film.x.2001'], films)
+            ret = t.identify('Film.X.2001', *flags)
+
+            t.assert_settled(ret)
+
+        films.append(film_document(plain, 1003))
+        give = 'give the arrival name the year of the folder'
+        for ident, step in (('1001', give), ('1003', '')):
+            with t.subTest(f'2 films that fit the year, and id {ident}'):
+                write_titles(t.base, ['movies/film.x.2001'], films)
+                (t.base / 'cache' / 'pins.json').unlink()
+                t.enter('lookup pin --kind film --name film.x --id 1002')
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify('Film.X', *flags)
+                [command] = pins(asked.stdout)
+                typed = t.enter(command.replace('--id 1001', f'--id {ident}'))
+                ret = t.identify('Film.X', *flags)
+
+                t.assertEqual(typed.returncode, 0, typed.stdout)
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+
     def test_identify_film_pin(t) -> None:
         facts = {'title': 'Film X', 'year': 2001}
         films = [film_document(facts, 1001), film_document(facts, 1002)]

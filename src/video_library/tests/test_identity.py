@@ -1376,15 +1376,17 @@ class IdentityTests(TestCase):
         film.title = 'F1'
         pin = (
             'question: the cache does not tell the film of the folder: lookup '
-            'pin --kind film --name f1 --id 1001 for this film (for another '
+            'pin --kind film --name f1{} --id 1001 for this film (for another '
             'film, its id), then --id 1001'
         )
         named = name_question.return_value
+        t.cache.is_pinned.side_effect = [False, True]
         for label, form, rule_folder, holds, expected in (
             ('asks nothing without a name form', '', '', True, ''),
             ('asks nothing at the rule', 'f1', 'movies/F1', True, ''),
             ('asks nothing about another film', 'f1', '', False, ''),
-            ('asks for a pin', 'f1', '', None, pin),
+            ('asks for a pin', 'f1', '', None, pin.format('')),
+            ('replaces a pin', 'f1', '', None, pin.format(' --replace')),
             ('asks about the name', 'f1', '', True, named),
         ):
             with t.subTest(label):
@@ -1399,6 +1401,7 @@ class IdentityTests(TestCase):
         film_folder.assert_called_with(folder.untagged, t.cache)
         film.holds.assert_called_with(entry)
         name_question.assert_called_once_with(t.identity, folder, film)
+        t.cache.is_pinned.assert_called_with('movie', 'F1')
 
     @patch(f'{SRC}.film_videos', autospec=True)
     @patch.object(identity.Identity, '_name_taken', autospec=True)
@@ -1418,6 +1421,7 @@ class IdentityTests(TestCase):
             'words of a-z and 0-9'
         )
         name = 'f1.2001'
+        t.identity._name_form = name
         # The copy joins the folder of the rule, or a folder has the name.
         rule = 'rule'
         beside = 'beside'
@@ -1461,6 +1465,39 @@ class IdentityTests(TestCase):
 
         name_taken.assert_called_with(t.identity, folder, name)
         film_videos.assert_called_with('movies/F1', ['movies/a'])
+
+    @patch.object(identity.Identity, '_name_taken', autospec=True)
+    def test__name_question_of_a_year(t, name_taken: Mock) -> None:
+        name_taken.return_value = False
+        entry = Mock(spec=identity.Entry, year=None)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._name_form = 'f1.2002'
+        head = 'question: the library holds the film at another name: '
+        give = f'{head}give the arrival name the year of the folder'
+        leave = f'{head}leave the year out of the arrival name'
+        for label, name, year, top, joins, keys, expected in (
+            ('gives the year', 'f1.2001', 2001, '', False, LABEL, give),
+            ('leaves the year out', 'f1', None, '', False, {}, leave),
+            ('comes before a flag', 'f1.2001', 2001, 'c', False, {}, give),
+            ('takes a label at the rule', 'f1.2001', 2001, '', True, {}, ''),
+        ):
+            with t.subTest(label):
+                t.identity._keys = keys
+                t.identity._joins = joins
+                place = Mock(
+                    spec=['in_film', 'top'], in_film=bool(top), top=top
+                )
+                folder = Mock(
+                    spec=['path', 'place', 'untagged'],
+                    place=place,
+                    untagged=name,
+                )
+                film = Mock(spec=['library_name', 'year'], year=year)
+                film.library_name.return_value = name
+
+                ret = t.identity._name_question(folder, film)
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.film_videos', autospec=True)
     @patch.object(
