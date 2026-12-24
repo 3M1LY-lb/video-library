@@ -472,7 +472,6 @@ class FolderTests(TestCase):
                 's00.1.f',
                 {'s00.1.f', 'f'},
             ),
-            ('a name without a letter or a digit', '', '', {''}),
         ):
             with t.subTest(label):
                 vars(t.folder).pop('name_forms', None)
@@ -485,6 +484,15 @@ class FolderTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 slug.assert_called_once_with('X')
+
+        with t.subTest('no word for a title without one'):
+            vars(t.folder).pop('name_forms', None)
+            slug.return_value = '2001'
+            t.folder._title_name = Mock(spec=['words'], words='')
+
+            ret = t.folder.name_forms
+
+            t.assertEqual(ret, {''})
 
     def test_year(t) -> None:
         t.folder._title_name = Mock(spec=['year'], year=2001)
@@ -574,14 +582,28 @@ class FolderTests(TestCase):
     @patch(f'{SRC}.FolderName', autospec=True)
     @patch(f'{SRC}.slug', autospec=True, return_value='010.0.f1.2001')
     def test__title_name(t, slug: Mock, folder_name: Mock) -> None:
-        t.folder._name = '010.0 F1 (2001)'
-        t.folder._order_tag = '010.0.'
+        with t.subTest('reads the slug for a tag in another form'):
+            t.folder._name = '010.0 F1 (2001)'
+            t.folder._order_tag = '010.0.'
 
-        ret = t.folder._title_name
+            ret = t.folder._title_name
 
-        t.assertIs(ret, folder_name.return_value)
-        slug.assert_called_once_with('010.0 F1 (2001)')
-        folder_name.assert_called_once_with('f1.2001')
+            t.assertIs(ret, folder_name.return_value)
+            slug.assert_called_once_with('010.0 F1 (2001)')
+            folder_name.assert_called_once_with('f1.2001')
+
+        for name, tag in (('010.0.!!.2001', '010.0.'), ('!!.2001', '')):
+            with t.subTest('reads the name as written', name=name):
+                vars(t.folder).pop('_title_name', None)
+                folder_name.reset_mock()
+                t.folder._name = name
+                t.folder._order_tag = tag
+                t.folder.untagged = '!!.2001'
+
+                ret = t.folder._title_name
+
+                t.assertIs(ret, folder_name.return_value)
+                folder_name.assert_called_once_with('!!.2001')
 
     @patch(f'{SRC}.Info', autospec=True)
     def test__info(t, info: Mock) -> None:

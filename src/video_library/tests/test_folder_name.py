@@ -26,10 +26,43 @@ class FolderNameTests(TestCase):
             with t.subTest(text):
                 vars(t.folder_name).pop('_form', None)
                 t.folder_name._slug = text
+                t.folder_name._loses_title = False
 
                 ret = t.folder_name.words
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('returns no word for a lost title'):
+            vars(t.folder_name).pop('_form', None)
+            t.folder_name._slug = '2001'
+            t.folder_name._loses_title = True
+
+            ret = t.folder_name.words
+
+            t.assertEqual(ret, '')
+
+    def test__loses_title(t) -> None:
+        for text, year, expected in (
+            ('2001', '2001', True),
+            ('2001', '', False),
+            ('show.x.2001', '2001', False),
+            ('', '', False),
+        ):
+            with t.subTest(text, year=year):
+                vars(t.folder_name).pop('_loses_title', None)
+                t.folder_name._name_read = ('X', year)
+                t.folder_name._slug = text
+
+                ret = t.folder_name._loses_title
+
+                t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.clean_title', autospec=True)
+    def test__name_read(t, clean_title: Mock) -> None:
+        ret = t.folder_name._name_read
+
+        t.assertIs(ret, clean_title.return_value)
+        clean_title.assert_called_once_with('Show X (2001)')
 
     @patch(f'{SRC}.slug', autospec=True, return_value='show.x.2001')
     def test__slug(t, slug: Mock) -> None:
@@ -48,22 +81,43 @@ class FolderNameTests(TestCase):
             with t.subTest(text):
                 vars(t.folder_name).pop('_form', None)
                 t.folder_name._slug = text
+                t.folder_name._loses_title = False
 
                 ret = t.folder_name.year
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('returns the year beside a lost title'):
+            vars(t.folder_name).pop('_form', None)
+            t.folder_name._slug = '2001'
+            t.folder_name._loses_title = True
+
+            ret = t.folder_name.year
+
+            t.assertEqual(ret, 2001)
+
     @patch(f'{SRC}.clean_title', autospec=True)
     def test_forms(t, clean_title: Mock) -> None:
-        clean_title.return_value = ('Show_X', '2001')
-        t.folder_name._slug = 'show.x.1080p.2001'
+        with t.subTest('returns each title that the name can hold'):
+            clean_title.return_value = ('Show_X', '2001')
+            t.folder_name._slug = 'show.x.1080p.2001'
+            t.folder_name._loses_title = False
 
-        ret = t.folder_name.forms
+            ret = t.folder_name.forms
 
-        t.assertEqual(
-            ret, {'showx1080p2001', 'showx1080p', 'showx', 'showx2001'}
-        )
-        clean_title.assert_called_once_with('Show X (2001)')
+            t.assertEqual(
+                ret, {'showx1080p2001', 'showx1080p', 'showx', 'showx2001'}
+            )
+            clean_title.assert_called_once_with('Show X (2001)')
+
+        with t.subTest('leaves the year word out for a lost title'):
+            vars(t.folder_name).pop('_form', None)
+            t.folder_name._slug = '2001'
+            t.folder_name._loses_title = True
+
+            ret = t.folder_name.forms
+
+            t.assertEqual(ret, {''})
 
     @patch(f'{SRC}.without_article', autospec=True)
     @patch(f'{SRC}.clean_title', autospec=True)

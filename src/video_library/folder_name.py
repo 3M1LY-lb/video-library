@@ -31,6 +31,17 @@ class FolderName:
         return _FORM.fullmatch(self._slug)
 
     @cached_property
+    def _loses_title(self) -> bool:
+        """Whether Kodi reads a title before the year word, and the slug
+        holds the year word alone, as for `!!.2001`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _name_read(self) -> tuple[str, str]:
+        """The title and the year that Kodi reads from the name."""
+        raise NotImplementedError
+
+    @cached_property
     def _slug(self) -> str:
         """The slug of the name."""
         return slug(self._name)

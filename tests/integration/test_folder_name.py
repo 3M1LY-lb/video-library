@@ -29,10 +29,10 @@ def write_library(
         store(base / 'cache', document)
 
 
-def identified(base: Path, kind: str) -> list[str]:
-    """Return each library folder that identify matches to the arrival of
-    `Title X` of 2001 with the type `kind`."""
-    arrival = base / 'drive' / 'in' / 'Title.X.2001'
+def identified(base: Path, kind: str, name: str = 'Title.X.2001') -> str:
+    """Return the text that identify prints for the arrival folder `name`
+    with the type `kind`."""
+    arrival = base / 'drive' / 'in' / name
     arrival.mkdir(parents=True)
     (arrival / 'x.s02e01.mkv').write_bytes(b'x')
     with redirect_stdout(StringIO()) as printed:
@@ -40,7 +40,12 @@ def identified(base: Path, kind: str) -> list[str]:
             ['identify', str(arrival), '--type', kind,
              '--batch', f'{base}/lib.json', '--cache', f'{base}/cache']
         )  # fmt: skip
-    records = [line.split('\t') for line in printed.getvalue().splitlines()]
+    return printed.getvalue()
+
+
+def matched(printed: str) -> list[str]:
+    """Return the library folder of each `match` record of `printed`."""
+    records = [line.split('\t') for line in printed.splitlines()]
     return [
         field.removeprefix('path=')
         for name, *fields in records
@@ -65,8 +70,8 @@ def tidied(base: Path, folder: str) -> int:
 
 
 class FolderNameTests(TestCase):
-    """Integration tests for video_library.folder_name.FolderName: both
-    commands find 1 title in 1 library."""
+    """Integration tests for video_library.folder_name.FolderName: the
+    commands read 1 title from the name of 1 library folder."""
 
     def setUp(t) -> None:
         t.base = scratch(t)
@@ -90,8 +95,33 @@ class FolderNameTests(TestCase):
                     write_library(base, folders, titles)
 
                     ret = (
-                        identified(base, kind),
+                        matched(identified(base, kind)),
                         [tidied(base, folder) for folder in folders],
                     )
 
                     t.assertEqual(ret, (folders[:1], [1001, 1002]))
+
+        for kind, folder, title in (
+            ('film', 'movies/!!.2001', film_document({'title': '2001'}, 1001)),
+            ('series', 'shows/!!.2001', show(1001, '2001', None)),
+        ):
+            with t.subTest('a title without a letter or a digit', kind=kind):
+                base = Path(mkdtemp(dir=t.base))
+                write_library(base, [folder], [title])
+
+                ret = identified(base, kind, '2001')
+
+                t.assertNotIn(folder, ret)
+
+    def test_year(t) -> None:
+        folder = 'movies/!!.2001'
+        write_library(t.base, [folder], [])
+
+        with redirect_stdout(StringIO()) as printed:
+            main(
+                ['inspect', 'node', '--batch', f'{t.base}/lib.json',
+                 '--path', folder]
+            )  # fmt: skip
+        node = printed.getvalue().splitlines()[0]
+
+        t.assertIn('\tname=!!\tyear=2001\t', node)
