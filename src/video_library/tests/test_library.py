@@ -4513,6 +4513,48 @@ class LibraryTests(TestCase):
         ret = t.library._readme(['a.txt', 'b.txt'])
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
 
+    @patch.object(Library, '_rule_videos', autospec=True)
+    @patch.object(Library, '_rule_video', autospec=True)
+    @patch(f'{SRC}.matching_video', autospec=True)
+    def test__found_video(
+        t, matching_video: Mock, rule_video: Mock, rule_videos: Mock
+    ) -> None:
+        t.library._rules = {'F/b.nfo': None}
+        t.library._video_folders = frozenset({'G'})
+
+        for name, match in (
+            ('returns the video of its folder that matches', 'F/a.mkv'),
+            ('returns no candidate when no video of its folder matches', ''),
+        ):
+            with t.subTest(name):
+                matching_video.reset_mock()
+                matching_video.return_value = match
+                t.library._videos = ['F/a.mkv', 'G/b.mkv']
+
+                ret = t.library._found_video('F/b.nfo', 'b')
+
+                t.assertEqual(ret, (match, []))
+                matching_video.assert_called_once_with(
+                    ['F/a.mkv'], 'b', '', False, False
+                )
+
+        for name, video, expected in (
+            ('returns the video of its rule', 'm/a.mkv', ('m/a.mkv', [])),
+            ('returns the candidates of its rule', '', ('', ['m/a', 'm/b'])),
+        ):
+            with t.subTest(name):
+                rule_video.reset_mock()
+                rule_video.return_value = video
+                rule_videos.return_value = ['m/b', 'm/a']
+                t.library._videos = ['G/b.mkv']
+
+                ret = t.library._found_video('F/b.nfo', 'b')
+
+                t.assertEqual(ret, expected)
+                rule_video.assert_called_once_with(
+                    t.library, 'F/b.nfo', placed=True
+                )
+
     def test__video_of(t) -> None:
         with t.subTest('raises ValueError when no video matches'):
             t.library._placements = {'S/Show.mkv': placement('episode')}

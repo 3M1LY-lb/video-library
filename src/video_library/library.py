@@ -1970,7 +1970,36 @@ class Library:
         return '\n'.join(texts)
 
     def _video_of(self, path: str) -> str:
-        """Return the video of a subtitle or of a movie `.nfo` file.
+        """Return the video of a subtitle or of a movie `.nfo` file
+        (`_found_video`).
+
+        Raises
+        ------
+        ValueError
+            No video matches the file.
+        """
+        stem = path.rpartition('/')[2].rsplit('.', 1)[0]
+        found, candidates = self._found_video(path, stem)
+        if found:
+            return found
+        if path.lower().endswith('.nfo'):
+            raise ValueError(
+                f'.nfo file without a video: {escaped(path)}; give it a rule '
+                "with action = 'keep' (it stays at its path) or 'remove' "
+                '(it moves under _removed/) above each rule that fits it'
+            )
+        suffix = (
+            'videos that match it: ' + escaped(', '.join(candidates))
+            if candidates
+            else 'no video matches it'
+        )
+        raise ValueError(
+            f'subtitle without a video: {escaped(path)}; {suffix}'
+        )
+
+    def _found_video(self, path: str, stem: str) -> tuple[str, list[str]]:
+        """Return the video of a follower with the name `stem`, or '', and
+        the videos that match its rule when its folder gives none.
 
         A file whose folder holds no video takes the kept video that fits
         its rule. When no listed video lies in the folder, a video that the
@@ -1982,11 +2011,6 @@ class Library:
         `Subtitles/<key>/` folder, the same holds for the video that the
         episode of the key gives, if the rule of the subtitle has a show
         or a film.
-
-        Raises
-        ------
-        ValueError
-            No video matches the file.
         """
         base, key, in_subs = SubtitlePath.of(path)
         rule = self._rules[path]
@@ -1998,7 +2022,6 @@ class Library:
         )
         if by_episode:
             base = base.rpartition('/')[0]
-        stem = path.rpartition('/')[2].rsplit('.', 1)[0]
         videos = [
             video
             for video in self._videos
@@ -2024,23 +2047,9 @@ class Library:
             if videos
             else self._rule_video(path, placed=placed)
         )
-        if found:
-            return found
-        if path.lower().endswith('.nfo'):
-            raise ValueError(
-                f'.nfo file without a video: {escaped(path)}; give it a rule '
-                "with action = 'keep' (it stays at its path) or 'remove' "
-                '(it moves under _removed/) above each rule that fits it'
-            )
-        candidates = [] if videos else sorted(self._rule_videos(path, placed))
-        suffix = (
-            'videos that match it: ' + escaped(', '.join(candidates))
-            if candidates
-            else 'no video matches it'
-        )
-        raise ValueError(
-            f'subtitle without a video: {escaped(path)}; {suffix}'
-        )
+        if found or videos:
+            return found, []
+        return '', sorted(self._rule_videos(path, placed))
 
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
