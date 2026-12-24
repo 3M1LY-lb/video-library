@@ -432,6 +432,26 @@ class ReadRegularTests(TestCase):
                 t.assertEqual(str(caught.exception), text)
                 t.assertEqual(t.os.close.call_args_list, closes)
 
+    def test_names_a_link_loop_above_the_path(t) -> None:
+        path = Path('real/a\tb/c/journal.tsv')
+        t.os.open.side_effect = OSError(ELOOP, 'loop')
+        for label, code, text in (
+            ('a link loop', ELOOP,
+             ('folder real/a\\tb of journal real/a\\tb/c/journal.tsv is a '
+              'link loop; give a journal path without it')),
+            ('another failure', EACCES,
+             ('journal real/a\\tb/c/journal.tsv is a symbolic link; put '
+              'the journal itself in place of the link')),
+        ):  # fmt: skip
+            with t.subTest(label):
+                failure = OSError(code, 'stop')
+                t.os.stat.side_effect = [None, None, failure, failure]
+
+                with t.assertRaises(BadTarget) as caught:
+                    read_regular(path, 'journal', 4)
+
+                t.assertEqual(str(caught.exception), text)
+
     def test_refuses_a_file_over_the_limit(t) -> None:
         t.os.fstat.return_value.st_mode = S_IFREG
         file = t.os.fdopen.return_value.__enter__.return_value

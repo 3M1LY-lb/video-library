@@ -4368,6 +4368,36 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertFalse((t.root / 'shows').exists())
 
+    def test_journal_below_a_link_loop(t) -> None:
+        plain = run('verify', *t.common)
+        journal = Path(t.common[-1])
+        loop = journal.with_name('a')
+        loop.symlink_to('b')
+        loop.with_name('b').symlink_to('a')
+        below = str(loop / journal.name)
+
+        # The dry run of apply does not read the journal.
+        for command in (
+            ('preflight',), ('apply', '--real'), ('verify',), ('undo',),
+            ('delete',),
+        ):  # fmt: skip
+            with t.subTest(command=command):
+                ret = run(*command, *t.common[:-1], below)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout,
+                    f'run stopped: folder {loop} of journal {below} is a '
+                    'link loop; give a journal path without it\n',
+                )
+                t.assertEqual(ret.stderr, '')
+
+        with t.subTest('a journal path without the loop'):
+            ret = run('verify', *t.common)
+
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(ret.stdout, plain.stdout)
+
     def test_root_that_does_not_open(t) -> None:
         gone = f'{t.root}-gone'
         common = [

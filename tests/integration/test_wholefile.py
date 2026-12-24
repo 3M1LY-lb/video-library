@@ -266,6 +266,26 @@ class ReadRegularTests(TestCase):
                     'itself in place of the link',
                 )
 
+    def test_names_a_link_loop_above_the_path(t) -> None:
+        (t.folder / 'a').symlink_to('b')
+        (t.folder / 'b').symlink_to('a')
+        (t.folder / 'to-a').symlink_to('a')
+        for label, folder, path in (
+            ('the folder of the path', 'a', 'a/journal.tsv'),
+            ('a folder further up', 'a', 'a/c/journal.tsv'),
+            ('a link to the loop', 'to-a', 'to-a/journal.tsv'),
+        ):
+            with t.subTest(label):
+                with t.assertRaises(BadTarget) as caught:
+                    read_regular(t.folder / path, 'journal', 13)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'folder {t.folder / folder} of journal '
+                    f'{t.folder / path} is a link loop; give a journal path '
+                    'without it',
+                )
+
     def test_refuses_a_file_that_is_not_regular(t) -> None:
         # No process writes to the FIFO, so an open with a block waits. The
         # alarm turns the wait into an error.
