@@ -2229,7 +2229,11 @@ changes no mode and no owner.
   The old entry is the entry of the old file name when the video owns
   that key, else the entry of its episode code (`s01e02`), of a range key
   of its episodes (`s01e01-s01e03`, `s01-s02`), or of its folder, in this
-  order. The first key found gives the whole entry: a narrower entry
+  order. `plan` reads an episode code and a range key in each letter case,
+  such as `S01E02`. In an old file name, the code is a word between
+  characters that are no letter and no digit, such as in
+  `Show.X.S01E02-GRP.mkv`.
+  The first key found gives the whole entry: a narrower entry
   replaces a wider one, and the two do not merge. A copy of an episode
   without the key of its file name takes a wider key only when no other
   video without its own key takes that key for the same episode. The key

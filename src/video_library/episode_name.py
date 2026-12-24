@@ -8,6 +8,9 @@ from functools import cached_property
 # The form of an episode code: the season in group 1, then the episode
 # words in group 2. Only the digits 0 to 9 are episode digits.
 CODE = r's([0-9]+)((?:e[0-9]+)+)'
+# The code in an old name or an old key. Without `re.ASCII`, the letter s also
+# matches the long s.
+_ANY_CASE_CODE = re.compile(CODE, re.ASCII | re.IGNORECASE)
 # A code that stands as a word of the name: a dot leads it, and a dot or a
 # hyphen follows it. The name of a thumb holds a hyphen after the code.
 _CODE_WORD = re.compile(rf'(?<=\.){CODE}(?=[.-])')
@@ -149,7 +152,8 @@ def name_codes(name: str) -> list[tuple[int, int]]:
     list[tuple[int, int]]
         The season and the number of each episode, or none.
     """
-    raise NotImplementedError
+    words = re.split('[^A-Za-z0-9]+', name)
+    return next(filter(None, map(key_codes, words)), [])
 
 
 def key_codes(key: str) -> list[tuple[int, int]]:
@@ -166,4 +170,9 @@ def key_codes(key: str) -> list[tuple[int, int]]:
         The season and the number of each episode, or none when `key` is no
         episode code.
     """
-    raise NotImplementedError
+    code = _ANY_CASE_CODE.fullmatch(key)
+    if code is None:
+        return []
+    season, words = code.groups()
+    numbers = words.lower().split('e')[1:]
+    return [(int(season), int(number)) for number in numbers]

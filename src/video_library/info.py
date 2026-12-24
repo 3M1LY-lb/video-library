@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from .catalog import LIBRARY_ROOTS, ORDER, Rule
 from .controls import CONTROLS, controls_escaped, escaped
-from .episode_name import EpisodeName
+from .episode_name import EpisodeName, key_codes
 from .names import NAME
 from .paths import Layout
 
@@ -19,9 +19,11 @@ NON_TEXT = re.compile(
     r'[0-9][0-9_]*(?:\.[0-9_.]*)?(?:e[-+]?[0-9]+)?)',
     re.IGNORECASE,
 )
-EPISODE_RANGE = re.compile('s([0-9]+)e([0-9]+)-s([0-9]+)e([0-9]+)')
-SEASON_RANGE = re.compile('s([0-9]+)-s([0-9]+)')
-EPISODE_CODE = re.compile('s([0-9]+)e([0-9]+)')
+# A range key, in each letter case as an episode code (`key_codes`).
+EPISODE_RANGE = re.compile(
+    's([0-9]+)e([0-9]+)-s([0-9]+)e([0-9]+)', re.ASCII | re.IGNORECASE
+)
+SEASON_RANGE = re.compile('s([0-9]+)-s([0-9]+)', re.ASCII | re.IGNORECASE)
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
@@ -805,13 +807,17 @@ def _attribute_lines(attributes: dict[str, str]) -> list[str]:
 def _episode_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
     """Return the episode codes that each key of an episode file of `keys`
     covers: from the first code up to the second, without it."""
-    spans = []
-    for key in keys:
-        codes = EpisodeName(key).codes
-        if codes:
-            (season, first), (_, last) = codes[0], codes[-1]
-            spans.append(((season, first), (season, last + 1)))
-    return spans
+    return _spans_of(EpisodeName(key).codes for key in keys)
+
+
+def _spans_of(groups: Iterable[list[Code]]) -> list[tuple[Code, Code]]:
+    """Return the span of each list of episode codes that is not empty:
+    from the first code up to the code after the last, without it."""
+    return [
+        (codes[0], (codes[-1][0], codes[-1][1] + 1))
+        for codes in groups
+            if codes
+    ]  # fmt: skip
 
 
 def key_covers(key: str, item: InfoItem) -> bool:
@@ -882,20 +888,16 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
 
 def names_episodes(key: str) -> bool:
     """Return whether a key has the form of an episode code, such as
-    `s01e02`, or of a range, such as `s01e01-s01e03` or `s01-s02`."""
+    `s01e02`, or of a range, such as `s01e01-s01e03` or `s01-s02`, in each
+    letter case."""
     return bool(_code_spans([key]) or _range_spans([key]))
 
 
 def _code_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
-    """Return the episode code that each episode code key of `keys`
-    covers: from the code up to the next code, without it."""
-    spans = []
-    for key in keys:
-        code = EPISODE_CODE.fullmatch(key)
-        if code:
-            season, episode = map(int, code.groups())
-            spans.append(((season, episode), (season, episode + 1)))
-    return spans
+    """Return the episode codes that each episode code key of `keys`
+    covers (`key_codes`): from the first code up to the code after the
+    last, without it."""
+    return _spans_of(map(key_codes, keys))
 
 
 def _holds_episode(spans: list[tuple[Code, Code]], item: InfoItem) -> bool:

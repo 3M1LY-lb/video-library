@@ -14,7 +14,7 @@ from typing import NamedTuple
 from .catalog import Rule
 from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped
-from .episode_name import EpisodeName
+from .episode_name import name_codes
 from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
@@ -1097,7 +1097,7 @@ class Carryover:
         file number the episodes as the old names do."""
         name = path.rpartition('/')[2]
         episode = self._placements[path].kind == 'episode'
-        codes = EpisodeName(name).codes if episode else []
+        codes = name_codes(name) if episode else []
         return InfoItem(
             name,
             codes[0] if codes else None,
@@ -1171,7 +1171,7 @@ class Carryover:
         place = self._tree.place(path)
         if place.in_extras and self._placements[path].kind != 'episode':
             return []
-        return EpisodeName(place.name).codes
+        return name_codes(place.name)
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
