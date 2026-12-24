@@ -18,7 +18,7 @@ from .catalog import Catalog, Rule
 from .catalog_text import key_lines
 from .film import Film
 from .film_folder import FilmFolder, film_videos
-from .film_title import FilmTitle
+from .film_title import FilmTitle, misread_question
 from .folder_name import FolderName
 from .kodi import clean_title
 from .listing import ListedFile, Listing
@@ -485,15 +485,13 @@ class Identity:
 
     @cached_property
     def _name_form(self) -> str:
-        """The library name of the title: the name of the `FilmTitle` of a
-        film or of the `ShowTitle` of a show; an empty text without a cache
-        entry."""
+        """The library name of the title: the `_hand_name` or else the
+        `_film_name` of a film, or the name of the `ShowTitle` of a show; an
+        empty text without a cache entry."""
         if self._answer.entry is None:
             return ''
         if self._kind.key == 'movie':
-            return FilmTitle(
-                self._answer.entry.title, self._answer.entry.year, self._year
-            ).name
+            return self._hand_name or self._film_name
         return ShowTitle(
             self._answer.entry.title,
             self._answer.entry.year,
@@ -504,19 +502,31 @@ class Identity:
     @cached_property
     def _film_name(self) -> str:
         """The name of the `FilmTitle` of the cache entry."""
-        raise NotImplementedError
+        return FilmTitle(
+            self._answer.entry.title, self._answer.entry.year, self._year
+        ).name
 
     @cached_property
     def _hand_name(self) -> str:
         """The first of `_held_names` with the year of `_film_name`, or an
         empty text."""
-        raise NotImplementedError
+        year = FolderName(self._film_name).year
+        for name in self._held_names.values():
+            if name and FolderName(name).year == year:
+                return name
+        return ''
 
     @cached_property
     def _held_names(self) -> dict[str, str]:
         """The name by hand (`FilmFolder.hand_name`) of each folder that holds
         the film, or an empty text, by its path."""
-        raise NotImplementedError
+        return {
+            path: FilmFolder(self._side_folders[path], self._cache).hand_name(
+                self._answer.entry, film_videos(path, self._listed_paths)
+            )
+            for path, holds in self._film_folders.items()
+                if holds
+        }  # fmt: skip
 
     @cached_property
     def _other_shows(self) -> list[str]:
@@ -932,14 +942,16 @@ class Identity:
 
     @cached_property
     def _holder_questions(self) -> list[list[str]]:
-        """The question of each folder that holds the film, apart from the
-        replaced film folder and from each folder that the flags settle."""
+        """The question of each folder that holds the film, apart from each
+        folder that the flags settle, and from the replaced film folder
+        unless it is 1 of `_misread_folders`."""
         if self._kind.key != 'movie':
             return []
         return [
             record_fields(question, path=folder.path, holds=_key_text(folder))
             for folder in self.held
                 if folder.path != self._replaced_folder
+                or folder.path in self._misread_folders
             for question in [self._holder_question(folder)]
                 if question
         ]  # fmt: skip
@@ -949,7 +961,15 @@ class Identity:
         """The path of each folder that holds the film and needs a name by
         hand: Kodi does not read its library name whole. None when the copy
         takes the `_hand_name` of another folder."""
-        raise NotImplementedError
+        if self._hand_name:
+            return []
+        return [
+            path
+            for path, name in self._held_names.items()
+                if not name
+            for film in [FilmFolder(self._side_folders[path], self._cache)]
+                if FolderName(film.library_name(self._answer.entry)).misreading
+        ]  # fmt: skip
 
     def _holder_question(self, folder: Folder) -> str:
         """Return the question of a folder that holds the film, or an empty
@@ -962,7 +982,15 @@ class Identity:
     def _film_question(self, folder: Folder) -> str:
         """Return the question of a folder that holds the film and that a
         copy cannot join yet, or an empty text."""
-        if not self._name_form or folder.path == self.film_folder:
+        if not self._name_form:
+            return ''
+        if folder.path in self._misread_folders:
+            return (
+                'question: the library holds the film, and Kodi does not read '
+                'its library name whole: run tidy on the folder and answer '
+                'its question, then run identify again'
+            )
+        if folder.path == self.film_folder:
             return ''
         film = FilmFolder(folder.untagged, self._cache)
         holds = self._film_folders.get(folder.path, False)
@@ -987,15 +1015,20 @@ class Identity:
 
     def _name_question(self, folder: Folder, film: FilmFolder) -> str:
         """Return the question of the folder of `film` when it lacks its
-        library name, has another year than the rule, lies in a collection,
-        or has a name by hand that `tidy` keeps, or an empty text."""
+        library name or its name by hand, has another year than the rule, or
+        lies in a collection, or an empty text."""
         head = 'question: the library holds the film at another name: '
-        name = film.library_name(self._answer.entry)
+        videos = film_videos(folder.path, self._listed_paths)
+        hand_name = film.hand_name(self._answer.entry, videos)
+        name = hand_name or film.library_name(self._answer.entry)
         in_collection = folder.place.in_film
-        in_place = folder.untagged == name and not in_collection
+        in_place = (
+            folder.untagged == (self._hand_name or name) and not in_collection
+        )
         if self._joins and (in_place or 'label' in self._keys):
             return ''
-        if not in_place and (self._joins or self._name_taken(folder, name)):
+        is_second = self._joins or self._hand_name not in ('', name)
+        if not in_place and (is_second or self._name_taken(folder, name)):
             return f'{head}merge its 2 folders by hand'
         is_year_word = film.has_year_word(self._answer.entry)
         if folder.untagged == name:
@@ -1006,13 +1039,6 @@ class Identity:
             if in_collection:
                 return _collection_question(folder.place.top)
             return ''
-        videos = film_videos(folder.path, self._listed_paths)
-        hand_name = (
-            '' if in_collection else film.hand_name(self._answer.entry, videos)
-        )
-        if folder.untagged == hand_name:
-            return f'{head}write the rule by hand with movie = "{hand_name}"'
-        name = hand_name or name
         # `tidy` stops at such a folder, or asks for its year.
         if (
             in_collection
@@ -1258,8 +1284,9 @@ class Identity:
 
     @cached_property
     def _rule_questions(self) -> list[list[str]]:
-        """The question of a cache title without a name form, and of a rule
-        that the catalog refuses."""
+        """The question of a cache title without a name form, of a film name
+        that Kodi does not read whole, and of a rule that the catalog
+        refuses."""
         if self._answer.entry is not None and not self._name_form:
             return [
                 [
@@ -1269,6 +1296,8 @@ class Identity:
                     )
                 ]
             ]
+        if self._misread_question:
+            return [[self._misread_question]]
         if self._refusal:
             return [
                 record_fields(
@@ -1283,7 +1312,13 @@ class Identity:
         """The `misread_question` of a film; an empty text for a show,
         without a cache entry, and beside 1 of `_misread_folders`, whose
         question comes first."""
-        raise NotImplementedError
+        if self._kind.key != 'movie' or self._answer.entry is None:
+            return ''
+        if self._misread_folders:
+            return ''
+        return misread_question(
+            self._answer.entry, self._name_form, self._keys.get('label', '')
+        )
 
     @cached_property
     def _path_questions(self) -> list[list[str]]:
