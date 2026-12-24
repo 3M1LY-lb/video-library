@@ -27,3 +27,4 @@ that gives each name.
 | 0060 | [Give a video of 2 episodes the title that they share](0060-title-of-a-whole-video.md) |
 | 0061 | [Let `tidy` place each held extra by a rule, without a ruling](0061-tidy-places-held-extras.md) |
 | 0062 | [Keep a placeholder title out of the name](0062-no-placeholder-title.md) |
+| 0063 | [Record in the `INFO.yaml` of a show that it keeps its held titles](0063-held-titles-per-show.md) |

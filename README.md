@@ -288,6 +288,10 @@ planned file of each `create` row of an `INFO.yaml` from the `preview`
 folder, under the same path tests, also without `--catalog`. A missing
 planned file does not add a problem or a note.
 
+`check` refuses the line `held_titles` in a planned `INFO.yaml` below
+`movies/`: `held_titles in the INFO.yaml of a film folder: <path>; take the
+line out of the planned file`.
+
 `check` refuses a video that a `move` row places in a library folder,
 when no key under `files` of the planned `INFO.yaml` of that folder
 covers it: `video without an INFO.yaml entry: <new path>`. A library
@@ -764,8 +768,8 @@ changes no mode and no owner.
   `show = 5` with `bad show in the rule '^New/': 5; a text`. A false value of
   another type, such as `title = 0`, and a boolean in place of an
   integer, such as `season = true`, stop it too. A value other than
-  `true` or `false` in `extra`, `tagless`, `subtitle_folder` or `readme`
-  stops it, such as `tagless = 'no'` with
+  `true` or `false` in `extra`, `tagless`, `subtitle_folder`, `readme` or
+  `held_titles` stops it, such as `tagless = 'no'` with
   `bad tagless in the rule '^New/': 'no'; true or false`.
 - A rule without `action` places its files by its other keys. The key
   `action` takes one of three words: `remove` moves the file to
@@ -1304,6 +1308,19 @@ changes no mode and no owner.
   shows/x/INFO.yaml: the old file holds 7, the rule gives 8; give the rule
   tmdb = 7, or correct the old file`. The old file on the drive holds the
   id, so correct a wrong id there and in its text copy.
+- A rule of a show can set `held_titles`, which records that the show keeps
+  the episode titles of its file names in place of the titles of the
+  database. It is an exception for 1 show, such as one with titles that
+  make a name too long. `held_titles = true` writes the line
+  `held_titles: true` in the new `INFO.yaml` of the show, and
+  `held_titles = false` leaves it out. A rule without the key keeps the line
+  of the old `INFO.yaml` of the folder. `plan` only carries this line: no
+  command gives the held titles yet. `plan` stops at the key on a rule of a
+  film or on a rule without `show`, such as with `held_titles with movie in
+  the rule '^staging/one/': only the rule of a show takes the key; take it
+  out of the rule`. It stops when two rules give two values to one folder,
+  such as with `two values of held_titles for shows/x/INFO.yaml: false,
+  true; give each rule of the folder the same held_titles`.
 - A file name states two or more episodes when each episode number is
   one more than the number before it, such as `S01E01E02`,
   `S01E01E02E03` or `s01e01-002`. A form with a hyphen states two
@@ -1800,6 +1817,23 @@ changes no mode and no owner.
   to the `extras` folder of a collection reaches no new file. `plan` stops
   at a line of another form, and `check` tests the same form in a planned
   `INFO.yaml`.
+
+  The line `held_titles: true` records that a show keeps its held titles
+  (see `held_titles` above). It stands after `tmdb` and before `files`, and
+  `true` is its only value. `plan` stops at another value and at a second
+  line, such as with `cannot read line 2 of shows/x/INFO.yaml: 'held_titles:
+  false'`. The line goes to the new folder of a video as the id does, but
+  never to a film folder. `plan` stops when the line reaches no new
+  `INFO.yaml`, such as with `held_titles of shows/x/INFO.yaml reaches no new
+  INFO.yaml; keep the old file`, and when it reaches two or more new files,
+  such as with `held_titles of shows/x/INFO.yaml reaches 2 new files:
+  shows/y/INFO.yaml, shows/z/INFO.yaml; take the held_titles line out of the
+  old file and its copy, and give each rule its held_titles`. A film folder
+  and a collection folder hold no such line: `plan` stops when it reads an
+  old `INFO.yaml` of one with the line, such as with `held_titles of
+  movies/f1/INFO.yaml: a film folder holds no held titles; take the
+  held_titles line out of the old file and its copy`. A version of the tool
+  from before this line stops at it.
 - The entry of a video that stays in its folder stays there. When an entry
   leaves a folder that keeps a video, that folder gets a new `INFO.yaml`
   with the entries that stay. When each video leaves the old folder, the
@@ -2762,12 +2796,13 @@ it, and 1 `file` record per other file.
 | --- | --- |
 | `node` | `path`, `kind`, `name`, `year`, `folders`, `copies` |
 | `folder` | `path`, `kind`, `copies`, `codes`, `gaps` |
-| `info` | `path`, `state`, `show`, `collection`, `order`, `entries`, `tmdb` |
+| `info` | `path`, `state`, the name fields, `entries`, `tmdb`, `held_titles` |
 | `entry` | `info`, `key` |
 | `copy` | `path`, `code`, `words`, `size`, `followers` |
 | `file` | `path`, `size` |
 | `more` | `lines`, `skip` |
 
+The name fields of an `info` record are `show`, `collection` and `order`.
 An `info` record of an `unreadable` text holds `path`, `state` and
 `line` only.
 
@@ -2796,6 +2831,8 @@ An `info` record of an `unreadable` text holds `path`, `state` and
 - `tmdb`: the TMDb id of the line `tmdb: <id>` of a text that reads.
   `plan` stops at that line in an old `INFO.yaml` of a collection
   folder that it reads.
+- `held_titles`: `true` for a text that reads with the line
+  `held_titles: true`.
 - `entry`: 1 record per key under `files` of a text that reads.
 - At most 200 records print, then 1 `more` record: `lines` counts the
   records after them, and `skip` gives the `--skip <n>` of the next part.
