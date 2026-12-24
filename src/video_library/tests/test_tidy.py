@@ -1204,13 +1204,11 @@ class _TidyTests(TestCase):
                 t.assertEqual(ret, video and f'{extras}/{video}')
 
     @patch(f'{SRC}.matching_video', autospec=True)
-    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
     @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
     def test__subtitle_video(
-        t, _files: PropertyMock, _extra_placement: Mock, matching_video: Mock
+        t, _files: PropertyMock, matching_video: Mock
     ) -> None:
         extras = 'shows/Show.X/extras'
-        _extra_placement.return_value = placement_of('subtitle')
         _files.return_value = [
             f'{extras}/a.mkv',
             f'{extras}/a.en.srt',

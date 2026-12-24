@@ -36,7 +36,7 @@ from .library import (
 )
 from .listing import Listing
 from .names import NAME_LIMIT, long_names, slug, symbol_note
-from .paths import SHOW_NFO, SUBTITLE_FOLDERS, is_video
+from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
 from .placement import (
     ARTWORK,
     IMAGES,
@@ -1272,8 +1272,7 @@ class _Tidy:
     def _subtitle_video(self, path: str) -> str:
         """Return the video that `plan` finds for the subtitle `path` of
         `extras/`, or ''."""
-        base = _code(path, self._extra_placement(path))[0]
-        *folders, name = path.removeprefix(f'{base}/').split('/')
+        base, key, in_subs = SubtitlePath.of(path)
         videos = [
             video
             for video in self._files
@@ -1282,9 +1281,9 @@ class _Tidy:
         ]  # fmt: skip
         return matching_video(
             videos,
-            name.rpartition('.')[0],
-            key=folders[1] if len(folders) > 1 else '',
-            in_subs=bool(folders),
+            path.rpartition('/')[2].rpartition('.')[0],
+            key,
+            in_subs,
             by_episode=False,
         )
 
@@ -2404,14 +2403,7 @@ def _code(
     """Return the folder of the video of the file `path`, with the season
     and the episode of its `placement`: the folder of the file, or the
     folder above its last subtitle folder."""
-    folders = path.split('/')[:-1]
-    subtitles = [
-        index
-        for index, folder in enumerate(folders)
-            if folder.lower() in SUBTITLE_FOLDERS
-    ]  # fmt: skip
-    base = folders[: subtitles[-1]] if subtitles else folders
-    return ('/'.join(base), placement.season, placement.episode)
+    return (SubtitlePath.of(path).base, placement.season, placement.episode)
 
 
 def _in_folder(path: str, names: Collection[str]) -> bool:
