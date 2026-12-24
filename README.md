@@ -376,10 +376,9 @@ place at the paths that they have, and the videos that the other `keep`
 rows leave there. When only the other `keep` rows hold such videos,
 `check` passes them, because the plan does not change them. To clear the
 refusal, let a rule of the catalog place the copy, so that `plan` writes
-the key of that copy. A video in `shows/<x>/extras/` or
-`movies/<x>/extras/`, or a video without an episode code, is outside this
-rule. A video that no key covers gets only the line
-`video without an INFO.yaml entry`.
+the key of that copy. A video in the `extras/` folder of a library folder,
+or a video without an episode code, is outside this rule. A video that no
+key covers gets only the line `video without an INFO.yaml entry`.
 
 `check` prints a note for each part of this test that it cannot run.
 When the plan table has no `preview` folder beside it, and a `move` row
