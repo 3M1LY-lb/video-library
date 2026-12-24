@@ -18,7 +18,7 @@ from .health import Crc32Table, DamageRecord
 from .identity import known_root
 from .library import Library
 from .listing import DriveListing, Listing
-from .reading import DriveScan
+from .reading import DriveScan, RootFolder
 from .records import page
 from .report import (
     disagreements_text,
@@ -33,6 +33,7 @@ from .tree import (
     Holdings,
     LibraryTree,
 )
+from .wholefile import SHOWN_PATH, shown
 
 
 def write_plan(
@@ -149,6 +150,13 @@ def plan_addition(addition: Addition, out: Path) -> Library:
             f'--out lies in the root or holds it: {escaped(str(out))}; give '
             'a plan folder outside the root'
         )
+    with RootFolder(str(root)) as folder:
+        if folder.holds(plan):
+            raise ValueError(
+                '--out lies in the root by another name: '
+                f'{shown(str(out), SHOWN_PATH)}; give a plan folder outside '
+                'the library'
+            )
     if lexists(out):
         raise ValueError(
             f'--out exists: {escaped(str(out))}; give a new folder'

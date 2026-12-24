@@ -3691,6 +3691,10 @@ command again. Each stop line and its remedy:
   Do what the line names.
 - `plan stopped: --out lies in the root or holds it: <out>; give a plan
   folder outside the root`: give such a folder.
+- `plan stopped: --out lies in the root by another name: <out>; give a plan
+  folder outside the library`: give such a folder. The command compares each
+  folder above `--out` with the root as [`inspect streams`](#inspect-streams)
+  does, with the same limits.
 - `plan stopped: --out exists: <out>; give a new folder`: give a folder
   that does not exist. The command makes it.
 - `plan stopped: an arrival holds no file: <arrival>; give the folder of
