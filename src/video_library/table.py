@@ -1,27 +1,30 @@
-"""The rows of a tab-separated table with a header line, and the faults that
-the streams file and the crc32 file share."""
+"""The rows of a tab-separated table, and the faults that the input tables
+share."""
 
 from collections import defaultdict
 
 from .controls import quoted_if_needed
 
 
-def row_fields(lines: list[str]) -> dict[int, list[str]]:
-    """Return the fields of each row below the header line.
+def row_fields(lines: list[str], header: bool = True) -> dict[int, list[str]]:
+    """Return the fields of each row of a table.
 
     Parameters
     ----------
     lines
-        The lines of the table, the header line first.
+        The lines of the table, the header line first when it has one.
+    header
+        Whether line 1 is a header line.
 
     Returns
     -------
     dict
         The fields by line number. An empty line is no row.
     """
+    first = 2 if header else 1
     return {
         number: line.split('\t')
-        for number, line in enumerate(lines[1:], start=2)
+        for number, line in enumerate(lines[first - 1 :], start=first)
             if line
     }  # fmt: skip
 

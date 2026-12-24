@@ -14,6 +14,11 @@ class RowFieldsTests(TestCase):
 
         t.assertEqual(ret, {3: ['1', '2'], 4: ['', '']})
 
+    def test_takes_line_1_of_a_table_without_a_header_line(t) -> None:
+        ret = row_fields(['a\tb', '', '1'], header=False)
+
+        t.assertEqual(ret, {1: ['a', 'b'], 3: ['1']})
+
 
 class HeaderFaultTests(TestCase):
     """Unit tests for video_library.table.header_fault."""
