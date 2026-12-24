@@ -92,6 +92,29 @@ class FilmFolder:
                 self._cache, 'movie', self.title, self.year, entry
             )
 
+    def has_year_word(self, entry: Entry) -> bool:
+        """Return whether the year word of the name is the last word of a
+        title of the film, and no film fits the title and the year.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the film.
+
+        Returns
+        -------
+        bool
+            Whether the name, read whole, is a title of `entry`.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache folder is a symbolic link.
+        """
+        raise NotImplementedError
+
     def _holds_other_year(self, entry: Entry) -> bool:
         """Return whether the folder holds the film of `entry` although the
         name gives another year: no film fits the year, and its year word is

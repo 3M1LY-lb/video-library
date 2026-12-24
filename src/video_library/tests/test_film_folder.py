@@ -87,6 +87,14 @@ class FilmFolderTests(TestCase):
     def test_holds(t) -> None:
         found = PropertyMock()
         t.enterContext(patch(f'{SRC}.FilmFolder.id', found))
+        year_word = t.enterContext(
+            patch.object(
+                film_folder.FilmFolder,
+                'has_year_word',
+                autospec=True,
+                return_value=False,
+            )
+        )
         for label, ident, year, entry_year, holds in (
             ('finds the film of the year', 1001, 2001, 2001, True),
             (
@@ -160,6 +168,14 @@ class FilmFolderTests(TestCase):
             t.assertIs(ret, other_year.return_value)
             other_year.assert_called_once_with(t.film_folder, entry)
 
+        with t.subTest('reads the year word as a word of the title'):
+            year_word.return_value = True
+
+            ret = t.film_folder.holds(entry)
+
+            t.assertIs(ret, True)
+            year_word.assert_called_with(t.film_folder, entry)
+
         found.side_effect = None
         t.cache.is_pinned.return_value = True
         for label, ident, holds in (
@@ -174,11 +190,29 @@ class FilmFolderTests(TestCase):
                 t.assertIs(ret, holds)
 
     @patch(f'{SRC}.held_entries', autospec=True)
+    def test_has_year_word(t, held_entries: Mock) -> None:
+        entry = Mock(spec=film_folder.Entry, joined_names={'f2049'})
+        for label, title, year, fits, expected in (
+            ('reads the last word of the title', 'F', 2049, [], True),
+            ('takes a film of the year first', 'F', 2049, [entry], False),
+            ('tells another title', 'F2', 2049, [], False),
+            ('needs a year', 'F2049', None, [], False),
+        ):
+            with t.subTest(label):
+                t.film_folder._name_read = (title, year)
+                held_entries.return_value = fits
+
+                ret = t.film_folder.has_year_word(entry)
+
+                t.assertIs(ret, expected)
+
+        held_entries.assert_called_with(t.cache, 'movie', 'F', 2049)
+
+    @patch(f'{SRC}.held_entries', autospec=True)
     def test__holds_other_year(t, held_entries: Mock) -> None:
         t.film_folder._name_read = ('F', 2049)
         entry = Mock(spec=film_folder.Entry, id=1001, year=2001)
         for label, names, pins, fits, holds in (
-            ('reads the year word as a word', {'f2049'}, [], [], True),
             ('takes a film of the year first', {'f2'}, ['f'], [entry], False),
             ('tells a film of another year', {'f'}, ['f'], [], False),
             ('takes a name that only a pin gives', {'f2'}, ['f'], [], True),

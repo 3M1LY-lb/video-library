@@ -316,6 +316,49 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_identify_film_year_word_without_a_year(t) -> None:
+        films = [film_document({'title': 'Film 2049'})]
+        t.write_films(['movies/film.2049'], films)
+        flags = ('--id', '1001', '--label', 'extended')
+
+        # Two cycles, because the remedy changes the arrival.
+        asked = t.identify('Film.2049.2001', *flags)
+        refused = t.add('Film.2049.2001', *flags)
+
+        t.assertIn(
+            'question: the library holds the film at another name: leave the '
+            'year out of the arrival name\tpath=movies/film.2049\t',
+            asked.stdout,
+        )
+        t.assertIn('1 arrival with a question; no plan', refused.stdout)
+
+        t.identify('Film.2049')
+        ret = t.add('Film.2049', *flags)
+
+        t.assert_settled(ret)
+        t.assertTrue(Path(ret.args[-1]).exists())
+
+    def test_identify_film_year_word_of_its_year(t) -> None:
+        films = [film_document({'title': 'Film 2049', 'year': 2049})]
+        t.write_films(['movies/film.2049'], films)
+        arrival = ('Film.2049.2049', '--label', 'extended')
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify(*arrival)
+        refused = t.add(*arrival)
+
+        t.assertIn(
+            'question: the library holds the film at another name: rename '
+            'its folder by hand to film.2049.2049\tpath=movies/film.2049\t',
+            asked.stdout,
+        )
+        t.assertIn('1 arrival with a question; no plan', refused.stdout)
+
+        t.write_films(['movies/film.2049.2049'], films)
+        ret = t.add(*arrival)
+
+        t.assert_settled(ret)
+
     def test_identify_film_pinned_name(t) -> None:
         films = [film_document({'title': 'Film X', 'year': 2001})]
         t.write_films(['movies/old.name.2002'], films)

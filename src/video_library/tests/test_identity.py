@@ -1526,8 +1526,11 @@ class IdentityTests(TestCase):
                     ),
                     untagged=untagged,
                 )
-                film = Mock(spec=['library_name', 'year'], year=2001)
+                film = Mock(
+                    spec=['has_year_word', 'library_name', 'year'], year=2001
+                )
                 film.library_name.return_value = name
+                film.has_year_word.return_value = False
 
                 ret = t.identity._name_question(folder, film)
 
@@ -1549,6 +1552,7 @@ class IdentityTests(TestCase):
         for label, name, year, top, joins, keys, expected in (
             ('gives the year', 'f1.2001', 2001, '', False, LABEL, give),
             ('leaves the year out', 'f1', None, '', False, {}, leave),
+            ('reads the title', 'f.2049', 2049, '', False, {}, leave),
             ('comes before a flag', 'f1.2001', 2001, 'c', False, {}, give),
             ('takes a label at the rule', 'f1.2001', 2001, '', True, {}, ''),
         ):
@@ -1563,12 +1567,31 @@ class IdentityTests(TestCase):
                     place=place,
                     untagged=name,
                 )
-                film = Mock(spec=['library_name', 'year'], year=year)
+                film = Mock(
+                    spec=['has_year_word', 'library_name', 'year'], year=year
+                )
                 film.library_name.return_value = name
+                film.has_year_word.return_value = name == 'f.2049'
 
                 ret = t.identity._name_question(folder, film)
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('renames by hand where tidy reads the year word'):
+            entry.year = 2049
+            t.identity._listed_paths = []
+            t.identity._joins = False
+            folder.path = 'movies/f.2049'
+            folder.untagged = 'f.2049'
+            film.year = 2049
+            film.library_name.return_value = 'f.2049.2049'
+            film.has_year_word.return_value = True
+
+            ret = t.identity._name_question(folder, film)
+
+            t.assertEqual(
+                ret, f'{head}rename its folder by hand to f.2049.2049'
+            )
 
     @patch(f'{SRC}.film_videos', autospec=True)
     @patch.object(
@@ -1609,7 +1632,10 @@ class IdentityTests(TestCase):
                     ),
                     untagged=untagged,
                 )
-                film = Mock(spec=['library_name', 'year'], year=2001)
+                film = Mock(
+                    spec=['has_year_word', 'library_name', 'year'], year=2001
+                )
+                film.has_year_word.return_value = False
                 film.library_name.return_value = name
 
                 ret = t.identity._name_question(folder, film)

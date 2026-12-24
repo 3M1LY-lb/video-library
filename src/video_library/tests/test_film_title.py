@@ -36,6 +36,13 @@ class FilmTitleTests(TestCase):
         slug.assert_called_once_with('Film X')
 
     def test__folder_year(t) -> None:
+        with t.subTest('does not repeat the last word of the title'):
+            titled = film_title.FilmTitle('Film 2003', None, 2003)
+
+            ret = titled._folder_year
+
+            t.assertIsNone(ret)
+
         for label, year, name_year, expected in (
             ('takes the year of the cache entry', 2001, 2003, 2001),
             ('takes the year of the name', None, 2003, 2003),
