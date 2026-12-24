@@ -23,7 +23,7 @@ value, with `...` behind the form. A cut list ends with `and <n> more`.
 
 import re
 from collections.abc import Iterator
-from itertools import islice, takewhile
+from itertools import accumulate, islice, takewhile
 
 CONTROLS = re.compile(
     r'[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029'
@@ -92,7 +92,10 @@ def quoted_list(names: list[str], cut: int) -> str:
         `cut` characters, and `and <n> more` counts the others. It always
         shows the first name.
     """
-    raise NotImplementedError
+    forms = (quoted_if_needed(name, cut) for name in names)
+    lists = _fitting(accumulate(forms, '{}, {}'.format), cut)
+    more = len(names) - len(lists)
+    return lists[-1] + (f' and {more} more' if more else '')
 
 
 def quoted_if_needed(text: str, cut: int | None = None) -> str:
