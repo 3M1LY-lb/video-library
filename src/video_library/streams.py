@@ -98,6 +98,12 @@ class StreamTable:
                 f'the streams file lacks the columns: {names}; name each in '
                 'line 1 and give each row its field'
             )
+        if self._long_rows:
+            return (
+                f'line {self._long_rows[0]} of the streams file holds more '
+                'fields than line 1 names columns; remove the extra tab or '
+                'field'
+            )
         if self._pathless_rows:
             return (
                 f'line {self._pathless_rows[0]} of the streams file holds no '
@@ -147,7 +153,11 @@ class StreamTable:
     @cached_property
     def _long_rows(self) -> list[int]:
         """The line number of each row with more fields than the header."""
-        raise NotImplementedError
+        return [
+            number
+            for number, fields in self._fields.items()
+                if len(fields) > len(self._names)
+        ]  # fmt: skip
 
     @cached_property
     def _pathless_rows(self) -> list[int]:

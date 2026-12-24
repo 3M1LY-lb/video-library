@@ -717,9 +717,8 @@ changes no mode and no owner.
     numbers, such as `8 / 6`, and `INFO.yaml` takes the first. It can be
     empty, and `INFO.yaml` then takes the format alone, such as `AAC`.
 
-  A table without a row needs only the column `path`. The tool skips a
-  field after the last column, and of 2 columns with 1 name it reads the
-  last.
+  A table without a row needs only the column `path`. Of 2 columns with 1
+  name, the tool reads the last.
   `plan` and `add` stop at a table out of form. `plan` checks the table when
   it looks up the first video, so a plan that looks up no video takes a
   table out of form. Each stop line and its remedy:
@@ -729,8 +728,12 @@ changes no mode and no owner.
     with a line feed alone`: write the table without carriage returns.
   - `the streams file lacks the columns: <columns>; name each in line 1 and
     give each row its field`: add the columns.
+  - `line <n> of the streams file holds more fields than line 1 names
+    columns; remove the extra tab or field`: do so. A tab inside a field
+    moves each later field 1 column.
   - `line <n> of the streams file holds no path; remove the line, or give it
-    a path`: do so. A line of tabs alone is a row without a path.
+    a path`: do so. A line of tabs alone, without an extra field, is a
+    row without a path.
   - `line <n> of the streams file lacks a field; give the row a field for
     each column of line 1`: add the field, also when it is empty.
   - `the streams file names a path twice: <path>; keep 1 of line <n> and
