@@ -142,6 +142,8 @@ class DriveRun:
             self._journal.path,
             self._scope,
         )
+        # The modelled run asks the journal that this run holds.
+        modelled._journal = self._journal
         problems = dict.fromkeys(self._run_failures)
         yield from problems
         for row in self._steps + self._kept_rows:

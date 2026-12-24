@@ -7,12 +7,13 @@ from pathlib import Path
 from shutil import copytree, rmtree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, patch
+from unittest.mock import MagicMock, Mock, PropertyMock, patch
 
 from tests.integration.test_files import other_device
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.drive import Drive, DriveRefusal
 from video_library.journal import Journal, JournalError
+from video_library.wholefile import read_regular
 
 FILES = {'Old/a.mkv': b'aaaa', 'Old/a.srt': b'ss', 'Old/junk.nfo': b'n'}
 ROWS = [
@@ -2404,6 +2405,39 @@ class DriveRunTests(TestCase):
             )
             t.assertEqual(tree(t.root), before)
 
+    @patch(
+        'video_library.journal.read_regular',
+        autospec=True,
+        side_effect=read_regular,
+    )
+    def test_journal_read_once(t, read: MagicMock) -> None:
+        # Each command needs the drive as the command before it leaves it.
+        for name, command in (
+            ('dry apply', lambda run: list(run.apply(real=False))),
+            ('apply', lambda run: list(run.apply(real=True))),
+            ('verify', lambda run: run.verify_problems),
+            ('dry undo', lambda run: list(run.undo(real=False))),
+            ('undo', lambda run: list(run.undo(real=True))),
+            ('delete', lambda run: list(run.delete())),
+        ):
+            with t.subTest(name):
+                read.reset_mock()
+
+                command(t.make(ROWS))
+
+                t.assertEqual(read.call_count, 1)
+
+        with t.subTest('dry apply of a replaced file'):
+            t.reset()
+            rows = replacement_drive(t.root)
+            t.sizes = REPLACEMENT_SIZES
+            read.reset_mock()
+
+            ret = t.dry_apply(rows)
+
+            t.assertEqual(ret[1], '')
+            t.assertEqual(read.call_count, 1)
+
     def test_journal_malformed(t) -> None:
         commands = {
             'apply': lambda: list(t.drive_run.apply(real=True)),
@@ -2461,6 +2495,7 @@ class DriveRunTests(TestCase):
             for name, command in commands.items():
                 with t.subTest(name, line=line):
                     t.paths['journal'].write_text(line)
+                    t.drive_run = t.make(ROWS)
                     before = tree(t.root)
 
                     with t.assertRaises(RunStopped) as caught:
@@ -2477,7 +2512,7 @@ class DriveRunTests(TestCase):
 
         with t.subTest('preflight lists each foreign line'):
             t.paths['journal'].write_text(''.join(foreign))
-            ret = t.drive_run.failures
+            ret = t.make(ROWS).failures
             for number, step in enumerate(foreign.values(), start=1):
                 t.assertIn(
                     f'journal line {number} matches no row of the plan: '

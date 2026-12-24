@@ -24,7 +24,7 @@ class JournalTests(TestCase):
             t.journal.path.symlink_to(t.folder / 'other.tsv')
 
             with t.assertRaises(JournalError) as caught:
-                _ = t.journal.entries
+                _ = Journal(t.journal.path).entries
 
             t.assertEqual(
                 str(caught.exception),

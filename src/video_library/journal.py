@@ -5,6 +5,7 @@ by tabs. A run appends a line before a step and a line after it, and
 flushes each line to disk.
 """
 
+from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
@@ -31,12 +32,16 @@ class Entry(NamedTuple):
 
 
 class Journal:
-    """The journal file of the runs against one drive."""
+    """The journal file of the runs against one drive.
+
+    The first use of `entries` reads the file. `record` then extends both,
+    so that a run reads the file 1 time.
+    """
 
     def __init__(self, path: Path) -> None:
         self.path = path
 
-    @property
+    @cached_property
     def entries(self) -> list[Entry]:
         """Each entry of the journal, in file order.
 
@@ -67,11 +72,13 @@ class Journal:
             A line of the journal is torn or malformed, or the journal is
             a link or not a regular file: the entry is not appended.
         """
+        # The first use of the entries reads the file before the append.
         entry = Entry(len(self.entries) + 1, state, row)
         try:
             append_flushed(self.path, _line(entry), 'journal')
         except BadTarget as error:
             raise JournalError(str(error)) from error
+        self.entries.append(entry)
 
     @property
     def _data(self) -> bytes:
