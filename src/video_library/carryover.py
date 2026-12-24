@@ -1427,6 +1427,12 @@ class Carryover:
             len(named) or 1,
         )
 
+    def _old_items(self, path: str) -> list[InfoItem]:
+        """Return the INFO.yaml items of one listed video at its old path,
+        without attributes: 1 by its old name and 1 by its rule
+        (`_readings`)."""
+        raise NotImplementedError
+
     @cached_property
     def _sole_videos(self) -> frozenset[str]:
         """The old paths of the videos of `_wide_key_videos` that share no

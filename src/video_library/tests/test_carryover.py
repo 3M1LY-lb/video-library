@@ -1956,16 +1956,19 @@ class CarryoverTests(TestCase):
 
     @patch.object(
         Carryover,
-        '_old_item',
+        '_old_items',
         autospec=True,
-        side_effect=lambda _, path: path,
+        side_effect=lambda _, path: [path, f'{path} by rule'],
     )
     @patch(f'{SRC}.naming_keys', autospec=True)
-    def test__removed_keys(t, naming_keys: Mock, old_item: Mock) -> None:
+    def test__removed_keys(t, naming_keys: Mock, old_items: Mock) -> None:
         named = {
-            'x/gone.mkv': ('s01e01', 'S01E01', 's01e02', 's01'),
+            'x/gone.mkv': ('s01e01', 'S01E01', 's01e02', 's01e03', 's01'),
+            'x/gone.mkv by rule': (),
             'x/kept.mkv': ('s01e02',),
+            'x/kept.mkv by rule': (),
             'x/placed.mkv': ('s01',),
+            'x/placed.mkv by rule': ('s01e03',),
         }
         naming_keys.side_effect = lambda keys, item: [
             key
@@ -1975,7 +1978,7 @@ class CarryoverTests(TestCase):
         info = Mock(
             spec=['entries', 'crc32'],
             entries={'s01e01': '', 's01e02': '', 's01e09': ''},
-            crc32={'S01E01': '', 's01': ''},
+            crc32={'S01E01': '', 's01e03': '', 's01': ''},
         )
         t.carryover._placements = {
             'x/gone.mkv': placement('remove'),
@@ -2376,31 +2379,46 @@ class CarryoverTests(TestCase):
 
     @patch.object(
         Carryover,
+        '_old_items',
+        autospec=True,
+        return_value=[sentinel.named, sentinel.ruled],
+    )
+    def test__old_item(t, old_items: Mock) -> None:
+        ret = t.carryover._old_item('shows/x/a.mkv')
+
+        t.assertIs(ret, sentinel.named)
+        old_items.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
+
+    @patch.object(
+        Carryover,
         '_readings',
         autospec=True,
         side_effect=lambda _, path: {
             'shows/x/s/pair.mkv': ([(1, 2), (1, 3)], [(1, 7), (1, 8)]),
         }.get(path, ([], [(1, 2)])),
     )
-    def test__old_item(t, readings: Mock) -> None:
+    def test__old_items(t, readings: Mock) -> None:
         t.carryover._tree = Mock(spec=['place'])
         for name, codes in (
-            ('pair.mkv', ((1, 2), 2)),
-            ('clip.mkv', (None, 1)),
+            ('pair.mkv', [((1, 2), 2), ((1, 7), 2)]),
+            ('clip.mkv', [(None, 1), ((1, 2), 1)]),
         ):
-            with t.subTest(f'takes the episodes of the old name {name}'):
+            with t.subTest(f'takes the episodes of the name and rule {name}'):
                 t.carryover._tree.place.return_value = Mock(
                     spec=['name', 'sub'], sub='s'
                 )
                 t.carryover._tree.place.return_value.name = name
 
-                ret = t.carryover._old_item(f'shows/x/s/{name}')
+                ret = t.carryover._old_items(f'shows/x/s/{name}')
 
                 t.assertEqual(
                     ret,
-                    carryover.InfoItem(
-                        name, codes[0], {}, '', False, 's', codes[1]
-                    ),
+                    [
+                        carryover.InfoItem(
+                            name, code, {}, '', False, 's', count
+                        )
+                        for code, count in codes
+                    ],
                 )
                 t.carryover._tree.place.assert_called_with(f'shows/x/s/{name}')
 

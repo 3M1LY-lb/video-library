@@ -1486,13 +1486,19 @@ class CarriedValuesTests(TestCase):
              ('s01e03', code), (code,), []),
             ('a range key of a removed and a placed video',
              'X.S01E03-GRP.mkv', ('s01e03', wide), (), [wide]),
+            ('the keys of a removed video and of a rule number',
+             'X.Pilot-GRP.mkv', (code, wide), (code,), [code, wide]),
             ('5 keys', two, tuple(f's02e0{n}' for n in range(1, 6)), (),
              [f's02e0{n}' for n in range(1, 6)]),
             ('a key that the video takes', two, (code,), (code,), []),
         ):  # fmt: skip
             with t.subTest(f'the note on {name}'):
                 base = t.base / name.replace(' ', '-')
-                rule = "[[rule]]\nmatch = 'old\\.mkv\\Z'\naction = 'remove'\n"
+                rule = (
+                    "[[rule]]\nmatch = 'old\\.mkv\\Z'\naction = 'remove'\n"
+                    "[[rule]]\nmatch = 'Pilot'\nshow = 'x'\n"
+                    'regular_seasons = 1\nseason = 1\nepisode = 2\n'
+                )
                 files = (
                     'shows/x/INFO.yaml',
                     f'shows/x/{video}',
