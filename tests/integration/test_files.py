@@ -82,6 +82,21 @@ def before_open(step: Callable[[], None]) -> Any:
     )
 
 
+def before_file(name: str, step: Callable[[], None]) -> Any:
+    """Return a patch of the write of a file: at the file `name`, `step`
+    runs, as another program does, and then the write fails."""
+
+    def stand_in(path: Path, *arguments: Any, **options: Any) -> None:
+        if path.name == name:
+            step()
+            raise OSError(28, 'No space left on device', str(path))
+        write_whole(path, *arguments, **options)
+
+    return patch(
+        'video_library.files.write_whole', autospec=True, side_effect=stand_in
+    )
+
+
 class TableLinesTests(TestCase):
     """Integration tests for video_library.files.table_lines."""
 
@@ -527,6 +542,89 @@ class PlanFolderTests(TestCase):
                 t.assertEqual(stat.S_IMODE(t.root.stat().st_mode), 0o700)
                 rmtree(t.root.resolve())
                 rmtree(moved)
+
+    def test_removes_only_its_own_files(t) -> None:
+        other, moved = t.root.parent / 'other', t.root.parent / 'moved'
+        files = {'plan.tsv': 'a\n', 'PLAN.txt': 'a\n'}
+        preview = {'shows/x/INFO.yaml': 'a\n', 'shows/x/README.md': 'a\n'}
+
+        def add_nothing() -> None:
+            pass
+
+        def add_a_file() -> None:
+            (t.root / 'letter.txt').write_text('mine\n')
+
+        def add_a_plan_file() -> None:
+            (t.root / 'PLAN.txt').write_text('mine\n')
+
+        def add_a_preview_file() -> None:
+            (t.root / 'preview' / 'letter.txt').write_text('mine\n')
+
+        def swap_the_folder() -> None:
+            other.mkdir()
+            (other / 'plan.tsv').write_text('mine\n')
+            t.root.rename(moved)
+            other.rename(t.root)
+
+        for label, name, step, kept in (
+            ('the folder goes', 'README.md', add_nothing, None),
+            ('a file of another program', 'README.md', add_a_file,
+             ['letter.txt']),
+            ('another file at the name of the failed one', 'PLAN.txt',
+             add_a_plan_file, ['PLAN.txt']),
+            ('another file in preview', 'README.md', add_a_preview_file,
+             ['preview', 'preview/letter.txt']),
+            ('another folder', 'README.md', swap_the_folder, ['plan.tsv']),
+        ):  # fmt: skip
+            with t.subTest(label):
+                with (
+                    before_file(name, step),
+                    t.assertRaisesRegex(OSError, 'No space left on device'),
+                ):
+                    PlanFolder(t.root).write(files, preview, new=True)
+
+                t.assertEqual(t.root.exists(), kept is not None)
+                left = sorted(
+                    str(path.relative_to(t.root)) for path in t.root.rglob('*')
+                )
+                t.assertEqual(left, kept or [])
+                rmtree(t.root, ignore_errors=True)
+        t.assertEqual(os.listdir(moved), [])
+
+    def test_removes_a_file_after_a_failed_flush_of_its_folder(t) -> None:
+        fsync = os.fsync
+
+        def stand_in(descriptor: int) -> None:
+            if stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise OSError(5, 'Input/output error')
+            fsync(descriptor)
+
+        with (
+            patch(
+                'video_library.wholefile.os.fsync',
+                autospec=True,
+                side_effect=stand_in,
+            ),
+            t.assertRaisesRegex(OSError, 'the flush of its folder failed'),
+        ):
+            t.plan_folder.write({'plan.tsv': 'a\n'}, preview={}, new=True)
+
+        t.assertFalse(t.root.exists())
+
+    def test_removes_a_new_folder_that_does_not_open(t) -> None:
+        full = OSError(24, 'Too many open files')
+
+        with (
+            patch(
+                'video_library.files._open_folder',
+                autospec=True,
+                side_effect=full,
+            ),
+            t.assertRaises(OSError),
+        ):
+            t.plan_folder.write({'plan.tsv': 'a\n'}, preview={}, new=True)
+
+        t.assertFalse(t.root.exists())
 
     def test_refuses_a_linked_folder(t) -> None:
         outside = t.root.parent / 'outside'

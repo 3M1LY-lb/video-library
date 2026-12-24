@@ -2,7 +2,7 @@
 
 import os
 import shutil
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from errno import ELOOP, ENXIO
 from pathlib import Path, PurePosixPath
@@ -11,7 +11,7 @@ from typing import BinaryIO
 
 from .controls import escaped
 from .nfo import NFO_LIMIT
-from .wholefile import write_whole
+from .wholefile import FlushError, write_whole
 
 # Each folder that a plan makes is group-writable, so each member of the
 # group can add files.
@@ -338,6 +338,9 @@ class PlanFolder:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._added: list[tuple[Callable[..., None], PurePosixPath]] = []
+        """A pair for each folder and file that the write adds, in order:
+        the call that removes it, and its path."""
 
     def write(
         self,
@@ -373,7 +376,7 @@ class PlanFolder:
             _check_inside(path, 'plan')
         made = self._make(new)
         try:
-            self._fill(files, preview, made)
+            self._fill(files, preview, made, new)
         except BaseException:
             if new:
                 shutil.rmtree(self._path, ignore_errors=True)
@@ -391,12 +394,17 @@ class PlanFolder:
         return True
 
     def _fill(
-        self, files: dict[str, str], preview: dict[str, str], made: bool
+        self,
+        files: dict[str, str],
+        preview: dict[str, str],
+        made: bool,
+        new: bool,
     ) -> None:
         """Write the plan files and the preview tree into the plan folder.
         A folder that this run made opens only when no link stands in its
-        place, and takes the shared folder mode before the first file. The
-        stop of a refusal names the folder."""
+        place, and takes the shared folder mode before the first file. A
+        failed write removes what it added when `new` is true. The stop of
+        a refusal names the folder."""
         try:
             with _open_folder(
                 self._path, os.O_NOFOLLOW if made else 0
@@ -491,6 +499,14 @@ class PlanFolder:
             raise IsADirectoryError(
                 error.errno, error.strerror, str(target)
             ) from error
+        except FlushError:
+            raise
+
+    def _remove(self, root: int) -> None:
+        """Remove each file and folder that the write added below the open
+        plan folder `root`, the last one first. A folder that holds a file
+        of another program stays."""
+        raise NotImplementedError
 
 
 def _check_inside(path: str, place: str) -> None:

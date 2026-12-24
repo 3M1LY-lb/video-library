@@ -25,6 +25,7 @@ from unittest.mock import (
 from video_library.wholefile import (
     BadMember,
     BadTarget,
+    FlushError,
     append_flushed,
     finite_number,
     members,
@@ -201,6 +202,14 @@ class WriteWholeTests(TestCase):
                 t.assertEqual(str(caught.exception), text)
                 t.assertEqual(os.unlink.call_args_list, removals)
                 os.close.assert_called_once_with(sentinel.folder)
+
+        with t.subTest('raises FlushError at the flush of the folder'):
+            os.reset_mock(side_effect=True)
+            os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+            os.fsync.side_effect = [None, OSError('flush')]
+
+            with t.assertRaises(FlushError):
+                write_whole(t.path, b'data', 'save file')
 
     @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
     @patch(f'{SRC}.os', autospec=True)

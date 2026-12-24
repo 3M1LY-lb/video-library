@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, Mock, call, patch
 
 from video_library.files import (
     BadFile,
+    FlushError,
     LimitError,
     PlanFolder,
     TextCopies,
@@ -430,7 +431,6 @@ class PlanFolderTests(TestCase):
         t.path = MagicMock(spec=Path)
         t.plan_folder = PlanFolder(t.path)
 
-    @patch(f'{SRC}.shutil', autospec=True)
     @patch(f'{SRC}._check_inside', autospec=True)
     @patch.object(PlanFolder, '_fill', autospec=True)
     @patch.object(PlanFolder, '_make', autospec=True)
@@ -439,7 +439,6 @@ class PlanFolderTests(TestCase):
         _make: MagicMock,
         _fill: MagicMock,
         _check_inside: MagicMock,
-        shutil: Mock,
     ) -> None:
         files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
         with t.subTest('default parameters'):
@@ -451,15 +450,19 @@ class PlanFolderTests(TestCase):
             )
             _make.assert_called_once_with(t.plan_folder, False)
             _fill.assert_called_once_with(
-                t.plan_folder, files, preview, _make.return_value
+                t.plan_folder, files, preview, _make.return_value, False
             )
 
         with t.subTest('makes a new folder with new'):
             _make.reset_mock()
+            _fill.reset_mock()
 
             t.plan_folder.write(files, preview, new=True)
 
             _make.assert_called_once_with(t.plan_folder, True)
+            _fill.assert_called_once_with(
+                t.plan_folder, files, preview, _make.return_value, True
+            )
 
         with t.subTest('makes no folder for a path that leaves it'):
             _make.reset_mock()
@@ -477,23 +480,27 @@ class PlanFolderTests(TestCase):
             ('removes a new folder after an interrupt', KeyboardInterrupt()),
         ):
             with t.subTest(label):
-                shutil.reset_mock()
+                t.path.reset_mock()
                 _fill.side_effect = stop
 
                 with t.assertRaises(type(stop)):
                     t.plan_folder.write(files, preview, new=True)
 
-                shutil.rmtree.assert_called_once_with(
-                    t.path, ignore_errors=True
-                )
+                t.assertEqual(t.path.mock_calls, [call.rmdir()])
+
+        with t.subTest('keeps a new folder that holds a file'):
+            t.path.rmdir.side_effect = OSError(39, 'Directory not empty')
+
+            with t.assertRaises(KeyboardInterrupt):
+                t.plan_folder.write(files, preview, new=True)
 
         with t.subTest('keeps the folder after a stop without new'):
-            shutil.reset_mock()
+            t.path.reset_mock()
 
             with t.assertRaises(KeyboardInterrupt):
                 t.plan_folder.write(files, preview)
 
-            shutil.rmtree.assert_not_called()
+            t.assertEqual(t.path.mock_calls, [])
 
     def test__make(t) -> None:
         with t.subTest('returns True for a folder that it makes'):
@@ -522,6 +529,7 @@ class PlanFolderTests(TestCase):
 
     @patch(f'{SRC}.escaped', autospec=True, return_value='<plan>')
     @patch(f'{SRC}._open_folder', autospec=True)
+    @patch.object(PlanFolder, '_remove', autospec=True)
     @patch.object(PlanFolder, '_write', autospec=True)
     @patch.object(PlanFolder, '_check_folders', autospec=True)
     @patch.object(PlanFolder, '_share', autospec=True)
@@ -530,17 +538,19 @@ class PlanFolderTests(TestCase):
         _share: MagicMock,
         _check_folders: MagicMock,
         _write: MagicMock,
+        _remove: MagicMock,
         _open_folder: MagicMock,
         escaped: MagicMock,
     ) -> None:
         _open_folder.return_value.__enter__.return_value = 3
-        steps = Mock(spec=['_share', '_check_folders', '_write'])
+        steps = Mock(spec=['_share', '_check_folders', '_write', '_remove'])
+        steps.attach_mock(_remove, '_remove')
         steps.attach_mock(_share, '_share')
         steps.attach_mock(_check_folders, '_check_folders')
         steps.attach_mock(_write, '_write')
         files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
         with t.subTest('shares a folder that this run made'):
-            t.plan_folder._fill(files, preview, True)
+            t.plan_folder._fill(files, preview, True, True)
 
             _open_folder.assert_called_once_with(t.path, O_NOFOLLOW)
             t.assertEqual(
@@ -556,7 +566,7 @@ class PlanFolderTests(TestCase):
             _open_folder.reset_mock()
             steps.mock_calls.clear()
 
-            t.plan_folder._fill(files, preview, False)
+            t.plan_folder._fill(files, preview, False, False)
 
             _open_folder.assert_called_once_with(t.path, 0)
             t.assertEqual(
@@ -571,9 +581,24 @@ class PlanFolderTests(TestCase):
             _write.side_effect = BadFile('x')
 
             with t.assertRaises(BadFile) as caught:
-                t.plan_folder._fill(files, preview, False)
+                t.plan_folder._fill(files, preview, True, False)
 
             t.assertEqual(str(caught.exception), 'bad plan folder <plan>: x')
+            _remove.assert_not_called()
+
+        for label, step in (
+            ('removes its files after a stop of the mode change', _share),
+            ('removes its files after a stop of the write', _write),
+        ):
+            with t.subTest(label):
+                _remove.reset_mock()
+                step.side_effect = KeyboardInterrupt()
+
+                with t.assertRaises(KeyboardInterrupt):
+                    t.plan_folder._fill(files, preview, True, True)
+
+                _remove.assert_called_once_with(t.plan_folder, 3)
+                step.side_effect = None
 
     @patch(f'{SRC}.os', autospec=True)
     def test__share(t, os: Mock) -> None:
@@ -607,9 +632,10 @@ class PlanFolderTests(TestCase):
         folder_below.return_value.__enter__.return_value = 4
         os.fstat.return_value = Mock(spec=['st_mode'], st_mode=0o40700)
         path = PurePosixPath('preview/x')
-        with t.subTest('shares a folder that it makes'):
+        with t.subTest('shares and records a folder that it makes'):
             t.plan_folder._folder(3, path)
 
+            t.assertEqual(t.plan_folder._added, [(os.rmdir, path)])
             t.assertEqual(
                 os.mock_calls,
                 [
@@ -621,11 +647,77 @@ class PlanFolderTests(TestCase):
 
         with t.subTest('keeps the mode of a folder that exists'):
             os.reset_mock()
+            t.plan_folder._added = []
             os.mkdir.side_effect = FileExistsError()
 
             t.plan_folder._folder(3, path)
 
             t.assertEqual(os.mock_calls, [call.mkdir('x', dir_fd=4)])
+            t.assertEqual(t.plan_folder._added, [])
+
+    @patch(f'{SRC}.write_whole', autospec=True)
+    @patch(f'{SRC}.folder_below', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test__file(
+        t, os: Mock, folder_below: MagicMock, write_whole: MagicMock
+    ) -> None:
+        folder_below.return_value.__enter__.return_value = 4
+        path = PurePosixPath('plan.tsv')
+        with t.subTest('records a file after its write'):
+            t.plan_folder._file(3, path, 'a', 'plan file')
+
+            t.assertEqual(t.plan_folder._added, [(os.unlink, path)])
+            write_whole.assert_called_once_with(
+                t.path / path, b'a', 'plan file', folder=4
+            )
+
+        with t.subTest('records no file of a failed write'):
+            t.plan_folder._added = []
+            write_whole.side_effect = OSError('full')
+
+            with t.assertRaises(OSError):
+                t.plan_folder._file(3, path, 'a', 'plan file')
+
+            t.assertEqual(t.plan_folder._added, [])
+
+        with t.subTest('records a file after a failed flush of its folder'):
+            write_whole.side_effect = FlushError('flush')
+
+            with t.assertRaises(FlushError):
+                t.plan_folder._file(3, path, 'a', 'plan file')
+
+            t.assertEqual(t.plan_folder._added, [(os.unlink, path)])
+
+    @patch(f'{SRC}.folder_below', autospec=True)
+    def test__remove(t, folder_below: MagicMock) -> None:
+        folder_below.return_value.__enter__.return_value = 4
+        remove = Mock(spec=['file', 'folder'])
+        t.plan_folder._added = [
+            (remove.file, PurePosixPath('plan.tsv')),
+            (remove.folder, PurePosixPath('preview')),
+            (remove.file, PurePosixPath('preview/INFO.yaml')),
+        ]
+        # The folder holds a file of another program.
+        remove.folder.side_effect = OSError(39, 'Directory not empty')
+
+        t.plan_folder._remove(3)
+
+        t.assertEqual(
+            remove.mock_calls,
+            [
+                call.file('INFO.yaml', dir_fd=4),
+                call.folder('preview', dir_fd=4),
+                call.file('plan.tsv', dir_fd=4),
+            ],
+        )
+        t.assertEqual(
+            folder_below.call_args_list,
+            [
+                call(3, PurePosixPath('preview')),
+                call(3, PurePosixPath()),
+                call(3, PurePosixPath()),
+            ],
+        )
 
 
 class CheckInsideTests(TestCase):

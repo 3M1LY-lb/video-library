@@ -130,6 +130,11 @@ def write_whole(
         os.close(folder)
 
 
+class FlushError(OSError):
+    """A failed flush of a folder after the rename of its new file, which
+    stands."""
+
+
 def append_flushed(path: Path, data: bytes, noun: str) -> None:
     """Append `data` to the regular file at `path`, and flush it to disk.
     A new file takes the shared file mode, whatever the umask. The open
