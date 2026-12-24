@@ -998,6 +998,7 @@ class WaysOutTests(TestCase):
 
     def test_identify_show_without_a_year(t) -> None:
         shows = [show(7, 'Show X', 2001)]
+        later = show(8, 'Show X', 2011)
         arrival = ('Show.X.S02', '--type', 'series')
         question = (
             'question: the library holds a show of this title and another '
@@ -1005,22 +1006,22 @@ class WaysOutTests(TestCase):
             'same show (for another show, its id), then --id 7\t'
             'path=shows/show.x.2002'
         )
-        for label, commands, flags in (
-            ('an id', [], ['--id', '7']),
-            ('a pin', ['lookup pin --kind tv --name show.x --id 7'], []),
-            (
-                'a pin of the folder to another show',
-                ['lookup pin --kind tv --name show.x.2002 --id 9'],
-                ['--id', '7'],
-            ),
+        pin = 'lookup pin --kind tv --name show.x --id 7'
+        for label, entries, commands, flags in (
+            ('no flag', shows, [], []),
+            ('an id', shows, [], ['--id', '7']),
+            ('a pin of the title', shows, [pin], []),
+            ('an id of 2 entries', [*shows, later], [], ['--id', '7']),
         ):
             with t.subTest(label):
                 (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
-                write_library(t.base, ['show.x.2002'], shows)
+                write_library(t.base, ['show.x.2002'], entries)
+                for command in commands:
+                    t.enter(command)
 
-                # Two cycles, because the way out changes the command.
-                asked = t.identify(*arrival)
-                refused = t.add(*arrival)
+                # Two cycles, because the way out changes the cache.
+                asked = t.identify(*arrival, *flags)
+                refused = t.add(*arrival, *flags)
 
                 t.assertEqual(
                     re.findall('question: .*', asked.stdout), [question]
@@ -1030,9 +1031,8 @@ class WaysOutTests(TestCase):
                     '1 arrival with a question; no plan', refused.stdout
                 )
 
-                for command in commands:
-                    t.enter(command)
-                ret = t.identify(*arrival, *flags)
+                t.enter('lookup pin --kind tv --name show.x.2002 --id 9')
+                ret = t.identify(*arrival, '--id', '7')
 
                 t.assert_settled(ret)
                 t.assertIn(

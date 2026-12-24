@@ -2215,9 +2215,9 @@ class IdentityTests(TestCase):
         for label, year, keys, records, expected in (
             ('names the folder', None, {}, [['title']], ['s1.2011']),
             ('tells another arrival year', 2001, {}, [], []),
-            ('takes the id', None, {'tmdb': 1001}, [], []),
-            ('takes the pin', None, {}, pin, []),
-            ('needs more at its year', 2011, {'tmdb': 1}, pin, ['s1.2011']),
+            ('names it with an id', None, {'tmdb': 1001}, [], ['s1.2011']),
+            ('names it with a pin', None, {}, pin, ['s1.2011']),
+            ('names it at its year', 2011, {'tmdb': 1}, pin, ['s1.2011']),
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_other_year_shows', None)
