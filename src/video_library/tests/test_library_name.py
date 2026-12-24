@@ -53,6 +53,13 @@ class LibraryNameTests(TestCase):
                 t.assertIs(ret, expected)
         t.cache.is_pinned.assert_called_with('movie', 'f1')
 
+    @patch(f'{SRC}.LibraryName._pinned_names', ['s1.2001', 's1'])
+    def test_pinned_id(t) -> None:
+        ret = t.show.pinned_id
+
+        t.assertIs(ret, t.cache.find.return_value)
+        t.cache.find.assert_called_once_with('tv', 's1.2001', None)
+
     @patch(f'{SRC}.ShowFolder', autospec=True)
     @patch(f'{SRC}.FilmFolder', autospec=True)
     def test__folder(t, film_folder: Mock, show_folder: Mock) -> None:

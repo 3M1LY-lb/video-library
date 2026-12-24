@@ -4437,6 +4437,11 @@ question: the show takes the name <name> of another show folder:
 question: the show takes the name <name> of another show folder:
   that folder holds another show: run tidy on it, and answer its question or
   apply its plan, then run tidy again
+question: a pin gives the new name of this folder to another title (id <id>):
+  when the folder of that pin is gone or has another name, give the name to
+  the title of this folder with '<pin>', then run tidy again; else write the
+  rule of the show by hand, with another show name, and pin that name with
+  '<pin>'; tidy asks again while the old pin stays
 ```
 
 - The first line comes when both folders hold 1 title for certain: a pin of the
@@ -4449,6 +4454,13 @@ question: the show takes the name <name> of another show folder:
   then each folder gets its own name.
 - 2 films, or 2 shows, of 1 title and 1 year have 1 library name, so none of
   these lines ends the question for them.
+- The last line comes when no other folder directly in `movies/` or `shows/`
+  has the new name. The `<id>` is the TMDb id of the pin. A pin stays in the
+  cache after its folder gets another name, for example after the step
+  of the third line. The first command then ends the question. Another folder
+  can still need the pin, such as a film folder in a collection. The rule by
+  hand then gives this folder a name of its own, and a later `tidy` run on that
+  folder asks again, because the pin stays.
 
 The command prints 1 `file` record per listed file, with the word of
 its step (`title`, `keep`, `remove`, `show`, `movie`, `extra`,

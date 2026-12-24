@@ -42,8 +42,23 @@ class LibraryName:
     @property
     def _is_pinned(self) -> bool:
         """Whether a pin holds the name, with or without its year."""
-        names = (self._name, FolderName(self._name).words)
-        return any(self._cache.is_pinned(self._kind, name) for name in names)
+        return bool(self._pinned_names)
+
+    @property
+    def _pinned_names(self) -> list[str]:
+        """The name and the name without its year, each when a pin holds
+        it."""
+        return [
+            name
+            for name in (self._name, FolderName(self._name).words)
+                if self._cache.is_pinned(self._kind, name)
+        ]  # fmt: skip
+
+    @property
+    def pinned_id(self) -> int:
+        """The TMDb id of the pin of the name, or else of the name without
+        its year. Only a name of `is_of_other` has it."""
+        return self._cache.find(self._kind, self._pinned_names[0], None)
 
     @property
     def _folder(self) -> FilmFolder | ShowFolder:

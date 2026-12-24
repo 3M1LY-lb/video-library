@@ -262,8 +262,9 @@ _CASE_NAME = 'differs from the target only in case'
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
     folder and a film folder share. A subclass gives `_folders`, `_entry`,
-    `_title_table`, `_folder_keys`, `_titles`, `_step`, `_stays` and
-    `_case_only`, and its `question` ends with the question of `_Tidy`."""
+    `_library_name`, `_hand_way`, `_title_table`, `_folder_keys`, `_titles`,
+    `_step`, `_stays` and `_case_only`, and its `question` ends with the
+    question of `_Tidy`."""
 
     # The remedy in a note of `long_name_notes`: the keys of the catalog
     # that set the new names in a show folder.
@@ -425,9 +426,12 @@ class _Tidy:
 
     @property
     def question(self) -> str:
-        """The question of a target folder that the plan of `_draft`
-        splits, else the question of `_info_question`. The plan splits
-        each folder of `_split_folders`. Raises as `_entry` does."""
+        """The `_pin_question`, else the question of a target folder that
+        the plan of `_draft` splits, else the question of `_info_question`.
+        The plan splits each folder of `_split_folders`. Raises as `_entry`
+        does."""
+        if self._pin_question:
+            return self._pin_question
         if not self._split_folders:
             return self._info_question
         if self._clash:
@@ -449,8 +453,19 @@ class _Tidy:
     @property
     def _pin_question(self) -> str:
         """The question of a new name of the target folder that a pin gives to
-        another title, or ''. Raises as `_entry` does."""
-        raise NotImplementedError
+        another title, or '': the next run reads the renamed folder as that
+        title. Raises as `_entry` does."""
+        if not self._library_name.is_of_other(self._entry):
+            return ''
+        question = (
+            'question: a pin gives the new name of this folder to another '
+            f'title (id {self._library_name.pinned_id}): when the folder of '
+            'that pin is gone or has another name, give the name to the title '
+            'of this folder with '
+            f"'{self._library_name.pin(self._entry)}', then run tidy again; "
+            f'else {self._hand_way}; tidy asks again while the old pin stays'
+        )
+        return printed(record_fields(question, path=self._folder))
 
     @property
     def _split_folders(self) -> list[tuple[str, str]]:
@@ -1506,6 +1521,22 @@ class Tidy(_Tidy):
         )
 
     @property
+    def _library_name(self) -> LibraryName:
+        """The name that the tidy gives the show folder. Raises as `_entry`
+        does."""
+        return LibraryName(self._show, 'tv', self._cache)
+
+    @property
+    def _hand_way(self) -> str:
+        """The steps that give the show another name by hand. Raises as
+        `_entry` does."""
+        return (
+            'write the rule of the show by hand, with another show name, and '
+            "pin that name with 'lookup pin --kind tv --name <show> --id "
+            f"{self._entry.id}'"
+        )
+
+    @property
     def _undecided(self) -> str:
         """The first subtitle or thumb under the show rule that can follow
         a video of `_held_stems` and that does not name its video alone, or
@@ -2446,6 +2477,21 @@ class FilmTidy(_Tidy):
         if not self._label:
             return ''
         return f'the key label = {toml_value(self._label)} and '
+
+    @property
+    def _library_name(self) -> LibraryName:
+        """The name that the tidy gives the film folder. Raises as `_entry`
+        does."""
+        return LibraryName(self._movie, 'movie', self._cache)
+
+    @property
+    def _hand_way(self) -> str:
+        """The steps that give the film another name by hand. Raises as
+        `_entry` does."""
+        return (
+            f"{self._hand_rule}, and pin that name with 'lookup pin --kind "
+            f"film --name <movie> --id {self._entry.id}'"
+        )
 
     @property
     def _misread_question(self) -> str:
