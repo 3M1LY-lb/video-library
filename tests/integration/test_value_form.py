@@ -24,7 +24,7 @@ WAITING = frozenset(
         'cli.py', 'drive.py', 'files.py', 'film_title.py', 'folder_name.py',
         'info.py', 'journal.py', 'lib.py', 'library.py',
         'names.py', 'nfo.py', 'placement.py', 'reading.py',
-        'stream_reader.py', 'tidy.py', 'tmdb.py', 'wholefile.py',
+        'tidy.py', 'tmdb.py', 'wholefile.py',
     )
 )  # fmt: skip
 # The modules that wait for the rule on the first field.

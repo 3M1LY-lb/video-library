@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from .apply import counted
 from .batch import SaveFile
-from .controls import CONTROLS
+from .controls import CONTROLS, quoted_if_needed
 from .files import TABLE_LIMIT
 from .listing import ListedFile
 from .paths import in_removed, is_video
@@ -27,7 +27,7 @@ from .stream_reader import (
     StreamReader,
 )
 from .streams import COLUMNS, trusted_lines
-from .wholefile import SHOWN_PATH, shown, write_whole
+from .wholefile import SHOWN_PATH, write_whole
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
 _TIME = re.compile('-?[0-9]{1,20}')
@@ -119,9 +119,10 @@ class StreamScan:
         ):
             self._check_out(root)
             reader.test()
-            program = shown(self._program, SHOWN_PATH)
-            self._say(f'reader: {program}, MediaInfoLib {reader.version}')
-            self._say(f'root: {shown(self._root, SHOWN_PATH)}')
+            self._say(
+                f'reader: {self._shown_program}, MediaInfoLib {reader.version}'
+            )
+            self._say(f'root: {self._shown_root}')
             unread = self._unread(root)
             total = len(self._videos)
             self._say(
@@ -134,7 +135,7 @@ class StreamScan:
             except (ReaderStop, _FailuresInARow, KeyboardInterrupt):
                 self._save()
                 raise
-        self._say(f'streams file written to {self._out}')
+        self._say(f'streams file written to {self._whole_out}')
         self._say(f'rows: {len(self._rows)}')
         if self._missing:
             raise ValueError(self._missing_stop)
@@ -145,8 +146,8 @@ class StreamScan:
         if CONTROLS.search(self._root):
             raise ValueError(
                 'the root holds a control character: '
-                f'{shown(self._root, SHOWN_PATH)}; rename the folder, then '
-                'run inspect scan with a new save file'
+                f'{self._shown_root}; rename the folder, then run inspect '
+                'scan with a new save file'
             )
         if Path(realpath(self._out)).is_relative_to(realpath(self._root)):
             raise ValueError(
@@ -165,9 +166,24 @@ class StreamScan:
             )
 
     @property
+    def _shown_program(self) -> str:
+        """The path of the reader for a line of the run."""
+        return quoted_if_needed(self._program, SHOWN_PATH)
+
+    @property
+    def _shown_root(self) -> str:
+        """The path of the root for a line of the run."""
+        return quoted_if_needed(self._root, SHOWN_PATH)
+
+    @property
     def _shown_out(self) -> str:
         """The path of the table for a stop line."""
-        return shown(str(self._out), SHOWN_PATH)
+        return quoted_if_needed(str(self._out), SHOWN_PATH)
+
+    @property
+    def _whole_out(self) -> str:
+        """The path of the table, without a cut, for a line of the run."""
+        return quoted_if_needed(str(self._out))
 
     @cached_property
     def _videos(self) -> list[ListedFile]:
@@ -196,9 +212,10 @@ class StreamScan:
         folders = [folder.rstrip('/') for folder in self._folders]
         for folder in folders:
             if folder not in self._save_file.folders:
+                name = quoted_if_needed(folder, SHOWN_PATH)
                 raise ValueError(
-                    f'no listed folder {shown(folder, SHOWN_PATH)}; give '
-                    '--path as the save file lists it, such as shows/show.x'
+                    f'no listed folder {name}; give --path as the save file '
+                    'lists it, such as shows/show.x'
                 )
         return tuple(f'{folder}/' for folder in folders)
 
@@ -264,7 +281,7 @@ class StreamScan:
     ) -> '_FailedRead | None':
         """Read 1 video. Keep its row, or print the cause of the failure
         and return it."""
-        path = shown(video.path, SHOWN_PATH)
+        path = quoted_if_needed(video.path, SHOWN_PATH)
         self._rows.pop(video.path, None)
         try:
             row = _row_of(video, reader, root)
@@ -372,7 +389,7 @@ def _check_drive(
     outdated = any(failure.outdated for failure in failures)
     stop = _NO_MOUNT if outdated else _NO_READS
     if late:
-        path = shown(left[0].path, SHOWN_PATH)
+        path = quoted_if_needed(left[0].path, SHOWN_PATH)
         stop = f'{stop}; no answer to a short read of {path}'
     raise _FailuresInARow(stop)
 
@@ -498,7 +515,7 @@ class _StreamsFile:
     @property
     def _shown_path(self) -> str:
         """The path of the file for a stop line."""
-        return shown(str(self._path), SHOWN_PATH)
+        return quoted_if_needed(str(self._path), SHOWN_PATH)
 
     @property
     def _state(self) -> tuple[int, int, int] | None:

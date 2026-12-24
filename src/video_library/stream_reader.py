@@ -22,10 +22,10 @@ from subprocess import DEVNULL, PIPE, Popen, TimeoutExpired
 from time import monotonic
 from typing import IO, Any, NamedTuple, Self
 
-from .controls import escaped
+from .controls import SHOWN_VALUE, quoted, quoted_if_needed
 from .key_calls import KEY_CALLS, KeyCalls
 from .paths import VIDEOS
-from .wholefile import SHOWN_PATH, shown
+from .wholefile import SHOWN_PATH
 
 # An open of a FIFO without O_NONBLOCK waits.
 _PROGRAM_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
@@ -96,7 +96,7 @@ class StreamReader:
         except OSError as error:
             raise ReaderStop(
                 _Stop.NOT_OPEN,
-                f'{escaped(error.strerror)}: {self._shown_path}',
+                f'{error.strerror}: {self._shown_path}',
             ) from error
         problem = _program_problem(os.fstat(self._program))
         if problem:
@@ -136,9 +136,7 @@ class StreamReader:
             )
             raise ReaderStop(stop, self._shown_path) from failed
         if not self.version:
-            raise ReaderStop(
-                self._version_stop, self._version_errors or self._shown_path
-            )
+            raise ReaderStop(self._version_stop, self._version_detail)
         if tuple(map(int, self.version.split('.'))) < _OLDEST:
             raise ReaderStop(_Stop.OLD_VERSION, self.version)
 
@@ -176,7 +174,8 @@ class StreamReader:
         """
         if extension.lower() not in VIDEOS:
             raise ValueError(
-                f'not the extension of a video: {shown(extension)}'
+                'not the extension of a video: '
+                f'{quoted_if_needed(extension, SHOWN_VALUE)}'
             )
         name = f'/video.{extension.lower()}'
         run = _Run(
@@ -199,7 +198,7 @@ class StreamReader:
     @property
     def _shown_path(self) -> str:
         """The path of the program for a stop line."""
-        return shown(self._path, SHOWN_PATH)
+        return quoted_if_needed(self._path, SHOWN_PATH)
 
     @property
     def _version_stop(self) -> '_Stop':
@@ -209,11 +208,18 @@ class StreamReader:
         return _Stop.NO_VERSION
 
     @property
+    def _version_detail(self) -> str:
+        """The error output of the version test for a stop line, or the path
+        of the program without an error output."""
+        if self._version_errors:
+            return quoted(self._version_errors, SHOWN_PATH)
+        return self._shown_path
+
+    @property
     def _version_errors(self) -> str:
-        """The error output of the version test for a stop line."""
+        """The text of the error output of the version test."""
         errors = self._version_answer.errors
-        text = errors.decode('utf-8', 'backslashreplace').strip()
-        return shown(text, SHOWN_PATH)
+        return errors.decode('utf-8', 'surrogateescape').strip()
 
     def _command(self, video_bind: str, request: str) -> list[str]:
         """Return the command of one run."""
@@ -316,9 +322,8 @@ def _key_calls() -> KeyCalls:
     bits = calcsize('P') * 8
     calls = KEY_CALLS.get((processor, bits))
     if calls is None:
-        raise ReaderStop(
-            _Stop.OTHER_PROCESSOR, f'{shown(processor)}, {bits} bits'
-        )
+        name = quoted_if_needed(processor, SHOWN_VALUE)
+        raise ReaderStop(_Stop.OTHER_PROCESSOR, f'{name}, {bits} bits')
     return calls
 
 
@@ -408,9 +413,7 @@ class _Run:
                     bufsize=0,
                 )
         except OSError as error:
-            raise ReaderStop(
-                _Stop.NOT_STARTED, escaped(error.strerror)
-            ) from error
+            raise ReaderStop(_Stop.NOT_STARTED, error.strerror) from error
 
     def _outputs(self, deadline: float) -> list[bytes]:
         """Return all that each pipe gives until its end."""

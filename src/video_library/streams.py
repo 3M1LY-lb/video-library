@@ -8,10 +8,10 @@ from pathlib import Path
 from stat import S_IWGRP, S_IWOTH
 from typing import NamedTuple
 
-from .controls import CONTROLS
+from .controls import CONTROLS, quoted, quoted_if_needed, quoted_list
 from .files import TABLE_LIMIT, table_lines
 from .table import double_path_fault, header_fault, row_fields
-from .wholefile import SHOWN_PATH, shown
+from .wholefile import SHOWN_PATH
 
 COLUMNS = (
     'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
@@ -82,7 +82,8 @@ def _check_writers(path: Path, stop: str, status: os.stat_result) -> None:
     `path`, is of a file that another account owns or can write."""
     writers = status.st_mode & (S_IWGRP | S_IWOTH)
     if writers or status.st_uid != os.geteuid():
-        raise ValueError(f'{stop}: {shown(str(path), SHOWN_PATH)}')
+        shown_path = quoted_if_needed(str(path), SHOWN_PATH)
+        raise ValueError(f'{stop}: {shown_path}')
 
 
 class StreamTable:
@@ -153,7 +154,7 @@ class StreamTable:
                 'line 1 and give each row its field'
             )
         if self._double_columns:
-            names = shown(', '.join(self._double_columns), SHOWN_PATH)
+            names = quoted_list(self._double_columns, SHOWN_PATH)
             return (
                 f'the streams file names a column twice: {names}; keep 1 '
                 'column of each name, and remove each other one from line 1 '
@@ -336,7 +337,7 @@ class StreamRow:
         """The fault of each number field that holds another text."""
         return [
             f'holds a {name} that is not a number of 1 to 9 digits: '
-            f'{self._shown(name)}, for {self._shown("path")}; '
+            f'{self._shown(name)}, for {self._shown_path}; '
             f'correct it, or leave {empty} empty'
             for name, empty in (
                 ('width', 'width and height'),
@@ -349,14 +350,19 @@ class StreamRow:
 
     def _shown(self, name: str) -> str:
         """Return the field `name` for a stop line."""
-        return shown(self._fields[name], SHOWN_PATH)
+        return quoted(self._fields[name], SHOWN_PATH)
+
+    @property
+    def _shown_path(self) -> str:
+        """The path of the video file for a stop line."""
+        return quoted_if_needed(self.path, SHOWN_PATH)
 
     @property
     def _size_faults(self) -> list[str]:
         """The fault of a width without a height, or the reverse."""
         return [
             f'holds a {name} without a {other}: '
-            f'{self._shown(name)}, for {self._shown("path")}; give '
+            f'{self._shown(name)}, for {self._shown_path}; give '
             'both or leave both empty'
             for name, other in (('width', 'height'), ('height', 'width'))
                 if self._fields[name] and not self._fields[other]
@@ -367,7 +373,7 @@ class StreamRow:
         """The fault of each audio track out of form."""
         return [
             'holds an audio track out of form: '
-            f'{shown(cell, SHOWN_PATH)}, for {self._shown("path")}; give each '
+            f'{quoted(cell, SHOWN_PATH)}, for {self._shown_path}; give each '
             'track as '
             '<Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, '
             "as 8 / 6, or empty, and with ' | ' only between 2 tracks"
