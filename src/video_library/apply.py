@@ -86,6 +86,8 @@ class DriveRun:
             meets an open ruling, a path that the drive refuses, a preview
             file outside the preview folder, an existing new path, or an
             old file that has left its path.
+        DriveRefusal
+            The root is no longer the folder that the run opened.
         """
         if real:
             self._check_journal()
@@ -134,6 +136,8 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, or a delete row fails the
             check.
+        DriveRefusal
+            The root is no longer the folder that the run opened.
         """
         self._check_journal()
         failures = self.delete_failures
@@ -148,7 +152,7 @@ class DriveRun:
             failure = self._delete_failure(row)
             if failure:
                 raise RunStopped(failure)
-            self._journal.record('start', row)
+            self._begin('start', row)
             self._path(row.old).unlink()
             self._journal.record('done', row)
             yield f'deleted: {row.old}'
@@ -172,6 +176,8 @@ class DriveRun:
             journal step leaves the preview folder, the probe fails, the
             drive refuses a path of a step, an old path exists, or a dry
             run finds a problem.
+        DriveRefusal
+            The root is no longer the folder that the run opened.
         """
         self._check_journal()
         self._check_previews()
@@ -196,7 +202,7 @@ class DriveRun:
                 drive.reverse(row)
                 yield _undo_text(row)
             else:
-                self._journal.record('undo', row)
+                self._begin('undo', row)
                 self._reverse(row, drive)
                 self._journal.record('undone', row)
                 yield _undo_text(row)
@@ -455,9 +461,11 @@ class DriveRun:
             raise RunStopped(failures[0])
 
     def _begin(self, state: str, row: Row) -> None:
-        """Write the journal entry that goes before a change of the drive,
-        when the root is still the folder that the run opened."""
-        raise NotImplementedError
+        """Write the journal entry that goes before a change of the drive
+        or that a stop left out, when the root is still the folder that the
+        run opened."""
+        self._drive.check_root()
+        self._journal.record(state, row)
 
     def _probe(self) -> None:
         """Prove that a rename under the root refuses to replace a file.
@@ -469,6 +477,7 @@ class DriveRun:
         RunStopped
             The rename replaces the file or fails.
         """
+        self._drive.check_root()
         first = self._scratch_file()
         try:
             second = self._scratch_file()
@@ -515,8 +524,9 @@ class DriveRun:
         for entry in self._last_entries:
             state = self._resumed_state(entry)
             if state != entry.state:
-                self._journal.record(state, entry.row)
+                self._begin(state, entry.row)
             elif entry.state == 'start' and entry.row.action == 'create':
+                self._drive.check_root()
                 self._partial(entry.row).unlink(missing_ok=True)
 
     def _resumed_state(self, entry: Entry) -> str:
@@ -706,7 +716,7 @@ class DriveRun:
             folder = self._path(row.old)
             if any(folder.iterdir()):
                 return [f'not empty: {row.old}']
-            self._journal.record('start', row)
+            self._begin('start', row)
             try:
                 folder.rmdir()
             except OSError as error:
@@ -725,7 +735,7 @@ class DriveRun:
             scratch = partial.relative_to(self._drive.root)
             raise RunStopped(f'scratch path exists: {scratch}')
         self._make_folders(row)
-        self._journal.record('start', row)
+        self._begin('start', row)
         if row.action == 'create':
             source = self._write_partial(row)
         else:
@@ -770,7 +780,7 @@ class DriveRun:
                 raise RunStopped(problem)
             if not self._path(folder).exists():
                 made = Row('mkdir', '', folder, '')
-                self._journal.record('start', made)
+                self._begin('start', made)
                 self._path(folder).mkdir()
                 self._journal.record('done', made)
 

@@ -6,7 +6,7 @@ device of the root.
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from os.path import realpath
+from os.path import realpath, samestat
 from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISLNK, S_ISREG
 from typing import NamedTuple, Self
@@ -93,7 +93,21 @@ class Drive:
         DriveRefusal
             The root path gives another folder, or none, or does not open.
         """
-        raise NotImplementedError
+        try:
+            same = samestat(os.stat(self.root), os.fstat(self._descriptor))
+        except (FileNotFoundError, NotADirectoryError):
+            same = False
+        except OSError as error:
+            raise self._closed_root(
+                error,
+                'give each folder above it search permission, then run the '
+                'command again',
+            ) from error
+        if not same:
+            raise DriveRefusal(
+                'root is no longer the folder that the run opened: '
+                f'{escaped(str(self.root))}; run the command again'
+            )
 
     def refusal(self, path: str) -> str:
         """Return why a run must not use a path, or ''.

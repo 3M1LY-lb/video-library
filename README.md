@@ -699,6 +699,16 @@ So a real run stops at each of these:
 - An `undo` of an older run that went through a link. Put the folder itself
   in place of the link, then run `undo` again.
 
+A real run stops before a change when the root is no longer the folder that
+the run opened:
+`run stopped: root is no longer the folder that the run opened: <root>; run
+the command again`. When the run cannot reach the root again, the line is
+`run stopped: root does not open: <root>: Permission denied; give each folder
+above it search permission, then run the command again`. At another cause,
+such as links that form a loop, the line ends with `connect the drive, or fix
+--root`. After such a stop, the line `verify passed` of `apply` speaks of the
+folder that the run opened, not of the folder at `<root>`.
+
 A rename never replaces a file: the kernel refuses an existing target in
 the same call as the rename. The tool refuses a row with an open ruling, a
 path that the drive refuses, an unknown action, a new folder that is a file,
