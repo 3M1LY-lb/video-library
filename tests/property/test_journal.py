@@ -11,7 +11,7 @@ from tests.integration.test_apply import entry_line
 from tests.property.tool import work_folder
 from video_library.apply import DriveRun, Row
 from video_library.drive import Drive
-from video_library.journal import Entry, Journal, JournalError, _entry, _text
+from video_library.journal import Journal, JournalError
 
 ROWS = [
     Row('move', 'in/film.x.mkv', 'movies/film.x.mkv', ''),
@@ -47,22 +47,36 @@ def library(root: Path) -> Drive:
     return Drive(root)
 
 
-class ReadEachTime(Journal):
-    """A journal that reads its file again for each question."""
+def model(lines: list[tuple[str, Row]]) -> list[object]:
+    """Return the answers that journal `lines` give on an empty drive.
 
-    @property
-    def entries(self) -> list[Entry]:
-        """Each entry of the file, in file order."""
-        *lines, tail = self._data.split(b'\n')
-        if tail:
-            raise JournalError(
-                f'journal line {len(lines) + 1} has no line end: '
-                f'{_text(tail)!r}; journal {self.path}'
-            )
-        return [
-            _entry(number, line, self.path)
-            for number, line in enumerate(lines, start=1)
-        ]
+    There a started removal shows its result, and so does the started
+    reversal of a new folder or a new file."""
+    numbers = {row: number for number, (_, row) in enumerate(lines)}
+    last = [lines[number] for number in sorted(numbers.values())]
+    states = {row: state for state, row in last}
+    done = [row for state, row in last if state == 'done']
+    created = states.get(ROWS[1]) == 'start'
+    return [
+        [(number, *line) for number, line in enumerate(lines, start=1)],
+        [],
+        states,
+        ['movies/.INFO.yaml.video-library-partial'] if created else [],
+        [
+            row
+            for state, row in reversed(last)
+                if state == 'done'
+                or (state == 'start' and row.action in ('rmdir', 'delete'))
+                or (state == 'undo' and row.action not in ('mkdir', 'create'))
+        ],
+        [states.get(ROWS[2]) in ('start', 'done')],
+        sum(row.action != 'mkdir' for row in done),
+        [
+            f'new path missing: {row.new}'
+            for row in done
+                if row.action in ('move', 'create')
+        ],
+    ]  # fmt: skip
 
 
 def answers(run: DriveRun) -> list[object]:
@@ -87,8 +101,8 @@ class JournalTests(TestCase):
     def test_entries(
         t, lines: list[tuple[str, Row]], data: st.DataObject
     ) -> None:
-        """A run that appends lines answers each question as a run that
-        reads the file again."""
+        """A run answers each question from the lines that it read and the
+        lines that it appended."""
         held = data.draw(st.integers(0, len(lines)), 'lines before the run')
         with work_folder() as work, library(work / 'library') as drive:
             path = work / 'journal'
@@ -96,20 +110,22 @@ class JournalTests(TestCase):
                 ''.join(entry_line(*line) for line in lines[:held])
             )
             run = DriveRun(drive, ROWS, {}, work / 'preview', path)
-            other = DriveRun(drive, ROWS, {}, work / 'preview', path)
-            other._journal = ReadEachTime(path)
 
-            t.assertEqual(answers(run), answers(other))
-            for state, row in lines[held:]:
-                run._journal.record(state, row)
-                t.assertEqual(answers(run), answers(other))
+            ret = answers(run)
+
+            t.assertEqual(ret, model(lines[:held]))
+            # Each line needs the entries of the lines before it.
+            for count, line in enumerate(lines[held:], start=held + 1):
+                run._journal.record(*line)
+                ret = answers(run)
+                t.assertEqual(ret, model(lines[:count]))
 
     @given(journal_lines(), st.sampled_from(STEPS), st.data())
     def test_entries_torn(
         t, lines: list[tuple[str, Row]], row: Row, data: st.DataObject
     ) -> None:
-        """A torn last line gives the stop of a run that reads the file
-        again."""
+        """A journal with a torn last line stops the run, and the stop names
+        the line."""
         last = entry_line('start', row)
         size = data.draw(st.integers(1, len(last) - 1), 'size of the tail')
         with work_folder() as work:
@@ -117,9 +133,11 @@ class JournalTests(TestCase):
             whole = ''.join(entry_line(*line) for line in lines)
             path.write_text(whole + last[:size])
 
-            with t.assertRaises(JournalError) as expected:
-                _ = ReadEachTime(path).entries
             with t.assertRaises(JournalError) as caught:
                 _ = Journal(path).entries
 
-            t.assertEqual(str(caught.exception), str(expected.exception))
+            t.assertEqual(
+                str(caught.exception),
+                f'journal line {len(lines) + 1} has no line end: '
+                f'{last[:size]!r}; journal {path}',
+            )
