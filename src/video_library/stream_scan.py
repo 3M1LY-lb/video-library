@@ -11,7 +11,7 @@ from os.path import realpath
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 from stat import S_IWGRP, S_IWOTH
-from threading import Event
+from threading import Event, Thread
 from typing import NamedTuple
 
 from .apply import counted
@@ -99,8 +99,9 @@ class StreamScan:
             The root folder does not open, or a write fails.
         ValueError
             An argument, the save file, the present table or the reader
-            stops the run, 3 reads in a row fail, or a video in scope has
-            no row at the end.
+            stops the run, 3 reads in a row fail other than at a time
+            limit of a drive that answers, or a video in scope has no row
+            at the end.
         KeyboardInterrupt
             The user stops the run, which first saves the table.
         """
@@ -230,16 +231,16 @@ class StreamScan:
         root: RootFolder,
     ) -> None:
         """Read each of `videos`, and save the table after each 50 reads.
-        Raise _FailuresInARow after 3 failed reads in a row that a fault of
-        the drive can give, and test the reader after 3 others."""
+        Test the drive after 3 failed reads in a row that a fault of the
+        drive can give, and test the reader after 3 others."""
         failures: list[_FailedRead] = []
         for count, video in enumerate(videos, start=1):
             failed = self._read_video(video, reader, root)
             failures = [*failures, failed] if failed else []
             of_drive = [failure for failure in failures if failure.of_drive]
             if len(of_drive) == _MOST_FAILURES:
-                outdated = any(failure.outdated for failure in of_drive)
-                raise _FailuresInARow(_NO_MOUNT if outdated else _NO_READS)
+                _check_drive(of_drive, videos[count:], root)
+                failures = []
             if len(failures) - len(of_drive) == _MOST_FAILURES:
                 reader.test()
                 failures = []
@@ -319,7 +320,9 @@ def _row_of(
             reading = reader.read(file, extension, video.size)
             if reading.cells is None:
                 late = reading.cause is Cause.NO_ANSWER
-                raise _FailedRead(reading.cause, of_drive=late, of_video=True)
+                raise _FailedRead(
+                    reading.cause, of_drive=late, of_video=True, late=late
+                )
             if _state_of(file) != state:
                 raise _FailedRead('changed during the read')
     except ReadRefusal as refusal:
@@ -343,21 +346,44 @@ def _check_drive(
 ) -> None:
     """Raise _FailuresInARow after `failures`, unless each one is a time
     limit and the drive answers a short read of the next video of `left`."""
-    raise NotImplementedError
+    late = all(failure.late for failure in failures)
+    if late and (not left or _drive_answers(left[0].path, root)):
+        return
+    outdated = any(failure.outdated for failure in failures)
+    stop = _NO_MOUNT if outdated else _NO_READS
+    if late:
+        path = shown(left[0].path, SHOWN_PATH)
+        stop = f'{stop}; no answer to a short read of {path}'
+    raise _FailuresInARow(stop)
 
 
 def _drive_answers(path: str, root: RootFolder) -> bool:
     """Return whether the read of the first bytes of the listed video at
     `path` ends in time. A refusal or a failed read is also an answer, but a
     time-out error is not."""
-    raise NotImplementedError
+    answered = Event()
+    # The read of a drive that hangs has no end, so the exit of the tool does
+    # not wait for its thread.
+    thread = Thread(
+        target=_read_start, args=(path, root, answered), daemon=True
+    )
+    thread.start()
+    thread.join(_DRIVE_TEST_SECONDS)
+    return answered.is_set()
 
 
 def _read_start(path: str, root: RootFolder, answered: Event) -> None:
     """Read the first bytes of the listed video at `path`, then set
     `answered`, also after a refusal or a failed read, but not after a
     time-out error."""
-    raise NotImplementedError
+    try:
+        with root.opened(path) as file:
+            os.read(file, _DRIVE_TEST_SIZE)
+    except TimeoutError:
+        return
+    except (ReadRefusal, OSError):
+        pass
+    answered.set()
 
 
 class _FailuresInARow(ValueError):

@@ -3305,8 +3305,13 @@ and `add` cut a field of the table in the same way.
 - `3 failed reads in a row; act on their causes, then run the same command
   again, or give --path for other folders`. Only `no answer after 120
   seconds`, `missing`, and a failed system call count toward this stop. After
-  3 other failures in a row, the command tests the version of the reader
-  again, and goes on when the reader passes.
+  3 time limits in a row, the command first reads 4096 bytes of the next video
+  itself, and goes on when that read ends within 10 seconds, also when the
+  video is missing or the read fails. A time-out error of the system in that
+  read is also a time limit. When the drive does not answer, the stop ends with
+  `; no answer to a short read of <path>`, with the path of that video, cut in
+  the same way. After 3 other failures in a row, the command tests the version
+  of the reader again, and goes on when the reader passes.
 - `3 failed reads in a row; if the drive is not mounted, mount it, then run
   the same command again; if it is mounted, run inspect scan to a new save
   file, then this command with that file`: the same stop, when 1 of the 3
