@@ -285,7 +285,7 @@ class Carryover:
     def kept_files(self) -> dict[str, list[InfoItem]]:
         """The INFO.yaml item of each kept video, by its library folder."""
         return {
-            folder: [self._kept_item(video) for video in videos]
+            folder: [self._old_item(video) for video in videos]
             for folder, videos in self._kept_videos.items()
         }
 
@@ -861,23 +861,6 @@ class Carryover:
                 )
         return info.verified_on
 
-    def _kept_item(self, path: str) -> InfoItem:
-        """Return the INFO.yaml item of one kept video, without attributes.
-
-        A video under `extras/` holds no episode code (`_old_codes`).
-        """
-        place = self._tree.place(path)
-        codes = self._old_codes(path)
-        return InfoItem(
-            place.name,
-            codes[0] if codes else None,
-            {},
-            '',
-            False,
-            place.sub,
-            len(codes) or 1,
-        )
-
     @cached_property
     def _read_folders(self) -> frozenset[str]:
         """The library folders that do not leave the library whole: each
@@ -1071,37 +1054,48 @@ class Carryover:
 
     def _old_key(self, path: str, info: InfoText) -> str | None:
         """Return the key of the old entry of one video in its old
-        INFO.yaml, or None: its old file name when the video owns that key
-        (`_owns`), else the code key of its episodes (`_code_key`), else a
-        range key or the key of its folder (`wide_key`). A code key that it
-        does not take alone gives None, because the old file does not say
-        which video the key names. A key that the folder keeps gives None:
-        its entry stands as it is."""
-        name = path.rpartition('/')[2]
-        if self._has_own_key(path, info.attributes):
-            key = name
-        else:
-            key = self._code_key(path, info.attributes)
-            if key is None:
-                key = wide_key(info.attributes, self._old_item(path))
-            elif not self._takes_alone(path, key, info.attributes):
-                return None
+        INFO.yaml (`_taken_key`), or None. A key that the folder keeps gives
+        None: its entry stands as it is."""
+        key = self._taken_key(path, info.attributes)
         kept = self._kept_entries.get(self._tree.place(path).folder, {})
         return None if key in kept else key
 
     def _taken_key(self, path: str, keys: Collection[str]) -> str | None:
         """Return the key of `keys` whose values one video takes, or None:
-        its `_held_key`, when the values follow the video."""
-        raise NotImplementedError
+        its `_held_key`, when the values follow the video. A refused key
+        opens no other key.
+
+        A key of its file name always follows. A code key must be of that
+        video alone (`_takes_alone`). A wide key goes to a copy only as a
+        sole video (`_sole_videos`), and to no video in doubt (`_doubts`)."""
+        key = self._held_key(path, keys)
+        if key is None or self._has_own_key(path, keys):
+            return key
+        if key_codes(key):
+            return key if self._takes_alone(path, key, keys) else None
+        shared = path in self._copy_cases and path not in self._sole_videos
+        return None if shared or self._doubts(path, keys) else key
 
     def _doubts(self, path: str, keys: Collection[str]) -> bool:
         """Return whether `keys` leave open which number of one video they
-        use."""
-        raise NotImplementedError
+        use: its name and its rule give 2 numbers (`_readings`), and a code
+        key or a range key answers one of them. The key of a folder names no
+        number."""
+        named, ruled = self._readings(path)
+        return named != ruled and (
+            self._code_key(path, keys) is not None
+            or any(code for _, code in self._wide_keys(path, keys))
+        )
 
     def _held_key(self, path: str, keys: Collection[str]) -> str | None:
-        """Return the key of `keys` that held one listed video, or None."""
-        raise NotImplementedError
+        """Return the key of `keys` that held one listed video, or None. The
+        old name alone gives it, the most specific key first: its file name
+        when the file owns that key (`_has_own_key`), the code key of its
+        episodes, a range key of one of them, the key of its folder."""
+        if self._has_own_key(path, keys):
+            return path.rpartition('/')[2]
+        item = self._old_item(path)
+        return code_key(keys, item.codes) or wide_key(keys, item)
 
     def _has_own_key(self, path: str, keys: Collection[str]) -> bool:
         """Return whether `keys` of the old INFO.yaml of a listed file hold
@@ -1244,21 +1238,19 @@ class Carryover:
         return shared
 
     def _old_item(self, path: str) -> InfoItem:
-        """Return the INFO.yaml item of one video at its old path: its old
-        file name, its first old code and the count of its old codes
-        (`_old_codes`), its old sub-folder, and whether it is a copy that
-        is not the sole video of a wide key (`_sole_videos`)."""
-        name = path.rpartition('/')[2]
-        codes = self._old_codes(path)
+        """Return the INFO.yaml item of one listed video at its old path,
+        without attributes: the episodes are those of its old name
+        (`_readings`)."""
+        place = self._tree.place(path)
+        named, _ = self._readings(path)
         return InfoItem(
-            name,
-            codes[0] if codes else None,
+            place.name,
+            named[0] if named else None,
             {},
             '',
             False,
-            self._tree.place(path).sub,
-            len(codes) or 1,
-            copy=(path in self._copy_cases and path not in self._sole_videos),
+            place.sub,
+            len(named) or 1,
         )
 
     @cached_property
@@ -1330,14 +1322,15 @@ class Carryover:
         """Return the episodes of a listed video by its old name and by its
         rule (`Placement.old_codes`, `Placement.ruled_codes`). A video that
         the plan places as another kind, such as an extra, holds none, and
-        neither does a kept or removed video below `extras/`."""
+        neither does a kept or removed video below `extras/`. A kept or
+        removed video has no new number, so its name gives both."""
         placement = self._placements[path]
-        kinds = {'episode'}
-        if not self._tree.place(path).in_extras:
-            kinds |= RULE_ACTIONS
-        if placement.kind not in kinds:
+        if placement.kind == 'episode':
+            return placement.old_codes, placement.ruled_codes
+        in_extras = self._tree.place(path).in_extras
+        if in_extras or placement.kind not in RULE_ACTIONS:
             return [], []
-        return placement.old_codes, placement.ruled_codes
+        return placement.old_codes, placement.old_codes
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry

@@ -2241,12 +2241,17 @@ changes no mode and no owner.
   `Show.X.1x02.mkv`, or `Show.X.S01E02-E03.mkv`, and before a rule key such as
   `episode_offset` renumbers them. `Show.X.S01E02-E04.mkv` and
   `Show.X.S01E02-720.mkv` hold episode 2 alone. A name with a season of 3 digits
-  or more holds no episode here. A rule can give a video another number than its
-  name does, by `season`, `episode`, `episode_count`, or `pattern`, such as for
-  `Show.X.Pilot.mkv`, for `Show.X.[S01E02].mkv`, or for
+  or more holds no episode here. A rule can give a placed video another number
+  than its name does, by `season`, `episode`, `episode_count`, or `pattern`,
+  such as for `Show.X.Pilot.mkv`, for `Show.X.[S01E02].mkv`, or for
   `Show.X.Ep02.DD5.1x264.mkv`, whose name reads as season 1, episode 264. Such a
   video counts as a video of both numbers, and it takes no value of an episode
-  code or of a range key.
+  code or of a range key. It takes the values of the key of its folder only when
+  no episode code and no range key names one of its numbers. The number of a
+  `keep` or `remove` rule changes no old key of the video. `plan` still counts
+  the number of a `keep` rule when it looks for copies of an episode.
+  The old name alone gives the entry of a
+  video, and a video that does not take that entry takes no wider one.
   A key with a part letter, such as `s01e02a`, is no episode code: its values go
   to no video, and no message names it.
   An episode code names exactly its own episodes. `s01e02e03` is the key of a
