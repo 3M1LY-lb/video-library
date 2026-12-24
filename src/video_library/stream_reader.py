@@ -22,6 +22,7 @@ from time import monotonic
 from typing import IO, Any, NamedTuple, Self
 
 from .controls import escaped
+from .key_calls import KEY_CALLS, KeyCalls
 from .paths import VIDEOS
 from .wholefile import shown
 
@@ -30,8 +31,6 @@ _PROGRAM_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 _OTHERS_WRITE = 0o022
 SHOWN_PATH = 200
 _SANDBOX = '/usr/bin/bwrap'
-# The number of the call keyctl by the processor type and its bits.
-_KEYCTL = {('x86_64', 64): 250, ('aarch64', 64): 219}
 _JOIN_SESSION_KEYRING = 1
 # The whole command of a run. No value that fills it holds a space, apart
 # from the spaces between 2 arguments.
@@ -299,19 +298,26 @@ class ReaderStop(ValueError):
 
 def _join_new_keyring() -> None:
     """Give this process a new, empty session keyring, which each program
-    that it starts inherits. Raise ReaderStop on a processor type that is
-    not in `_KEYCTL`, and when the call fails."""
-    processor = os.uname().machine
-    bits = calcsize('P') * 8
-    number = _KEYCTL.get((processor, bits))
-    if number is None:
-        raise ReaderStop(
-            _Stop.OTHER_PROCESSOR, f'{shown(processor)}, {bits} bits'
-        )
+    that it starts inherits. Raise ReaderStop on a processor type that the
+    tool does not know, and when the call fails."""
+    number = _key_calls().keyctl
     syscall = CDLL(None, use_errno=True).syscall
     # Without a name, the keyring is new.
     if syscall(c_long(number), c_long(_JOIN_SESSION_KEYRING), None) < 0:
         raise ReaderStop(_Stop.NO_KEYRING, os.strerror(get_errno()))
+
+
+def _key_calls() -> KeyCalls:
+    """Return the key calls of this processor. Raise ReaderStop on a
+    processor type that is not in `KEY_CALLS`."""
+    processor = os.uname().machine
+    bits = calcsize('P') * 8
+    calls = KEY_CALLS.get((processor, bits))
+    if calls is None:
+        raise ReaderStop(
+            _Stop.OTHER_PROCESSOR, f'{shown(processor)}, {bits} bits'
+        )
+    return calls
 
 
 def _program_problem(status: os.stat_result) -> _Stop | None:

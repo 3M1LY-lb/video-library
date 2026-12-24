@@ -45,6 +45,12 @@ AARCH64 = bytes.fromhex("""
 class KeyCallsTests(TestCase):
     """Unit tests for video_library.key_calls.KeyCalls."""
 
+    def test_keyctl(t) -> None:
+        for machine, number in (('x86_64', 250), ('aarch64', 219)):
+            with t.subTest(machine):
+                ret = KEY_CALLS[machine, 64].keyctl
+                t.assertEqual(ret, number)
+
     def test_filter(t) -> None:
         for machine, program in (('x86_64', X86_64), ('aarch64', AARCH64)):
             with t.subTest(machine):

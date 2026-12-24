@@ -336,6 +336,13 @@ class JoinNewKeyringTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target.rpartition('.')[2], patcher.start())
             t.addCleanup(patcher.stop)
+        calls = {
+            ('x86_64', 64): Mock(spec=['keyctl'], keyctl=1),
+            ('aarch64', 64): Mock(spec=['keyctl'], keyctl=2),
+        }
+        patcher = patch(f'{SRC}.KEY_CALLS', calls)
+        patcher.start()
+        t.addCleanup(patcher.stop)
         t.uname.return_value = Mock(spec=['machine'], machine='x86_64')
         t.calcsize.return_value = 8
         t.CDLL.return_value = Mock(spec=['syscall'])
@@ -343,7 +350,7 @@ class JoinNewKeyringTests(TestCase):
         t.syscall.return_value = 77
 
     def test_calls_keyctl_by_the_number_of_the_processor(t) -> None:
-        for machine, number in (('x86_64', 250), ('aarch64', 219)):
+        for machine, number in (('x86_64', 1), ('aarch64', 2)):
             with t.subTest(machine):
                 t.uname.return_value.machine = machine
 

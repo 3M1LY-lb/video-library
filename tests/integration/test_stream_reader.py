@@ -147,7 +147,7 @@ class ProgramTests(TestCase):
         with t.assertRaisesRegex(ReaderStop, 'not a regular file'), t.reader:
             pass
 
-    @patch(f'{SRC}._KEYCTL', {})
+    @patch(f'{SRC}.KEY_CALLS', {})
     def test_stops_on_a_processor_that_the_tool_does_not_know(t) -> None:
         stop = '^no video was read: the tool knows the call '
         with t.assertRaisesRegex(ReaderStop, stop), t.reader:
