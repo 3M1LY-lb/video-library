@@ -21,7 +21,7 @@ own."""
 
 class JournalError(Exception):
     """A line of the journal is not a complete entry, or the journal is a
-    link, is not a regular file, or is too large."""
+    link, lies below a link loop, is not a regular file, or is too large."""
 
 
 class Entry(NamedTuple):
@@ -43,8 +43,9 @@ class Journal:
         Raises
         ------
         JournalError
-            A line is torn or malformed, or the journal is a link, is not
-            a regular file, or holds more than `_LIMIT` bytes.
+            A line is torn or malformed, or the journal is a link, lies
+            below a link loop, is not a regular file, or holds more than
+            `_LIMIT` bytes.
         """
         *lines, tail = self._data.split(b'\n')
         if tail:

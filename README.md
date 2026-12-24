@@ -631,10 +631,13 @@ malformed, when a line matches no row of the plan, when the drive refuses a
 path of a line (see "Stops and refusals"), or when the journal lies on the
 drive. The message names the line and the journal file. Each
 drive command but a dry run of `apply` also stops when the journal is a
-link, is not a regular file, or holds more than 256 MiB:
+link, lies below a link loop, is not a regular file, or holds more than
+256 MiB:
 
 - `run stopped: journal <journal.tsv> is a symbolic link; put the journal
   itself in place of the link`
+- `run stopped: folder <folder> of journal <journal.tsv> is a link loop; give
+  a journal path without it`
 - `run stopped: journal <journal.tsv> is not a regular file; give a regular
   file`, such as at a folder or a FIFO.
 - `run stopped: journal <journal.tsv> holds more than 268435456 bytes; give
