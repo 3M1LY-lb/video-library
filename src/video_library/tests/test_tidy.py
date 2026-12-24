@@ -1613,7 +1613,8 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show_table(t, _entry: PropertyMock) -> None:
         _entry.return_value = entry_of('x', 2001)
-        t.tidy._show_folder = Mock(spec=['year'], year=None)
+        t.tidy._show_folder = Mock(spec=['library_name'])
+        t.tidy._show_folder.library_name.return_value = 'x'
 
         ret = t.tidy._show_table
 
@@ -1649,18 +1650,19 @@ class TidyTests(TestCase):
             _show.return_value, _entry.return_value
         )
 
-    @patch(f'{SRC}.ShowTitle', autospec=True)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test__show(t, _entry: PropertyMock, show_title: Mock) -> None:
-        _entry.return_value = entry_of('Show X', 2001)
-        t.tidy._show_folder = Mock(spec=['year'], year=2003)
+    def test__show(t, _entry: PropertyMock) -> None:
+        show_folder = Mock(spec=['library_name'])
+        t.tidy._show_folder = show_folder
         t.tidy._folder = 'shows/x.2003'
         t.batch.folders = ['shows/x.2003', 'shows/Show.X', 'shows/Show.X/s01']
 
         ret = t.tidy._show
 
-        t.assertEqual(ret, show_title.return_value.name)
-        show_title.assert_called_once_with('Show X', 2001, 2003, ['Show.X'])
+        t.assertIs(ret, show_folder.library_name.return_value)
+        show_folder.library_name.assert_called_once_with(
+            _entry.return_value, ['Show.X']
+        )
 
     @patch(f'{SRC}.Tidy._owner', autospec=True, return_value='shows/Show X')
     @patch(
@@ -2897,10 +2899,16 @@ class FilmTidyTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
-    def test__copies(t) -> None:
+    @patch(f'{SRC}.film_videos', autospec=True)
+    def test__copies(t, film_videos: Mock) -> None:
+        t.batch.files = [listed('movies/x/a.mkv', 1), listed('movies/b', 1)]
+
         ret = t.tidy._copies
 
-        t.assertEqual(ret, ['movies/x/a.mkv'])
+        t.assertIs(ret, film_videos.return_value)
+        film_videos.assert_called_once_with(
+            'movies/x', ['movies/x/a.mkv', 'movies/b']
+        )
 
     def test__in_folder(t) -> None:
         for label, path, found in (
@@ -3072,95 +3080,30 @@ class FilmTidyTests(TestCase):
                 '\tpath=movies/x\tother=movies/Film X',
             )
 
-    @patch(
-        f'{SRC}.FilmTidy._film_id',
-        new_callable=PropertyMock,
-        return_value=1001,
-    )
-    def test__entry(t, _film_id: PropertyMock) -> None:
+    def test__entry(t) -> None:
+        t.tidy._film_folder = Mock(spec=['id'], id=1001)
+
         ret = t.tidy._entry
 
         t.assertEqual(ret, t.cache.entry.return_value)
         t.cache.entry.assert_called_once_with('movie', 1001)
 
-    @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
-    @patch(
-        f'{SRC}.FilmTidy._read_title',
-        new_callable=PropertyMock,
-        return_value='Film X',
-    )
-    def test__film_id(
-        t, _read_title: PropertyMock, _year: PropertyMock
-    ) -> None:
-        for label, year, found, lookups in (
-            (
-                'finds the film of the title and the year',
-                2001,
-                [1001],
-                [('movie', 'Film X', 2001)],
-            ),
-            (
-                'falls back to the title alone',
-                2001,
-                [tidy.Miss('miss: movie x'), 1001],
-                [('movie', 'Film X', 2001), ('movie', 'Film X', None)],
-            ),
-            (
-                'finds the film of a name without a year',
-                None,
-                [1001],
-                [('movie', 'Film X', None)],
-            ),
-        ):
-            with t.subTest(label):
-                t.cache.reset_mock()
-                _year.return_value = year
-                t.cache.find.side_effect = found
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    def test__film_folder(t, film_folder: Mock) -> None:
+        ret = t.tidy._film_folder
 
-                ret = t.tidy._film_id
+        t.assertIs(ret, film_folder.return_value)
+        film_folder.assert_called_once_with('x', t.cache)
 
-                t.assertEqual(ret, 1001)
-                t.assertEqual(
-                    [made.args for made in t.cache.find.call_args_list],
-                    lookups,
-                )
-
-        with t.subTest('misses a name without a year'):
-            _year.return_value = None
-            t.cache.find.side_effect = tidy.Miss('miss: movie x')
-
-            with t.assertRaises(tidy.Miss):
-                t.tidy._film_id
-
-    @patch(
-        f'{SRC}.FilmTidy._name_read',
-        new_callable=PropertyMock,
-        return_value=('Film X', '2001'),
-    )
-    def test__read_title(t, _name_read: PropertyMock) -> None:
+    def test__read_title(t) -> None:
+        t.tidy._film_folder = Mock(spec=['title'], title='Film X')
         ret = t.tidy._read_title
-
         t.assertEqual(ret, 'Film X')
 
-    @patch(f'{SRC}.clean_title', autospec=True)
-    def test__name_read(t, clean_title: Mock) -> None:
-        ret = t.tidy._name_read
-
-        t.assertEqual(ret, clean_title.return_value)
-        clean_title.assert_called_once_with('x')
-
-    @patch(f'{SRC}.FilmTidy._name_read', new_callable=PropertyMock)
-    def test__year(t, _name_read: PropertyMock) -> None:
-        for label, read, year in (
-            ('reads the year of the name', ('Film X', '2001'), 2001),
-            ('is None without a year', ('Film X', ''), None),
-        ):
-            with t.subTest(label):
-                _name_read.return_value = read
-
-                ret = t.tidy._year
-
-                t.assertEqual(ret, year)
+    def test__year(t) -> None:
+        t.tidy._film_folder = Mock(spec=['year'], year=2001)
+        ret = t.tidy._year
+        t.assertEqual(ret, 2001)
 
     @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
     def test__of_year(t, _year: PropertyMock) -> None:
@@ -3234,20 +3177,15 @@ class FilmTidyTests(TestCase):
         ret = t.tidy._folder_keys
         t.assertEqual(ret, 'movie = "film.x"\ntmdb = 1001\n')
 
-    @patch(f'{SRC}.FilmTitle', autospec=True)
-    @patch(
-        f'{SRC}.FilmTidy._year', new_callable=PropertyMock, return_value=2003
-    )
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
-    def test__movie(
-        t, _entry: PropertyMock, _year: PropertyMock, film_title: Mock
-    ) -> None:
-        _entry.return_value = entry_of('Film X', 2001)
+    def test__movie(t, _entry: PropertyMock) -> None:
+        film_folder = Mock(spec=['library_name'])
+        t.tidy._film_folder = film_folder
 
         ret = t.tidy._movie
 
-        t.assertEqual(ret, film_title.return_value.name)
-        film_title.assert_called_once_with('Film X', 2001, 2003)
+        t.assertIs(ret, film_folder.library_name.return_value)
+        film_folder.library_name.assert_called_once_with(_entry.return_value)
 
     @patch(f'{SRC}.Film', autospec=True)
     @patch(

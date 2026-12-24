@@ -1,0 +1,91 @@
+"""The film of a film folder, as the TMDb cache finds it by the name of the
+folder, and the videos of the folder."""
+
+from collections.abc import Iterable
+from functools import cached_property
+
+from .film_title import FilmTitle
+from .kodi import clean_title
+from .paths import is_video
+from .tmdb import Cache, Entry, Miss
+
+
+class FilmFolder:
+    """The film of 1 film folder.
+
+    `name` is the name of the folder; for a film of a collection, without
+    its order tag.
+    """
+
+    def __init__(self, name: str, cache: Cache) -> None:
+        self._name = name
+        self._cache = cache
+
+    @property
+    def title(self) -> str:
+        """The title that Kodi reads from the name."""
+        return self._name_read[0]
+
+    @cached_property
+    def _name_read(self) -> tuple[str, str]:
+        """The title and the year text that Kodi reads from the name."""
+        return clean_title(self._name)
+
+    @property
+    def year(self) -> int | None:
+        """The year of the name, or None."""
+        return int(self._name_read[1]) if self._name_read[1] else None
+
+    @property
+    def id(self) -> int:
+        """The TMDb id of the film of the title and the year of the name, or
+        of the title alone when no film of that year matches. Raises as
+        `Cache.find` does."""
+        try:
+            return self._cache.find('movie', self.title, self.year)
+        except Miss:
+            if self.year is None:
+                raise
+        return self._cache.find('movie', self.title, None)
+
+    def library_name(self, entry: Entry) -> str:
+        """Return the name that the library gives the folder.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the film.
+
+        Returns
+        -------
+        str
+            The name of the `FilmTitle` of the film.
+        """
+        return FilmTitle(entry.title, entry.year, self.year).name
+
+
+def film_videos(folder: str, paths: Iterable[str]) -> list[str]:
+    """Return the videos of a film folder that can be the film.
+
+    Parameters
+    ----------
+    folder
+        The path of the film folder.
+    paths
+        The listed paths of the library.
+
+    Returns
+    -------
+    list[str]
+        Each video of `paths` below `folder`, outside a sample folder and
+        outside `extras/`, in the order of `paths`.
+    """
+    return [
+        path
+        for path in paths
+            if path.startswith(f'{folder}/')
+            and is_video(path)
+            and not {'sample', 'extras'}.intersection(
+                path.removeprefix(folder).casefold().split('/')[:-1]
+            )
+    ]  # fmt: skip

@@ -33,6 +33,15 @@ class ShowFolderTests(TestCase):
         ret = t.show_folder.year
         t.assertEqual(ret, 1999)
 
+    @patch(f'{SRC}.ShowTitle', autospec=True)
+    def test_library_name(t, show_title: Mock) -> None:
+        entry = Mock(spec=show_folder.Entry, title='S 1', year=2001)
+
+        ret = t.show_folder.library_name(entry, ['s2'])
+
+        t.assertEqual(ret, show_title.return_value.name)
+        show_title.assert_called_once_with('S 1', 2001, 1999, ['s2'])
+
     def test_question(t) -> None:
         with t.subTest('names the pin of each of 2 readings'):
             t.show_folder._ids = {'s1': 1001, 's1 1999': 1002}

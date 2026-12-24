@@ -1072,10 +1072,11 @@ class Pins:
         )
 
 
-def pin_command(name: str, ident: int | str = '<id>') -> str:
-    """Return the `lookup pin` command of the show name `name` and the TMDb
-    id `ident`; without an id, `<id>` stands for the id to give."""
-    return f'lookup pin --kind tv --name {slug(name)} --id {ident}'
+def pin_command(name: str, ident: int | str = '<id>', kind: str = 'tv') -> str:
+    """Return the `lookup pin` command of the title `name` of the kind `kind`,
+    `tv` or `film`, and the TMDb id `ident`; without an id, `<id>` stands for
+    the id to give."""
+    return f'lookup pin --kind {kind} --name {slug(name)} --id {ident}'
 
 
 class Miss(ValueError):

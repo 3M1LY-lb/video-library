@@ -1717,6 +1717,10 @@ class PinCommandTests(TestCase):
                 ret, 'lookup pin --kind tv --name show.x.2001 --id 7'
             )
 
+        with t.subTest('gives the kind'):
+            ret = tmdb.pin_command('x', 7, kind='film')
+            t.assertEqual(ret, 'lookup pin --kind film --name x --id 7')
+
 
 class MissTests(TestCase):
     """Unit tests for video_library.tmdb.Miss."""

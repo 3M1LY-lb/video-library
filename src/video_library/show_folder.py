@@ -5,7 +5,8 @@ from collections.abc import Iterator
 from functools import cached_property
 
 from .folder_name import FolderName
-from .tmdb import Absent, Cache, Expired, Miss, pin_command
+from .show_title import ShowTitle
+from .tmdb import Absent, Cache, Entry, Expired, Miss, pin_command
 
 # 1 reading of a name: its words, and its year or None.
 Name = tuple[str, int | None]
@@ -44,6 +45,23 @@ class ShowFolder:
     def year(self) -> int | None:
         """The year word of the name, or None."""
         return self._folder_name.year
+
+    def library_name(self, entry: Entry, others: list[str]) -> str:
+        """Return the name that the library gives the folder.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the show.
+        others
+            The name of each other folder directly in `shows/`.
+
+        Returns
+        -------
+        str
+            The name of the `ShowTitle` of the show.
+        """
+        return ShowTitle(entry.title, entry.year, self.year, others).name
 
     @property
     def question(self) -> str:

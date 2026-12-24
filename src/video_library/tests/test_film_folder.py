@@ -1,0 +1,107 @@
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from video_library import film_folder
+
+SRC = 'video_library.film_folder'
+
+
+class FilmFolderTests(TestCase):
+    """Unit tests for video_library.film_folder.FilmFolder."""
+
+    def setUp(t) -> None:
+        t.cache = Mock(spec=film_folder.Cache)
+        t.film_folder = film_folder.FilmFolder('F1 (2001)', t.cache)
+
+    def test_title(t) -> None:
+        t.film_folder._name_read = ('F1', '2001')
+        ret = t.film_folder.title
+        t.assertEqual(ret, 'F1')
+
+    @patch(f'{SRC}.clean_title', autospec=True)
+    def test__name_read(t, clean_title: Mock) -> None:
+        ret = t.film_folder._name_read
+
+        t.assertIs(ret, clean_title.return_value)
+        clean_title.assert_called_once_with('F1 (2001)')
+
+    def test_year(t) -> None:
+        for label, text, year in (
+            ('reads the year of the name', '2001', 2001),
+            ('is None without a year', '', None),
+        ):
+            with t.subTest(label):
+                t.film_folder._name_read = ('F1', text)
+
+                ret = t.film_folder.year
+
+                t.assertEqual(ret, year)
+
+    def test_id(t) -> None:
+        for label, text, found, lookups in (
+            (
+                'finds the film of the title and the year',
+                '2001',
+                [1001],
+                [('movie', 'F1', 2001)],
+            ),
+            (
+                'falls back to the title alone',
+                '2001',
+                [film_folder.Miss('miss: movie f1'), 1001],
+                [('movie', 'F1', 2001), ('movie', 'F1', None)],
+            ),
+            (
+                'finds the film of a name without a year',
+                '',
+                [1001],
+                [('movie', 'F1', None)],
+            ),
+        ):
+            with t.subTest(label):
+                t.cache.reset_mock()
+                t.cache.find.side_effect = found
+                t.film_folder._name_read = ('F1', text)
+
+                ret = t.film_folder.id
+
+                t.assertEqual(ret, 1001)
+                t.assertEqual(
+                    [made.args for made in t.cache.find.call_args_list],
+                    lookups,
+                )
+
+        with t.subTest('misses a name without a year'):
+            t.cache.find.side_effect = film_folder.Miss('miss: movie f1')
+            t.film_folder._name_read = ('F1', '')
+
+            with t.assertRaises(film_folder.Miss):
+                t.film_folder.id
+
+    @patch(f'{SRC}.FilmTitle', autospec=True)
+    def test_library_name(t, film_title: Mock) -> None:
+        entry = Mock(spec=film_folder.Entry, title='F 1', year=2002)
+        t.film_folder._name_read = ('F1', '2001')
+
+        ret = t.film_folder.library_name(entry)
+
+        t.assertEqual(ret, film_title.return_value.name)
+        film_title.assert_called_once_with('F 1', 2002, 2001)
+
+
+class FilmVideosTests(TestCase):
+    """Unit tests for video_library.film_folder.film_videos."""
+
+    def test_folder(t) -> None:
+        paths = [
+            'movies/x/b.mkv',
+            'movies/x/cd1/a.mkv',
+            'movies/x/a.srt',
+            'movies/x/Sample/c.mkv',
+            'movies/x/cd1/extras/d.mkv',
+            'movies/x.y/e.mkv',
+        ]
+
+        ret = film_folder.film_videos('movies/x', paths)
+
+        t.assertEqual(ret, ['movies/x/b.mkv', 'movies/x/cd1/a.mkv'])

@@ -19,7 +19,7 @@ from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped
 from .film import Film
-from .film_title import FilmTitle
+from .film_folder import FilmFolder, film_videos
 from .health import Crc32Table, DamageRecord
 from .kodi import clean_title
 from .library import (
@@ -44,7 +44,7 @@ from .placement import (
 )
 from .records import printed, record_fields
 from .show_folder import ShowFolder
-from .show_title import ShowTitle, show_keys
+from .show_title import show_keys
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss, pin_command
 from .whole_title import WholeTitle
@@ -1504,14 +1504,8 @@ class Tidy(_Tidy):
 
     @cached_property
     def _show(self) -> str:
-        """The library name of the show (`ShowTitle`). Raises as `_entry`
-        does."""
-        return ShowTitle(
-            self._entry.title,
-            self._entry.year,
-            self._show_folder.year,
-            self._other_names,
-        ).name
+        """The library name of the show. Raises as `_entry` does."""
+        return self._show_folder.library_name(self._entry, self._other_names)
 
     @property
     def _other_names(self) -> list[str]:
@@ -1573,16 +1567,10 @@ class FilmTidy(_Tidy):
 
     @property
     def _copies(self) -> list[str]:
-        """The path of each saved video below the target folder outside a
-        sample folder and outside `extras/`, in the order of the save
+        """The `film_videos` of the target folder, in the order of the save
         file."""
-        return [
-            file.path
-            for file in self._batch.files
-                if file.path.startswith(f'{self._folder}/')
-                and is_video(file.path)
-                and not _in_folder(file.path, ('sample', 'extras'))
-        ]  # fmt: skip
+        paths = [file.path for file in self._batch.files]
+        return film_videos(self._folder, paths)
 
     @property
     def question(self) -> str:
@@ -1662,35 +1650,23 @@ class FilmTidy(_Tidy):
         ValueError
             The cache holds a fault.
         """
-        return self._cache.entry('movie', self._film_id)
+        return self._cache.entry('movie', self._film_folder.id)
 
-    @property
-    def _film_id(self) -> int:
-        """The cache id of the film of the title and the year of the folder
-        name, or of the title alone when no film of that year matches.
-        Raises as `_entry` does."""
-        try:
-            return self._cache.find('movie', self._read_title, self._year)
-        except Miss:
-            if self._year is None:
-                raise
-        return self._cache.find('movie', self._read_title, None)
+    @cached_property
+    def _film_folder(self) -> FilmFolder:
+        """The film that the cache finds by the name of the target
+        folder."""
+        return FilmFolder(self._name, self._cache)
 
     @property
     def _read_title(self) -> str:
         """The title that Kodi reads from the name of the target folder."""
-        return self._name_read[0]
-
-    @property
-    def _name_read(self) -> tuple[str, str]:
-        """The title and the year text that Kodi reads from the name of the
-        target folder."""
-        return clean_title(self._name)
+        return self._film_folder.title
 
     @property
     def _year(self) -> int | None:
         """The year of the name of the target folder, or None."""
-        return int(self._name_read[1]) if self._name_read[1] else None
+        return self._film_folder.year
 
     @property
     def _of_year(self) -> str:
@@ -1743,9 +1719,8 @@ class FilmTidy(_Tidy):
 
     @cached_property
     def _movie(self) -> str:
-        """The library name of the film (`FilmTitle`). Raises as `_entry`
-        does."""
-        return FilmTitle(self._entry.title, self._entry.year, self._year).name
+        """The library name of the film. Raises as `_entry` does."""
+        return self._film_folder.library_name(self._entry)
 
     def _step(self, path: str) -> '_Step':
         """Return the step of the saved file `path` below the target
@@ -1961,7 +1936,7 @@ def _folder_name(folder: str) -> str:
 def _film_pin(title: str) -> str:
     """Return the `lookup pin` command of the film title `title`, where
     `<id>` stands for the TMDb id to give."""
-    return f'lookup pin --kind film --name {slug(title)} --id <id>'
+    return pin_command(title, kind='film')
 
 
 def _rename_question(folder: str) -> str:
