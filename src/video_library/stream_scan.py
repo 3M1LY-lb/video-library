@@ -188,21 +188,19 @@ class StreamScan:
     def _keeps(self, path: str, root: RootFolder) -> bool:
         """Return whether the row of `path` holds for the file on the drive.
 
-        Remove a row without a container, and a row of another size or
-        time. The row of a video that does not open stays until the read of
-        the video, so that a run without its drive does not empty the
-        table.
+        Remove a row of another size or time. The row of a video that does
+        not open stays until the read of the video, so that a run without
+        its drive does not empty the table.
         """
         row = self._rows.get(path)
         if row is None:
             return False
-        if row.cells.container:
-            try:
-                with root.opened(path) as file:
-                    if _state_of(file) == (row.size, row.mtime_ns):
-                        return True
-            except (ReadRefusal, OSError):
-                return False
+        try:
+            with root.opened(path) as file:
+                if _state_of(file) == (row.size, row.mtime_ns):
+                    return True
+        except (ReadRefusal, OSError):
+            return False
         del self._rows[path]
         return False
 
@@ -257,13 +255,14 @@ class StreamScan:
 
     @cached_property
     def _rows(self) -> dict[str, '_VideoRow']:
-        """The rows of the table by path, at first the present row of each
-        listed video of an equal size. Each read changes them."""
+        """The rows of the table by path, at first the present row with a
+        container of each listed video of an equal size. Each read changes
+        them."""
         listed = {(video.path, str(video.size)) for video in self._listed}
         return {
             row.path: row
             for row in self._table.load()
-                if (row.path, row.size) in listed
+                if (row.path, row.size) in listed and row.cells.container
         }  # fmt: skip
 
     @cached_property

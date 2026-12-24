@@ -3183,7 +3183,9 @@ python3 -I bin/video-library inspect streams \
   videos in `_removed/`.
 - `--out`: the table, outside the root folder.
 - `--path`: a listed folder, such as `shows/show.x`. Only the videos below
-  it are in scope. Give the option more than once for more folders.
+  it are in scope. Give the option more than once for more folders. A row with
+  a `container` of a listed video outside these folders stays in the table
+  until a run covers its path.
 - `--root`: the root folder of the listed paths, for a save file of
   `inspect import`, which holds none.
 - `--reader`: the absolute path of `mediainfo`. The default is
@@ -3253,11 +3255,12 @@ The causes of a `failed:` line:
 A rerun with the same `--out` reads only what it needs. It keeps a row when
 the path is listed with the size of the row, the file on the drive has the
 size and the time of the row, and each cell has a form that the command
-writes. It reads each `unreadable:` video again. A run with another
-`--path` adds its rows, and keeps the rows of the other listed videos
-without a look at the drive. The row of a video that does not open stays
-until the read of that video fails, so a run without its drive does not
-empty the table.
+writes. It drops each row with an empty `container`, and reads each such
+video in scope again. `plan` then keeps the old stream keys of a dropped
+video outside `--path`. A run with another `--path` adds its rows, and keeps
+the other rows of the listed videos without a look at the drive. The row of
+a video that does not open stays until the read of that video fails, so a
+run without its drive does not empty the table.
 
 The table has 2 columns after those of [Inputs](#inputs): `size`, the size
 of the file in bytes, and `mtime_ns`, the time of its last change in

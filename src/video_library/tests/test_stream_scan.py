@@ -394,13 +394,6 @@ class StreamScanTests(TestCase):
             ('another size', held, ('6', '77'), False, {}),
             ('a video that does not open', held, refusal, False, held),
             ('a failed call', held, OSError(5, 'I/O error'), False, held),
-            (
-                'no container',
-                {'a.mkv': row('a.mkv', container='')},
-                ('5', '77'),
-                False,
-                {},
-            ),
         ):
             with t.subTest(label):
                 state_of.side_effect = [state]
