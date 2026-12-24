@@ -66,11 +66,12 @@ description: Read this guide before the first video-library command of a run.
   `INFO.yaml`; `--titles database` ends that. `--texts` reads the mark.
   `tidy movies/<x>` plans 1 film folder, named `<title>.<year>`, the same way.
   When Kodi does not read that name whole, such as `tale.3d.2001`, it asks for
-  a rule by hand with another `movie` name, and for a pin of that name. Later
-  runs keep the name of the folder until the cache holds another film of that
-  name: then `tidy` asks which film has it. `identify` and `add` ask the same
-  for an arrival, file it under the name by hand of a held folder, or ask for
-  `tidy` on a held folder that needs such a name.
+  a rule by hand with another `movie` name, and for a pin of it. Later runs
+  keep the folder name until the cache holds another film of that name: then
+  `tidy` asks which film has it. `identify` and `add` ask the same for an
+  arrival, file it under the name by hand of a held folder, or ask for `tidy`
+  on one that needs such a name. A film that fits only without a cut word,
+  such as `extended`, takes a pin of the folder name, or `--id`.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule on it.
 - Branch on the exit code:
   - 0: the command passed or finished.
