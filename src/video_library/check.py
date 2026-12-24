@@ -655,7 +655,7 @@ class PlanCheck:
             for folder, paths in self._placed_videos.items()
                 if (info := self._cover_infos.get(Layout.of(folder).info))
             for path in paths
-                if not covers(info.entries, _info_item(path))
+                if not covers(info.entries, _info_item(path, folder))
         ]  # fmt: skip
 
     @property
@@ -764,7 +764,7 @@ class PlanCheck:
             if not info:
                 continue
             for path in placed + self._kept_videos.get(folder, []):
-                item = _info_item(path)
+                item = _info_item(path, folder)
                 key = (folder, item.code, item.count)
                 if (
                     item.code
@@ -1470,19 +1470,19 @@ def _read_info(file: Path, path: str) -> InfoText:
     return InfoText(text, path)
 
 
-def _info_item(path: str) -> InfoItem:
+def _info_item(path: str, folder: str) -> InfoItem:
     """Return the INFO.yaml item of a video by its new path in a library
     folder, with the episode code of its name. A video under `extras/`
     holds no episode code, as in `Carryover._kept_item`."""
     inner = path.split('/', 2)[2]
-    folder, _, name = inner.rpartition('/')
+    sub, _, name = inner.rpartition('/')
     found = _EPISODE_NAME.search(name)
     if not found or inner.startswith('extras/'):
-        return InfoItem(name, None, {}, '', False, folder)
+        return InfoItem(name, None, {}, '', False, sub)
     season, codes = found.groups()
     numbers = codes.split('e')[1:]
     code = (int(season), int(numbers[0]))
-    return InfoItem(name, code, {}, '', False, folder, len(numbers))
+    return InfoItem(name, code, {}, '', False, sub, len(numbers))
 
 
 def _widths_by_folder(paths: list[str]) -> dict[str, dict[int, str]]:

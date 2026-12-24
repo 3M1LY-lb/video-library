@@ -2323,7 +2323,7 @@ class PlanCheckTests(TestCase):
         cover_infos.return_value = {
             'shows/a/INFO.yaml': Mock(spec=['entries'], entries=entries),
         }
-        info_item.side_effect = lambda path: f'item of {path}'
+        info_item.side_effect = lambda path, folder: f'{folder}: {path}'
         covers.side_effect = lambda keys, item: item.endswith('e01.mkv')
 
         with t.subTest('refuses a video that no key covers'):
@@ -2339,8 +2339,8 @@ class PlanCheckTests(TestCase):
             t.assertEqual(
                 covers.mock_calls,
                 [
-                    call(entries, 'item of shows/a/a.s01e01.mkv'),
-                    call(entries, 'item of shows/a/a.s01e02.mkv'),
+                    call(entries, 'shows/a: shows/a/a.s01e01.mkv'),
+                    call(entries, 'shows/a: shows/a/a.s01e02.mkv'),
                 ],
             )
 
@@ -2478,7 +2478,7 @@ class PlanCheckTests(TestCase):
             'shows/a/INFO.yaml': info,
             'shows/b/INFO.yaml': info,
         }
-        info_item.side_effect = {
+        items = {
             'shows/a/a.s01e01.mkv': InfoItem(
                 'a.s01e01.mkv', (1, 1), {}, '', False
             ),
@@ -2506,7 +2506,8 @@ class PlanCheckTests(TestCase):
             'shows/b/b.s01e01.mkv': InfoItem(
                 'b.s01e01.mkv', (1, 1), {}, '', False
             ),
-        }.get
+        }
+        info_item.side_effect = lambda path, folder: items[path]
         covers.side_effect = lambda keys, item: (
             keys is entries and item.name != 'a.s01e03.mkv'
         )
@@ -2539,6 +2540,18 @@ class PlanCheckTests(TestCase):
                     ('shows/a', (1, 1), 2): ['shows/a/a.s01e01e02.mkv'],
                     ('shows/b', (1, 1), 1): ['shows/b/b.s01e01.mkv'],
                 },
+            )
+            t.assertEqual(
+                info_item.mock_calls,
+                [
+                    call('shows/a/a.s01e01.mkv', 'shows/a'),
+                    call('shows/a/a.s01e02.mkv', 'shows/a'),
+                    call('shows/a/a.s01e01e02.mkv', 'shows/a'),
+                    call('shows/a/a.s01e03.mkv', 'shows/a'),
+                    call('shows/a/extras/a.s01e01.mkv', 'shows/a'),
+                    call('shows/a/a.s01e01.en.mkv', 'shows/a'),
+                    call('shows/b/b.s01e01.mkv', 'shows/b'),
+                ],
             )
 
         with t.subTest('leaves out a folder without a planned INFO.yaml'):
@@ -3949,21 +3962,35 @@ class InfoItemTests(TestCase):
     """Unit tests for video_library.check._info_item."""
 
     def test_reads_the_episode_code_of_the_name(t) -> None:
-        ret = _info_item('shows/a/s01/a.s01e02e03.title.mkv')
+        ret = _info_item('shows/a/s01/a.s01e02e03.title.mkv', 'shows/a')
         t.assertEqual(
             ret,
             InfoItem('a.s01e02e03.title.mkv', (1, 2), {}, '', False, 's01', 2),
         )
 
     def test_holds_no_code_under_extras(t) -> None:
-        ret = _info_item('shows/a/extras/a.s01e02.clip.mkv')
+        ret = _info_item('shows/a/extras/a.s01e02.clip.mkv', 'shows/a')
         t.assertEqual(
             ret, InfoItem('a.s01e02.clip.mkv', None, {}, '', False, 'extras')
         )
 
     def test_holds_no_code_without_an_episode_code(t) -> None:
-        ret = _info_item('movies/f.2001/f.2001.mkv')
+        ret = _info_item('movies/f.2001/f.2001.mkv', 'movies/f.2001')
         t.assertEqual(ret, InfoItem('f.2001.mkv', None, {}, '', False, ''))
+
+    def test_reads_the_path_below_a_film_folder_of_a_collection(t) -> None:
+        folder = 'movies/c/f.2001'
+
+        with t.subTest('holds no sub-folder for the film video'):
+            ret = _info_item(f'{folder}/f.2001.mkv', folder)
+            t.assertEqual(ret, InfoItem('f.2001.mkv', None, {}, '', False, ''))
+
+        with t.subTest('holds no code under extras'):
+            ret = _info_item(f'{folder}/extras/f.2001.s01e02.a.mkv', folder)
+            t.assertEqual(
+                ret,
+                InfoItem('f.2001.s01e02.a.mkv', None, {}, '', False, 'extras'),
+            )
 
 
 class WidthsByFolderTests(TestCase):

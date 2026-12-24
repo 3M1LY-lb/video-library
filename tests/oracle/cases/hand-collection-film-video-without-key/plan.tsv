@@ -1,0 +1,6 @@
+move	in/Film X.mkv	movies/set.x/film.x.2001/film.x.2001.mkv	
+move	in/extras/a.mkv	movies/set.x/film.x.2001/extras/film.x.2001.a.mkv	
+move	in/extras/b.mkv	movies/set.x/film.x.2001/extras/film.x.2001.b.mkv	
+create		movies/set.x/film.x.2001/INFO.yaml	
+rmdir	in/extras		
+rmdir	in		

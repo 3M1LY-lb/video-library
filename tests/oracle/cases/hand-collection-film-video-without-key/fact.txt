@@ -1,0 +1,1 @@
+F1, hand rows: a folder key extras in the INFO.yaml of the film folder of a collection does not cover the video of the film.

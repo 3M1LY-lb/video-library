@@ -1,0 +1,10 @@
+[[rule]]
+match = '^in/extras/'
+movie = 'film.x.2001'
+collection = 'set.x'
+extra = true
+
+[[rule]]
+match = '^in/'
+movie = 'film.x.2001'
+collection = 'set.x'
