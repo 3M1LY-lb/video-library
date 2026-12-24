@@ -1,3 +1,4 @@
+from collections import Counter
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch
 
@@ -629,6 +630,7 @@ class InfoFileTests(TestCase):
 
     @patch.object(InfoFile, '_in_kept_range', autospec=True)
     def test__ranged(t, in_kept_range: Mock) -> None:
+        t.info_file._unkeyed_counts = Counter({((1, 1), 1): 2})
         with t.subTest('asks for a kept range key over a copy'):
             new = unkeyed_copy('x.s01e02.en.mkv', (1, 2), PLAIN)
 
@@ -647,6 +649,44 @@ class InfoFileTests(TestCase):
             with t.subTest(name):
                 ret = t.info_file._ranged(new)
                 t.assertFalse(ret)
+
+        with t.subTest('leaves 1 of 2 files without a key'):
+            in_kept_range.reset_mock()
+            new = unkeyed_copy('x.s01e01.en.mkv', (1, 1), PLAIN)
+
+            ret = t.info_file._ranged(new)
+
+            t.assertFalse(ret)
+
+    def test__unkeyed_counts(t) -> None:
+        item = InfoItem('x.s01e01.fr.mkv', (1, 1), {}, '', False)
+        t.info_file._unkeyed_items = [
+            item,
+            item._replace(name='x.s01e01.en.mkv'),
+            item._replace(name='x.s01e02.en.mkv', code=(1, 2)),
+            item._replace(name='x.s01e02e03.fr.mkv', code=(1, 2), count=2),
+        ]
+
+        ret = t.info_file._unkeyed_counts
+
+        t.assertEqual(ret, {((1, 1), 1): 2, ((1, 2), 1): 1, ((1, 2), 2): 1})
+
+    def test__unkeyed_items(t) -> None:
+        new = unkeyed_copy('x.s01e01.en.mkv', (1, 1), PLAIN)
+        kept = InfoItem('x.s01e01.fr.mkv', (1, 1), {}, '', False)
+        t.info_file._items = [
+            new,
+            episode_copy('x.s01e01.ja.mkv', (1, 1), PLAIN),
+        ]
+        t.info_file._kept_files = [
+            kept,
+            kept._replace(name='x.s01e01.de.mkv'),
+        ]
+        t.info_file._kept_entries = {'x.s01e01.de.mkv': ''}
+
+        ret = t.info_file._unkeyed_items
+
+        t.assertEqual(ret, [new, kept])
 
     def test__in_kept_range(t) -> None:
         # Only _kept_spans holds the span of the file key x.s02e01.ja.mkv.

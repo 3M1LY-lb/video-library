@@ -2203,6 +2203,57 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+    def test_copies_under_a_kept_range(t) -> None:
+        wide = 's01e01-s01e03'
+        one, two, own = (
+            'x.s01e01.one.copy1.mkv',
+            'x.s01e01.two.copy2.mkv',
+            'x.s01e01.two.mkv',
+        )
+        kept_copy, kept_other = 'x.s01e01.kept.mkv', 'x.s01e02.kept.mkv'
+        catalog = (
+            KEPT_CATALOG.replace('s01e02', wide)
+            .replace('Show\\.X\\.S01E01-GRP', 'x\\.s01e01\\.(one|two)')
+            .replace("show = 'x'", "show = 'x'\nruling = 'r'")
+        ) + (
+            "\n[[ruling]]\nid = 'r'\ncase = 'c'\noptions = ['a']\n"
+            "recommendation = 'a'\n"
+        )
+        for name, videos, keys, expected in (
+            ('2 placed copies beside a kept copy',
+             ('x.s01e01.one.mkv', own, kept_copy), (),
+             {one: '', two: ''}),
+            ('1 placed copy beside a kept copy',
+             ('x.s01e01.one.mkv', kept_copy), (), {one: ''}),
+            ('2 placed copies beside another kept episode',
+             ('x.s01e01.one.mkv', own, kept_other), (), {one: '', two: ''}),
+            ('a copy that takes the values of a code key',
+             ('x.s01e01.one.mkv', own, kept_other), ('s01e01', own),
+             {one: '576p', two: '576p'}),
+        ):  # fmt: skip
+            with t.subTest(f'gives a key to {name}'):
+                inputs = inputs_of(
+                    t.base / name.replace(' ', '-'),
+                    info_of(
+                        *(entry(key, '576p') for key in (*keys, wide)),
+                        crc32='',
+                    ),
+                    catalog,
+                    (
+                        'shows/x/INFO.yaml',
+                        *(f'shows/x/{video}' for video in videos),
+                    ),
+                )
+
+                new, problems = plan_of(inputs, 'shows/x')
+
+                values = {
+                    key: found.get('resolution', '')
+                    for key, found in new.attributes.items()
+                }
+                t.assertEqual(values, expected | {wide: '576p'})
+                t.assertEqual(problems, [])
+
     def test_kept_video_entries(t) -> None:
         files = ('shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv')
         info = info_of(entry('x.s01e01.mkv', '480p'), crc32='')

@@ -281,6 +281,18 @@ class InfoFile:
             return False
         return self._in_kept_range(item)
 
+    @cached_property
+    def _unkeyed_counts(self) -> Counter[tuple[Code | None, int]]:
+        """The count of the `_unkeyed_items` that hold the same episodes, by
+        their first code and their count of episodes."""
+        raise NotImplementedError
+
+    @cached_property
+    def _unkeyed_items(self) -> list[InfoItem]:
+        """The new files (`InfoItem.unkeyed`) and the kept files
+        (`_kept_entries`) without a key of their own."""
+        raise NotImplementedError
+
     def _in_kept_range(self, item: InfoItem) -> bool:
         """Return whether a kept range key covers an episode of a new
         file."""

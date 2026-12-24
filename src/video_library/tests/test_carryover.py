@@ -126,12 +126,14 @@ class CarryoverTests(TestCase):
             'shows/x/keyed.mkv',
             'shows/x/moved.mkv',
             'shows/x/unkeyed.mkv',
+            'shows/x/coded.mkv',
             'shows/y/no-info.mkv',
             'staging/staged.mkv',
         ]
         t.carryover._targets = {
             'shows/x/unkeyed.mkv': 'shows/x/x.s01e01.en.mkv',
             'shows/x/keyed.mkv': 'shows/x/x.s01e02.en.mkv',
+            'shows/x/coded.mkv': 'shows/x/x.s01e04.en.mkv',
             'shows/x/moved.mkv': 'shows/z/z.s01e01.mkv',
             'shows/y/no-info.mkv': 'shows/y/y.s01e01.mkv',
             'staging/staged.mkv': 'shows/x/x.s01e03.mkv',
@@ -139,6 +141,7 @@ class CarryoverTests(TestCase):
         t.carryover._kept_infos = {
             'shows/x': Mock(spec=['entries'], entries={'keyed.mkv': ''}),
         }
+        t.carryover.old_entries = {'shows/x/coded.mkv': {}}
 
         ret = t.carryover.unkeyed
 
