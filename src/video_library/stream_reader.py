@@ -20,6 +20,7 @@ from time import monotonic
 from typing import IO, Any, NamedTuple, Self
 
 from .controls import escaped
+from .paths import VIDEOS
 from .wholefile import shown
 
 # An open of a FIFO without O_NONBLOCK waits.
@@ -48,6 +49,8 @@ _VERSION = re.compile(rb'MediaInfoLib - v([0-9]{1,4}(?:\.[0-9]{1,4}){1,3})')
 _OLDEST = (18, 3)
 _VERSION_SECONDS = 10
 _VERSION_SIZE = 4096
+_READ_SECONDS = 120
+_READ_SIZE = 4 * 1024 * 1024
 _KILL_SECONDS = 10
 _NOT_IN_A_FORMAT = re.compile('[^A-Za-z0-9 .,+/()_-]')
 _FORMAT_LENGTH = 80
@@ -120,7 +123,51 @@ class StreamReader:
         return self._version_found
 
     def read(self, video: int, extension: str, size: int) -> 'Reading':
-        raise NotImplementedError
+        """Read the stream facts of 1 video.
+
+        Parameters
+        ----------
+        video
+            The descriptor of the open video, which stays open.
+        extension
+            The extension of the video, one of `paths.VIDEOS` in any case.
+        size
+            The size of the open video in bytes.
+
+        Returns
+        -------
+        Reading
+            The cells of the video, or the cause of the failure.
+
+        Raises
+        ------
+        ReaderStop
+            When the sandbox program is missing, unsafe or not able to
+            start, or when the reader still runs after its kill.
+        ValueError
+            When `extension` is not the extension of a video.
+        """
+        if extension.lower() not in VIDEOS:
+            raise ValueError(
+                f'not the extension of a video: {shown(extension)}'
+            )
+        name = f'/video.{extension.lower()}'
+        run = _Run(
+            self._command(
+                video_bind=f'--ro-bind-fd {video} {name}',
+                request=f'--Output=JSON {name}',
+            ),
+            (self._program, video),
+            seconds=_READ_SECONDS,
+            size=_READ_SIZE,
+        )
+        try:
+            answer = run.answer()
+            if answer.code != 0:
+                raise _Failed(Cause.ENDED)
+            return Reading(cells=_Report(answer.output, name, size).cells)
+        except _Failed as failed:
+            return Reading(cause=failed.cause)
 
     @property
     def _shown_path(self) -> str:
