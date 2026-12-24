@@ -52,7 +52,7 @@ def quoted_if_needed(text: str) -> str:
         hyphen first as it is, and each other text in the form that
         `quoted` gives.
     """
-    raise NotImplementedError
+    return text if _PLAIN.fullmatch(text) else quoted(text)
 
 
 def quoted(text: str) -> str:
@@ -70,7 +70,7 @@ def quoted(text: str) -> str:
         signs, with a backslash before each quote sign in it. Python reads
         the form back to `text`.
     """
-    raise NotImplementedError
+    return "'" + visible(text).replace("'", "\\'") + "'"
 
 
 def visible(text: str) -> str:
@@ -88,7 +88,7 @@ def visible(text: str) -> str:
         The text without a hidden character. Two different texts have two
         different forms.
     """
-    raise NotImplementedError
+    return escaped(text.replace('\\', '\\\\'))
 
 
 def escaped(text: str) -> str:
