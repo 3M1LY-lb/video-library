@@ -2222,6 +2222,24 @@ def _parts_3d(name: str) -> list[str]:
     ]  # fmt: skip
 
 
+def label_3d(name: str) -> str:
+    """Return the 3D label that a file name holds.
+
+    Parameters
+    ----------
+    name
+        The name of a file, in any letter case and with any signs between
+        its words.
+
+    Returns
+    -------
+    str
+        The last 3D part of `name` in the order `3d.<layout>`, because a
+        label follows the title, or an empty text without a 3D part.
+    """
+    raise NotImplementedError
+
+
 def stands_beside_plain(label: str) -> bool:
     """Return whether a labelled copy may stand beside the plain copy.
 

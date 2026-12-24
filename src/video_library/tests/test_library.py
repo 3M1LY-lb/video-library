@@ -12,6 +12,7 @@ from video_library.library import (
     RulingEntry,
     count_3d_parts,
     is_3d_label,
+    label_3d,
     stands_beside_plain,
 )
 
@@ -5568,6 +5569,41 @@ class Parts3dTests(TestCase):
         ):
             with t.subTest(name):
                 ret = library._parts_3d(words)
+                t.assertEqual(ret, expected)
+
+
+class Label3dTests(TestCase):
+    """Unit tests for video_library.library.label_3d."""
+
+    def test_label_3d(t) -> None:
+        for name, file_name, expected in (
+            ('a library name', 'x.s01e01.pilot.3d.hsbs.mkv', '3d.hsbs'),
+            ('the old order', 'x.s01e01.pilot.htab.3d.mkv', '3d.htab'),
+            ('a release name', 'X S01E01 (3D-SBS) [1080p]-GRP.mkv', '3d.sbs'),
+            ('a title with a 3D part', 'x.sbs.3d.day.3d.tab.mkv', '3d.tab'),
+            ('an over-under word', 'x.s01e01.pilot.ou.3d.mkv', '3d.tab'),
+            ('a half over-under word', 'X.S01E01.3D.HOU.mkv', '3d.htab'),
+            ('a half form with a hyphen', 'X.S01E01.3D.H-SBS.mkv', '3d.hsbs'),
+            ('a half form in the old order', 'X.H-OU.3D.mkv', '3d.htab'),
+            ('a half form with a dot', 'X.S01E01.3D.Half.TAB.mkv', '3d.htab'),
+            ('a half form alone', 'X.S01E01.Half-SBS.1080p.mkv', '3d.hsbs'),
+            ('a half form apart', 'X.S01E01.3D.BluRay.HSBS.mkv', '3d.hsbs'),
+            ('a 3D part before a half form', 'X.3D.SBS.HTAB.mkv', '3d.sbs'),
+            ('3D joined to a layout', 'X.S01E01.3DSBS.1080p.mkv', '3d.sbs'),
+            ('3D joined to a half form', 'X.S01E01.3DHSBS.mkv', '3d.hsbs'),
+            ('3D joined to a half word', 'X.S01E01.3DHalf-OU.mkv', '3d.htab'),
+            ('3D joined to another word', 'X.S01E01.3DTabs.mkv', ''),
+            ('a joined half form alone', 'X.S01E01.HalfTAB.mkv', '3d.htab'),
+            ('2 half words apart from 3D', 'X.3D.1080p.H_OU.mkv', '3d.htab'),
+            ('2 half words without 3D', 'Half.Tab.Tale.1080p.mkv', ''),
+            ('the words h ou without 3D', 'X.S01E01.H-OU.mkv', ''),
+            ('no layout word', 'X.S01E01.3D.1080p-GRP.mkv', ''),
+            ('a layout word apart', 'X.S01E01.3D.1080p.SBS.mkv', ''),
+            ('no 3D word', 'x.s01e01.pilot.mkv', ''),
+            ('a full layout word alone', 'x.s01e01.pilot.tab.mkv', ''),
+        ):
+            with t.subTest(name):
+                ret = label_3d(file_name)
                 t.assertEqual(ret, expected)
 
 
