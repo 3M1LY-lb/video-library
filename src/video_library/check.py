@@ -1002,7 +1002,8 @@ class PlanCheck:
     def _equal_stem_problems(self) -> list[str]:
         """Video stems that two or more videos of one folder take, where a
         new path holds at least one of the videos. Kodi pairs each subtitle
-        and each artwork file of the stem with each of the videos."""
+        and each artwork file of the stem with each of the videos. It does
+        not scan `extras/`, so a pair there passes."""
         return [
             (
                 f'stem {stem} names {len(names)} videos in {folder}: '
@@ -1012,6 +1013,7 @@ class PlanCheck:
             for stem, names in stems.items()
                 if len(names) > 1
                 and stem in self._new_stems.get(folder, [])
+                and not self._in_extras(folder)
         ]  # fmt: skip
 
     @property
