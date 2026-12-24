@@ -147,6 +147,15 @@ class StreamScan:
                 )
         return tuple(f'{folder}/' for folder in folders)
 
+    def _unread(self, root: RootFolder) -> list[ListedFile]:
+        """Return the videos in scope that need a read."""
+        raise NotImplementedError
+
+    def _keeps(self, path: str, root: RootFolder) -> bool:
+        """Return whether the row of `path` holds for the file on the
+        drive."""
+        raise NotImplementedError
+
     def _read_video(
         self, video: ListedFile, reader: StreamReader, root: RootFolder
     ) -> None:
@@ -235,6 +244,12 @@ class _VideoRow(NamedTuple):
     size: str
     mtime_ns: str
 
+    @classmethod
+    def of(cls, line: str) -> '_VideoRow | None':
+        """Return the row of a line, or None when the reader and `line`
+        cannot give that line."""
+        raise NotImplementedError
+
     @property
     def line(self) -> str:
         """The line of the row in the table."""
@@ -246,6 +261,17 @@ class _StreamsFile:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+
+    def load(self) -> list[_VideoRow]:
+        """Return the rows in form of the present table, none without a
+        file."""
+        raise NotImplementedError
+
+    @property
+    def _state(self) -> tuple[int, int, int] | None:
+        """The inode, the size and the time of the last change of the file,
+        or None without a file."""
+        raise NotImplementedError
 
     def save(self, rows: Iterable[_VideoRow]) -> None:
         """Write the whole table.

@@ -199,3 +199,140 @@ class StreamScanTests(TestCase):
 
             t.assertRegex(ret, r'^the root holds a control .*/dri\\x1bve; ')
         t.drive.stream_reader.assert_not_called()
+
+
+class RerunTests(TestCase):
+    """Integration tests for the rows that a rerun of
+    video_library.stream_scan.StreamScan keeps."""
+
+    def setUp(t) -> None:
+        t.drive = Drive(t)
+        t.drive.write('movies/a.mkv', 'shows/x/b.mkv')
+        t.drive.scan()
+
+    def test_reads_only_a_changed_video(t) -> None:
+        video = t.drive.root / 'movies/a.mkv'
+        with t.subTest('no change'):
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(
+                t.drive.lines[0], 'videos: 2; read before: 2; to read: 0'
+            )
+            t.assertEqual(t.drive.reads, [])
+        with t.subTest('another time'):
+            os.utime(video, ns=(1, 1))
+
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(t.drive.reads, [b'movies/a.mkv'])
+        with t.subTest('another size'):
+            video.write_text('of another size')
+            t.drive.list_drive()
+
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(t.drive.reads, [b'of another size'])
+        with t.subTest('a cell out of form'):
+            table = t.drive.out.read_text()
+            t.drive.out.write_text(table.replace('HEVC', 'HE\x1bVC', 1))
+
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(t.drive.reads, [b'of another size'])
+            t.assertEqual(t.drive.out.read_text(), table)
+        with t.subTest('a path that is not listed'):
+            video.unlink()
+            t.drive.list_drive()
+
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(t.drive.rows(), {'shows/x/b.mkv': 'Matroska'})
+
+    def test_reads_a_video_without_a_container_again(t) -> None:
+        t.drive.write('movies/c.mkv')
+        t.drive.answers[b'movies/c.mkv'] = lambda: Reading(
+            cells=CELLS._replace(container='')
+        )
+        for _ in range(2):
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(t.drive.reads, [b'movies/c.mkv'])
+            t.assertIn('unreadable: movies/c.mkv', t.drive.lines)
+
+    def test_reads_a_changed_video_after_a_new_scan(t) -> None:
+        video = t.drive.root / 'movies/a.mkv'
+        for label, change, rows in (
+            (
+                'another size',
+                lambda: video.write_text('of another size'),
+                ['movies/a.mkv', 'shows/x/b.mkv'],
+            ),
+            ('no file', video.unlink, ['shows/x/b.mkv']),
+        ):
+            with t.subTest(label):
+                change()
+
+                ret = t.drive.scan()
+
+                t.assertEqual(
+                    ret,
+                    '1 video without a row; run inspect scan to a new save '
+                    'file, then this command with that file.',
+                )
+                t.drive.list_drive()
+
+                ret = t.drive.scan()
+
+                t.assertEqual(ret, '')
+                t.assertEqual(list(t.drive.rows()), rows)
+
+    def test_keeps_the_rows_of_another_folder(t) -> None:
+        t.drive.write('movies/c.mkv')
+
+        ret = t.drive.scan('movies')
+
+        t.assertEqual(ret, '')
+        t.assertEqual(
+            t.drive.lines,
+            [
+                'videos: 2; read before: 1; to read: 1',
+                f'streams file written to {t.drive.out}',
+                'rows: 3',
+            ],
+        )
+
+    def test_never_replaces_another_file(t) -> None:
+        with t.subTest('a table made by hand'):
+            other = t.drive.folder / 'other.tsv'
+            other.write_text('path\tcontainer\n')
+
+            ret = t.drive.scan(out=other)
+
+            t.assertRegex(ret, '^the file at --out is not a table of ')
+            t.assertEqual(other.read_text(), 'path\tcontainer\n')
+        with t.subTest('a file that changes during the run'):
+
+            def change() -> Reading:
+                """Write the table during the read of a video."""
+                t.drive.out.write_text('changed')
+                return Reading(cells=CELLS)
+
+            t.drive.write('movies/c.mkv')
+            t.drive.answers[b'movies/c.mkv'] = change
+
+            ret = t.drive.scan()
+
+            t.assertRegex(ret, '^another program changed the streams file: ')
+            t.assertEqual(t.drive.out.read_text(), 'changed')
+
+    def test_stops_without_the_folder_of_the_table(t) -> None:
+        ret = t.drive.scan(out=t.drive.folder / 'none/streams.tsv')
+
+        t.assertRegex(ret, '^no folder for the streams file .*; ')
+        t.assertEqual(t.drive.reads, [])

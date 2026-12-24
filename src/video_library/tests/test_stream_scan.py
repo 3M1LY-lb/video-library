@@ -1,6 +1,6 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
 
 from video_library import stream_scan
 from video_library.stream_scan import StreamScan, _StreamsFile, _VideoRow
@@ -53,9 +53,32 @@ class StreamScanTests(TestCase):
 
     @patch.object(StreamScan, '_check_root', autospec=True)
     @patch.object(StreamScan, '_read_video', autospec=True)
-    def test_run(t, read_video: Mock, check_root: Mock) -> None:
+    @patch.object(StreamScan, '_unread', autospec=True)
+    def test_run_keeps_rows(
+        t, unread: Mock, read_video: Mock, check_root: Mock
+    ) -> None:
+        video = listed('b.mkv')
+        t.stream_scan._videos = [listed('a.mkv'), video]
+        t.stream_scan._rows = {'a.mkv': row('a.mkv'), 'b.mkv': row('b.mkv')}
+        unread.return_value = [video]
+        root = t.RootFolder.return_value.__enter__.return_value
+
+        t.stream_scan.run()
+
+        check_root.assert_called_once_with(t.stream_scan)
+        t.assertEqual(t.lines[2], 'videos: 2; read before: 1; to read: 1')
+        unread.assert_called_once_with(t.stream_scan, root)
+        read_video.assert_called_once_with(
+            t.stream_scan, video, t.reader, root
+        )
+
+    @patch.object(StreamScan, '_check_root', autospec=True)
+    @patch.object(StreamScan, '_read_video', autospec=True)
+    @patch.object(StreamScan, '_unread', autospec=True)
+    def test_run(t, unread: Mock, read_video: Mock, check_root: Mock) -> None:
         videos = [listed('a.mkv'), listed('b.mkv')]
         t.stream_scan._videos = videos
+        unread.return_value = videos
         with t.subTest('reads each video and saves the rows'):
             t.stream_scan._rows = {'a.mkv': row('a.mkv'), 'b.mkv': row('b')}
 
@@ -213,10 +236,50 @@ class StreamScanTests(TestCase):
                     'lists it, such as shows/show.x',
                 )
 
+    @patch.object(StreamScan, '_keeps', autospec=True)
+    def test__unread(t, keeps: Mock) -> None:
+        video = listed('b.mkv')
+        t.stream_scan._videos = [listed('a.mkv'), video]
+        keeps.side_effect = [True, False]
+
+        ret = t.stream_scan._unread(sentinel.root)
+
+        t.assertEqual(ret, [video])
+        keeps.assert_called_with(t.stream_scan, 'b.mkv', sentinel.root)
+
+    @patch(f'{SRC}._state_of', autospec=True)
+    def test__keeps(t, state_of: Mock) -> None:
+        root = MagicMock(spec=['opened'])
+        refusal = stream_scan.ReadRefusal('missing', 'a.mkv')
+        held = {'a.mkv': row('a.mkv')}
+        for label, rows, state, keeps, left in (
+            ('no row', {}, ('5', '77'), False, {}),
+            ('an equal state', held, ('5', '77'), True, held),
+            ('another time', held, ('5', '78'), False, {}),
+            ('another size', held, ('6', '77'), False, {}),
+            ('a video that does not open', held, refusal, False, held),
+            ('a failed call', held, OSError(5, 'I/O error'), False, held),
+            (
+                'no container',
+                {'a.mkv': row('a.mkv', container='')},
+                ('5', '77'),
+                False,
+                {},
+            ),
+        ):
+            with t.subTest(label):
+                state_of.side_effect = [state]
+                t.stream_scan._rows = dict(rows)
+
+                ret = t.stream_scan._keeps('a.mkv', root)
+
+                t.assertIs(ret, keeps)
+                t.assertEqual(t.stream_scan._rows, left)
+
     @patch(f'{SRC}._row_of', autospec=True)
     def test__read_video(t, row_of: Mock) -> None:
         video = listed('a\x1b.mkv')
-        t.stream_scan._rows = {}
+        t.stream_scan._rows = {video.path: row(video.path)}
         with t.subTest('prints the cause of a failure and keeps no row'):
             row_of.side_effect = stream_scan._FailedRead(
                 'missing', outdated=True
@@ -259,8 +322,13 @@ class StreamScanTests(TestCase):
             t.assertEqual(t.lines, [f'failed: missing: {"x" * 200}...'])
 
     def test__rows(t) -> None:
+        kept = row('a.mkv')
+        t.stream_scan._listed = [listed('a.mkv'), listed('b.mkv', 6)]
+        t.table.load.return_value = [kept, row('b.mkv'), row('c.mkv')]
+
         ret = t.stream_scan._rows
-        t.assertEqual(ret, {})
+
+        t.assertEqual(ret, {'a.mkv': kept})
 
     def test__table(t) -> None:
         ret = t.stream_scan._table
@@ -357,6 +425,27 @@ class StateOfTests(TestCase):
 class VideoRowTests(TestCase):
     """Unit tests for video_library.stream_scan._VideoRow."""
 
+    @patch(f'{SRC}.StreamCells.in_form', new_callable=PropertyMock)
+    def test_of(t, in_form: Mock) -> None:
+        in_form.return_value = True
+        kept = row('a.mkv')
+        with t.subTest('gives the row of its line'):
+            ret = _VideoRow.of(kept.line)
+            t.assertEqual(ret, kept)
+        for label, line in (
+            ('a line of 9 fields', kept.line.rpartition('\t')[0]),
+            ('a line of 11 fields', f'{kept.line}\t'),
+            ('an empty line', ''),
+            ('a time that is no number', f'{kept.line}\r'),
+        ):
+            with t.subTest(label):
+                ret = _VideoRow.of(line)
+                t.assertIsNone(ret)
+        with t.subTest('a cell out of form'):
+            in_form.return_value = False
+            ret = _VideoRow.of(kept.line)
+            t.assertIsNone(ret)
+
     def test_line(t) -> None:
         ret = row('a.mkv').line
         t.assertEqual(
@@ -372,6 +461,86 @@ class StreamsFileTests(TestCase):
         t.write_whole = patcher.start()
         t.addCleanup(patcher.stop)
         t.streams_file = _StreamsFile(Path('out.tsv'))
+        patcher = patch.object(
+            _StreamsFile, '_state', new_callable=PropertyMock
+        )
+        t.state = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.state.return_value = None
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_load(t, table_lines: Mock) -> None:
+        with t.subTest('gives no row without a file'):
+            ret = t.streams_file.load()
+            t.assertEqual(ret, [])
+        with (
+            t.subTest('raises ValueError without a folder'),
+            patch.object(Path, 'is_dir', autospec=True, return_value=False),
+        ):
+            with t.assertRaises(ValueError) as caught:
+                t.streams_file.load()
+
+            t.assertEqual(
+                str(caught.exception),
+                'no folder for the streams file out.tsv; make the folder, or '
+                'give another --out',
+            )
+        t.state.return_value = (1, 2, 3)
+        with t.subTest('gives each row in form'):
+            kept = row('a.mkv')
+            table_lines.return_value = [HEADER, kept.line, 'a\tb']
+
+            ret = t.streams_file.load()
+
+            t.assertEqual(ret, [kept])
+            table_lines.assert_called_once_with(Path('out.tsv'))
+        for label, lines in (
+            ('an empty file', []),
+            ('another header', [HEADER.rpartition('\t')[0]]),
+        ):
+            with t.subTest('raises ValueError', file=label):
+                table_lines.return_value = lines
+
+                with t.assertRaises(ValueError) as caught:
+                    t.streams_file.load()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'the file at --out is not a table of inspect streams: '
+                    'out.tsv; give another --out, or remove the file',
+                )
+
+    def test_save_after_a_load(t) -> None:
+        with t.subTest('replaces the file of the load, then its own'):
+            t.streams_file._last_state = (1, 2, 3)
+            t.state.side_effect = [(1, 2, 3), (4, 5, 6), (4, 5, 6), None]
+
+            t.streams_file.save([])
+            t.streams_file.save([])
+
+            t.assertEqual(
+                [found.kwargs['new'] for found in t.write_whole.mock_calls],
+                [False, False],
+            )
+        for label, last, state in (
+            ('another file', (1, 2, 3), (4, 2, 3)),
+            ('a new file', None, (1, 2, 3)),
+            ('no file', (1, 2, 3), None),
+        ):
+            with t.subTest('raises ValueError', found=label):
+                t.write_whole.reset_mock()
+                t.streams_file._last_state = last
+                t.state.side_effect = [state]
+
+                with t.assertRaises(ValueError) as caught:
+                    t.streams_file.save([])
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'another program changed the streams file: out.tsv; run '
+                    'the same command again, or give another --out',
+                )
+                t.write_whole.assert_not_called()
 
     def test_save(t) -> None:
         first, second = row('a.mkv'), row('b.mkv')
@@ -401,3 +570,25 @@ class StreamsFileTests(TestCase):
                 'of the library',
             )
             t.write_whole.assert_not_called()
+
+
+class StreamsFileStateTests(TestCase):
+    """Unit tests for video_library.stream_scan._StreamsFile._state."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test__state(t, os: Mock) -> None:
+        streams_file = _StreamsFile(Path('out.tsv'))
+        with t.subTest('gives the inode, the size and the time'):
+            os.lstat.return_value = Mock(
+                spec=['st_ino', 'st_size', 'st_mtime_ns'],
+                st_ino=1, st_size=2, st_mtime_ns=3,
+            )  # fmt: skip
+
+            ret = streams_file._state
+
+            t.assertEqual(ret, (1, 2, 3))
+            os.lstat.assert_called_once_with(Path('out.tsv'))
+        with t.subTest('returns None without a file'):
+            os.lstat.side_effect = FileNotFoundError
+            ret = streams_file._state
+            t.assertIsNone(ret)

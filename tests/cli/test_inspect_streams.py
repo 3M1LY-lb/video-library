@@ -131,6 +131,44 @@ class InspectStreamsCommandTests(TestCase):
         t.assertIn('stream-unreadable', rulings)
         t.assertIn('in/other.mkv', rulings)
 
+    def test_reads_a_failed_video_again(t) -> None:
+        t.write(film='video', other='bad')
+        t.answer(b'bad')
+        with t.subTest('the first run names the failed video'):
+            ret = t.streams()
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout.splitlines()[3:],
+                [
+                    (
+                        'failed: the reader or its sandbox ended with an '
+                        'error: in/other.mkv'
+                    ),
+                    f'streams file written to {t.out}',
+                    'rows: 1',
+                    (
+                        'inspect stopped: 1 video without a row; run the '
+                        'same command again to read it.'
+                    ),
+                ],
+            )
+        with t.subTest('the same command reads it'):
+            t.answer()
+
+            ret = t.streams()
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertNotIn('failed:', ret.stdout)
+            t.assertEqual(
+                ret.stdout.splitlines()[2:],
+                [
+                    'videos: 2; read before: 1; to read: 1',
+                    f'streams file written to {t.out}',
+                    'rows: 2',
+                ],
+            )
+
     def test_stops_without_a_reader(t) -> None:
         t.write(film='video')
         for reader, stop in (
