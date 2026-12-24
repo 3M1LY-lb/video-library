@@ -6715,6 +6715,23 @@ class AddCommandTests(TestCase):
         t.assertFalse(out.exists())
         t.assertEqual(tree_bytes(t.drive), t.before)
 
+    def test_add_plan_out_below_a_link_into_the_root(t) -> None:
+        for name, target in (
+            ('link', t.drive),
+            ('inner', t.drive / 'movies'),
+        ):
+            with t.subTest(target=target.name):
+                (t.base / name).symlink_to(target)
+
+                ret = run(
+                    'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                    '--out', f'{t.base}/{name}/plan', '--cache', str(t.cache),
+                )  # fmt: skip
+
+                t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+                t.assertIn('plan stopped: --out lies in the root', ret.stdout)
+                t.assertEqual(tree_bytes(t.drive), t.before)
+
     def test_add_plan_partial_plan_folder(t) -> None:
         # The plan folder fits the path limit of 4095 bytes; its first
         # file passes it, so the write fails after it makes the folder.
