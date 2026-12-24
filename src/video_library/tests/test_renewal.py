@@ -866,6 +866,16 @@ class InfoRenewalTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test__new_name(t) -> None:
+        for name, target, expected in (
+            ('a path in a library', 'shows/x/s01/a.mkv', ('shows/x', 'a.mkv')),
+            ('a path outside the libraries', 'other/a.mkv', ('', 'a.mkv')),
+        ):
+            with t.subTest(name):
+                t.renewal._targets = {'in/b.mkv': target}
+                ret = t.renewal._new_name('in/b.mkv')
+                t.assertEqual(ret, expected)
+
     def test__kept_names(t) -> None:
         t.renewal._placements = {
             'shows/x/a1.mkv': placement('keep'),

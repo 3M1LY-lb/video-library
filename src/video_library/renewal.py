@@ -14,7 +14,7 @@ from .info import (
     InfoTitle,
     InfoVideo,
 )
-from .paths import Layout
+from .paths import VIDEOS, Layout
 from .placement import Placement, Show
 from .streams import StreamTable
 from .tree import LibraryTree
@@ -55,7 +55,24 @@ class InfoRenewal:
 
     @cached_property
     def info_files(self) -> dict[str, str]:
-        """The text of each new INFO.yaml, by its path (`_info_texts`)."""
+        """The text of each new INFO.yaml, by its path (`_info_texts`).
+
+        Raises
+        ------
+        ValueError
+            A new extra or film and a kept video share one entry
+            (`_kept_namesakes`). Each stop of the texts comes first.
+        """
+        # The read of the texts raises each of their stops first.
+        if self._info_texts and self._kept_namesakes:
+            info, path, kept = self._kept_namesakes[0]
+            kind = self._placements[path].kind
+            key = 'name' if kind == 'extra' else 'label'
+            raise ValueError(
+                f'files of one name in {escaped(info)}: {escaped(path)}, '
+                f'{escaped(kept)}; the plan keeps the second file; give the '
+                f'first a rule with the key {key}'
+            )
         return self._info_texts
 
     @cached_property
@@ -186,11 +203,9 @@ class InfoRenewal:
         new INFO.yaml, with the path of that file."""
         groups: dict[tuple[str, str], list[str]] = {}
         for path in self._videos:
-            target = self._targets[path]
-            folder = self._tree.place(target).folder
+            folder, name = self._new_name(path)
             if folder:
-                key = (folder, target.rpartition('/')[2])
-                groups.setdefault(key, []).append(path)
+                groups.setdefault((folder, name), []).append(path)
         return [
             (Layout.of(folder).info, paths)
             for (folder, _), paths in sorted(groups.items())
@@ -201,14 +216,38 @@ class InfoRenewal:
     def _kept_namesakes(self) -> list[tuple[str, str, str]]:
         """The path of the new INFO.yaml, the old path of the new video,
         and the old path of the kept video, for each new extra or film
-        whose entry has the file name of a kept video as its key."""
-        raise NotImplementedError
+        whose entry has the file name of a kept video as its key. A video
+        at the new path of the kept video is not one."""
+        namesakes = []
+        for path in self._videos:
+            if self._placements[path].kind == 'episode':
+                continue
+            folder, name = self._new_name(path)
+            for kept in self._kept_names.get((folder, name), []):
+                if self._targets[kept] == self._targets[path]:
+                    continue
+                info = Layout.of(folder).info
+                if name in self._new_infos[info].keys:
+                    namesakes.append((info, path, kept))
+        return namesakes
 
     @cached_property
     def _kept_names(self) -> dict[tuple[str, str], list[str]]:
         """The old paths of the kept videos, by the library folder and the
         file name of the new path of each."""
-        raise NotImplementedError
+        names: dict[tuple[str, str], list[str]] = {}
+        for path, placement in self._placements.items():
+            if placement.kind == 'keep' and placement.extension in VIDEOS:
+                folder, name = self._new_name(path)
+                if folder:
+                    names.setdefault((folder, name), []).append(path)
+        return names
+
+    def _new_name(self, path: str) -> tuple[str, str]:
+        """Return the library folder, or '', and the file name of the new
+        path of one file."""
+        target = self._targets[path]
+        return self._tree.place(target).folder, target.rpartition('/')[2]
 
     def _info_item(self, path: str, target: str) -> InfoItem:
         """Return the INFO.yaml item of one video."""

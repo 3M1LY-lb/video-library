@@ -1751,6 +1751,14 @@ changes no mode and no owner.
   keys each entry by its file name. Give one of the videos another name
   by its rule, such as with `name` for an extra or with `label` for an
   episode.
+- `plan` stops with `files of one name in <INFO.yaml path>: <old path>,
+  <kept path>; the plan keeps the second file; give the first a rule with
+  the key name` when the entry of a new extra has the file name of a kept
+  video of the library folder as its key. For a new film, the line names
+  the key `label`. Without the stop, the two videos share the one entry.
+  Extras under the one key of their folder pass. A new episode passes too:
+  a kept video of that name then reads as the episode, and `plan` prints
+  no line for it. To end that, give the episode a `label` by its rule.
 - When the plan renames a listed video inside its library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new file holds that entry under the new file name, with
