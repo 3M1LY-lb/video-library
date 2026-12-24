@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from functools import cached_property
 from os.path import realpath
 from pathlib import Path
+from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 from typing import NamedTuple
 
 from .apply import counted
@@ -18,7 +19,13 @@ from .files import TABLE_LIMIT, table_lines
 from .listing import ListedFile
 from .paths import in_removed, is_video
 from .reading import ReadRefusal, RootFolder
-from .stream_reader import SHOWN_PATH, StreamCells, StreamReader
+from .stream_reader import (
+    SHOWN_PATH,
+    Cause,
+    ReaderStop,
+    StreamCells,
+    StreamReader,
+)
 from .streams import COLUMNS
 from .wholefile import shown, write_whole
 
@@ -30,6 +37,15 @@ _NEW_SCAN = (
 )
 _READS_PER_SAVE = 50
 _MOST_FAILURES = 3
+_NO_READS = (
+    f'{_MOST_FAILURES} failed reads in a row; act on their causes, then run '
+    'the same command again, or give --path for other folders'
+)
+_NO_MOUNT = (
+    f'{_MOST_FAILURES} failed reads in a row; if the drive is not mounted, '
+    'mount it, then run the same command again; if it is mounted, '
+    f'{_NEW_SCAN}'
+)
 
 
 class StreamScan:
@@ -78,7 +94,10 @@ class StreamScan:
             The root folder does not open, or a write fails.
         ValueError
             An argument, the save file, the present table or the reader
-            stops the run, or a video in scope has no row at the end.
+            stops the run, 3 reads in a row fail, or a video in scope has
+            no row at the end.
+        KeyboardInterrupt
+            The user stops the run, which first saves the table.
         """
         self._check_root()
         # An unlisted folder stops the run also without a listed video.
@@ -96,9 +115,12 @@ class StreamScan:
                 f'videos: {total}; read before: {total - len(unread)}; '
                 f'to read: {len(unread)}'
             )
-            for video in unread:
-                self._read_video(video, reader, root)
-        self._table.save(self._rows.values())
+            try:
+                self._read_videos(unread, reader, root)
+                self._table.save(self._rows.values())
+            except (ReaderStop, _FailuresInARow, KeyboardInterrupt):
+                self._save()
+                raise
         self._say(f'streams file written to {self._out}')
         self._say(f'rows: {len(self._rows)}')
         if self._missing:
@@ -190,12 +212,27 @@ class StreamScan:
         """Read each of `videos`, and save the table after each 50 reads.
         Raise _FailuresInARow after 3 failed reads in a row that a fault of
         the drive can give, and test the reader after 3 others."""
-        raise NotImplementedError
+        failures: list[_FailedRead] = []
+        for count, video in enumerate(videos, start=1):
+            failed = self._read_video(video, reader, root)
+            failures = [*failures, failed] if failed else []
+            of_drive = [failure for failure in failures if failure.of_drive]
+            if len(of_drive) == _MOST_FAILURES:
+                raise _FailuresInARow(
+                    _NO_MOUNT if self._outdated else _NO_READS
+                )
+            if len(failures) - len(of_drive) == _MOST_FAILURES:
+                reader.test_again()
+                failures = []
+            if count % _READS_PER_SAVE == 0:
+                self._save()
 
     def _save(self) -> None:
         """Save the table, and print the count of the videos in scope with
         a row."""
-        raise NotImplementedError
+        self._table.save(self._rows.values())
+        total = len(self._videos)
+        self._say(f'saved: {total - self._missing} of {total}')
 
     def _read_video(
         self, video: ListedFile, reader: StreamReader, root: RootFolder
@@ -209,7 +246,7 @@ class StreamScan:
         except _FailedRead as failed:
             self._say(f'failed: {failed}: {path}')
             self._outdated = self._outdated or failed.outdated
-            return None
+            return failed
         self._rows[video.path] = row
         if not row.cells.container:
             self._say(f'unreadable: {path}')
@@ -259,13 +296,16 @@ def _row_of(
             extension = video.path.rpartition('.')[2]
             reading = reader.read(file, extension, video.size)
             if reading.cells is None:
-                raise _FailedRead(reading.cause)
+                late = reading.cause is Cause.NO_ANSWER
+                raise _FailedRead(reading.cause, of_drive=late)
             if _state_of(file) != state:
                 raise _FailedRead('changed during the read')
     except ReadRefusal as refusal:
-        raise _FailedRead(refusal.cause, outdated=True) from refusal
+        raise _FailedRead(
+            refusal.cause, outdated=True, of_drive=refusal.cause == 'missing'
+        ) from refusal
     except OSError as error:
-        raise _FailedRead(error.strerror) from error
+        raise _FailedRead(error.strerror, of_drive=True) from error
     return _VideoRow(video.path, reading.cells, *state)
 
 
@@ -392,18 +432,23 @@ class _StreamsFile:
                 f'{self._path}; run the same command again, or '
                 'give another --out'
             )
-        write_whole(
-            self._path,
-            data,
-            'streams file',
-            new=self._last_state is None,
-            mode=_FILE_MODE,
-        )
-        self._last_state = self._state
+        with _interrupt_held():
+            write_whole(
+                self._path,
+                data,
+                'streams file',
+                new=self._last_state is None,
+                mode=_FILE_MODE,
+            )
+            self._last_state = self._state
 
 
 @contextmanager
 def _interrupt_held() -> Iterator[None]:
     """Hold an interrupt from the keyboard back until the end of the
     block."""
-    raise NotImplementedError
+    mask = pthread_sigmask(SIG_BLOCK, [SIGINT])
+    try:
+        yield
+    finally:
+        pthread_sigmask(SIG_SETMASK, mask)

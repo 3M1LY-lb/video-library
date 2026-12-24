@@ -130,7 +130,8 @@ class StreamReader:
         ReaderStop
             When the program or the sandbox fails, as for `version`.
         """
-        raise NotImplementedError
+        del self._version_answer
+        _ = self.version
 
     def read(self, video: int, extension: str, size: int) -> 'Reading':
         """Read the stream facts of 1 video.

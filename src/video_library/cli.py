@@ -572,6 +572,12 @@ def _streams(arguments: Namespace) -> int:
             arguments.reader,
             _print,
         )
+    except KeyboardInterrupt:
+        _print(
+            'inspect stopped: an interrupt from the keyboard; run the same '
+            'command again to go on'
+        )
+        return 1
     except CHECK_STOPS as stop:
         _print(f'inspect stopped: {stop}')
         return 1
