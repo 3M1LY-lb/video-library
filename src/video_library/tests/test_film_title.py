@@ -55,3 +55,36 @@ class FilmTitleTests(TestCase):
                 ret = t.film_title._folder_year
 
                 t.assertEqual(ret, expected)
+
+
+class MisreadQuestionTests(TestCase):
+    """Unit tests for video_library.film_title.misread_question."""
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test_question(t, folder_name: Mock) -> None:
+        entry = Mock(spec=['id', 'title'], id=1001, title='Tale 3D')
+        folder_name.return_value.misreading = "'tale' 2001"
+        for label, words in (
+            ('', 'a movie name'),
+            ('3d.hsbs', 'label = "3d.hsbs" and a movie name'),
+        ):
+            with t.subTest(label=label):
+                ret = film_title.misread_question(entry, 'tale.3d.2001', label)
+
+                t.assertEqual(
+                    ret,
+                    "question: the database title 'Tale 3D' gives the film "
+                    "the name tale.3d.2001, and Kodi reads 'tale' 2001 from "
+                    f'it: write the rule of the film by hand, with {words} '
+                    'that holds the year and no 3D part, and that Kodi reads '
+                    "whole, then pin that name with 'lookup pin --kind film "
+                    "--name <movie> --id 1001'",
+                )
+                folder_name.assert_called_with('tale.3d.2001')
+
+        with t.subTest('a name that Kodi reads whole'):
+            folder_name.return_value.misreading = ''
+
+            ret = film_title.misread_question(entry, 'tale.2001', '')
+
+            t.assertEqual(ret, '')

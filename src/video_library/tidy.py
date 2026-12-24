@@ -2359,6 +2359,12 @@ class FilmTidy(_Tidy):
         return super().question
 
     @property
+    def _misread_question(self) -> str:
+        """The `misread_question` of the film with the path of the target
+        folder, or ''. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
     def _other_films(self) -> str:
         """The title and the year of each cached film of the title of the
         folder name, or '' when the name has no year or one film has it. A

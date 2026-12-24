@@ -317,9 +317,25 @@ class FilmFolderTests(TestCase):
         entry = Mock(spec=film_folder.Entry, year=2001)
         part = '3d.tab.f1.2001'
         hand = 'f1.2001'
+        cut = 'f1.3d.2001'
         for label, name, title_name, stems, expected in (
             ('a 3D copy', hand, part, ['f1.2001.3d.hsbs'], hand),
-            ('signs', 'F1 (2001)', part, ['F1 (2001).3D.HSBS'], hand),
+            ('signs', 'F1 (2001)', part, ['F1 (2001).3D.HSBS'], ''),
+            ('signs of a video', hand, part, ['F1 (2001).3D.HSBS'], hand),
+            ('a cut title', hand, cut, [hand], hand),
+            ('a 3D copy of a cut title', hand, cut, ['f1.2001.3d.hsbs'], hand),
+            ('a cut name', 'f1.pal.2001', cut, ['f1.pal.2001'], ''),
+            ('a release name', 'F1.2001', cut, ['F1.2001'], ''),
+            ('a 3D release name', 'F1.2001', cut, ['f1.2001.3d.hsbs'], ''),
+            ('an old video', hand, cut, ['f1.2001.1080p-grp'], ''),
+            ('a cut title of another year', 'f1.2002', cut, ['f1.2002'], ''),
+            (
+                'a cut title with a 3D part',
+                '3d.sbs.2001',
+                cut,
+                ['3d.sbs.2001'],
+                '',
+            ),
             ('the old order', hand, part, ['f1.2001.ou.3d'], hand),
             ('2 videos', hand, part, [hand, 'f1.2001.3d.hsbs'], hand),
             ('a plain copy', hand, part, [hand], ''),
@@ -348,6 +364,15 @@ class FilmFolderTests(TestCase):
 
             t.assertEqual(ret, hand)
             library_name.assert_called_with(t.film_folder, entry)
+
+        with t.subTest('a year that Kodi reads as a word'):
+            entry.year = 1895
+            library_name.return_value = 'f1.3d.1895'
+            t.film_folder._name = 'f1.1895'
+
+            ret = t.film_folder.hand_name(entry, ['a/f1.1895.mkv'])
+
+            t.assertEqual(ret, 'f1.1895')
 
 
 class FilmVideosTests(TestCase):

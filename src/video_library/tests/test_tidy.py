@@ -4387,6 +4387,11 @@ class FilmTidyTests(TestCase):
     )
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     @patch(
+        f'{SRC}.FilmTidy._misread_question',
+        new_callable=PropertyMock,
+        return_value='',
+    )
+    @patch(
         f'{SRC}.FilmTidy._bare_3d',
         new_callable=PropertyMock,
         return_value=False,
@@ -4394,6 +4399,7 @@ class FilmTidyTests(TestCase):
     def test_question(
         t,
         _bare_3d: PropertyMock,
+        _misread_question: PropertyMock,
         _entry: PropertyMock,
         _label_fault: PropertyMock,
         _read_title: PropertyMock,
@@ -4581,7 +4587,70 @@ class FilmTidyTests(TestCase):
                 "word out, then run 'inspect scan' and 'tidy' again",
             )
 
+        with t.subTest('asks for a name that Kodi reads whole'):
+            _bare_3d.return_value = False
+            _misread_question.return_value = 'question: m'
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, 'question: m')
+
+    @patch(f'{SRC}.FilmTidy._label', '3d.hsbs')
+    @patch(f'{SRC}.FilmTidy._movie', 'tale.3d.2001')
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    @patch(f'{SRC}.misread_question', autospec=True)
+    def test__misread_question(
+        t, misread_question: Mock, _entry: PropertyMock
+    ) -> None:
+        for label, asked, question in (
+            ('adds the path', 'question: m', 'question: m\tpath=movies/x'),
+            (
+                'escapes a tab character of the title',
+                "question: 'Tale\t3D'",
+                "question: 'Tale\\t3D'\tpath=movies/x",
+            ),
+            ('is empty for a name that Kodi reads whole', '', ''),
+        ):
+            with t.subTest(label):
+                misread_question.return_value = asked
+
+                ret = t.tidy._misread_question
+
+                t.assertEqual(ret, question)
+        misread_question.assert_called_with(
+            _entry.return_value, 'tale.3d.2001', '3d.hsbs'
+        )
+
+    @patch(f'{SRC}.FilmTidy._movie', 'tale.2001')
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test_title_notes(t, _entry: PropertyMock) -> None:
+        _entry.return_value = entry_of('Tale\t3D', 2001)
+        film_folder = Mock(spec=['library_name'])
+        t.tidy._film_folder = film_folder
+        for label, name, notes in (
+            (
+                'names the title behind a name by hand',
+                'tale.3d.2001',
+                [
+                    (
+                        'note: the film keeps the name tale.2001 by hand, because '
+                        'Kodi does not read the name of the database title '
+                        "'Tale\\t3D' whole"
+                    )
+                ],
+            ),
+            ('no note for a name that Kodi reads whole', '3d.tab.2001', []),
+        ):
+            with t.subTest(label):
+                film_folder.library_name.return_value = name
+
+                ret = t.tidy.title_notes
+
+                t.assertEqual(ret, notes)
+        film_folder.library_name.assert_called_with(_entry.return_value)
+
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._movie', 'tale.2001')
     @patch(f'{SRC}._untitled', autospec=True)
     def test__bare_3d(t, _untitled: Mock, _entry: PropertyMock) -> None:
         _entry.return_value = entry_of('Film X', 2001)
@@ -4600,27 +4669,39 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy._bare_3d
 
                 t.assertEqual(ret, bare)
-        _untitled.assert_called_with('movies/x/a.mkv', ('Film X',))
+        _untitled.assert_called_with('movies/x/a.mkv', ('tale.2001', 'Film X'))
 
     @patch(f'{SRC}.FilmTidy._part_way', 'the way')
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
-    def test__layout_way(t, _movie: PropertyMock) -> None:
-        for movie, way in (
+    def test__layout_way(
+        t, _movie: PropertyMock, _entry: PropertyMock
+    ) -> None:
+        film_folder = Mock(spec=['hand_name'])
+        t.tidy._film_folder = film_folder
+        give = 'give the video the name of the film and the layout, such as '
+        cut = 'film.extended.2001'
+        for label, movie, hand_name, way in (
             (
+                'the name of the title',
                 'film.x.2001',
-                (
-                    'give the video the name of the film and the layout, such '
-                    "as 'film.x.2001.3d.hsbs'"
-                ),
+                '',
+                f"{give}'film.x.2001.3d.hsbs'",
             ),
-            ('3d.tab.x.2001', 'the way'),
+            ('a name by hand', cut, 'x.2001', f"{give}'x.2001.3d.hsbs'"),
+            ('a cut name', cut, '', f"{give}'<folder>.3d.hsbs'"),
+            ('a film name with a 3D part', '3d.tab.x.2001', '', 'the way'),
         ):
-            with t.subTest(movie):
+            with t.subTest(label):
                 _movie.return_value = movie
+                film_folder.hand_name.return_value = hand_name
 
                 ret = t.tidy._layout_way
 
                 t.assertEqual(ret, way)
+        film_folder.hand_name.assert_called_with(
+            _entry.return_value, ['x.3d.hsbs.mkv']
+        )
 
     @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._label', new_callable=PropertyMock)

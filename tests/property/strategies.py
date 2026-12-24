@@ -22,6 +22,7 @@ from typing import NamedTuple
 from hypothesis import strategies as st
 
 from tests.cli.test_cli import STREAM_HEADER, listing_of
+from video_library.names import slug
 
 # The letters of each drawn word.
 LETTERS = 'jkqvz'
@@ -69,6 +70,31 @@ DEPARTURE_SHOW = 'xx'
 # The TMDb ids of the old INFO.yaml of the show and of its neighbour.
 SHOW_TMDB = 1002
 NEIGHBOUR_TMDB = 1001
+# Words that Kodi cuts from a film name after the first word, and file
+# extensions, which it drops at the end.
+CUT_WORDS = ('3D', 'Extended', 'Pal', 'DC', 'CD2', 'Web-DL', 'DTS-X',
+             'Read.NFO', '1080p', 'TS', 'SE', 'Opus', 'Mod')  # fmt: skip
+
+
+def film_titles() -> st.SearchStrategy[str]:
+    """Titles of a film: words that Kodi cuts from a name after the first
+    word, file extensions, year words, plain words, and any letters, in
+    each letter case and with a blank, a hyphen or a dot between them."""
+    words = st.one_of(
+        st.sampled_from(CUT_WORDS),
+        st.sampled_from(('Tale', 'Two', '2001', '1895', 'Three-D')),
+        st.text(st.sampled_from("abdx3 .-_'&[]"), min_size=1, max_size=5),
+    )
+    cased = st.builds(
+        lambda word, change: change(word),
+        words,
+        st.sampled_from((str, str.upper, str.lower)),
+    )
+    return st.builds(
+        lambda first, rest: ''.join((first, *map(''.join, rest))),
+        cased,
+        st.lists(st.tuples(st.sampled_from(' -.'), cased), max_size=3),
+    ).filter(slug)
 
 
 def held_show_inputs() -> st.SearchStrategy['Show']:

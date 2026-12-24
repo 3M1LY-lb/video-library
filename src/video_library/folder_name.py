@@ -57,6 +57,13 @@ class FolderName:
         return int(self._form[2]) if self._form[2] else None
 
     @property
+    def misreading(self) -> str:
+        """The title and the year that Kodi reads from a video of this name,
+        such as `'tale' 2001` for `tale.3d.2001`; empty when Kodi reads each
+        word of the name."""
+        raise NotImplementedError
+
+    @property
     def forms(self) -> set[str]:
         """The `joined` form of each title of `_readings`."""
         return {joined(title) for title, _ in self._readings}

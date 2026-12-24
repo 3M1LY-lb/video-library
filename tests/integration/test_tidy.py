@@ -1764,6 +1764,7 @@ def plan_check(base: Path, plan: Path) -> list[int]:
 OLD = 'movies/Film X (2001)'
 NEW = 'movies/film.x.2001'
 VIDEO = 'Film.X.2001.1080p-GRP'
+RELEASE = 'Tale.2001.1080p-GRP'
 KODI_NFO = '<movie><title>Film X</title></movie>\n'
 
 
@@ -2687,6 +2688,167 @@ class TidyFilmPlanTests(TestCase):
                 t.assertEqual(run.codes, [0, 0, 0], run.printed)
                 t.assertIn(['keep', names[1], names[1], ''], run.rows)
 
+    def test_misread_name(t) -> None:
+        for title, held, stem, name, reading, label in (
+            (
+                'Tab-3D Tale',
+                'tale.2001',
+                RELEASE,
+                'tab-3d.tale.2001',
+                'tab',
+                '',
+            ),
+            (
+                'Tale Extended',
+                'tale.2001',
+                RELEASE,
+                'tale.extended.2001',
+                'tale',
+                '',
+            ),
+            ('Tale Opus', 'tale.2001', RELEASE, 'tale.opus.2001', 'tale', ''),
+            (
+                'Tale 3D',
+                'tale.3d.2001',
+                'tale.3d.2001',
+                'tale.3d.2001',
+                'tale',
+                '',
+            ),
+            ('Tale 3D', 'Tale.2001', 'Tale.2001', 'tale.3d.2001', 'tale', ''),
+            (
+                'Tale 3D',
+                'tale.2001',
+                'Tale.2001.3D.HSBS-GRP',
+                'tale.3d.2001',
+                'tale',
+                'label = "3d.hsbs" and ',
+            ),
+        ):
+            with t.subTest(title, held=held, stem=stem):
+                run = film_run(
+                    t.base / f'{title} {held} {stem}',
+                    f'movies/{held}',
+                    [f'movies/{held}/{stem}.mkv'],
+                    {},
+                    films=[film_document({'title': title, 'year': 2001})],
+                    pins=(held,),
+                )
+
+                t.assertEqual(run.codes, [0, 0], run.printed)
+                t.assertEqual(run.tables, {})
+                t.assertEqual(
+                    run.printed.splitlines()[-1],
+                    f"question: the database title '{title}' gives the film "
+                    f"the name {name}, and Kodi reads '{reading}' 2001 from "
+                    f'it: write the rule of the film by hand, with {label}a '
+                    'movie name that holds the year and no 3D part, and that '
+                    'Kodi reads whole, then pin that name with '
+                    "'lookup pin --kind film --name <movie> --id 1001'"
+                    f'\tpath=movies/{held}',
+                )
+
+    def test_misread_layout(t) -> None:
+        for held, name in (
+            ('tale.long.2001', 'tale.long.2001'),
+            ('old', '<folder>'),
+        ):
+            with t.subTest(held):
+                run = film_run(
+                    t.base / held,
+                    f'movies/{held}',
+                    [f'movies/{held}/{held}.3d.mkv'],
+                    {},
+                    films=[
+                        film_document({'title': 'Tale Extended', 'year': 2001})
+                    ],
+                    pins=(held,),
+                )
+
+                t.assertIn(
+                    f"the layout, such as '{name}.3d.hsbs', or take the word",
+                    run.printed,
+                )
+
+    def test_name_by_hand(t) -> None:
+        for title, year, stem, movie, label in (
+            ('Tab-3D Tale', 2001, RELEASE, 'tale.three-d.2001', ''),
+            ('Tale 3D', 2001, RELEASE, 'tale.2001', ''),
+            ('Tale 3D', 2001, RELEASE, '3d.tale.2001', ''),
+            (
+                'Tale 3D',
+                2001,
+                'Tale.2001.3D.HSBS-GRP',
+                'tale.three-d.2001',
+                '3d.hsbs',
+            ),
+            (
+                'Tale Extended',
+                1895,
+                'Tale.1895.1080p-GRP',
+                'tale.long.1895',
+                '',
+            ),
+        ):
+            with t.subTest(title, movie=movie, label=label):
+                films = [film_document({'title': title, 'year': year})]
+                video = f'movies/old/{stem}.mkv'
+                name = '.'.join(filter(None, (movie, label)))
+                target = f'movies/{movie}/{name}.mkv'
+                keys = f'label = "{label}"\n' if label else ''
+
+                # Two cycles, because the way out changes the library.
+                asked = film_run(
+                    t.base / f'{title} {name}',
+                    'movies/old',
+                    [video],
+                    {},
+                    films=films,
+                    pins=('old',),
+                )
+                (asked.tidy / 'catalog.toml').write_text(
+                    "[[rule]]\nmatch = '^movies/old/'\n"
+                    f'movie = "{movie}"\ntmdb = 1001\n{keys}'
+                )
+                with redirect_stdout(StringIO()):
+                    codes = plan_codes(t.base / f'{title} {name}')
+
+                t.assertIn('question: the database title ', asked.printed)
+                t.assertEqual(codes, [0, 0])
+                t.assertIn(['move', video, target, ''], asked.rows)
+
+                run = film_run(
+                    t.base / f'{title} {name} again',
+                    f'movies/{movie}',
+                    [target],
+                    {},
+                    films=films,
+                    pins=(movie,),
+                )
+
+                t.assertEqual(run.codes, [0, 0, 0, 0], run.printed)
+                t.assertEqual(run.kept, [target])
+                t.assertIn(
+                    f'note: the film keeps the name {movie} by hand, because '
+                    'Kodi does not read the name of the database title '
+                    f"'{title}' whole\n",
+                    run.printed,
+                )
+
+        with t.subTest('a title that Kodi reads whole'):
+            run = film_run(
+                t.base / 'whole',
+                'movies/tale.three-d.2001',
+                ['movies/tale.three-d.2001/tale.three-d.2001.mkv'],
+                {},
+                films=[film_document({'title': '3D Tale', 'year': 2001})],
+                pins=('tale.three-d.2001',),
+            )
+
+            t.assertEqual(run.codes, [0, 0, 0, 0], run.printed)
+            t.assertEqual(run.tables['rule'][-1]['movie'], '3d.tale.2001')
+            t.assertNotIn('by hand', run.printed)
+
     def test_nomedia(t) -> None:
         names = [
             f'{OLD}/{VIDEO}.mkv',
@@ -2877,23 +3039,30 @@ def film_run(
             )
         ]  # fmt: skip
         if (tidy / 'catalog.toml').exists():
-            codes += [
-                main(
-                    ['plan', '--listing', f'{tidy}/listing.tsv',
-                     '--streams', f'{base}/streams.tsv',
-                     '--damage', f'{base}/damage.tsv',
-                     '--crc32', f'{base}/crc32.tsv',
-                     '--texts', f'{base}/texts',
-                     '--catalog', f'{tidy}/catalog.toml',
-                     '--verified-on', '2001-02-03', '--out', str(plan)]
-                ),
-                main(
-                    ['check', '--listing', f'{tidy}/listing.tsv',
-                     '--plan', f'{plan}/plan.tsv',
-                     '--catalog', f'{tidy}/catalog.toml']
-                ),
-            ]  # fmt: skip
+            codes += plan_codes(base)
     return FilmRun(codes, printed.getvalue(), tidy, plan)
+
+
+def plan_codes(base: Path) -> list[int]:
+    """Run plan and check on the catalog of the `film_run` in `base`, and
+    return the 2 exit codes."""
+    tidy, plan = base / 'tidy', base / 'plan'
+    return [
+        main(
+            ['plan', '--listing', f'{tidy}/listing.tsv',
+             '--streams', f'{base}/streams.tsv',
+             '--damage', f'{base}/damage.tsv',
+             '--crc32', f'{base}/crc32.tsv',
+             '--texts', f'{base}/texts',
+             '--catalog', f'{tidy}/catalog.toml',
+             '--verified-on', '2001-02-03', '--out', str(plan)]
+        ),
+        main(
+            ['check', '--listing', f'{tidy}/listing.tsv',
+             '--plan', f'{plan}/plan.tsv',
+             '--catalog', f'{tidy}/catalog.toml']
+        ),
+    ]  # fmt: skip
 
 
 class FilmRun(NamedTuple):

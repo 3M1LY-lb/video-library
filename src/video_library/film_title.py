@@ -1,6 +1,7 @@
 """The library name of a film, from its cache entry and its name."""
 
 from .names import slug
+from .tmdb import Entry
 
 
 class FilmTitle:
@@ -45,3 +46,24 @@ class FilmTitle:
         if self._words.endswith(f'.{self._name_year}'):
             return self._year
         return self._year or self._name_year
+
+
+def misread_question(entry: Entry, name: str, label: str) -> str:
+    """Return the question of a film whose name Kodi does not read whole.
+
+    Parameters
+    ----------
+    entry
+        The cache entry of the film.
+    name
+        The name that the film takes.
+    label
+        The label of the copy, or an empty text.
+
+    Returns
+    -------
+    str
+        The question with a rule by hand and a pin as its way out, or an
+        empty text for a name that Kodi reads whole.
+    """
+    raise NotImplementedError
