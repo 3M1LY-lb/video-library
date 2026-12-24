@@ -2016,7 +2016,7 @@ class Library:
         texts = [_clean_text(self._note_text(path)) for path in paths]
         if len(paths) > 1:
             texts = [
-                f'# {_source_name(path)}\n\n{text}'
+                f'# {escaped(_source_name(path))}\n\n{text}'
                 for path, text in zip(paths, texts)
             ]
         return '\n'.join(texts)

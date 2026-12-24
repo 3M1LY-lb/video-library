@@ -3413,7 +3413,8 @@ preview folder without plan.tsv; give a new folder, or remove the preview
 folder`.
 
 A control character (C0, DEL, C1, a bidi control, or a line or paragraph
-separator) of a release note or a stream value takes its escape form in
+separator) of a release note, of a folder name in a heading of a joined
+`README.md`, or of a stream value takes its escape form in
 the plan files, such as `\x1b` for ESC. So does a character that shows
 as nothing or as a blank, such as `\u200b`, in `README.md` and
 `DISAGREEMENTS.txt`. A line end of the release notes stays, and a tab
