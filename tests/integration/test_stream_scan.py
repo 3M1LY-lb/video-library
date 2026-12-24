@@ -4,13 +4,22 @@ answers without a program."""
 import os
 from collections.abc import Callable
 from pathlib import Path
+from signal import SIGINT, default_int_handler, raise_signal, signal
+from stat import S_ISDIR
 from tempfile import TemporaryDirectory
 from typing import Self
 from unittest import TestCase
 from unittest.mock import patch
 
 from video_library.lib import import_listing, scan_root, scan_streams
-from video_library.stream_reader import Reading, StreamCells
+from video_library.noreplace import rename
+from video_library.stream_reader import (
+    Cause,
+    ReaderStop,
+    Reading,
+    StreamCells,
+    _Stop,
+)
 from video_library.streams import StreamTable
 
 CELLS = StreamCells('Matroska', 'HEVC', '1920', '1080', '8', '', 'en:AAC:2:')
@@ -33,6 +42,8 @@ class Drive:
         self.answers: dict[bytes, Callable[[], Reading]] = {}
         self.reads: list[bytes] = []
         self.lines: list[str] = []
+        self.tests = 0
+        self.broken: ReaderStop | None = None
         patcher = patch(
             'video_library.stream_scan.StreamReader', return_value=self
         )
@@ -51,6 +62,12 @@ class Drive:
         self.reads.append(content)
         answer = self.answers.get(content, lambda: Reading(cells=CELLS))
         return answer()
+
+    def test_again(self) -> None:
+        """Count the tests of the reader, and raise the stop `broken`."""
+        self.tests += 1
+        if self.broken:
+            raise self.broken
 
     def write(self, *paths: str) -> None:
         """Write a video at each of `paths`, which holds its own path, and
@@ -336,3 +353,185 @@ class RerunTests(TestCase):
 
         t.assertRegex(ret, '^no folder for the streams file .*; ')
         t.assertEqual(t.drive.reads, [])
+
+
+class StopTests(TestCase):
+    """Integration tests for the saves and the stops of a run of
+    video_library.stream_scan.StreamScan."""
+
+    def setUp(t) -> None:
+        t.drive = Drive(t)
+
+    def test_saves_after_50_reads(t) -> None:
+        paths = [f'movies/{number:02}.mkv' for number in range(51)]
+        saved = {}
+
+        def look() -> Reading:
+            """Keep the table that the run saved before this read."""
+            saved.update(t.drive.rows())
+            return Reading(cells=CELLS)
+
+        t.drive.write(*paths)
+        t.drive.answers[paths[-1].encode()] = look
+
+        ret = t.drive.scan()
+
+        t.assertEqual(ret, '')
+        t.assertEqual(list(saved), paths[:-1])
+        t.assertEqual(
+            t.drive.lines[1:],
+            [
+                'saved: 50 of 51',
+                f'streams file written to {t.drive.out}',
+                'rows: 51',
+            ],
+        )
+
+    def test_stops_at_a_change_between_2_saves(t) -> None:
+        paths = [f'movies/{number:02}.mkv' for number in range(51)]
+
+        def change() -> Reading:
+            """Replace the table that the run saved."""
+            t.drive.out.write_text('changed')
+            return Reading(cells=CELLS)
+
+        t.drive.write(*paths)
+        t.drive.answers[paths[-1].encode()] = change
+
+        ret = t.drive.scan()
+
+        t.assertRegex(ret, '^another program changed the streams file: ')
+        t.assertEqual(t.drive.out.read_text(), 'changed')
+
+    def test_stops_after_3_failures_in_a_row(t) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcdef']
+        t.drive.write(*paths)
+        for path in paths[1:4]:
+            t.drive.answers[path.encode()] = lambda: Reading(
+                cause=Cause.NO_ANSWER
+            )
+
+        ret = t.drive.scan()
+
+        t.assertRegex(ret, '^3 failed reads in a row; ')
+        t.assertEqual(
+            t.drive.lines[1:],
+            [
+                *(
+                    f'failed: no answer after 120 seconds: {path}'
+                    for path in paths[1:4]
+                ),
+                'saved: 1 of 6',
+            ],
+        )
+        t.assertEqual(list(t.drive.rows()), paths[:1])
+
+    def test_tests_the_reader_after_3_other_failures(t) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcdef']
+        t.drive.write(*paths)
+        for path in paths[:3]:
+            t.drive.answers[path.encode()] = lambda: Reading(cause=Cause.ENDED)
+        with t.subTest('goes on when the reader passes'):
+            ret = t.drive.scan()
+
+            t.assertEqual(
+                ret,
+                '3 videos without a row; run the same command again to read '
+                'them.',
+            )
+            t.assertEqual(list(t.drive.rows()), paths[3:])
+            t.assertEqual(t.drive.tests, 1)
+        with t.subTest('stops when the reader fails'):
+            t.drive.broken = ReaderStop(_Stop.NO_VERSION)
+            t.drive.out.unlink()
+
+            ret = t.drive.scan()
+
+            t.assertRegex(ret, '^the reader program gives no version of ')
+            t.assertEqual(t.drive.lines[-1], 'saved: 0 of 6')
+
+    def test_saves_at_a_stop_of_the_reader(t) -> None:
+        still_runs = (
+            'a reader still runs 10 seconds after its kill; restart the mount '
+            'of the drive or the machine, then run the command again'
+        )
+        for name, stop, text, line in (
+            ('b', ReaderStop(_Stop.STILL_RUNS), still_runs, 'saved: 1 of 2'),
+            ('c', KeyboardInterrupt(), 'an interrupt', 'saved: 2 of 3'),
+        ):
+            with t.subTest(type(stop).__name__):
+
+                def answer(stop: BaseException = stop) -> Reading:
+                    """Stop the run."""
+                    raise stop
+
+                t.drive.write('movies/a.mkv', f'movies/{name}.mkv')
+                t.drive.answers[f'movies/{name}.mkv'.encode()] = answer
+                t.drive.out.unlink(missing_ok=True)
+
+                try:
+                    ret = t.drive.scan()
+                except KeyboardInterrupt:
+                    ret = 'an interrupt'
+
+                t.assertEqual(ret, text)
+                t.assertEqual(t.drive.lines[-1], line)
+                t.assertIn('movies/a.mkv', t.drive.rows())
+                t.drive.answers.clear()
+
+    def test_keeps_the_table_without_the_drive(t) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcdef']
+        t.drive.write(*paths)
+        t.drive.scan()
+        (t.drive.root / 'movies').rename(t.drive.folder / 'away')
+
+        ret = t.drive.scan()
+
+        t.assertRegex(ret, '^3 failed reads in a row; if the drive is not ')
+        t.assertEqual(list(t.drive.rows()), paths[3:])
+
+
+class InterruptTests(TestCase):
+    """Integration tests for an interrupt at 1 call of a save."""
+
+    def setUp(t) -> None:
+        t.drive = Drive(t)
+        # A background job of a shell ignores the signal.
+        t.addCleanup(signal, SIGINT, signal(SIGINT, default_int_handler))
+
+    def test_finishes_the_last_save(t) -> None:
+        paths = ['movies/a.mkv', 'movies/b.mkv']
+        t.drive.write(*paths)
+
+        def interrupted(old: str, new: str, folder: int) -> None:
+            """Interrupt the run right before the rename of the table."""
+            raise_signal(SIGINT)
+            rename(old, new, folder)
+
+        with (
+            patch('video_library.wholefile.rename', interrupted),
+            t.assertRaises(KeyboardInterrupt),
+        ):
+            t.drive.scan()
+
+        t.assertEqual(list(t.drive.rows()), paths)
+        t.assertEqual(t.drive.lines[-1], 'saved: 2 of 2')
+
+    def test_finishes_a_save_after_its_rename(t) -> None:
+        paths = [f'movies/{number:02}.mkv' for number in range(51)]
+        t.drive.write(*paths)
+        flush = os.fsync
+
+        def interrupted(descriptor: int) -> None:
+            """Interrupt the run at the flush of the folder."""
+            flush(descriptor)
+            if S_ISDIR(os.fstat(descriptor).st_mode) and t.drive.reads:
+                raise_signal(SIGINT)
+
+        with (
+            patch('video_library.wholefile.os.fsync', interrupted),
+            t.assertRaises(KeyboardInterrupt),
+        ):
+            t.drive.scan()
+
+        t.assertEqual(list(t.drive.rows()), paths[:-1])

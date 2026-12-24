@@ -3,6 +3,7 @@
 import subprocess
 import sys
 from pathlib import Path
+from signal import SIGINT
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
@@ -15,9 +16,11 @@ from tests.integration.test_stream_reader import (
 
 SRC = Path(__file__).resolve().parents[2] / 'src'
 # The sandbox holds no Python. This driver adds the 1 bind that a fake
-# reader in Python needs, then runs the command as it stands.
+# reader in Python needs, then runs the command as it stands. A test run in
+# the background of a shell ignores SIGINT, so the driver sets its handler.
 DRIVER = f"""
-import sys
+import signal, sys
+signal.signal(signal.SIGINT, signal.default_int_handler)
 sys.path.insert(0, {str(SRC)!r})
 from video_library import cli, stream_reader
 stream_reader._COMMAND = {WITH_PYTHON!r}
@@ -168,6 +171,49 @@ class InspectStreamsCommandTests(TestCase):
                     'rows: 2',
                 ],
             )
+
+    def test_goes_on_after_3_videos_that_end_the_reader(t) -> None:
+        t.write(a='bad', b='bad', c='bad', d='video', e='video')
+        t.answer(b'bad')
+
+        ret = t.streams()
+
+        t.assertEqual((ret.returncode, ret.stderr), (1, ''))
+        t.assertEqual(ret.stdout.count('failed: the reader or its '), 3)
+        t.assertEqual(
+            [
+                line.partition('\t')[0]
+                for line in t.out.read_text().splitlines()[1:]
+            ],
+            ['in/d.mkv', 'in/e.mkv'],
+        )
+
+    def test_saves_at_an_interrupt(t) -> None:
+        t.write(a='empty', b='slow')
+        with subprocess.Popen(
+            t.command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True,
+        ) as process:  # fmt: skip
+            for line in process.stdout:
+                if line.startswith('unreadable: '):
+                    break
+            process.send_signal(SIGINT)
+
+            ret = process.communicate(timeout=30)
+
+        t.assertEqual(
+            ret,
+            (
+                (
+                    'saved: 1 of 2\n'
+                    'inspect stopped: an interrupt from the keyboard; run '
+                    'the same command again to go on\n'
+                ),
+                '',
+            ),
+        )
+        t.assertEqual(process.returncode, 1)
+        t.assertEqual(len(t.out.read_text().splitlines()), 2)
 
     def test_stops_without_a_reader(t) -> None:
         t.write(film='video')

@@ -1,8 +1,12 @@
+from contextlib import suppress
+from errno import ENOSPC
 from pathlib import Path
+from signal import SIG_BLOCK, SIG_SETMASK, SIGINT
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
 
 from video_library import stream_scan
+from video_library.stream_reader import Cause
 from video_library.stream_scan import StreamScan, _StreamsFile, _VideoRow
 
 SRC = 'video_library.stream_scan'
@@ -61,6 +65,7 @@ class StreamScanTests(TestCase):
         t.stream_scan._videos = [listed('a.mkv'), video]
         t.stream_scan._rows = {'a.mkv': row('a.mkv'), 'b.mkv': row('b.mkv')}
         unread.return_value = [video]
+        read_video.return_value = None
         root = t.RootFolder.return_value.__enter__.return_value
 
         t.stream_scan.run()
@@ -79,6 +84,7 @@ class StreamScanTests(TestCase):
         videos = [listed('a.mkv'), listed('b.mkv')]
         t.stream_scan._videos = videos
         unread.return_value = videos
+        read_video.return_value = None
         with t.subTest('reads each video and saves the rows'):
             t.stream_scan._rows = {'a.mkv': row('a.mkv'), 'b.mkv': row('b')}
 
@@ -135,6 +141,119 @@ class StreamScanTests(TestCase):
             t.stream_scan.run()
 
             t.assertEqual(t.lines[1], f'root: /{"x" * 199}...')
+        with t.subTest('saves again after an interrupt of the last save'):
+            t.table.save.reset_mock()
+            t.table.save.side_effect = [KeyboardInterrupt, None]
+
+            with t.assertRaises(KeyboardInterrupt):
+                t.stream_scan.run()
+
+            t.assertEqual(t.table.save.call_count, 2)
+
+    @patch.object(StreamScan, '_check_root', autospec=True)
+    @patch.object(StreamScan, '_save', autospec=True)
+    @patch.object(StreamScan, '_read_videos', autospec=True)
+    def test_run_saves_before_a_stop(
+        t, read_videos: Mock, save: Mock, check_root: Mock
+    ) -> None:
+        t.stream_scan._videos = []
+        t.stream_scan._rows = {}
+        for stop in (
+            stream_scan.ReaderStop(sentinel.stop),
+            stream_scan._FailuresInARow('3 failed reads'),
+            KeyboardInterrupt(),
+        ):
+            with t.subTest(type(stop).__name__):
+                save.reset_mock()
+                read_videos.side_effect = stop
+
+                with t.assertRaises(type(stop)) as caught:
+                    t.stream_scan.run()
+
+                t.assertIs(caught.exception, stop)
+                save.assert_called_once_with(t.stream_scan)
+        check_root.assert_called_with(t.stream_scan)
+
+    @patch(f'{SRC}._READS_PER_SAVE', 4)
+    @patch.object(StreamScan, '_save', autospec=True)
+    @patch.object(StreamScan, '_read_video', autospec=True)
+    def test__read_videos(t, read_video: Mock, save: Mock) -> None:
+        videos = [listed(f'{number}.mkv') for number in range(9)]
+        late = stream_scan._FailedRead('no answer', of_drive=True)
+        broken = stream_scan._FailedRead('an error')
+        act = (
+            '3 failed reads in a row; act on their causes, then run the same '
+            'command again, or give --path for other folders'
+        )
+        mount = (
+            '3 failed reads in a row; if the drive is not mounted, mount it, '
+            'then run the same command again; if it is mounted, run inspect '
+            'scan to a new save file, then this command with that file'
+        )
+        for label, failed, count, saves, tests, text in (
+            ('saves after each 4 reads', {}, 9, 2, 0, ''),
+            (
+                'goes on after 2 failures of the drive in a row',
+                dict.fromkeys((0, 1, 3, 4, 7, 8), late),
+                *(9, 2, 0, ''),
+            ),
+            (
+                'raises after 3 failures of the drive in a row',
+                dict.fromkeys((1, 3, 4, 5), late),
+                *(6, 1, 0, act),
+            ),
+            (
+                'names the mount after a video that needs a new scan',
+                dict.fromkeys((0, 1, 2), late),
+                *(3, 0, 0, mount),
+            ),
+            (
+                'counts the drive beside another failure',
+                {0: late, 1: broken, 2: late, 3: late},
+                *(4, 0, 0, act),
+            ),
+            (
+                'tests the reader after each 3 other failures',
+                dict.fromkeys(range(7), broken),
+                *(9, 2, 2, ''),
+            ),
+            (
+                'starts the count again after a good test',
+                {0: late, 1: late, 2: broken, 3: broken, 4: broken, 5: late},
+                *(9, 2, 1, ''),
+            ),
+        ):
+            with t.subTest(label):
+                read_video.reset_mock()
+                results = map(failed.get, range(9))
+                read_video.side_effect = lambda *_, left=results: next(left)
+                t.stream_scan._outdated = text == mount
+                save.reset_mock()
+                reader = Mock(spec=['test_again'])
+                stopped = ''
+
+                try:
+                    t.stream_scan._read_videos(videos, reader, sentinel.root)
+                except stream_scan._FailuresInARow as stop:
+                    stopped = str(stop)
+
+                t.assertEqual(stopped, text)
+                t.assertEqual(read_video.call_count, count)
+                read_video.assert_called_with(
+                    t.stream_scan, videos[count - 1], reader, sentinel.root
+                )
+                t.assertEqual(save.call_count, saves)
+                t.assertEqual(reader.test_again.call_count, tests)
+
+    def test__save(t) -> None:
+        t.stream_scan._videos = [listed('a.mkv'), listed('b.mkv')]
+        t.stream_scan._rows = {'b.mkv': row('b.mkv'), 'c.mkv': row('c.mkv')}
+
+        t.stream_scan._save()
+
+        [saved] = t.table.save.call_args.args
+        t.assertEqual(list(saved), [row('b.mkv'), row('c.mkv')])
+        t.assertEqual(t.lines, ['saved: 1 of 2'])
 
     def test__missing_stop(t) -> None:
         t.stream_scan._videos = [listed('a.mkv')]
@@ -285,8 +404,11 @@ class StreamScanTests(TestCase):
                 'missing', outdated=True
             )
 
-            t.stream_scan._read_video(video, sentinel.reader, sentinel.root)
+            ret = t.stream_scan._read_video(
+                video, sentinel.reader, sentinel.root
+            )
 
+            t.assertIs(ret, row_of.side_effect)
             t.assertEqual(t.lines, ['failed: missing: a\\x1b.mkv'])
             t.assertIs(t.stream_scan._outdated, True)
             t.assertEqual(t.stream_scan._rows, {})
@@ -369,6 +491,22 @@ class RowOfTests(TestCase):
         refusal = stream_scan.ReadRefusal('link', 'a.mkv')
         for label, opened, states, reading, cause in (
             ('a refusal', refusal, [], None, 'link'),
+            (
+                'a missing video',
+                stream_scan.ReadRefusal('missing', 'a.mkv'),
+                [],
+                None,
+                'missing',
+            ),
+            (
+                'no answer in time',
+                None,
+                [('5', '77')],
+                Mock(
+                    spec=['cells', 'cause'], cells=None, cause=Cause.NO_ANSWER
+                ),
+                Cause.NO_ANSWER,
+            ),
             ('a failed call', OSError(5, 'I/O error'), [], None, 'I/O error'),
             (
                 'another size',
@@ -403,7 +541,11 @@ class RowOfTests(TestCase):
                 t.assertEqual(str(caught.exception), cause)
                 t.assertIs(
                     caught.exception.outdated,
-                    cause in ('link', 'changed since the scan'),
+                    cause in ('link', 'missing', 'changed since the scan'),
+                )
+                t.assertIs(
+                    caught.exception.of_drive,
+                    cause in ('missing', 'I/O error', Cause.NO_ANSWER),
                 )
 
 
@@ -542,6 +684,28 @@ class StreamsFileTests(TestCase):
                 )
                 t.write_whole.assert_not_called()
 
+    def test_save_keeps_the_state_after_a_failed_write(t) -> None:
+        t.write_whole.side_effect = OSError(ENOSPC, 'No space left')
+        t.state.side_effect = [None, (1, 2, 3)]
+
+        with t.assertRaises(OSError):
+            t.streams_file.save([])
+
+        t.assertIsNone(t.streams_file._last_state)
+
+    @patch(f'{SRC}._interrupt_held', autospec=True)
+    def test_save_holds_an_interrupt_back(t, interrupt_held: Mock) -> None:
+        held = interrupt_held.return_value
+        t.write_whole.side_effect = lambda *_, **__: (
+            held.__enter__.assert_called_once_with(),
+            held.__exit__.assert_not_called(),
+        )
+
+        t.streams_file.save([])
+
+        t.write_whole.assert_called_once()
+        held.__exit__.assert_called_once_with(None, None, None)
+
     def test_save(t) -> None:
         first, second = row('a.mkv'), row('b.mkv')
         data = f'{HEADER}\n{first.line}\n{second.line}\n'.encode()
@@ -570,6 +734,25 @@ class StreamsFileTests(TestCase):
                 'of the library',
             )
             t.write_whole.assert_not_called()
+
+
+class InterruptHeldTests(TestCase):
+    """Unit tests for video_library.stream_scan._interrupt_held."""
+
+    @patch(f'{SRC}.pthread_sigmask', autospec=True)
+    def test_blocks_the_signal_for_the_block(t, sigmask: Mock) -> None:
+        sigmask.return_value = sentinel.mask
+        for error in (None, ValueError):
+            with t.subTest(error=error):
+                sigmask.reset_mock()
+
+                with suppress(ValueError), stream_scan._interrupt_held():
+                    sigmask.assert_called_once_with(SIG_BLOCK, [SIGINT])
+                    if error:
+                        raise error
+
+                t.assertEqual(sigmask.call_count, 2)
+                sigmask.assert_called_with(SIG_SETMASK, sentinel.mask)
 
 
 class StreamsFileStateTests(TestCase):

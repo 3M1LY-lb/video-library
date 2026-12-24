@@ -5,6 +5,7 @@ from argparse import (
     _SubParsersAction,
 )
 from collections.abc import Iterator
+from contextlib import suppress
 from io import StringIO
 from pathlib import Path
 from re import error as PatternError
@@ -923,6 +924,27 @@ class StreamsTests(TestCase):
 
                 t.assertEqual(ret, 1)
                 t.assertEqual(stdout.getvalue(), f'inspect stopped: {stop}\n')
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.scan_streams', autospec=True)
+    def test_streams_reports_an_interrupt(
+        t, scan_streams: Mock, stdout: StringIO
+    ) -> None:
+        # A KeyboardInterrupt that leaves a test ends the test run.
+        scan_streams.side_effect = KeyboardInterrupt
+        ret = None
+
+        with suppress(KeyboardInterrupt):
+            ret = main(
+                ['inspect', 'streams', '--batch', 'b.json', '--out', 's.tsv']
+            )
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(
+            stdout.getvalue(),
+            'inspect stopped: an interrupt from the keyboard; run the same '
+            'command again to go on\n',
+        )
 
 
 class InspectLinesTests(TestCase):

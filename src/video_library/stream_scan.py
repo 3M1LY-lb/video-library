@@ -4,7 +4,8 @@ each one, and the table that takes their rows.
 
 import os
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from functools import cached_property
 from os.path import realpath
 from pathlib import Path
@@ -27,6 +28,8 @@ _FILE_MODE = 0o600
 _NEW_SCAN = (
     'run inspect scan to a new save file, then this command with that file'
 )
+_READS_PER_SAVE = 50
+_MOST_FAILURES = 3
 
 
 class StreamScan:
@@ -178,10 +181,27 @@ class StreamScan:
         del self._rows[path]
         return False
 
+    def _read_videos(
+        self,
+        videos: list[ListedFile],
+        reader: StreamReader,
+        root: RootFolder,
+    ) -> None:
+        """Read each of `videos`, and save the table after each 50 reads.
+        Raise _FailuresInARow after 3 failed reads in a row that a fault of
+        the drive can give, and test the reader after 3 others."""
+        raise NotImplementedError
+
+    def _save(self) -> None:
+        """Save the table, and print the count of the videos in scope with
+        a row."""
+        raise NotImplementedError
+
     def _read_video(
         self, video: ListedFile, reader: StreamReader, root: RootFolder
-    ) -> None:
-        """Read 1 video. Keep its row, or print the cause of the failure."""
+    ) -> '_FailedRead | None':
+        """Read 1 video. Keep its row, or print the cause of the failure
+        and return it."""
         path = shown(video.path, SHOWN_PATH)
         self._rows.pop(video.path, None)
         try:
@@ -189,10 +209,11 @@ class StreamScan:
         except _FailedRead as failed:
             self._say(f'failed: {failed}: {path}')
             self._outdated = self._outdated or failed.outdated
-            return
+            return None
         self._rows[video.path] = row
         if not row.cells.container:
             self._say(f'unreadable: {path}')
+        return None
 
     @cached_property
     def _rows(self) -> dict[str, '_VideoRow']:
@@ -255,13 +276,21 @@ def _state_of(file: int) -> tuple[str, str]:
     return str(status.st_size), str(status.st_mtime_ns)
 
 
+class _FailuresInARow(ValueError):
+    """A stop after failed reads in a row."""
+
+
 class _FailedRead(Exception):
     """A video without a row. The message is the cause. `outdated`: only
-    a new save file ends the failure."""
+    a new save file ends the failure. `of_drive`: a fault of the whole drive
+    can give it."""
 
-    def __init__(self, cause: str, outdated: bool = False) -> None:
+    def __init__(
+        self, cause: str, outdated: bool = False, of_drive: bool = False
+    ) -> None:
         super().__init__(cause)
         self.outdated = outdated
+        self.of_drive = of_drive
 
 
 class _VideoRow(NamedTuple):
@@ -371,3 +400,10 @@ class _StreamsFile:
             mode=_FILE_MODE,
         )
         self._last_state = self._state
+
+
+@contextmanager
+def _interrupt_held() -> Iterator[None]:
+    """Hold an interrupt from the keyboard back until the end of the
+    block."""
+    raise NotImplementedError

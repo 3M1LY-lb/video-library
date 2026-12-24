@@ -254,6 +254,23 @@ class StreamReaderTests(TestCase):
                 t.assertEqual(str(caught.exception), stop)
 
     @patch(f'{SRC}._Run', autospec=True)
+    def test_test_again(t, run: Mock) -> None:
+        t.reader._program = 7
+        good = _Answer(0, b'MediaInfoLib - v24.01')
+        answer = run.return_value.answer
+        t.reader._version_answer = good
+        with t.subTest('starts the program again'):
+            answer.return_value = good
+
+            t.reader.test_again()
+
+            answer.assert_called_once_with()
+        with t.subTest('stops when the program gives no version'):
+            answer.return_value = _Answer(127, b'', b'reader: no library\n')
+            with t.assertRaisesRegex(ReaderStop, ' no version .*: reader: no'):
+                t.reader.test_again()
+
+    @patch(f'{SRC}._Run', autospec=True)
     def test_read(t, run: Mock) -> None:
         t.reader._program = 7
         answer = run.return_value.answer
