@@ -469,12 +469,14 @@ class PlanFolder:
         folder `root`. Each step walks from `root` again, so that a link
         that replaces a folder stops it.
 
+        The old preview tree goes first, so that a write that stops between
+        2 plan files leaves no preview of the earlier plan beside them.
         The removal of the old preview tree does not test the device, as
         only root or the owner of a folder can mount a disk there.
         """
+        shutil.rmtree(_PREVIEW, ignore_errors=True, dir_fd=root)
         for name, text in files.items():
             self._file(root, PurePosixPath(name), text, 'plan file')
-        shutil.rmtree(_PREVIEW, ignore_errors=True, dir_fd=root)
         self._folder(root, _PREVIEW)
         for name, text in preview.items():
             target = _PREVIEW / name
