@@ -3676,24 +3676,13 @@ class LabelledBesidePlainTests(TestCase):
     """Unit tests for video_library.check._labelled_beside_plain."""
 
     clean_title: MagicMock
-    is_3d_label: MagicMock
     stands_beside_plain: MagicMock
 
     def setUp(t) -> None:
-        for target in ('clean_title', 'is_3d_label', 'stands_beside_plain'):
+        for target in ('clean_title', 'stands_beside_plain'):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
-
-    def test_passes_a_3d_copy_in_the_extras_of_a_show(t) -> None:
-        t.is_3d_label.return_value = True
-
-        ret = _labelled_beside_plain(
-            'shows/show/extras', 'plain', 'plain.3d_label'
-        )
-
-        t.assertIs(ret, True)
-        t.is_3d_label.assert_called_once_with('.3d_label')
 
     def test_passes_a_3d_copy_that_kodi_reads_as_the_plain_film(t) -> None:
         t.stands_beside_plain.return_value = True
@@ -3730,34 +3719,6 @@ class LabelledBesidePlainTests(TestCase):
         ret = _labelled_beside_plain('shows', 'plain', 'plain.hsbs.3d')
 
         t.assertIs(ret, False)
-
-    def test_refuses_another_label_in_extras(t) -> None:
-        t.is_3d_label.return_value = False
-        t.stands_beside_plain.return_value = True
-
-        ret = _labelled_beside_plain(
-            'shows/show/extras', 'plain', 'plain.other_label'
-        )
-
-        t.assertIs(ret, False)
-        t.is_3d_label.assert_called_once_with('.other_label')
-
-    def test_applies_the_extras_rule_in_a_folder_below_extras(t) -> None:
-        for label, is_3d, beside in (
-            ('.3d_label', True, False),
-            ('.other_label', False, True),
-        ):
-            with t.subTest(label):
-                t.is_3d_label.reset_mock()
-                t.is_3d_label.return_value = is_3d
-                t.stands_beside_plain.return_value = beside
-
-                ret = _labelled_beside_plain(
-                    'shows/show/extras/sub', 'plain', f'plain{label}'
-                )
-
-                t.assertIs(ret, is_3d)
-                t.is_3d_label.assert_called_once_with(label)
 
     def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
         t.stands_beside_plain.return_value = True

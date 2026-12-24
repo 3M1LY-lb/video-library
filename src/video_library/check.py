@@ -27,7 +27,6 @@ from .library import (
     Row,
     count_3d_parts,
     emptied_folders,
-    is_3d_label,
     resolves_inside,
     stands_beside_plain,
 )
@@ -446,9 +445,13 @@ class PlanCheck:
         the listing, and each `extras/` folder of a collection with a
         `.nomedia` file. Kodi reads no video of a folder with that file."""
         return {
-            Layout.of(folder).extras
-            for folder in self._collections | self._listed_collections
+            Layout.of(folder).extras for folder in self._all_collections
         } | self._nomedia_extras
+
+    @property
+    def _all_collections(self) -> set[str]:
+        """The collection folders of the plan and of the listing."""
+        return self._collections | self._listed_collections
 
     @property
     def _listed_collections(self) -> set[str]:
@@ -952,7 +955,8 @@ class PlanCheck:
         a new path holds at least one of the two. Two kept stems do not
         meet, because a library folder can hold them from before this
         rule. A plain stem does not meet the stem of a labelled copy beside
-        it (`_labelled_beside_plain`)."""
+        it (`_labelled_beside_plain`). Kodi does not scan `extras/`, so a
+        pair there passes."""
         return [
             f'stem {first} is a prefix of {second} in {folder}'
             for folder, names in self._new_stems.items()
@@ -960,6 +964,7 @@ class PlanCheck:
             for second in self._video_stems[folder]
                 if first != second and second.startswith(first)
                 and (first in names or second in names)
+                and not self._in_extras(folder)
                 and not _labelled_beside_plain(folder, first, second)
         ]  # fmt: skip
 
@@ -980,6 +985,18 @@ class PlanCheck:
         """The stems of the new video paths outside `_removed` and of the
         kept video paths, by folder."""
         return _stems_by_folder([*self._library_paths, *self._kept_paths])
+
+    def _in_extras(self, folder: str) -> bool:
+        """Return whether `folder` is the `extras/` folder of a show, a film,
+        or a collection, or a folder below it."""
+        place = read_path(f'{folder}/', self._all_collection_names)
+        return bool(place.side) and place.in_extras
+
+    @cached_property
+    def _all_collection_names(self) -> set[str]:
+        """The names of the collection folders of the plan or of the
+        listing."""
+        return {read_path(folder).top for folder in self._all_collections}
 
     @property
     def _equal_stem_problems(self) -> list[str]:
@@ -1518,20 +1535,13 @@ def _order_tag(folder: str, stems: list[str]) -> str | None:
 
 def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
     """Return whether the stem `second` is a labelled copy beside the
-    plain stem `first`. In the `extras/` folder of a show and in each
-    folder below it, the label must be a 3D label (`is_3d_label`), because
-    a word of an extra name has the form of a label. Elsewhere,
-    `stands_beside_plain` must pass the label, and outside `shows/`, Kodi
-    must read one film from both stems: the same title and the same
-    year."""
-    label = second[len(first) :]
+    plain stem `first`: `stands_beside_plain` must pass the label, and
+    outside `shows/`, Kodi must read one film from both stems: the same
+    title and the same year."""
     place = read_path(f'{folder}/{second}')
-    if place.side == 'shows' and place.inner:
-        if place.in_extras:
-            return is_3d_label(label)
-        return stands_beside_plain(label)
-    return stands_beside_plain(label) and (
-        clean_title(first) == clean_title(second)
+    return stands_beside_plain(second[len(first) :]) and (
+        (place.side == 'shows' and bool(place.inner))
+        or clean_title(first) == clean_title(second)
     )
 
 
