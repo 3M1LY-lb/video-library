@@ -433,8 +433,13 @@ class PlanFolderTests(TestCase):
     @patch(f'{SRC}.shutil', autospec=True)
     @patch(f'{SRC}._check_inside', autospec=True)
     @patch.object(PlanFolder, '_fill', autospec=True)
+    @patch.object(PlanFolder, '_make', autospec=True)
     def test_write(
-        t, _fill: MagicMock, _check_inside: MagicMock, shutil: Mock
+        t,
+        _make: MagicMock,
+        _fill: MagicMock,
+        _check_inside: MagicMock,
+        shutil: Mock,
     ) -> None:
         files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
         with t.subTest('default parameters'):
@@ -444,24 +449,26 @@ class PlanFolderTests(TestCase):
                 _check_inside.mock_calls,
                 [call('plan.tsv', 'plan'), call('x/INFO.yaml', 'plan')],
             )
-            t.path.mkdir.assert_called_once_with(exist_ok=True)
-            _fill.assert_called_once_with(t.plan_folder, files, preview)
+            _make.assert_called_once_with(t.plan_folder, False)
+            _fill.assert_called_once_with(
+                t.plan_folder, files, preview, _make.return_value
+            )
 
-        with t.subTest('refuses a folder that exists with new'):
-            t.path.reset_mock()
+        with t.subTest('makes a new folder with new'):
+            _make.reset_mock()
 
             t.plan_folder.write(files, preview, new=True)
 
-            t.path.mkdir.assert_called_once_with(exist_ok=False)
+            _make.assert_called_once_with(t.plan_folder, True)
 
         with t.subTest('makes no folder for a path that leaves it'):
-            t.path.reset_mock()
+            _make.reset_mock()
             _check_inside.side_effect = ValueError('x')
 
             with t.assertRaises(ValueError):
                 t.plan_folder.write(files, preview)
 
-            t.path.mkdir.assert_not_called()
+            _make.assert_not_called()
             _check_inside.side_effect = None
 
         for label, stop in (
@@ -488,26 +495,70 @@ class PlanFolderTests(TestCase):
 
             shutil.rmtree.assert_not_called()
 
+    def test__make(t) -> None:
+        with t.subTest('returns True for a folder that it makes'):
+            ret = t.plan_folder._make(True)
+
+            t.assertIs(ret, True)
+            t.path.mkdir.assert_called_once_with()
+
+        with t.subTest('returns False for a folder that exists'):
+            t.path.mkdir.side_effect = FileExistsError()
+            t.path.is_dir.return_value = True
+
+            ret = t.plan_folder._make(False)
+
+            t.assertIs(ret, False)
+
+        for label, new, is_dir in (
+            ('raises FileExistsError at a folder with new', True, True),
+            ('raises FileExistsError at a file', False, False),
+        ):
+            with t.subTest(label):
+                t.path.is_dir.return_value = is_dir
+
+                with t.assertRaises(FileExistsError):
+                    t.plan_folder._make(new)
+
     @patch(f'{SRC}.escaped', autospec=True, return_value='<plan>')
     @patch(f'{SRC}._open_folder', autospec=True)
     @patch.object(PlanFolder, '_write', autospec=True)
     @patch.object(PlanFolder, '_check_folders', autospec=True)
+    @patch.object(PlanFolder, '_share', autospec=True)
     def test__fill(
         t,
+        _share: MagicMock,
         _check_folders: MagicMock,
         _write: MagicMock,
         _open_folder: MagicMock,
         escaped: MagicMock,
     ) -> None:
         _open_folder.return_value.__enter__.return_value = 3
-        steps = Mock(spec=['_check_folders', '_write'])
+        steps = Mock(spec=['_share', '_check_folders', '_write'])
+        steps.attach_mock(_share, '_share')
         steps.attach_mock(_check_folders, '_check_folders')
         steps.attach_mock(_write, '_write')
         files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
-        with t.subTest('tests the folders before the write'):
-            t.plan_folder._fill(files, preview)
+        with t.subTest('shares a folder that this run made'):
+            t.plan_folder._fill(files, preview, True)
 
-            _open_folder.assert_called_once_with(t.path)
+            _open_folder.assert_called_once_with(t.path, O_NOFOLLOW)
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call._share(t.plan_folder, 3),
+                    call._check_folders(t.plan_folder, 3, preview),
+                    call._write(t.plan_folder, 3, files, preview),
+                ],
+            )
+
+        with t.subTest('keeps the mode of a folder that exists'):
+            _open_folder.reset_mock()
+            steps.mock_calls.clear()
+
+            t.plan_folder._fill(files, preview, False)
+
+            _open_folder.assert_called_once_with(t.path, 0)
             t.assertEqual(
                 steps.mock_calls,
                 [
@@ -520,9 +571,61 @@ class PlanFolderTests(TestCase):
             _write.side_effect = BadFile('x')
 
             with t.assertRaises(BadFile) as caught:
-                t.plan_folder._fill(files, preview)
+                t.plan_folder._fill(files, preview, False)
 
             t.assertEqual(str(caught.exception), 'bad plan folder <plan>: x')
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test__share(t, os: Mock) -> None:
+        with t.subTest('adds the shared mode to an empty folder'):
+            os.listdir.return_value = []
+            os.fstat.return_value = Mock(spec=['st_mode'], st_mode=0o42700)
+
+            t.plan_folder._share(3)
+
+            t.assertEqual(
+                os.mock_calls,
+                [call.listdir(3), call.fstat(3), call.fchmod(3, 0o42775)],
+            )
+
+        with t.subTest('refuses a folder that holds an entry'):
+            os.reset_mock()
+            os.listdir.return_value = ['letter.txt']
+
+            with t.assertRaises(BadFile) as caught:
+                t.plan_folder._share(3)
+
+            t.assertEqual(
+                str(caught.exception),
+                'another folder took its place; run the command again',
+            )
+            t.assertEqual(os.mock_calls, [call.listdir(3)])
+
+    @patch(f'{SRC}.folder_below', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test__folder(t, os: Mock, folder_below: MagicMock) -> None:
+        folder_below.return_value.__enter__.return_value = 4
+        os.fstat.return_value = Mock(spec=['st_mode'], st_mode=0o40700)
+        path = PurePosixPath('preview/x')
+        with t.subTest('shares a folder that it makes'):
+            t.plan_folder._folder(3, path)
+
+            t.assertEqual(
+                os.mock_calls,
+                [
+                    call.mkdir('x', dir_fd=4),
+                    call.fstat(4),
+                    call.fchmod(4, 0o40775),
+                ],
+            )
+
+        with t.subTest('keeps the mode of a folder that exists'):
+            os.reset_mock()
+            os.mkdir.side_effect = FileExistsError()
+
+            t.plan_folder._folder(3, path)
+
+            t.assertEqual(os.mock_calls, [call.mkdir('x', dir_fd=4)])
 
 
 class CheckInsideTests(TestCase):

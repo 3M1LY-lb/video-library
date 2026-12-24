@@ -370,15 +370,24 @@ class PlanFolder:
             _check_inside(path, 'plan')
         self._path.mkdir(exist_ok=not new)
         try:
-            self._fill(files, preview)
+            self._fill(files, preview, made=False)
         except BaseException:
             if new:
                 shutil.rmtree(self._path, ignore_errors=True)
             raise
 
-    def _fill(self, files: dict[str, str], preview: dict[str, str]) -> None:
+    def _make(self, new: bool) -> bool:
+        """Make the plan folder, and return whether this run made it. A
+        folder that exists stops the run when `new` is true."""
+        raise NotImplementedError
+
+    def _fill(
+        self, files: dict[str, str], preview: dict[str, str], made: bool
+    ) -> None:
         """Write the plan files and the preview tree into the plan folder.
-        The stop of a refusal names the folder."""
+        A folder that this run made opens only when no link stands in its
+        place, and takes the shared folder mode before the first file. The
+        stop of a refusal names the folder."""
         try:
             with _open_folder(self._path) as root:
                 self._check_folders(root, preview)
@@ -387,6 +396,12 @@ class PlanFolder:
             raise BadFile(
                 f'bad plan folder {escaped(str(self._path))}: {error}'
             ) from error
+
+    def _share(self, root: int) -> None:
+        """Give the open plan folder `root`, which this run made, the shared
+        folder mode. Raise BadFile when it holds an entry, because then it is
+        not the folder that this run made."""
+        raise NotImplementedError
 
     def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of

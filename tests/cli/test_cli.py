@@ -566,6 +566,15 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.stderr, '')
         t.assertEqual(sorted(outside.iterdir()), [])
 
+    def test_plan_keeps_the_mode_of_a_folder_that_exists(t) -> None:
+        t.out.mkdir()
+        t.out.chmod(0o700)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertEqual(t.out.stat().st_mode & 0o777, 0o700)
+
     def test_plan(t) -> None:
         ret = run(*t.plan_arguments)
 

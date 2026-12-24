@@ -1,5 +1,6 @@
 import os
 import stat
+from collections.abc import Callable
 from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
@@ -12,6 +13,7 @@ from video_library.files import (
     LimitError,
     PlanFolder,
     TextCopies,
+    _open_folder,
     catalog_text,
     table_lines,
 )
@@ -64,6 +66,19 @@ def link_before_write(folder: Path, moved: Path, outside: Path) -> Any:
 
     return patch(
         'video_library.files.write_whole', autospec=True, side_effect=stand_in
+    )
+
+
+def before_open(step: Callable[[], None]) -> Any:
+    """Return a patch of the open of the plan folder: `step` runs before
+    it, as another program does between the make and the open."""
+
+    def stand_in(*arguments: Any, **options: Any) -> Any:
+        step()
+        return _open_folder(*arguments, **options)
+
+    return patch(
+        'video_library.files._open_folder', autospec=True, side_effect=stand_in
     )
 
 
@@ -434,6 +449,84 @@ class PlanFolderTests(TestCase):
             t.assertEqual(
                 str(caught.exception), 'path leaves the plan: ../escape.txt'
             )
+
+    def test_keeps_the_mode_of_a_folder_that_exists(t) -> None:
+        t.root.mkdir()
+        t.root.chmod(0o700)
+
+        t.plan_folder.write({'plan.tsv': 'rows\n'}, preview={'.nomedia': ''})
+
+        t.assertEqual(stat.S_IMODE(t.root.stat().st_mode), 0o700)
+        preview = t.root / 'preview'
+        t.assertEqual(preview.stat().st_mode & 0o777, 0o775)
+
+    @patch('video_library.files.shutil.rmtree', autospec=True)
+    def test_keeps_the_mode_of_a_preview_folder_that_stays(
+        t, removal: Any
+    ) -> None:
+        preview = t.root / 'preview'
+        preview.mkdir(parents=True)
+        preview.chmod(0o700)
+        (t.root / 'plan.tsv').touch()
+
+        t.plan_folder.write({}, preview={'.nomedia': ''})
+
+        removal.assert_called_once()
+        t.assertEqual(stat.S_IMODE(preview.stat().st_mode), 0o700)
+
+    def test_shares_a_new_folder(t) -> None:
+        t.root.parent.chmod(0o2700)
+        t.addCleanup(os.umask, os.umask(0o077))
+
+        t.plan_folder.write({'plan.tsv': 'rows\n'}, preview={}, new=True)
+
+        t.assertEqual(stat.S_IMODE(t.root.stat().st_mode), 0o2775)
+
+    def test_refuses_a_file_at_the_plan_folder(t) -> None:
+        t.root.touch()
+
+        with t.assertRaises(FileExistsError) as caught:
+            t.plan_folder.write({}, preview={})
+
+        t.assertEqual(
+            str(caught.exception), f"[Errno 17] File exists: '{t.root}'"
+        )
+
+    def test_refuses_a_folder_in_the_place_of_a_new_one(t) -> None:
+        outside = t.root.parent / 'outside'
+        moved = t.root.parent / 'moved'
+
+        def swap_for_a_folder() -> None:
+            t.root.rename(moved)
+            outside.rename(t.root)
+
+        def swap_for_a_link() -> None:
+            t.root.rename(moved)
+            t.root.symlink_to(outside)
+
+        for label, step, text in (
+            ('another folder', swap_for_a_folder,
+             (f'bad plan folder {t.root}: another folder took its place; '
+              'run the command again')),
+            ('a link', swap_for_a_link,
+             f"[Errno 20] Not a directory: '{t.root}'"),
+        ):  # fmt: skip
+            with t.subTest(label):
+                outside.mkdir()
+                (outside / 'letter.txt').write_text('a\n')
+                outside.chmod(0o700)
+
+                with (
+                    before_open(step),
+                    t.assertRaises((ValueError, OSError)) as caught,
+                ):
+                    t.plan_folder.write({'plan.tsv': 'rows\n'}, preview={})
+
+                t.assertEqual(str(caught.exception), text)
+                t.assertEqual(os.listdir(t.root), ['letter.txt'])
+                t.assertEqual(stat.S_IMODE(t.root.stat().st_mode), 0o700)
+                rmtree(t.root.resolve())
+                rmtree(moved)
 
     def test_refuses_a_linked_folder(t) -> None:
         outside = t.root.parent / 'outside'
