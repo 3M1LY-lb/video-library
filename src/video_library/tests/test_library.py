@@ -4616,6 +4616,16 @@ class LibraryTests(TestCase):
         ret = t.library._readme(['a.txt', 'b.txt'])
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
 
+        with t.subTest('a heading shows an invisible character'):
+            paths = ['movies/Old\u200bName/a.txt', 'movies/Old Name/a.txt']
+            t.library._note_text = Mock(spec=[], return_value='One')
+
+            ret = t.library._readme(paths)
+
+            t.assertEqual(
+                ret, '# Old\\u200bName\n\nOne\n\n# Old Name\n\nOne\n'
+            )
+
     def test__note_text(t) -> None:
         t.library._release_notes = {'a.txt': library._ReleaseNote('notes')}
         ret = t.library._note_text('a.txt')
