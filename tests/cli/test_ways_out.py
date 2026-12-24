@@ -1831,6 +1831,40 @@ class WaysOutTests(TestCase):
                 t.assertNotIn('question:', printed)
                 t.assert_planned(out, f'movies/tale.2001/{stem}.mkv')
 
+    def test_tidy_film_name_of_another_film(t) -> None:
+        films = [
+            film_document({'title': title, 'year': 2001}, ident)
+            for ident, title in ((1001, 'Tale Extended'), (1002, 'Tale'))
+        ]
+        for film in films:
+            store(t.base / 'cache', film)
+        t.enter('lookup pin --kind film --name tale.2001 --id 1001')
+        old, new = 'tale.2001', 'tale.long.2001'
+
+        # Each cycle follows the next step of the printed line.
+        out, asked = t.tidy_3d(old, old)
+        give, pin = re.findall("'(lookup pin [^']*)'", asked)
+        (out / 'catalog.toml').write_text(
+            "[[rule]]\nmatch = '^movies/tale\\.2001/'\n"
+            f'movie = "{new}"\ntmdb = 1001\n'
+        )
+        t.assert_planned(out, f'movies/{new}/{new}.mkv')
+        typed = [
+            t.enter(pin.replace('<movie>', new)).returncode,
+            t.enter(give).returncode,
+        ]
+        _, renamed = t.tidy_3d(new, new)
+        arrived = t.identify('Tale.2001.1080p', '--id', '1002')
+        _, added = t.tidy_3d(old, old)
+
+        t.assertEqual(typed, [0, 0])
+        t.assertNotIn('question:', renamed)
+        t.assertIn(f'note: the film keeps the name {new} by hand', renamed)
+        t.assert_settled(arrived)
+        t.assertIn(f'new\tpath=movies/{old}/{old}.mkv\t', arrived.stdout)
+        t.assertNotIn('question:', added)
+        t.assertNotIn('note: the film keeps', added)
+
     def test_tidy_film_layout(t) -> None:
         facts = {'title': 'Tale & Tab', 'year': 2001}
         store(t.base / 'cache', film_document(facts))

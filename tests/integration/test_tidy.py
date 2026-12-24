@@ -1893,6 +1893,50 @@ class SharedNameTests(TestCase):
         )
         t.assertEqual(merged, '')
 
+    def test_name_of_another_film(t) -> None:
+        t.pin('movie', 'tale.2001', 1001)
+        rename = (
+            'question: a pin gives the name tale.2001 to the film '
+            "'Tale Extended', and it is the name of the film 'Tale'{}: when "
+            "the folder holds 'Tale', give the name to it with 'lookup pin "
+            "--kind film --name tale.2001 --replace --id 1002'; else write "
+            'the rule of the film by hand, with another movie name that holds '
+            'the year and no 3D part, and that Kodi reads whole, pin that '
+            "name with 'lookup pin --kind film --name <movie> --id 1001', and "
+            'then run the first command\tpath=movies/{}'
+        )
+        cut = 'Tale Extended'
+        for held, title, year, expected in (
+            ('tale.2001', 'Third', 2001, ''),
+            ('tale.2001', 'Tale', 2005, ''),
+            ('tale.2001', 'Tale', 2001, rename.format(' of 2001', 'tale.2001')),
+            (
+                'tale.2001', 'Tale', None,
+                rename.format(' without a year', 'tale.2001'),
+            ),
+            ('Tale.2001', 'Tale', 2001, rename.format(' of 2001', 'Tale.2001')),
+            (
+                'Tale (2001)', 'Tale', 2001,
+                rename.format(' of 2001', 'Tale (2001)'),
+            ),
+        ):  # fmt: skip
+            with t.subTest(held, title=title, year=year):
+                t.take('movie', 1001, cut, 2001)
+                t.take('movie', 1002, title, year)
+                t.hold(f'movies/{held}')
+
+                ret = t.ask(f'movies/{held}')
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('renames a film that needs no name by hand'):
+            t.take('movie', 1001, 'Old Name', 2001)
+            t.take('movie', 1002, 'Tale', 2001)
+
+            ret = t.ask('movies/Tale (2001)')
+
+            t.assertEqual(ret, '')
+
 
 class TidyFilmPlanTests(TestCase):
     """Integration tests for the files of video_library.tidy.FilmTidy with

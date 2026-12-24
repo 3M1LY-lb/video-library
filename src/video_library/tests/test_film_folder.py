@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, call, patch
+from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from video_library import film_folder
 
@@ -373,6 +373,61 @@ class FilmFolderTests(TestCase):
             ret = t.film_folder.hand_name(entry, ['a/f1.1895.mkv'])
 
             t.assertEqual(ret, 'f1.1895')
+
+        with t.subTest('the name of another film'):
+            entry.year = 2001
+            library_name.return_value = cut
+            t.film_folder._name = hand
+            other_film = t.enterContext(
+                patch.object(
+                    film_folder.FilmFolder, 'other_film', autospec=True
+                )
+            )
+
+            ret = t.film_folder.hand_name(entry, ['a/f1.2001.mkv'])
+
+            t.assertEqual(ret, '')
+            other_film.assert_called_once_with(t.film_folder, entry)
+
+    @patch(f'{SRC}.FilmFolder._named_films', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.FilmFolder.library_name',
+        autospec=True,
+        side_effect=lambda _, film: film.title,
+    )
+    def test_other_film(
+        t, library_name: Mock, _named_films: PropertyMock
+    ) -> None:
+        own, twin, third, other = (
+            Mock(spec=['id', 'title'], id=ident, title=title)
+            for ident, title in (
+                (1001, ''), (1001, 'f1.2001'),
+                (1002, 'f2.2001'), (1003, 'f1.2001'),
+            )
+        )  # fmt: skip
+        for label, name, named, expected in (
+            ('finds a film of the name', 'f1.3d.2001', [third, other], other),
+            ('passes the film of the folder', 'f1.3d.2001', [twin], None),
+            ('passes a film of another name', 'f1.3d.2001', [third], None),
+            ('is None at the library name', 'f1.2001', [other], None),
+        ):
+            with t.subTest(label):
+                own.title = name
+                _named_films.return_value = named
+
+                ret = t.film_folder.other_film(own)
+
+                t.assertIs(ret, expected)
+        library_name.assert_called_with(t.film_folder, own)
+
+    @patch(f'{SRC}.FilmFolder._ending_films', [sentinel.ending])
+    def test__named_films(t) -> None:
+        t.cache.named.return_value = [sentinel.named]
+
+        ret = t.film_folder._named_films
+
+        t.assertEqual(ret, [sentinel.named, sentinel.ending])
+        t.cache.named.assert_called_once_with('movie', 'F1')
 
 
 class FilmVideosTests(TestCase):

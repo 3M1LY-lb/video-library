@@ -4445,6 +4445,7 @@ class FilmTidyTests(TestCase):
         return_value=False,
     )
     @patch(f'{SRC}.FilmTidy._owner_way', 'w')
+    @patch(f'{SRC}.FilmTidy._taken_question', '')
     def test_question(
         t,
         _bare_3d: PropertyMock,
@@ -4587,6 +4588,16 @@ class FilmTidyTests(TestCase):
                 t.assertEqual(ret, question)
 
         with (
+            t.subTest('asks for a name of no other film'),
+            patch.object(tidy.FilmTidy, '_taken_question', 'question: t'),
+        ):
+            _name_owner.return_value = ''
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, 'question: t')
+
+        with (
             t.subTest('asks for the way out of a 3D label with a fault'),
             patch.object(tidy.FilmTidy, '_copies', ['movies/x/a.mkv']),
             patch.object(tidy.FilmTidy, '_label', '3d.tab'),
@@ -4627,6 +4638,97 @@ class FilmTidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, 'question: m')
+
+    @patch(f'{SRC}.FilmTidy._hand_rule', 'h')
+    @patch(f'{SRC}.FilmTidy._needs_hand_name', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__taken_question(
+        t, _entry: PropertyMock, _needs_hand_name: PropertyMock
+    ) -> None:
+        _entry.return_value = entry_of('Tale\t3D', 2001)
+        _entry.return_value.id = 1001
+        other = entry_of('Tale', 2001)
+        other.id = 1002
+        t.tidy._folder = 'movies/Tale (2001)'
+        question = (
+            'question: a pin gives the name tale.2001 to the film '
+            "'Tale\\t3D', and it is the name of the film 'Tale' of 2001: when "
+            "the folder holds 'Tale', give the name to it with 'lookup pin "
+            "--kind film --name tale.2001 --replace --id 1002'; else h, pin "
+            "that name with 'lookup pin --kind film --name <movie> --id "
+            "1001', and then run the first command\tpath=movies/Tale (2001)"
+        )
+        for label, film, needs, expected in (
+            ('asks for another name', other, True, question),
+            ('is empty without another film', None, True, ''),
+            ('is empty when tidy renames the folder', other, False, ''),
+        ):
+            with t.subTest(label):
+                t.tidy._name_film = film
+                _needs_hand_name.return_value = needs
+
+                ret = t.tidy._taken_question
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FilmTidy._label_words', 'l and ')
+    def test__hand_rule(t) -> None:
+        ret = t.tidy._hand_rule
+
+        t.assertEqual(
+            ret,
+            'write the rule of the film by hand, with l and another movie '
+            'name that holds the year and no 3D part, and that Kodi reads '
+            'whole',
+        )
+
+    def test__name_pin(t) -> None:
+        t.tidy._name_film = Mock(spec=['id'], id=1002)
+
+        ret = t.tidy._name_pin
+
+        t.assertEqual(
+            ret, 'lookup pin --kind film --name x --replace --id 1002'
+        )
+
+    @patch(f'{SRC}.FilmTidy._entry', sentinel.entry)
+    def test__name_film(t) -> None:
+        t.tidy._film_folder = Mock(spec=['other_film'])
+        other_film = t.tidy._film_folder.other_film
+
+        ret = t.tidy._name_film
+
+        t.assertIs(ret, other_film.return_value)
+        other_film.assert_called_once_with(sentinel.entry)
+
+    @patch(f'{SRC}.FilmTidy._label', new_callable=PropertyMock)
+    def test__needs_hand_name(t, _label: PropertyMock) -> None:
+        for label, movie, name_label, expected in (
+            ('a name that Kodi cuts', 'tale.3d.2001', '', True),
+            ('a 3D part beside a label', '3d.tab.tale.2001', '3d.tab', True),
+            ('a 3D part alone', '3d.tab.tale.2001', '', False),
+            ('a label alone', 'tale.2001', '3d.tab', False),
+        ):
+            with t.subTest(label):
+                t.tidy._movie = movie
+                _label.return_value = name_label
+
+                ret = t.tidy._needs_hand_name
+
+                t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.FilmTidy._label', new_callable=PropertyMock)
+    def test__label_words(t, _label: PropertyMock) -> None:
+        for name_label, words in (
+            ('', ''),
+            ('3d.tab', 'the key label = "3d.tab" and '),
+        ):
+            with t.subTest(name_label):
+                _label.return_value = name_label
+
+                ret = t.tidy._label_words
+
+                t.assertEqual(ret, words)
 
     @patch(f'{SRC}.FilmTidy._is_one_film', sentinel.certain)
     @patch(f'{SRC}.FilmTidy._owner_film', new_callable=PropertyMock)
