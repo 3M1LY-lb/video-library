@@ -493,12 +493,14 @@ class PlanFolderTests(TestCase):
         t.plan_folder = PlanFolder(t.path)
 
     @patch(f'{SRC}._check_inside', autospec=True)
+    @patch.object(PlanFolder, '_remove_folder', autospec=True)
     @patch.object(PlanFolder, '_fill', autospec=True)
     @patch.object(PlanFolder, '_make', autospec=True)
     def test_write(
         t,
         _make: MagicMock,
         _fill: MagicMock,
+        _remove_folder: MagicMock,
         _check_inside: MagicMock,
     ) -> None:
         files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
@@ -541,27 +543,21 @@ class PlanFolderTests(TestCase):
             ('removes a new folder after an interrupt', KeyboardInterrupt()),
         ):
             with t.subTest(label):
-                t.path.reset_mock()
+                _remove_folder.reset_mock()
                 _fill.side_effect = stop
 
                 with t.assertRaises(type(stop)):
                     t.plan_folder.write(files, preview, new=True)
 
-                t.assertEqual(t.path.mock_calls, [call.rmdir()])
-
-        with t.subTest('keeps a new folder that holds a file'):
-            t.path.rmdir.side_effect = OSError(39, 'Directory not empty')
-
-            with t.assertRaises(KeyboardInterrupt):
-                t.plan_folder.write(files, preview, new=True)
+                _remove_folder.assert_called_once_with(t.plan_folder, stop)
 
         with t.subTest('keeps the folder after a stop without new'):
-            t.path.reset_mock()
+            _remove_folder.reset_mock()
 
             with t.assertRaises(KeyboardInterrupt):
                 t.plan_folder.write(files, preview)
 
-            t.assertEqual(t.path.mock_calls, [])
+            _remove_folder.assert_not_called()
 
     def test__make(t) -> None:
         with t.subTest('returns True for a folder that it makes'):
@@ -678,6 +674,39 @@ class PlanFolderTests(TestCase):
 
                 _remove.assert_called_once_with(t.plan_folder, 3)
                 step.side_effect = None
+
+    @patch(f'{SRC}.escaped', autospec=True, return_value='<plan>')
+    def test__remove_folder(t, escaped: MagicMock) -> None:
+        for label, error in (
+            ('removes an empty folder', None),
+            ('gives no note on a folder that is gone', OSError(2, 'gone')),
+        ):
+            with t.subTest(label):
+                t.path.reset_mock()
+                t.path.rmdir.side_effect = error
+                stop = ValueError('x')
+
+                t.plan_folder._remove_folder(stop)
+
+                t.assertEqual(t.path.mock_calls, [call.rmdir()])
+                t.assertFalse(hasattr(stop, '__notes__'))
+
+        with t.subTest('notes that a folder that holds a file stays'):
+            t.path.rmdir.side_effect = OSError(39, 'Directory not empty')
+            stop = ValueError('x')
+
+            t.plan_folder._remove_folder(stop)
+
+            t.assertEqual(
+                stop.__notes__,
+                [
+                    (
+                        'note: the folder <plan> stays, because it holds '
+                        'another file; give the next run a new folder'
+                    )
+                ],
+            )
+            escaped.assert_called_once_with(str(t.path))
 
     @patch(f'{SRC}.os', autospec=True)
     def test__share(t, os: Mock) -> None:

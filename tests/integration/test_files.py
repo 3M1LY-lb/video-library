@@ -670,6 +670,28 @@ class PlanFolderTests(TestCase):
                 rmtree(t.root, ignore_errors=True)
         t.assertEqual(os.listdir(moved), [])
 
+    def test_notes_that_a_folder_with_another_file_stays(t) -> None:
+        def add_a_file() -> None:
+            (t.root / 'letter.txt').write_text('mine\n')
+
+        files = {'plan.tsv': 'a\n', 'PLAN.txt': 'a\n'}
+        with (
+            before_file('PLAN.txt', add_a_file),
+            t.assertRaises(OSError) as caught,
+        ):
+            t.plan_folder.write(files, preview={}, new=True)
+
+        t.assertEqual(
+            getattr(caught.exception, '__notes__', []),
+            [
+                (
+                    f'note: the folder {t.root} stays, because it holds '
+                    'another file; give the next run a new folder'
+                )
+            ],
+        )
+        t.assertEqual(os.listdir(t.root), ['letter.txt'])
+
     def test_removes_a_file_after_a_failed_flush_of_its_folder(t) -> None:
         fsync = os.fsync
 

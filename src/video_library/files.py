@@ -508,6 +508,11 @@ class PlanFolder:
                 f'bad plan folder {escaped(str(self._path))}: {error}'
             ) from error
 
+    def _remove_folder(self, stop: BaseException) -> None:
+        """Remove the plan folder. The call keeps a folder that holds a
+        file, and gives `stop` a note that says so."""
+        raise NotImplementedError
+
     def _share(self, root: int) -> None:
         """Give the open plan folder `root`, which this run made, the shared
         folder mode. Raise BadFile when it holds an entry, because then it is
