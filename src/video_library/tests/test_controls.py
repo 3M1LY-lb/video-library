@@ -9,6 +9,7 @@ from video_library.controls import (
     escaped,
     quoted,
     quoted_if_needed,
+    typed,
     visible,
 )
 
@@ -17,6 +18,36 @@ from video_library.controls import (
 VISIBLE_MARKS = (
     '\u2422\ua8f9\U00010af6\U0001144e\U00011945\U00011c44\U00011c45\U00011f48'
 )
+
+
+class TypedTests(TestCase):
+    """Unit tests for video_library.controls.typed."""
+
+    def test_typed(t) -> None:
+        for name, value, cut, expected in (
+            ('quotes a text', "5'", None, "'5\\''"),
+            ('cuts a long text', 'tales', 4, "'tale'..."),
+            ('shows a number as Python writes it', 5, None, '5'),
+            ('shows true as Python writes it', True, None, 'True'),
+            ('shows null as Python writes it', None, None, 'None'),
+            ('escapes a hidden character in a list', ['a\u3164\t'], None,
+             "['a\\u3164\\t']"),
+            ('keeps a number of the length of the cut', 1234, 4, '1234'),
+            ('cuts a long number', 12345, 4, '1234...'),
+            ('keeps null of the length of the cut', None, 4, 'None'),
+            ('keeps a list of the length of the cut', ['a', 5], 8,
+             "['a', 5]"),
+            ('cuts a list between 2 values', ['a', 5, 'b'], 8,
+             "['a', 5]..."),
+            ('cuts an object between 2 members', {'a': 5, 'b': 6}, 8,
+             "{'a': 5}..."),
+            ('cuts bytes before an escape', b'abc\x1b', 8, "b'abc'..."),
+            ('keeps the brackets around a long value', ['tale' * 3], 8,
+             '[]...'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = typed(value, cut)
+                t.assertEqual(ret, expected)
 
 
 class QuotedIfNeededTests(TestCase):
@@ -54,6 +85,17 @@ class QuotedIfNeededTests(TestCase):
                 }  # fmt: skip
                 t.assertEqual(ret, set(expected))
 
+    def test_cuts_a_long_text(t) -> None:
+        for name, text, expected in (
+            ('keeps a plain name of the length of the cut', 'tale', 'tale'),
+            ('quotes the start of a longer plain name', 'tales', "'tale'..."),
+            ('quotes the start of another longer name', 'a\tb c',
+             "'a\\tb '..."),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = quoted_if_needed(text, 4)
+                t.assertEqual(ret, expected)
+
 
 class QuotedTests(TestCase):
     """Unit tests for video_library.controls.quoted."""
@@ -71,6 +113,16 @@ class QuotedTests(TestCase):
         ):  # fmt: skip
             with t.subTest(name):
                 ret = quoted(text)
+                t.assertEqual(ret, expected)
+
+    def test_cuts_a_long_text(t) -> None:
+        for name, text, expected in (
+            ('keeps a text of the length of the cut', 'a\tb', "'a\\tb'"),
+            ('puts the mark behind the quote signs', 'a\tbc', "'a\\tb'..."),
+            ('cuts before the escape', "a'\\b", "'a\\'\\\\'..."),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = quoted(text, 3)
                 t.assertEqual(ret, expected)
 
 

@@ -7,7 +7,13 @@ from unittest import TestCase
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from video_library.controls import escaped, quoted, quoted_if_needed, visible
+from video_library.controls import (
+    escaped,
+    quoted,
+    quoted_if_needed,
+    typed,
+    visible,
+)
 
 # The characters of a plain name, stated apart from the pattern of the module.
 PLAIN = frozenset(ascii_letters + digits + '_./-')
@@ -32,6 +38,27 @@ NEAR_PLAIN = st.builds(
     '{}{}{}'.format, PLAIN_TEXTS, st.sampled_from(SPECIAL), PLAIN_TEXTS
 )
 NAMES = TEXTS | PLAIN_TEXTS | NEAR_PLAIN
+CUTS = st.integers(0, 8)
+# Values of a JSON file: texts, other scalars, and lists and objects of them.
+SCALARS = st.none() | st.booleans() | st.integers() | st.floats() | TEXTS
+VALUES = (
+    SCALARS
+    | st.lists(SCALARS, max_size=3)
+    | st.dictionaries(TEXTS, SCALARS, max_size=3)
+)
+# Values that Python reads back from their form, without a text alone.
+FINITE = (
+    st.none()
+    | st.booleans()
+    | st.integers()
+    | st.floats(allow_nan=False, allow_infinity=False)
+)
+OTHERS = (
+    FINITE
+    | st.binary(max_size=12)
+    | st.lists(FINITE | TEXTS, max_size=3)
+    | st.dictionaries(TEXTS, FINITE | TEXTS, max_size=3)
+)
 
 
 @st.composite
@@ -51,6 +78,11 @@ def pairs(draw: st.DrawFn) -> tuple[str, str]:
 def is_plain(text: str) -> bool:
     """Return whether the model calls `text` a plain name."""
     return bool(text) and text[0] != '-' and PLAIN.issuperset(text)
+
+
+def parts(value: bytes | dict | list) -> list[object]:
+    """Return the bytes, the values or the members of `value`."""
+    return list(value.items() if isinstance(value, dict) else value)
 
 
 class ValueFormTests(TestCase):
@@ -87,3 +119,56 @@ class ValueFormTests(TestCase):
     def test_quoted_if_needed_keeps_a_plain_name(t, text: str) -> None:
         ret = quoted_if_needed(text) == text
         t.assertEqual(ret, is_plain(text))
+
+    @given(text=NAMES, cut=CUTS)
+    def test_cut(t, text: str, cut: int) -> None:
+        for form in (quoted, quoted_if_needed, typed):
+            with t.subTest(form.__name__):
+                ret = form(text, cut)
+                whole = form(text)
+
+                t.assertEqual(ret.endswith("'..."), len(text) > cut)
+                t.assertTrue(ret.isprintable())
+                t.assertEqual(set(ret) & set(HIDDEN), set())
+                if len(text) > cut:
+                    t.assertEqual(literal_eval(ret[:-3]), text[:cut])
+                else:
+                    t.assertEqual(ret, whole)
+
+    @given(first=VALUES, second=VALUES)
+    @example(first=['a\u2800', 5], second="['a\\u2800', 5]")
+    def test_typed(t, first: object, second: object) -> None:
+        ret = typed(first)
+        other = typed(second)
+
+        if isinstance(first, str):
+            t.assertEqual(ret, quoted(first))
+        else:
+            t.assertEqual(ret, escaped(repr(first)))
+        t.assertEqual(ret == other, repr(first) == repr(second))
+        t.assertTrue(ret.isprintable())
+        t.assertEqual(set(ret) & set(HIDDEN), set())
+
+    @given(value=OTHERS, cut=CUTS)
+    def test_typed_cuts_a_value_that_is_not_a_text(
+        t, value: object, cut: int
+    ) -> None:
+        whole = typed(value)
+
+        ret = typed(value, cut)
+
+        form = ret.removesuffix('...')
+        t.assertTrue(ret.isprintable())
+        t.assertEqual(ret.endswith('...'), len(whole) > cut)
+        t.assertEqual(ret == whole, len(whole) <= cut)
+        # The signs of an empty value stand at each cut: b'', [] and {}.
+        t.assertLessEqual(len(form), max(cut, 3))
+        if isinstance(value, bytes | dict | list):
+            start = literal_eval(form)
+            t.assertIs(type(start), type(value))
+            t.assertEqual(parts(start), parts(value)[: len(start)])
+            if ret != whole:
+                longer = type(value)(parts(value)[: len(start) + 1])
+                t.assertGreater(len(typed(longer)), cut)
+        else:
+            t.assertEqual(form, whole[:cut])

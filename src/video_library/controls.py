@@ -34,9 +34,15 @@ _INVISIBLE = re.compile(
     r'\ufe00-\ufe0f\uffa0\U00013441\U00013442\U00016fe4\U0001d159'
     r'\U000e0100-\U000e01ef]'
 )
+# The most characters of a title, a field or a key in a line of the tool.
+SHOWN_VALUE = 40
 
 
-def quoted_if_needed(text: str) -> str:
+def typed(value: object, cut: int | None = None) -> str:
+    raise NotImplementedError
+
+
+def quoted_if_needed(text: str, cut: int | None = None) -> str:
     """Return a path, a folder name, a file name or an entry key for a line
     of the tool.
 
@@ -52,10 +58,12 @@ def quoted_if_needed(text: str) -> str:
         hyphen first as it is, and each other text in the form that
         `quoted` gives.
     """
+    if cut is not None:
+        raise NotImplementedError
     return text if _PLAIN.fullmatch(text) else quoted(text)
 
 
-def quoted(text: str) -> str:
+def quoted(text: str, cut: int | None = None) -> str:
     """Return a text that a person types, for a line of the tool.
 
     Parameters
@@ -70,6 +78,8 @@ def quoted(text: str) -> str:
         signs, with a backslash before each quote sign in it. Python reads
         the form back to `text`.
     """
+    if cut is not None:
+        raise NotImplementedError
     return "'" + visible(text).replace("'", "\\'") + "'"
 
 
