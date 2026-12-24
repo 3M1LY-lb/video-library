@@ -111,9 +111,11 @@ def planned(
     inputs = inputs_of(base, info, catalog_of(held, folder), paths)
     for path in paths:
         if path.endswith('.nfo'):
+            show = path.endswith('/tvshow.nfo')
+            root = 'tvshow' if show else 'episodedetails'
             copy = inputs['texts'] / path
             copy.parent.mkdir(exist_ok=True)
-            copy.write_text('<episodedetails></episodedetails>\n')
+            copy.write_text(f'<{root}></{root}>\n')
     return plan_and_check(inputs, base, held)
 
 
@@ -356,6 +358,26 @@ class HeldExtrasTests(TestCase):
                 rows, _, code = replanned(base, SHOW, rule)
 
                 t.assertIn([old, new], [row[1:] for row in rows])
+                t.assertEqual(code, 0)
+
+    def test_tvshow_nfo(t) -> None:
+        files = [SHOW.video, 'tvshow.nfo', 'extras/tvshow.nfo']
+        info = info_of([SHOW.video], [SHOW.video])
+        for number, (folder, action) in enumerate(
+            ((SHOW.folder, 'keep'), ('shows/Old', 'move'))
+        ):
+            with t.subTest(folder=folder):
+                rows, _, code = planned(
+                    t.base / f'{number}', SHOW, folder, files, info
+                )
+
+                t.assertEqual(
+                    [row for row in rows if row[1].endswith('/tvshow.nfo')],
+                    [
+                        [action, f'{folder}/{path}', f'{SHOW.folder}/{path}']
+                        for path in ('extras/tvshow.nfo', 'tvshow.nfo')
+                    ],
+                )
                 t.assertEqual(code, 0)
 
     def test_nomedia_under_the_rule_of_the_extras(t) -> None:

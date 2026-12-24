@@ -247,7 +247,12 @@ class PlacementTests(TestCase):
         for path, fields, expected in (
             ('Show/Season 1/TVShow.NFO', {'show': 'x'}, 'tvshow'),
             ('Film/tvshow.nfo', {'movie': 'f'}, 'nfo'),
-        ):
+            ('shows/x/extras/TVShow.NFO', {'show': 'x', 'extra': True},
+             'extra_file'),
+            ('shows/x/extras/a.nfo', {'show': 'x', 'extra': True}, 'nfo'),
+            ('shows/x/extras/tvshow.nfo', {'show': 'x'}, 'tvshow'),
+            ('New/extras/tvshow.nfo', {'show': 'x', 'extra': True}, 'tvshow'),
+        ):  # fmt: skip
             with t.subTest('returns the kind of a Kodi .nfo file', path=path):
                 t.placement._path = path
                 t.placement._rule = rule(**fields)
