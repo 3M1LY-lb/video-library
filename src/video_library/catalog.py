@@ -733,12 +733,13 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
     Raises
     ------
     ValueError
-        `value` is not a text or not a regular expression.
+        `value` is not a text or not a regular expression, or its groups
+        nest too deep for Python.
     """
     if isinstance(value, str):
         try:
             return re.compile(value)
-        except re.error as error:
+        except (re.error, RecursionError) as error:
             raise ValueError(
                 f'bad {key} in the rule {match!r}: {error}'
             ) from error
