@@ -601,7 +601,7 @@ class PlanFolderTests(TestCase):
         for label, step, text in (
             ('another folder', swap_for_a_folder,
              (f'bad plan folder {t.root}: another folder took its place; '
-              'run the command again')),
+              'give a new folder')),
             ('a link', swap_for_a_link,
              f"[Errno 20] Not a directory: '{t.root}'"),
         ):  # fmt: skip

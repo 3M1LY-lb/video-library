@@ -730,7 +730,7 @@ class PlanFolderTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'another folder took its place; run the command again',
+                'another folder took its place; give a new folder',
             )
             t.assertEqual(os.mock_calls, [call.listdir(3)])
 

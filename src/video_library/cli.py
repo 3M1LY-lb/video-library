@@ -458,7 +458,8 @@ def _plan(arguments: Namespace) -> int:
 
 def _print_stop(stop: Exception) -> None:
     """Print the text of the stop of a plan, then each note of it on a
-    line of its own: a line for the catalog."""
+    line of its own: a line for the catalog, or the plan folder that
+    stays."""
     _print(f'plan stopped: {stop}')
     for line in getattr(stop, '__notes__', ()):
         _print(line)

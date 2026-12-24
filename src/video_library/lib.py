@@ -138,7 +138,7 @@ def plan_addition(addition: Addition, out: Path) -> Library:
     OSError
         A walk, a read, the make of the plan folder, or the write fails.
         A failed write removes its files, and then the plan folder when it
-        is empty.
+        is empty. A note of the error names a folder that stays.
     ValueError
         `out` exists, lies in the root, or holds it, or a walk, a read, a
         listing line, the catalog or the plan refuses.

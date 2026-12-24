@@ -4,7 +4,7 @@ import os
 import shutil
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
-from errno import ELOOP, ENXIO
+from errno import ELOOP, ENOTEMPTY, ENXIO
 from pathlib import Path, PurePosixPath
 from stat import S_ISLNK, S_ISREG
 from typing import BinaryIO
@@ -436,8 +436,9 @@ class PlanFolder:
             The text of each preview file by its path below `preview`.
         new
             Whether the plan folder must not exist yet. A failed write then
-            removes what it added, and the folder when it is empty. By
-            default the write also takes a folder that exists.
+            removes what it added, and the folder when it is empty. A note
+            of the error names a folder that another file keeps in place.
+            By default the write also takes a folder that exists.
 
         Raises
         ------
@@ -457,11 +458,9 @@ class PlanFolder:
         made = self._make(new)
         try:
             self._fill(files, preview, made, new)
-        except BaseException:
+        except BaseException as stop:
             if new:
-                # The call keeps a folder that holds a file.
-                with suppress(OSError):
-                    self._path.rmdir()
+                self._remove_folder(stop)
             raise
 
     def _make(self, new: bool) -> bool:
@@ -511,16 +510,22 @@ class PlanFolder:
     def _remove_folder(self, stop: BaseException) -> None:
         """Remove the plan folder. The call keeps a folder that holds a
         file, and gives `stop` a note that says so."""
-        raise NotImplementedError
+        try:
+            self._path.rmdir()
+        except OSError as error:
+            if error.errno == ENOTEMPTY:
+                stop.add_note(
+                    f'note: the folder {escaped(str(self._path))} stays, '
+                    'because it holds another file; give the next run a new '
+                    'folder'
+                )
 
     def _share(self, root: int) -> None:
         """Give the open plan folder `root`, which this run made, the shared
         folder mode. Raise BadFile when it holds an entry, because then it is
         not the folder that this run made."""
         if os.listdir(root):
-            raise BadFile(
-                'another folder took its place; run the command again'
-            )
+            raise BadFile('another folder took its place; give a new folder')
         with named(self._path):
             os.fchmod(root, os.fstat(root).st_mode | FOLDER_MODE)
 

@@ -3002,7 +3002,7 @@ another account owns the folder; give a new folder`. When another account
 owns the `preview` folder in it, the stop names the `preview folder`. When
 another folder that holds an entry takes the place of the folder that
 `plan` made, `plan` stops with `plan stopped: bad plan folder <plan folder>:
-another folder took its place; run the command again`. `plan` replaces the
+another folder took its place; give a new folder`. `plan` replaces the
 `preview` folder of an earlier plan. At a `preview` folder without
 `plan.tsv`, it stops with `plan stopped: bad plan folder <plan folder>: a
 preview folder without plan.tsv; give a new folder, or remove the preview
@@ -3669,7 +3669,9 @@ command again. Each stop line and its remedy:
 - `plan stopped: <reason>`: a walk, a read, or the plan stops. Fix what
   the line names. When the write of the plan folder fails, the command
   removes the files that it wrote. It then removes the folder when it is
-  empty.
+  empty. A folder that holds another file stays, and 1 more line says so:
+  `note: the folder <out> stays, because it holds another file; give the
+  next run a new folder`.
 
 After the write, the command prints each `skip:` line of the walks,
 `plan written to <out>`, the counts of `plan`, and the notes. Without
