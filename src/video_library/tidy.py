@@ -2106,7 +2106,8 @@ class Tidy(_Tidy):
         return (
             f'note: the plan writes no new {escaped(self._info_path)}, so it '
             f'does not record the choice --titles {self._title_choice}: '
-            f'{edit} that file and its text copy by hand'
+            f'{edit} that file and its text copy by hand, then run '
+            "'inspect scan' again"
         )
 
     @property

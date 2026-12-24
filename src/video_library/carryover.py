@@ -19,6 +19,7 @@ from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
     ATTRIBUTES,
+    OLD_FILES,
     STREAM_ATTRIBUTES,
     VALUE_LIMIT,
     Code,
@@ -416,12 +417,12 @@ class Carryover:
                         raise ValueError(
                             f'key {first}{others} of {name} in {info_path}: '
                             'a new INFO.yaml cannot hold it; take the line '
-                            'out of the old file and its copy'
+                            f'out of {OLD_FILES}'
                         )
                     raise ValueError(
                         f'{escaped(long[0])} of {name} in {info_path} over '
-                        f'{VALUE_LIMIT} characters: shorten the line in the '
-                        'old file and its copy'
+                        f'{VALUE_LIMIT} characters: shorten the line in '
+                        f'{OLD_FILES}'
                     )
                 entries[path] = attributes
         return entries
@@ -717,13 +718,13 @@ class Carryover:
                 raise ValueError(
                     f'crc32_verified {escaped(info.verified_on)} of '
                     f'{escaped(info_path)}: no date of the calendar; correct '
-                    'the line in the old file and its copy'
+                    f'the line in {OLD_FILES}'
                 ) from None
             if tested > self._run_date:
                 raise ValueError(
                     f'crc32_verified {escaped(info.verified_on)} of '
                     f'{escaped(info_path)}: after the date of this run; '
-                    'correct the line in the old file and its copy'
+                    f'correct the line in {OLD_FILES}'
                 )
         return info.verified_on
 
@@ -779,8 +780,7 @@ class Carryover:
                 raise ValueError(
                     f'{facts[folder]} of '
                     f'{escaped(Layout.of(folder).info)}: a collection folder '
-                    'holds no id; take the tmdb line out of the old file '
-                    'and its copy'
+                    f'holds no id; take the tmdb line out of {OLD_FILES}'
                 )
         return self._reached_folders(facts, 'tmdb', self._collection_folders)
 
@@ -806,7 +806,7 @@ class Carryover:
                 raise ValueError(
                     f'held_titles of {escaped(Layout.of(folder).info)}: a '
                     'film folder holds no held titles; take the held_titles '
-                    'line out of the old file and its copy'
+                    f'line out of {OLD_FILES}'
                 )
         return self._reached_folders(facts, 'held_titles', self._film_folders)
 
@@ -855,8 +855,8 @@ class Carryover:
                 raise ValueError(
                     f'{facts[old]} of {escaped(Layout.of(old).info)} '
                     f'reaches {len(files)} new files: {names}; take the '
-                    f'{key} line out of the old file and its copy, and give '
-                    f'each rule its {key}'
+                    f'{key} line out of {OLD_FILES}, and give each rule its '
+                    f'{key}'
                 )
         return folders
 
@@ -1238,7 +1238,8 @@ def old_info(
     except LimitError:
         raise ValueError(
             f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
-            'shorten the old file and its copy under the limit'
+            'shorten the old file and its copy under the limit, then scan '
+            'the drive again'
         ) from None
     except FileNotFoundError:
         raise ValueError(

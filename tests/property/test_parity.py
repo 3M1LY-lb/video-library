@@ -35,6 +35,13 @@ WAY_OUT = re.compile(
     rb'; (?:give ".+" the rule below|in the rule of "|the file holds )'
     rb'.*(?:\n(?:\[\[rule\]\]|(?:match|action|kept_entries) = .+))*\n'
 )
+# The output of the stop of `plan` at a late test date: the stop that the
+# reference also prints, then the new scan, which only the candidate prints.
+NEW_SCAN = re.compile(
+    rb'(?P<stop>plan stopped: crc32_verified [^;\n]+: after the date of this '
+    rb'run; correct the line in the old file and its copy)'
+    rb', then scan the drive again\n'
+)
 # A kept video, and a moved video with an old CRC32 value whose test date
 # is the date of the run.
 RUN_DATE = Show(
@@ -45,6 +52,8 @@ RUN_DATE = Show(
     moved=(Episode(2, 'kk', True),),
     verified=VERIFIED_ON,
 )
+# RUN_DATE with a test date after the date of the run.
+LATE_DATE = RUN_DATE._replace(faults=frozenset({'late date'}))
 # A moved video whose rule sets another group than its old entry.
 GROUP_BY_RULE = RUN_DATE._replace(
     moved=(Episode(2, 'kk', group='QQ'),), verified='', rule_group='RR'
@@ -233,6 +242,7 @@ class PlanParityTests(TestCase):
 
     @given(parity_inputs())
     @example(RUN_DATE)
+    @example(LATE_DATE)
     @example(GROUP_BY_RULE)
     @example(BOTH_FAULTS)
     @example(MERGED_DATES)
@@ -256,9 +266,10 @@ class PlanParityTests(TestCase):
         """With the candidate, `plan` gives the exit code, the printed
         lines, and each file of the plan folder that it gives with the
         reference: its table and each new INFO.yaml, byte for byte, or the
-        same stop apart from `WAY_OUT`."""
+        same stop apart from `WAY_OUT` or `NEW_SCAN`."""
         ret = parity(show)
-        stop = WAY_OUT.fullmatch(ret.candidate['stdout'])
+        printed = ret.candidate['stdout']
+        stop = WAY_OUT.fullmatch(printed) or NEW_SCAN.fullmatch(printed)
         known = {'stdout': stop['stop'] + b'\n'} if stop else {}
         t.assertEqual(ret.candidate | known, ret.reference)
 

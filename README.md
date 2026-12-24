@@ -1503,8 +1503,9 @@ changes no mode and no owner.
   each rule of the folder the same tmdb`, and when a rule gives another id
   than the old file of its folder, such as with `other TMDb id for
   shows/x/INFO.yaml: the old file holds 7, the rule gives 8; give the rule
-  tmdb = 7, or correct the old file`. The old file on the drive holds the
-  id, so correct a wrong id there and in its text copy.
+  tmdb = 7, or correct the old file and its copy, then scan the drive
+  again`. The old file on the drive holds the id, so correct a wrong id
+  there and in its text copy, then scan the drive again.
 - A rule of a show can set `held_titles`, which records that the show keeps
   the episode titles of its file names in place of the titles of the
   database. It is an exception for 1 show, such as one with titles that
@@ -1805,7 +1806,8 @@ changes no mode and no owner.
   with `the file holds no entry of a kept video: take the key out of
   kept_entries`. `plan` also stops at a key of `kept_entries` that the
   old file holds more than once, with `key <key> more than once in
-  <INFO.yaml>: keep one block of it in the old file and its copy`.
+  <INFO.yaml>: keep one block of it in the old file and its copy,
+  then scan the drive again`.
 - `plan` stops with `kept videos without kept entries: <paths>;
   kept_entries leaves out an entry of each; give "<INFO.yaml>" the rule
   below, above each rule that fits it` when a new
@@ -1852,8 +1854,8 @@ changes no mode and no owner.
   the old file from its text copy when the folder holds a kept video,
   and a missing or unreadable copy stops `plan`. `plan` then cannot tell
   which entries the plan drops. Add the copy, or correct the old file on
-  the drive and its copy to the lines that the tool writes, and run
-  `plan` again. When the
+  the drive and its copy to the lines that the tool writes, scan the
+  drive again, and run `plan` again. When the
   rule of `shows/x/INFO.yaml` in the second recipe of "Two copies of an
   episode" leaves out `kept_entries`, `plan` stops
   with `kept videos without kept entries: shows/x/x.s01e02.second.mkv;
@@ -1998,8 +2000,8 @@ changes no mode and no owner.
   `INFO.yaml` over 1048576 bytes. `plan` also stops at a `crc32_verified`
   date after the date of the run, `--verified-on`, with `crc32_verified
   <date> of <old INFO.yaml>: after the date of this run; correct the line
-  in the old file and its copy`. Another error of the read of the old file stops
-  `plan` with its own text.
+  in the old file and its copy, then scan the drive again`. Another error of
+  the read of the old file stops `plan` with its own text.
   The new `INFO.yaml` of a placed film below `movies/` keeps the old
   `show`, `collection` and `order` of the film, also in a renamed
   folder and when the rule of the old file sets `kept_entries`, unless
@@ -2029,17 +2031,20 @@ changes no mode and no owner.
   old folder keeps a video and loses its `INFO.yaml`, the id reaches no
   new file. `plan` stops when two old files
   give two ids to one folder, such as with `two old TMDb ids for
-  movies/f1/INFO.yaml: 7, 8; correct the old files`, when the id of an old
+  movies/f1/INFO.yaml: 7, 8; correct each old file and its copy, then scan
+  the drive again`, when the id of an old
   file reaches no new `INFO.yaml`, such as with `TMDb id 7 of
   shows/x/INFO.yaml reaches no new INFO.yaml; keep the old file`, and when
   it reaches two or more new files, such as with `TMDb id 7 of
   shows/x/INFO.yaml reaches 2 new files: shows/y/INFO.yaml,
   shows/z/INFO.yaml; take the tmdb line out of the old file and its copy,
-  and give each rule its tmdb`. A collection folder holds no id: `plan`
+  then scan the drive again, and give each rule its tmdb`. A collection
+  folder holds no id: `plan`
   gives none to its `INFO.yaml`, and it stops when it reads an old
   `INFO.yaml` of a collection folder with the line, such as with `TMDb id
   7 of movies/c/INFO.yaml: a collection folder holds no id; take the tmdb
-  line out of the old file and its copy`. An id that only an extra takes
+  line out of the old file and its copy, then scan the drive
+  again`. An id that only an extra takes
   to the `extras` folder of a collection reaches no new file. `plan` stops
   at a line of another form, and `check` tests the same form in a planned
   `INFO.yaml`.
@@ -2054,11 +2059,13 @@ changes no mode and no owner.
   INFO.yaml; keep the old file`, and when it reaches two or more new files,
   such as with `held_titles of shows/x/INFO.yaml reaches 2 new files:
   shows/y/INFO.yaml, shows/z/INFO.yaml; take the held_titles line out of the
-  old file and its copy, and give each rule its held_titles`. A film folder
+  old file and its copy, then scan the drive again, and give each rule its
+  held_titles`. A film folder
   and a collection folder hold no such line: `plan` stops when it reads an
   old `INFO.yaml` of one with the line, such as with `held_titles of
   movies/f1/INFO.yaml: a film folder holds no held titles; take the
-  held_titles line out of the old file and its copy`. A version of the tool
+  held_titles line out of the old file and its copy, then scan the drive
+  again`. A version of the tool
   from before this line stops at it.
 - The entry of a video that stays in its folder stays there. When an entry
   leaves a folder that keeps a video, that folder gets a new `INFO.yaml`

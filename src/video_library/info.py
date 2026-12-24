@@ -51,8 +51,12 @@ HELD_LINE = 'held_titles: true'
 # The way out of a line of the key `held_titles` that no read takes.
 _HELD_WAY = (
     f'; write the line {HELD_LINE} 1 time, or remove it, in the file and '
-    'each copy of it'
+    'each copy of it, then scan the drive again'
 )
+# The place of an edit by hand in the way out of a stop. An edit can change
+# the size of the file, and `plan` stops at a copy of another size than the
+# listed one.
+OLD_FILES = 'the old file and its copy, then scan the drive again'
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
@@ -607,7 +611,7 @@ class InfoTitle:
                 raise ValueError(
                     f'other TMDb id for {escaped(self._info)}: the old file '
                     f'holds {self._old_id}, the rule gives {ident}; give the '
-                    f'rule tmdb = {self._old_id}, or correct the old file'
+                    f'rule tmdb = {self._old_id}, or correct {OLD_FILES}'
                 )
         return next(iter(self._rule_ids), None)
 
@@ -625,7 +629,8 @@ class InfoTitle:
                 raise ValueError(
                     f'two old TMDb ids for {escaped(self._info)}: '
                     f'{min(self._old_ids[0], ident)}, '
-                    f'{max(self._old_ids[0], ident)}; correct the old files'
+                    f'{max(self._old_ids[0], ident)}; correct each old file '
+                    'and its copy, then scan the drive again'
                 )
         return next(iter(self._old_ids), None)
 
@@ -734,15 +739,15 @@ class InfoTitle:
         if long:
             raise ValueError(
                 f'{long[0]} of {info_path} over {VALUE_LIMIT} characters: '
-                'shorten the line in the old file and its copy'
+                f'shorten the line in {OLD_FILES}'
             )
         collection = rule.collection or old.collection
         order = rule.order or old.order
         if order and not collection:
             raise ValueError(
                 f'order {escaped(order)} of {info_path} without a collection: '
-                'a new INFO.yaml cannot hold it; take the line out of the old '
-                'file and its copy'
+                'a new INFO.yaml cannot hold it; take the line out of '
+                f'{OLD_FILES}'
             )
         return rule.show or old.show, collection, order
 
@@ -755,8 +760,8 @@ class InfoTitle:
         )
         return ValueError(
             'two sets of show, collection, order for '
-            f'{escaped(self._info)}: {"; ".join(texts)}; correct the old '
-            'files or the rules'
+            f'{escaped(self._info)}: {"; ".join(texts)}; correct the '
+            'rules, or each old file and its copy, then scan the drive again'
         )
 
 
@@ -983,7 +988,7 @@ class InfoText:
             key = escaped(min(repeated)[:VALUE_LIMIT])
             raise ValueError(
                 f'key {key} more than once in {escaped(self._path)}: keep one '
-                'block of it in the old file and its copy'
+                f'block of it in {OLD_FILES}'
             )
 
     @property
@@ -1015,7 +1020,7 @@ class InfoText:
             key = escaped(repeated[0][:VALUE_LIMIT])
             raise ValueError(
                 f'crc32 key {key} more than once in {escaped(self._path)}: '
-                'keep one line of it in the old file and its copy'
+                f'keep one line of it in {OLD_FILES}'
             )
         return {_unquoted(name): _unquoted(value) for name, value in pairs}
 
@@ -1090,7 +1095,7 @@ class InfoText:
                     number,
                     line,
                     '; remove the raw control character from the file and '
-                    'each copy of it',
+                    'each copy of it, then scan the drive again',
                 )
             key = line.partition(':')[0]
             way_out = _HELD_WAY if key == 'held_titles' else ''
