@@ -11,26 +11,73 @@ class DamageRecordTests(TestCase):
     """Unit tests for video_library.health.DamageRecord."""
 
     def setUp(t) -> None:
-        t.damage_record = DamageRecord(
-            [
-                'cut.mkv\t10\tpath\t/x/cut.mkv [compare.txt:7 TRUNCATED]',
-                'short.mkv\t10\tpath\t/x/short.mkv [notes:1 short copy, 62 %]',
-                'odd.mkv\t10\tpath\t/x/odd.mkv [notes:2 full size, suspect]',
-                'other.mkv\t10\tpath\t/x/other.mkv [notes:3]',
-            ]
-        )
+        t.damage_record = DamageRecord([])
 
     def test_reasons(t) -> None:
-        ret = t.damage_record.reasons
-        t.assertEqual(
-            ret,
-            {
-                'cut.mkv': 'truncated',
-                'short.mkv': 'short copy',
-                'odd.mkv': 'suspect',
-                'other.mkv': 'damaged',
-            },
-        )
+        with t.subTest('raises ValueError on a record out of form'):
+            t.damage_record._fault = 'the fault'
+
+            with t.assertRaises(ValueError) as caught:
+                t.damage_record.reasons
+
+            t.assertEqual(str(caught.exception), 'the fault')
+
+        with t.subTest('returns the short reason of each path'):
+            t.damage_record.__dict__.pop('reasons', None)
+            t.damage_record._fault = ''
+            t.damage_record._fields = {
+                1: ['cut.mkv', '10', 'path', 'x [compare.txt:7 TRUNCATED]'],
+                2: ['short.mkv', '10', 'path', 'x [notes:1 short copy, 62 %]'],
+                3: ['odd.mkv', '10', 'path', 'x [notes:2 full size, suspect]'],
+                4: ['other.mkv', '10', 'path', 'x [notes:3]'],
+            }
+
+            ret = t.damage_record.reasons
+
+            t.assertEqual(
+                ret,
+                {
+                    'cut.mkv': 'truncated',
+                    'short.mkv': 'short copy',
+                    'odd.mkv': 'suspect',
+                    'other.mkv': 'damaged',
+                },
+            )
+
+    def test__fault(t) -> None:
+        row = ['a', '1', 'path', 'x']
+        with t.subTest('gives the fault of a double path'):
+            t.damage_record._fields = {1: row, 2: row}
+            t.damage_record._double_path_fault = 'double path'
+
+            ret = t.damage_record._fault
+
+            t.assertEqual(ret, 'double path')
+
+    @patch(f'{SRC}.double_path_fault', autospec=True)
+    def test__double_path_fault(t, double_path_fault: Mock) -> None:
+        t.damage_record._paths_by_line = {1: 'a', 2: 'b'}
+
+        ret = t.damage_record._double_path_fault
+
+        t.assertEqual(ret, double_path_fault.return_value)
+        double_path_fault.assert_called_once_with('damage', {1: 'a', 2: 'b'})
+
+    def test__paths_by_line(t) -> None:
+        t.damage_record._fields = {1: ['a', '1'], 2: ['b', '1']}
+
+        ret = t.damage_record._paths_by_line
+
+        t.assertEqual(ret, {1: 'a', 2: 'b'})
+
+    @patch(f'{SRC}.row_fields', autospec=True)
+    def test__fields(t, row_fields: Mock) -> None:
+        t.damage_record._lines = ['a', 'b']
+
+        ret = t.damage_record._fields
+
+        t.assertEqual(ret, row_fields.return_value)
+        row_fields.assert_called_once_with(['a', 'b'], header=False)
 
 
 class Crc32TableTests(TestCase):

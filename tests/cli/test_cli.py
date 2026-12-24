@@ -1532,6 +1532,54 @@ class PlanCommandTests(TestCase):
                 info = t.out / 'preview/shows/show.one/INFO.yaml'
                 t.assertEqual(info.read_text().count(mark), count)
 
+    def test_plan_damage_double_path(t) -> None:
+        film = 'movies/film.one.2001/film.one.2001.mkv'
+        row = f'{film}\t10\tpath\t/x [compare.txt:1 TRUNCATED]\n'
+
+        # Two cycles, because the way out changes the record.
+        t.inputs['damage'].write_text(f'{row}{film}\t10\tpath\tsuspect\n')
+        stopped = run(*t.plan_arguments)
+
+        t.assertEqual(stopped.returncode, 1, stopped.stderr)
+        t.assertEqual(
+            stopped.stdout,
+            f'plan stopped: the damage file names a path twice: {film}; '
+            'keep 1 of line 1 and line 2\n',
+        )
+        t.assertFalse(t.out.exists())
+
+        t.inputs['damage'].write_text(row)
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
+    def test_plan_damage_empty_lines(t) -> None:
+        row = t.inputs['damage'].read_text()
+        film = 'movies/film.one.2001/film.one.2001.mkv'
+        other = f'{film}\t10\tpath\tsuspect\n'
+        for label, text in (
+            ('an empty line between 2 rows', f'{row}\n{other}'),
+            ('2 empty lines at the end', f'{row}\n\n'),
+        ):
+            with t.subTest('passes', record=label):
+                t.inputs['damage'].write_text(text)
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+
+        with t.subTest('counts the empty lines in a stop'):
+            t.inputs['damage'].write_text(f'{row}\n\n{other}{other}')
+
+            ret = run(*t.plan_arguments)
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'plan stopped: the damage file names a path twice: {film}; '
+                'keep 1 of line 4 and line 5\n',
+            )
+
     def test_plan_episode_thumb(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
         advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-www.x.example'
