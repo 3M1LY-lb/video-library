@@ -49,6 +49,11 @@ _OLDEST = (18, 3)
 _VERSION_SECONDS = 10
 _VERSION_SIZE = 4096
 _KILL_SECONDS = 10
+_NOT_IN_A_FORMAT = re.compile('[^A-Za-z0-9 .,+/()_-]')
+_FORMAT_LENGTH = 80
+_LANGUAGE = '[A-Za-z0-9-]{1,35}'
+_MAX_TRACKS = 64
+_MAX_CELLS = 8192
 _CHUNK = 65536
 
 
@@ -423,7 +428,64 @@ class _Report:
 
     @property
     def cells(self) -> 'StreamCells':
-        raise NotImplementedError
+        """The cells of the video. Raises _Failed for a report of another
+        form and for cells above a limit."""
+        cells = StreamCells(
+            container=self._container,
+            video_format=_format_of(self._video.get('Format')),
+            width=self._size_cells[0],
+            height=self._size_cells[1],
+            bit_depth=_whole(self._video.get('BitDepth'), '[0-9]{1,2}'),
+            hdr_format=_format_of(self._video.get('HDR_Format')),
+            audio=self._audio,
+        )
+        if len('\t'.join(cells)) > _MAX_CELLS:
+            raise _Failed(Cause.LONG_CELLS)
+        return cells
+
+    @property
+    def _container(self) -> str:
+        """The cell of the container, empty for a report without a name of
+        a format, a video track and an audio track. Raises _Failed for each
+        other report that gives an empty cell."""
+        name = self._first('General').get('Format', '')
+        container = _format_of(name)
+        if not container and (name != '' or self._holds_streams):
+            raise _Failed(Cause.NOT_A_REPORT)
+        return container
+
+    @property
+    def _holds_streams(self) -> bool:
+        """Whether the report has a video track or an audio track."""
+        return bool(self._of_type('Video') or self._of_type('Audio'))
+
+    @property
+    def _size_cells(self) -> tuple[str, str]:
+        """The width and the height, or 2 empty cells when 1 is missing."""
+        width = _whole(self._video.get('Width'), '[0-9]{1,5}')
+        height = _whole(self._video.get('Height'), '[0-9]{1,5}')
+        return (width, height) if width and height else ('', '')
+
+    @property
+    def _audio(self) -> str:
+        """The cell of the audio tracks."""
+        tracks = self._of_type('Audio')
+        if len(tracks) > _MAX_TRACKS:
+            raise _Failed(Cause.MANY_TRACKS)
+        return ' | '.join(map(_audio_track, tracks))
+
+    @property
+    def _video(self) -> dict[str, Any]:
+        """The first video track."""
+        return self._first('Video')
+
+    def _first(self, kind: str) -> dict[str, Any]:
+        """Return the first track of type `kind`, or an empty one."""
+        return next(iter(self._of_type(kind)), {})
+
+    def _of_type(self, kind: str) -> list[dict[str, Any]]:
+        """Return the tracks of type `kind`."""
+        return [t for t in self._tracks if t.get('@type') == kind]
 
     @cached_property
     def _tracks(self) -> list[dict[str, Any]]:
@@ -463,6 +525,34 @@ class _Report:
             return loads(self._output.decode('utf-8'))
         except (ValueError, RecursionError) as error:
             raise _Failed(Cause.NOT_A_REPORT) from error
+
+
+def _format_of(value: Any) -> str:
+    """Return the cell of a format name, with `_` for each character that
+    a format name does not hold."""
+    if not isinstance(value, str):
+        return ''
+    return _NOT_IN_A_FORMAT.sub('_', value)[:_FORMAT_LENGTH].strip(' ')
+
+
+def _whole(value: Any, form: str) -> str:
+    """Return `value` when the whole of it has the form of the pattern
+    `form`, or no text."""
+    if isinstance(value, str) and re.fullmatch(form, value, re.ASCII):
+        return value
+    return ''
+
+
+def _audio_track(track: dict[str, Any]) -> str:
+    """Return the language, the format, the channels and the title of 1
+    audio track. The title is `Atmos` or empty, never the text of the
+    video."""
+    language = _whole(track.get('Language'), _LANGUAGE)
+    channels = _whole(track.get('Channels'), '[0-9]{1,3}')
+    title = track.get('Title')
+    atmos = isinstance(title, str) and 'atmos' in title.lower()
+    cells = (language, _format_of(track.get('Format')), channels)
+    return ':'.join((*cells, 'Atmos' if atmos else ''))
 
 
 class StreamCells(NamedTuple):
