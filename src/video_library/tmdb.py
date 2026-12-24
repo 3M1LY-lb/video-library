@@ -342,8 +342,8 @@ class Cache:
             The folder of `kind` cannot be read.
         ValueError
             The folder of `kind` is a symbolic link, the pin file cannot be
-            read or breaks its form, or the pinned entry states another
-            year than `year`.
+            read or breaks its form, or, as `OtherYear`, the pinned entry
+            states another year than `year`.
         """
         wanted = slug(name)
         pinned = self._pins.ids.get(f'{kind}:{wanted}')
@@ -353,7 +353,7 @@ class Cache:
                     stated = self._stored(kind, pinned).year
                     if stated not in (None, year):
                         shown = 'film' if kind == 'movie' else kind
-                        raise ValueError(
+                        raise OtherYear(
                             f'pin {kind}:{wanted} holds id {pinned} of year '
                             f'{stated}, not {year}; remove the pin with '
                             f"'lookup pin --kind {shown} --name {wanted} "

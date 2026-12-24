@@ -370,13 +370,13 @@ class Folder:
         """The name and the year word as the folder name writes them, without
         the order tag of a film of a collection. A name that does not end in
         a dot and its year, such as `F1 (2001)`, stays whole."""
-        words, _, year = self._untagged.rpartition('.')
+        words, _, year = self.untagged.rpartition('.')
         if self._title_name.year and year == str(self._title_name.year):
             return words, year
-        return self._untagged, None
+        return self.untagged, None
 
     @cached_property
-    def _untagged(self) -> str:
+    def untagged(self) -> str:
         """The folder name as written, without `_order_tag`."""
         return self._name.removeprefix(self._order_tag)
 

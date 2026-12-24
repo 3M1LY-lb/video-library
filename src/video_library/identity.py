@@ -17,7 +17,7 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .catalog_text import key_lines
 from .film import Film
-from .film_folder import FilmFolder
+from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle
 from .folder_name import FolderName
 from .kodi import clean_title
@@ -30,7 +30,7 @@ from .records import record_fields
 from .release_name import ReleaseName
 from .show_folder import ShowFolder, show_id
 from .show_title import ShowTitle, show_keys
-from .tmdb import Cache, Entry, Miss, pin_command
+from .tmdb import Cache, Entry, Miss, OtherYear, pin_command
 from .tree import Folder, Holdings, LibraryTree
 
 _STOPS = (OSError, ValueError)
@@ -893,50 +893,95 @@ class Identity:
     @cached_property
     def _holder_questions(self) -> list[list[str]]:
         """The question of each folder that holds the film, apart from the
-        replaced film folder, without `--label`."""
-        if self._kind.key != 'movie' or 'label' in self._keys:
+        replaced film folder and from each folder that the flags settle."""
+        if self._kind.key != 'movie':
             return []
         return [
-            record_fields(
-                'question: the library holds the title: --label <word>',
-                path=folder.path,
-                holds=_key_text(folder),
-            )
+            record_fields(question, path=folder.path, holds=_key_text(folder))
             for folder in self.held
                 if folder.path != self._replaced_folder
+            for question in [self._holder_question(folder)]
+                if question
         ]  # fmt: skip
 
     def _holder_question(self, folder: Folder) -> str:
         """Return the question of a folder that holds the film, or an empty
         text when `--label` settles it."""
-        raise NotImplementedError
+        question = self._film_question(folder)
+        if question or 'label' in self._keys:
+            return question
+        return 'question: the library holds the title: --label <word>'
 
     def _film_question(self, folder: Folder) -> str:
         """Return the question of a folder that holds the film and that a
         copy cannot join yet, or an empty text."""
-        raise NotImplementedError
+        if not self._name_form or folder.path == self.film_folder:
+            return ''
+        film = FilmFolder(folder.untagged, self._cache)
+        holds = self._holds_film(film)
+        ident = self._answer.entry.id
+        if holds is None:
+            return (
+                'question: the cache does not tell the film of the folder: '
+                f'{pin_command(film.title, ident, kind="film")} for this film '
+                f'(for another film, its id), then --id {ident}'
+            )
+        return self._name_question(folder, film) if holds else ''
 
     def _holds_film(self, film: FilmFolder) -> bool | None:
         """Return whether the cache finds the film of the entry for the name
         of a film folder. None stands for a title of the film for which the
         cache finds no single film."""
-        raise NotImplementedError
+        entry = self._answer.entry
+        # The cache also finds a film of another year by the title alone.
+        if film.year and entry.year and film.year != entry.year:
+            return False
+        try:
+            return film.id == entry.id
+        except Miss:
+            holds = None
+        except OtherYear:
+            holds = film.year == entry.year or None
+        return holds if slug(film.title) in entry.names else False
 
     def _name_question(self, folder: Folder, film: FilmFolder) -> str:
         """Return the question of the folder of `film` when it lacks its
         library name or lies in a collection, or an empty text."""
-        raise NotImplementedError
+        head = 'question: the library holds the film at another name: '
+        name = film.library_name(self._answer.entry)
+        in_collection = folder.place.in_film
+        if folder.untagged == name and not in_collection:
+            return ''
+        if self._joins and 'label' in self._keys:
+            return ''
+        if self._joins or self._name_taken(folder, name):
+            return f'{head}merge its 2 folders by hand'
+        if folder.untagged == name:
+            return _collection_question(folder.place.top)
+        # `tidy` stops at such a folder, or asks for its year.
+        if (
+            in_collection
+            or len(film_videos(folder.path, self._listed_paths)) > 1
+            or (film.year and not self._answer.entry.year)
+        ):
+            return f'{head}rename its folder by hand to {name}'
+        return f'{head}{_rename_way(folder.untagged, name)}'
 
     @cached_property
     def _joins(self) -> bool:
         """Whether the copy joins a folder of the library: the film folder of
         the rule."""
-        raise NotImplementedError
+        return self.film_folder in self._tree.folders
 
     def _name_taken(self, folder: Folder, name: str) -> bool:
         """Return whether another folder beside `folder` has the library name
         `name`, apart from an order tag."""
-        raise NotImplementedError
+        # `tidy` compares the slug of each other folder with the new name.
+        return any(
+            slug(other.untagged) == name
+            for other in self._tree.sub_folders[folder.path.rpartition('/')[0]]
+                if other.path != folder.path
+        )  # fmt: skip
 
     @cached_property
     def _replaced_folder(self) -> str:
@@ -1353,6 +1398,21 @@ def _known_type(path: str) -> bool:
         or extension in SUBTITLES | IMAGES
         or extension == 'nfo'
         or file.name == 'INFO.yaml'
+    )
+
+
+def _collection_question(name: str) -> str:
+    """Return the question of a film with its library name in the collection
+    folder `name`."""
+    head = 'question: the library holds the film in a collection: '
+    if slug(name) != name:
+        return (
+            f'{head}rename the collection folder by hand to dotted words of '
+            'a-z and 0-9'
+        )
+    return (
+        f'{head}give the --custom-collection of its path, and the --order '
+        'where its name has one'
     )
 
 

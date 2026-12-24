@@ -518,24 +518,24 @@ class FolderTests(TestCase):
         ):
             with t.subTest(name):
                 vars(t.folder).pop('_key_words', None)
-                t.folder._untagged = name
+                t.folder.untagged = name
                 t.folder._title_name = Mock(spec=['year'], year=year)
 
                 ret = t.folder._key_words
 
                 t.assertEqual(ret, expected)
 
-    def test__untagged(t) -> None:
+    def test_untagged(t) -> None:
         for name, tag, expected in (
             ('010.0.g.2002', '010.0.', 'g.2002'),
             ('010.0.f', '', '010.0.f'),
         ):
             with t.subTest(name):
-                vars(t.folder).pop('_untagged', None)
+                vars(t.folder).pop('untagged', None)
                 t.folder._name = name
                 t.folder._order_tag = tag
 
-                ret = t.folder._untagged
+                ret = t.folder.untagged
 
                 t.assertEqual(ret, expected)
 
