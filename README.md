@@ -3801,8 +3801,8 @@ question: no cache entry: lookup take --answer <file> or --id <id>
 question: <n> cache entries: --id <id>
 question: the name gives <year> and the cache gives <year>: --id <id>
 question: Kodi cuts words of the arrival name, and the cache holds no '<words>'
-  of <year>, but '<title>' of <year>: --id <id> for that title, or
-  lookup take --answer <file> for '<words>'
+  [of <year>], but '<title>' of <year>: --id <id> for that title (for another
+  title, its id), or lookup take --answer <file> for '<words>'
 question: the library holds the title: --label <word>
 question: the library holds the film at another name: run tidy on it first
 question: the library holds the film at another name:
@@ -3905,13 +3905,18 @@ exact name goes before such a title. When 2 entries or 2 titles fit,
 a question names a pin. An arrival name that joins the words of a title,
 such as `Wordword.2001`, does not match: give `--id`.
 
-A word that Kodi cuts, such as `extended` or `3d`, is a word of the title when
-it stands before the year. `identify` first looks for the whole title, such as
-`Tale Extended` for `Tale.Extended.2001.1080p`. When the cache holds only
+A word that Kodi cuts, such as `extended` or `3d`, can be a word of the title
+when it stands before the year. `identify` first looks for the whole title, such
+as `Tale Extended` for `Tale.Extended.2001.1080p`. When the cache holds only
 `Tale`, it asks: give `--id` when the arrival is that film, or hand over the
 answer for the whole title. A word after the year gives no question, and
-neither does a 3D part such as `3D.HSBS`. A name without a year goes to `Tale`
-without a question, unless the cache holds `Tale Extended`.
+neither does a 3D part of which Kodi cuts each word, such as `3D.HSBS`. The
+layout word `Tab` or `OU` before `3D` stays a word of the title, also behind a
+word that Kodi cuts, as in `Tale.Extended.Tab.3D`. A name without a year gives
+no question when no film has the whole name as its title. In the name of a
+series, the season word ends the title as a year does, so `Show.X.Extended.S01`
+gives the same question beside a cached `Show X`. When the cache holds no year
+for that series, the question says `without a year` in place of `of <year>`.
 
 When 2 names are equal only after the article `the`, `a`, or `an` at the
 start goes, or `the` at the end goes, `identify` asks, such as `The Film X`

@@ -21,7 +21,7 @@ from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle, misread_question, year_words
 from .folder_name import FolderName, TitleRead, read_title
-from .kodi import dated_text, kept_title
+from .kodi import dated_text, kept_title, spaced
 from .library_name import LibraryName
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, joined, long_names, slug, symbol_note
@@ -264,9 +264,12 @@ class Identity:
 
     @cached_property
     def _ends_title(self) -> bool:
-        """Whether a year ends the title of the folder name. Without it,
-        words that Kodi cuts can be release words."""
-        return bool(self._name_read[1])
+        """Whether a year ends the title of the folder name, or a season word
+        the title of a series. Without it, words that Kodi cuts can be
+        release words."""
+        if self._name_read[1]:
+            return True
+        return self._kind.key == 'show' and len(self._show_texts) > 1
 
     @cached_property
     def _kept_names(self) -> list[str]:
@@ -280,20 +283,26 @@ class Identity:
     def _names(self) -> list[str]:
         """Each title of the folder name with the words that Kodi cuts, the
         longest first; the `_kept_names` when Kodi cuts none."""
-        if self._kind.key == 'movie' and self._title_read.cut:
-            return [self._title_read.title]
-        return self._kept_names
+        title, cut, _ = self._title_read
+        if not cut:
+            return self._kept_names
+        if self._kind.key == 'movie':
+            return [title]
+        return [*self._show_texts[:-1], title]
 
     @cached_property
     def _title_read(self) -> TitleRead:
-        """The titles of the text before the year."""
-        return read_title(self._name_read[0])
+        """The titles of the text before the year; for a series, of the last
+        of `_show_texts`."""
+        if self._kind.key == 'movie':
+            return read_title(self._name_read[0])
+        return read_title(self._show_texts[-1])
 
     @cached_property
     def _show_texts(self) -> list[str]:
         """The `show_names` of the text before the year, with the words that
         Kodi cuts."""
-        raise NotImplementedError
+        return ReleaseName(spaced(self._name_read[0])).show_names
 
     @cached_property
     def _held_titles(self) -> list[str]:
