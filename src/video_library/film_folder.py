@@ -239,7 +239,7 @@ class FilmFolder:
             Kodi does not read the library name whole and a video has the
             name of the folder, with or without a 3D label, or when the
             library name holds a 3D part and a video has that label; or an
-            empty text.
+            empty text, also at the name of `other_film`.
 
         Raises
         ------
@@ -248,7 +248,7 @@ class FilmFolder:
         ValueError
             The cache folder is a symbolic link.
         """
-        if not self._has_hand_form(entry):
+        if not self._has_hand_form(entry) or self.other_film(entry):
             return ''
         stems = [
             slug(video.rpartition('/')[2].rpartition('.')[0])
@@ -277,6 +277,45 @@ class FilmFolder:
             and not count_3d_parts(self._name)
             and not name.misreading
         )
+
+    def other_film(self, entry: Entry) -> Entry | None:
+        """Return another film whose library name is the name of the folder.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the film that the folder holds.
+
+        Returns
+        -------
+        Entry | None
+            The first other film of the cache with that library name, or None,
+            also when it is the library name of `entry`.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        if self.library_name(entry) == slug(self._name):
+            return None
+        return next(
+            (
+                film
+                for film in self._named_films
+                    if film.id != entry.id
+                    and self.library_name(film) == slug(self._name)
+            ),
+            None,
+        )  # fmt: skip
+
+    @property
+    def _named_films(self) -> list[Entry]:
+        """Each film of the cache with the title of the name, and each of
+        `_ending_films`."""
+        return [*self._cache.named('movie', self.title), *self._ending_films]
 
 
 def film_videos(folder: str, paths: Iterable[str]) -> list[str]:

@@ -4703,9 +4703,22 @@ The folder name is the only record of the name by hand. `tidy` keeps it while
 the folder has a library name of that form, and the video has the name of the
 folder, with or without a 3D label. It then prints a `note:` line with the title
 of the database. The name by hand can be the words that Kodi reads, such as
-`tale.2001`. Kodi can then take the film for another film of that name. So can
-the tool: `identify` can file an arrival of that other film into the folder,
-and `tidy` can take a folder of that film for this film.
+`tale.2001`, until the cache holds another film of that name. Kodi can take the
+film for that other film. `tidy` then keeps the name no longer and prints 1
+`question:` line, wrapped here:
+
+```text
+question: a pin gives the name <name> to the film '<title>', and it is the
+  name of the film '<title>' of <year>: when the folder holds '<title>', give
+  the name to it with '<pin>'; else write the rule of the film by hand, with
+  another movie name that holds the year and no 3D part, and that Kodi reads
+  whole, pin that name with '<pin>', and then run the first command
+```
+
+When the folder holds the other film, the first command ends the question. Else
+follow the 3 steps above with another name, such as `tale.long.2001`. The first
+command then gives the old name to the other film, so that a later folder of
+that name counts as that film.
 
 The question covers only a name that Kodi cuts. `tidy` does not ask about a
 title that `check` refuses for another reason, such as the word `sample`.

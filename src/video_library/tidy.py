@@ -2364,6 +2364,8 @@ class FilmTidy(_Tidy):
                 other=self._name_owner,
             )
             return printed(fields)
+        if self._taken_question:
+            return self._taken_question
         if self._label_fault:
             return (
                 f'question: {escaped(self._copies[0])} is a 3D copy, and '
@@ -2376,6 +2378,65 @@ class FilmTidy(_Tidy):
                 "take the word out, then run 'inspect scan' and 'tidy' again"
             )
         return self._misread_question or super().question
+
+    @property
+    def _taken_question(self) -> str:
+        """The question of a film that needs a name by hand, in a folder with
+        the library name of `_name_film`, or ''. Raises as `_entry`
+        does."""
+        if self._name_film is None or not self._needs_hand_name:
+            return ''
+        question = (
+            f'question: a pin gives the name {slug(self._name)} to the film '
+            f"'{self._entry.title}', and it is the name of the film "
+            f"'{self._name_film.title}'{_film_year(self._name_film)}: when "
+            f"the folder holds '{self._name_film.title}', give the name to it "
+            f"with '{self._name_pin}'; else {self._hand_rule}, pin that name "
+            "with 'lookup pin --kind film --name <movie> --id "
+            f"{self._entry.id}', and then run the first command"
+        )
+        return printed(record_fields(question, path=self._folder))
+
+    @property
+    def _hand_rule(self) -> str:
+        """The step that gives the film a name by hand."""
+        return (
+            'write the rule of the film by hand, with '
+            f'{self._label_words}another movie name that holds the year and '
+            'no 3D part, and that Kodi reads whole'
+        )
+
+    @property
+    def _name_pin(self) -> str:
+        """The command that gives the name of the target folder to
+        `_name_film`."""
+        return pin_command(
+            self._name, self._name_film.id, kind='film', replace=True
+        )
+
+    @cached_property
+    def _name_film(self) -> Entry | None:
+        """The other film whose library name is the name of the target folder
+        (`FilmFolder.other_film`). Raises as `_entry` does."""
+        return self._film_folder.other_film(self._entry)
+
+    @property
+    def _needs_hand_name(self) -> bool:
+        """Whether `check` refuses the library name of the film: Kodi does
+        not read it whole, or it holds a 3D part beside a 3D label. Raises as
+        `_entry` does."""
+        return bool(
+            FolderName(self._movie).misreading
+            or (self._label and count_3d_parts(self._movie))
+        )
+
+    @property
+    def _label_words(self) -> str:
+        """The words of a rule by hand for the 3D label of the video, or
+        ''."""
+        if not self._label:
+            return ''
+        return f'the key label = {toml_value(self._label)} and '
 
     @property
     def _misread_question(self) -> str:
