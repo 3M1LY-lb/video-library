@@ -2931,6 +2931,7 @@ def _no_text(
     size: int | None = None,
     *,
     cut: bool = False,
+    encoding: str = 'utf-8',
 ) -> str:
     """Return the text of an INFO.yaml without an entry for the listed file
     at `path`: the plan of a tidy reads no file."""

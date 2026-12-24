@@ -10,6 +10,7 @@ from typing import NamedTuple, Protocol
 
 from .carryover import Carryover
 from .catalog import (
+    ENCODINGS,
     LABEL_3D_PART,
     LAYOUT_WORDS,
     OVER_UNDER_WORDS,
@@ -1983,7 +1984,7 @@ class Library:
 
     def _readme(self, paths: list[str]) -> str:
         """Return one README.md text from the release notes at `paths`."""
-        texts = [_clean_text(self._read_text(path)) for path in paths]
+        texts = [_clean_text(self._note_text(path)) for path in paths]
         if len(paths) > 1:
             texts = [
                 f'# {_source_name(path)}\n\n{text}'
@@ -1993,12 +1994,12 @@ class Library:
 
     def _note_text(self, path: str) -> str:
         """Return the text of the release note at `path`."""
-        raise NotImplementedError
+        return self._read_text(path, encoding=self._note_codec(path))
 
     def _note_codec(self, path: str) -> str:
         """Return the codec of the release note at `path`: the code page
         that its rule names, or UTF-8."""
-        raise NotImplementedError
+        return ENCODINGS.get(self._rules[path].encoding, 'utf-8')
 
     def _video_of(self, path: str) -> str:
         """Return the video of a subtitle or of a movie `.nfo` file

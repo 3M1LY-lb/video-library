@@ -364,7 +364,13 @@ class Addition:
                 f'folders: {escaped(path)}'
             )
         with RootFolder(str(self.root)) as root:
-            return root.text(path, limit, size, cut=cut)
+            return root.text(
+                path,
+                limit,
+                size,
+                cut=cut,
+                encoding=encoding,
+            )
 
     @cached_property
     def _readable(self) -> tuple[str, ...]:

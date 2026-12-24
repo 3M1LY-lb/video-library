@@ -997,6 +997,17 @@ changes no mode and no owner.
   without the 3 keys, such as with `readme without show, movie or other in
   the rule '^New/'; give the rule the folder of the README.md`. A rule with
   `readme` and `action` writes no `README.md`.
+- The key `encoding` of a rule with `readme` names the code page of the
+  text copy: `cp437`, the code page of DOS, or `cp1252`, the code page of
+  Windows for western European languages. `plan` then reads the copy in
+  that code page, unless the copy starts with a UTF-8 or a UTF-16 byte
+  order mark. A byte that the code page does not define becomes U+FFFD.
+  Another value stops `plan`, such as `encoding = 'latin1'` with
+  `unknown encoding: 'latin1'; rule '^New/'; one of cp1252, or cp437`. On
+  a rule without `readme`, the key has no effect.
+- Some byte pairs of a code page are also valid UTF-8. So a copy in a
+  code page can decode to other characters without the key, with no
+  U+FFFD in the `README.md` and no note.
 - The catalog is a TOML file. Each `[[rule]]` table matches old paths with
   a regular expression, which can match any part of a path, and the first
   matching rule decides a file. Each `[[ruling]]` table holds one case

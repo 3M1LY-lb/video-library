@@ -204,6 +204,7 @@ class Catalog:
             A rule names an unknown action.
             A rule names an unknown role, or a tagless rule names a role.
             A rule names an unknown region, or a tagless rule names a region.
+            A rule names an encoding that is no key of `ENCODINGS`.
             A rule holds a label that is not one word or more of lower-case
             ASCII letters and digits, joined by single dots.
             A rule without the action keep holds a 3D label in the old
@@ -517,6 +518,12 @@ class Catalog:
                 )
             if value and table.get('tagless'):
                 raise ValueError(f'{key} on a tagless rule: {quoted(value)}')
+        encoding = table.get('encoding')
+        if 'encoding' in table and not _is_choice(encoding, ENCODINGS):
+            raise ValueError(
+                f'unknown encoding: {_typed(encoding)}; rule {rule}; one of '
+                f'{_choices(ENCODINGS)}'
+            )
         label = table.get('label', '')
         fits = isinstance(label, str) and LABEL.fullmatch(label)
         if label != '' and not fits:

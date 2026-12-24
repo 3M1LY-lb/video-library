@@ -313,7 +313,14 @@ class RootFolder:
             self.opened(path) as file,
             os.fdopen(file, 'rb', closefd=False) as stream,
         ):
-            return read_limited(stream, path, most_bytes, size, cut=cut)
+            return read_limited(
+                stream,
+                path,
+                most_bytes,
+                size,
+                cut=cut,
+                encoding=encoding,
+            )
 
 
 def _now() -> datetime:

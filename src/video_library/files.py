@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from codecs import BOM_UTF8
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from errno import ELOOP, ENOTEMPTY, ENXIO
@@ -262,7 +263,14 @@ class TextCopies:
             ):
                 check_search(folder, copy.parent)
                 with regular_file(copy.name, os.O_NOFOLLOW, folder) as file:
-                    return read_limited(file, path, limit, size, cut=cut)
+                    return read_limited(
+                        file,
+                        path,
+                        limit,
+                        size,
+                        cut=cut,
+                        encoding=encoding,
+                    )
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
 
@@ -466,7 +474,29 @@ def read_limited(
             f'{escaped(path)}; copy the file from the drive again, or scan '
             'the drive again when the file changed'
         )
-    encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'
+    return decoded(data, encoding)
+
+
+def decoded(data: bytes, encoding: str) -> str:
+    """Return the text of `data`.
+
+    Parameters
+    ----------
+    data
+        The bytes of a text file.
+    encoding
+        The codec of data without a byte order mark.
+
+    Returns
+    -------
+    str
+        The text: UTF-16 after a UTF-16 mark, UTF-8 after a UTF-8 mark,
+        else in `encoding`. Each byte that does not decode gives U+FFFD.
+    """
+    if data.startswith(UTF16_MARKS):
+        encoding = 'utf-16'
+    elif data.startswith(BOM_UTF8):
+        encoding = 'utf-8'
     return data.decode(encoding, errors='replace')
 
 
