@@ -635,7 +635,7 @@ class DriveRun:
 
     def _scratch_file(self) -> Path:
         """Make an empty scratch file of the probe under the root."""
-        descriptor, name = mkstemp(prefix=PROBE_PREFIX, dir=self._drive.root)
+        descriptor, name = mkstemp(prefix=PROBE_PREFIX, dir=self._path('.'))
         os.close(descriptor)
         return Path(name)
 
@@ -1011,7 +1011,15 @@ class DriveRun:
         return self._preview / row.new
 
     def _path(self, path: str) -> Path:
-        """Return the drive path of a relative plan path."""
+        """Return the drive path of a relative plan path, for one change of
+        the drive directly after this call.
+
+        Raises
+        ------
+        JournalError
+            The journal is missing or changed since the run read it.
+        """
+        self._journal.check()
         return self._drive.root / path
 
 

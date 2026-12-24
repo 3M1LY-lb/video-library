@@ -164,6 +164,28 @@ def _state(status: os.stat_result) -> FileState:
     )
 
 
+def check_state(path: Path, noun: str, state: FileState | None) -> None:
+    """Refuse the file at `path` when it does not have the state `state`.
+
+    Parameters
+    ----------
+    path
+        The file to test.
+    noun
+        The name of the file in a stop line, such as `journal`.
+    state
+        The state that the file must have, or None for no file.
+
+    Raises
+    ------
+    ChangedTarget
+        The file is missing or has another state.
+    """
+    found = file_state(path)
+    if found != state:
+        raise _changed(path, noun) if found else _missing(path, noun)
+
+
 def append_flushed(
     path: Path, data: bytes, noun: str, state: FileState | None
 ) -> FileState:

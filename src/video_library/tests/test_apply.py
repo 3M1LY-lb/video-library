@@ -340,6 +340,35 @@ class DriveRunTests(TestCase):
                 t.drive_run._begin('start', MOVE)
             record.assert_not_called()
 
+    def test__path(t) -> None:
+        t.drive_run._journal = create_autospec(apply.Journal, instance=True)
+        with t.subTest('gives the path below the root'):
+            ret = t.drive_run._path('old/moved.mkv')
+
+            t.assertEqual(ret, Path('root/old/moved.mkv'))
+            t.drive_run._journal.check.assert_called_once_with()
+
+        with t.subTest('gives no path when the journal changed'):
+            stop = apply.RunStopped('changed')
+            t.drive_run._journal.check.side_effect = stop
+
+            with t.assertRaises(apply.RunStopped) as caught:
+                t.drive_run._path('old/moved.mkv')
+
+            t.assertIs(caught.exception, stop)
+
+    @patch.object(apply, 'mkstemp', autospec=True)
+    @patch.object(apply.DriveRun, '_path', autospec=True)
+    def test__scratch_file(t, path: MagicMock, mkstemp: MagicMock) -> None:
+        path.side_effect = stop = apply.RunStopped('changed')
+
+        with t.assertRaises(apply.RunStopped) as caught:
+            t.drive_run._scratch_file()
+
+        t.assertIs(caught.exception, stop)
+        path.assert_called_once_with(t.drive_run, '.')
+        mkstemp.assert_not_called()
+
     @patch.object(apply, '_DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_reverse', autospec=True)
     @patch.object(apply.DriveRun, '_check_undo', autospec=True)

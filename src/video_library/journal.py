@@ -17,6 +17,7 @@ from .wholefile import (
     FileState,
     MissingTarget,
     append_flushed,
+    check_state,
     file_state,
     read_regular,
     shown,
@@ -98,6 +99,20 @@ class Journal:
         except BadTarget as error:
             raise JournalError(str(error)) from error
         self.entries.append(entry)
+
+    def check(self) -> None:
+        """Test that the file is still the one that the run read and
+        extended.
+
+        Raises
+        ------
+        JournalError
+            The journal is missing or changed since the run read it.
+        """
+        try:
+            check_state(self.path, 'journal', self._state)
+        except ChangedTarget as error:
+            raise JournalError(f'{error}; {self._way_out(error)}') from error
 
     @property
     def _data(self) -> bytes:

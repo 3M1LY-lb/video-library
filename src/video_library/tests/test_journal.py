@@ -169,6 +169,33 @@ class JournalTests(TestCase):
             t.assertEqual(str(caught.exception), 'refusal')
             t.assertEqual(held, [(1, 'start', row)])
 
+    @patch.object(journal, 'check_state', autospec=True)
+    def test_check(t, check_state: MagicMock) -> None:
+        t.journal._state = sentinel.read
+        with t.subTest('tests the file for the state of the last access'):
+            t.journal.check()
+
+            check_state.assert_called_once_with(
+                JOURNAL, 'journal', sentinel.read
+            )
+
+        with (
+            t.subTest('raises JournalError with the way out'),
+            patch.object(
+                journal.Journal,
+                '_way_out',
+                autospec=True,
+                return_value='way out',
+            ) as way_out,
+        ):
+            check_state.side_effect = stop = journal.ChangedTarget('changed')
+
+            with t.assertRaises(journal.JournalError) as caught:
+                t.journal.check()
+
+            t.assertEqual(str(caught.exception), 'changed; way out')
+            way_out.assert_called_once_with(t.journal, stop)
+
 
 class EntryTests(TestCase):
     """Unit tests for video_library.journal._entry."""

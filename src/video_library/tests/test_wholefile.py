@@ -30,6 +30,7 @@ from video_library.wholefile import (
     FlushError,
     MissingTarget,
     append_flushed,
+    check_state,
     file_state,
     finite_number,
     members,
@@ -453,6 +454,39 @@ class FileStateTests(TestCase):
             ret = file_state(Path('journal.tsv'))
 
             t.assertIsNone(ret)
+
+
+class CheckStateTests(TestCase):
+    """Unit tests for video_library.wholefile.check_state."""
+
+    @patch(f'{SRC}.file_state', autospec=True)
+    def test_check_state(t, file_state: MagicMock) -> None:
+        path = Path('journal.tsv')
+        for label, held in (('the same file', STATE), ('no file', None)):
+            with t.subTest('passes', state=label):
+                file_state.return_value = held
+
+                ret = check_state(path, 'journal', held)
+
+                t.assertIsNone(ret)
+                file_state.assert_called_with(path)
+
+        for label, found, held, refusal in (
+            ('another device', STATE._replace(device=9), STATE, CHANGED),
+            ('another inode', STATE._replace(inode=9), STATE, CHANGED),
+            ('another size', STATE._replace(size=9), STATE, CHANGED),
+            ('another time', STATE._replace(changed=9), STATE, CHANGED),
+            ('a file in place of no file', STATE, None, CHANGED),
+            ('a missing file', None, STATE, MISSING),
+        ):
+            with t.subTest('refuses', state=label):
+                file_state.return_value = found
+
+                with t.assertRaises(ChangedTarget) as caught:
+                    check_state(path, 'journal', held)
+
+                stop = caught.exception
+                t.assertEqual((type(stop), str(stop)), refusal)
 
 
 class ReadRegularTests(TestCase):

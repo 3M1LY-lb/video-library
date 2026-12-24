@@ -671,7 +671,8 @@ A run reads the journal 1 time, when it starts. Before it appends a line, it
 tests that the journal is still the file that it read and extended: the same
 file, with the same size and the same time of its last change. When the
 journal differs, the run stops before the line, and before the step of a
-`start` or an `undo` line:
+`start` or an `undo` line. Directly before each step on the drive, and before
+it removes the scratch file of a stopped create, it tests the journal again:
 
 - `run stopped: journal <journal.tsv> changed during the run; stop each other
   program that writes it, leave the file as it is when another run of this tool
