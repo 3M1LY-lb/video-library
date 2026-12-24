@@ -862,6 +862,8 @@ changes no mode and no owner.
     column: path, size, expected, actual, result`: add the field.
   - `line <n> of the crc32 file holds more than 5 fields; remove the extra
     tab or field`: do so.
+  - `line <n> of the crc32 file holds no path; remove the line, or give it a
+    path`: do so.
   - `the crc32 file names a path twice: <path>; keep 1 of line <n> and
     line <n>`: remove the row that is out of date.
 - Each read of a table, of the catalog or of a text copy stops at a

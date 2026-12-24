@@ -81,6 +81,11 @@ class Crc32Table:
                     f'{len(_CRC32_COLUMNS)} fields; remove the extra tab or '
                     'field'
                 )
+            if not fields[0]:
+                return (
+                    f'line {number} of the crc32 file holds no path; remove '
+                    'the line, or give it a path'
+                )
         if self._double_path_fault:
             return self._double_path_fault
         return ''
