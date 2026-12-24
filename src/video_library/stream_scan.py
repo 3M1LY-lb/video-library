@@ -10,6 +10,7 @@ from functools import cached_property
 from os.path import realpath
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
+from stat import S_IWGRP, S_IWOTH
 from typing import NamedTuple
 
 from .apply import counted
@@ -387,8 +388,8 @@ class _StreamsFile:
         OSError
             The file cannot be read.
         ValueError
-            The file is not a table of `inspect streams`, or its folder
-            does not exist.
+            The file is not a table of `inspect streams`, another account
+            can write it, or its folder does not exist.
         """
         self._last_state = self._state
         if self._last_state is None:
@@ -398,7 +399,7 @@ class _StreamsFile:
                     'folder, or give another --out'
                 )
             return []
-        lines = table_lines(self._path)
+        lines = table_lines(self._path, check=self._check_writers)
         if lines[:1] != [_HEADER]:
             raise ValueError(
                 'the file at --out is not a table of inspect streams: '
@@ -410,7 +411,20 @@ class _StreamsFile:
     def _check_writers(self, status: os.stat_result) -> None:
         """Raise ValueError when `status` is of a table that another account
         can write."""
-        raise NotImplementedError
+        writers = status.st_mode & (S_IWGRP | S_IWOTH)
+        if writers or status.st_uid != os.geteuid():
+            raise ValueError(
+                'another account can write the streams file, so its rows can '
+                'be false; give a new --out in a folder that only your '
+                'account can write, on a drive that holds modes, or, when no '
+                'other account wrote the file, take the write access of group '
+                f'and others away with chmod go-w: {self._shown_path}'
+            )
+
+    @property
+    def _shown_path(self) -> str:
+        """The path of the file for a stop line."""
+        return shown(str(self._path), SHOWN_PATH)
 
     @property
     def _state(self) -> tuple[int, int, int] | None:

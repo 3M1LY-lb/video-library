@@ -3181,7 +3181,9 @@ python3 -I bin/video-library inspect streams \
 
 - `--batch`: the save file. Each listed video is in scope, apart from the
   videos in `_removed/`.
-- `--out`: the table, outside the root folder.
+- `--out`: the table, outside the root folder. Keep it in a folder that only
+  the account of the run can write: the command stops at a table that another
+  account owns, or that the group or others can write.
 - `--path`: a listed folder, such as `shows/show.x`. Only the videos below
   it are in scope. Give the option more than once for more folders. A row with
   a `container` of a listed video outside these folders stays in the table
@@ -3282,6 +3284,10 @@ The stops, each after `inspect stopped:`
   --out, or remove the file`. The command does not replace a file with another
   first line. An `--out` that is a link, is not a regular file, or holds more
   than 32 MiB also stops it.
+- `another account can write the streams file, so its rows can be false; give
+  a new --out in a folder that only your account can write, on a drive that
+  holds modes, or, when no other account wrote the file, take the write access
+  of group and others away with chmod go-w: <out>`.
 - `another program changed the streams file: <out>; run the same command
   again, or give another --out`. The command compares the file with its own
   last save before each save.
