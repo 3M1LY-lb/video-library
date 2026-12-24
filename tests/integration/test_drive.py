@@ -154,6 +154,21 @@ class DriveTests(TestCase):
                 'read permission, then run the command again',
             )
 
+        for name in ('a/b', 'a', '.'):
+            with t.subTest('a folder without search permission', folder=name):
+                (t.root / name).chmod(0o644)
+                t.addCleanup((t.root / name).chmod, 0o755)
+
+                with t.drive as opened:
+                    ret = opened.refusal('a/b/c.mkv')
+
+                (t.root / name).chmod(0o755)
+                t.assertEqual(
+                    ret,
+                    f'folder {name} is not searchable; give the folder search '
+                    'permission, then run the command again',
+                )
+
     def test_entry(t) -> None:
         with t.subTest('gives a file and its size'):
             with t.drive as opened:

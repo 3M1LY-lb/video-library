@@ -1,4 +1,4 @@
-from errno import EACCES, ELOOP, ENXIO
+from errno import EACCES, EIO, ELOOP, ENXIO
 from io import BytesIO
 from os import O_DIRECTORY, O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
 from pathlib import Path, PurePosixPath
@@ -15,6 +15,7 @@ from video_library.files import (
     _check_inside,
     catalog_text,
     check_below,
+    check_search,
     folder_below,
     other_device,
     read_limited,
@@ -297,9 +298,12 @@ class CatalogTextTests(TestCase):
 class TextCopiesTests(TestCase):
     """Unit tests for video_library.files.TextCopies."""
 
+    @patch(f'{SRC}.check_search', autospec=True)
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
     @patch(f'{SRC}.os', autospec=True)
-    def test_read(t, os: Mock, escaped: MagicMock) -> None:
+    def test_read(
+        t, os: Mock, escaped: MagicMock, check_search: MagicMock
+    ) -> None:
         os.O_RDONLY, os.O_NOCTTY = O_RDONLY, O_NOCTTY
         os.O_NONBLOCK, os.O_NOFOLLOW = O_NONBLOCK, O_NOFOLLOW
         os.dup.return_value = 7
@@ -336,6 +340,14 @@ class TextCopiesTests(TestCase):
             t.assertEqual(
                 os.close.mock_calls,
                 [call(7), call(4), call(6), call(5), call(3)],
+            )
+            t.assertEqual(
+                check_search.mock_calls,
+                [
+                    call(7, PurePosixPath()),
+                    call(4, PurePosixPath('a')),
+                    call(5, PurePosixPath('a/b')),
+                ],
             )
 
         with t.subTest('closes each folder at a refusal'):
@@ -420,6 +432,30 @@ class FolderBelowTests(TestCase):
             str(caught.exception),
             'folder <a/b> does not open: Permission denied; give the folder '
             'read permission',
+        )
+        t.assertEqual(os.close.mock_calls, [call(4), call(5)])
+
+    @patch(f'{SRC}.check_search', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_refuses_a_folder_without_search_permission(
+        t, os: Mock, check_search: MagicMock
+    ) -> None:
+        os.dup.return_value = 4
+        os.stat.return_value = Mock(spec=['st_mode'], st_mode=S_IFDIR)
+        os.fstat.return_value = Mock(spec=['st_dev'], st_dev=1)
+        os.open.side_effect = [5, 6]
+        check_search.side_effect = [None, BadFile('no search')]
+
+        with (
+            t.assertRaises(BadFile) as caught,
+            folder_below(3, PurePosixPath('a/b')),
+        ):
+            pass
+
+        t.assertEqual(str(caught.exception), 'no search')
+        t.assertEqual(
+            check_search.mock_calls,
+            [call(4, PurePosixPath()), call(5, PurePosixPath('a'))],
         )
         t.assertEqual(os.close.mock_calls, [call(4), call(5)])
 
@@ -863,6 +899,47 @@ class PlanFolderTests(TestCase):
                 call(3, PurePosixPath()),
             ],
         )
+
+        with t.subTest('keeps a file below a folder that the walk refuses'):
+            remove.reset_mock()
+            folder_below.side_effect = BadFile('no search')
+
+            t.plan_folder._remove(3)
+
+            t.assertEqual(remove.mock_calls, [])
+
+
+class CheckSearchTests(TestCase):
+    """Unit tests for video_library.files.check_search."""
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_check_search(t, os: Mock, escaped: MagicMock) -> None:
+        with t.subTest('passes a folder with search permission'):
+            ret = check_search(3, PurePosixPath('a/b'))
+
+            t.assertIsNone(ret)
+            os.stat.assert_called_once_with('.', dir_fd=3)
+
+        with t.subTest('refuses a folder without search permission'):
+            os.stat.side_effect = PermissionError(EACCES, 'error text')
+
+            with t.assertRaises(BadFile) as caught:
+                check_search(3, PurePosixPath('a/b'))
+
+            t.assertEqual(
+                str(caught.exception),
+                'folder <a/b> is not searchable; give the folder search '
+                'permission',
+            )
+
+        with t.subTest('raises each other error'):
+            os.stat.side_effect = OSError(EIO, 'error text')
+
+            with t.assertRaises(OSError) as caught:
+                check_search(3, PurePosixPath('a/b'))
+
+            t.assertIs(caught.exception, os.stat.side_effect)
 
 
 class CheckBelowTests(TestCase):

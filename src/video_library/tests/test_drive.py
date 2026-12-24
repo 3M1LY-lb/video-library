@@ -107,6 +107,7 @@ class DriveTests(TestCase):
                 t.assertEqual(ret, expected)
                 entry.assert_called_once_with(t.drive, 'a/b.mkv')
 
+    @patch(f'{SRC}.check_search', autospec=True)
     @patch(f'{SRC}.other_device', autospec=True)
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
     @patch(f'{SRC}.folder_below', autospec=True)
@@ -119,6 +120,7 @@ class DriveTests(TestCase):
         folder_below: MagicMock,
         escaped: MagicMock,
         other_device: MagicMock,
+        check_search: MagicMock,
     ) -> None:
         folder_below.return_value.__enter__.return_value = 5
         os.fstat.return_value = status(S_IFDIR)
@@ -135,6 +137,7 @@ class DriveTests(TestCase):
                 os.reset_mock()
                 refusals.reset_mock()
                 folder_below.reset_mock()
+                check_search.reset_mock()
                 os.stat.return_value = found
 
                 ret = t.drive.entry('a/b/c.mkv')
@@ -142,6 +145,7 @@ class DriveTests(TestCase):
                 t.assertEqual(ret, drive.DriveEntry(*expected))
                 refusals.assert_called_once_with(t.drive, 'a/b/c.mkv')
                 folder_below.assert_called_once_with(3, PurePosixPath('a/b'))
+                check_search.assert_called_once_with(5, PurePosixPath('a/b'))
                 os.stat.assert_called_once_with(
                     'c.mkv', dir_fd=5, follow_symlinks=False
                 )

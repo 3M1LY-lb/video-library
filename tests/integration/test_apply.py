@@ -384,6 +384,22 @@ class DriveRunTests(TestCase):
                 ],
             )
 
+    def test_failures_root_without_search_permission(t) -> None:
+        t.root.chmod(0o644)
+        t.addCleanup(t.root.chmod, 0o755)
+
+        ret = t.make([ROWS[0]]).failures
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'folder . is not searchable; give the folder search '
+                    'permission, then run the command again'
+                ),
+            ],
+        )
+
     def test_failures_old_folder(t) -> None:
         other_case = [Row('move', 'Old/a.mkv', 'old/x/a.mkv', '')]
         removed = [

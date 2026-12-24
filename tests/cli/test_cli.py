@@ -4177,6 +4177,29 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(ret.stderr, '')
 
+    def test_folder_without_search_permission(t) -> None:
+        apply = ('apply', *t.common, *t.scope, '--real')
+        for name in ('.', SHOW):
+            folder = t.root / name
+            with t.subTest('stops before a change', folder=name):
+                folder.chmod(0o644)
+
+                ret = run(*apply)
+
+                folder.chmod(0o755)
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertIn(
+                    f'folder {name} is not searchable; give the folder '
+                    'search permission, then run the command again\n',
+                    ret.stdout,
+                )
+                t.assertEqual(ret.stderr, '')
+                t.assertFalse(Path(t.common[-1]).exists())
+
+        with t.subTest('the same command runs with the permission'):
+            ret = run(*apply)
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_apply_journal_mode(t) -> None:
         t.addCleanup(os.umask, os.umask(0o077))
 

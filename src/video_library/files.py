@@ -309,6 +309,27 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
         os.close(descriptor)
 
 
+def check_search(descriptor: int, folder: PurePosixPath) -> None:
+    """Refuse an open folder that gives no search permission, because no
+    call of the system then reaches an entry of it.
+
+    Parameters
+    ----------
+    descriptor
+        The descriptor of the open folder.
+    folder
+        The path of the folder below its root.
+
+    Raises
+    ------
+    BadFile
+        The folder gives no search permission.
+    OSError
+        A call of the system fails.
+    """
+    raise NotImplementedError
+
+
 def check_below(path: PurePosixPath) -> None:
     """Refuse a relative path that leaves its root by its text alone.
 

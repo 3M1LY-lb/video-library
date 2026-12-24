@@ -1,7 +1,7 @@
 import os
 import stat
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from shutil import rmtree
 from tempfile import TemporaryDirectory
 from tracemalloc import get_traced_memory, start, stop
@@ -15,6 +15,7 @@ from video_library.files import (
     TextCopies,
     _open_folder,
     catalog_text,
+    check_search,
     table_lines,
 )
 from video_library.nfo import NFO_LIMIT
@@ -345,9 +346,33 @@ class TextCopiesTests(TestCase):
                     'put the folder on the device of the folder above it',
                 )
 
+    def test_refuses_a_folder_without_search_permission(t) -> None:
+        (t.root / 'a/b').mkdir(parents=True)
+        (t.root / 'a/b/notes.txt').write_bytes(b'notes')
+        for name in ('a/b', 'a', '.'):
+            with t.subTest(name):
+                (t.root / name).chmod(0o644)
+                t.addCleanup((t.root / name).chmod, 0o755)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.text_copies.read('a/b/notes.txt')
+
+                (t.root / name).chmod(0o755)
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad text copy a/b/notes.txt: folder {name} is not '
+                    'searchable; give the folder search permission',
+                )
+                ret = t.text_copies.read('a/b/notes.txt')
+                t.assertEqual(ret, 'notes')
+
     def test_names_the_whole_path_of_a_copy_that_does_not_open(t) -> None:
         (t.root / 'file').write_bytes(b'x')
+        (t.root / 'locked.txt').write_bytes(b'x')
+        (t.root / 'locked.txt').chmod(0)
         for label, path, expected in (
+            ('a copy without read permission', 'locked.txt',
+             '[Errno 13] Permission denied'),
             ('a missing copy', 'notes.txt',
              '[Errno 2] No such file or directory'),
             ('a missing folder', 'release/notes.txt',
@@ -381,6 +406,52 @@ class TextCopiesTests(TestCase):
         ret = TextCopies(t.root / 'copies').read('release/notes.txt')
 
         t.assertEqual(ret, 'notes')
+
+
+class CheckSearchTests(TestCase):
+    """Integration tests for video_library.files.check_search."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.folder = Path(folder.name)
+
+    def test_check_search(t) -> None:
+        for mode in (0o755, 0o711, 0o555):
+            with t.subTest('passes a folder', mode=oct(mode)):
+                t.folder.chmod(mode)
+                descriptor = os.open(t.folder, os.O_RDONLY)
+                t.addCleanup(os.close, descriptor)
+
+                ret = check_search(descriptor, PurePosixPath('a'))
+
+                t.assertIsNone(ret)
+
+        for mode in (0o644, 0o444):
+            with t.subTest('refuses a folder', mode=oct(mode)):
+                t.folder.chmod(mode)
+                descriptor = os.open(t.folder, os.O_RDONLY)
+                t.addCleanup(os.close, descriptor)
+
+                with t.assertRaises(ValueError) as caught:
+                    check_search(descriptor, PurePosixPath('a'))
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'folder a is not searchable; give the folder search '
+                    'permission',
+                )
+
+        with t.subTest('keeps the cause of another error'):
+            closed = os.open('/', os.O_RDONLY)
+            os.close(closed)
+
+            with t.assertRaises(OSError) as caught:
+                check_search(closed, PurePosixPath('a'))
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 9] Bad file descriptor: '.'"
+            )
 
 
 class PlanFolderTests(TestCase):
