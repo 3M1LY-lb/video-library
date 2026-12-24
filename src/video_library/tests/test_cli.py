@@ -15,6 +15,7 @@ from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 from video_library import cli
 from video_library.apply import RunStopped
 from video_library.cli import main
+from video_library.drive import DriveRefusal
 
 SRC = 'video_library.cli'
 PLAN_ARGUMENTS = [
@@ -491,6 +492,18 @@ class MainTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(
                 stdout.getvalue(), "<run stopped: [Errno 2] none: 'l.tsv'>\n"
+            )
+
+        with t.subTest('a refusal of the drive stops the command'):
+            stdout.truncate(0)
+            stdout.seek(0)
+            drive_run.side_effect = DriveRefusal('root does not open')
+
+            ret = main(['verify', *drive])
+
+            t.assertEqual(ret, 1)
+            t.assertEqual(
+                stdout.getvalue(), '<run stopped: root does not open>\n'
             )
 
         for command in ('verify', 'undo'):

@@ -331,8 +331,14 @@ class DriveRunTests(TestCase):
     @patch(f'{SRC}.rows_of', autospec=True)
     @patch(f'{SRC}.Listing', autospec=True)
     @patch(f'{SRC}.DriveRun', autospec=True)
+    @patch(f'{SRC}.Drive', autospec=True)
     def test_drive_run(
-        t, run: Mock, listing: Mock, rows_of: Mock, table_lines: Mock
+        t,
+        drive: Mock,
+        run: Mock,
+        listing: Mock,
+        rows_of: Mock,
+        table_lines: Mock,
     ) -> None:
         listing.return_value.files = [Mock(spec=['path', 'size'], path='a',
                                            size=3)]  # fmt: skip
@@ -350,13 +356,15 @@ class DriveRunTests(TestCase):
             sentinel.journal,
             scope='shows/x',
         ) as ret:
-            pass
+            drive.return_value.__exit__.assert_not_called()
 
         t.assertIs(ret, run.return_value)
+        drive.assert_called_once_with(sentinel.root)
+        drive.return_value.__exit__.assert_called_once_with(None, None, None)
         listing.assert_called_once_with(sentinel.listing_lines)
         rows_of.assert_called_once_with(sentinel.plan_lines)
         run.assert_called_once_with(
-            sentinel.root,
+            drive.return_value.__enter__.return_value,
             rows_of.return_value,
             {'a': 3},
             Path('plans/preview'),

@@ -4159,6 +4159,24 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertFalse((t.root / 'shows').exists())
 
+    def test_root_that_does_not_open(t) -> None:
+        gone = f'{t.root}-gone'
+        common = [
+            gone if argument == str(t.root) else argument
+            for argument in t.common
+        ]
+        for command in ('preflight', 'apply', 'undo', 'delete', 'verify'):
+            with t.subTest(command):
+                ret = run(command, *common)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout.splitlines()[-1],
+                    f'run stopped: root does not open: {gone}: No such file '
+                    'or directory; connect the drive, or fix --root',
+                )
+                t.assertEqual(ret.stderr, '')
+
     def test_apply_journal_mode(t) -> None:
         t.addCleanup(os.umask, os.umask(0o077))
 
