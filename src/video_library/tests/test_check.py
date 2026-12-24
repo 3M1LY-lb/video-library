@@ -2282,6 +2282,29 @@ class PlanCheckTests(TestCase):
         )
 
     @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
+    def test__film_line_problems(t, cover_infos: PropertyMock) -> None:
+        held = Mock(spec=['held_titles'], held_titles=True)
+        plain = Mock(spec=['held_titles'], held_titles=False)
+        cover_infos.return_value = {
+            'movies/f1.2001/INFO.yaml': held,
+            'movies/f2.2001/INFO.yaml': plain,
+            'shows/x/INFO.yaml': held,
+        }
+
+        ret = t.plan_check._film_line_problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    'held_titles in the INFO.yaml of a film folder: '
+                    'movies/f1.2001/INFO.yaml; take the line out of the '
+                    'planned file'
+                )
+            ],
+        )
+
+    @patch.object(PlanCheck, '_cover_infos', new_callable=PropertyMock)
     def test__kept_key_problems(t, cover_infos: PropertyMock) -> None:
         cover_infos.return_value = {
             'shows/a/INFO.yaml': Mock(

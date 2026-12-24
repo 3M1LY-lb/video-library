@@ -695,6 +695,12 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _film_line_problems(self) -> list[str]:
+        """Planned `INFO.yaml` files below `movies/` in `_cover_infos` that
+        hold the line `held_titles` of a show."""
+        raise NotImplementedError
+
+    @property
     def _kept_key_problems(self) -> list[str]:
         """Kept keys of `_kept_keys` that are not a key under `files` of
         the planned `INFO.yaml` of their path in `_cover_infos`. A path

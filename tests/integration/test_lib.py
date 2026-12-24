@@ -8484,6 +8484,27 @@ class CheckPlanTests(TestCase):
                 "'held_titles: false'",
             )
 
+        with t.subTest('refuses the line in a film folder'):
+            listing, plan = copies_plan([], ['movies/f1.2001/f1.2001.mkv'])
+            t.listing.write_text(listing)
+            t.plan.write_text(f'{plan}create\t\tmovies/f1.2001/INFO.yaml\t\n')
+            info = t.plan.with_name('preview') / 'movies/f1.2001/INFO.yaml'
+            info.parent.mkdir(parents=True)
+            info.write_text('held_titles: true\nfiles:\n  f1.2001.mkv:\n')
+
+            ret = check_plan(t.listing, t.plan).problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'held_titles in the INFO.yaml of a film folder: '
+                        'movies/f1.2001/INFO.yaml; take the line out of the '
+                        'planned file'
+                    )
+                ],
+            )
+
 
 def copies_plan(kept: list[str], new: list[str]) -> tuple[str, str]:
     """Return the listing and the plan that keep the paths `kept` and move

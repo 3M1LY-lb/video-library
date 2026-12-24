@@ -779,6 +779,23 @@ class CarryoverTests(TestCase):
                 frozenset({'movies/f1.2001'}),
             )
 
+        with t.subTest('raises ValueError on the line of a film folder'):
+            vars(t.carryover).pop('_held_folders', None)
+            t.carryover.old_infos = {
+                'movies/f\t1': Mock(spec=['held_titles'], held_titles=True)
+            }
+            t.carryover._film_folders = frozenset({'movies/f\t1'})
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._held_folders
+
+            t.assertEqual(
+                str(caught.exception),
+                'held_titles of movies/f\\t1/INFO.yaml: a film folder holds '
+                'no held titles; take the held_titles line out of the old '
+                'file and its copy',
+            )
+
     def test__film_folders(t) -> None:
         t.carryover.old_infos = {
             'movies/f1.2001': sentinel.film,
