@@ -1185,14 +1185,19 @@ class LibraryTests(TestCase):
             'take each of these keys out of the old file and its copy, then '
             'scan the drive again'
         )
+        given = (
+            'give each value in a row of the stream table and in the keys of '
+            'its rule, such as source and group; or'
+        )
         lost, refused = [('x', 's01e01')], {('x', 's01-s02'): ['b.mkv']}
         for name, count, keys, held, expected in (
-            ('a lost key', 0, lost, {}, 'note: <lost clause>'),
+            ('a lost key', 0, lost, {}, 'note: <lost clause>;'),
             ('a lost key beside such a video', 2, lost, {},
-             '<valueless note>; <lost clause>'),
-            ('a refused key', 0, [], refused, 'note: <refused clause>'),
+             '<valueless note>; <lost clause>;'),
+            ('a refused key', 0, [], refused,
+             f'note: <refused clause>; {given}'),
             ('each of the 3', 2, lost, refused,
-             '<valueless note>; <lost clause>; <refused clause>'),
+             f'<valueless note>; <lost clause>; <refused clause>; {given}'),
         ):  # fmt: skip
             with t.subTest(f'one line in all with {name}'):
                 lost_clause.reset_mock()
@@ -1204,7 +1209,7 @@ class LibraryTests(TestCase):
 
                 ret = t.library._valueless_notes
 
-                t.assertEqual(ret, [f'{expected}; {way_out}'])
+                t.assertEqual(ret, [f'{expected} {way_out}'])
                 t.assertEqual(
                     lost_clause.mock_calls,
                     [call(lost)] if keys else [],

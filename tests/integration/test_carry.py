@@ -194,9 +194,13 @@ UNTAKEN = (
     'each of them shares an old key with another video or takes another '
     'number from its rule'
 )
-WAY_OUT = (
+FILE_WAY = (
     'write each value that a video needs under its file name, and take each '
     'of these keys out of the old file and its copy, then scan the drive again'
+)
+WAY_OUT = (
+    'give each value in a row of the stream table and in the keys of its '
+    f'rule, such as source and group; or {FILE_WAY}'
 )
 
 
@@ -222,7 +226,7 @@ def dropped_notes(
     elif keys:
         parts.append(
             f'plan drops the entry or the CRC32 value of {named}, which no '
-            f'placed video takes; {WAY_OUT}'
+            f'placed video takes; {FILE_WAY}'
         )
     return ['note: ' + '; '.join(parts)] if parts else []
 

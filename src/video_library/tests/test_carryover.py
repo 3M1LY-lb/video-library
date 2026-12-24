@@ -1838,11 +1838,56 @@ class CarryoverTests(TestCase):
 
     def test_lost_keys(t) -> None:
         t.carryover._open_keys = [('x', 's01e01'), ('x', 's01'), ('y', 's01')]
-        t.carryover.refused_keys = {('x', 's01'): ['x/a.mkv']}
+        t.carryover._refusals = {('x', 's01'): ['x/a.mkv']}
 
         ret = t.carryover.lost_keys
 
         t.assertEqual(ret, [('x', 's01e01'), ('y', 's01')])
+
+    @patch.object(
+        Carryover,
+        '_lacks_value',
+        autospec=True,
+        side_effect=lambda _, path, folder, key: path == f'{folder}/{key}',
+    )
+    def test_refused_keys(t, lacks_value: Mock) -> None:
+        t.carryover._refusals = {
+            ('x', 's01e01'): ['x/given', 'x/s01e01'],
+            ('x', 's01'): ['x/given'],
+        }
+
+        ret = t.carryover.refused_keys
+
+        t.assertEqual(ret, {('x', 's01e01'): ['x/s01e01']})
+
+    @patch.object(Carryover, 'given_by', autospec=True)
+    def test__lacks_value(t, given_by: Mock) -> None:
+        entry = {'s01': {'source': 'x', 'group': '', 'video': 'x'}}
+        value, both = {'s01': '0000000A'}, ('source', 'video')
+        for name, attributes, crc32, kept, given, expected in (
+            ('an input gives each value', entry, {}, {}, both, False),
+            ('no input gives 1 value', entry, {}, {}, ('source',), True),
+            ('a CRC32 value beside given values', entry, value, {}, both,
+             True),
+            ('a CRC32 value alone', {}, value, {}, (), True),
+            ('a CRC32 value that the folder keeps', entry, value, value,
+             both, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                info = Mock(
+                    spec=['attributes', 'crc32'],
+                    attributes=attributes,
+                    crc32=crc32,
+                )
+                t.carryover.old_infos = {'x': info}
+                t.carryover._old_crc32 = {'x': kept}
+                given_by.return_value = dict.fromkeys(given, 'rule')
+
+                ret = t.carryover._lacks_value('x/a.mkv', 'x', 's01')
+
+                t.assertIs(ret, expected)
+
+        given_by.assert_called_with(t.carryover, 'x/a.mkv')
 
     @patch.object(
         Carryover,
@@ -1875,7 +1920,7 @@ class CarryoverTests(TestCase):
             ('own', 'entries'): 'own',
         }.get((path, keys)),
     )
-    def test_refused_keys(
+    def test__refusals(
         t,
         held_key: Mock,
         taken_key: Mock,
@@ -1887,7 +1932,7 @@ class CarryoverTests(TestCase):
         )
         t.carryover.old_infos = {'x': info}
 
-        ret = t.carryover.refused_keys
+        ret = t.carryover._refusals
 
         t.assertEqual(
             ret, {('x', 's01e01'): ['a', 'b'], ('x', 's01e02'): ['b']}

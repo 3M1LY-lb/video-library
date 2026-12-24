@@ -115,3 +115,42 @@ class EpisodeCountTests(TestCase):
                 ret, _ = t.plan(videos, f'  {key}:\n{VALUES}')
 
                 t.assertEqual(ret, expected)
+
+    def test_note(t) -> None:
+        moved = 'season = 1\nepisode = 5\n'
+        given = f"{moved}source = 'DVD'\ngroup = 'GRP'\n"
+        row = (
+            f'{FOLDER}/{TALE}\t1\tAVI\t60\t\tXvid\t\t640\t480\t8\t\t\t'
+            'en:MP3:2:\t\t\n'
+        )
+        untaken = (
+            'no value of {} of shows/show.x/INFO.yaml goes to '
+            'shows/show.x/show.x.s01e01e02.tale.avi: each of them shares an '
+            'old key with another video or takes another number from its '
+            'rule; give each value in a row of the stream table and in the '
+            'keys of its rule, such as source and group; or write each value '
+            'that a video needs under its file name, and take each of these '
+            'keys out of the old file and its copy, then scan the drive again'
+        )
+        valueless = (
+            'note: plan writes an INFO.yaml entry without a value for 1 '
+            f'video; {untaken}'
+        )
+        ranged, joined = 's01e01-s01e02', 's01e01e02'
+        for name, videos, key, crc32, streams, expected in (
+            ('another first episode', {TALE: moved}, ranged, '', '',
+             [valueless]),
+            ('more episodes', {TALE: 'episode_count = 3\n'}, ranged, '', '',
+             [valueless]),
+            ('a second video of 1 episode', {TALE: ONE, SECOND: ''}, ranged,
+             '', '', [valueless]),
+            ('only the values of the rule', {TALE: given}, ranged, '', '',
+             [f'note: {untaken}']),
+            ('each value of the entry', {TALE: given}, ranged, '', row, []),
+            ('a CRC32 value beside given values', {TALE: given}, joined,
+             OLD_CRC32, row, [f'note: {untaken}']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                _, ret = t.plan(videos, f'  {key}:\n{VALUES}{crc32}', streams)
+
+                t.assertEqual(ret, [line.format(key) for line in expected])
