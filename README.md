@@ -2962,7 +2962,9 @@ The copies have these limits:
   `extras`
   covers each file of that folder that has no key of its own, and a range
   key such as `s01e01-s01e02` covers each file of its episodes that has no
-  key of its own. Each file of `preview/` must resolve inside it:
+  key of its own. A range can cross a season border, between any 2
+  seasons, such as `s02e06-s03e01`.
+  Each file of `preview/` must resolve inside it:
   `preflight` and `apply` refuse a link that leads out of it, and `check`
   refuses such a planned `INFO.yaml`, with the line
   `preview path leaves the preview folder: <path>`. Remove the link, or
