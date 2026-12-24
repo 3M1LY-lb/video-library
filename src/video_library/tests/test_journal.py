@@ -12,6 +12,9 @@ class JournalTests(TestCase):
 
     def setUp(t) -> None:
         t.journal = journal.Journal(JOURNAL)
+        patcher = patch.object(journal, 'file_state', autospec=True)
+        t.file_state = patcher.start()
+        t.addCleanup(patcher.stop)
 
     @patch.object(journal, '_entry', autospec=True)
     @patch.object(journal.Journal, '_data', new_callable=PropertyMock)
@@ -39,6 +42,8 @@ class JournalTests(TestCase):
                 entry.call_args_list,
                 [call(1, b'first', JOURNAL), call(2, b'second', JOURNAL)],
             )
+            t.assertEqual(t.journal._state, t.file_state.return_value)
+            t.file_state.assert_called_with(JOURNAL)
 
     @patch.object(journal, 'read_regular', autospec=True)
     def test__data(t, read_regular: MagicMock) -> None:
@@ -70,20 +75,90 @@ class JournalTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'refusal')
 
+    @patch.object(journal, 'shown', autospec=True)
+    @patch.object(journal.Journal, 'entries', new_callable=PropertyMock)
+    def test__way_out(t, entries: PropertyMock, shown: MagicMock) -> None:
+        row = journal.Row('move', 'a', 'b', '')
+        with t.subTest('names the count and the last line'):
+            entries.return_value = [
+                journal.Entry(1, 'start', row),
+                journal.Entry(2, 'done', row),
+            ]
+            shown.return_value = '<last>'
+
+            ret = t.journal._way_out(journal.MissingTarget())
+
+            t.assertEqual(
+                ret,
+                'stop each other program that writes it, put back the lines '
+                'that the run read and wrote, and no other line (count: 2, '
+                'last line: <last>), then run the command again',
+            )
+            shown.assert_called_once_with(
+                'done\tmove\ta\tb', journal.SHOWN_PATH
+            )
+
+        with t.subTest('keeps the lines of another run at a changed file'):
+            ret = t.journal._way_out(journal.ChangedTarget())
+
+            t.assertEqual(
+                ret,
+                'stop each other program that writes it, leave the file as it '
+                'is when another run of this tool wrote the new lines, else '
+                'put back the lines that the run read and wrote, and no other '
+                'line (count: 2, last line: <last>), then run the command '
+                'again',
+            )
+
+        with t.subTest('names no line when the run holds none'):
+            entries.return_value = []
+
+            ret = t.journal._way_out(journal.ChangedTarget())
+
+            t.assertEqual(
+                ret,
+                'the run holds no line of it; stop each other program that '
+                'writes it, then run the command again',
+            )
+
     @patch.object(journal, 'append_flushed', autospec=True)
     @patch.object(journal.Journal, 'entries', new_callable=PropertyMock)
     def test_record(
         t, entries: PropertyMock, append_flushed: MagicMock
     ) -> None:
         row = journal.Row('move', 'a', 'b', '')
-        entries.return_value = []
+        entries.return_value = held = []
+        t.journal._state = sentinel.read
 
         with t.subTest('appends the line of the entry'):
+            append_flushed.return_value = sentinel.written
+
             t.journal.record('start', row)
 
             append_flushed.assert_called_once_with(
-                JOURNAL, b'start\tmove\ta\tb\n', 'journal'
+                JOURNAL, b'start\tmove\ta\tb\n', 'journal', sentinel.read
             )
+            t.assertEqual(t.journal._state, sentinel.written)
+            t.assertEqual(held, [(1, 'start', row)])
+
+        with (
+            t.subTest('adds the way out at a changed file'),
+            patch.object(
+                journal.Journal,
+                '_way_out',
+                autospec=True,
+                return_value='way out',
+            ) as way_out,
+        ):
+            stop = journal.ChangedTarget('changed')
+            append_flushed.side_effect = stop
+
+            with t.assertRaises(journal.JournalError) as caught:
+                t.journal.record('start', row)
+
+            t.assertEqual(str(caught.exception), 'changed; way out')
+            way_out.assert_called_once_with(t.journal, stop)
+            t.assertEqual(held, [(1, 'start', row)])
 
         with t.subTest('raises JournalError when the append refuses the path'):
             append_flushed.side_effect = journal.BadTarget('refusal')
@@ -92,6 +167,7 @@ class JournalTests(TestCase):
                 t.journal.record('start', row)
 
             t.assertEqual(str(caught.exception), 'refusal')
+            t.assertEqual(held, [(1, 'start', row)])
 
 
 class EntryTests(TestCase):

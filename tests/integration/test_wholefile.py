@@ -12,7 +12,12 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import video_library
-from video_library.wholefile import BadTarget, append_flushed, read_regular
+from video_library.wholefile import (
+    BadTarget,
+    append_flushed,
+    file_state,
+    read_regular,
+)
 
 PACKAGE = Path(video_library.__file__).parent
 WRITER = 'wholefile.py'
@@ -179,19 +184,23 @@ class AppendFlushedTests(TestCase):
     def test_appends_the_data(t) -> None:
         t.addCleanup(os.umask, os.umask(0o077))
         with t.subTest('makes a new file with mode 664'):
-            append_flushed(t.path, b'first\n', 'journal')
+            state = append_flushed(t.path, b'first\n', 'journal', None)
 
             t.assertEqual(t.path.read_bytes(), b'first\n')
             t.assertEqual(t.path.stat().st_mode & 0o777, 0o664)
+            t.assertEqual(state, file_state(t.path))
 
         with t.subTest('appends to a file and keeps its mode'):
             t.path.write_bytes(b'first\n')
             t.path.chmod(0o600)
 
-            append_flushed(t.path, b'second\n', 'journal')
+            state = append_flushed(
+                t.path, b'second\n', 'journal', file_state(t.path)
+            )
 
             t.assertEqual(t.path.read_bytes(), b'first\nsecond\n')
             t.assertEqual(t.path.stat().st_mode & 0o777, 0o600)
+            t.assertEqual(state, file_state(t.path))
 
     def test_refuses_a_link(t) -> None:
         target = t.folder / 'target.tsv'
@@ -206,7 +215,9 @@ class AppendFlushedTests(TestCase):
                 t.path.symlink_to(target)
 
                 with t.assertRaises(BadTarget) as caught:
-                    append_flushed(t.path, b'line\n', 'journal')
+                    append_flushed(
+                        t.path, b'line\n', 'journal', file_state(t.path)
+                    )
 
                 t.assertEqual(
                     str(caught.exception),
@@ -227,7 +238,9 @@ class AppendFlushedTests(TestCase):
         ):  # fmt: skip
             with t.subTest(path.name):
                 with t.assertRaises(BadTarget) as caught:
-                    append_flushed(path, b'line\n', 'journal')
+                    append_flushed(
+                        path, b'line\n', 'journal', file_state(path)
+                    )
 
                 t.assertEqual(
                     str(caught.exception),

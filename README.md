@@ -642,8 +642,9 @@ after it. A reversal gets an `undo` line before it and an `undone` line
 after it. Each new folder that `apply` makes gets lines of its own, with
 the action `mkdir`.
 
-After a stop, run the same command again. It first writes each `done` or
-`undone` line that the stop left out, when the drive shows the step
+After a stop, run the same command again. When the journal changed during the
+run or is missing, first put back its lines (see below). A new run writes each
+`done` or `undone` line that the stop left out, when the drive shows the step
 complete. Then it takes the steps that remain. A create writes its file
 under a scratch name and renames it into place, and a rerun removes the
 scratch file of a create that stopped during its write.
@@ -664,6 +665,55 @@ loop, is not a regular file, or holds more than 256 MiB:
   file`, such as at a folder or a FIFO.
 - `run stopped: journal <journal.tsv> holds more than 268435456 bytes; give
   a journal of at most 268435456 bytes`
+
+A run reads the journal 1 time, when it starts. Before it appends a line, it
+tests that the journal is still the file that it read and extended: the same
+file, with the same size and the same time of its last change. When the
+journal differs, the run stops before the line, and before the step of a
+`start` or an `undo` line:
+
+- `run stopped: journal <journal.tsv> changed during the run; stop each other
+  program that writes it, leave the file as it is when another run of this tool
+  wrote the new lines, else put back the lines that the run read and wrote, and
+  no other line (count: <n>, last line: <line>), then run the command again`
+- `run stopped: journal <journal.tsv> is missing; stop each other program that
+  writes it, put back the lines that the run read and wrote, and no other line
+  (count: <n>, last line: <line>), then run the command again`
+
+`<n>` counts each line of the journal, also the lines of earlier runs. `<line>`
+shows a tab as `\t`. The run cuts it after 200 characters, with `...` at the
+cut. When the run holds no line, each of the 2 stops ends with `the run holds
+no line of it; stop each other program that writes it, then run the command
+again`.
+
+A change of only the mode, the owner or the link count stops the run too. On
+a filesystem with a coarse clock, an edit of the same size directly after a
+line can pass.
+
+The new lines of another run of this tool are the record of its steps. Leave
+the file as it is, because a later `undo` reverses only the steps that the
+journal holds.
+
+In each other case, take an older copy of the journal, and add the lines that
+it lacks, in the order of the steps:
+
+- A run first writes the second line of a step that an earlier run left open.
+  It prints nothing for that line.
+- Each step that the run printed has 2 lines: `start` and `done`, or `undo` and
+  `undone`. A printed line with `not empty`, `kept` or `delete has no undo` is
+  not a step.
+- A last line of the state `start` or `undo` belongs to a step that the run did
+  not print.
+
+Then compare the count of the lines and the last line with the stop.
+
+The tool does not find a step of `apply` or `undo` whose lines the journal
+lost. A new `apply` adds no line for a step that stands on the drive, so a
+later `undo` does not reverse it. A new `undo` leaves the step as it is and
+can still exit with 0. `verify` counts only the done rows that the journal
+holds, so `verify passed` alone does not show that the journal is whole. When
+you cannot put back a line, do not run the command again. Compare the drive
+with the plan, and reverse that step by hand.
 
 ### Stops and refusals
 

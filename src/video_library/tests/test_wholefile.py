@@ -1,4 +1,4 @@
-from errno import EACCES, EISDIR, ELOOP, ENXIO
+from errno import EACCES, EISDIR, ELOOP, ENOENT, ENXIO
 from os import (
     O_APPEND,
     O_CLOEXEC,
@@ -25,8 +25,12 @@ from unittest.mock import (
 from video_library.wholefile import (
     BadMember,
     BadTarget,
+    ChangedTarget,
+    FileState,
     FlushError,
+    MissingTarget,
     append_flushed,
+    file_state,
     finite_number,
     members,
     read_regular,
@@ -37,6 +41,9 @@ from video_library.wholefile import (
 SRC = 'video_library.wholefile'
 UTF8 = 'a text that encodes as UTF-8'
 APPEND = O_WRONLY | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC
+STATE = FileState(device=1, inode=2, size=3, changed=4)
+CHANGED = (ChangedTarget, 'journal journal.tsv changed during the run')
+MISSING = (MissingTarget, 'journal journal.tsv is missing')
 
 
 class WriteWholeTests(TestCase):
@@ -307,14 +314,19 @@ class AppendFlushedTests(TestCase):
         patcher = patch(f'{SRC}.os', autospec=True)
         t.os = patcher.start()
         t.addCleanup(patcher.stop)
+        t.os.fstat.return_value = Mock(
+            spec=['st_mode', 'st_dev', 'st_ino', 'st_size', 'st_ctime_ns'],
+            st_mode=S_IFREG, st_dev=1, st_ino=2, st_size=3, st_ctime_ns=4,
+        )  # fmt: skip
 
     @patch(f'{SRC}._FILE_MODE', new=sentinel.mode)
     def test_makes_a_new_file_with_the_shared_mode(t) -> None:
         t.os.open.return_value = sentinel.descriptor
         file = call.fdopen().__enter__()
 
-        append_flushed(t.path, b'line', 'journal')
+        ret = append_flushed(t.path, b'line', 'journal', None)
 
+        t.assertEqual(ret, (1, 2, 4, 4))
         t.assertEqual(
             t.os.mock_calls,
             [
@@ -324,27 +336,30 @@ class AppendFlushedTests(TestCase):
                 call.fchmod(sentinel.descriptor, sentinel.mode),
                 file.write(b'line'),
                 file.flush(),
+                call.fstat(sentinel.descriptor),
                 call.fsync(sentinel.descriptor),
                 call.fdopen().__exit__(None, None, None),
             ],
         )
 
     def test_appends_to_a_file_and_keeps_its_mode(t) -> None:
-        t.os.open.side_effect = [FileExistsError, sentinel.descriptor]
-        t.os.fstat.return_value.st_mode = S_IFREG
+        t.os.open.return_value = sentinel.descriptor
         file = call.fdopen().__enter__()
 
-        append_flushed(t.path, b'line', 'journal')
+        ret = append_flushed(t.path, b'line', 'journal', STATE)
 
+        t.assertEqual(ret, (1, 2, 7, 4))
         t.assertEqual(
-            t.os.mock_calls[1:],
+            t.os.mock_calls,
             [
                 call.open(t.path, APPEND),
                 call.fstat(sentinel.descriptor),
                 call.fdopen(sentinel.descriptor, 'ab'),
                 call.fdopen().__enter__(),
+                call.fstat(sentinel.descriptor),
                 file.write(b'line'),
                 file.flush(),
+                call.fstat(sentinel.descriptor),
                 call.fsync(sentinel.descriptor),
                 call.fdopen().__exit__(None, None, None),
             ],
@@ -367,23 +382,77 @@ class AppendFlushedTests(TestCase):
         ):  # fmt: skip
             with t.subTest(label):
                 t.os.reset_mock()
-                t.os.open.side_effect = [FileExistsError, second]
+                t.os.open.side_effect = [second]
                 t.os.fstat.return_value.st_mode = S_IFIFO
 
                 with t.assertRaises(BadTarget) as caught:
-                    append_flushed(t.path, b'line', 'journal')
+                    append_flushed(t.path, b'line', 'journal', STATE)
 
                 t.assertEqual(str(caught.exception), text)
                 t.assertEqual(t.os.close.call_args_list, closes)
 
     def test_keeps_another_error_of_the_open(t) -> None:
         stop = PermissionError(EACCES, 'denied')
-        t.os.open.side_effect = [FileExistsError, stop]
+        t.os.open.side_effect = [stop]
 
         with t.assertRaises(PermissionError) as caught:
-            append_flushed(t.path, b'line', 'journal')
+            append_flushed(t.path, b'line', 'journal', STATE)
 
         t.assertIs(caught.exception, stop)
+
+    def test_refuses_a_file_of_another_state(t) -> None:
+        for label, opened, state, refusal in (
+            ('a file in place of no file', FileExistsError, None, CHANGED),
+            ('a missing file', FileNotFoundError, STATE, MISSING),
+            ('another device', [5], STATE._replace(device=9), CHANGED),
+            ('another inode', [5], STATE._replace(inode=9), CHANGED),
+            ('another size', [5], STATE._replace(size=9), CHANGED),
+            ('another time', [5], STATE._replace(changed=9), CHANGED),
+        ):
+            with t.subTest(label):
+                t.os.open.side_effect = opened
+
+                with t.assertRaises(ChangedTarget) as caught:
+                    append_flushed(t.path, b'line', 'journal', state)
+
+                stop = caught.exception
+                t.assertEqual((type(stop), str(stop)), refusal)
+                file = t.os.fdopen.return_value.__enter__.return_value
+                file.write.assert_not_called()
+
+    def test_keeps_the_error_of_a_missing_folder(t) -> None:
+        t.os.open.side_effect = stop = FileNotFoundError(ENOENT, 'none')
+
+        with t.assertRaises(FileNotFoundError) as caught:
+            append_flushed(t.path, b'line', 'journal', None)
+
+        t.assertIs(caught.exception, stop)
+
+
+class FileStateTests(TestCase):
+    """Unit tests for video_library.wholefile.file_state."""
+
+    @patch(f'{SRC}.os.stat', autospec=True)
+    def test_file_state(t, stat: MagicMock) -> None:
+        with t.subTest('gives the facts of the file'):
+            stat.return_value = Mock(
+                spec=['st_dev', 'st_ino', 'st_size', 'st_ctime_ns'],
+                st_dev=1, st_ino=2, st_size=3, st_ctime_ns=4,
+            )  # fmt: skip
+
+            ret = file_state(Path('journal.tsv'))
+
+            t.assertEqual(ret, STATE)
+            stat.assert_called_once_with(
+                Path('journal.tsv'), follow_symlinks=False
+            )
+
+        with t.subTest('gives None when the system gives no facts'):
+            stat.side_effect = FileNotFoundError
+
+            ret = file_state(Path('journal.tsv'))
+
+            t.assertIsNone(ret)
 
 
 class ReadRegularTests(TestCase):

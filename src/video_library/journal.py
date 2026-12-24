@@ -10,7 +10,17 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .library import Row
-from .wholefile import BadTarget, append_flushed, read_regular
+from .wholefile import (
+    SHOWN_PATH,
+    BadTarget,
+    ChangedTarget,
+    FileState,
+    MissingTarget,
+    append_flushed,
+    file_state,
+    read_regular,
+    shown,
+)
 
 STATES = frozenset(('start', 'done', 'undo', 'undone'))
 ACTIONS = frozenset(('move', 'remove', 'create', 'rmdir', 'delete', 'mkdir'))
@@ -35,11 +45,13 @@ class Journal:
     """The journal file of the runs against one drive.
 
     The first use of `entries` reads the file. `record` then extends both,
-    so that a run reads the file 1 time.
+    so that a run reads the file 1 time. `record` refuses a file that
+    another program changed after that read.
     """
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self._state: FileState | None = None
 
     @cached_property
     def entries(self) -> list[Entry]:
@@ -52,6 +64,8 @@ class Journal:
             below a link loop, is not a regular file, or holds more than
             `_LIMIT` bytes.
         """
+        # A change during the read then stops the next append.
+        self._state = file_state(self.path)
         *lines, tail = self._data.split(b'\n')
         if tail:
             raise JournalError(
@@ -70,12 +84,17 @@ class Journal:
         ------
         JournalError
             A line of the journal is torn or malformed, or the journal is
-            a link or not a regular file: the entry is not appended.
+            a link, is not a regular file, or is missing or changed since
+            the run read it: the entry is not appended.
         """
         # The first use of the entries reads the file before the append.
         entry = Entry(len(self.entries) + 1, state, row)
         try:
-            append_flushed(self.path, _line(entry), 'journal')
+            self._state = append_flushed(
+                self.path, _line(entry), 'journal', self._state
+            )
+        except ChangedTarget as error:
+            raise JournalError(f'{error}; {self._way_out(error)}') from error
         except BadTarget as error:
             raise JournalError(str(error)) from error
         self.entries.append(entry)
@@ -89,6 +108,29 @@ class Journal:
             return b''
         except BadTarget as error:
             raise JournalError(str(error)) from error
+
+    def _way_out(self, error: ChangedTarget) -> str:
+        """Return the way out at a changed or missing file, with the facts
+        that test a restored file: the count of the lines and the last line.
+        The new lines of another run are the record of its steps."""
+        stop = 'stop each other program that writes it'
+        if not self.entries:
+            return (
+                f'the run holds no line of it; {stop}, then run the command '
+                'again'
+            )
+        last = _text(_line(self.entries[-1])).removesuffix('\n')
+        first_case = (
+            'leave the file as it is when another run of this tool wrote the '
+            'new lines, else '
+        )
+        if isinstance(error, MissingTarget):
+            first_case = ''
+        return (
+            f'{stop}, {first_case}put back the lines that the run read and '
+            f'wrote, and no other line (count: {len(self.entries)}, last line: '
+            f'{shown(last, SHOWN_PATH)}), then run the command again'
+        )
 
 
 def _entry(number: int, line: bytes, journal: Path) -> Entry:

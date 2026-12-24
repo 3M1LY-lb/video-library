@@ -11,7 +11,7 @@ from math import isfinite
 from pathlib import Path
 from secrets import token_hex
 from stat import S_ISREG
-from typing import Any
+from typing import Any, NamedTuple
 
 from .controls import escaped
 from .noreplace import rename
@@ -137,7 +137,36 @@ class FlushError(OSError):
     stands."""
 
 
-def append_flushed(path: Path, data: bytes, noun: str) -> None:
+class FileState(NamedTuple):
+    """The facts of a file that differ after another program writes it or
+    puts another file in its place."""
+
+    device: int
+    inode: int
+    size: int
+    changed: int
+
+
+def file_state(path: Path) -> FileState | None:
+    """Return the state of the file at `path`, or None when the system
+    gives none, as for a missing file. A link at `path` gives its own
+    state."""
+    try:
+        return _state(os.stat(path, follow_symlinks=False))
+    except OSError:
+        return None
+
+
+def _state(status: os.stat_result) -> FileState:
+    """Return the file state in the facts that the system gives."""
+    return FileState(
+        status.st_dev, status.st_ino, status.st_size, status.st_ctime_ns
+    )
+
+
+def append_flushed(
+    path: Path, data: bytes, noun: str, state: FileState | None
+) -> FileState:
     """Append `data` to the regular file at `path`, and flush it to disk.
     A new file takes the shared file mode, whatever the umask. The open
     follows no link at `path` and does not block.
@@ -145,31 +174,64 @@ def append_flushed(path: Path, data: bytes, noun: str) -> None:
     Parameters
     ----------
     path
-        The file to append to: a missing file is made.
+        The file to append to.
     data
         The bytes to append.
     noun
         The name of the file in a stop line, such as `journal`.
+    state
+        The state that the file must have, or None to make a new file.
+
+    Returns
+    -------
+    FileState
+        The state of the file with `data` as its only new bytes.
 
     Raises
     ------
     BadTarget
         `path` is a link, or is not a regular file.
+    ChangedTarget
+        The file is missing or has another state, or `state` is None and
+        `path` exists.
     OSError
         The open, the write or the flush of the file fails.
     """
     try:
-        descriptor = os.open(path, _CREATE_FLAGS, _FILE_MODE)
-        new = True
-    except FileExistsError:
-        descriptor = _open_regular(path, noun, _APPEND_FLAGS)
-        new = False
+        if state is None:
+            descriptor = os.open(path, _CREATE_FLAGS, _FILE_MODE)
+        else:
+            descriptor = _open_regular(path, noun, _APPEND_FLAGS)
+    except FileExistsError as error:
+        raise _changed(path, noun) from error
+    except FileNotFoundError as error:
+        if state is None:
+            raise
+        raise _missing(path, noun) from error
     with os.fdopen(descriptor, 'ab') as file:
-        if new:
+        if state is None:
             os.fchmod(descriptor, _FILE_MODE)
+        elif _state(os.fstat(descriptor)) != state:
+            raise _changed(path, noun)
         file.write(data)
         file.flush()
+        # The next append then sees a write during the flush to disk.
+        written = _state(os.fstat(descriptor))
         os.fsync(descriptor)
+    # The size does not come from the file, so that the next append sees a
+    # write of another program beside this one.
+    size = state.size if state else 0
+    return written._replace(size=size + len(data))
+
+
+def _changed(path: Path, noun: str) -> 'ChangedTarget':
+    """Return the stop at a file that another program changed."""
+    return ChangedTarget(f'{noun} {escaped(str(path))} changed during the run')
+
+
+def _missing(path: Path, noun: str) -> 'MissingTarget':
+    """Return the stop at a file that is gone since the run read it."""
+    return MissingTarget(f'{noun} {escaped(str(path))} is missing')
 
 
 def _open_regular(path: Path, noun: str, flags: int) -> int:
@@ -305,6 +367,15 @@ def finite_number(text: str) -> float:
 
 class BadTarget(ValueError):
     """A file that an append or a read refuses, with its way out."""
+
+
+class ChangedTarget(BadTarget):
+    """A file that another program changed or removed during the run. The
+    caller adds the way out."""
+
+
+class MissingTarget(ChangedTarget):
+    """A file that another program removed during the run."""
 
 
 class BadMember(ValueError):
