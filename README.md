@@ -2929,6 +2929,11 @@ mark that does not decode, such as <old path>
   the count of the others. Another video can take the values of such a key. No
   key stands in both parts. Each part stands without the other one when only its
   case occurs.
+  Each part names the first 20 keys, then the count of the others, such as
+  `and 3 more`. It shows the first 300 characters of a key, and then `...`.
+  A key with a character other than an ASCII letter, a digit, `_`, `.`, `/`, or
+  `-`, or with `-` first, stands in single quote signs. When the named keys are
+  out of the old file, the next run of `plan` names the others.
 - The fourteenth note is 1 line in all with the count of the new `README.md`
   files whose text copy holds a byte that does not decode, and with the old
   path of the first such copy. The `README.md` holds U+FFFD there. The key

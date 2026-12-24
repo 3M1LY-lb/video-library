@@ -20,11 +20,11 @@ from .catalog import (
     Rule,
     Ruling,
 )
-from .controls import escaped
+from .controls import escaped, quoted_if_needed
 from .files import BYTE_ORDER_MARKS, decoded
 from .film import Film
 from .health import Crc32Table, DamageRecord
-from .info import OLD_FILES
+from .info import KEY_COUNT, OLD_FILES, first_of, shown_key
 from .kodi import holds_sub_episode
 from .listing import DriveListing, ListedFile
 from .names import NAME
@@ -2551,17 +2551,19 @@ def _lost_clause(keys: list[tuple[str, str]]) -> str:
 
 
 def _old_keys(keys: Iterable[tuple[str, str]]) -> str:
-    """Return each old key with the INFO.yaml of its library folder,
-    escaped."""
-    names = [f'{key} of {Layout.of(folder).info}' for folder, key in keys]
-    return ', '.join(map(escaped, names))
+    """Return the first `KEY_COUNT` old keys, each with the INFO.yaml of its
+    library folder, and the count of the others."""
+    names = [
+        f'{shown_key(key, quoted_if_needed)} of '
+        f'{escaped(Layout.of(folder).info)}'
+        for folder, key in keys
+    ]
+    return first_of(names, KEY_COUNT)
 
 
 def _first_names(names: list[str]) -> str:
     """Return the first 3 of `names`, escaped, and the count of the others."""
-    first = ', '.join(map(escaped, names[:3]))
-    more = len(names) - 3
-    return f'{first} and {more} more' if more > 0 else first
+    return first_of([*map(escaped, names)], 3)
 
 
 def _valueless_note(count: int) -> str:
