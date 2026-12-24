@@ -1,0 +1,1 @@
+Subtitle: a text copy that is not a regular file stops no plan and gives a note. A subtitle without a text copy gives none.

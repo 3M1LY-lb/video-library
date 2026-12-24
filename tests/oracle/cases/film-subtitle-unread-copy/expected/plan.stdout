@@ -1,0 +1,7 @@
+plan written to <work>/out
+rows: 4
+keep: 3
+create: 1
+rulings: 0
+note: plan cannot read the start of 1 subtitle: an ASS script there keeps its extension
+note: plan writes an INFO.yaml entry without a value for 1 video

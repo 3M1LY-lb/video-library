@@ -1225,9 +1225,13 @@ class LibraryTests(TestCase):
             ret, {'movies/x/010.0.a', 'movies/x/020.0.b', 'movies/x/040.0.d'}
         )
 
+    @patch(f'{SRC}._unread_note', autospec=True)
     @patch(f'{SRC}._kept_script_note', autospec=True)
     @patch(f'{SRC}._script_note', autospec=True)
-    def test__script_notes(t, script_note: Mock, kept_note: Mock) -> None:
+    def test__script_notes(
+        t, script_note: Mock, kept_note: Mock, unread_note: Mock
+    ) -> None:
+        t.library._unread_count = 0
         for count, kept_count, notes in (
             (0, 0, []),
             (2, 0, [script_note.return_value]),
@@ -1244,6 +1248,23 @@ class LibraryTests(TestCase):
                 t.assertEqual(ret, notes)
         script_note.assert_called_with(2)
         kept_note.assert_called_with(3)
+        with t.subTest('notes the copies that do not read last'):
+            t.library.__dict__.pop('_script_notes', None)
+            t.library._script_count = 2
+            t.library._kept_script_count = 3
+            t.library._unread_count = 4
+
+            ret = t.library._script_notes
+
+            t.assertEqual(
+                ret,
+                [
+                    script_note.return_value,
+                    kept_note.return_value,
+                    unread_note.return_value,
+                ],
+            )
+            unread_note.assert_called_once_with(4)
 
     def test__script_count(t) -> None:
         t.library._ass_scripts = frozenset({'a.srt', 'b.srt', 'x/c.srt'})
@@ -1276,6 +1297,18 @@ class LibraryTests(TestCase):
         ret = t.library._kept_script_count
 
         t.assertEqual(ret, 1)
+
+    def test__unread_count(t) -> None:
+        t.library._subtitle_starts = {
+            'a.srt': None,
+            'b.srt': '',
+            'c.srt': 'one',
+            'd.srt': None,
+        }
+
+        ret = t.library._unread_count
+
+        t.assertEqual(ret, 2)
 
     @patch(f'{SRC}._starts_ass_script', autospec=True)
     def test__ass_scripts(t, starts_ass_script: Mock) -> None:
@@ -5958,6 +5991,21 @@ class KeptScriptNoteTests(TestCase):
                     ret,
                     f'note: plan keeps the extension of {subtitles} with an '
                     'ASS script: with .ass, 2 files take one name',
+                )
+
+
+class UnreadNoteTests(TestCase):
+    """Unit tests for video_library.library._unread_note."""
+
+    def test__unread_note(t) -> None:
+        for count, subtitles in ((1, '1 subtitle'), (2, '2 subtitles')):
+            with t.subTest(count=count):
+                ret = library._unread_note(count)
+
+                t.assertEqual(
+                    ret,
+                    f'note: plan cannot read the start of {subtitles}: an '
+                    'ASS script there keeps its extension',
                 )
 
 

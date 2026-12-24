@@ -1101,6 +1101,12 @@ class Library:
         )
 
     @cached_property
+    def _unread_count(self) -> int:
+        """The count of the subtitles of `_subtitle_starts` whose text copy
+        does not read. A subtitle without a copy does not count."""
+        raise NotImplementedError
+
+    @cached_property
     def _ass_scripts(self) -> frozenset[str]:
         """The old path of each subtitle of `TEXT_SUBTITLES` whose text copy
         starts as an ASS script."""
@@ -2252,6 +2258,12 @@ def _kept_script_note(count: int) -> str:
         f'note: plan keeps the extension of {count} {subtitles} with an ASS '
         'script: with .ass, 2 files take one name'
     )
+
+
+def _unread_note(count: int) -> str:
+    """Return the note of the `count` subtitles whose text copy does not
+    read."""
+    raise NotImplementedError
 
 
 def _starts_ass_script(text: str) -> bool:
