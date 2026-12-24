@@ -2091,7 +2091,9 @@ changes no mode and no owner.
   file and ends with `in the rule of "<INFO.yaml>", leave out "<key>",
   which also covers a video that the plan places, and give each kept video
   of such a key a rule that places it at its own path or under another
-  name`.
+  name`. The other keys of `kept_entries` stay there. `plan` then gives the
+  placed video the values of the range key, and a kept key of 1 of its
+  episodes, such as `s01e02`, stands as it is.
   A kept episode in a file type that the tool does not list as a
   video, such as `.webm`, is not a kept video for this stop. When the old
   file holds a CRC32 value and no entry of a kept video, the CRC32 value counts
@@ -2100,8 +2102,13 @@ changes no mode and no owner.
   video is its own key, the key of one of its episode codes, such as
   `s01e02`, the key of its folder, such as `extras`, or a range key of
   one of its episodes. A kept video of more than 1 episode has an entry under
-  each range key of its episodes and under the key of its folder too, also
-  beside the key of a code. When the old file holds the own key of the
+  the code of each episode, under the code of exactly its episodes, such as
+  `s01e02e03`, under each range key of its episodes, and under the key of its
+  folder. `kept_entries` must keep each of them, such as `s01e02` and `s01e03`
+  for `x.s01e02e03.mkv`. A kept range key does not stand for the key of a code.
+  When `kept_entries` keeps an entry of a video and leaves out another one,
+  the stop names the key: `kept_entries leaves out an entry of each: s01e03`.
+  When the old file holds the own key of the
   video, `kept_entries` must keep that key, also when a kept range key
   covers the video. The old key of the file name of a kept video is the
   entry of that video, also when another file of the folder has that name.

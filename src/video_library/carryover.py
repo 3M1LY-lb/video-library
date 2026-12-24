@@ -26,14 +26,12 @@ from .info import (
     InfoItem,
     InfoText,
     code_key,
-    covers,
-    entry_key,
+    entry_keys,
     key_covers,
     key_owner,
     names_episodes,
     rekeyed,
     wide_key,
-    wide_keys,
 )
 from .nfo import NFO_LIMIT
 from .paths import VIDEOS, Layout
@@ -162,9 +160,11 @@ class Carryover:
             )
         if self._dropped:
             names = escaped(', '.join(self._dropped))
+            keys = escaped(', '.join(self._left_out_keys))
             raise _entries_stop(
                 f'kept videos without kept entries: {names}; '
-                'kept_entries leaves out an entry of each',
+                'kept_entries leaves out an entry of each'
+                + (f': {keys}' if keys else ''),
                 self._dropped_ways,
             )
         if self._lost_folders:
@@ -514,15 +514,12 @@ class Carryover:
 
     def _video_keys(self, folder: str, info: InfoText) -> list[str]:
         """Return the keys of the old INFO.yaml `info` of each kept video of
-        `folder` (`_held_values`): its file name, else the key of
-        `entry_key`, then each key of `wide_keys`."""
-        keys = []
-        for item in self.kept_files.get(folder, []):
-            values = self._held_values(folder, info, item)
-            named = item.name in values
-            keys.append(item.name if named else entry_key(values, item))
-            keys += wide_keys(values, item)
-        return [*dict.fromkeys(key for key in keys if key is not None)]
+        `folder` (`_held_values`, `entry_keys`)."""
+        return [
+            key
+            for item in self.kept_files.get(folder, [])
+            for key in entry_keys(self._held_values(folder, info, item), item)
+        ]  # fmt: skip
 
     def _held_values(
         self, folder: str, info: InfoText, item: InfoItem
@@ -532,7 +529,7 @@ class Carryover:
         CRC32 values when no entry is one of the video. A rule with
         `kept_entries` keeps each CRC32 value, so only the entries count
         then."""
-        if folder in self._kept_infos or _has_entry(info.entries, item):
+        if folder in self._kept_infos or entry_keys(info.entries, item):
             return info.entries
         return info.crc32
 
@@ -623,7 +620,18 @@ class Carryover:
         """The keys that `kept_entries` leaves out of the keys of each kept
         video of which it keeps an entry (`entry_keys`), for the folders of
         `_dropped_folders`."""
-        raise NotImplementedError
+        left_out = []
+        for folder in sorted(self._dropped_folders):
+            entries = self.old_infos[folder].entries
+            kept = self._kept_entries.get(folder, {})
+            left_out += [
+                key
+                for item in self.kept_files[folder]
+                    if entry_keys(kept, item)
+                for key in entry_keys(entries, item)
+                    if key not in kept
+            ]  # fmt: skip
+        return [*dict.fromkeys(left_out)]
 
     @cached_property
     def _dropped_folders(self) -> frozenset[str]:
@@ -1349,10 +1357,9 @@ class Carryover:
         """Return the kept videos of a library folder that lose their entry
         when the old INFO.yaml goes, with or without a new INFO.yaml.
 
-        A kept video loses its entry when the old file holds an entry of
-        it and no kept entry is an entry of it (`_has_entry`), or when
-        the kept entries leave out the old key of its file name, also
-        under a kept range key, or a key of `wide_keys`.
+        A kept video loses its entry when the kept entries leave out one of
+        its keys in the old file (`entry_keys`), also under a kept range
+        key.
         """
         path = Layout.of(folder).info
         videos = self._kept_videos.get(folder, [])
@@ -1366,9 +1373,7 @@ class Carryover:
             video
             for video, item in items.items()
             for values in [self._held_values(folder, info, item)]
-                if (_has_entry(values, item) and not _has_entry(kept, item))
-                or item.name in values.keys() - kept.keys()
-                or {*wide_keys(values, item)} - kept.keys()
+                if not kept.keys() >= set(entry_keys(values, item))
         ]  # fmt: skip
 
     @cached_property
@@ -1471,9 +1476,3 @@ class _VideoCrc32(NamedTuple):
     verified_on: str
     carried: bool
     failed: bool
-
-
-def _has_entry(keys: dict[str, str], item: InfoItem) -> bool:
-    """Return whether `covers` or `entry_key` finds a key of `keys` for
-    the file of `item`, such as the key of one of its episode codes."""
-    return covers(keys, item) or entry_key(keys, item) is not None

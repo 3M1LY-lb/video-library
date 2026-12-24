@@ -222,6 +222,7 @@ Rule keys:
   `readme` rule. Without it, `plan` reads UTF-8.
 - `kept_entries`: a list of the keys of an old `INFO.yaml` that the new
   file keeps. Put it on the `remove` rule of that old file. `plan` prints it.
+  A kept video of more than 1 episode needs the key of each episode.
 - `ruling`: the `id` of a `[[ruling]]` table, on each row of the rule.
 - `film_folder`: the folder of a film of a show, `s<NN>.<name>` or
   `s<NN>.<k>.<name>`, with `show` and `season = 0`, without `extra`.

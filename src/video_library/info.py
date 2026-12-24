@@ -897,12 +897,21 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
 
 def entry_keys(keys: Collection[str], item: InfoItem) -> list[str]:
     """Return each key of `keys` whose entry holds values of the file of
-    `item`: the key of its name, else the key of each of its episodes, else
-    the key of its folder. The key of an episode is the key of its code,
-    else a range key (`entry_key`)."""
-    raise NotImplementedError
+    `item`: the key of its name, else the code key of its episodes and of
+    each of them (`code_key`), then the keys of `wide_keys`. A file without
+    such a key takes the 1 key of `wide_key`."""
+    if item.name in keys:
+        return [item.name]
+    alone = [[code] for code in item.codes]
+    found = [code_key(keys, codes) for codes in (item.codes, *alone)]
+    found += wide_keys(keys, item)
+    if not any(found):
+        found = [wide_key(keys, item)]
+    return [*dict.fromkeys(filter(None, found))]
 
 
+# No module of the package calls it. The reference `library.py` of the parity
+# property tests imports it.
 def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys`, other than the name of the file of `item`,
     whose entry holds the values of that file: the code key of its
