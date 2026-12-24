@@ -432,14 +432,16 @@ class Carryover:
         Raises
         ------
         ValueError
-            The old file holds no entry of a key that its rule keeps.
+            The old file holds no entry of a key that its rule keeps, or
+            more than one.
         """
         kept = {}
         for path, rule in sorted(self._rules.items()):
             if not (rule and rule.kept_entries):
                 continue
             folder = path.rpartition('/')[0]
-            blocks = self._kept_infos[folder].entries
+            info = self._kept_infos[folder]
+            blocks = info.entries
             missing = [key for key in rule.kept_entries if key not in blocks]
             if missing:
                 keys = escaped(', '.join(missing))
@@ -447,6 +449,7 @@ class Carryover:
                     f'no entry {keys} in {escaped(path)}',
                     [self._way_out(folder, blocks)],
                 )
+            info.refuse_repeated(rule.kept_entries)
             kept[folder] = {key: blocks[key] for key in rule.kept_entries}
         return kept
 
