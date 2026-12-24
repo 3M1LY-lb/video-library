@@ -1204,16 +1204,12 @@ class _TidyTests(TestCase):
                 t.assertEqual(ret, video and f'{extras}/{video}')
 
     @patch(f'{SRC}.matching_video', autospec=True)
-    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
-    def test__subtitle_video(
-        t, _files: PropertyMock, matching_video: Mock
-    ) -> None:
+    def test__subtitle_video(t, matching_video: Mock) -> None:
         extras = 'shows/Show.X/extras'
-        _files.return_value = [
-            f'{extras}/a.mkv',
-            f'{extras}/a.en.srt',
-            f'{extras}/b/c.mkv',
-        ]
+        t.tidy._folder_videos = {
+            extras: [f'{extras}/a.mkv'],
+            f'{extras}/b': [f'{extras}/b/c.mkv'],
+        }
         for label, name, stem, key, in_subs in (
             ('beside its video', 'a.en.srt', 'a.en', '', False),
             ('in a subtitle folder', 'Subs/a.srt', 'a', '', True),
@@ -1228,6 +1224,33 @@ class _TidyTests(TestCase):
                 matching_video.assert_called_once_with(
                     [f'{extras}/a.mkv'], stem, key, in_subs, False
                 )
+
+        with t.subTest('passes no video for a folder without a video'):
+            matching_video.reset_mock()
+
+            ret = t.tidy._subtitle_video(f'{extras}/d/a.srt')
+
+            t.assertEqual(ret, matching_video.return_value)
+            matching_video.assert_called_once_with([], 'a', '', False, False)
+
+    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
+    def test__folder_videos(t, _files: PropertyMock) -> None:
+        _files.return_value = [
+            'x/b.mkv',
+            'x/a.MP4',
+            'x/a.srt',
+            'x/Y/c.mkv',
+            'x/z/d.jpg',
+        ]
+
+        first = t.tidy._folder_videos
+        second = t.tidy._folder_videos
+
+        t.assertEqual(
+            first, {'x': ['x/b.mkv', 'x/a.MP4'], 'x/Y': ['x/Y/c.mkv']}
+        )
+        t.assertIs(second, first)
+        _files.assert_called_once_with()
 
     @patch.object(tidy._Tidy, '_is_clutter', autospec=True)
     def test__keeps_extra(t, _is_clutter: Mock) -> None:

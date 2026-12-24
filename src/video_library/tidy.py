@@ -1273,19 +1273,23 @@ class _Tidy:
         """Return the video that `plan` finds for the subtitle `path` of
         `extras/`, or ''."""
         base, key, in_subs = SubtitlePath.of(path)
-        videos = [
-            video
-            for video in self._files
-                if is_video(video)
-                and video.rpartition('/')[0] == base
-        ]  # fmt: skip
         return matching_video(
-            videos,
+            self._folder_videos.get(base, []),
             path.rpartition('/')[2].rpartition('.')[0],
             key,
             in_subs,
             by_episode=False,
         )
+
+    @cached_property
+    def _folder_videos(self) -> dict[str, list[str]]:
+        """The path of each video of `_files` by its folder, in the order
+        of the save file."""
+        videos: dict[str, list[str]] = {}
+        for path in self._files:
+            if is_video(path):
+                videos.setdefault(path.rpartition('/')[0], []).append(path)
+        return videos
 
     def _pattern(self, folder: str) -> str:
         """Return the match of each path below `folder` except a file of
