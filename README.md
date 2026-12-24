@@ -3821,10 +3821,11 @@ input, in 1 process: with the `Library` of `library.py` at the commit
 that `REFERENCE` in `tests/property/parity.py` names, which it reads from
 git, and with the `Library` of the work tree. The 2 runs must give the
 same exit code, the same printed lines, and the same files in the plan
-folder, byte for byte. `REFERENCE` is `HEAD`, so the reference is the
-committed `library.py`: the 2 runs start from the same code only while
-the work tree holds no uncommitted edit of that file. A refactor sets
-`REFERENCE` to the commit before its change. The inputs of the parity
+folder, byte for byte. `REFERENCE` names a commit in the history of the
+local branch `main`. On a feature branch, a developer sets it to the base
+commit of the branch. At another commit hash, and in a clone without a
+local branch `main`, the harness stops before it loads a module. Create or
+update the local branch `main` then. The inputs of the parity
 test widen the show folder: CRC32 rows that pass or fail,
 `damaged: suspect`, kept entries under an episode code or a range key, a
 second show folder whose videos move into the show, with or without the
@@ -3834,11 +3835,11 @@ moved video override, and the faults that stop `plan`: a late test date,
 a kept key that `kept_entries` leaves out, and a key of `kept_entries`
 that the old file lacks. Some of these inputs stop `plan`, and then the
 2 runs must stop with the same text, apart from the way out of a stop on
-`kept_entries`, which the reference does not print. Only `library.py` comes
-from `REFERENCE`: each other module is the module of the tree in both runs,
-so a change of another module reaches both runs. The parity test sits
-in `tests/property/`. It needs git and the commit `REFERENCE` in the
-object store of the repository.
+`kept_entries`, which the reference does not print. Only `library.py` and
+the `placement.py` that it imports come from `REFERENCE`: each other module
+is the module of the tree in both runs, so a change of another module
+reaches both runs. The parity test sits in `tests/property/`. It needs git
+and the commit `REFERENCE` in the object store of the repository.
 
 ## Pixi environment
 

@@ -72,18 +72,22 @@ def reference_library() -> type:
     `work_folder` changes the home folder, because git reads its
     configuration from there.
 
-    The harness executes the text that git returns, so each git call reads
-    only a blob that `REFERENCE` names in the repository at `ROOT`.
+    The harness executes the text that git returns, so each read takes only
+    a blob that `REFERENCE` names in the repository at `ROOT`, and a commit
+    hash must first pass `_check_main`.
 
     Raises
     ------
     ValueError
-        `REFERENCE` is neither `HEAD` nor 40 hex digits.
+        `REFERENCE` is neither `HEAD` nor 40 hex digits, or `_check_main`
+        refuses it.
     """
     if not fullmatch('HEAD|[0-9a-f]{40}', REFERENCE):
         raise ValueError(
             f'REFERENCE is not HEAD or a commit hash: {REFERENCE!r}'
         )
+    if REFERENCE != 'HEAD':
+        _check_main()
     live = sys.modules['video_library.placement']
     sys.modules['video_library.placement'] = _reference_module('placement')
     try:
@@ -98,7 +102,26 @@ def reference_library() -> type:
 def _check_main() -> None:
     """Raise ValueError when `REFERENCE` is no commit in the history of the
     local branch `main`."""
-    raise NotImplementedError
+    test = run(
+        [
+            'git',
+            '--no-replace-objects',
+            'merge-base',
+            '--is-ancestor',
+            REFERENCE,
+            'refs/heads/main',
+        ],
+        cwd=ROOT,
+        env=git_environment(),
+        check=False,
+        capture_output=True,
+    )
+    if test.returncode:
+        raise ValueError(
+            f'REFERENCE is no commit of main: {REFERENCE}; set it to the '
+            'base commit of the branch, and create or update the local '
+            'branch main'
+        )
 
 
 def _reference_module(name: str) -> ModuleType:
