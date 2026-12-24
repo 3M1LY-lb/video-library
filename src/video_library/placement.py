@@ -217,13 +217,9 @@ class Placement:
         states, or none. A rule key that renumbers the video, such as
         `episode_offset`, does not change them. A rule pattern reads a name
         without a season, and the rule season completes it."""
-        if self._old_season is None or self._old_episode is None:
-            return []
-        last = self._old_episode + self._name.episode_count
-        return [
-            (self._old_season, number)
-            for number in range(self._old_episode, last)
-        ]
+        return _codes(
+            self._old_season, self._old_episode, self._name.episode_count
+        )
 
     @property
     def _old_season(self) -> int | None:
@@ -245,7 +241,7 @@ class Placement:
         """The season and the number of each episode that the video takes
         before `episode_offset`, or none: the numbers of the rule and of its
         pattern, else those of the old name."""
-        raise NotImplementedError
+        return _codes(self.season, self._base_episode, self.episode_count)
 
     @property
     def title(self) -> str:
@@ -953,6 +949,16 @@ class Placement:
         """Return the first non-empty fact of the file and folder names."""
         values = (getattr(name, fact) for name in [self._name, *self._folders])
         return next(filter(None, values), '')
+
+
+def _codes(
+    season: int | None, first: int | None, count: int
+) -> list[tuple[int, int]]:
+    """Return the season and the number of each of `count` episodes from
+    `first` on, or none without a season or a number."""
+    if season is None or first is None:
+        return []
+    return [(season, number) for number in range(first, first + count)]
 
 
 def other_target(path: str, rule: Rule, extension: str) -> str:

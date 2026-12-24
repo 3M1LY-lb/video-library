@@ -2240,8 +2240,13 @@ changes no mode and no owner.
   does to place the video, such as in `Show.X.S01E02-GRP.mkv`,
   `Show.X.1x02.mkv`, or `Show.X.S01E02-E03.mkv`, and before a rule key such as
   `episode_offset` renumbers them. `Show.X.S01E02-E04.mkv` and
-  `Show.X.S01E02-720.mkv` hold episode 2 alone. A video whose name states no
-  number, and that takes its number from the rule alone, holds no episode here.
+  `Show.X.S01E02-720.mkv` hold episode 2 alone. A name with a season of 3 digits
+  or more holds no episode here. A rule can give a video another number than its
+  name does, by `season`, `episode`, `episode_count`, or `pattern`, such as for
+  `Show.X.Pilot.mkv`, for `Show.X.[S01E02].mkv`, or for
+  `Show.X.Ep02.DD5.1x264.mkv`, whose name reads as season 1, episode 264. Such a
+  video counts as a video of both numbers, and it takes no value of an episode
+  code or of a range key.
   A key with a part letter, such as `s01e02a`, is no episode code: its values go
   to no video, and no message names it.
   An episode code names exactly its own episodes. `s01e02e03` is the key of a

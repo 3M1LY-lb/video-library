@@ -757,17 +757,21 @@ class Carryover:
 
     def _takes_alone(self, path: str, key: str, keys: Collection[str]) -> bool:
         """Return whether one video takes the values of the code key `key`
-        of `keys`: the plan places it as an episode, and no other video
-        answers the key (`_code_videos`)."""
+        of `keys`: the plan places it as an episode, its rule and its old
+        name give the same number (`_old_codes`), and no other video answers
+        the key (`_code_videos`)."""
+        episodic = self._placements[path].kind == 'episode'
+        if not episodic or not self._old_codes(path):
+            return False
         folder = self._tree.place(path).folder
-        return self._placements[path].kind == 'episode' and self._code_videos(
-            folder, key, keys
-        ) == [path]
+        return self._code_videos(folder, key, keys) == [path]
 
     def _code_key(self, path: str, keys: Collection[str]) -> str | None:
         """Return the key of `keys` that is an episode code of exactly the
-        episodes of the old name of one video (`_old_codes`), or None."""
-        return code_key(keys, self._old_codes(path))
+        episodes of one video, by its old name or else by its rule
+        (`_readings`), or None."""
+        named, ruled = self._readings(path)
+        return code_key(keys, named) or code_key(keys, ruled)
 
     def _code_videos(
         self, folder: str, key: str, keys: Collection[str]
@@ -785,13 +789,15 @@ class Carryover:
 
     @cached_property
     def _episode_videos(self) -> dict[tuple[str, frozenset[Code]], list[str]]:
-        """The listed videos with an episode code in the old name, by their
-        library folder and their episodes (`_old_codes`)."""
+        """The listed videos with an episode, by their library folder and
+        their episodes. A video counts under each of its `_readings`."""
         videos: dict[tuple[str, frozenset[Code]], list[str]] = {}
         for path, placement in self._placements.items():
-            episodes = frozenset(self._old_codes(path))
-            if episodes and placement.extension in VIDEOS:
-                folder = self._tree.place(path).folder
+            if placement.extension not in VIDEOS:
+                continue
+            folder = self._tree.place(path).folder
+            readings = {*map(frozenset, self._readings(path))}
+            for episodes in readings - {frozenset()}:
                 videos.setdefault((folder, episodes), []).append(path)
         return videos
 
@@ -1279,7 +1285,7 @@ class Carryover:
     def _wide_keys(
         self, path: str, keys: Collection[str]
     ) -> list[tuple[str, Code | None]]:
-        """Return the range key of `keys` for each episode of the old name of
+        """Return the range key of `keys` for each episode of `_readings` of
         a listed video, with the code of the episode. Without such a key,
         return the key of the folder of the video with None in place of a
         code, because it names each file of that folder. A key of an episode
@@ -1289,7 +1295,8 @@ class Carryover:
             return []
         place = self._tree.place(path)
         pairs: list[tuple[str, Code | None]] = []
-        for code in self._old_codes(path):
+        named, ruled = self._readings(path)
+        for code in dict.fromkeys([*named, *ruled]):
             item = InfoItem(place.name, code, {}, '', False)
             key = wide_key(keys, item)
             if key is not None:
@@ -1299,23 +1306,24 @@ class Carryover:
         return [(place.sub, None)]
 
     def _old_codes(self, path: str) -> list[Code]:
-        """Return the episodes of the old name of a listed video
-        (`Placement.old_codes`). The keys of the old file number the episodes
-        as the old names do. A video that the plan places as another kind,
-        such as an extra, holds none, and neither does a kept or removed
-        video below `extras/`."""
-        placement = self._placements[path]
-        kinds = {'episode'}
-        if not self._tree.place(path).in_extras:
-            kinds |= RULE_ACTIONS
-        return placement.old_codes if placement.kind in kinds else []
+        """Return the episodes of the old name of a listed video, or none
+        when its rule gives it another number (`_readings`). The old file does
+        not say which of the 2 numbers its keys use."""
+        named, ruled = self._readings(path)
+        return named if named == ruled else []
 
     def _readings(self, path: str) -> tuple[list[Code], list[Code]]:
         """Return the episodes of a listed video by its old name and by its
         rule (`Placement.old_codes`, `Placement.ruled_codes`). A video that
         the plan places as another kind, such as an extra, holds none, and
         neither does a kept or removed video below `extras/`."""
-        raise NotImplementedError
+        placement = self._placements[path]
+        kinds = {'episode'}
+        if not self._tree.place(path).in_extras:
+            kinds |= RULE_ACTIONS
+        if placement.kind not in kinds:
+            return [], []
+        return placement.old_codes, placement.ruled_codes
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
