@@ -169,6 +169,13 @@ Input/output error: 'movies/f1.2001'`. A failed open of the folder itself
 names the folder, such as `inspect stopped: [Errno 2] No such file or
 directory: 'drive'`.
 
+`inspect scan` writes no save file when the absolute path of the folder
+holds a character that does not print, which is each character that the
+tool prints in its escape form. It stops before the walk with `inspect
+stopped: root folder holds a character that does not print: /mnt/li\nb;
+give the folder by a path without it, such as a symbolic link to the
+folder`.
+
 `inspect status --batch <batch.json>` prints the state of a save file in
 a few lines, such as:
 

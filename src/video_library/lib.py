@@ -285,8 +285,9 @@ def scan_root(root: Path, batch: Path) -> tuple[SaveFile, list[str]]:
         A call of the system fails on the root folder or below it, or the
         write fails.
     ValueError
-        The save path is a symbolic link, or a name is not UTF-8 or holds
-        a control character.
+        The save path is a symbolic link. The absolute path of the root
+        folder holds a character that does not print. A name is not UTF-8
+        or holds a control character.
     """
     scan = DriveScan(str(root))
     save_file = SaveFile(batch)

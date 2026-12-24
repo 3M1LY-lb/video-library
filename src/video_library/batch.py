@@ -157,9 +157,9 @@ class SaveFile:
         OSError
             The source cannot be read, or the write fails.
         ValueError
-            The save path is a symbolic link, the listing reader refuses
-            the listing, or an entry of the listing fails a check of the
-            load.
+            The save path is a symbolic link, the source refuses its root
+            folder, the listing reader refuses the listing, or an entry of
+            the listing fails a check of the load.
         """
         if self._path.is_symlink():
             raise ValueError(
@@ -168,13 +168,15 @@ class SaveFile:
             )
         if self._path.exists():
             raise FileExistsError(self._exists_line)
+        # A stop at the root comes before the walk that gives the lines.
+        root = source.root
         listing = Listing(source.lines)
         state = source.state
         self._source = state['path']
         self._document = {
             'format': _FORMAT,
             'version': _VERSION,
-            'root': source.root,
+            'root': root,
             'state': {'listing': state},
             'files': _entries_of(listing),
         }

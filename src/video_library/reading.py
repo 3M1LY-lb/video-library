@@ -406,7 +406,20 @@ class DriveScan:
 
     @property
     def root(self) -> str:
-        """The absolute path of the root folder (`_absolute_root`)."""
+        """The absolute path of the root folder (`_absolute_root`).
+
+        Raises
+        ------
+        ValueError
+            The path holds a character that does not print: `escaped`
+            changes the path.
+        """
+        if escaped(self._absolute_root) != self._absolute_root:
+            raise ValueError(
+                'root folder holds a character that does not print: '
+                f'{escaped(self._absolute_root)}; give the folder by a path '
+                'without it, such as a symbolic link to the folder'
+            )
         return self._absolute_root
 
     @property
