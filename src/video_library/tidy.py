@@ -176,23 +176,23 @@ class _Tidy:
         ----------
         out
             A folder that does not exist, outside the library root, with a
-            path of printing characters and without a backslash.
+            path without a hidden character or a backslash.
 
         Raises
         ------
         OSError
             The save file or the cache cannot be read, or a write fails.
         ValueError
-            `out` holds a backslash or a character that does not print,
-            exists, or lies inside the library root, the save file names
-            no root, the target is not a folder that the tidy plans, or
-            the save file or the cache holds a fault.
+            `out` holds a backslash or a hidden character, exists, or lies
+            inside the library root, the save file names no root, the
+            target is not a folder that the tidy plans, or the save file or
+            the cache holds a fault.
         """
         shown = escaped(str(out))
         if shown != str(out):
             raise ValueError(
-                f'--out holds a character that does not print: {shown}; '
-                'choose an --out path of printing characters'
+                f'--out holds a hidden character: {shown}; choose an --out '
+                'path without a hidden character'
             )
         # A shell that reads a backslash inside single quotes as an escape
         # splits the printed plan command.

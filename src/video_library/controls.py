@@ -8,7 +8,8 @@ reorder the text on screen, or start a new line.
 `escaped` gives the form of text that a person or an agent reads. It
 also escapes each other character that `str.isprintable` rejects, such
 as a format character, a private use or unassigned code point, or a
-space other than the space, and each filler and variation selector.
+space other than the space, and each character of `_INVISIBLE`, such as
+a filler or a variation selector.
 `controls_escaped` gives the form of a file that the tool reads back:
 it escapes the characters of `CONTROLS` only, so that a file keeps its
 bytes when the tool writes it again.
@@ -23,7 +24,9 @@ CONTROLS = re.compile(
 
 _CHECKED = re.compile(r'[^ -~]')
 _INVISIBLE = re.compile(
-    r'[\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\U000e0100-\U000e01ef]'
+    r'[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u3164'
+    r'\ufe00-\ufe0f\uffa0\U00013441\U00013442\U00016fe4\U0001d159'
+    r'\U000e0100-\U000e01ef]'
 )
 
 
@@ -40,7 +43,7 @@ def escaped(text: str) -> str:
     -------
     str
         The text with each character that `str.isprintable` rejects,
-        apart from the space, and each filler or variation selector
+        apart from the space, and each character of `_INVISIBLE`
         replaced by its escape in a Python string literal, such as
         `\\x1b`, `\\u200b` or `\\U000e0041`.
     """

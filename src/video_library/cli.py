@@ -709,8 +709,8 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     the root folder of the call. The symbol note of each identity follows
     the plan. A call without a streams file prints a note. The lines of
     `_next_commands` come last. A note replaces them when a line holds a
-    backslash or a character that does not print. A shell that reads a
-    backslash inside single quotes as an escape splits such a word."""
+    backslash or a hidden character. A shell that reads a backslash inside
+    single quotes as an escape splits such a word."""
     try:
         addition = Addition(
             arguments.batch, found, found[0].root, arguments.streams
@@ -731,8 +731,8 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     unsafe = any('\\' in line or escaped(line) != line for line in commands)
     if unsafe:
         _print(
-            'note: --out or the root holds a backslash or a character that '
-            'does not print: add prints no next command'
+            'note: --out or the root holds a backslash or a hidden '
+            'character: add prints no next command'
         )
     else:
         for line in commands:
