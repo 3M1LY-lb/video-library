@@ -1,0 +1,1 @@
+Stop of plan: the title of an episode name ends with the first word of the label of its rule, and the rule sets no title.

@@ -1,0 +1,5 @@
+[[rule]]
+match = '^staging/'
+show = 'w'
+regular_seasons = 2
+label = 'ja.3d.hsbs'

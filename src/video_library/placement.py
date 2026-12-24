@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterable, Sequence
 from functools import cached_property
+from itertools import accumulate
 from typing import NamedTuple, Protocol
 
 from .catalog import LANGUAGES, REGIONS, ROLES, Rule
@@ -311,8 +312,9 @@ class Placement:
     @property
     def title_holds_label(self) -> bool:
         """Whether the new name doubles the label or loses the old title:
-        the title starts or ends with the label words, or a title follows
-        the label words directly after the episode code."""
+        the title starts with the label words, or ends with the first word
+        or words of the label, or a title follows the label words directly
+        after the episode code."""
         if not self._label or not self._title_from_name:
             return False
         return self._doubled_label or bool(self._name.title_after(self._label))
@@ -324,11 +326,20 @@ class Placement:
 
     @property
     def _doubled_label(self) -> bool:
-        """Whether the title of the old name starts or ends with the label
-        words."""
+        """Whether the title of the old name starts with the label words, or
+        ends with the first word or words of the label."""
         return f'{self._name.title}.'.startswith(
             f'{self._label}.'
-        ) or f'.{self._name.title}'.endswith(f'.{self._label}')
+        ) or f'.{self._name.title}'.endswith(self._label_leads)
+
+    @property
+    def _label_leads(self) -> tuple[str, ...]:
+        """The first word of the label, the first 2 words, and so on up to
+        the whole label, each with a dot before it."""
+        return tuple(
+            f'.{lead}'
+            for lead in accumulate(self._label.split('.'), '{}.{}'.format)
+        )
 
     @property
     def title_holds_code(self) -> bool:
