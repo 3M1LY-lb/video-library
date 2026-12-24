@@ -1,11 +1,32 @@
 """CLI tests for the option `--library` of `check`."""
 
+from json import dumps
+from os import mkfifo
 from pathlib import Path
 from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from tests.cli.test_cli import run
+
+
+def document(*paths: str, **more: object) -> str:
+    """Return the text of a save file that lists `paths`, with the members
+    `more`."""
+    entries = [
+        {'path': path, 'kind': 'f', 'size': 9, 'mtime_ns': None, 'facts': {}}
+        for path in paths
+    ]
+    return dumps(
+        {
+            'format': 'video-library-batch',
+            'version': 1,
+            'root': None,
+            'state': {},
+            'files': entries,
+            **more,
+        }
+    )
 
 
 class CheckLibraryTests(TestCase):
@@ -58,3 +79,46 @@ class CheckLibraryTests(TestCase):
                 'show.x.s01e01.a.mkv, show.x.s01e002.b.mkv',
                 ret.stdout,
             )
+
+    def test_names_the_option_and_the_file_at_a_refusal(t) -> None:
+        for name, text, reason in (
+            ('text that is not JSON', '{', 'not JSON'),
+            ('an unknown member', document(more=1), 'unknown member more'),
+            ('2 entries of 1 path', document('a.mkv', 'a.mkv'),
+             'path listed 2 times: a.mkv'),
+            ('an absolute path', document('/a.mkv'), '/a.mkv'),
+            ('a path with ..', document('shows/../a.mkv'), 'shows/../a.mkv'),
+            ('a control character', document('a\x1b.mkv'), 'a\\x1b.mkv'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library.write_text(text)
+
+                ret = t.check('--library', str(t.library))
+
+                t.assert_refused(ret, reason)
+
+        with t.subTest('a missing file'):
+            t.library.unlink()
+            ret = t.check('--library', str(t.library))
+            t.assert_refused(ret, 'No such file or directory')
+
+        with t.subTest('a folder'):
+            t.library.mkdir()
+            ret = t.check('--library', str(t.library))
+            t.assert_refused(ret, 'not a regular file')
+
+        with t.subTest('a FIFO'):
+            t.library = t.base / 'fifo.json'
+            mkfifo(t.library)
+
+            ret = t.check('--library', str(t.library))
+
+            t.assert_refused(ret, 'not a regular file')
+
+    def assert_refused(t, ret: CompletedProcess[str], reason: str) -> None:
+        """Assert that check stops with 1 line that names the option, the
+        save file and `reason`."""
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertRegex(ret.stdout, r'\Acheck stopped: --library: .*\n\Z')
+        t.assertIn(t.library.name, ret.stdout)
+        t.assertIn(reason, ret.stdout)

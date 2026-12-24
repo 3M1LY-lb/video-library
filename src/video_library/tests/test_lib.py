@@ -1,6 +1,6 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
 
 from video_library.lib import (
     SaveFile,
@@ -360,6 +360,23 @@ class CheckPlanTests(TestCase):
         standing.assert_called_once_with(library, plan_rows.return_value)
         plan_rows.assert_called_once_with(table_rows.return_value)
         table_rows.assert_called_once_with(table_lines.return_value)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_names_the_option_at_a_refused_library(
+        t, table_lines: Mock
+    ) -> None:
+        plan = MagicMock(spec=Path)
+        plan.is_dir.return_value = False
+        table_lines.return_value = []
+        library = Mock(spec=SaveFile)
+        for error in (OSError('a stop'), ValueError('a stop')):
+            with t.subTest(type(error).__name__):
+                type(library).files = PropertyMock(side_effect=error)
+
+                with t.assertRaises(ValueError) as caught:
+                    check_plan(Mock(spec=SaveFile), plan, library=library)
+
+                t.assertEqual(str(caught.exception), '--library: a stop')
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_plan_folder(t, table_lines: Mock) -> None:
