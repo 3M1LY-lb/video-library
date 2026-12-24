@@ -2255,6 +2255,11 @@ class TidyTests(TestCase):
                 t.assertEqual(ret, title)
                 _whole_title.assert_called_with(t.tidy, placement)
 
+        with t.subTest('a video without an episode code'):
+            ret = t.tidy._rule_title(placement_of('other'))
+
+            t.assertIsNone(ret)
+
     @patch(f'{SRC}._label_beside', autospec=True, return_value='3d.tab')
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__label(t, _entry: PropertyMock, _label_beside: Mock) -> None:

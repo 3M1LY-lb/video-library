@@ -1424,6 +1424,28 @@ class TidyPlanTests(TestCase):
             'label by hand',
         )
 
+    def test_label_beside_no_code(t) -> None:
+        copy = f'{SHOW}/show.x.s01e01.3d.hsbs.mkv'
+        target = f'{SHOW}/show.x.s01e01.pilot.one.3d.hsbs.mkv'
+        for name in ('show.x.special', 'a.special', 'show.x.special.3d.hsbs'):
+            with t.subTest(name):
+                base = t.base / name
+                base.mkdir()
+                path = f'{SHOW}/{name}.mkv'
+
+                codes, printed, rows, tables = proof_run(
+                    base, SHOW, False, [copy, path], proof_document()
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                moves = [row[:3] for row in rows]
+                t.assertIn(['move', copy, target], moves)
+                t.assertIn(['remove', path, f'_removed/{path}'], moves)
+                t.assertEqual(
+                    [ruling['id'] for ruling in tables['ruling']],
+                    ['no-code.1'],
+                )
+
     def test_label_beside_plain(t) -> None:
         stem = f'{SHOW}/show.x.s00e01.f1'
         targets = [f'{stem}.3d.hsbs.mkv', f'{stem}.mkv']
