@@ -16,11 +16,12 @@ from typing import NamedTuple
 from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .catalog_text import key_lines
+from .controls import quoted
 from .film import Film
 from .film_folder import FilmFolder, film_videos
-from .film_title import FilmTitle, misread_question
-from .folder_name import FolderName, TitleRead
-from .kodi import clean_title
+from .film_title import FilmTitle, misread_question, year_words
+from .folder_name import FolderName, TitleRead, read_title
+from .kodi import dated_text, kept_title
 from .library_name import LibraryName
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, joined, long_names, slug, symbol_note
@@ -255,56 +256,59 @@ class Identity:
 
     @cached_property
     def _title(self) -> str:
-        """The title that Kodi reads from the folder name; for a series, the
-        words of that title that name the show."""
-        if self._kind.key == 'show':
-            if self._held_titles:
-                return self._held_titles[0]
-            return ReleaseName(self._name_read[0]).show_names[-1]
-        return self._name_read[0]
+        """The title of the folder name: the first of `_held_titles`, or else
+        the shortest of `_kept_names`."""
+        if self._held_titles:
+            return self._held_titles[0]
+        return self._kept_names[-1]
 
     @cached_property
     def _ends_title(self) -> bool:
         """Whether a year ends the title of the folder name. Without it,
         words that Kodi cuts can be release words."""
-        raise NotImplementedError
+        return bool(self._name_read[1])
 
     @cached_property
     def _kept_names(self) -> list[str]:
         """Each title of the words that Kodi keeps, the longest first."""
-        raise NotImplementedError
+        title = kept_title(self._name_read[0])
+        if self._kind.key == 'movie':
+            return [title]
+        return ReleaseName(title).show_names
 
     @cached_property
     def _names(self) -> list[str]:
         """Each title of the folder name with the words that Kodi cuts, the
         longest first; the `_kept_names` when Kodi cuts none."""
-        raise NotImplementedError
+        if self._kind.key == 'movie' and self._title_read.cut:
+            return [self._title_read.title]
+        return self._kept_names
 
     @cached_property
     def _title_read(self) -> TitleRead:
         """The titles of the text before the year."""
-        raise NotImplementedError
+        return read_title(self._name_read[0])
 
     @cached_property
     def _held_titles(self) -> list[str]:
-        """Each text of the name of a series that is a title of its cache
-        entry, the longest first; none without an entry and after a stop of
-        the cache."""
+        """Each text of the folder name that is a title of its cache entry,
+        the longest first; none without an entry and after a stop of the
+        cache."""
         try:
             entry = self._answer.entry
         except _STOPS:
             return []
         return [
             name
-            for name in ReleaseName(self._name_read[0]).show_names
+            for name in [*self._names, *self._kept_names]
                 if entry is not None and slug(name) in entry.names
         ]  # fmt: skip
 
     @cached_property
     def _name_read(self) -> tuple[str, str]:
-        """The title and the year text that Kodi reads from the folder
-        name."""
-        return clean_title(self.folder.name)
+        """The text of the folder name before its year, and the year
+        text."""
+        return dated_text(self.folder.name)
 
     @cached_property
     def _year(self) -> int | None:
@@ -450,16 +454,44 @@ class Identity:
 
     @cached_property
     def _answer(self) -> '_Answer':
-        """The answer of the cache: by the id of `--id`; else by the title
-        and the year of the name; after a miss of the year, by the title
-        alone, with a question when that finds the title of another
-        year."""
+        """The answer of the cache: by the id of `--id`; else the
+        `_whole_answer`; else the `_kept_answer`, with a question when
+        only the title that Kodi reads finds the entry of a name with
+        `_ends_title`."""
         if 'tmdb' in self._keys:
             return self._answer_of(self._keys['tmdb'], [])
-        dated = self._lookup(self._year)
+        if self._names == self._kept_names:
+            return self._kept_answer
+        whole = self._whole_answer
+        if whole.question != _NO_ENTRY:
+            return whole
+        kept = self._kept_answer
+        if kept.question or not self._ends_title:
+            return kept
+        return whole._replace(question=self._cut_question(kept.entry))
+
+    @cached_property
+    def _whole_answer(self) -> '_Answer':
+        """The answer of the cache by `_names` and the year of the name; after
+        a miss of the year, the title of `_names` without a year, with the
+        question of the year."""
+        dated = self._lookup(self._names, self._year)
         if dated.question != _NO_ENTRY or self._year is None:
             return dated
-        undated = self._lookup(None)
+        undated = self._lookup(self._names, None)
+        if undated.entry is None or undated.entry.year is not None:
+            return dated
+        return undated._replace(question=self._year_question(undated.entry))
+
+    @cached_property
+    def _kept_answer(self) -> '_Answer':
+        """The answer of the cache by `_kept_names` and the year of the name;
+        after a miss of the year, by the names alone, with a question when
+        that finds the title of another year."""
+        dated = self._lookup(self._kept_names, self._year)
+        if dated.question != _NO_ENTRY or self._year is None:
+            return dated
+        undated = self._lookup(self._kept_names, None)
         if undated.question == _NO_ENTRY:
             return dated
         if undated.entry is None:
@@ -469,24 +501,34 @@ class Identity:
             return dated
         return undated._replace(question=self._year_question(undated.entry))
 
-    @cached_property
-    def _kept_answer(self) -> '_Answer':
-        """The answer of the cache by `_kept_names` and the year of the name;
-        after a miss of the year, by the names alone, with a question when
-        that finds the title of another year."""
-        raise NotImplementedError
-
     def _cut_question(self, entry: Entry) -> str:
         """Return the question of an entry that has only the title that Kodi
         reads."""
-        raise NotImplementedError
+        return (
+            'question: Kodi cuts words of the arrival name, and the cache '
+            f'holds no {quoted(self._whole_title)}{self._of_year}, but '
+            f'{quoted(entry.title)}{year_words(entry)}: --id {entry.id} for that '
+            'title (for another title, its id), or lookup take --answer '
+            '<file> for '
+            f'{quoted(self._whole_title)}'
+        )
 
-    def _lookup(self, year: int | None) -> '_Answer':
-        """Return the answer of the cache on the title of the name and
-        `year`, as `lookup film --name` gives it."""
+    @property
+    def _whole_title(self) -> str:
+        """The title with the words that Kodi cuts, in lower case."""
+        return slug(self._names[-1]).replace('.', ' ')
+
+    @property
+    def _of_year(self) -> str:
+        """The words ` of <year>` of `_year`, or '' without a year."""
+        return f' of {self._year}' if self._year else ''
+
+    def _lookup(self, names: list[str], year: int | None) -> '_Answer':
+        """Return the answer of the cache on the titles `names` and `year`,
+        as `lookup film --name` gives it."""
         start = len(self._cache.pinned)
         try:
-            ident = self._find(year)
+            ident = self._find(names, year)
         except Miss as miss:
             return _Answer(
                 _fields(miss.lines), None, _miss_question(miss.lines)
@@ -495,14 +537,13 @@ class Identity:
         # pins of the folders before this one.
         return self._answer_of(ident, self._cache.pinned[start:])
 
-    def _find(self, year: int | None) -> int:
-        """Return the id that the cache finds for the title of the name and
-        `year`; for a series, for each text of the name that can be the
-        title. Raises as `Cache.find` does."""
+    def _find(self, names: list[str], year: int | None) -> int:
+        """Return the id that the cache finds for `names` and `year`: 1 title
+        of a film, or each text that can be the title of a series. Raises as
+        `Cache.find` does."""
         if self._kind.key == 'movie':
-            return self._cache.find('movie', self._title, year)
-        titles = ReleaseName(self._name_read[0]).show_names
-        return show_id(self._cache, [(title, year) for title in titles])
+            return self._cache.find('movie', names[0], year)
+        return show_id(self._cache, [(title, year) for title in names])
 
     def _answer_of(self, ident: int, pins: list[str]) -> '_Answer':
         """Return the answer of the entry `ident`, after the `pin` records

@@ -3800,6 +3800,9 @@ belongs to the line above it:
 question: no cache entry: lookup take --answer <file> or --id <id>
 question: <n> cache entries: --id <id>
 question: the name gives <year> and the cache gives <year>: --id <id>
+question: Kodi cuts words of the arrival name, and the cache holds no '<words>'
+  of <year>, but '<title>' of <year>: --id <id> for that title, or
+  lookup take --answer <file> for '<words>'
 question: the library holds the title: --label <word>
 question: the library holds the film at another name: run tidy on it first
 question: the library holds the film at another name:
@@ -3901,6 +3904,14 @@ A name that joins the words of a title, such as `wordword` for
 exact name goes before such a title. When 2 entries or 2 titles fit,
 a question names a pin. An arrival name that joins the words of a title,
 such as `Wordword.2001`, does not match: give `--id`.
+
+A word that Kodi cuts, such as `extended` or `3d`, is a word of the title when
+it stands before the year. `identify` first looks for the whole title, such as
+`Tale Extended` for `Tale.Extended.2001.1080p`. When the cache holds only
+`Tale`, it asks: give `--id` when the arrival is that film, or hand over the
+answer for the whole title. A word after the year gives no question, and
+neither does a 3D part such as `3D.HSBS`. A name without a year goes to `Tale`
+without a question, unless the cache holds `Tale Extended`.
 
 When 2 names are equal only after the article `the`, `a`, or `an` at the
 start goes, or `the` at the end goes, `identify` asks, such as `The Film X`

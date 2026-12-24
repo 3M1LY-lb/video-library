@@ -682,6 +682,22 @@ class IdentityTests(TestCase):
                     "'f1 pal'",
                 )
 
+    def test__whole_title(t) -> None:
+        t.identity._names = ['F1 Pal S05', 'F1 Pal']
+
+        ret = t.identity._whole_title
+
+        t.assertEqual(ret, 'f1 pal')
+
+    def test__of_year(t) -> None:
+        for year, expected in ((2001, ' of 2001'), (None, '')):
+            with t.subTest(year=year):
+                t.identity._year = year
+
+                ret = t.identity._of_year
+
+                t.assertEqual(ret, expected)
+
     @patch.object(identity.Identity, '_answer_of', autospec=True)
     @patch(f'{SRC}.show_id', autospec=True, return_value=1002)
     def test__lookup(t, show_id: Mock, answer_of: Mock) -> None:
