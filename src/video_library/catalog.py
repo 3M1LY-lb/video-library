@@ -217,6 +217,7 @@ class Catalog:
             A rule holds a key of `VALUE_TYPES` with a value of another
             type, also a false value, or a boolean in place of an
             integer.
+            A rule holds a show that is not a library name.
             A rule holds a key of `_TRUTH_KEYS` with a value other than
             true or false.
             A collection table holds a name that no rule holds as its
@@ -575,6 +576,12 @@ class Catalog:
                     f'bad {key} in the rule {match!r}: {value!r}; '
                     f'{_TYPE_FORMS[kind]}'
                 )
+        show = table.get('show', '')
+        if show and not NAME.fullmatch(show):
+            raise ValueError(
+                f'bad show in the rule {match!r}: {show!r}; give the library '
+                f'name, such as show.x: {_NAME_FORM}'
+            )
         return Rule(**(table | compiled))
 
 

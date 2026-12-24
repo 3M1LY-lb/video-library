@@ -903,7 +903,11 @@ changes no mode and no owner.
   `episode_count`, `episode_offset` or `pad`, stops it, such as
   `show = 5` with `bad show in the rule '^New/': 5; a text`. A false value of
   another type, such as `title = 0`, and a boolean in place of an
-  integer, such as `season = true`, stop it too. A value other than
+  integer, such as `season = true`, stop it too. A `show` that is not
+  a library name, such as `show = 'Show X'`, stops it with
+  `bad show in the rule '^New/': 'Show X'; give the library name, such as
+  show.x: a text of words of a-z and 0-9, with one dot or hyphen between
+  words`. A value other than
   `true` or `false` in `extra`, `tagless`, `subtitle_folder`, `readme` or
   `held_titles` stops it, such as `tagless = 'no'` with
   `bad tagless in the rule '^New/': 'no'; true or false`.
