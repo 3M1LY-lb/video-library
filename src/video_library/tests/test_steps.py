@@ -1,6 +1,7 @@
 from dataclasses import replace
+from pathlib import Path
 from unittest import TestCase
-from unittest.mock import create_autospec
+from unittest.mock import MagicMock, call, create_autospec, patch
 
 from video_library import steps
 
@@ -23,6 +24,11 @@ MOVE_BACK = steps.MoveFile(
     4,
     undoes=steps.Row('move', 'old/a.mkv', 'new/a.mkv', ''),
 )
+CREATED = steps.Row('create', '', 'new/INFO.yaml', '')
+CREATE = steps.CreateFile('new/INFO.yaml', Path('preview'))
+SCRATCH = 'new/.INFO.yaml.video-library-partial'
+REMOVE_NEW = steps.RemoveFile('new/INFO.yaml', Path('preview'), undoes=CREATED)
+DELETE = steps.RemoveFile('old/a.mkv', 4)
 
 
 class MoveFileTests(TestCase):
@@ -110,6 +116,39 @@ class MoveFileTests(TestCase):
         with t.subTest('passes a listed file and a free path'):
             ret = MOVE.refusal(view({'old/a.mkv': FILE}))
             t.assertEqual(ret, '')
+
+
+class CreateFileTests(TestCase):
+    """Unit tests for video_library.steps.CreateFile."""
+
+    def test_row(t) -> None:
+        ret = CREATE.row
+        t.assertEqual(ret, steps.Row('create', '', 'new/INFO.yaml', ''))
+
+    def test_scratch(t) -> None:
+        ret = CREATE.scratch
+        t.assertEqual(ret, SCRATCH)
+
+    def test_reversal(t) -> None:
+        ret = CREATE.reversal
+        t.assertEqual(ret, REMOVE_NEW)
+
+    def test_refusal(t) -> None:
+        for name, entries, scratch, expected in (
+            ('free paths', {}, '', ''),
+            ('a taken new path comes first',
+             {'new/INFO.yaml': FILE, SCRATCH: FILE}, 'scratch refusal',
+             'new path exists: new/INFO.yaml'),
+            ('a scratch path that the drive refuses', {SCRATCH: FOLDER},
+             'scratch refusal', 'scratch refusal'),
+            ('a taken scratch path', {SCRATCH: FILE}, '',
+             f'scratch path exists: {SCRATCH}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                drive = view(entries)
+                drive.scratch_refusal.side_effect = {SCRATCH: scratch}.get
+                ret = CREATE.refusal(drive)
+                t.assertEqual(ret, expected)
 
 
 class MakeFolderTests(TestCase):
@@ -211,6 +250,48 @@ class RemoveFolderTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class RemoveFileTests(TestCase):
+    """Unit tests for video_library.steps.RemoveFile."""
+
+    def test_row(t) -> None:
+        for name, step, expected in (
+            ('a delete', DELETE, steps.Row('delete', 'old/a.mkv', '', '')),
+            ('a new file keeps the words of its making', REMOVE_NEW, CREATED),
+        ):
+            with t.subTest(name):
+                ret = step.row
+                t.assertEqual(ret, expected)
+
+    def test_reversal(t) -> None:
+        ret = DELETE.reversal
+        t.assertIsNone(ret)
+
+    @patch.object(steps, 'is_copy', autospec=True)
+    def test_refusal(t, is_copy: MagicMock) -> None:
+        for name, step, entry, copied, expected in (
+            ('a listed file', DELETE, FILE, False, ''),
+            ('a missing file', DELETE, None, False,
+             'old path missing: old/a.mkv'),
+            ('a file of another size', DELETE, FILE._replace(size=5), False,
+             'size 5, listing says 4: old/a.mkv'),
+            ('a new file without a change', REMOVE_NEW, FILE, True, ''),
+            ('a new file that changed', REMOVE_NEW, FILE, False,
+             'changed since the run, kept: new/INFO.yaml'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                is_copy.reset_mock()
+                is_copy.return_value = copied
+                drive = view({step.path: entry})
+
+                ret = step.refusal(drive)
+
+                t.assertEqual(ret, expected)
+                copy = call('new/INFO.yaml', Path('preview'), drive)
+                t.assertEqual(
+                    is_copy.mock_calls, [copy] if step is REMOVE_NEW else []
+                )
+
+
 class ListedRefusalTests(TestCase):
     """Unit tests for video_library.steps.listed_refusal."""
 
@@ -229,6 +310,31 @@ class ListedRefusalTests(TestCase):
                 drive = view({'old/a.mkv': entry})
                 ret = steps.listed_refusal('old/a.mkv', size, drive)
                 t.assertEqual(ret, expected)
+
+
+class IsCopyTests(TestCase):
+    """Unit tests for video_library.steps.is_copy."""
+
+    def test_is_copy(t) -> None:
+        for name, entry, previewed, content, expected, reads in (
+            ('an equal file', FILE, True, b'text', True, 1),
+            ('a longer file by 1 byte more', FILE, True, b'text+', False, 1),
+            ('no entry', None, True, b'text', False, 0),
+            ('a folder', FOLDER, True, b'text', False, 0),
+            ('no preview file', FILE, False, b'text', False, 0),
+        ):
+            with t.subTest(name):
+                preview = create_autospec(Path, instance=True)
+                preview.is_file.return_value = previewed
+                preview.read_bytes.return_value = b'text'
+                drive = view({'new/INFO.yaml': entry})
+                drive.content.return_value = content
+
+                ret = steps.is_copy('new/INFO.yaml', preview, drive)
+
+                t.assertIs(ret, expected)
+                read = call('new/INFO.yaml', 5)
+                t.assertEqual(drive.content.mock_calls, [read] * reads)
 
 
 def view(entries: dict[str, steps.DriveEntry | None]) -> steps.DriveView:

@@ -2,11 +2,13 @@
 drive, and changes nothing."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Protocol
 
 from .drive import DriveEntry
 from .library import Row, folders_of
 
+_PARTIAL_SUFFIX = '.video-library-partial'
 # The size of a path that the listing does not hold. It is no number,
 # because a listing can hold each number.
 UNLISTED = 'unlisted'
@@ -101,6 +103,43 @@ class MoveFile(DriveStep):
 
 
 @dataclass(frozen=True)
+class CreateFile(DriveStep):
+    """A new file with the content of a preview file."""
+
+    path: str
+    preview: Path
+
+    @property
+    def row(self) -> Row:
+        """The journal words of this step."""
+        raise NotImplementedError
+
+    @property
+    def scratch(self) -> str:
+        """The path of the scratch file, beside the new file."""
+        raise NotImplementedError
+
+    @property
+    def reversal(self) -> 'RemoveFile':
+        """The removal of the new file."""
+        raise NotImplementedError
+
+    def refusal(self, view: 'DriveView') -> str:
+        """Return the line that refuses this step on a view of the drive,
+        or ''. A resume removes the scratch file of a stop, so an entry at
+        the scratch path belongs to another program."""
+        raise NotImplementedError
+
+    def target_refusal(self, view: 'DriveView') -> str:
+        """Return why the new path refuses the file, or ''."""
+        raise NotImplementedError
+
+    def source_refusal(self, view: 'DriveView') -> str:
+        """Return why the drive refuses the scratch path, or ''."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
 class MakeFolder(DriveStep):
     """A new folder, or a removed folder that comes back."""
 
@@ -173,6 +212,28 @@ class RemoveFolder(DriveStep):
         return f'{kept}: {self.path}'
 
 
+@dataclass(frozen=True)
+class RemoveFile(DriveStep):
+    """The removal of one file.
+
+    `known` is the listed size of a file to delete, or `UNLISTED`. For a
+    file that a run made it is the preview file.
+    """
+
+    path: str
+    known: int | str | Path
+
+    @property
+    def row(self) -> Row:
+        """The journal words of this step."""
+        raise NotImplementedError
+
+    def refusal(self, view: 'DriveView') -> str:
+        """Return the line that refuses this step on a view of the drive,
+        or ''."""
+        raise NotImplementedError
+
+
 class DriveView(Protocol):
     """The reads of a drive, or of a model of it, that a step needs."""
 
@@ -205,6 +266,21 @@ def listed_refusal(path: str, size: int | str | None, view: DriveView) -> str:
     if size == UNLISTED:
         return f'size {found.size}, listing does not hold the path: {path}'
     return f'size {found.size}, listing says {size}: {path}'
+
+
+def is_copy(path: str, preview: Path, view: DriveView) -> bool:
+    """Return whether a path holds an unchanged copy of its preview file.
+
+    Parameters
+    ----------
+    path
+        The path of the new file.
+    preview
+        The preview file that the run copies.
+    view
+        The view of the drive that holds the path.
+    """
+    raise NotImplementedError
 
 
 def _taken_text(path: str, view: DriveView) -> str:
