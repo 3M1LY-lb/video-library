@@ -554,7 +554,7 @@ class CacheTests(TestCase):
         with t.subTest('names the kind of a film pin in the stop'):
             pins.return_value = Mock(spec=Pins, ids={'movie:x': 9})
 
-            with t.assertRaises(ValueError) as caught:
+            with t.assertRaises(tmdb.OtherYear) as caught:
                 t.cache.find('movie', 'X', 2001)
 
             t.assertEqual(

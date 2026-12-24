@@ -1096,6 +1096,10 @@ class Absent(Miss):
     """A miss of a cache where no entry can be the wanted title."""
 
 
+class OtherYear(ValueError):
+    """A stop on a pin to a title of another year than the wanted year."""
+
+
 class _BadEntry(ValueError):
     """A stop on an entry or an answer file, and its reason: the stop text
     without the file."""

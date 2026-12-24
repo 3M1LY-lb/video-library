@@ -3,8 +3,10 @@ the printed command as it reads, then the first command again."""
 
 import re
 from pathlib import Path
+from shutil import rmtree
 from subprocess import CompletedProcess
 from tempfile import mkdtemp
+from typing import Any
 from unittest import TestCase
 
 from tests.cli.test_cli import run
@@ -107,6 +109,251 @@ class WaysOutTests(TestCase):
                 ret = t.identify(arrival, *flag.split(), videos=videos)
 
                 t.assert_settled(ret)
+
+    def assert_film_way(
+        t,
+        folders: list[str],
+        way: str,
+        *flags: str,
+        joins: bool = False,
+        facts: dict[str, Any] | None = None,
+    ) -> None:
+        """Assert that identify asks for the step `way` on a library of
+        `folders`, with `--label` too unless the copy `joins` a folder, and
+        that add then writes no plan. The cache holds the film of `facts`."""
+        t.write_films(folders, [film_document(facts)])
+        labelled = ('--label', 'extended', *flags)
+
+        # Two cycles, because the label changes the command.
+        asked = t.identify('Film.X.2001', *flags)
+        ret = t.identify('Film.X.2001', *labelled)
+
+        t.assertIn(way, asked.stdout)
+        if joins:
+            t.assert_settled(ret)
+            return
+        t.assertIn(way, ret.stdout)
+        t.assertNotIn('--label <word>', asked.stdout + ret.stdout)
+
+        added = t.add('Film.X.2001', *labelled)
+
+        t.assertEqual(added.returncode, 1, added.stdout + added.stderr)
+        t.assertIn('1 arrival with a question; no plan', added.stdout)
+        t.assertFalse(Path(added.args[-1]).exists())
+
+    def write_films(
+        t, folders: list[str], films: list[dict[str, Any]]
+    ) -> None:
+        """Write a library of `folders` with the cache entries `films`, and
+        the video of each folder on the drive, which `add` reads."""
+        write_titles(t.base, folders, films)
+        rmtree(t.base / 'drive' / 'movies', ignore_errors=True)
+        for name in folders:
+            folder = t.base / 'drive' / name
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / 'x.s01e01.mkv').write_bytes(b'x')
+
+    def assert_film_settled(
+        t,
+        folders: list[str],
+        *flags: str,
+        facts: dict[str, Any] | None = None,
+    ) -> None:
+        """Assert that a label settles the film of `facts` on a library of
+        `folders`, that identify asks for it, and that add then writes the
+        plan."""
+        t.write_films(folders, [film_document(facts)])
+
+        # Two cycles, because the label changes the command.
+        asked = t.identify('Film.X.2001', *flags)
+        ret = t.add('Film.X.2001', '--label', 'extended', *flags)
+
+        t.assertIn('holds the title: --label <word>\t', asked.stdout)
+        t.assert_settled(ret)
+        t.assertTrue(Path(ret.args[-1]).exists())
+
+    def add(t, arrival: str, *flags: str) -> CompletedProcess[str]:
+        """Run add on the arrival folder `arrival` into a new folder."""
+        out = Path(mkdtemp(dir=t.base)) / 'plan'
+        return run(
+            'add', '--plan', f'{t.base}/drive/in/{arrival}', *flags,
+            '--batch', f'{t.base}/lib.json', '--cache', f'{t.base}/cache',
+            '--out', str(out),
+        )  # fmt: skip
+
+    def test_identify_film_tidy(t) -> None:
+        t.assert_film_way(
+            ['movies/Film X (2001)'], 'another name: run tidy on it first\t'
+        )
+
+        ret = t.tidy_film('Film X (2001)')
+
+        t.assert_settled(ret)
+        t.assert_film_settled(['movies/film.x.2001'])
+
+    def test_identify_film_merge(t) -> None:
+        t.assert_film_way(
+            ['movies/Film X (2001)', 'movies/film.x.2001'],
+            'another name: merge its 2 folders by hand\t',
+            joins=True,
+        )
+        t.assert_film_way(
+            ['movies/Film X (2001)', 'movies/Film.X.2001'],
+            'another name: merge its 2 folders by hand\t',
+        )
+        t.assert_film_settled(['movies/film.x.2001'])
+
+    def test_identify_film_collection_merge(t) -> None:
+        t.assert_film_way(
+            ['movies/c/Film X (2001)', 'movies/c/film.x.2001'],
+            'another name: merge its 2 folders by hand\tpath=movies/c/Film X',
+        )
+        t.assert_film_settled(
+            ['movies/c/film.x.2001'], '--custom-collection', 'c'
+        )
+
+    def test_identify_film_collection(t) -> None:
+        for folder, flags in (
+            ('movies/c/film.x.2001', ()),
+            ('movies/c/010.0.film.x.2001', ('--order', '010.0')),
+        ):
+            with t.subTest(folder):
+                t.assert_film_way(
+                    [folder],
+                    'in a collection: give the --custom-collection of its '
+                    'path, and the --order where its name has one\t',
+                )
+                t.assert_film_settled(
+                    [folder], '--custom-collection', 'c', *flags
+                )
+
+    def test_identify_film_collection_name(t) -> None:
+        t.assert_film_way(
+            ['movies/My C/film.x.2001'],
+            'in a collection: rename the collection folder by hand to dotted '
+            'words of a-z and 0-9\t',
+        )
+        t.assert_film_settled(
+            ['movies/my.c/film.x.2001'], '--custom-collection', 'my.c'
+        )
+
+    def test_identify_film_rename(t) -> None:
+        way = 'another name: rename its folder by hand to film.x.2001\t'
+        for label, folders, renamed, flags in (
+            (
+                'a folder of a collection',
+                ['movies/c/Film X (2001)'],
+                ['movies/c/film.x.2001'],
+                ('--custom-collection', 'c'),
+            ),
+            (
+                'a folder of 2 videos',
+                ['movies/Film X (2001)', 'movies/Film X (2001)/cd1'],
+                ['movies/film.x.2001', 'movies/film.x.2001/cd1'],
+                (),
+            ),
+            (
+                'a name of another letter case',
+                ['movies/Film.X.2001'],
+                ['movies/film.x.2001'],
+                (),
+            ),
+        ):
+            with t.subTest(label):
+                t.assert_film_way(folders, way)
+                t.assert_film_settled(renamed, *flags)
+
+        with t.subTest('a year that the cache lacks'):
+            ident = ('--id', '1001')
+            facts = {'title': 'Film X'}
+            t.assert_film_way(
+                ['movies/Film X (2001)'], way, *ident, facts=facts
+            )
+            t.assert_film_settled(['movies/film.x.2001'], *ident, facts=facts)
+
+    def test_identify_film_pin(t) -> None:
+        facts = {'title': 'Film X', 'year': 2001}
+        films = [film_document(facts, 1001), film_document(facts, 1002)]
+        arrival = ('Film.X.2001', '--id', '1001', '--label', 'extended')
+        for ident, step in (('1001', 'run tidy on it first'), ('1002', '')):
+            with t.subTest(ident):
+                write_titles(t.base, ['movies/Film X (2001)'], films)
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                typed = t.enter(command.replace('1001', ident))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(typed.returncode, 0, typed.stdout)
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+
+    def test_identify_film_pin_of_another_year(t) -> None:
+        films = [
+            film_document({'title': 'Film X', 'year': 2001}, 1001),
+            film_document({'title': 'Film X', 'year': 2011}, 1002),
+        ]
+        folders = ['movies/Film X (2001)', 'movies/film.x']
+        write_titles(t.base, folders, films)
+        arrival = ('Film.X.2001', '--id', '1001', '--label', 'extended')
+
+        # A cycle per step, because each step changes the cache or the library.
+        asked = t.identify(*arrival)
+        [command] = pins(asked.stdout)
+        t.enter(command.replace('1001', '1002'))
+        ret = t.identify(*arrival)
+
+        t.assertEqual(
+            re.findall('question: .*', ret.stdout),
+            [
+                (
+                    'question: the library holds the film at another name: '
+                    'run tidy on it first\tpath=movies/Film X (2001)\t'
+                    'holds=Film X (2001)'
+                )
+            ],
+        )
+
+        [remove] = pins(t.tidy_film('Film X (2001)').stdout)
+        t.enter(remove)
+
+        t.assert_settled(t.tidy_film('Film X (2001)'))
+
+        write_titles(t.base, ['movies/film.x.2001', 'movies/film.x'], films)
+        t.enter(command.replace('1001', '1002'))
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
+        with t.subTest('a film of a collection'):
+            write_titles(t.base, ['movies/c/film.x.2001'], films)
+
+            asked = t.identify(*arrival)
+            ret = t.identify(*arrival, '--custom-collection', 'c')
+
+            t.assertIn('give the --custom-collection of its', asked.stdout)
+            t.assert_settled(ret)
+
+    def test_identify_film_bad_pins(t) -> None:
+        write_titles(t.base, ['movies/Film X (2001)'], [film_document()])
+        pin_file = t.base / 'cache' / 'pins.json'
+        pin_file.write_text('{')
+        arrival = ('Film.X.2001', '--id', '1001', '--label', 'extended')
+
+        # Two cycles, because the remedy changes the cache.
+        asked = t.identify(*arrival)
+
+        t.assertIn('question: the name or the cache stops: ', asked.stdout)
+        t.assertIn('\tstop=bad pin file ', asked.stdout)
+
+        pin_file.unlink()
+        ret = t.identify(*arrival)
+
+        t.assertIn('another name: run tidy on it first\t', ret.stdout)
 
     def test_identify_show_tidy(t) -> None:
         shows = [show(7, 'Show X', 2001)]

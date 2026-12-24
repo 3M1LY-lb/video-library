@@ -6,11 +6,13 @@ from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from video_library import identity
+from video_library.tmdb import OtherYear
 
 SRC = 'video_library.identity'
 NO_ENTRY = 'question: no cache entry: lookup take --answer <file> or --id <id>'
 FILM = identity._Kind('movie', 'movies', 'movie')
 SERIES = identity._Kind('tv', 'shows', 'show')
+LABEL = {'label': 'x'}
 
 
 class IdentityTests(TestCase):
@@ -1352,46 +1354,257 @@ class IdentityTests(TestCase):
             ],
         )
 
-    def test__holder_questions(t) -> None:
+    @patch.object(
+        identity.Identity,
+        '_holder_question',
+        autospec=True,
+        side_effect=lambda _, folder: folder.question,
+    )
+    def test__holder_questions(t, holder_question: Mock) -> None:
+        spec = ['path', 'key', 'question']
         folder = Mock(
-            spec=identity.Folder, path='movies/f1.2001', key=('f1', 2001)
+            spec=spec, path='movies/f1.2001', key=('f1', 2001), question='q'
         )
-        t.identity.held = [folder]
-        t.identity._replaced_folder = ''
-        for label, kind, keys, expected in (
+        settled = Mock(
+            spec=spec, path='movies/f1', key=('f1', None), question=''
+        )
+        t.identity.held = [folder, settled]
+        for label, kind, replaced, expected in (
             (
-                'asks for a label',
+                'asks about each folder with a question',
                 FILM,
-                {},
-                [
-                    [
-                        'question: the library holds the title: --label <word>',
-                        'path=movies/f1.2001',
-                        'holds=f1 2001',
-                    ]
-                ],
+                '',
+                [['q', 'path=movies/f1.2001', 'holds=f1 2001']],
             ),
-            ('asks nothing with a label', FILM, {'label': 'x'}, []),
-            ('asks nothing of a series', SERIES, {}, []),
+            ('asks nothing of a series', SERIES, '', []),
+            ('skips the replaced film folder', FILM, 'movies/f1.2001', []),
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_holder_questions', None)
                 t.identity._kind = kind
-                t.identity._keys = keys
+                t.identity._replaced_folder = replaced
 
                 ret = t.identity._holder_questions
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('skips the replaced film folder'):
-            vars(t.identity).pop('_holder_questions', None)
-            t.identity._kind = FILM
-            t.identity._keys = {}
-            t.identity._replaced_folder = 'movies/f1.2001'
+    @patch.object(identity.Identity, '_film_question', autospec=True)
+    def test__holder_question(t, film_question: Mock) -> None:
+        label_question = (
+            'question: the library holds the title: --label <word>'
+        )
+        for label, question, keys, expected in (
+            ('asks for a label', '', {}, label_question),
+            ('asks nothing with a label', '', {'label': 'x'}, ''),
+            ('asks for another step first', 'question: f', {}, 'question: f'),
+            (
+                'asks for another step with a label',
+                'question: f',
+                {'label': 'x'},
+                'question: f',
+            ),
+        ):
+            with t.subTest(label):
+                film_question.return_value = question
+                t.identity._keys = keys
 
-            ret = t.identity._holder_questions
+                ret = t.identity._holder_question(sentinel.folder)
 
-            t.assertEqual(ret, [])
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    @patch.object(identity.Identity, '_name_question', autospec=True)
+    @patch.object(identity.Identity, '_holds_film', autospec=True)
+    def test__film_question(
+        t, holds_film: Mock, name_question: Mock, film_folder: Mock
+    ) -> None:
+        entry = Mock(spec=identity.Entry, id=1001)
+        t.identity._answer = identity._Answer([], entry, '')
+        folder = Mock(spec=['path', 'untagged'], path='movies/F1')
+        film = film_folder.return_value
+        film.title = 'F1'
+        pin = (
+            'question: the cache does not tell the film of the folder: lookup '
+            'pin --kind film --name f1 --id 1001 for this film (for another '
+            'film, its id), then --id 1001'
+        )
+        named = name_question.return_value
+        for label, form, rule_folder, holds, expected in (
+            ('asks nothing without a name form', '', '', True, ''),
+            ('asks nothing at the rule', 'f1', 'movies/F1', True, ''),
+            ('asks nothing about another film', 'f1', '', False, ''),
+            ('asks for a pin', 'f1', '', None, pin),
+            ('asks about the name', 'f1', '', True, named),
+        ):
+            with t.subTest(label):
+                t.identity._name_form = form
+                t.identity.film_folder = rule_folder
+                holds_film.return_value = holds
+
+                ret = t.identity._film_question(folder)
+
+                t.assertEqual(ret, expected)
+
+        film_folder.assert_called_with(folder.untagged, t.cache)
+        holds_film.assert_called_with(t.identity, film)
+        name_question.assert_called_once_with(t.identity, folder, film)
+
+    def test__holds_film(t) -> None:
+        film = Mock(spec=['id', 'title', 'year'], title='F1')
+        for label, ident, year, entry_year, holds in (
+            ('finds the film of the year', 1001, 2001, 2001, True),
+            (
+                'finds the film of a name without a year',
+                1001,
+                None,
+                2001,
+                True,
+            ),
+            ('finds the film of an entry without a year', 1001, 1, None, True),
+            ('tells a film of another year', 1001, 2002, 2001, False),
+            ('tells another film', 1002, 2001, 2001, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=identity.Entry, id=1001, year=entry_year)
+                t.identity._answer = identity._Answer([], entry, '')
+                film.id = ident
+                film.year = year
+
+                ret = t.identity._holds_film(film)
+
+                t.assertIs(ret, holds)
+
+        type(film).id = PropertyMock(side_effect=identity.Miss('miss'))
+        for label, names, year, holds in (
+            ('does not know a title of the film', {'f1'}, 2001, None),
+            ('tells a title of no entry', {'f2'}, 2001, False),
+            ('tells such a title of another year', {'f1'}, 2002, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=identity.Entry, names=names, year=2001)
+                t.identity._answer = identity._Answer([], entry, '')
+                film.year = year
+
+                ret = t.identity._holds_film(film)
+
+                t.assertIs(ret, holds)
+
+        film.year = 2001
+        type(film).id = PropertyMock(side_effect=OtherYear('pin'))
+        for label, names, entry_year, holds in (
+            ('reads the year at a pin of another year', {'f1'}, 2001, True),
+            ('does not know an entry without a year', {'f1'}, None, None),
+            ('tells a pin of another title', {'f2'}, 2001, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=identity.Entry, names=names, year=entry_year)
+                t.identity._answer = identity._Answer([], entry, '')
+
+                ret = t.identity._holds_film(film)
+
+                t.assertIs(ret, holds)
+
+        with t.subTest('raises the stop of a bad pin file'):
+            bad = ValueError('bad pin file')
+            type(film).id = PropertyMock(side_effect=bad)
+
+            with t.assertRaises(ValueError) as caught:
+                t.identity._holds_film(film)
+
+            t.assertIs(caught.exception, bad)
+
+    @patch(f'{SRC}.film_videos', autospec=True)
+    @patch.object(identity.Identity, '_name_taken', autospec=True)
+    def test__name_question(t, name_taken: Mock, film_videos: Mock) -> None:
+        t.identity._listed_paths = ['movies/a']
+        head = 'question: the library holds the film at another name: '
+        collection = 'question: the library holds the film in a collection: '
+        tidy = f'{head}run tidy on it first'
+        merge = f'{head}merge its 2 folders by hand'
+        rename = f'{head}rename its folder by hand to f1.2001'
+        flags = (
+            f'{collection}give the --custom-collection of its path, and the '
+            '--order where its name has one'
+        )
+        words = (
+            f'{collection}rename the collection folder by hand to dotted '
+            'words of a-z and 0-9'
+        )
+        name = 'f1.2001'
+        # The copy joins the folder of the rule, or a folder has the name.
+        rule = 'rule'
+        beside = 'beside'
+        for label, untagged, top, other, keys, year, videos, expected in (
+            ('asks for tidy', 'F1', '', '', {}, 2001, 1, tidy),
+            ('asks nothing at the name', name, '', '', {}, 2001, 1, ''),
+            ('merges at the rule', 'F1', '', rule, {}, 1, 1, merge),
+            ('joins the rule by label', 'F1', '', rule, LABEL, 1, 1, ''),
+            ('merges 2 folders', 'F1', '', beside, {}, 1, 1, merge),
+            ('merges with a label', 'F1', '', beside, LABEL, 1, 1, merge),
+            ('merges in a collection', 'F1', 'c', beside, {}, 1, 1, merge),
+            ('names the flags', name, 'c', '', LABEL, 2001, 1, flags),
+            ('names the collection', name, 'C', '', {}, 2001, 1, words),
+            ('renames in a collection', 'F1', 'c', '', {}, 2001, 1, rename),
+            ('renames a folder of 2 videos', 'F1', '', '', {}, 1, 2, rename),
+            ('renames without a year', 'F1', '', '', {}, None, 1, rename),
+            ('renames the letter case', 'F1.2001', '', '', {}, 1, 1, rename),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=identity.Entry, year=year)
+                t.identity._answer = identity._Answer([], entry, '')
+                t.identity._keys = keys
+                t.identity._joins = other == rule
+                name_taken.return_value = other == beside
+                film_videos.return_value = ['v'] * videos
+                folder = Mock(
+                    spec=['path', 'place', 'untagged'],
+                    path='movies/F1',
+                    place=Mock(
+                        spec=['in_film', 'top'], in_film=bool(top), top=top
+                    ),
+                    untagged=untagged,
+                )
+                film = Mock(spec=['library_name', 'year'], year=2001)
+                film.library_name.return_value = name
+
+                ret = t.identity._name_question(folder, film)
+
+                t.assertEqual(ret, expected)
+                film.library_name.assert_called_once_with(entry)
+
+        name_taken.assert_called_with(t.identity, folder, name)
+        film_videos.assert_called_with('movies/F1', ['movies/a'])
+
+    def test__joins(t) -> None:
+        t.tree.folders = {'movies/f1': None}
+        for label, path, joins in (
+            ('finds the folder of the rule', 'movies/f1', True),
+            ('finds no folder', 'movies/f2', False),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_joins', None)
+                t.identity.film_folder = path
+
+                ret = t.identity._joins
+
+                t.assertIs(ret, joins)
+
+    def test__name_taken(t) -> None:
+        spec = ['path', 'untagged']
+        folder = Mock(spec=spec, path='movies/c/1.0.F1.2001')
+        folder.untagged = 'F1.2001'
+        for label, untagged, taken in (
+            ('finds the name beside the folder', 'f1.2001', True),
+            ('finds the slug of a name', 'F1 (2001)', True),
+            ('tells another name', 'f1', False),
+        ):
+            with t.subTest(label):
+                other = Mock(spec=spec, path='movies/c/a', untagged=untagged)
+                t.tree.sub_folders = {'movies/c': [folder, other]}
+
+                ret = t.identity._name_taken(folder, 'f1.2001')
+
+                t.assertIs(ret, taken)
 
     def test__count_questions(t) -> None:
         count = [

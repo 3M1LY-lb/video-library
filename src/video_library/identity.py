@@ -17,6 +17,7 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .catalog_text import key_lines
 from .film import Film
+from .film_folder import FilmFolder
 from .film_title import FilmTitle
 from .folder_name import FolderName
 from .kodi import clean_title
@@ -904,6 +905,38 @@ class Identity:
             for folder in self.held
                 if folder.path != self._replaced_folder
         ]  # fmt: skip
+
+    def _holder_question(self, folder: Folder) -> str:
+        """Return the question of a folder that holds the film, or an empty
+        text when `--label` settles it."""
+        raise NotImplementedError
+
+    def _film_question(self, folder: Folder) -> str:
+        """Return the question of a folder that holds the film and that a
+        copy cannot join yet, or an empty text."""
+        raise NotImplementedError
+
+    def _holds_film(self, film: FilmFolder) -> bool | None:
+        """Return whether the cache finds the film of the entry for the name
+        of a film folder. None stands for a title of the film for which the
+        cache finds no single film."""
+        raise NotImplementedError
+
+    def _name_question(self, folder: Folder, film: FilmFolder) -> str:
+        """Return the question of the folder of `film` when it lacks its
+        library name or lies in a collection, or an empty text."""
+        raise NotImplementedError
+
+    @cached_property
+    def _joins(self) -> bool:
+        """Whether the copy joins a folder of the library: the film folder of
+        the rule."""
+        raise NotImplementedError
+
+    def _name_taken(self, folder: Folder, name: str) -> bool:
+        """Return whether another folder beside `folder` has the library name
+        `name`, apart from an order tag."""
+        raise NotImplementedError
 
     @cached_property
     def _replaced_folder(self) -> str:
