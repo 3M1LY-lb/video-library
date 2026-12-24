@@ -132,13 +132,14 @@ _CASES = {
     'label-part': (
         (
             'a 3D copy of an episode whose title or show name holds a 3D '
-            f'part, such as 3d.tab: plan or check refuses it{_HELD}'
+            'part, such as 3d.tab, or whose title starts with 3D: plan or '
+            f'check refuses it{_HELD}'
         ),
         (
             (
                 'keep the name until its rule holds the keys of the show '
-                'rule, a show and a title without a 3D part, and the label '
-                'by hand'
+                'rule, a show without a 3D part, a title without the word '
+                '3D, and the label by hand'
             ),
             'remove',
         ),
@@ -1572,6 +1573,9 @@ class Tidy(_Tidy):
             return 'label-title'
         if count_3d_parts(f'{self._show}.-.{slug(title)}'):
             return 'label-part'
+        # Kodi reads `s01e01.3d` as a sub-episode, so `plan` stops there.
+        if slug(title).startswith('3d'):
+            return 'label-part'
         if not label:
             return 'label-form'
         if self._label_counts[self._labelled_code(path)] > 1:
@@ -2308,7 +2312,10 @@ def _label_lead(words: str, title: str) -> str:
 def _hand_keys(words: str) -> tuple[str, str]:
     """Return the title and the label that a rule by hand gives for the
     `words` of a library name, or 2 empty texts. `plan` takes a label without
-    a title only in the old order, such as `hsbs.3d`."""
+    a title only in the old order, such as `hsbs.3d`, and no title that
+    starts with `3d`."""
+    if words.startswith('3d'):
+        return '', ''
     if count_3d_parts(words) != 1 or not is_3d_label(f'.{words}'):
         return '', ''
     title = '.'.join(words.split('.')[:-2])
