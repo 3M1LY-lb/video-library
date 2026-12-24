@@ -42,11 +42,12 @@ class FolderName:
 
     @property
     def forms(self) -> set[str]:
-        """The `joined` form of each title that the name can hold: the whole name,
-        its words, and the title that Kodi reads from a name with a suffix,
-        such as `Film.X.2001.1080p`."""
-        title = clean_title(self._name)[0]
-        return {joined(name) for name in (self._slug, self.words, title)}
+        """The `joined` form of each title that the name can hold: the whole
+        name, its words, and the title that Kodi reads from a name with a
+        suffix, such as `Film.X.2001.1080p`, without and with the year."""
+        title, year = clean_title(self._name)
+        names = (self._slug, self.words, title, f'{title} {year}')
+        return {joined(name) for name in names}
 
     @property
     def order(self) -> str | None:

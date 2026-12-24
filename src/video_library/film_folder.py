@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from functools import cached_property
 
 from .film_title import FilmTitle
-from .held_title import held_by_year, held_id
+from .held_title import held_by_year, held_entries, held_id
 from .kodi import clean_title
 from .names import joined
 from .paths import is_video
@@ -73,7 +73,7 @@ class FilmFolder:
         """
         # The cache also finds a film of another year by the title alone.
         if self.year and entry.year and self.year != entry.year:
-            return False
+            return self._holds_other_year(entry)
         try:
             return self.id == entry.id
         except Miss:
@@ -82,6 +82,14 @@ class FilmFolder:
             return held_by_year(
                 self._cache, 'movie', self.title, self.year, entry
             )
+
+    def _holds_other_year(self, entry: Entry) -> bool:
+        """Return whether the folder holds the film of `entry` although the
+        name gives another year: its year word is the last word of the title,
+        and no film fits the year."""
+        if held_entries(self._cache, 'movie', self.title, self.year):
+            return False
+        return joined(f'{self.title} {self.year}') in entry.joined_names
 
     def library_name(self, entry: Entry) -> str:
         """Return the name that the library gives the folder.

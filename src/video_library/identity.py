@@ -978,7 +978,7 @@ class Identity:
         if (
             in_collection
             or len(film_videos(folder.path, self._listed_paths)) > 1
-            or (film.year and not self._answer.entry.year)
+            or film.year not in (None, self._answer.entry.year)
         ):
             return f'{head}rename its folder by hand to {name}'
         return f'{head}{_rename_way(folder.untagged, name)}'
