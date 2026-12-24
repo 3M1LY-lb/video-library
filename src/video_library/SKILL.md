@@ -50,7 +50,12 @@ description: Read this guide before the first video-library command of a run.
   `--label`, `--custom-collection`, `--order`, `--type`, `--replace` takes 1
   folder; `add --replace` moves the held film folder to `_removed/`.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals
-  and prints the `check`, `preflight`, and dry `apply` lines.
+  and prints the `check`, `preflight`, and dry `apply` lines. Without
+  `--streams` it notes a plan without stream facts: make the table with
+  `inspect streams --path <listed arrival>`, and `--root <folder>` for an
+  import, then run `add` again with `--streams <file>` and a new `--out`.
+  When the save file does not list the arrival folder, run `inspect scan` to
+  a new save file first.
 - `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
   `no-damage.tsv`, and `no-crc32.tsv` into the new folder `--out` from the
   `--batch` save file of `inspect scan` and the `--cache` folder,

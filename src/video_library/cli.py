@@ -802,7 +802,12 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
         if identity.symbol_note:
             _print(identity.symbol_note)
     if arguments.streams is None:
-        _print('note: no --streams file: the plan holds no stream facts')
+        _print(
+            'note: no --streams file: the plan holds no stream facts; make '
+            'the table with inspect streams --path <listed arrival>, and '
+            '--root <folder> for an import, then run add again with '
+            '--streams <file> and a new --out'
+        )
     commands = _next_commands(arguments.out, found[0].root)
     unsafe = any('\\' in line or escaped(line) != line for line in commands)
     if unsafe:

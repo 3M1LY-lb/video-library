@@ -3824,9 +3824,19 @@ command again. Each stop line and its remedy:
 After the write, the command prints each `skip:` line of the walks,
 `plan written to <out>`, the counts of `plan`, and the notes. Without
 `--streams`, a note follows:
-`note: no --streams file: the plan holds no stream facts`. The last 3
-lines are the `check`, `preflight`, and dry `apply` commands of the
-plan, each option with its value as 1 word quoted for a shell. When
+`note: no --streams file: the plan holds no stream facts; make the table
+with inspect streams --path <listed arrival>, and --root <folder> for an
+import, then run add again with --streams <file> and a new --out`. The
+exit code stays 0.
+
+[`inspect streams`](#inspect-streams) takes each arrival as the save file
+lists it, with 1 `--path` per arrival. Without `--path`, the table also gets
+the videos of the library, and `add` stops at a row that is not of an
+arrival. When the save file does not list the folder of the arrival, run
+`inspect scan` to a new save file first.
+
+The last 3 lines are the `check`, `preflight`, and dry `apply` commands
+of the plan, each option with its value as 1 word quoted for a shell. When
 `--out` or the root holds a backslash or a hidden character, a note
 replaces the 3 lines. Give the journal of the plan in place of
 `<journal>`. Each line shows each control character in its escape form.
