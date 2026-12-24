@@ -370,7 +370,8 @@ class PlanFolder:
             is a link or lies on another device than the plan folder. The
             plan folder itself can be a link when it exists before the
             write. Another folder that holds an entry takes the place of
-            the plan folder that the write made.
+            the plan folder that the write made, or the plan folder holds
+            `preview` without `plan.tsv`.
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
@@ -415,6 +416,7 @@ class PlanFolder:
                     if made:
                         self._share(root)
                     self._check_folders(root, preview)
+                    self._check_preview(root)
                     self._write(root, files, preview)
                 except BaseException:
                     if new:
@@ -453,7 +455,12 @@ class PlanFolder:
         """Raise BadFile when the open plan folder `root` holds a preview
         folder and no `plan.tsv`, because no earlier plan then wrote that
         preview folder."""
-        raise NotImplementedError
+        names = os.listdir(root)
+        if 'preview' in names and 'plan.tsv' not in names:
+            raise BadFile(
+                'a preview folder without plan.tsv; give a new folder, or '
+                'remove the preview folder'
+            )
 
     def _write(
         self, root: int, files: dict[str, str], preview: dict[str, str]
