@@ -2250,6 +2250,34 @@ class EntryKeyTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class CodeKeyTests(TestCase):
+    """Unit tests for video_library.info.code_key."""
+
+    def test_code_key(t) -> None:
+        keys = [
+            's01-s02', 'S01E02', 's01e03', 'x.s01e04.mkv', 's02e02e03',
+            's02e02',
+        ]  # fmt: skip
+        for name, new, expected in (
+            ('takes the first key of an episode of the file',
+             InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False, count=2),
+             'S01E02'),
+            ('takes the key of the fewest episodes',
+             InfoItem('x.s02e02.mkv', (2, 2), {}, '', False),
+             's02e02'),
+            ('takes no range key and no file name',
+             InfoItem('x.s01e04.mkv', (1, 4), {}, '', False),
+             None),
+            ('takes no key for a copy of an episode',
+             InfoItem('x.s01e02.copy1.mkv', (1, 2), {}, '', False, copy=True),
+             None),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = info.code_key(keys, new)
+
+                t.assertEqual(ret, expected)
+
+
 class KeyOwnerTests(TestCase):
     """Unit tests for video_library.info.key_owner."""
 

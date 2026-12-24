@@ -937,6 +937,66 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+    def test_code_key_crc32(t) -> None:
+        files = (
+            'shows/x/INFO.yaml',
+            'shows/x/Show.X.S01E01-GRP.mkv',
+            'shows/x/x.s01e02.mkv',
+        )
+
+        with t.subTest('a moved video takes the value under its code'):
+            info = info_of(
+                entry('s01e01', '480p'),
+                crc32="crc32:\n  S01E01: 'AAAAAAA1'\n"
+                'crc32_verified: 2001-01-01\n',
+            )
+            inputs = inputs_of(t.base / 'm', info, PLAIN_CATALOG, files[:2])
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.crc32, {'x.s01e01.grp.mkv': 'AAAAAAA1'})
+            t.assertEqual(new.verified_on, '2001-01-01')
+            t.assertEqual(problems, [])
+
+        with t.subTest('the value of a kept video stays under its code'):
+            info = info_of(
+                entry('s01e01', '480p'),
+                entry('s01e02', '576p'),
+                crc32="crc32:\n  s01e01: 'AAAAAAA1'\n  s01e02: 'AAAAAAA2'\n"
+                'crc32_verified: 2001-01-01\n',
+            )
+            inputs = inputs_of(t.base / 'k', info, KEPT_CATALOG, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.crc32,
+                {'x.s01e01.grp.mkv': 'AAAAAAA1', 's01e02': 'AAAAAAA2'},
+            )
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.grp.mkv': entry('x.s01e01.grp.mkv', '480p'),
+                    's01e02': entry('s01e02', '576p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('a value under the code of 2 videos stays'):
+            info = info_of(
+                entry('s01e01', '480p'),
+                crc32="crc32:\n  S01E01: 'AAAAAAA1'\n"
+                'crc32_verified: 2001-01-01\n',
+            )
+            catalog = KEPT_CATALOG.replace('s01e02', 's01e01')
+            twins = (*files[:2], 'shows/x/x.s01e01.old.mkv')
+            inputs = inputs_of(t.base / 's', info, catalog, twins)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.crc32, {'S01E01': 'AAAAAAA1'})
+            t.assertEqual(problems, [])
+
     def test_kept_dates(t) -> None:
         files = (
             'shows/x/INFO.yaml',

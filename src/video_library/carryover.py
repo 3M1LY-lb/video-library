@@ -668,6 +668,20 @@ class Carryover:
             }  # fmt: skip
         return kept
 
+    def _crc32_key(self, path: str, info: InfoText) -> str | None:
+        """Return the key under `crc32` of the old INFO.yaml `info` that
+        holds the value of one file, or None: its old file name when the file
+        owns that key, else the key of one of its episode codes. A code that
+        another video shares gives None (`_shares_code`)."""
+        raise NotImplementedError
+
+    def _shares_code(self, path: str, keys: Collection[str]) -> bool:
+        """Return whether another listed video of the library folder of
+        `path` holds an episode of its old name, stays in the library, and
+        has no key of its own in `keys` (`_has_own_key`). The key of an
+        episode code then does not say which of them it names."""
+        raise NotImplementedError
+
     @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
         """The old CRC32 value and its test date that follow each renamed

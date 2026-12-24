@@ -1477,14 +1477,36 @@ class CarryoverTests(TestCase):
                 t.carryover, 'shows/x/s01/x.s01e99.d.mkv'
             )
 
+        with t.subTest('drops the value that a placed video takes'):
+            t.carryover.__dict__.pop('_old_crc32', None)
+            crc32 = {'s01e01': '0000000A', 's01e02': '0000000B'}
+            t.carryover._kept_infos = {
+                'shows/x': Mock(spec=['crc32'], crc32=crc32)
+            }
+            t.carryover._placements = {}
+            t.carryover._videos = ['shows/x/a.mkv', 'shows/y/b.mkv']
+            t.carryover._crc32_key = Mock(
+                spec=[],
+                side_effect=lambda path, _: {'shows/x/a.mkv': 's01e01'}[path],
+            )
+
+            ret = t.carryover._old_crc32
+
+            t.assertEqual(ret, {'shows/x': {'s01e02': '0000000B'}})
+
     @patch.object(
         Carryover,
         '_old_date',
         autospec=True,
         return_value='2001-01-01',
     )
-    @patch.object(Carryover, '_owns', autospec=True, return_value=True)
-    def test__moved_crc32(t, owns: Mock, old_date: Mock) -> None:
+    @patch.object(
+        Carryover,
+        '_crc32_key',
+        autospec=True,
+        side_effect=lambda _, path, info: min(info.crc32),
+    )
+    def test__moved_crc32(t, crc32_key: Mock, old_date: Mock) -> None:
         t.carryover._kept_infos = {
             'movies/m': Mock(
                 spec=['crc32', 'verified_on'],
@@ -1493,7 +1515,7 @@ class CarryoverTests(TestCase):
             ),
             'shows/x': Mock(
                 spec=['crc32', 'verified_on'],
-                crc32={'x.s01e01.mkv': '0000000B'},
+                crc32={'s01e01': '0000000B'},
                 verified_on='2002-03-04',
             ),
         }
@@ -1530,8 +1552,10 @@ class CarryoverTests(TestCase):
                 ],
             )
 
-        with t.subTest('leaves out a video whose old name has no value'):
+        with t.subTest('leaves out a video without a key'):
             t.carryover.__dict__.pop('_moved_crc32', None)
+            crc32_key.side_effect = None
+            crc32_key.return_value = None
             t.carryover._renamed = {
                 'movies/m/other.mkv': 'movies/m/other.en.mkv'
             }
@@ -1550,24 +1574,10 @@ class CarryoverTests(TestCase):
 
             t.assertEqual(ret, {})
 
-        with t.subTest('leaves out a video that does not own its old name'):
-            t.carryover.__dict__.pop('_moved_crc32', None)
-            owns.side_effect = lambda _, path: path == 'movies/m/m.mkv'
-            t.carryover._renamed = {
-                'movies/m/m.mkv': 'movies/m/m.en.mkv',
-                'shows/x/a/x.s01e01.mkv': 'shows/x/a/x.s01e01.a.mkv',
-            }
-
-            ret = t.carryover._moved_crc32
-
-            t.assertEqual(
-                ret, {'movies/m': {'m.en.mkv': ('0000000A', '2001-01-01')}}
-            )
-
         with t.subTest('moves the value of a renamed kept video'):
             t.carryover.__dict__.pop('_moved_crc32', None)
-            owns.reset_mock()
-            owns.side_effect = None
+            crc32_key.reset_mock()
+            crc32_key.return_value = 's01e01'
             t.carryover._renamed = {}
             t.carryover._reflowed = {
                 'shows/x/s01/x.s01e01.mkv': 'shows/x/s01/x.s01e001.mkv'
@@ -1579,9 +1589,86 @@ class CarryoverTests(TestCase):
                 ret,
                 {'shows/x': {'x.s01e001.mkv': ('0000000B', '2001-01-01')}},
             )
-            owns.assert_called_once_with(
-                t.carryover, 'shows/x/s01/x.s01e01.mkv'
+            crc32_key.assert_called_once_with(
+                t.carryover,
+                'shows/x/s01/x.s01e01.mkv',
+                t.carryover._kept_infos['shows/x'],
             )
+
+    @patch(f'{SRC}.code_key', autospec=True)
+    @patch.object(Carryover, '_shares_code', autospec=True)
+    @patch.object(Carryover, '_old_item', autospec=True)
+    @patch.object(Carryover, '_has_own_key', autospec=True)
+    def test__crc32_key(
+        t, has_own_key: Mock, old_item: Mock, shares_code: Mock, code_key: Mock
+    ) -> None:
+        info = Mock(spec=['crc32'], crc32={'a.mkv': '', 's01e01': ''})
+        item = carryover.InfoItem('a.mkv', (1, 1), {}, '', False)
+        old_item.return_value = item._replace(copy=True)
+
+        with t.subTest('takes the name that the file owns'):
+            has_own_key.return_value = True
+
+            ret = t.carryover._crc32_key('shows/x/a.mkv', info)
+
+            t.assertEqual(ret, 'a.mkv')
+            has_own_key.assert_called_once_with(
+                t.carryover, 'shows/x/a.mkv', info.crc32
+            )
+
+        with t.subTest('takes the key of an episode code'):
+            has_own_key.return_value = False
+            code_key.return_value = 's01e01'
+            shares_code.return_value = False
+
+            ret = t.carryover._crc32_key('shows/x/a.mkv', info)
+
+            t.assertEqual(ret, 's01e01')
+            old_item.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
+            code_key.assert_called_once_with(info.crc32, item)
+            shares_code.assert_called_once_with(
+                t.carryover, 'shows/x/a.mkv', info.crc32
+            )
+
+        with t.subTest('takes no episode code that another video shares'):
+            has_own_key.return_value = False
+            code_key.return_value = 's01e01'
+            shares_code.return_value = True
+
+            ret = t.carryover._crc32_key('shows/x/a.mkv', info)
+
+            t.assertIsNone(ret)
+
+    @patch.object(Carryover, '_has_own_key', autospec=True)
+    def test__shares_code(t, has_own_key: Mock) -> None:
+        has_own_key.side_effect = lambda _, path, keys: (
+            path.rpartition('/')[2] in keys
+        )
+        path = 'shows/x/x.s01e01e02.mkv'
+        for name, other, kind, target, expected in (
+            ('a kept video of 1 of the episodes', 'shows/x/a/X.S01E02.mkv',
+             'keep', 'shows/x/a/X.S01E02.mkv', True),
+            ('a video with a key of its own', 'shows/x/own.s01e02.mkv',
+             'keep', 'shows/x/own.s01e02.mkv', False),
+            ('a video that leaves the library', 'shows/x/x.s01e02.mkv',
+             'remove', '_removed/shows/x/x.s01e02.mkv', False),
+            ('a video of another folder', 'shows/y/x.s01e02.mkv',
+             'keep', 'shows/y/x.s01e02.mkv', False),
+            ('a video of another episode', 'shows/x/x.s01e03.mkv',
+             'keep', 'shows/x/x.s01e03.mkv', False),
+            ('a file that is no video', 'shows/x/x.s01e02.srt',
+             'keep', 'shows/x/x.s01e02.srt', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover._placements = {
+                    path: placement('episode', extension='mkv'),
+                    other: placement(kind, extension=other[-3:]),
+                }
+                t.carryover._targets = {path: path, other: target}
+
+                ret = t.carryover._shares_code(path, {'own.s01e02.mkv': ''})
+
+                t.assertIs(ret, expected)
 
     @patch.object(
         Carryover,
@@ -2414,12 +2501,14 @@ class CarryoverTests(TestCase):
         autospec=True,
         side_effect=lambda _, path, info: info.verified_on,
     )
-    @patch.object(Carryover, '_owns', autospec=True)
-    def test__carried_crc32(t, owns: Mock, old_date: Mock) -> None:
-        owns.side_effect = lambda _, path: path != 'shows/x/c.mkv'
+    @patch.object(Carryover, '_crc32_key', autospec=True)
+    def test__carried_crc32(t, crc32_key: Mock, old_date: Mock) -> None:
+        crc32_key.side_effect = lambda _, path, info: (
+            's01e01' if path == 'shows/x/a.mkv' else None
+        )
         info = Mock(
             spec=['crc32', 'verified_on'],
-            crc32={'a.mkv': '0000000A', 'c.mkv': '0000000C'},
+            crc32={'s01e01': '0000000A', 'c.mkv': '0000000C'},
             verified_on='2000-01-01',
         )
         t.carryover._old_video_infos = {
