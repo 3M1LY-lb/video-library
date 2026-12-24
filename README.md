@@ -4367,7 +4367,10 @@ version plans such a folder.
 
 The command finds the film in the cache by the title and the year that
 Kodi reads from the folder name, and by the title alone when no film of
-that year matches. On a miss it prints 1 `question:` line with the
+that year matches. Kodi reads a year outside 1900 to 2099 as a word of the
+title. `tidy` gives a film of 1895 a name such as `film.one.1895`. When the
+cache holds no film of that whole title, the command finds the film
+`Film One` of 1895. On a miss it prints 1 `question:` line with the
 folder, the title, and the year, writes no catalog, and exits 0. It
 does the same when the look-up by the title alone finds a film of
 another year, or a film without a year while the folder name holds a

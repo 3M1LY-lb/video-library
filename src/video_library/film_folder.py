@@ -55,9 +55,33 @@ class FilmFolder:
 
     @property
     def _dated_id(self) -> int:
-        """The TMDb id of the film of the title and the year of the name.
-        Raises as `held_id` does."""
-        return held_id(self._cache, 'movie', self.title, self.year)
+        """The TMDb id of the film of the title and the year of the name, or
+        else of the one film of `_ending_films`. Raises as `held_id` does."""
+        try:
+            return held_id(self._cache, 'movie', self.title, self.year)
+        except Miss as miss:
+            if len(miss.lines) > 1 or len(self._ending_films) != 1:
+                raise
+        return self._ending_films[0].id
+
+    @property
+    def _ending_films(self) -> list[Entry]:
+        """Each film of the cache whose title and year are the words of a
+        name without a year. The library name of a film ends in its year,
+        and Kodi reads a year such as 1895 as a word of the title."""
+        if self.year is not None:
+            return []
+        return [
+            film
+            for film in self._cache.named('movie', self._title_parts[0])
+                if str(film.year) == self._title_parts[1]
+        ]  # fmt: skip
+
+    @property
+    def _title_parts(self) -> tuple[str, str]:
+        """The form of the title without its last word, and that word."""
+        first_words, _, last_word = slug(self.title).rpartition('.')
+        return first_words, last_word
 
     @property
     def _is_pinned(self) -> bool:
