@@ -56,20 +56,12 @@ from .placement import (
     SUBTITLES,
     TOOL_TAGS,
 )
+from .plan_rows import PlanRows, row_rule, table_rows, well_formed
 
 # The episode code of a video name. `check` reads it apart from `plan`,
 # so that it verifies what `plan` wrote.
 _EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.')
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
-# The paths that a row of each action takes.
-_ROW_RULES = {
-    'move': 'an old and a new path',
-    'remove': 'an old and a new path',
-    'delete': 'an old path and no new path',
-    'rmdir': 'an old path and no new path',
-    'create': 'a new path and no old path',
-    'keep': 'one path as its old and its new path',
-}
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
 type _FolderCode = tuple[str, Code, int]
@@ -143,11 +135,12 @@ class PlanCheck:
     @cached_property
     def _rows(self) -> list[Row]:
         """The rows of the lines with exactly four fields."""
-        return [
-            Row(*fields)
-            for fields in self._fields
-                if len(fields) == len(Row._fields)
-        ]  # fmt: skip
+        return table_rows(self._lines)
+
+    @property
+    def _own(self) -> PlanRows:
+        """The rows of the table, by what `apply` does with them."""
+        return PlanRows(self._rows)
 
     @property
     def _fields(self) -> list[list[str]]:
@@ -161,10 +154,10 @@ class PlanCheck:
         return [
             (
                 f'bad row: {" ".join(filter(None, row[:3]))}; '
-                f'{_row_rule(row.action)}'
+                f'{row_rule(row.action)}'
             )
             for row in self._rows
-                if not _well_formed(row)
+                if not well_formed(row)
         ]  # fmt: skip
 
     @property
@@ -334,7 +327,7 @@ class PlanCheck:
             f'new paths differ only in case: {" and ".join(sorted(names))}'
             for names in spellings.values()
                 if len(names) > 1
-                and not names.issubset(self._kept_paths)
+                and not names.issubset(self._own.kept)
         ]  # fmt: skip
         olds = {
             row.old.casefold(): (index, row.old)
@@ -386,7 +379,7 @@ class PlanCheck:
                 f'name breaks the rules: {path}; {name}: use words of a-z '
                 'and 0-9, with a dot or a dash between two words'
             )
-            for path in self._library_paths
+            for path in self._own.library_paths
                 if (name := broken_name(path)) is not None
         ]  # fmt: skip
 
@@ -395,7 +388,7 @@ class PlanCheck:
         """New names of videos that hold two or more 3D parts."""
         return [
             f'two 3D parts in the name: {path}'
-            for path in self._library_paths
+            for path in self._own.library_paths
                 if path.endswith(VIDEO_EXTENSIONS)
                 and count_3d_parts(path.rpartition('/')[2]) > 1
         ]  # fmt: skip
@@ -420,7 +413,7 @@ class PlanCheck:
         the film folder or in the `extras/` folder of a collection gets
         none."""
         problems = []
-        for path in self._library_paths:
+        for path in self._own.library_paths:
             if not path.endswith(VIDEO_EXTENSIONS):
                 continue
             place = read_path(path)
@@ -475,7 +468,7 @@ class PlanCheck:
         new `.nomedia` file, apart from the `extras` folder of a single
         film."""
         return nomedia_extras(
-            [*self._library_paths, *self._kept_paths],
+            [*self._own.library_paths, *self._own.kept],
             self._single_film_folders,
         )
 
@@ -485,7 +478,7 @@ class PlanCheck:
         own."""
         return single_film_folders(
             path
-            for path in [*self._library_paths, *self._kept_paths]
+            for path in [*self._own.library_paths, *self._own.kept]
                 if path.endswith(VIDEO_EXTENSIONS)
         )  # fmt: skip
 
@@ -540,7 +533,7 @@ class PlanCheck:
         return _videos_by_folder(
             [
                 row.new
-                for row in self._library_rows
+                for row in self._own.library_rows
                     if row.action == 'move' and not path_problem(row.new)
             ]
             + self._paths_in_place
@@ -556,7 +549,7 @@ class PlanCheck:
             return []
         return [
             path
-            for path in self._kept_paths
+            for path in self._own.kept
                 if read_path(path).side
                 and (rule := self._catalog.rule(path))
                 and not rule.action
@@ -781,7 +774,7 @@ class PlanCheck:
         folder, by the folder, without the paths of `_paths_in_place`."""
         return _videos_by_folder([
             path
-            for path in self._kept_paths
+            for path in self._own.kept
                 if path not in self._paths_in_place
         ])  # fmt: skip
 
@@ -807,20 +800,13 @@ class PlanCheck:
         episode number, by folder, of the episode videos after the plan:
         the settled new paths, the held old paths and the kept paths."""
         return _widths_by_folder(
-            [*self._settled_paths, *self._held_paths, *self._kept_paths]
+            [*self._own.settled, *self._own.held, *self._own.kept]
         )
 
     @cached_property
     def _new_folders(self) -> set[str]:
         """The folders where a settled path holds an episode video."""
-        return set(_widths_by_folder(self._settled_paths))
-
-    @property
-    def _held_paths(self) -> list[str]:
-        """The old paths of the rows that move or create a file outside
-        `_removed` and hold an open ruling. `apply` holds back such a row,
-        so its file stays at the old path."""
-        return [row.old for row in self._library_rows if row.ruling]
+        return set(_widths_by_folder(self._own.settled))
 
     @property
     def _order_problems(self) -> list[str]:
@@ -900,7 +886,7 @@ class PlanCheck:
         INFO.yaml only in a library folder."""
         return [
             row.new.removesuffix('/INFO.yaml')
-            for row in self._library_rows
+            for row in self._own.library_rows
                 if row.action == 'create'
                 and (place := read_path(row.new)).side == 'movies'
                 and place.top
@@ -915,7 +901,7 @@ class PlanCheck:
         apart from its `extras` folder."""
         return sorted({
             place.folder
-            for path in self._kept_paths
+            for path in self._own.kept
                 if (place := read_path(path, self._collection_names)).in_film
                 and '/' not in place.inner
         })  # fmt: skip
@@ -971,20 +957,13 @@ class PlanCheck:
     @property
     def _new_stems(self) -> dict[str, list[str]]:
         """The stems of the settled video paths, by folder."""
-        return _stems_by_folder(self._settled_paths)
-
-    @property
-    def _settled_paths(self) -> list[str]:
-        """The new paths of the rows that move or create a file outside
-        `_removed` and do not hold an open ruling. `apply` holds back a row
-        with an open ruling, so its new path is provisional."""
-        return [row.new for row in self._library_rows if not row.ruling]
+        return _stems_by_folder(self._own.settled)
 
     @cached_property
     def _video_stems(self) -> dict[str, list[str]]:
         """The stems of the new video paths outside `_removed` and of the
         kept video paths, by folder."""
-        return _stems_by_folder([*self._library_paths, *self._kept_paths])
+        return _stems_by_folder([*self._own.library_paths, *self._own.kept])
 
     def _in_extras(self, folder: str) -> bool:
         """Return whether `folder` is the `extras/` folder of a show, a film,
@@ -1030,7 +1009,7 @@ class PlanCheck:
     def _video_names(self) -> dict[str, set[str]]:
         """The file names of the new video paths outside `_removed` and of
         the kept video paths, by folder."""
-        return _names_by_folder([*self._library_paths, *self._kept_paths])
+        return _names_by_folder([*self._own.library_paths, *self._own.kept])
 
     @property
     def _stack_problems(self) -> list[str]:
@@ -1055,7 +1034,7 @@ class PlanCheck:
     @property
     def _new_names(self) -> dict[str, set[str]]:
         """The file names of the settled video paths, by folder."""
-        return _names_by_folder(self._settled_paths)
+        return _names_by_folder(self._own.settled)
 
     @property
     def _subtitle_problems(self) -> list[str]:
@@ -1063,7 +1042,7 @@ class PlanCheck:
         the tags, then the extension. Also the settled subtitle names with
         a number beside a label."""
         problems = []
-        for row in self._library_rows:
+        for row in self._own.library_rows:
             path = row.new
             if not path.endswith(SUBTITLE_EXTENSIONS):
                 continue
@@ -1143,26 +1122,6 @@ class PlanCheck:
         return emptied_folders(
             self._listing.folders, [row.new for row in self._rows]
         )
-
-    @property
-    def _library_paths(self) -> list[str]:
-        """The new paths of moved and created files outside `_removed`."""
-        return [row.new for row in self._library_rows]
-
-    @property
-    def _library_rows(self) -> list[Row]:
-        """The rows that move or create a file outside `_removed`."""
-        return [
-            row
-            for row in self._rows
-                if row.action in ('move', 'create')
-                and not row.new.startswith(REMOVED)
-        ]  # fmt: skip
-
-    @property
-    def _kept_paths(self) -> list[str]:
-        """The paths of the kept files."""
-        return [row.new for row in self._rows if row.action == 'keep']
 
     @property
     def notes(self) -> list[str]:
@@ -1338,27 +1297,6 @@ def resolve_preview(path: Path, own: Path) -> Path:
             f'preview folder overlaps the preview of the plan: {path}'
         )
     return folder
-
-
-def _row_rule(action: str) -> str:
-    """Return the paths that a row of `action` takes, or the actions when
-    `action` is not one."""
-    if action in _ROW_RULES:
-        return f'{action} takes {_ROW_RULES[action]}'
-    return f'the action is one of {", ".join(_ROW_RULES)}'
-
-
-def _well_formed(row: Row) -> bool:
-    """Return whether a row pairs its action with the right paths."""
-    if row.action in ('move', 'remove'):
-        return bool(row.old and row.new)
-    if row.action in ('delete', 'rmdir'):
-        return bool(row.old) and not row.new
-    if row.action == 'create':
-        return not row.old and bool(row.new)
-    if row.action == 'keep':
-        return bool(row.old) and row.old == row.new
-    return False
 
 
 def _row_paths(row: Row) -> tuple[str, ...]:

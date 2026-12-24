@@ -14,6 +14,7 @@ from unittest.mock import (
 from video_library.check import (
     InfoItem,
     PlanCheck,
+    PlanRows,
     Row,
     _info_item,
     _labelled_beside_plain,
@@ -1224,33 +1225,6 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, {'folder': ['first']})
 
-    def test__settled_paths(t) -> None:
-        t.plan_check._rows = [
-            Row('move', 'a.mkv', 'folder/a.mkv', ''),
-            Row('create', '', 'folder/INFO.yaml', ''),
-            Row('move', 'b.mkv', 'folder/b.mkv', 'case'),
-            Row('create', '', 'other/INFO.yaml', 'case'),
-            Row('remove', 'c.nfo', '_removed/c.nfo', ''),
-            Row('keep', 'folder/d.mkv', 'folder/d.mkv', ''),
-        ]
-
-        ret = t.plan_check._settled_paths
-
-        t.assertEqual(ret, ['folder/a.mkv', 'folder/INFO.yaml'])
-
-    def test__held_paths(t) -> None:
-        t.plan_check._rows = [
-            Row('move', 'shows/x/a.mkv', 'shows/x/x.s01e001.mkv', 'case'),
-            Row('create', '', 'shows/x/INFO.yaml', 'case'),
-            Row('move', 'b.mkv', 'shows/x/x.s01e002.mkv', ''),
-            Row('move', 'c.mkv', '_removed/c.mkv', 'case'),
-            Row('keep', 'shows/x/d.mkv', 'shows/x/d.mkv', 'case'),
-        ]
-
-        ret = t.plan_check._held_paths
-
-        t.assertEqual(ret, ['shows/x/a.mkv', ''])
-
     def test__video_stems(t) -> None:
         t.plan_check._rows = [
             Row('move', 'first.mkv', 'folder/first.mkv', ''),
@@ -1729,23 +1703,12 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    def test__kept_paths(t) -> None:
-        t.plan_check._rows = [
-            Row('move', 'a.mkv', 'folder/a.mkv', ''),
-            Row('keep', 'folder/b.mkv', 'folder/b.mkv', ''),
-            Row('delete', 'c.mkv', '', ''),
-        ]
-
-        ret = t.plan_check._kept_paths
-
-        t.assertEqual(ret, ['folder/b.mkv'])
-
     @patch.object(PlanCheck, '_collection_extras', new_callable=PropertyMock)
     @patch(f'{SRC}._reading_problems', autospec=True)
     @patch(f'{SRC}._movie_problems', autospec=True)
     @patch(f'{SRC}._episode_problems', autospec=True)
     @patch.object(PlanCheck, '_collection_movies', new_callable=PropertyMock)
-    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'library_paths', new_callable=PropertyMock)
     def test__kodi_problems(
         t,
         library_paths: PropertyMock,
@@ -2105,7 +2068,7 @@ class PlanCheckTests(TestCase):
                 },
             )
 
-    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'kept', new_callable=PropertyMock)
     def test__paths_in_place(t, kept_paths: PropertyMock) -> None:
         rules = {
             path: Mock(spec=['action', 'other'], action=action, other=other)
@@ -2582,7 +2545,7 @@ class PlanCheckTests(TestCase):
                 ret, {('shows/a', (1, 1), 1): ['shows/a/a.s01e01.mkv']}
             )
 
-    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'kept', new_callable=PropertyMock)
     def test__kept_videos(t, kept_paths: PropertyMock) -> None:
         kept_paths.return_value = [
             'shows/a/a.s01e01.mkv',
@@ -2990,7 +2953,7 @@ class PlanCheckTests(TestCase):
             },
         )
 
-    @patch.object(PlanCheck, '_library_rows', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'library_rows', new_callable=PropertyMock)
     def test__collection_folders(t, library_rows: PropertyMock) -> None:
         library_rows.return_value = [
             Row('create', '', 'movies/saga/020.0.film.2001/INFO.yaml', ''),
@@ -3014,7 +2977,7 @@ class PlanCheckTests(TestCase):
         t.assertEqual(ret, ['movies/saga/020.0.film.2001'])
 
     @patch.object(PlanCheck, '_collections', new_callable=PropertyMock)
-    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'kept', new_callable=PropertyMock)
     def test__kept_film_folders(
         t, kept_paths: PropertyMock, collections: PropertyMock
     ) -> None:
@@ -3066,8 +3029,8 @@ class PlanCheckTests(TestCase):
         )
 
     @patch.object(PlanCheck, '_single_film_folders', new_callable=PropertyMock)
-    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
-    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'kept', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'library_paths', new_callable=PropertyMock)
     def test__nomedia_extras(
         t,
         library_paths: PropertyMock,
@@ -3093,8 +3056,8 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, {'movies/x/extras', 'movies/z/extras'})
 
-    @patch.object(PlanCheck, '_kept_paths', new_callable=PropertyMock)
-    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'kept', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'library_paths', new_callable=PropertyMock)
     def test__single_film_folders(
         t, library_paths: PropertyMock, kept_paths: PropertyMock
     ) -> None:
@@ -3552,7 +3515,7 @@ class PlanCheckTests(TestCase):
 
         t.assertEqual(ret, ['--preview path leaves its folder: a/INFO.yaml'])
 
-    @patch.object(PlanCheck, '_library_paths', new_callable=PropertyMock)
+    @patch.object(PlanRows, 'library_paths', new_callable=PropertyMock)
     def test__two_3d_problems(t, library_paths: PropertyMock) -> None:
         library_paths.return_value = [
             'shows/x/x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv',
