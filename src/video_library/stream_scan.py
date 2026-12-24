@@ -108,6 +108,7 @@ class StreamScan:
             StreamReader(self._program) as reader,
             RootFolder(self._root) as root,
         ):
+            reader.test()
             program = shown(self._program, SHOWN_PATH)
             self._say(f'reader: {program}, MediaInfoLib {reader.version}')
             self._say(f'root: {shown(self._root, SHOWN_PATH)}')
@@ -223,7 +224,7 @@ class StreamScan:
                 outdated = any(failure.outdated for failure in of_drive)
                 raise _FailuresInARow(_NO_MOUNT if outdated else _NO_READS)
             if len(failures) - len(of_drive) == _MOST_FAILURES:
-                reader.test_again()
+                reader.test()
                 failures = []
             if count % _READS_PER_SAVE == 0:
                 self._save()

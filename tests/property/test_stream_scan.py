@@ -75,6 +75,9 @@ class ReportReader:
     def __exit__(self, *_: object) -> None:
         pass
 
+    def test(self) -> None:
+        """Pass each test of the reader."""
+
     def read(self, video: int, extension: str, size: int) -> Reading:
         """Return the facts of the report on the open `video`."""
         general = {'@type': 'General', 'FileSize': str(size)}

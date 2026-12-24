@@ -64,10 +64,11 @@ class Drive:
         answer = self.answers.get(content, lambda: Reading(cells=CELLS))
         return answer()
 
-    def test_again(self) -> None:
-        """Count the tests of the reader, and raise the stop `broken`."""
+    def test(self) -> None:
+        """Count the tests of the reader, and raise the stop `broken` after
+        the first read."""
         self.tests += 1
-        if self.broken:
+        if self.broken and self.reads:
             raise self.broken
 
     def write(self, *paths: str) -> None:
@@ -459,7 +460,7 @@ class StopTests(TestCase):
                 'without its row.',
             )
             t.assertEqual(list(t.drive.rows()), paths[3:])
-            t.assertEqual(t.drive.tests, 1)
+            t.assertEqual(t.drive.tests, 2)
         with t.subTest('stops when the reader fails'):
             t.drive.broken = ReaderStop(_Stop.NO_VERSION)
             t.drive.out.unlink()

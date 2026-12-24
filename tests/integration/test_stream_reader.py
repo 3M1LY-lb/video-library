@@ -194,37 +194,37 @@ def fake_program(case: TestCase, body: str) -> str:
 
 @needs_sandbox
 class VersionTests(TestCase):
-    """Integration tests for video_library.stream_reader.StreamReader.version
+    """Integration tests for video_library.stream_reader.StreamReader.test
     with a fake reader in the real sandbox."""
 
     @patch(f'{SRC}._COMMAND', WITH_PYTHON)
     def test_gives_the_version(t) -> None:
         reader = fake_reader(t, "print('MediaInfoLib - v24.01')")
-        ret = reader.version
-        t.assertEqual(ret, '24.01')
+        reader.test()
+        t.assertEqual(reader.version, '24.01')
 
     def test_starts_the_whole_command_as_it_stands(t) -> None:
         reader = t.enterContext(StreamReader('/usr/bin/true'))
         with t.assertRaisesRegex(ReaderStop, 'no version.*: /usr/bin/true$'):
-            reader.version
+            reader.test()
 
     def test_holds_no_python(t) -> None:
         reader = fake_reader(t, "print('MediaInfoLib - v24.01')")
         with t.assertRaisesRegex(ReaderStop, 'no version.*: prlimit: .*'):
-            reader.version
+            reader.test()
 
     @patch(f'{SRC}._COMMAND', _COMMAND.replace('--ro-bind-fd', '--absent'))
     def test_stops_when_the_sandbox_lacks_an_option(t) -> None:
         reader = t.enterContext(StreamReader('/usr/bin/true'))
         with t.assertRaisesRegex(ReaderStop, 'sandbox does.*: bwrap: .*--abs'):
-            reader.version
+            reader.test()
 
     @patch(f'{SRC}._VERSION_SECONDS', 1)
     @patch(f'{SRC}._COMMAND', WITH_PYTHON)
     def test_stops_at_the_time_limit(t) -> None:
         reader = fake_reader(t, 'import time; time.sleep(60)')
         with t.assertRaisesRegex(ReaderStop, 'no version within 10 seconds'):
-            reader.version
+            reader.test()
 
 
 # The number of the call keyctl, or None. The number of add_key is 2 less.

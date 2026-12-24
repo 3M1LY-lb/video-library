@@ -107,12 +107,11 @@ class StreamReader:
     def __exit__(self, *_: object) -> None:
         os.close(self._program)
 
-    @property
-    def version(self) -> str:
-        """The version of MediaInfoLib, such as `24.01`.
+    def test(self) -> None:
+        """Start the program for its version.
 
-        This start also proves that the sandbox takes each option, so read
-        the version before the first video.
+        This start also proves that the sandbox takes each option, so test
+        the reader before the first video, and again after failed reads.
 
         Raises
         ------
@@ -120,24 +119,35 @@ class StreamReader:
             When the sandbox does not start, or when the program gives no
             version in time or a version before 18.03.
         """
-        if not self._version_found:
+        run = _Run(
+            self._command(video_bind='', request='--Version'),
+            (self._program,),
+            seconds=_VERSION_SECONDS,
+            size=_VERSION_SIZE,
+            stderr=PIPE,
+        )
+        try:
+            self._version_answer = run.answer()
+        except _Failed as failed:
+            stop = (
+                _Stop.SLOW_VERSION
+                if failed.cause is Cause.NO_ANSWER
+                else _Stop.LONG_VERSION
+            )
+            raise ReaderStop(stop, self._shown_path) from failed
+        if not self.version:
             raise ReaderStop(
                 self._version_stop, self._version_errors or self._shown_path
             )
-        if tuple(map(int, self._version_found.split('.'))) < _OLDEST:
-            raise ReaderStop(_Stop.OLD_VERSION, self._version_found)
-        return self._version_found
+        if tuple(map(int, self.version.split('.'))) < _OLDEST:
+            raise ReaderStop(_Stop.OLD_VERSION, self.version)
 
-    def test_again(self) -> None:
-        """Start the program again for its version, after failed reads.
-
-        Raises
-        ------
-        ReaderStop
-            When the program or the sandbox fails, as for `version`.
-        """
-        del self._version_answer
-        _ = self.version
+    @property
+    def version(self) -> str:
+        """The version of MediaInfoLib that the last `test` found, such as
+        `24.01`, or no text."""
+        found = _VERSION.search(self._version_answer.output)
+        return found[1].decode('ascii') if found else ''
 
     def read(self, video: int, extension: str, size: int) -> 'Reading':
         """Read the stream facts of 1 video.
@@ -192,12 +202,6 @@ class StreamReader:
         return shown(self._path, SHOWN_PATH)
 
     @property
-    def _version_found(self) -> str:
-        """The version in the output, or no text."""
-        found = _VERSION.search(self._version_answer.output)
-        return found[1].decode('ascii') if found else ''
-
-    @property
     def _version_stop(self) -> '_Stop':
         """The stop for an answer without a version."""
         if self._version_errors.startswith('bwrap: '):
@@ -209,26 +213,6 @@ class StreamReader:
         """The error output of the version test for a stop line."""
         errors = self._version_answer.errors
         return escaped(errors.decode('utf-8', 'backslashreplace').strip())
-
-    @cached_property
-    def _version_answer(self) -> '_Answer':
-        """The answer of the program to the question for its version."""
-        run = _Run(
-            self._command(video_bind='', request='--Version'),
-            (self._program,),
-            seconds=_VERSION_SECONDS,
-            size=_VERSION_SIZE,
-            stderr=PIPE,
-        )
-        try:
-            return run.answer()
-        except _Failed as failed:
-            stop = (
-                _Stop.SLOW_VERSION
-                if failed.cause is Cause.NO_ANSWER
-                else _Stop.LONG_VERSION
-            )
-            raise ReaderStop(stop, self._shown_path) from failed
 
     def _command(self, video_bind: str, request: str) -> list[str]:
         """Return the command of one run."""

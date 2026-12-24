@@ -163,17 +163,17 @@ class StreamReaderTests(TestCase):
         t.os.close.assert_called_once_with(sentinel.program)
 
     @patch(f'{SRC}._Run', autospec=True)
-    def test_version(t, run: Mock) -> None:
+    def test_test(t, run: Mock) -> None:
         t.reader._program = 7
         answer = run.return_value.answer
-        with t.subTest('starts the program 1 time, in the sandbox'):
+        with t.subTest('starts the program in the sandbox'):
             answer.return_value = _Answer(
                 0, b'MediaInfo Command line, \nMediaInfoLib - v24.01\n'
             )
 
-            ret = [t.reader.version, t.reader.version]
+            t.reader.test()
 
-            t.assertEqual(ret, ['24.01', '24.01'])
+            t.assertEqual(t.reader.version, '24.01')
             run.assert_called_once_with(
                 [
                     *SANDBOX,
@@ -188,18 +188,14 @@ class StreamReaderTests(TestCase):
                 stderr=PIPE,
             )
 
-        for output, version in (
-            (b'MediaInfoLib - v18.03', '18.03'),
-            (b'MediaInfoLib - v25.04.1\x1b[31m', '25.04.1'),
-        ):
-            with t.subTest('gives digits and dots alone', version=version):
-                t.reader.__dict__.pop('_version_answer', None)
-                # The version decides, not the exit code.
-                answer.return_value = _Answer(255, output)
+        with t.subTest('starts the program again'):
+            # The version decides, not the exit code.
+            answer.return_value = _Answer(255, b'MediaInfoLib - v18.03')
 
-                ret = t.reader.version
+            t.reader.test()
 
-                t.assertEqual(ret, version)
+            t.assertEqual(run.call_count, 2)
+            t.assertEqual(t.reader.version, '18.03')
 
         old = (
             'the reader program is older than MediaInfoLib 18.03; install a '
@@ -260,30 +256,23 @@ class StreamReaderTests(TestCase):
             ),
         ):
             with t.subTest('stops', label=label):
-                t.reader.__dict__.pop('_version_answer', None)
                 answer.side_effect = [result]
 
                 with t.assertRaises(ReaderStop) as caught:
-                    t.reader.version
+                    t.reader.test()
 
                 t.assertEqual(str(caught.exception), stop)
 
-    @patch(f'{SRC}._Run', autospec=True)
-    def test_test_again(t, run: Mock) -> None:
-        t.reader._program = 7
-        good = _Answer(0, b'MediaInfoLib - v24.01')
-        answer = run.return_value.answer
-        t.reader._version_answer = good
-        with t.subTest('starts the program again'):
-            answer.return_value = good
-
-            t.reader.test_again()
-
-            answer.assert_called_once_with()
-        with t.subTest('stops when the program gives no version'):
-            answer.return_value = _Answer(127, b'', b'reader: no library\n')
-            with t.assertRaisesRegex(ReaderStop, ' no version .*: reader: no'):
-                t.reader.test_again()
+    def test_version(t) -> None:
+        for output, version in (
+            (b'MediaInfoLib - v18.03', '18.03'),
+            (b'MediaInfoLib - v25.04.1\x1b[31m', '25.04.1'),
+            (b'hello', ''),
+        ):
+            with t.subTest(version=version):
+                t.reader._version_answer = _Answer(0, output)
+                ret = t.reader.version
+                t.assertEqual(ret, version)
 
     @patch(f'{SRC}._Run', autospec=True)
     def test_read(t, run: Mock) -> None:

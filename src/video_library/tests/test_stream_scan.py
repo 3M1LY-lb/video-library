@@ -106,6 +106,7 @@ class StreamScanTests(TestCase):
             [saved] = t.table.save.call_args.args
             t.assertEqual(list(saved), [row('a.mkv'), row('b')])
             check_root.assert_called_once_with(t.stream_scan)
+            t.reader.test.assert_called_once_with()
         for label, rows, text in (
             (
                 '1 video without a row',
@@ -237,7 +238,7 @@ class StreamScanTests(TestCase):
                 results = map(failed.get, range(9))
                 read_video.side_effect = lambda *_, left=results: next(left)
                 save.reset_mock()
-                reader = Mock(spec=['test_again'])
+                reader = Mock(spec=['test'])
                 stopped = ''
 
                 try:
@@ -251,7 +252,7 @@ class StreamScanTests(TestCase):
                     t.stream_scan, videos[count - 1], reader, sentinel.root
                 )
                 t.assertEqual(save.call_count, saves)
-                t.assertEqual(reader.test_again.call_count, tests)
+                t.assertEqual(reader.test.call_count, tests)
 
     def test__save(t) -> None:
         t.stream_scan._videos = [listed('a.mkv'), listed('b.mkv')]
