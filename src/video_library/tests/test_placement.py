@@ -1451,6 +1451,16 @@ class OtherTargetTests(TestCase):
                 ),
             ),
             (
+                'the match ends inside a file name with a control character',
+                'Pack/\x1bClip.mp4',
+                '^Pack/\x1bCl\u2800?',
+                (
+                    'match ends inside the file name in the rule '
+                    r"'^Pack/\x1bCl\u2800?': Pack/\x1bClip.mp4; "
+                    'end the match at a /'
+                ),
+            ),
+            (
                 'the stem has no letter or digit',
                 'Pack/---.mp4',
                 '^Pack/',
