@@ -373,9 +373,11 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     the journal. Stop and report the line.
   - Another reason or `journal line <n>: <refusal>`: remove the cause, then
     run the same command again. It continues from the journal.
-  - `dry run found <n> problems, nothing changed`: the `undo` dry run
-    found done rows that the drive does not match. Correct each cause on
-    the drive, then run it again.
+  - `dry run found <n> problems, nothing changed`: each problem line above
+    names a cause that stops the real run, except another size of a moved
+    file, which a real `undo` does not test. For a journal line, do not edit
+    the journal: stop and report the line. For an open ruling, ask for the
+    outcome. Correct each other cause, then run the dry run again.
 - `verify failed: <n> problems`: a done row does not match the drive.
   Report each problem line.
 

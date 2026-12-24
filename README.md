@@ -545,15 +545,26 @@ python3 -I bin/video-library <command> \
   resolves outside `preview/`, such as through a link, fails as
   `preview path leaves the preview folder: <new path>`. To clear it,
   remove the link, or run `plan` again.
-- `apply` runs the plan check first. Without `--real` it lists the steps
-  and changes nothing. With `--real` it runs the preflight and the probe,
+- `apply` runs the plan check first. Without `--real` it is a dry run,
+  which changes nothing on the drive. The dry run makes the tests of
+  `preflight` and each other read test that the real run makes at a step.
+  A model of the drive in memory takes each earlier step first. A row
+  that passes gives the line of its step. A row that the real run refuses
+  gives each message of the real run in place of that line, and the dry
+  run goes on with the next row. It prints an equal message once. After a
+  failure, the last line is
+  `run stopped: dry run found <n> problems, nothing changed`, and the exit
+  code is 1. A dry run leaves out the probe file, each write of the
+  journal, and the closing `verify`. It does not test what only a write
+  can show, such as a rename that the filesystem refuses, or a folder that
+  the run cannot make or remove. A clean dry run holds for the state of the
+  drive at its time, so run it again after a change of the drive.
+  With `--real` it runs the preflight and the probe,
   renames the files, creates the new files from `preview/`, and removes
-  each emptied old folder. Then it verifies the done rows. A `keep` row
-  gets no step, no journal line and no count. Also without `--real`,
-  `apply` stops at a `create` row whose preview file leaves `preview/`,
-  and at a row with a path that the drive refuses (see "Stops and
-  refusals"), such as through a link, before it tests the files of that
-  row.
+  each emptied old folder. Then it verifies the done rows. An old folder
+  that still holds an entry stays, and gives `not empty: <old folder>`,
+  also in the dry run. A `keep` row gets no step, no journal line and no
+  count.
   `delete` also runs the plan check first. When the check refuses an
   input, such as an `INFO.yaml` of `preview/` that is not UTF-8 or that
   holds more than 1048576 bytes, `preflight`, `apply` and `delete` print
@@ -629,10 +640,10 @@ scratch file of a create that stopped during its write.
 A command stops before it changes anything when a journal line is torn or
 malformed, when a line matches no row of the plan, when the drive refuses a
 path of a line (see "Stops and refusals"), or when the journal lies on the
-drive. The message names the line and the journal file. Each
-drive command but a dry run of `apply` also stops when the journal is a
-link, lies below a link loop, is not a regular file, or holds more than
-256 MiB:
+drive. The message names the line and the journal file. A dry run of
+`apply` prints the message of the last 3 causes as a problem, and goes on.
+Each drive command also stops when the journal is a link, lies below a link
+loop, is not a regular file, or holds more than 256 MiB:
 
 - `run stopped: journal <journal.tsv> is a symbolic link; put the journal
   itself in place of the link`
@@ -645,7 +656,7 @@ link, lies below a link loop, is not a regular file, or holds more than
 
 ### Stops and refusals
 
-A run stops at the first step that it must not take. It prints the steps
+A real run stops at the first step that it must not take. It prints the steps
 that it took and the reason, and exits with 1. A stopped `apply` then
 verifies the done rows. A step whose result is already on the drive counts
 as done. When the drive refuses a path of a journal line after the stop,
@@ -2737,7 +2748,7 @@ one name. The
 rows of each placed copy and of its subtitles carry the id of the case.
 `check` passes such a plan, because a row of an open case alone does not
 make a test of video stems refuse a set of videos (see Commands).
-`preflight` and `apply --real` refuse each row of the case with
+`preflight` and `apply`, dry or real, refuse each row of the case with
 `row has an open ruling: <old path>; ruling '<id>' is open in the plan`, and
 the run changes nothing.
 

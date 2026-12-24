@@ -12,7 +12,7 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from tempfile import mkstemp
 
-from .drive import Drive, DriveEntry
+from .drive import Drive, DriveEntry, DriveRefusal
 from .journal import Entry, Journal
 from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
@@ -22,6 +22,13 @@ RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete', 'keep'))
 PROBE_PREFIX = '.video-library-probe-'
 PARTIAL_SUFFIX = '.video-library-partial'
+_MADE_FOLDER = DriveEntry(
+    is_file=False, is_folder=True, size=0, other_device=False
+)
+# The model of a dry run holds no content, so a new file has no true size.
+_MADE_FILE = DriveEntry(
+    is_file=True, is_folder=False, size=0, other_device=False
+)
 
 
 class RunStopped(Exception):
@@ -84,7 +91,8 @@ class DriveRun:
         Yields
         ------
         str
-            The line of each step, after the step.
+            The line of each step, after the step, or in a dry run each
+            failure of its row.
 
         Raises
         ------
@@ -92,23 +100,23 @@ class DriveRun:
             The journal cannot serve the run, the probe fails, or a step
             meets an open ruling, a path that the drive refuses, a preview
             file outside the preview folder, an existing new path, or an
-            old file that has left its path.
+            old file that has left its path. A dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
         """
-        if real:
-            self._check_journal()
-            self._probe()
-            self._resume()
+        if not real:
+            yield from self._dry_apply()
+            return
+        self._check_journal()
+        self._probe()
+        self._resume()
         for row in self._steps:
             refusal = self._preview_refusal(row) or self._root_refusal(row)
             if refusal:
                 raise RunStopped(refusal)
             if self._done(row):
                 yield _done_text(row)
-            elif not real:
-                yield _step_text(row)
             else:
                 self._refuse(row)
                 yield from self._take(row)
@@ -125,18 +133,59 @@ class DriveRun:
         RunStopped
             The real run refuses a row, the root or the journal.
         """
-        raise NotImplementedError
+        drive = _DriveModel(self._drive, self._leftovers)
+        modelled = DriveRun(
+            drive,
+            self._rows,
+            self._sizes,
+            self._preview,
+            self._journal.path,
+            self._scope,
+        )
+        problems = dict.fromkeys(self._run_failures)
+        yield from problems
+        for row in self._steps + self._kept_rows:
+            lines: list[str] = []
+            try:
+                failures = self._row_failures(row)
+                if not failures and row.action != 'keep':
+                    lines = modelled._model_step(row)
+            except (RunStopped, DriveRefusal, OSError) as stop:
+                failures = [str(stop)]
+            if failures:
+                # A later row then gives only its own failures.
+                drive.take(row)
+            failures = [line for line in failures if line not in problems]
+            problems |= dict.fromkeys(failures)
+            yield from failures or lines
+        if problems:
+            raise _dry_stop(len(problems))
 
     @property
     def _leftovers(self) -> list[str]:
         """The scratch path of each create row that a stop can leave, which
         the resume of a real run empties."""
-        raise NotImplementedError
+        return [
+            self._scratch(entry.row)
+            for entry in self._last_entries
+                if self._leaves_scratch(entry)
+        ]  # fmt: skip
 
     def _model_step(self, row: Row) -> list[str]:
         """Take one step in the model of a dry run, after each read test of
         a real run, and return its lines."""
-        raise NotImplementedError
+        if self._done(row):
+            return [_done_text(row)]
+        if line := self._kept_folder(row):
+            return [line]
+        self._check_step(row)
+        if row.action == 'create':
+            # A preview file that does not open stops the real run.
+            self._preview_data(row)
+        # Each new folder of the step must pass its test.
+        list(self._new_folders(row))
+        self._drive.take(row)
+        return [_step_text(row)]
 
     @property
     def deletions(self) -> list[str]:
@@ -250,8 +299,7 @@ class DriveRun:
                 self._journal.record('undone', row)
                 yield _undo_text(row)
         if problems:
-            found = counted(problems, 'problem')
-            raise RunStopped(f'dry run found {found}, nothing changed')
+            raise _dry_stop(problems)
 
     def _check_previews(self) -> None:
         """Raise RunStopped when the preview file of a journal step leaves
@@ -912,6 +960,12 @@ def _step_text(row: Row) -> str:
     return f'{row.action}: {row.old} -> {row.new}'
 
 
+def _dry_stop(problems: int) -> RunStopped:
+    """Return the stop of a dry run that finds a number of problems."""
+    found = counted(problems, 'problem')
+    return RunStopped(f'dry run found {found}, nothing changed')
+
+
 def _done_text(row: Row) -> str:
     """Return the line of a step whose result is already on the drive."""
     return f'done before: {row.old or row.new}'
@@ -944,6 +998,8 @@ class _DriveModel:
         """Return the facts of the file or folder at a path, or None."""
         if path in self._freed:
             return None
+        if path in self._made:
+            return self._made[path]
         return self._drive.entry(self._place(path))
 
     def names(self, folder: str) -> list[str]:
@@ -956,11 +1012,19 @@ class _DriveModel:
 
     def content(self, path: str, most: int) -> bytes:
         """Return the first `most` bytes of a file."""
-        raise NotImplementedError
+        return self._drive.content(self._place(path), most)
 
     def take(self, row: Row) -> None:
         """Take one step of `apply` in the model."""
-        raise NotImplementedError
+        if row.action in RUN_ACTIONS:
+            self._made |= dict.fromkeys(folders_of(row.new), _MADE_FOLDER)
+            self._freed.discard(row.new)
+        if row.action == 'create':
+            self._made[row.new] = _MADE_FILE
+        if row.action in MOVES:
+            self._filled[row.new] = self._place(row.old)
+        if row.action in MOVES or row.action == 'rmdir':
+            self._freed.add(row.old)
 
     def reverse(self, row: Row) -> None:
         """Take the reversal of one step in the model."""
