@@ -135,6 +135,23 @@ def plan_and_check(
     return rows, text, code
 
 
+def replanned(
+    base: Path, held: Held, rule: str
+) -> tuple[list[list[str]], str, int]:
+    """Plan the inputs of `planned` in `base` again, with `rule` above the
+    rules of the catalog, and return the values of `planned`."""
+    inputs = {
+        'catalog': base / 'catalog.toml',
+        'texts': base / 'texts',
+    } | {
+        key: base / f'{key}.tsv'
+        for key in ('listing', 'streams', 'damage', 'crc32')
+    }
+    text = inputs['catalog'].read_text()
+    inputs['catalog'].write_text(f'{rule}\n{text}')
+    return plan_and_check(inputs, base, held)
+
+
 def info_rows(old: str, new: str) -> list[list[str]]:
     """Return the rows of the INFO.yaml that the plan replaces."""
     return [
@@ -290,17 +307,8 @@ class HeldExtrasTests(TestCase):
             )
 
             path = stop.partition("': ")[2].partition('; ')[0]
-            action = f"[[rule]]\nmatch = '^{path}$'\naction = 'remove'\n\n"
-            inputs = {
-                'catalog': base / 'catalog.toml',
-                'texts': base / 'texts',
-            } | {
-                key: base / f'{key}.tsv'
-                for key in ('listing', 'streams', 'damage', 'crc32')
-            }
-            text = inputs['catalog'].read_text()
-            inputs['catalog'].write_text(f'{action}{text}')
-            rows, _, code = plan_and_check(inputs, base, SHOW)
+            action = f"[[rule]]\nmatch = '^{path}$'\naction = 'remove'\n"
+            rows, _, code = replanned(base, SHOW, action)
 
             t.assertIn(['remove', path, f'_removed/{path}'], rows)
             t.assertEqual(code, 0)
