@@ -2757,6 +2757,20 @@ The copies have these limits:
   `preview path leaves the preview folder: <path>`. Remove the link, or
   run `plan` again.
 
+`plan` makes the plan folder when it does not exist, and gives it the mode
+775. A plan folder that exists keeps its mode. To let the group add files
+there, run `chmod g+w <plan folder>`. `plan` changes no plan folder of
+another account: it stops with `plan stopped: bad plan folder <plan folder>:
+another account owns the folder; give a new folder`. When another account
+owns the `preview` folder in it, the stop names the `preview folder`. When
+another folder that holds an entry takes the place of the folder that
+`plan` made, `plan` stops with `plan stopped: bad plan folder <plan folder>:
+another folder took its place; run the command again`. `plan` replaces the
+`preview` folder of an earlier plan. At a `preview` folder without
+`plan.tsv`, it stops with `plan stopped: bad plan folder <plan folder>: a
+preview folder without plan.tsv; give a new folder, or remove the preview
+folder`.
+
 A control character (C0, DEL, C1, a bidi control, or a line or paragraph
 separator) of a release note or a stream value takes its escape form in
 the plan files, such as `\x1b` for ESC. So does a character that shows
@@ -3144,7 +3158,8 @@ command again. Each stop line and its remedy:
   arrival: <path>`: remove the row, or give its arrival folder.
 - `plan stopped: <reason>`: a walk, a read, or the plan stops. Fix what
   the line names. When the write of the plan folder fails, the command
-  removes the plan folder that it made.
+  removes the files that it wrote. It then removes the folder when it is
+  empty.
 
 After the write, the command prints each `skip:` line of the walks,
 `plan written to <out>`, the counts of `plan`, and the notes. Without
