@@ -1,7 +1,12 @@
 from unittest import TestCase
 from unittest.mock import Mock, call, patch, sentinel
 
-from video_library.streams import StreamRow, StreamTable, Track
+from video_library.streams import (
+    StreamRow,
+    StreamTable,
+    Track,
+    _channel_count,
+)
 
 SRC = 'video_library.streams'
 HEADER = (
@@ -193,6 +198,14 @@ class StreamRowTests(TestCase):
                 ],
                 'TrueHD 7.1 Atmos, AC-3 1.0, DTS 3ch',
             ),
+            (
+                [
+                    Track('en', 'AAC', None, ''),
+                    Track('en', 'MLP FBA', None, 'Atmos'),
+                    Track('en', '', None, ''),
+                ],
+                'AAC, TrueHD Atmos',
+            ),
             ([], ''),
         ):
             with t.subTest(expected or 'empty'):
@@ -221,12 +234,31 @@ class StreamRowTests(TestCase):
                     Track('', 'AAC', 2, ''),
                 ],
             ),
+            (
+                'en:AAC:: | en:DTS:8 / 6:',
+                [Track('en', 'AAC', None, ''), Track('en', 'DTS', 8, '')],
+            ),
             ('', []),
         ):
             with t.subTest(audio or 'empty'):
                 t.stream_row._fields = fields(audio=audio)
                 t.stream_row.__dict__.pop('_tracks', None)
                 ret = t.stream_row._tracks
+                t.assertEqual(ret, expected)
+
+
+class ChannelCountTests(TestCase):
+    """Unit tests for video_library.streams._channel_count."""
+
+    def test__channel_count(t) -> None:
+        for label, value, expected in (
+            ('returns 1 number', '6', 6),
+            ('returns the first of 2 numbers', '8 / 6', 8),
+            ('returns None for an empty value', '', None),
+        ):
+            with t.subTest(label):
+                ret = _channel_count(value)
+
                 t.assertEqual(ret, expected)
 
 

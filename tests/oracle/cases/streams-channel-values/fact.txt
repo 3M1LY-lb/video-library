@@ -1,0 +1,1 @@
+Streams: a track without a channel count gives its format alone, and 2 counts give the first.

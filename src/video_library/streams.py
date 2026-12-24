@@ -384,6 +384,12 @@ class StreamRow:
         ]
 
 
+def _channel_count(value: str) -> int | None:
+    """Return the first number of a channel value such as `8 / 6`, or None
+    for an empty one."""
+    raise NotImplementedError
+
+
 def _hdr_held(name: str, formats: list[str]) -> bool:
     """Return whether the HDR formats hold the claimed HDR format."""
     if name == 'HDR10':

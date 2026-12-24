@@ -1,0 +1,6 @@
+files:
+  film.one.2001.mkv:
+    resolution: 1080p
+    video: AVC
+    audio: AAC, DTS 7.1
+    languages: en
