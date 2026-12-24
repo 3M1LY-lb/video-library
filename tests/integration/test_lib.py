@@ -8454,6 +8454,36 @@ class CheckPlanTests(TestCase):
                     ],
                 )
 
+    def test_held_titles_line(t) -> None:
+        listing, plan = copies_plan([], ['shows/x/x.s01e01.mkv'])
+        t.listing.write_text(listing)
+        t.plan.write_text(f'{plan}create\t\tshows/x/INFO.yaml\t\n')
+        info = t.plan.with_name('preview') / 'shows/x/INFO.yaml'
+        info.parent.mkdir(parents=True)
+
+        with t.subTest('passes the line of a show after the TMDb id'):
+            info.write_text(
+                'tmdb: 7\nheld_titles: true\nfiles:\n  x.s01e01.mkv:\n'
+            )
+
+            ret = check_plan(t.listing, t.plan).problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('stops at the line in another form'):
+            info.write_text(
+                'tmdb: 7\nheld_titles: false\nfiles:\n  x.s01e01.mkv:\n'
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                check_plan(t.listing, t.plan).problems
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot read line 2 of shows/x/INFO.yaml: '
+                "'held_titles: false'",
+            )
+
 
 def copies_plan(kept: list[str], new: list[str]) -> tuple[str, str]:
     """Return the listing and the plan that keep the paths `kept` and move

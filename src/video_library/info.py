@@ -961,6 +961,11 @@ class InfoText:
         value = self._value('tmdb')
         return int(value) if value else None
 
+    @property
+    def held_titles(self) -> bool:
+        """Whether the text holds the line `held_titles`."""
+        raise NotImplementedError
+
     @cached_property
     def _keyed_entries(self) -> list[tuple[str, str]]:
         """The key and the lines of each entry under `files`, in text

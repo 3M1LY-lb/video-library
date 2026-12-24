@@ -118,7 +118,29 @@ class InfoFileTests(TestCase):
             # Default: collection='',
             # Default: order='',
             # Default: tmdb=None,
+            # Default: held_titles=False,
         )
+
+    def test___init__(t) -> None:
+        for name, options, expected in (
+            ('keeps the choice of the held titles',
+             {'held_titles': True}, True),
+            ('takes no choice by default', {}, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                info_file = InfoFile(
+                    [],
+                    show='',
+                    verified_on='2001-02-03',
+                    kept_entries={},
+                    kept_crc32={},
+                    kept_verified_on={},
+                    kept_files=[],
+                    library_folder='',
+                    **options,
+                )
+
+                t.assertIs(info_file._held_titles, expected)
 
     def test_text(t) -> None:
         with t.subTest('writes the files, the CRC32 map and the test date'):
@@ -227,6 +249,21 @@ class InfoFileTests(TestCase):
                 ret,
                 "collection: saga\norder: '010.0'\ntmdb: 999999999\nfiles:\n",
             )
+
+        with t.subTest('writes the held titles of a show after the TMDb id'):
+            t.info_file._show = ''
+            t.info_file._collection = ''
+            t.info_file._order = ''
+            t.info_file._tmdb = 7
+            t.info_file._held_titles = True
+            t.info_file._entries = []
+            t.info_file._kept_entries = {}
+            t.info_file._crc32 = {}
+            t.info_file._crc32_verified = ''
+
+            ret = t.info_file.text
+
+            t.assertEqual(ret, 'tmdb: 7\nheld_titles: true\nfiles:\n')
 
     def test__entries(t) -> None:
         for items, expected in (
@@ -1518,6 +1555,19 @@ class InfoTextTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_held_titles(t) -> None:
+        for label, text, expected in (
+            ('reads the line', 'held_titles: true\n', True),
+            ('returns False for a file without one', 'files:\n', False),
+        ):
+            with t.subTest(label):
+                t.info_text._text = text
+                t.info_text.__dict__.pop('_sections', None)
+
+                ret = t.info_text.held_titles
+
+                t.assertIs(ret, expected)
+
     def test__unreadable(t) -> None:
         with t.subTest('returns the error of the line with its number'):
             ret = t.info_text._unreadable(3, 'x: y')
@@ -1733,6 +1783,15 @@ class ReadableTests(TestCase):
             (['tmdb: tv/7'], False),
             (['tmdb: \u0667'], False),
             (['tmdb:'], False),
+            (['held_titles: true'], True),
+            (['held_titles: false'], False),
+            (['held_titles: True'], False),
+            (['held_titles: yes'], False),
+            (["held_titles: 'true'"], False),
+            (['held_titles: true '], False),
+            (['held_titles: true # x'], False),
+            (['held_titles:'], False),
+            (['held_titles: true', '  a.mkv:'], False),
             ([''], False),
         ):
             with t.subTest(lines=lines):

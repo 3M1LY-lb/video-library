@@ -13,6 +13,8 @@ CASES = Path(__file__).parents[1] / 'oracle' / 'cases'
 UNREADABLE = {
     'film-keys-rule-over-long-old',
     'stop-film-keys-long-show',
+    'stop-held-titles-other-value',
+    'stop-held-titles-two-lines',
     'stop-replaced-info-bad-line',
     'stop-replaced-info-long-line',
 }
