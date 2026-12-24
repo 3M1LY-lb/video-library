@@ -4,7 +4,7 @@ from os import O_DIRECTORY, O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
 from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch
+from unittest.mock import MagicMock, Mock, call, patch, sentinel
 
 from video_library.files import (
     BadFile,
@@ -83,16 +83,18 @@ class TableLinesTests(TestCase):
 
             t.assertEqual(ret, ['a\tb\r', 'c'])
             read_whole.assert_called_once_with(
-                path, 33_554_432, 'table', O_NOFOLLOW
+                path, 33_554_432, 'table', O_NOFOLLOW, None
             )
 
         with t.subTest('reads up to the limit'):
             read_whole.reset_mock()
 
-            ret = table_lines(path, 7)
+            ret = table_lines(path, 7, sentinel.check)
 
             t.assertEqual(ret, ['a\tb\r', 'c'])
-            read_whole.assert_called_once_with(path, 7, 'table', O_NOFOLLOW)
+            read_whole.assert_called_once_with(
+                path, 7, 'table', O_NOFOLLOW, sentinel.check
+            )
 
         with t.subTest('refuses the file that read_whole refuses'):
             read_whole.side_effect = BadFile('not a regular file')
@@ -122,6 +124,23 @@ class TableLinesTests(TestCase):
 
 class ReadWholeTests(TestCase):
     """Unit tests for video_library.files.read_whole."""
+
+    @patch(f'{SRC}.regular_file', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_checks_the_open_file_before_the_read(
+        t, os: Mock, regular_file: MagicMock
+    ) -> None:
+        file = regular_file.return_value.__enter__.return_value
+        file.read.return_value = b'data'
+        check = Mock(spec=[], side_effect=ValueError('refused'))
+
+        with t.assertRaises(ValueError) as caught:
+            read_whole(Path('table.tsv'), 9, 'table', check=check)
+
+        t.assertIs(caught.exception, check.side_effect)
+        os.fstat.assert_called_once_with(file.fileno.return_value)
+        check.assert_called_once_with(os.fstat.return_value)
+        file.read.assert_not_called()
 
     @patch(f'{SRC}.os', autospec=True)
     def test_reads_the_regular_file_without_a_block(t, os: Mock) -> None:
@@ -280,7 +299,7 @@ class CatalogTextTests(TestCase):
 
             t.assertEqual(ret, 'a = 1\nb = 2\nc = 3\n')
             read_whole.assert_called_once_with(
-                path, 33_554_432, 'catalog', O_NOFOLLOW
+                path, 33_554_432, 'catalog', O_NOFOLLOW, None
             )
 
         with t.subTest('refuses the file that read_whole refuses'):

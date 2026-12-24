@@ -346,6 +346,7 @@ class RerunTests(TestCase):
         with t.subTest('a table made by hand'):
             other = t.drive.folder / 'other.tsv'
             other.write_text('path\tcontainer\n')
+            other.chmod(0o600)
 
             ret = t.drive.scan(out=other)
 
@@ -365,6 +366,40 @@ class RerunTests(TestCase):
 
             t.assertRegex(ret, '^another program changed the streams file: ')
             t.assertEqual(t.drive.out.read_text(), 'changed')
+
+    def test_stops_at_a_table_that_another_account_can_write(t) -> None:
+        table = t.drive.out.read_text()
+        for mode in (0o620, 0o602):
+            with t.subTest(mode=oct(mode)):
+                t.drive.out.chmod(mode)
+
+                ret = t.drive.scan()
+
+                t.assertRegex(
+                    ret,
+                    '^another account can write the streams file, so .* chmod '
+                    f'go-w: {t.drive.out}$',
+                )
+                t.assertEqual(t.drive.out.read_text(), table)
+        with t.subTest('a table of another account'):
+            t.drive.out.chmod(0o600)
+            with patch(
+                'video_library.stream_scan.os.geteuid',
+                autospec=True,
+                return_value=os.geteuid() + 1,
+            ):
+                ret = t.drive.scan()
+
+            t.assertRegex(ret, '^another account can write the streams file, ')
+        with t.subTest('takes its own table under any umask'):
+            t.drive.out.unlink()
+            t.addCleanup(os.umask, os.umask(0))
+            t.drive.scan()
+
+            ret = t.drive.scan()
+
+            t.assertEqual(ret, '')
+            t.assertEqual(t.drive.reads, [])
 
     def test_stops_without_the_folder_of_the_table(t) -> None:
         ret = t.drive.scan(out=t.drive.folder / 'none/streams.tsv')

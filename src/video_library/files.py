@@ -26,7 +26,11 @@ _NOT_REGULAR = 'not a regular file; a regular file'
 _LINK = 'a symbolic link; put the file itself in place of the link'
 
 
-def table_lines(path: Path, limit: int = TABLE_LIMIT) -> list[str]:
+def table_lines(
+    path: Path,
+    limit: int = TABLE_LIMIT,
+    check: Callable[[os.stat_result], None] | None = None,
+) -> list[str]:
     """Return the lines of a table file that a command reads.
 
     Parameters
@@ -35,6 +39,9 @@ def table_lines(path: Path, limit: int = TABLE_LIMIT) -> list[str]:
         A UTF-8 table, such as the listing or `plan.tsv`.
     limit
         The most bytes that the read takes.
+    check
+        The function that takes the status of the open file before the
+        read, and raises for a file that the caller refuses.
 
     Returns
     -------
@@ -77,7 +84,13 @@ def _decoded(data: bytes) -> str:
         ) from error
 
 
-def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
+def read_whole(
+    path: Path,
+    most: int,
+    noun: str,
+    flags: int = 0,
+    check: Callable[[os.stat_result], None] | None = None,
+) -> bytes:
     """Return the bytes of the regular file at `path`, read without a
     block. A stat refuses a file that is not regular before the open,
     and a check after the open refuses a file that changes in between.
@@ -92,6 +105,9 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
         The name of the file in a stop line, such as `save file`.
     flags
         More flags of the open of the file, such as `O_NOFOLLOW`.
+    check
+        The function that takes the status of the open file before the
+        read, and raises for a file that the caller refuses.
 
     Raises
     ------

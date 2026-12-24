@@ -407,6 +407,11 @@ class _StreamsFile:
         rows = map(_VideoRow.of, lines[1:])
         return [row for row in rows if row is not None]
 
+    def _check_writers(self, status: os.stat_result) -> None:
+        """Raise ValueError when `status` is of a table that another account
+        can write."""
+        raise NotImplementedError
+
     @property
     def _state(self) -> tuple[int, int, int] | None:
         """The inode, the size and the time of the last change of the file,

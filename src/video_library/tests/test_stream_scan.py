@@ -659,7 +659,9 @@ class StreamsFileTests(TestCase):
             ret = t.streams_file.load()
 
             t.assertEqual(ret, [kept])
-            table_lines.assert_called_once_with(Path('out.tsv'))
+            table_lines.assert_called_once_with(
+                Path('out.tsv'), check=t.streams_file._check_writers
+            )
         for label, lines in (
             ('an empty file', []),
             ('another header', [HEADER.rpartition('\t')[0]]),
@@ -675,6 +677,38 @@ class StreamsFileTests(TestCase):
                     'the file at --out is not a table of inspect streams: '
                     'out.tsv; give another --out, or remove the file',
                 )
+
+    @patch(f'{SRC}.os.geteuid', autospec=True, return_value=7)
+    def test__check_writers(t, geteuid: Mock) -> None:
+        t.streams_file._path = Path(f'o\x1b{"x" * 200}')
+        for label, owner, mode in (
+            ('another owner', 8, 0o100600),
+            ('the group can write', 7, 0o100620),
+            ('others can write', 7, 0o100602),
+        ):
+            with t.subTest('raises ValueError', table=label):
+                status = Mock(
+                    spec=['st_uid', 'st_mode'], st_uid=owner, st_mode=mode
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    t.streams_file._check_writers(status)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'another account can write the streams file, so its rows '
+                    'can be false; give a new --out in a folder that only '
+                    'your account can write, on a drive that holds modes, or, '
+                    'when no other account wrote the file, take the write '
+                    'access of group and others away with chmod go-w: '
+                    f'o\\x1b{"x" * 195}...',
+                )
+        with t.subTest('takes a table that only the account can write'):
+            status = Mock(
+                spec=['st_uid', 'st_mode'], st_uid=7, st_mode=0o100644
+            )
+            t.streams_file._check_writers(status)
+            geteuid.assert_called_with()
 
     def test_save_after_a_load(t) -> None:
         with t.subTest('replaces the file of the load, then its own'):
