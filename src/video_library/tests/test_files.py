@@ -14,7 +14,9 @@ from video_library.files import (
     TextCopies,
     _check_inside,
     catalog_text,
+    check_below,
     folder_below,
+    other_device,
     read_limited,
     read_whole,
     table_lines,
@@ -837,6 +839,40 @@ class PlanFolderTests(TestCase):
                 call(3, PurePosixPath()),
                 call(3, PurePosixPath()),
             ],
+        )
+
+
+class CheckBelowTests(TestCase):
+    """Unit tests for video_library.files.check_below."""
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    def test_check_below(t, escaped: MagicMock) -> None:
+        for path in ('/a', '..', 'a/..', 'a/../b'):
+            with t.subTest('refuses a path that leaves the root', path=path):
+                with t.assertRaises(BadFile) as caught:
+                    check_below(PurePosixPath(path))
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'path leaves the root: <{path}>; a path below the root',
+                )
+
+        with t.subTest('passes a path below the root'):
+            ret = check_below(PurePosixPath('a/b..c'))
+            t.assertIsNone(ret)
+
+
+class OtherDeviceTests(TestCase):
+    """Unit tests for video_library.files.other_device."""
+
+    def test_other_device(t) -> None:
+        ret = other_device('a/b')
+
+        t.assertIsInstance(ret, BadFile)
+        t.assertEqual(
+            str(ret),
+            'other device: a/b; put the folder on the device of the folder '
+            'above it',
         )
 
 

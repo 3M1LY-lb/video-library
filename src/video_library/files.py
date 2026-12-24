@@ -101,7 +101,7 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
         `path` is not a regular file, is a link and `flags` hold
         `O_NOFOLLOW`, or the file holds more than `most` bytes.
     """
-    with _regular_file(path, flags) as file:
+    with regular_file(path, flags) as file:
         data = file.read(most + 1)
     if len(data) > most:
         raise BadFile(
@@ -111,14 +111,22 @@ def read_whole(path: Path, most: int, noun: str, flags: int = 0) -> bytes:
 
 
 @contextmanager
-def _regular_file(
+def regular_file(
     path: str | Path, flags: int = 0, folder: int | None = None
 ) -> Iterator[BinaryIO]:
     """Open the regular file at `path` for a binary read without a block,
     for the length of a `with` block. A stat refuses a file that is not
     regular before the open, and a check after the open refuses a file
-    that changes in between. A relative `path` starts at the open folder
-    `folder`, or at the current folder without one.
+    that changes in between.
+
+    Parameters
+    ----------
+    path
+        The file to open. A relative path starts at `folder`.
+    flags
+        More flags of the open of the file, such as `O_NOFOLLOW`.
+    folder
+        The descriptor of an open folder, or None for the current folder.
 
     Raises
     ------
@@ -208,10 +216,10 @@ class TextCopies:
         copy = PurePosixPath(path)
         try:
             with (
-                _named(self._root / path),
+                named(self._root / path),
                 _open_folder(self._root) as root,
                 folder_below(root, copy.parent) as folder,
-                _regular_file(copy.name, os.O_NOFOLLOW, folder) as file,
+                regular_file(copy.name, os.O_NOFOLLOW, folder) as file,
             ):
                 return read_limited(file, path, limit)
         except BadFile as error:
@@ -219,9 +227,15 @@ class TextCopies:
 
 
 @contextmanager
-def _named(path: Path) -> Iterator[None]:
+def named(path: Path) -> Iterator[None]:
     """Name `path` in each OSError of a `with` block. The error of a call
-    by descriptor names at most 1 part of a path."""
+    by descriptor names at most 1 part of a path.
+
+    Parameters
+    ----------
+    path
+        The full path of the file or the folder of the block.
+    """
     try:
         yield
     except OSError as error:
@@ -264,11 +278,7 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
         A folder below `root` is a link, or lies on another device than
         `root`.
     """
-    if path.is_absolute() or '..' in path.parts:
-        raise BadFile(
-            f'path leaves the root: {escaped(str(path))}; a path below the '
-            'root'
-        )
+    check_below(path)
     device = os.fstat(root).st_dev
     descriptor = os.dup(root)
     try:
@@ -286,13 +296,44 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
             )
             os.close(above)
             if os.fstat(descriptor).st_dev != device:
-                raise BadFile(
-                    f'other device: {folder}; put the folder on the '
-                    'device of the folder above it'
-                )
+                raise other_device(folder)
         yield descriptor
     finally:
         os.close(descriptor)
+
+
+def check_below(path: PurePosixPath) -> None:
+    """Refuse a relative path that leaves its root by its text alone.
+
+    Parameters
+    ----------
+    path
+        The path to test. The test does not read the disk.
+
+    Raises
+    ------
+    BadFile
+        `path` is absolute, or holds a part `..`.
+    """
+    if path.is_absolute() or '..' in path.parts:
+        raise BadFile(
+            f'path leaves the root: {escaped(str(path))}; a path below the '
+            'root'
+        )
+
+
+def other_device(folder: str) -> BadFile:
+    """Return the refusal of a folder on another device than its root.
+
+    Parameters
+    ----------
+    folder
+        The path of the folder below the root, in its escape form.
+    """
+    return BadFile(
+        f'other device: {folder}; put the folder on the device of the '
+        'folder above it'
+    )
 
 
 def read_limited(stream: BinaryIO, path: str, limit: int) -> str:
@@ -438,7 +479,7 @@ class PlanFolder:
             raise BadFile(
                 'another folder took its place; run the command again'
             )
-        with _named(self._path):
+        with named(self._path):
             os.fchmod(root, os.fstat(root).st_mode | FOLDER_MODE)
 
     def _check_owner(self, root: int) -> None:
@@ -451,7 +492,7 @@ class PlanFolder:
             # The write makes a preview folder that is missing.
             with (
                 suppress(FileNotFoundError, NotADirectoryError),
-                _named(self._path / path),
+                named(self._path / path),
                 folder_below(root, path) as folder,
             ):
                 if os.fstat(folder).st_uid != os.geteuid():
@@ -467,7 +508,7 @@ class PlanFolder:
             # The write makes a folder that is missing.
             with (
                 suppress(FileNotFoundError, NotADirectoryError),
-                _named(self._path / folder),
+                named(self._path / folder),
                 folder_below(root, folder),
             ):
                 pass
@@ -513,7 +554,7 @@ class PlanFolder:
         the group bit of its parent folder. A folder that exists keeps its
         mode.
         """
-        with _named(self._path / path):
+        with named(self._path / path):
             made = True
             with folder_below(root, path.parent) as above:
                 try:
