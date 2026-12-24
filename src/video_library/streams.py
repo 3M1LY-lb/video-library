@@ -1,7 +1,7 @@
 """Stream data of the video files, as `mediainfo` reports it."""
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import cached_property
 from typing import NamedTuple
 
@@ -98,6 +98,13 @@ class StreamTable:
                 f'the streams file lacks the columns: {names}; name each in '
                 'line 1 and give each row its field'
             )
+        if self._double_columns:
+            names = ', '.join(map(escaped, self._double_columns))
+            return (
+                f'the streams file names a column twice: {names}; keep 1 '
+                'column of each name, and remove each other one from line 1 '
+                'and from each row'
+            )
         if self._long_rows:
             return (
                 f'line {self._long_rows[0]} of the streams file holds more '
@@ -153,13 +160,17 @@ class StreamTable:
     @cached_property
     def _double_columns(self) -> list[str]:
         """Each name that more than 1 column has."""
-        raise NotImplementedError
+        return [
+            name
+            for name, count in self._name_counts.items()
+                if count > 1
+        ]  # fmt: skip
 
     @cached_property
     def _name_counts(self) -> dict[str, int]:
         """The number of columns of each name. A column without a name
         does not count."""
-        raise NotImplementedError
+        return Counter(filter(None, self._names))
 
     @cached_property
     def _long_rows(self) -> list[int]:
