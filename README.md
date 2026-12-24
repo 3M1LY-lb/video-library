@@ -1380,7 +1380,10 @@ changes no mode and no owner.
   with `rest`. A `README.md` directly in a collection folder of `movies/`
   under a rule with `collection` follows the collection folder in the same
   way. When a rule with `readme` writes release notes into the same
-  folder, `plan` stops with `new path used 2 times`. This rule does not
+  folder, `plan` stops with `new path used 2 times` and names 2 ways out
+  for the old `README.md`, each above the rules that fit it: a rule with
+  `action = 'remove'`, or a copy of the rule of the release notes, which
+  joins both texts in the new `README.md`. This rule does not
   cover a `README.md` in another folder, such as a film folder of a
   collection. A film folder with videos only in its sub folders, such as
   `CD1/`, counts as a collection folder here, so its `README.md` goes to

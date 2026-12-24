@@ -61,6 +61,13 @@ _UNPLANNED_STOP = (
     'unplanned files: {}; give each an action rule above each rule that '
     'fits it'
 )
+# The kinds of a README.md that follows its folder.
+_README_FOLLOWERS = ('folder_readme', 'collection_readme')
+_README_WAYS = (
+    "; give {} a rule with action = 'remove', or a copy of the rule of the "
+    'new file with readme = true, which joins both texts, above each rule '
+    'that fits it'
+)
 # A layout word in a form of a release name: an optional half word, such as
 # the `half` of `half.sbs`, then the layout, in words joined by dots.
 _LAYOUT = r'(h(?:alf)?\.?)?(sbs|tab|ou)(?![^.])'
@@ -346,8 +353,8 @@ class Library:
     @cached_property
     def _shared_problems(self) -> list[str]:
         """Each new path that more than one row takes, in new path order,
-        with the old path of each of the rows and what gave the row its new
-        path."""
+        with the old path of each of the rows, what gave the row its new
+        path, and the ways out of `_readme_ways`."""
         problems = []
         for path, rows in sorted(self._new_path_rows.items()):
             if len(rows) > 1:
@@ -355,12 +362,22 @@ class Library:
                 problems.append(
                     f'new path used {len(rows)} times: {escaped(path)}; '
                     f'{escaped(" and ".join(sources))}'
+                    f'{self._readme_ways(rows)}'
                 )
         return problems
 
     def _readme_ways(self, rows: list[Row]) -> str:
-        """Return the ways out for the `rows` of one new path."""
-        raise NotImplementedError
+        """Return the ways out for the `rows` of one new path, when they are
+        a README.md that follows its folder and the new README.md of release
+        notes. Other rows give an empty text."""
+        # The create row has no old path, so it comes last.
+        old, *others = sorted((row.old for row in rows), reverse=True)
+        if (
+            others != ['']
+            or self._placements[old].kind not in _README_FOLLOWERS
+        ):
+            return ''
+        return _README_WAYS.format(escaped(old))
 
     @cached_property
     def _new_path_rows(self) -> dict[str, list[Row]]:
