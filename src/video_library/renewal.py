@@ -55,8 +55,8 @@ class InfoRenewal:
 
     @cached_property
     def info_files(self) -> dict[str, str]:
-        """The text of each new INFO.yaml, by its path (`_new_infos`)."""
-        return {path: info.text for path, info in self._new_infos.items()}
+        """The text of each new INFO.yaml, by its path (`_info_texts`)."""
+        return self._info_texts
 
     @cached_property
     def cleared_suspects(self) -> list[tuple[str, str]]:
@@ -84,6 +84,11 @@ class InfoRenewal:
         """The count of the new videos whose entry in a new INFO.yaml holds
         no value (`InfoFile.valueless_count`)."""
         return sum(info.valueless_count for info in self._new_infos.values())
+
+    @cached_property
+    def _info_texts(self) -> dict[str, str]:
+        """The text of each file of `_new_infos`, by its path."""
+        return {path: info.text for path, info in self._new_infos.items()}
 
     @cached_property
     def _new_infos(self) -> dict[str, InfoFile]:

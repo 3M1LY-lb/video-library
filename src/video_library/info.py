@@ -384,6 +384,12 @@ class InfoFile:
             or len({*self._kept_verified_on.values()} - {''}) > 1
         )
 
+    @property
+    def keys(self) -> set[str]:
+        """The key of each entry under `files`: the new entries and the
+        kept entries."""
+        return {key for key, _ in self._entries} | self._kept_entries.keys()
+
     @cached_property
     def crc32_dates(self) -> tuple[str, dict[str, int]] | None:
         """The test date of the file and the count of the CRC32 values of

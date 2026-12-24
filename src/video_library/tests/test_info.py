@@ -832,6 +832,14 @@ class InfoFileTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_keys(t) -> None:
+        t.info_file._entries = [('a.mkv', {}), ('extras', {})]
+        t.info_file._kept_entries = {'b.mkv': '  b.mkv:'}
+
+        ret = t.info_file.keys
+
+        t.assertEqual(ret, {'a.mkv', 'extras', 'b.mkv'})
+
     def test_crc32_dates(t) -> None:
         t.info_file._crc32_verified = '1999-01-01'
         for name, merges, others, expected in (

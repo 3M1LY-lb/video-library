@@ -1072,7 +1072,12 @@ class InfoRenewalTests(TestCase):
         '_new_infos',
         new={'shows/x/INFO.yaml': Mock(spec=['text'], text='text')},
     )
+    def test__info_texts(t) -> None:
+        ret = t.renewal._info_texts
+        t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+
     def test__info_files(t) -> None:
+        t.renewal._info_texts = {'shows/x/INFO.yaml': 'text'}
         ret = t.renewal.info_files
         t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
 
