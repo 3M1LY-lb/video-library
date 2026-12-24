@@ -1,0 +1,12 @@
+[[rule]]
+match = '\.3D\.HSBS\.mkv$'
+show = 'x'
+regular_seasons = 1
+title = 'Pilot'
+label = '3d.hsbs'
+
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+title = 'Pilot'

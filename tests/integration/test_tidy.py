@@ -1085,6 +1085,36 @@ class TidyPlanTests(TestCase):
                 [f'{show}/3d.tab.s01e01.pilot.one.mkv'],
             )
 
+    def test_label_beside_plain(t) -> None:
+        stem = f'{SHOW}/show.x.s00e01.f1'
+        targets = [f'{stem}.3d.hsbs.mkv', f'{stem}.mkv']
+        for label, names in (
+            ('a held pair keeps its names', targets),
+            (
+                'an old pair takes 1 label',
+                [
+                    f'{SHOW}/Show.X.S00E01.3D.HSBS-GRP.mkv',
+                    f'{SHOW}/Show.X.S00E01.1080p-GRP.mkv',
+                ],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label
+                base.mkdir()
+
+                codes, printed, rows, _ = proof_run(
+                    base, SHOW, False, names, proof_document()
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    sorted(row[1:] for row in rows if row[1] in names),
+                    sorted(
+                        [name, target, 'copies-show.x.s00e01']
+                        for name, target in zip(names, targets, strict=True)
+                    ),
+                )
+
 
 def proof_run(
     base: Path,

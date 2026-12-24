@@ -2637,18 +2637,24 @@ class LibraryTests(TestCase):
                 ret = t.library._removed_path(path)
                 t.assertEqual(ret, expected)
 
-    def test__provisional_labels(t) -> None:
+    @patch.object(Library, '_beside_labelled_copies', autospec=True)
+    def test__provisional_labels(t, beside_labelled_copies: Mock) -> None:
+        beside_labelled_copies.side_effect = lambda _, path: (
+            path == 'plain.mkv'
+        )
         t.library._open_copies = {
             'c.mkv': 'copies-x.s01e01',
             'b.mkv': 'copies-x.s01e01',
             'a.mkv': 'copies-x.s01e01',
             'd.mkv': 'copies-x.s01e02',
+            'plain.mkv': 'copies-x.s01e03',
         }
         t.library._rules = {
             'a.mkv': rule(show='x'),
             'b.mkv': rule(show='x', label='ja'),
             'c.mkv': rule(show='x'),
             'd.mkv': rule(show='x'),
+            'plain.mkv': rule(show='x'),
         }
 
         ret = t.library._provisional_labels

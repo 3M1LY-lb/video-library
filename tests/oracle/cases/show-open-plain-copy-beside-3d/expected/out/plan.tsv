@@ -1,0 +1,4 @@
+move	staging/X.S01E01.Pilot.3D.HSBS.mkv	shows/x/x.s01e01.pilot.3d.hsbs.mkv	copies-x.s01e01
+move	staging/X.S01E01.Pilot.mkv	shows/x/x.s01e01.pilot.mkv	copies-x.s01e01
+create		shows/x/INFO.yaml	copies-x.s01e01
+rmdir	staging		
