@@ -1,4 +1,4 @@
-from errno import ENOENT, ENOMEM
+from errno import ENOENT, ENOMEM, EPERM
 from itertools import chain, repeat
 from json import dumps
 from os import O_CLOEXEC, O_NOCTTY, O_NONBLOCK, O_RDONLY
@@ -18,6 +18,7 @@ from video_library.stream_reader import (
     StreamReader,
     _Answer,
     _Failed,
+    _join_new_keyring,
     _Report,
     _Run,
 )
@@ -55,6 +56,9 @@ class StreamReaderTests(TestCase):
         t.addCleanup(patcher.stop)
         t.os.open.return_value = sentinel.program
         t.os.geteuid.return_value = 1000
+        patcher = patch(f'{SRC}._join_new_keyring', autospec=True)
+        t.join_new_keyring = patcher.start()
+        t.addCleanup(patcher.stop)
         t.reader = StreamReader('/opt/mediainfo')
 
     def test___enter__(t) -> None:
@@ -141,6 +145,17 @@ class StreamReaderTests(TestCase):
                 'the reader program is not an absolute path; give --reader '
                 f'</absolute/path/of/mediainfo>: \\x1b{"x" * 196}...',
             )
+
+        with t.subTest('opens no program without a new keyring'):
+            t.os.open.reset_mock()
+            stop = ReaderStop(sentinel.stop)
+            t.join_new_keyring.side_effect = stop
+
+            with t.assertRaises(ReaderStop) as caught:
+                t.reader.__enter__()
+
+            t.assertIs(caught.exception, stop)
+            t.os.open.assert_not_called()
 
     def test___exit__(t) -> None:
         t.reader._program = sentinel.program
@@ -322,6 +337,67 @@ class StreamReaderTests(TestCase):
                     f'not the extension of a video: {extension}',
                 )
                 run.assert_not_called()
+
+
+class JoinNewKeyringTests(TestCase):
+    """Unit tests for video_library.stream_reader._join_new_keyring."""
+
+    def setUp(t) -> None:
+        for target in ('CDLL', 'calcsize', 'get_errno', 'os.uname'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target.rpartition('.')[2], patcher.start())
+            t.addCleanup(patcher.stop)
+        t.uname.return_value = Mock(spec=['machine'], machine='x86_64')
+        t.calcsize.return_value = 8
+        t.CDLL.return_value = Mock(spec=['syscall'])
+        t.syscall = t.CDLL.return_value.syscall
+        t.syscall.return_value = 77
+
+    def test_calls_keyctl_by_the_number_of_the_processor(t) -> None:
+        for machine, number in (('x86_64', 250), ('aarch64', 219)):
+            with t.subTest(machine):
+                t.uname.return_value.machine = machine
+
+                _join_new_keyring()
+
+                called, operation, name = t.syscall.call_args.args
+                t.assertEqual((called.value, operation.value), (number, 1))
+                t.assertIsNone(name)
+
+    def test_stops_on_another_processor(t) -> None:
+        for machine, size, detail in (
+            ('riscv64', 8, 'riscv64, 64 bits'),
+            ('x86_64', 4, 'x86_64, 32 bits'),
+        ):
+            with t.subTest(detail):
+                t.uname.return_value.machine = machine
+                t.calcsize.return_value = size
+
+                with t.assertRaises(ReaderStop) as caught:
+                    _join_new_keyring()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'no video was read: the tool knows the call for a new '
+                    'session keyring only on x86_64 and aarch64 with 64 bits; '
+                    f'run the command on such a machine: {detail}',
+                )
+                t.syscall.assert_not_called()
+
+    def test_stops_when_the_call_fails(t) -> None:
+        t.syscall.return_value = -1
+        t.get_errno.return_value = EPERM
+
+        with t.assertRaises(ReaderStop) as caught:
+            _join_new_keyring()
+
+        t.assertEqual(
+            str(caught.exception),
+            'no video was read: the kernel gives no new session keyring; run '
+            'the command where the call keyctl is permitted: Operation not '
+            'permitted',
+        )
+        t.CDLL.assert_called_once_with(None, use_errno=True)
 
 
 class CauseTests(TestCase):

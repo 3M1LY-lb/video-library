@@ -28,6 +28,8 @@ _PROGRAM_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 _OTHERS_WRITE = 0o022
 SHOWN_PATH = 200
 _SANDBOX = '/usr/bin/bwrap'
+# The number of the call keyctl by the processor type and its bits.
+_KEYCTL = {('x86_64', 64): 250, ('aarch64', 64): 219}
 # The whole command of a run. No value that fills it holds a space, apart
 # from the spaces between 2 arguments.
 _COMMAND = """
@@ -254,6 +256,15 @@ class _Stop(StrEnum):
         'users other than its owner can write the reader program; remove '
         'that right with chmod go-w'
     )
+    OTHER_PROCESSOR = (
+        'no video was read: the tool knows the call for a new session '
+        'keyring only on x86_64 and aarch64 with 64 bits; run the command '
+        'on such a machine'
+    )
+    NO_KEYRING = (
+        'no video was read: the kernel gives no new session keyring; run '
+        'the command where the call keyctl is permitted'
+    )
     NO_SANDBOX = 'no sandbox program; install the package bubblewrap'
     UNSAFE_SANDBOX = (
         'the sandbox program is not a regular file of root that only root '
@@ -296,6 +307,13 @@ class ReaderStop(ValueError):
 
     def __init__(self, stop: _Stop, detail: str = '') -> None:
         super().__init__(f'{stop}: {detail}' if detail else str(stop))
+
+
+def _join_new_keyring() -> None:
+    """Give this process a new, empty session keyring, which each program
+    that it starts inherits. Raise ReaderStop on a processor type that is
+    not in `_KEYCTL`, and when the call fails."""
+    raise NotImplementedError
 
 
 def _program_problem(status: os.stat_result) -> _Stop | None:

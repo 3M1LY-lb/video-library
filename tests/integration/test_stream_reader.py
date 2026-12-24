@@ -5,6 +5,8 @@ no other module of the package starts a program.
 import ast
 import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
@@ -145,6 +147,12 @@ class ProgramTests(TestCase):
         with t.assertRaisesRegex(ReaderStop, 'not a regular file'), t.reader:
             pass
 
+    @patch(f'{SRC}._KEYCTL', {})
+    def test_stops_on_a_processor_that_the_tool_does_not_know(t) -> None:
+        stop = '^no video was read: the tool knows the call '
+        with t.assertRaisesRegex(ReaderStop, stop), t.reader:
+            pass
+
 
 # The start of each fake reader that gives a report.
 REPORT = """
@@ -170,12 +178,18 @@ def result_of(call, *arguments):
 def fake_reader(case: TestCase, body: str) -> StreamReader:
     """Return a reader of a fake program that runs the Python code `body`.
     It stays open until the end of `case`."""
+    return case.enterContext(StreamReader(fake_program(case, body)))
+
+
+def fake_program(case: TestCase, body: str) -> str:
+    """Return the path of a program that runs the Python code `body`. The
+    end of `case` removes it."""
     folder = TemporaryDirectory()
     case.addCleanup(folder.cleanup)
     program = Path(folder.name) / 'mediainfo'
     program.write_text(f'#!{PYTHON} -I\n{body}')
     program.chmod(0o755)
-    return case.enterContext(StreamReader(str(program)))
+    return str(program)
 
 
 @needs_sandbox
@@ -211,6 +225,65 @@ class VersionTests(TestCase):
         reader = fake_reader(t, 'import time; time.sleep(60)')
         with t.assertRaisesRegex(ReaderStop, 'no version within 10 seconds'):
             reader.version
+
+
+# The number of the call keyctl, or None. The number of add_key is 2 less.
+KEYCTL = {'x86_64': 250, 'aarch64': 219}.get(os.uname().machine)
+# A process of its own with a new session keyring, so that no key reaches the
+# keyring of the shell. It puts 1 key into that keyring, reads a video in a
+# child, and then looks for the key again.
+KEYED_RUN = f"""
+import os, sys
+from ctypes import CDLL, c_long
+sys.path.insert(0, {str(PACKAGE.parent)!r})
+from video_library import stream_reader
+
+program, video = sys.argv[1:]
+call = CDLL(None).syscall
+if call(c_long({KEYCTL}), c_long(1), None) < 0:
+    sys.exit('no new keyring')
+key = call(
+    c_long({KEYCTL} - 2), b'user', b'invented', b'text', c_long(4), c_long(-3)
+)
+child = os.fork()
+if not child:
+    stream_reader._COMMAND = {WITH_PYTHON!r}
+    with stream_reader.StreamReader(program) as reader:
+        print(reader.read(os.open(video, os.O_RDONLY), 'mkv', 8), flush=True)
+    os._exit(0)
+os.waitpid(child, 0)
+found = call(
+    c_long({KEYCTL}), c_long(10), c_long(-3), b'user', b'invented', c_long(0)
+)
+print('kept' if found == key > 0 else 'lost')
+"""
+
+
+@needs_sandbox
+@skipUnless(KEYCTL, 'the test does not know the calls of this processor')
+class KeyringTests(TestCase):
+    """Integration tests for the session keyring of the reader."""
+
+    def test_the_reader_starts_with_an_empty_session_keyring(t) -> None:
+        program = fake_program(
+            t,
+            f'{REPORT}\n'
+            'from ctypes import CDLL, c_long\n'
+            f'key = CDLL(None).syscall(c_long({KEYCTL}), c_long(10),'
+            ' c_long(-3), b"user", b"invented", c_long(0))\n'
+            'report("AVI", "key" if key > 0 else "no key")',
+        )
+        video = Path(program).with_name('film.x.2001.mkv')
+        video.write_text('Matroska')
+
+        ret = subprocess.run(
+            [sys.executable, '-I', '-c', KEYED_RUN, program, str(video)],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+
+        t.assertEqual((ret.returncode, ret.stderr), (0, ''))
+        t.assertIn("video_format='no key'", ret.stdout)
+        t.assertEqual(ret.stdout.splitlines()[-1], 'kept')
 
 
 @needs_sandbox
