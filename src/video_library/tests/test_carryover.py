@@ -2301,6 +2301,141 @@ class CarryoverTests(TestCase):
                 )
                 t.carryover._tree.place.assert_called_with(f'shows/x/s/{name}')
 
+    @patch.object(
+        Carryover,
+        '_old_codes',
+        autospec=True,
+        side_effect=lambda _, path: [] if path == 'ruled' else [(1, 1)],
+    )
+    @patch.object(Carryover, '_passed_key', autospec=True)
+    def test_untaken_keys(t, passed_key: Mock, old_codes: Mock) -> None:
+        t.carryover.old_infos = {
+            'shows/x': Mock(
+                spec=['attributes'],
+                attributes={'s01-s02': {'group': 'x'}, 's03-s04': {}},
+            )
+        }
+        t.carryover._copy_cases = dict.fromkeys(['a', 'b', 'c', 'sole'], '')
+        t.carryover._sole_videos = frozenset({'sole'})
+        t.carryover._old_video_infos = {}
+        for name, key, groups, kept, expected in (
+            ('names the copies that share a key', 's01-s02',
+             [['a', 'b', 'removed']], {}, ['a', 'b']),
+            ('names a video of 2 numbers', 's01-s02', [['ruled', 'sole']],
+             {}, ['ruled']),
+            ('joins the copies of 2 episodes', 's01-s02',
+             [['a', 'b'], ['b', 'c']], {}, ['a', 'b', 'b', 'c']),
+            ('leaves out a key without a value', 's03-s04', [['a', 'b']],
+             {}, []),
+            ('leaves out a key that the folder keeps', 's01-s02',
+             [['a', 'b']], {'s01-s02': ''}, []),
+            ('leaves out the key of a sole video', 's01-s02', [['sole']],
+             {}, []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover.__dict__.pop('untaken_keys', None)
+                t.carryover._kept_entries = {'shows/x': kept}
+                t.carryover._wide_key_videos = {
+                    ('shows/x', key, (1, number)): paths
+                    for number, paths in enumerate(groups)
+                }
+
+                ret = t.carryover.untaken_keys
+
+                t.assertEqual(
+                    ret, {('shows/x', key): expected} if expected else {}
+                )
+
+        with t.subTest('names the key that a video passes over'):
+            t.carryover.__dict__.pop('untaken_keys', None)
+            t.carryover._kept_entries = {}
+            t.carryover._wide_key_videos = {}
+            t.carryover._old_video_infos = {
+                'shows/x/a.mkv': sentinel.info, 'shows/x/b.mkv': sentinel.info,
+            }  # fmt: skip
+            passed_key.side_effect = ['s01-s02', None]
+
+            ret = t.carryover.untaken_keys
+
+            t.assertEqual(ret, {('shows/x', 's01-s02'): ['shows/x/a.mkv']})
+            t.assertEqual(
+                passed_key.mock_calls,
+                [
+                    call(t.carryover, 'shows/x/a.mkv', sentinel.info),
+                    call(t.carryover, 'shows/x/b.mkv', sentinel.info),
+                ],
+            )
+
+    @patch(f'{SRC}.wide_key', autospec=True, return_value='s01')
+    @patch.object(Carryover, '_old_item', autospec=True)
+    @patch.object(Carryover, '_takes_alone', autospec=True)
+    @patch.object(Carryover, '_has_own_key', autospec=True)
+    @patch.object(Carryover, '_code_key', autospec=True)
+    def test__passed_key(
+        t,
+        code_key: Mock,
+        has_own_key: Mock,
+        takes_alone: Mock,
+        old_item: Mock,
+        wide_key: Mock,
+    ) -> None:
+        item = carryover.InfoItem('a.mkv', (1, 2), {}, '', False, 's01')
+        old_item.return_value = item._replace(copy=True)
+        info = Mock(spec=['attributes'], attributes={'s01': {}})
+        for name, code, own, alone, expected in (
+            ('a code key that another video shares', 's01e02', False, False,
+             's01'),
+            ('a code key of the video alone', 's01e02', False, True, None),
+            ('no code key', None, False, False, None),
+            ('a key of its file name', 's01e02', True, False, None),
+        ):  # fmt: skip
+            with t.subTest(name):
+                wide_key.reset_mock()
+                code_key.return_value = code
+                has_own_key.return_value = own
+                takes_alone.return_value = alone
+
+                ret = t.carryover._passed_key('shows/x/a.mkv', info)
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    wide_key.mock_calls,
+                    [call(info.attributes, item)] if expected else [],
+                )
+
+    @patch.object(
+        Carryover,
+        '_code_videos',
+        autospec=True,
+        side_effect=lambda _, folder, key, keys: {
+            's01e01': [f'{folder}/b.mkv', f'{folder}/a.mkv'],
+            's01e02': [
+                f'{folder}/alone.mkv',
+                *([] if key in keys else [f'{folder}/other.mkv']),
+            ],
+        }[key],
+    )
+    def test_code_key_sharers(t, code_videos: Mock) -> None:
+        t.carryover.lost_code_keys = [
+            ('shows/x', 's01e01'), ('shows/x', 's01e02'),
+            ('shows/y', 's01e01'),
+        ]  # fmt: skip
+        both = {'s01e01': '', 's01e02': ''}
+        t.carryover.old_infos = {
+            'shows/x': Mock(spec=['entries', 'crc32'], entries=both, crc32={}),
+            'shows/y': Mock(spec=['entries', 'crc32'], entries={}, crc32=both),
+        }
+
+        ret = t.carryover.code_key_sharers
+
+        t.assertEqual(
+            ret,
+            [
+                'shows/x/a.mkv', 'shows/x/b.mkv',
+                'shows/y/a.mkv', 'shows/y/b.mkv',
+            ],
+        )  # fmt: skip
+
     def test__sole_videos(t) -> None:
         t.carryover._wide_key_videos = {
             ('shows/x', 's01e01-s01e02', (1, 1)): ['shows/x/double.mkv'],

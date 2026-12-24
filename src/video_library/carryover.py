@@ -377,6 +377,17 @@ class Carryover:
                 unkeyed.add(path)
         return frozenset(unkeyed)
 
+    @cached_property
+    def untaken_keys(self) -> dict[tuple[str, str], list[str]]:
+        """The old paths of the placed copies that take no value of a wide
+        key, by the library folder and the key."""
+        raise NotImplementedError
+
+    @cached_property
+    def code_key_sharers(self) -> list[str]:
+        """The listed videos that share a key of `lost_code_keys`."""
+        raise NotImplementedError
+
     def given_by(self, path: str) -> dict[str, str]:
         """Return the source of each attribute of one video that an input
         gives: 'rule' for a rule key, then 'damage' for a damage record,

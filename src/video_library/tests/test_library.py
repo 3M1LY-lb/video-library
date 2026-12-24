@@ -1147,13 +1147,19 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, [nfos['without_a_root.nfo']])
 
+    @patch(f'{SRC}._untaken_clause', autospec=True)
     @patch(f'{SRC}._lost_clause', autospec=True)
     @patch(f'{SRC}._valueless_note', autospec=True)
     def test__valueless_notes(
-        t, valueless_note: Mock, lost_clause: Mock
+        t, valueless_note: Mock, lost_clause: Mock, untaken_clause: Mock
     ) -> None:
         t.library._info_renewal = Mock(spec=library.InfoRenewal)
-        t.library._carryover = Mock(spec=['lost_code_keys'], lost_code_keys=[])
+        t.library._carryover = Mock(
+            spec=['lost_code_keys', 'code_key_sharers', 'untaken_keys'],
+            lost_code_keys=[],
+            code_key_sharers=['a.mkv'],
+            untaken_keys={},
+        )
         valueless_note.return_value = '<valueless note>'
         with t.subTest('no line without such a video'):
             t.library._info_renewal.valueless_count = 0
@@ -1174,20 +1180,40 @@ class LibraryTests(TestCase):
                 valueless_note.assert_called_once_with(count)
 
         lost_clause.return_value = '<lost clause>'
-        for count, expected in (
-            (0, 'note: <lost clause>'),
-            (2, '<valueless note>; <lost clause>'),
-        ):
-            with t.subTest('one line in all with a lost key', count=count):
+        untaken_clause.return_value = '<untaken clause>'
+        way_out = (
+            'write each value that a video needs under its file name, and '
+            'take each of these keys out of the old file and its copy, then '
+            'scan the drive again'
+        )
+        lost, untaken = [('x', 's01e01')], {('x', 's01-s02'): ['b.mkv']}
+        for name, count, keys, wide_keys, expected in (
+            ('a lost key', 0, lost, {}, 'note: <lost clause>'),
+            ('a lost key beside such a video', 2, lost, {},
+             '<valueless note>; <lost clause>'),
+            ('a wide key', 0, [], untaken, 'note: <untaken clause>'),
+            ('each of the 3', 2, lost, untaken,
+             '<valueless note>; <lost clause>; <untaken clause>'),
+        ):  # fmt: skip
+            with t.subTest(f'one line in all with {name}'):
                 lost_clause.reset_mock()
+                untaken_clause.reset_mock()
                 t.library.__dict__.pop('_valueless_notes', None)
                 t.library._info_renewal.valueless_count = count
-                t.library._carryover.lost_code_keys = [('x', 's01e01')]
+                t.library._carryover.lost_code_keys = keys
+                t.library._carryover.untaken_keys = wide_keys
 
                 ret = t.library._valueless_notes
 
-                t.assertEqual(ret, [expected])
-                lost_clause.assert_called_once_with([('x', 's01e01')])
+                t.assertEqual(ret, [f'{expected}; {way_out}'])
+                t.assertEqual(
+                    lost_clause.mock_calls,
+                    [call(lost, ['a.mkv'])] if keys else [],
+                )
+                t.assertEqual(
+                    untaken_clause.mock_calls,
+                    [call(untaken)] if wide_keys else [],
+                )
 
     def test__language_notes(t) -> None:
         t.library._subtitle_placements = {
@@ -6685,19 +6711,57 @@ class RootlessNoteTests(TestCase):
 class LostClauseTests(TestCase):
     """Unit tests for video_library.library._lost_clause."""
 
-    def test_counts_the_keys(t) -> None:
-        for count, keys in (
-            (1, '1 episode-code key'),
-            (2, '2 episode-code keys'),
-        ):
-            with t.subTest(count=count):
-                ret = library._lost_clause([('shows/x', 's01e01')] * count)
+    def test_names_the_keys(t) -> None:
+        text = (
+            'plan drops the entry or the CRC32 value of s01e01 of '
+            'shows/x/INFO.yaml: only a placed video that alone has exactly '
+            'the episodes of a key, in its name and in its rule, takes its '
+            'values'
+        )
+        for name, sharers, end in (
+            ('no video shares the key', [], ''),
+            ('2 videos share the key', ['a\t.mkv', 'b.mkv'],
+             ', and a\\t.mkv, b.mkv share a key'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._lost_clause([('shows/x', 's01e01')], sharers)
 
-                t.assertEqual(
-                    ret,
-                    f'plan drops the entry or the CRC32 value of {keys} of an '
-                    'old INFO.yaml',
-                )
+                t.assertEqual(ret, text + end)
+
+
+class UntakenClauseTests(TestCase):
+    """Unit tests for video_library.library._untaken_clause."""
+
+    def test_names_the_keys_and_the_copies(t) -> None:
+        untaken = {
+            ('shows/x', 's01\te01'): ['shows/x/b\t.mkv', 'shows/x/a.mkv'],
+            ('shows/y', 's01-s02'): ['shows/x/a.mkv'],
+        }
+
+        ret = library._untaken_clause(untaken)
+
+        t.assertEqual(
+            ret,
+            'no value of s01\\te01 of shows/x/INFO.yaml, s01-s02 of '
+            'shows/y/INFO.yaml goes to shows/x/a.mkv, shows/x/b\\t.mkv: each '
+            'of them shares an old key with another video or takes another '
+            'number from its rule',
+        )
+
+
+class FirstNamesTests(TestCase):
+    """Unit tests for video_library.library._first_names."""
+
+    def test_counts_the_names_after_the_third(t) -> None:
+        for names, expected in (
+            (['a\t'], 'a\\t'),
+            (['a', 'b', 'c'], 'a, b, c'),
+            (['a', 'b', 'c', 'd'], 'a, b, c and 1 more'),
+        ):
+            with t.subTest(count=len(names)):
+                ret = library._first_names(names)
+
+                t.assertEqual(ret, expected)
 
 
 class ValuelessNoteTests(TestCase):

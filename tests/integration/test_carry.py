@@ -189,9 +189,22 @@ def batch_inputs(base: Path, info: str) -> dict[str, Path]:
     return paths
 
 
-def dropped_notes(valueless: int, keys: tuple[str, ...]) -> list[str]:
+UNTAKEN = (
+    'each of them shares an old key with another video or takes another '
+    'number from its rule'
+)
+WAY_OUT = (
+    'write each value that a video needs under its file name, and take each '
+    'of these keys out of the old file and its copy, then scan the drive again'
+)
+
+
+def dropped_notes(
+    valueless: int, keys: tuple[str, ...], sharers: tuple[str, ...] = ()
+) -> list[str]:
     """Return the note of a plan that writes `valueless` entries without a
-    value and drops the values of the code keys `keys`."""
+    value and drops the values of the code keys `keys` of shows/x, where
+    the videos `sharers` share a key."""
     parts = []
     if valueless:
         videos = 'video' if valueless == 1 else 'videos'
@@ -200,10 +213,12 @@ def dropped_notes(valueless: int, keys: tuple[str, ...]) -> list[str]:
             f'{valueless} {videos}'
         )
     if keys:
-        words = 'key' if len(keys) == 1 else 'keys'
+        named = ', '.join(f'{key} of shows/x/INFO.yaml' for key in keys)
+        shared = f', and {", ".join(sharers)} share a key' if sharers else ''
         parts.append(
-            f'plan drops the entry or the CRC32 value of {len(keys)} '
-            f'episode-code {words} of an old INFO.yaml'
+            f'plan drops the entry or the CRC32 value of {named}: only a '
+            'placed video that alone has exactly the episodes of a key, in '
+            f'its name and in its rule, takes its values{shared}; {WAY_OUT}'
         )
     return ['note: ' + '; '.join(parts)] if parts else []
 
@@ -1106,6 +1121,12 @@ class CarriedValuesTests(TestCase):
         def both(key: str) -> str:
             return block(key) + values((key, 1))
 
+        shared = (
+            'a removed video of the same episode',
+            '2 copies of 1 episode',
+            'a number after the code',
+            'another code form of the same episode',
+        )
         old = 'x.s01e0{}.old.mkv'
         two, pair = 'X.S01E02-GRP.mkv', 'X.S01E02E03-GRP.mkv'
         both_kept = '  x.s01e02.grp.mkv:\n' + both('s01e02')
@@ -1209,7 +1230,10 @@ class CarriedValuesTests(TestCase):
 
                 new = base / 'plan/preview/shows/x/INFO.yaml'
                 t.assertEqual(new.read_text(), f'files:\n{expected}')
-                t.assertEqual(ret.notes, dropped_notes(valueless, lost))
+                sharers = files if label in shared else ()
+                t.assertEqual(
+                    ret.notes, dropped_notes(valueless, lost, sharers)
+                )
                 t.assertEqual(check.problems, [])
 
     def test_ruled_numbers(t) -> None:
@@ -1325,6 +1349,113 @@ class CarriedValuesTests(TestCase):
             str(caught.exception),
         )
         t.assertIn('kept_entries = ["s01e02"]', caught.exception.__notes__)
+
+    def test_wide_key_note(t) -> None:
+        copies = ('shows/x/x.s01e01.one.mkv', 'shows/x/x.s01e01.two.mkv')
+        rule = (
+            "\n[[rule]]\nmatch = '^shows/x/x\\.s01e01\\.{}'\nshow = 'x'\n"
+            "regular_seasons = 1\ntitle = 'y'\nlabel = '{}'\n"
+            "ruling = 'both'\n{}"
+        )
+        ruling = (
+            "\n[[ruling]]\nid = 'both'\ncase = 'c'\noptions = ['a']\n"
+            "recommendation = 'a'\noutcome = 'a'\n"
+        )
+        range_note = (
+            'note: no value of s01e01-s01e02 of shows/x/INFO.yaml goes to '
+            f'{", ".join(copies)}: {UNTAKEN}; {WAY_OUT}'
+        )
+        value = "edition = 'z'\n"
+        for label, folder, key, rule_key, expected in (
+            ('a code key beside entries with a value', 'v', 's01e01', value,
+             dropped_notes(0, ('s01e01',), copies)),
+            ('a code key beside entries without a value', 'n', 's01e01', '',
+             dropped_notes(2, ('s01e01',), copies)),
+            ('a range key', 'r', 's01e01-s01e02', value, [range_note]),
+        ):  # fmt: skip
+            with t.subTest(f'1 line names {label}'):
+                catalog = (
+                    KEPT_VIDEO_CATALOG.format(action='remove').partition(
+                        "\n[[rule]]\nmatch = '^shows/'"
+                    )[0]
+                    + rule.format('one', 'extended', rule_key)
+                    + rule.format('two', 'remastered', rule_key)
+                    + ruling
+                )
+                info = info_of(entry(key, '480p'), crc32='')
+                inputs = inputs_of(
+                    t.base / folder,
+                    info,
+                    catalog,
+                    ('shows/x/INFO.yaml', *copies),
+                )
+
+                ret = write_plan(
+                    **inputs,
+                    verified_on='2001-02-03',
+                    out=t.base / folder / 'plan',
+                )
+
+                t.assertEqual(ret.notes, expected)
+
+        with t.subTest('1 line names the range key of a video of 2 numbers'):
+            number = "[[rule]]\nmatch = 'e02'\nshow = 'x'\n{}\n".format(
+                'regular_seasons = 1\nepisode = 7\n'
+            )
+            inputs = inputs_of(
+                t.base / 't',
+                info_of(entry('s01e01-s01e03', '480p'), crc32=''),
+                number + PLAIN_CATALOG,
+                SHOW_FILES[::2],
+            )
+
+            ret = write_plan(
+                **inputs, verified_on='2001-02-03', out=t.base / 't/plan'
+            )
+
+            t.assertEqual(
+                ret.notes,
+                [
+                    (
+                        f'{dropped_notes(1, ())[0]}; no value of '
+                        's01e01-s01e03 of shows/x/INFO.yaml goes to '
+                        f'{SHOW_FILES[2]}: {UNTAKEN}; {WAY_OUT}'
+                    )
+                ],
+            )
+
+        with t.subTest('1 line names the wider key of a shared code key'):
+            files = (
+                'shows/x/s01/X.S01E02-GRP.mkv',
+                'shows/x/s01/x.s01e02.old.mkv',
+            )
+            removed = "[[rule]]\nmatch = 'old\\.mkv\\Z'\naction = 'remove'\n"
+            info = info_of(
+                entry('s01', '480p'), entry('s01e02', '576p'), crc32=''
+            )
+            inputs = inputs_of(
+                t.base / 'w',
+                info,
+                removed + PLAIN_CATALOG,
+                ('shows/x/INFO.yaml', *files),
+            )
+
+            ret = write_plan(
+                **inputs, verified_on='2001-02-03', out=t.base / 'w/plan'
+            )
+
+            drops, _, way_out = dropped_notes(1, ('s01e02',), files)[
+                0
+            ].rpartition('; ')
+            t.assertEqual(
+                ret.notes,
+                [
+                    (
+                        f'{drops}; no value of s01 of shows/x/INFO.yaml goes '
+                        f'to {files[0]}: {UNTAKEN}; {way_out}'
+                    )
+                ],
+            )
 
     def test_kept_dates(t) -> None:
         files = (

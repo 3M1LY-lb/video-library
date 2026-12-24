@@ -2550,6 +2550,17 @@ def _valueless_note(count: int) -> str:
     )
 
 
+def _untaken_clause(untaken: dict[tuple[str, str], list[str]]) -> str:
+    """Return the clause of the note on the copies that take no value of a
+    wide key (`Carryover.untaken_keys`)."""
+    raise NotImplementedError
+
+
+def _first_names(names: list[str]) -> str:
+    """Return the first 3 of `names`, escaped, and the count of the others."""
+    raise NotImplementedError
+
+
 def _sets_subtitle_key(rule: Rule | None) -> bool:
     """Return whether a rule sets `language`, `region`, `role` or
     `tagless`."""
