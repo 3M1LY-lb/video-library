@@ -628,8 +628,9 @@ under a scratch name and renames it into place, and a rerun removes the
 scratch file of a create that stopped during its write.
 
 A command stops before it changes anything when a journal line is torn or
-malformed, when a line matches no row of the plan, or when the journal
-lies on the drive. The message names the line and the journal file. Each
+malformed, when a line matches no row of the plan, when the drive refuses a
+path of a line (see "Stops and refusals"), or when the journal lies on the
+drive. The message names the line and the journal file. Each
 drive command but a dry run of `apply` also stops when the journal is a
 link, is not a regular file, or holds more than 256 MiB:
 
@@ -645,7 +646,8 @@ link, is not a regular file, or holds more than 256 MiB:
 A run stops at the first step that it must not take. It prints the steps
 that it took and the reason, and exits with 1. A stopped `apply` then
 verifies the done rows. A step whose result is already on the drive counts
-as done.
+as done. When the drive refuses a path of a journal line after the stop,
+`apply` prints a second `run stopped` line and verifies no row.
 
 Each drive command opens the root before it reads the drive. A root that
 does not open stops the command:

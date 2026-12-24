@@ -352,14 +352,14 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
 - `run stopped: <reason>`: the run stopped at a step, or the journal has
   a fault. A stopped `apply` then prints its verify result.
   - `[Errno 16] Device or resource busy`: another program holds a file
-    open, such as a media player over a network share. Close it.
+    open, such as a media player over a share. Close it.
   - `journal line <n> has no line end: <text>; journal <file>`,
     `journal line <n> is malformed: <text>; journal <file>`, or
     `journal line <n> matches no row of the plan: <row>; journal <file>`:
-    the journal does not match the plan, or it is damaged. Do not edit
+    the journal does not match the plan, or is damaged. Do not edit
     the journal. Stop and report the line.
-  - For another reason, remove the cause, then run the same command again.
-    It continues from the journal.
+  - Another reason or `journal line <n>: <refusal>`: remove the cause, then
+    run the same command again. It continues from the journal.
   - `dry run found <n> problems, nothing changed`: the `undo` dry run
     found done rows that the drive does not match. Correct each cause on
     the drive, then run it again.

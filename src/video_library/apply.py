@@ -396,22 +396,27 @@ class DriveRun:
         journal = self._journal.path
         if self._drive.holds(journal):
             failures.append(f'journal lies on the drive: {journal}')
-        failures.extend(
-            f'journal line {entry.number} matches no row of the plan: '
-            + ' '.join(filter(None, entry.row[:3]))
-            + f'; journal {journal}'
-            for entry in self._journal.entries
-                if not self._known(entry.row)
-        )  # fmt: skip
+        for entry in self._journal.entries:
+            if failure := self._entry_failure(entry):
+                failures.append(f'{failure}; journal {journal}')
         return failures
+
+    def _entry_failure(self, entry: Entry) -> str:
+        """Return why a journal line cannot serve a run, or ''."""
+        if not self._known(entry.row):
+            step = ' '.join(filter(None, entry.row[:3]))
+            return (
+                f'journal line {entry.number} matches no row of the plan: '
+                f'{step}'
+            )
+        refusal = self._root_refusal(entry.row)
+        return f'journal line {entry.number}: {refusal}' if refusal else ''
 
     def _known(self, row: Row) -> bool:
         """Return whether a journal step is a step of the plan."""
         if row.action == 'mkdir':
-            steps = self._plan_folders
-        else:
-            steps = self._plan_steps
-        return row in steps and not self._refusal(row)
+            return row in self._plan_folders
+        return row in self._plan_steps
 
     @cached_property
     def _plan_steps(self) -> frozenset[Row]:
