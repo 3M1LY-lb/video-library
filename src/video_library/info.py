@@ -46,11 +46,14 @@ ORDER_LINE = re.compile(rf"order: ('?){ORDER.pattern}\1")
 # The id line holds a TMDb id from 1 to 999999999 in ASCII digits, without
 # a sign or a leading zero.
 TMDB_LINE = re.compile('tmdb: [1-9][0-9]{0,8}')
+# The one form of the line of a show that keeps its held titles.
+HELD_LINE = 'held_titles: true'
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
     'order': (ORDER_LINE, NEVER),
     'tmdb': (TMDB_LINE, NEVER),
+    'held_titles': (re.compile(HELD_LINE), NEVER),
     'files': (
         re.compile('files:'),
         re.compile(rf'  {SCALAR}:|    (?!movie:)\w+: {SCALAR}'),
@@ -99,8 +102,8 @@ class InfoItem(NamedTuple):
 
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder,
-    the collection and the order tag of a film, and the TMDb id of the
-    show or the film.
+    the collection and the order tag of a film, the TMDb id of the show or
+    the film, and whether a show keeps its held titles.
 
     One entry covers each run of episodes with the same attributes, and no
     range key covers an episode of a kept file. The kept entries of an
@@ -121,12 +124,14 @@ class InfoFile:
         collection: str = '',
         order: str = '',
         tmdb: int | None = None,
+        held_titles: bool = False,
     ) -> None:
         self._items = items
         self._show = show
         self._collection = collection
         self._order = order
         self._tmdb = tmdb
+        self._held_titles = held_titles
         self._verified_on = verified_on
         self._kept_entries = kept_entries
         self._kept_crc32 = kept_crc32
@@ -144,6 +149,8 @@ class InfoFile:
                 lines.append(f'order: {scalar(self._order)}')
         if self._tmdb:
             lines.append(f'tmdb: {self._tmdb}')
+        if self._held_titles:
+            lines.append(HELD_LINE)
         lines.append('files:')
         for key, attributes in self._entries:
             lines.append(f'  {scalar(key)}:')
@@ -964,7 +971,7 @@ class InfoText:
     @property
     def held_titles(self) -> bool:
         """Whether the text holds the line `held_titles`."""
-        raise NotImplementedError
+        return bool(self._value('held_titles'))
 
     @cached_property
     def _keyed_entries(self) -> list[tuple[str, str]]:
