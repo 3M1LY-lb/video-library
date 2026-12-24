@@ -4105,7 +4105,9 @@ no year, such as `show.1999`. A table of `identify` gives the show the same
 name. When the name of the show is still the name of another show folder,
 the command prints 1 `question:` line that names both folders, and writes
 no catalog. The first `lookup pin` command of the line is for the folder
-in the field `path=`, the second for the folder in `other=`.
+in the field `path=`, the second for the folder in `other=`. 2 folders
+such as `Show X` and `show.x` have 1 pin name, so the line then asks for a
+merge of the folders by hand.
 
 The command prints 1 `file` record per listed file, with the word of
 its step (`title`, `keep`, `remove`, `show`, `movie`, `extra`,

@@ -1448,9 +1448,7 @@ class Tidy(_Tidy):
         if self._namesake:
             fields = record_fields(
                 f'question: the show takes the name {self._show} of another '
-                'show folder: pin the show of each folder with '
-                f"'{pin_command(self._name)}' and "
-                f"'{pin_command(_folder_name(self._namesake))}'",
+                f'show folder: {self._owner_way}',
                 path=self._folder,
                 other=self._namesake,
             )
@@ -1465,6 +1463,14 @@ class Tidy(_Tidy):
                 "'inspect scan' and 'tidy' again"
             )
         return super().question
+
+    @property
+    def _owner_way(self) -> str:
+        """The way out of a name that `_namesake` holds (`_pin_or_merge`):
+        that name is also the pin name of the other folder."""
+        return _pin_or_merge(
+            'show', pin_command(self._name), pin_command(self._show)
+        )
 
     @property
     def _undecided(self) -> str:
@@ -2392,14 +2398,11 @@ class FilmTidy(_Tidy):
 
     @property
     def _owner_way(self) -> str:
-        """The way out of a name that `_name_owner` holds: a pin for each
-        of the 2 folders, or a merge when both have 1 pin name."""
-        pin = _film_pin(self._read_title)
+        """The way out of a name that `_name_owner` holds
+        (`_pin_or_merge`)."""
         owner_name = self._name_owner.partition('/')[2]
         owner_pin = _film_pin(clean_title(owner_name)[0])
-        if pin == owner_pin:
-            return 'merge the 2 folders by hand'
-        return f"pin the film of each folder with '{pin}' and '{owner_pin}'"
+        return _pin_or_merge('film', _film_pin(self._read_title), owner_pin)
 
     @cached_property
     def _entry(self) -> Entry:
@@ -2817,6 +2820,17 @@ def _walk_key(entry: tuple[str, int, str]) -> list[str]:
 def _folder_name(folder: str) -> str:
     """Return the library name of the name of the folder `folder`."""
     return slug(folder.partition('/')[2])
+
+
+def _pin_or_merge(title_word: str, pin: str, owner_pin: str) -> str:
+    """Return the way out of a library name that 2 folders take: the pin
+    command of each folder for its `title_word`, `show` or `film`, or a
+    merge when the commands are equal, because 1 pin fits both folders."""
+    if pin == owner_pin:
+        return 'merge the 2 folders by hand'
+    return (
+        f"pin the {title_word} of each folder with '{pin}' and '{owner_pin}'"
+    )
 
 
 def _film_pin(title: str) -> str:
