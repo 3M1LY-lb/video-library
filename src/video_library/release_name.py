@@ -69,7 +69,7 @@ SERVICE = re.compile(
 SERVICE_NAMES = {'amazon': 'AMZN', 'it': 'iT'}
 KIND = re.compile(
     rf'{EDGE}(?:(?P<BDRip>bdrip)|(?P<BRRip>brrip)|(?P<WEBDL>web[ ._-]?dl)|'
-    r'(?P<WEBRip>web[.-]?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
+    r'(?P<WEBRip>web[ ._-]?rip)|(?P<BluRay>blu-?ray|bd)|(?P<WEB>web)|'
     r'(?P<HDTV>hdtv)|(?P<DVDRip>dvd-?rip)|(?P<DVDScr>dvd-?scr))(?![a-z])',
     re.IGNORECASE,
 )

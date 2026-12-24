@@ -1823,6 +1823,10 @@ changes no mode and no owner.
   3. the old entry of the video in the old `INFO.yaml`;
   4. a tag of the file name.
 
+  A file name can hold the source `WEB-DL` also as `WEB DL` or `WEB_DL`,
+  and the source `WEBRip` also as `WEB Rip` or `WEB_Rip`, with exactly 1
+  space or underscore between the 2 parts.
+
   The old entry is the entry of the old file name when the video owns
   that key, else the entry of its episode code (`s01e02`), of a range key
   of its episodes (`s01e01-s01e03`, `s01-s02`), or of its folder, in this
