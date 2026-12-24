@@ -279,7 +279,7 @@ class DriveRun:
             self._check_undo()
             self._probe()
             self._resume()
-        drive = _DriveModel(self._drive)
+        drive = _DriveModel(self._drive, self._leftovers)
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
