@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 61
+to this table and to the README of the group. The table lists all 62
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -24,9 +24,10 @@ decisions, grouped as the folders are.
 | [0010](0000-foundational/0001-plan-and-records/0010-demand-driven-library.md) | Build `Library` as a demand-driven object | Accepted | 2026-11-24 |
 | [0011](0000-foundational/0001-plan-and-records/0011-lookup-cache-no-network.md) | Keep TMDb facts in a local cache, with no network code | Accepted | 2026-12-11 |
 | [0012](0000-foundational/0001-plan-and-records/0012-stop-lines-name-a-way-out.md) | Make each stop line name its object, both sides, and a way out | Accepted | 2026-12-06 |
-| [0048](0000-foundational/0001-plan-and-records/0048-guide-in-the-package.md) | Ship a guide for an agent in the package, and print it with `skill` | Accepted | 2026-12-09 |
+| [0048](0000-foundational/0001-plan-and-records/0048-guide-in-the-package.md) | Ship a guide for an agent in the package, and print it with `skill` | Accepted, changed in part by 0073 | 2026-12-09 |
 | [0052](0000-foundational/0001-plan-and-records/0052-json-save-file.md) | Keep a batch in 1 JSON save file with its facts and its state | Accepted | 2026-12-08 |
 | [0055](0000-foundational/0001-plan-and-records/0055-message-ladder.md) | Choose a note, a question, or a stop by the effect on the result | Accepted | 2026-12-22 |
+| [0073](0000-foundational/0001-plan-and-records/0073-guide-cap.md) | Cap the printed guide at 480 lines and 24576 bytes | Accepted | 2026-12-24 |
 | [0013](0000-foundational/0013-drive-safety/) | **Drive safety** | | |
 | [0014](0000-foundational/0013-drive-safety/0014-dry-run-by-default.md) | Make each drive command a dry run unless `--real` | Accepted | 2026-11-24 |
 | [0015](0000-foundational/0013-drive-safety/0015-removed-not-deleted.md) | Move a leaving file to `_removed/` | Accepted | 2026-11-24 |

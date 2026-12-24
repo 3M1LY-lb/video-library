@@ -18,6 +18,7 @@ that the package ships.
 | 0010 | [Build `Library` as a demand-driven object](0010-demand-driven-library.md) |
 | 0011 | [Keep TMDb facts in a local cache, with no network code](0011-lookup-cache-no-network.md) |
 | 0012 | [Make each stop line name its object, both sides, and a way out](0012-stop-lines-name-a-way-out.md) |
-| 0048 | [Ship a guide for an agent in the package, and print it with `skill`](0048-guide-in-the-package.md) |
+| 0048 | [Ship a guide for an agent in the package, and print it with `skill`](0048-guide-in-the-package.md), changed in part by 0073 |
 | 0052 | [Keep a batch in 1 JSON save file with its facts and its state](0052-json-save-file.md) |
 | 0055 | [Choose a note, a question, or a stop by the effect on the result](0055-message-ladder.md) |
+| 0073 | [Cap the printed guide at 480 lines and 24576 bytes](0073-guide-cap.md) |

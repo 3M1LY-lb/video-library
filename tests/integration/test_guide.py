@@ -68,10 +68,10 @@ class GuideTests(TestCase):
         lines = len(t.guide.splitlines())
         size = len(t.guide.encode('utf-8'))
 
-        with t.subTest('at most 400 lines'):
-            t.assertLessEqual(lines, 400)
-        with t.subTest('at most 20480 bytes'):
-            t.assertLessEqual(size, 20480)
+        with t.subTest('at most 480 lines'):
+            t.assertLessEqual(lines, 480)
+        with t.subTest('at most 24576 bytes'):
+            t.assertLessEqual(size, 24576)
 
     def test_title(t) -> None:
         title = t.guide.splitlines()[0]
