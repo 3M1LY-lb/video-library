@@ -119,6 +119,9 @@ class StreamReader:
             raise ReaderStop(_Stop.OLD_VERSION, self._version_found)
         return self._version_found
 
+    def read(self, video: int, extension: str, size: int) -> 'Reading':
+        raise NotImplementedError
+
     @property
     def _shown_path(self) -> str:
         """The path of the program for a stop line."""
@@ -411,6 +414,7 @@ class Cause(StrEnum):
 
     NO_ANSWER = 'no answer after 120 seconds'
     LONG_OUTPUT = 'more than 4 MiB of output'
+    ENDED = 'the reader or its sandbox ended with an error'
     NOT_A_REPORT = 'output that is not a report on 1 video'
     OTHER_FILE = 'a report on another file'
     OTHER_SIZE = 'a report with another file size'
@@ -566,3 +570,11 @@ class StreamCells(NamedTuple):
     bit_depth: str
     hdr_format: str
     audio: str
+
+
+class Reading(NamedTuple):
+    """The result of the read of 1 video: its cells, or the cause of the
+    failure."""
+
+    cells: StreamCells | None = None
+    cause: Cause | None = None

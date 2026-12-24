@@ -13,9 +13,13 @@ from unittest.mock import patch
 import video_library
 from video_library.stream_reader import (
     _COMMAND,
+    Cause,
     ReaderStop,
+    Reading,
     StreamReader,
+    _Run,
 )
+from video_library.streams import StreamRow
 
 PACKAGE = Path(video_library.__file__).parent
 # Modules that start programs, and the functions of os that do.
@@ -142,6 +146,27 @@ class ProgramTests(TestCase):
             pass
 
 
+# The start of each fake reader that gives a report.
+REPORT = """
+import json, os, sys, time
+
+def report(*formats, size=None, **audio):
+    general, video, hdr = (*formats, '', '', '')[:3]
+    size = str(size or os.stat(sys.argv[2]).st_size)
+    print(json.dumps({'media': {'@ref': sys.argv[2], 'track': [
+        {'@type': 'General', 'FileSize': size, 'Format': general},
+        {'@type': 'Video', 'Format': video, 'HDR_Format': hdr},
+        {'@type': 'Audio', **audio},
+    ]}}))
+
+def result_of(call, *arguments):
+    try:
+        return str(call(*arguments))
+    except Exception as error:
+        return type(error).__name__
+"""
+
+
 def fake_reader(case: TestCase, body: str) -> StreamReader:
     """Return a reader of a fake program that runs the Python code `body`.
     It stays open until the end of `case`."""
@@ -186,3 +211,159 @@ class VersionTests(TestCase):
         reader = fake_reader(t, 'import time; time.sleep(60)')
         with t.assertRaisesRegex(ReaderStop, 'no version within 10 seconds'):
             reader.version
+
+
+@needs_sandbox
+@patch(f'{SRC}._COMMAND', WITH_PYTHON)
+class ReadTests(TestCase):
+    """Integration tests for video_library.stream_reader.StreamReader.read
+    with a fake reader in the real sandbox."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.video = Path(folder.name) / 'show.x.s01e01.mkv'
+        t.video.write_text('Matroska')
+        t.descriptor = os.open(t.video, os.O_RDONLY)
+        t.addCleanup(os.close, t.descriptor)
+        # Each process of the fake reader that outlives it holds this text.
+        t.mark = f'mark-{t.video.parent.name}'
+
+    def read(t, body: str) -> Reading:
+        """Return what a fake reader with `body` gives for the video."""
+        reader = fake_reader(t, REPORT + body)
+        return reader.read(t.descriptor, 'mkv', 8)
+
+    def marked(t) -> list[str]:
+        """Return the processes of the host that hold the mark."""
+        found = []
+        for path in Path('/proc').glob('[0-9]*/cmdline'):
+            try:
+                command = path.read_bytes()
+            except OSError:
+                # The process ended after the search.
+                continue
+            if t.mark.encode() in command:
+                found.append(path.parent.name)
+        return found
+
+    def test_gives_a_row_that_the_streams_table_reads(t) -> None:
+        ret = t.read(
+            'report(open("/video.mkv").read(), "HEVC", "SMPTE ST 2086",'
+            ' Language="en-US", Format="E-AC-3", Channels="6",'
+            ' Title="With Atmos")'
+        )
+
+        row = StreamRow(ret.cells._asdict())
+        t.assertEqual(row.container, 'Matroska')
+        t.assertEqual((row.video, row.hdr), ('HEVC', 'HDR10'))
+        t.assertEqual((row.audio, row.languages), ('E-AC-3 5.1 Atmos', 'en'))
+
+    def test_reads_the_open_file_after_a_swap_of_its_name(t) -> None:
+        other = t.video.with_name('film.one.2001.mkv')
+        other.write_text('Another.')
+        t.video.rename(t.video.with_name('old.mkv'))
+        t.video.symlink_to(other)
+
+        ret = t.read('report(open("/video.mkv").read())')
+
+        t.assertEqual(ret.cells.container, 'Matroska')
+
+    def test_shows_the_video_alone(t) -> None:
+        ret = t.read(
+            'import socket\n'
+            'held = [n for n in range(99) if result_of(os.fstat, n) != '
+            '"OSError"]\n'
+            'names = [name for _, name in socket.if_nameindex()]\n'
+            'report(" ".join(sorted(os.listdir("/"))),'
+            ' " ".join(sorted(os.environ)),'
+            ' " ".join(map(str, held)),'
+            ' Format=" ".join((socket.gethostname(), str(os.getuid()),'
+            ' *names)))'
+        )
+
+        t.assertEqual(ret.cells.container, 'lib lib64 reader usr video.mkv')
+        # The sandbox program sets PWD.
+        t.assertEqual(ret.cells.video_format, 'LC_ALL PWD')
+        t.assertEqual(ret.cells.hdr_format, '0 1 2')
+        t.assertEqual(ret.cells.audio, ':reader 65534 lo::')
+
+    def test_refuses_each_act_outside_a_read(t) -> None:
+        for label, act, refusal in (
+            ('a write to the root', 'open, "/new", "w"', 'OSError'),
+            ('a write to the video', 'open, "/video.mkv", "a"', 'OSError'),
+            ('3 GiB of memory', 'bytearray, 3 << 30', 'MemoryError'),
+            (
+                'a new user name space',
+                '__import__("ctypes").CDLL(None).unshare, 0x10000000',
+                '-1',
+            ),
+        ):
+            with t.subTest(label):
+                ret = t.read(f'report(result_of({act}))')
+                t.assertEqual(ret.cells.container, refusal)
+
+    @patch(f'{SRC}._READ_SECONDS', 1)
+    def test_ends_each_process_of_the_reader(t) -> None:
+        child = (
+            'child = os.fork()\n'
+            'if not child:\n'
+            '    os.setsid()\n'
+            f'    os.execv("{PYTHON}", ["{PYTHON}", "-I", "-c",'
+            f' "import time; time.sleep(60)", "{t.mark}"])\n'
+            'time.sleep(0.2)\n'
+        )
+        for label, body, reading in (
+            ('a hang', 'time.sleep(60)', Reading(cause=Cause.NO_ANSWER)),
+            (
+                'a hang without an output',
+                'os.close(1); time.sleep(60)',
+                Reading(cause=Cause.NO_ANSWER),
+            ),
+        ):
+            with t.subTest(label):
+                ret = t.read(child + body)
+                t.assertEqual(ret, reading)
+                t.assertEqual(t.marked(), [])
+
+        with t.subTest('a child that outlives a good reader'):
+            ret = t.read(
+                f'{child}report("child %s" % (os.waitpid(child, 1)[0]))'
+            )
+            t.assertEqual(ret.cells.container, 'child 0')
+            t.assertEqual(t.marked(), [])
+
+    def test_ends_at_an_interrupt_after_the_end_of_the_reader(t) -> None:
+        code = _Run._code
+        interrupts = iter((KeyboardInterrupt, None))
+
+        def interrupted(run: _Run, deadline: float) -> int:
+            """Interrupt the run right after the first exit code."""
+            ended = code(run, deadline)
+            if interrupt := next(interrupts):
+                raise interrupt
+            return ended
+
+        with (
+            patch.object(_Run, '_code', interrupted),
+            t.assertRaises(KeyboardInterrupt),
+        ):
+            t.read('report("AVI")')
+
+        t.assertIsNone(next(interrupts, None))
+
+    def test_gives_the_cause_of_a_failure(t) -> None:
+        for label, body, cause in (
+            (
+                'a flood of output',
+                'while True: os.write(1, bytes(65536))',
+                Cause.LONG_OUTPUT,
+            ),
+            ('an exit code', 'report("AVI"); sys.exit(3)', Cause.ENDED),
+            ('a crash', 'os.abort()', Cause.ENDED),
+            ('another size', 'report("AVI", size=9)', Cause.OTHER_SIZE),
+            ('no JSON', 'print("Matroska")', Cause.NOT_A_REPORT),
+        ):
+            with t.subTest(label):
+                ret = t.read(body)
+                t.assertEqual(ret, Reading(cause=cause))

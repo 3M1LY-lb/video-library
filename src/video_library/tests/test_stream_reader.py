@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch, sentinel
 from video_library.stream_reader import (
     Cause,
     ReaderStop,
+    Reading,
     StreamCells,
     StreamReader,
     _Answer,
@@ -251,6 +252,80 @@ class StreamReaderTests(TestCase):
                     t.reader.version
 
                 t.assertEqual(str(caught.exception), stop)
+
+    @patch(f'{SRC}._Run', autospec=True)
+    def test_read(t, run: Mock) -> None:
+        t.reader._program = 7
+        answer = run.return_value.answer
+        cells = StreamCells('Matroska', '', '', '', '', '', '')
+        for extension in ('mkv', 'MKV'):
+            with t.subTest('gives the cells', extension=extension):
+                run.reset_mock()
+                output = output_of([{**GENERAL, 'Format': 'Matroska'}])
+                answer.return_value = _Answer(0, output)
+
+                ret = t.reader.read(9, extension, 20)
+
+                t.assertEqual(ret, Reading(cells=cells))
+                run.assert_called_once_with(
+                    [
+                        *SANDBOX,
+                        *('--ro-bind-fd', '7', '/reader'),
+                        *('--ro-bind-fd', '9', '/video.mkv'),
+                        *('--remount-ro', '/', '--chdir', '/'),
+                        *LIMITS,
+                        *('/reader', '--Output=JSON', '/video.mkv'),
+                    ],
+                    (7, 9),
+                    seconds=120,
+                    size=4194304,
+                )
+
+        for label, result, cause in (
+            ('the run fails', _Failed(Cause.NO_ANSWER), Cause.NO_ANSWER),
+            ('an exit code', _Answer(1, output), Cause.ENDED),
+            ('no report', _Answer(0, b'{}'), Cause.NOT_A_REPORT),
+        ):
+            with t.subTest('gives the cause', label=label):
+                answer.side_effect = [result]
+
+                ret = t.reader.read(9, 'mkv', 20)
+
+                t.assertEqual(ret, Reading(cause=cause))
+
+        for extension in ('txt', 'mkv /etc', ''):
+            with t.subTest('refuses', extension=extension):
+                run.reset_mock()
+
+                with t.assertRaises(ValueError) as caught:
+                    t.reader.read(9, extension, 20)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'not the extension of a video: {extension}',
+                )
+                run.assert_not_called()
+
+
+class CauseTests(TestCase):
+    """Unit tests for video_library.stream_reader.Cause."""
+
+    def test_texts(t) -> None:
+        ret = [str(cause) for cause in Cause]
+
+        t.assertEqual(
+            ret,
+            [
+                'no answer after 120 seconds',
+                'more than 4 MiB of output',
+                'the reader or its sandbox ended with an error',
+                'output that is not a report on 1 video',
+                'a report on another file',
+                'a report with another file size',
+                'more than 64 audio tracks',
+                'more than 8 KiB of stream facts',
+            ],
+        )
 
 
 class RunTests(TestCase):
