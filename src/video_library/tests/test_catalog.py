@@ -15,6 +15,7 @@ from video_library.catalog import (
     _is_ruling_id,
     _label_3d_problem,
     _long_number_key,
+    _typed,
 )
 
 TEXT = """
@@ -59,6 +60,11 @@ recommendation = 'a'
 id = 'settled-case'
 outcome = 'b, as ruled.'
 """
+
+# A typed text with a quote sign, a backslash and a blank that does not show,
+# and its form in a stop line.
+TYPED = "a'b\\.\u2800"
+SHOWN = "'a\\'b\\\\.\\u2800'"
 
 
 def plain(rule: Rule) -> Rule:
@@ -211,7 +217,7 @@ class CatalogTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                "unknown action: 'kepe'; rule 'x\\.y'; one of delete, keep, "
+                "unknown action: 'kepe'; rule 'x\\\\.y'; one of delete, keep, "
                 'or remove',
             )
 
@@ -1292,6 +1298,106 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        film = {'film_folder': 's01.film.one', 'show': 'x'}
+        for table, message in (
+            ({'series': TYPED},
+             (f'retired key series in the rule {SHOWN}: use collection = '
+              f'{SHOWN}')),
+            ({TYPED: 1}, f'unknown rule key: {SHOWN}'),
+            ({'extra': TYPED},
+             f'bad extra in the rule {SHOWN}: {SHOWN}; true or false'),
+            ({'ruling': TYPED},
+             (f'bad ruling: {SHOWN}; rule {SHOWN}; a text of a-z, 0-9, dot '
+              'and hyphen, with a-z or 0-9 first')),
+            ({'ruling': 'none'}, f"unknown ruling: 'none'; rule {SHOWN}"),
+            ({'action': TYPED},
+             (f'unknown action: {SHOWN}; rule {SHOWN}; one of delete, keep, '
+              'or remove')),
+            ({'rest': TYPED},
+             f'unknown rest: {SHOWN}; rule {SHOWN}; one of remove'),
+            ({'role': TYPED},
+             (f'unknown role: {SHOWN}; rule {SHOWN}; one of commentary, '
+              'forced, sdh, singalong, or singalong.sdh')),
+            ({'label': TYPED},
+             (f'bad label: {SHOWN}; rule {SHOWN}; a text of words of a-z and '
+              '0-9, with one dot between words')),
+            ({'movie': TYPED},
+             f'bad movie in the rule {SHOWN}: {SHOWN}' + name_form),
+            ({'collection': TYPED},
+             f'bad collection in the rule {SHOWN}: {SHOWN}' + collection_form),
+            ({'collection': 'extras'},
+             (f"bad collection in the rule {SHOWN}: 'extras'; give the "
+              'collection another name')),
+            ({'movie': 'extras', 'collection': 'saga'},
+             (f"bad movie in the rule {SHOWN}: 'extras'; give the movie "
+              'another name')),
+            ({'collection': 'saga'},
+             f'collection without movie in the rule {SHOWN}'),
+            ({'episode_digits': TYPED},
+             (f'bad episode_digits in the rule {SHOWN}: {SHOWN}; a whole '
+              'number from 2 to 4')),
+            ({'episode_digits': 3},
+             f'episode_digits without show in the rule {SHOWN}'),
+            ({'readme': True},
+             (f'readme without show, movie or other in the rule {SHOWN}; '
+              'give the rule the folder of the README.md')),
+            ({'film_folder': TYPED},
+             f'bad film_folder in the rule {SHOWN}: {SHOWN}' + folder_form),
+            ({'film_folder': 's01.film.one'},
+             f'film_folder without show in the rule {SHOWN}'),
+            (film, f'film_folder without season 0 in the rule {SHOWN}'),
+            ({**film, 'season': 0, 'extra': True},
+             f'film_folder with extra in the rule {SHOWN}'),
+            ({'tmdb': TYPED},
+             (f'bad tmdb in the rule {SHOWN}: {SHOWN}; a whole number from 1 '
+              'to 999999999')),
+            ({'tmdb': 7}, f'tmdb without show or movie in the rule {SHOWN}'),
+            ({**film, 'season': 0, 'tmdb': 7},
+             f'tmdb with film_folder in the rule {SHOWN}'),
+            ({'held_titles': True},
+             (f'held_titles without show in the rule {SHOWN}: only the rule '
+              'of a show takes the key; take it out of the rule')),
+            ({'kept_entries': TYPED},
+             (f'bad kept_entries in the rule {SHOWN}: {SHOWN}; a list of '
+              'entry keys')),
+            ({'pad': TYPED},
+             f'bad pad in the rule {SHOWN}: {SHOWN}; an integer'),
+            ({'season': 10000},
+             f'bad season in the rule {SHOWN}: 10000' + number_form),
+            ({'episode': 0, 'episode_offset': -1},
+             ('bad sum of episode and episode_offset in the rule '
+              f'{SHOWN}: 0 and -1' + sum_form)),
+            ({'show': TYPED},
+             f'bad show in the rule {SHOWN}: {SHOWN}' + show_form),
+        ):  # fmt: skip
+            with t.subTest('quotes a typed text', table=table):
+                t.catalog._tables = {'rule': [{'match': TYPED, **table}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
+        film = {'match': TYPED, 'movie': 'film', 'collection': 'saga'}
+        for tables, message in (
+            ([{'match': TYPED, 'movie': 'saga'}, film],
+             (f"collection is the movie of the rule {SHOWN}: 'saga'; give "
+              'the collection another name')),
+            ([film, {**film, 'order': '010.0'}],
+             ("films with and without an order in the collection 'saga', "
+              f'such as in the rules {SHOWN} and {SHOWN}; give each film an '
+              'order, or none')),
+        ):  # fmt: skip
+            with t.subTest('quotes the match of each rule', tables=tables):
+                t.catalog._tables = {'rule': tables}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
         with t.subTest('reads a false action and an empty tag'):
             t.catalog._tables = {
                 'rule': [{'match': 'x', 'action': False, 'role': []}]
@@ -1418,6 +1524,25 @@ class CatalogTests(TestCase):
                 str(caught.exception), "collection table 'y' without a rule"
             )
 
+        for name, message in (
+            ('saga',
+             ("collection table 'saga' with sort_prefix and a film without "
+              f'an order, such as in the rule {SHOWN}; remove sort_prefix, '
+              'or give each film an order')),
+            (TYPED, f'collection table {SHOWN} without a rule'),
+        ):  # fmt: skip
+            with t.subTest('quotes a text of a collection table', name=name):
+                t.catalog._tables = {'rule': [film]}
+                t.catalog.collection_tables = {
+                    name: CollectionTable(name=name, sort_prefix='pre')
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
     @patch.object(Catalog, 'rulings', new_callable=PropertyMock)
     @patch.object(Catalog, 'collection_tables', new_callable=PropertyMock)
     @patch.object(Catalog, '_rules', new_callable=PropertyMock)
@@ -1464,6 +1589,7 @@ class CatalogTests(TestCase):
             (5, 'bad ruling id: 5' + form),
             ('-case', "bad ruling id: '-case'" + form),
             ('', "bad ruling id: ''" + form),
+            (TYPED, f'bad ruling id: {SHOWN}' + form),
         ):  # fmt: skip
             with t.subTest(
                 'raises ValueError on an id of another form', id=ruling_id
@@ -1559,6 +1685,12 @@ class CatalogTests(TestCase):
             ([{'name': 'x', 'sort_prefix': {'a': 1}}],
              "bad sort_prefix in the collection table 'x': {'a': 1}"),
             ([{'name': 'x'}, {'name': 'x'}], "collection table 'x' twice"),
+            ([{'name': TYPED}, {'name': TYPED}],
+             f'collection table {SHOWN} twice'),
+            ([{'name': TYPED, TYPED: 'red'}],
+             f'unknown key in the collection table {SHOWN}: {SHOWN}'),
+            ([{'name': TYPED, 'set': ''}],
+             f"bad set in the collection table {SHOWN}: ''"),
             (5, 'bad collection: 5; use [[collection]] tables'),
         ):  # fmt: skip
             with t.subTest('raises ValueError on a bad table', tables=tables):
@@ -1601,6 +1733,7 @@ class CatalogTests(TestCase):
 
         for value, message in (
             ('x', "bad key: 'x'; use [[key]] tables"),
+            (TYPED, f'bad key: {SHOWN}; use [[key]] tables'),
             ({'match': 'x'}, "bad key: {'match': 'x'}; use [[key]] tables"),
             (5, 'bad key: 5; use [[key]] tables'),
         ):
@@ -1633,6 +1766,19 @@ class CatalogTests(TestCase):
                 str(caught.exception),
                 "number of over 4300 digits in the key 'pad'; write a shorter "
                 'number',
+            )
+
+        with t.subTest('quotes the key of the number'):
+            t.catalog.__dict__.pop('_tables', None)
+            t.catalog._long_key = TYPED
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._tables
+
+            t.assertEqual(
+                str(caught.exception),
+                f'number of over 4300 digits in the key {SHOWN}; write a '
+                'shorter number',
             )
 
     @patch('video_library.catalog._long_number_key', autospec=True)
@@ -1757,7 +1903,7 @@ class Label3dProblemTests(TestCase):
         )
         after = (
             "3D label with a word after the layout word in the rule 'x': "
-            '3d.hsbs.tab'
+            "'3d.hsbs.tab'"
         )
         old = "3D label in the old order in the rule 'x': "
         for name, label, expected in (
@@ -1775,6 +1921,21 @@ class Label3dProblemTests(TestCase):
         ):  # fmt: skip
             with t.subTest(name):
                 ret = _label_3d_problem(label, 'x', None)
+                t.assertEqual(ret, expected)
+
+        for label, expected in (
+            ('hsbs.3d',
+             (f"3D label in the old order in the rule {SHOWN}: 'hsbs.3d'; "
+              "write '3d.hsbs'")),
+            ('3d',
+             (f'3D label without a layout word in the rule {SHOWN}: write '
+              '3d.hsbs, 3d.htab, 3d.sbs, or 3d.tab')),
+            ('3d.hsbs.tab',
+             ('3D label with a word after the layout word in the rule '
+              f"{SHOWN}: '3d.hsbs.tab'")),
+        ):  # fmt: skip
+            with t.subTest('quotes the match of the rule', label=label):
+                ret = _label_3d_problem(label, TYPED, None)
                 t.assertEqual(ret, expected)
 
         with t.subTest('the old order on a keep rule'):
@@ -1833,6 +1994,17 @@ class ExpressionTests(TestCase):
                     _expression(value, 'pattern', 'rule')
                 t.assertEqual(str(caught.exception), message)
 
+        for value, message in (
+            ('(',
+             (f'bad pattern in the rule {SHOWN}: missing ), unterminated '
+              'subpattern at position 0')),
+            (5, f'bad pattern in the rule {SHOWN}: 5; a regular expression'),
+        ):  # fmt: skip
+            with t.subTest('quotes the match of the rule', value=value):
+                with t.assertRaises(ValueError) as caught:
+                    _expression(value, 'pattern', TYPED)
+                t.assertEqual(str(caught.exception), message)
+
         with t.subTest('groups nested too deep'):
             with t.assertRaises(ValueError) as caught:
                 _expression('(' * 3000 + ')' * 3000, 'pattern', 'rule')
@@ -1840,3 +2012,19 @@ class ExpressionTests(TestCase):
                 str(caught.exception),
                 "^bad pattern in the rule 'rule': maximum recursion depth",
             )
+
+
+class TypedTests(TestCase):
+    """Unit tests for video_library.catalog._typed."""
+
+    def test__typed(t) -> None:
+        for name, value, expected in (
+            ('quotes a text', TYPED, SHOWN),
+            ('quotes a text of digits', '5', "'5'"),
+            ('shows a number as it is', 5, '5'),
+            ('shows a truth value as it is', True, 'True'),
+            ('shows a list as Python writes it', ['a', 1], "['a', 1]"),
+        ):
+            with t.subTest(name):
+                ret = _typed(value)
+                t.assertEqual(ret, expected)

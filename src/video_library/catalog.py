@@ -746,3 +746,10 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
     raise ValueError(
         f'bad {key} in the rule {match!r}: {value!r}; a regular expression'
     )
+
+
+def _typed(value: object) -> str:
+    """Return `value`, which a person types in the catalog, for a stop line:
+    a text in the form that `quoted` gives, and each other value as Python
+    writes it, so that 5 and '5' differ."""
+    raise NotImplementedError

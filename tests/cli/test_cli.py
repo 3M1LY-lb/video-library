@@ -2637,7 +2637,7 @@ class PlanCommandTests(TestCase):
         )
         after = (
             '3D label with a word after the layout word in the rule '
-            "'^staging/film[.]one/': 3d.hsbs.tab"
+            "'^staging/film[.]one/': '3d.hsbs.tab'"
         )
         for label, line in (
             ('3d', without),
@@ -2829,7 +2829,7 @@ class PlanCommandTests(TestCase):
 
     def test_plan_ruling_id(t) -> None:
         suffix = (
-            f"; rule '^{FILM}/notes\\.txt$'; a text of a-z, 0-9, dot and "
+            f"; rule '^{FILM}/notes\\\\.txt$'; a text of a-z, 0-9, dot and "
             'hyphen, with a-z or 0-9 first'
         )
         for ruling_id, expected in (
