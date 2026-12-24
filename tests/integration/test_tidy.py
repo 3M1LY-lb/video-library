@@ -3423,7 +3423,8 @@ class HeldTitlesPlanTests(TestCase):
         record = (
             f'note: the plan writes no new {info}, so it does not record '
             'the choice --titles held: write the line held_titles: true '
-            'into that file and its text copy by hand'
+            'into that file and its text copy by hand, then run '
+            "'inspect scan' again"
         )
         for label, files, choice, notes in (
             ('the held titles', moved, 'held', [keeps]),
@@ -3830,7 +3831,8 @@ class HeldTitlesPlanTests(TestCase):
             (
                 'a text over the limit', 'x' * 1_048_577, None, 1,
                 f'tidy stopped: old INFO.yaml over 1048576 bytes: {files[0]}; '
-                + 'shorten the old file and its copy under the limit\n',
+                + 'shorten the old file and its copy under the limit, '
+                + 'then scan the drive again\n',
             ),
             (
                 'a link', info, t.base / 'link', 1,

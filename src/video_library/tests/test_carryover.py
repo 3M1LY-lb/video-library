@@ -766,7 +766,7 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'TMDb id 7 of movies/c\\td/INFO.yaml: a collection folder '
                 'holds no id; take the tmdb line out of the old file and its '
-                'copy',
+                'copy, then scan the drive again',
             )
 
     def test_held_titles(t) -> None:
@@ -812,7 +812,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'held_titles of movies/f\\t1/INFO.yaml: a film folder holds '
                 'no held titles; take the held_titles line out of the old '
-                'file and its copy',
+                'file and its copy, '
+                'then scan the drive again',
             )
 
     def test__film_folders(t) -> None:
@@ -922,7 +923,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'fact 8 of shows/x\\ty/INFO.yaml reaches 2 new files: '
                 'shows/w\\tv/INFO.yaml, shows/z/INFO.yaml; take the key '
-                'line out of the old file and its copy, and give each rule '
+                'line out of the old file and its copy, then scan the drive '
+                'again, and give each rule '
                 'its key',
             )
 
@@ -1006,7 +1008,8 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'old INFO.yaml over 1048576 bytes: shows/x/INFO.yaml; shorten '
-                'the old file and its copy under the limit',
+                'the old file and its copy under the limit, '
+                'then scan the drive again',
             )
 
         with t.subTest('stops without a copy'):
@@ -2011,7 +2014,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'key <x> and 1 more of <a.mkv> in <shows/x/INFO.yaml>: a new '
                 'INFO.yaml cannot hold it; take the line out of the old file '
-                'and its copy',
+                'and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('cuts the first key of the stop'):
@@ -2032,7 +2036,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 f'key <{"z" * 300}> of <a.mkv> in <shows/x/INFO.yaml>: a new '
                 'INFO.yaml cannot hold it; take the line out of the old file '
-                'and its copy',
+                'and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('stops at an old value over the value limit'):
@@ -2048,7 +2053,8 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 '<audio> of <a.mkv> in <shows/x/INFO.yaml> over 300 '
-                'characters: shorten the line in the old file and its copy',
+                'characters: shorten the line in the old file and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('takes a long old value of a given name'):
@@ -2080,7 +2086,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'key <x> of <s01e01-s01e02> in <shows/x/INFO.yaml>: a new '
                 'INFO.yaml cannot hold it; take the line out of the old file '
-                'and its copy',
+                'and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('cuts the key of the old entry in the stop'):
@@ -2100,7 +2107,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 f'key <x> of <{"s" * 300}> in <shows/x/INFO.yaml>: a new '
                 'INFO.yaml cannot hold it; take the line out of the old file '
-                'and its copy',
+                'and its copy, '
+                'then scan the drive again',
             )
 
     def test__old_video_infos(t) -> None:
@@ -2513,7 +2521,8 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'crc32_verified 2001-13-01 of shows/x/INFO.yaml: no date of '
-                'the calendar; correct the line in the old file and its copy',
+                'the calendar; correct the line in the old file and its copy, '
+                'then scan the drive again',
             )
             t.carryover._tree.place.assert_called_with('shows/x/a.mkv')
 
@@ -2527,7 +2536,7 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'crc32_verified 2001-01-03 of shows/x/INFO.yaml: after the '
                 'date of this run; correct the line in the old file and its '
-                'copy',
+                'copy, then scan the drive again',
             )
             t.carryover._tree.place.assert_called_with('shows/x/a.mkv')
 

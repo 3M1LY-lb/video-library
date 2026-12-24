@@ -2,6 +2,7 @@
 the printed command as it reads, then the first command again."""
 
 import re
+import shlex
 from pathlib import Path
 from shutil import rmtree
 from subprocess import CompletedProcess
@@ -16,6 +17,7 @@ from tests.integration.test_show_title import scratch, show, write_library
 from tests.integration.test_tidy import (
     STREAM_HEADER,
     film_document,
+    old_info,
     store,
     write_save_file,
 )
@@ -1441,7 +1443,7 @@ class WaysOutTests(TestCase):
         )
         line_way = (
             'write the line held_titles: true 1 time, or remove it, in the '
-            'file and each copy of it'
+            'file and each copy of it, then scan the drive again'
         )
         for label, listed, text, reason in (
             (
@@ -1481,6 +1483,16 @@ class WaysOutTests(TestCase):
                     'from the drive to that path below the '
                     'folder of --texts, or scan the drive again when it '
                     'does not hold the file'
+                ),
+            ),
+            (
+                'a file over the limit',
+                'x' * 1_048_577,
+                '=',
+                (
+                    f'old INFO.yaml over 1048576 bytes: {path}; shorten the '
+                    'old file and its copy under the limit, then scan the '
+                    'drive again'
                 ),
             ),
             (
@@ -1527,11 +1539,70 @@ class WaysOutTests(TestCase):
                 out = Path(ret.args[ret.args.index('--out') + 1])
                 t.assertFalse(out.exists())
 
-                scan(held)
+                # The step of the text, and no step that it leaves out.
+                if 'remove an empty file' in ret.stdout:
+                    copy.unlink()
+                    write_save_file(
+                        t.base / 'lib.json',
+                        t.base / 'drive',
+                        [entry for entry in entries if entry[1] != path],
+                    )
+                else:
+                    copy.write_text(held)
+                    if 'scan the drive again' in ret.stdout:
+                        scan(held)
 
                 ret = t.tidy('show.x', '--texts', f'{t.base}/texts')
 
                 t.assert_settled(ret)
+
+    def test_plan_old_file(t) -> None:
+        folder = 'shows/show.x'
+        video = f'{folder}/x.s01e01.a.tale.mkv'
+        entries = [('d', folder), ('f', f'{folder}/INFO.yaml'), ('f', video)]
+        store(t.base / 'cache', show(7, 'Show X', 2001))
+        copy = t.base / 'texts' / folder / 'INFO.yaml'
+        copy.parent.mkdir(parents=True)
+        text = old_info(video)
+        crc32 = "  x.s01e01.a.tale.mkv: '00000001'\n"
+        copy.write_text(text.replace(crc32, crc32 * 2))
+        write_save_file(t.base / 'lib.json', t.base / 'drive', entries)
+        list_copies(t.base / 'lib.json', t.base / 'texts')
+        printed = t.tidy('show.x', '--titles', 'held').stdout
+        [command] = [
+            line
+            for line in printed.splitlines()
+                if line.startswith('video-library plan ')
+        ]  # fmt: skip
+        words = shlex.split(command.replace('<texts>', f'{t.base}/texts'))[1:]
+        [listing] = [
+            Path(word.removeprefix('--listing='))
+            for word in words
+                if word.startswith('--listing=')
+        ]  # fmt: skip
+
+        ret = run(*words)
+
+        t.assertEqual(
+            (ret.returncode, ret.stdout),
+            (
+                1,
+                (
+                    'plan stopped: crc32 key x.s01e01.a.tale.mkv more than '
+                    f'once in {folder}/INFO.yaml: keep one line of it in the '
+                    'old file and its copy, then scan the drive again\n'
+                ),
+            ),
+        )
+
+        # The step of the text, and no step that it leaves out.
+        copy.write_text(text)
+        if 'scan the drive again' in ret.stdout:
+            list_copies(listing, t.base / 'texts')
+
+        settled = run(*words)
+
+        t.assertEqual(settled.returncode, 0, settled.stdout)
 
     def test_tidy_film_pin(t) -> None:
         facts = {'title': 'Film X', 'year': 2001}

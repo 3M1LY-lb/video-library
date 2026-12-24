@@ -1923,7 +1923,8 @@ class WritePlanTests(TestCase):
                 'cannot read line 3 of shows/x/INFO.yaml: '
                 '"    group: \'G\\x1b\'"'
                 '; remove the raw control character from the file '
-                'and each copy of it',
+                'and each copy of it, '
+                'then scan the drive again',
             )
 
         with t.subTest('subtitles group by region and role, in track order'):
@@ -8591,7 +8592,8 @@ class CheckPlanTests(TestCase):
                 str(caught.exception),
                 "cannot read line 2 of shows/x/INFO.yaml: 'held_titles: "
                 "false'; write the line held_titles: true 1 time, or remove "
-                'it, in the file and each copy of it',
+                'it, in the file and each copy of it, '
+                'then scan the drive again',
             )
 
         with t.subTest('refuses the line in a film folder'):

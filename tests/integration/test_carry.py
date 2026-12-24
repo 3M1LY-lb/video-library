@@ -917,7 +917,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'crc32_verified 2001-02-30 of shows/x/INFO.yaml: no date of '
-                'the calendar; correct the line in the old file and its copy',
+                'the calendar; correct the line in the old file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1365,8 +1366,8 @@ class CarriedValuesTests(TestCase):
                     str(caught.exception),
                     'two sets of show, collection, order for '
                     f'movies/x.2001/INFO.yaml: {"; ".join(sets)}; correct the '
-                    'old files '
-                    'or the rules',
+                    'rules, or each old file and its copy, '
+                    'then scan the drive again',
                 )
                 t.assertFalse(out.exists())
 
@@ -1397,7 +1398,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'show of movies/x.2001/INFO.yaml over 300 characters: shorten '
-                'the line in the old file and its copy',
+                'the line in the old file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1413,7 +1415,8 @@ class CarriedValuesTests(TestCase):
                 str(caught.exception),
                 'order 090.0 of movies/x.2001/INFO.yaml without a collection: '
                 'a new INFO.yaml cannot hold it; take the line out of the old '
-                'file and its copy',
+                'file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1465,7 +1468,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'crc32_verified 2001-13-01 of shows/x/INFO.yaml: no date of '
-                'the calendar; correct the line in the old file and its copy',
+                'the calendar; correct the line in the old file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1512,7 +1516,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'audio of x.s01e01.mkv in shows/x/INFO.yaml over 300 '
-                'characters: shorten the line in the old file and its copy',
+                'characters: shorten the line in the old file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1590,7 +1595,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'old INFO.yaml over 1048576 bytes: shows/x/INFO.yaml; shorten '
-                'the old file and its copy under the limit',
+                'the old file and its copy under the limit, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1610,7 +1616,7 @@ class CarriedValuesTests(TestCase):
                 str(caught.exception),
                 'key x of x.s01e02.mkv in shows/x/INFO.yaml: a new INFO.yaml '
                 'cannot hold it; take the line out of the old file and its '
-                'copy',
+                'copy, then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1629,7 +1635,8 @@ class CarriedValuesTests(TestCase):
                 str(caught.exception),
                 'key x of s01e02-s01e03 in shows/x/INFO.yaml: a new '
                 'INFO.yaml cannot hold it; take the line out of the old file '
-                'and its copy',
+                'and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1649,7 +1656,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'key x.s01e02.mkv more than once in shows/x/INFO.yaml: keep '
-                'one block of it in the old file and its copy',
+                'one block of it in the old file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1696,7 +1704,8 @@ class CarriedValuesTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     f'key {repeated} more than once in shows/x/INFO.yaml: '
-                    'keep one block of it in the old file and its copy',
+                    'keep one block of it in the old file and its copy, '
+                    'then scan the drive again',
                 )
                 t.assertFalse(out.exists())
 
@@ -1724,7 +1733,8 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'crc32 key x.s01e02.mkv more than once in shows/x/INFO.yaml: '
-                'keep one line of it in the old file and its copy',
+                'keep one line of it in the old file and its copy, '
+                'then scan the drive again',
             )
             t.assertFalse(out.exists())
 
@@ -1742,7 +1752,7 @@ class CarriedValuesTests(TestCase):
                 str(caught.exception),
                 'crc32_verified 2001-02-04 of shows/x/INFO.yaml: after the '
                 'date of this run; correct the line in the old file and its '
-                'copy',
+                'copy, then scan the drive again',
             )
             t.assertFalse(out.exists())
 

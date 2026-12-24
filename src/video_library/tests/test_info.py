@@ -1242,7 +1242,8 @@ class InfoTitleTests(TestCase):
                 str(caught.exception),
                 'other TMDb id for movies/g\\t.2001/INFO.yaml: the old '
                 'file holds 1001, the rule gives 1002; give the rule tmdb = '
-                '1001, or correct the old file',
+                '1001, or correct the old file and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('raises the stop of the old ids before the rules'):
@@ -1281,7 +1282,8 @@ class InfoTitleTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'two old TMDb ids for movies/g\\t.2001/INFO.yaml: 1001, 1003; '
-                'correct the old files',
+                'correct each old file and its copy, then scan the drive '
+                'again',
             )
 
     @patch.object(info.InfoTitle, '_two_sets', autospec=True)
@@ -1410,7 +1412,8 @@ class InfoTitleTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'collection of movies/m.2001/INFO.yaml over 300 characters: '
-                'shorten the line in the old file and its copy',
+                'shorten the line in the old file and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('takes the rule value beside a long old value'):
@@ -1435,7 +1438,8 @@ class InfoTitleTests(TestCase):
                 str(caught.exception),
                 'order 010.0 of movies/m.2001/INFO.yaml without a collection: '
                 'a new INFO.yaml cannot hold it; take the line out of the old '
-                'file and its copy',
+                'file and its copy, '
+                'then scan the drive again',
             )
 
     @patch(f'{SRC}._keys_text', autospec=True, side_effect=['y, y', 'x, x'])
@@ -1449,7 +1453,8 @@ class InfoTitleTests(TestCase):
             str(ret),
             'two sets of show, collection, order for '
             f'movies/g.2001/INFO.yaml: x, x of in/{"a" * 297}; '
-            'y, y of in/b.mkv; correct the old files or the rules',
+            'y, y of in/b.mkv; correct the rules, or each old file and its '
+            'copy, then scan the drive again',
         )
         t.assertEqual(
             keys_text.mock_calls,
@@ -1555,7 +1560,8 @@ class InfoTextTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'key a.mkv more than once in shows/x/INFO.yaml: keep one '
-                'block of it in the old file and its copy',
+                'block of it in the old file and its copy, '
+                'then scan the drive again',
             )
 
         with t.subTest('cuts a long repeated key'):
@@ -1568,7 +1574,8 @@ class InfoTextTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 f'key {"a" * 300} more than once in shows/x/INFO.yaml: keep '
-                'one block of it in the old file and its copy',
+                'one block of it in the old file and its copy, '
+                'then scan the drive again',
             )
 
     def test_refuse_repeated(t) -> None:
@@ -1592,7 +1599,8 @@ class InfoTextTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'key b.mkv more than once in shows/x/INFO.yaml: keep one '
-                'block of it in the old file and its copy',
+                'block of it in the old file and its copy, '
+                'then scan the drive again',
             )
 
     def test_crc32(t) -> None:
@@ -1619,7 +1627,8 @@ class InfoTextTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     f'crc32 key {shown} more than once in shows/x/INFO.yaml: '
-                    'keep one line of it in the old file and its copy',
+                    'keep one line of it in the old file and its copy, '
+                    'then scan the drive again',
                 )
 
     def test_verified_on(t) -> None:
@@ -1828,26 +1837,31 @@ class InfoTextTests(TestCase):
             ('another value of held_titles', 'held_titles: false\n',
              ("cannot read line 1 of shows/x/INFO.yaml: 'held_titles: "
               "false'; write the line held_titles: true 1 time, or remove "
-              'it, in the file and each copy of it')),
+              'it, in the file and each copy of it, '
+              'then scan the drive again')),
             ('held_titles 2 times', 'held_titles: true\n' * 2,
              ("cannot read line 2 of shows/x/INFO.yaml: 'held_titles: "
               "true'; write the line held_titles: true 1 time, or remove "
-              'it, in the file and each copy of it')),
+              'it, in the file and each copy of it, '
+              'then scan the drive again')),
             ('a line separator in a line',
              'files:\n  a.mkv:     group: hidden\n',
              ("cannot read line 2 of shows/x/INFO.yaml: "
               "'  a.mkv:\\u2028    group: hidden'; remove the raw "
-              'control character from the file and each copy of it')),
+              'control character from the file and each copy of it, '
+              'then scan the drive again')),
             ('a next line character in a line',
              'files:\n  a.mkv:\x85    group: hidden\n',
              ("cannot read line 2 of shows/x/INFO.yaml: "
               "'  a.mkv:\\x85    group: hidden'; remove the raw "
-              'control character from the file and each copy of it')),
+              'control character from the file and each copy of it, '
+              'then scan the drive again')),
             ('a vertical tab in a line',
              'files:\n  a.mkv:\x0b    group: hidden\n',
              ("cannot read line 2 of shows/x/INFO.yaml: "
               "'  a.mkv:\\x0b    group: hidden'; remove the raw "
-              'control character from the file and each copy of it')),
+              'control character from the file and each copy of it, '
+              'then scan the drive again')),
         ):  # fmt: skip
             with t.subTest(f'raises ValueError for {name}'):
                 t.info_text._text = text

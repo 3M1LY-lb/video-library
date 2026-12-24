@@ -3213,11 +3213,11 @@ class TidyTests(TestCase):
         )
         add = (
             f'{start}held: write the line held_titles: true into that file '
-            'and its text copy by hand'
+            "and its text copy by hand, then run 'inspect scan' again"
         )
         take = (
             f'{start}database: take a line held_titles: true out of that '
-            'file and its text copy by hand'
+            "file and its text copy by hand, then run 'inspect scan' again"
         )
         info = 'shows/x/INFO.yaml'
         for label, kept, choice, path, note in (

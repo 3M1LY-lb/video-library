@@ -1,1 +1,1 @@
-plan stopped: TMDb id 7 of shows/x/INFO.yaml reaches 2 new files: shows/y/INFO.yaml, shows/z/INFO.yaml; take the tmdb line out of the old file and its copy, and give each rule its tmdb
+plan stopped: TMDb id 7 of shows/x/INFO.yaml reaches 2 new files: shows/y/INFO.yaml, shows/z/INFO.yaml; take the tmdb line out of the old file and its copy, then scan the drive again, and give each rule its tmdb

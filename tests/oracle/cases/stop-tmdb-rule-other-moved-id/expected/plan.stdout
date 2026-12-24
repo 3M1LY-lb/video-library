@@ -1,1 +1,1 @@
-plan stopped: other TMDb id for movies/f1/INFO.yaml: the old file holds 7, the rule gives 8; give the rule tmdb = 7, or correct the old file
+plan stopped: other TMDb id for movies/f1/INFO.yaml: the old file holds 7, the rule gives 8; give the rule tmdb = 7, or correct the old file and its copy, then scan the drive again
