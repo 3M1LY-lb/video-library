@@ -328,8 +328,27 @@ class ReleaseName:
 
     @property
     def other_words(self) -> str:
-        """The text after the episode marker without the release words."""
-        raise NotImplementedError
+        """The text after the episode marker without the CRC32 value, the
+        group at its end and its release words, or an empty text without a
+        marker. From the first word of `CHANNEL_LEAD` on, the text leaves out
+        each release word and each channel pair."""
+        text = CRC32.sub(' ', self._marked_text)
+        if lead := CHANNEL_LEAD.search(text):
+            rest = text[lead.start() :]
+            for pattern in (CHANNEL_LEAD, DVD, CHANNELS):
+                rest = pattern.sub(' ', rest)
+            text = text[: lead.start()] + rest
+        group = rf'[-.\[]{re.escape(self.group)}\]?[ ._-]*$'
+        return re.sub(group, '', text)
+
+    @property
+    def _marked_text(self) -> str:
+        """The text after the episode marker with its bracket groups, or an
+        empty text."""
+        if not self._marker:
+            return ''
+        marker = self._framed[self._marker.start() : self._marker_end]
+        return self._bare.partition(marker)[2]
 
     @property
     def _stem(self) -> str:

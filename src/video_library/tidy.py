@@ -1717,7 +1717,7 @@ class Tidy(_Tidy):
         words of its file name after the code, without the 3D label at their
         end (`_unlabelled`). It is '' for a name out of the library form, and
         for a code other than the code of `placement`. It is '' for words
-        with a letter that the name drops (`_drops_sign`), and for words
+        with a sign that the name drops (`_drops_sign`), and for words
         without a letter or a digit. It is '' for words with another 3D
         label, which a title cannot hold beside the key `label`. It is ''
         for words that make Kodi read another episode or a part of one from
@@ -1986,12 +1986,18 @@ class Tidy(_Tidy):
 
     @property
     def title_notes(self) -> list[str]:
-        """The note of the held titles that differ from the database, then
-        the note of a choice that the plan does not record. Raises as
-        `records` does."""
+        """The notes of the held titles that differ from the database, of
+        the title words that the plan does not keep, of a choice that tidy
+        did not read, and of a choice that the plan does not record. Raises
+        as `records` does."""
         return [
             note
-            for note in (self._differ_note, self._record_note)
+            for note in (
+                self._differ_note,
+                self._unread_note,
+                self._unlisted_note,
+                self._record_note,
+            )
                 if note
         ]  # fmt: skip
 
@@ -2011,26 +2017,67 @@ class Tidy(_Tidy):
 
     @property
     def _unread_note(self) -> str:
-        """The note of the videos of `_unread_titles`."""
-        raise NotImplementedError
+        """The note of the videos of `_unread_titles` in a show that keeps
+        its held titles, or ''."""
+        if not self._keeps_titles or not self._unread_titles:
+            return ''
+        count = len(self._unread_titles)
+        videos = '1 video holds' if count == 1 else f'{count} videos hold'
+        return (
+            f'note: {videos} words that tidy cannot keep, and the plan gives '
+            'the database title: to give another title, set the key title of '
+            'the rule of the video in catalog.toml, then run plan'
+        )
 
     @property
     def _unread_titles(self) -> list[str]:
-        """The path of each video that loses its title words."""
-        raise NotImplementedError
+        """The path of each video of `_episode_videos` that loses words of
+        its name (`_loses_words`)."""
+        return [
+            path
+            for path in self._episode_videos
+                if self._loses_words(path)
+        ]  # fmt: skip
 
     def _loses_words(self, path: str) -> bool:
-        """Return whether the video `path` loses its title words."""
-        raise NotImplementedError
-
-    def _title_words(self, path: str) -> str:
-        """Return the title words of the name of the video `path`."""
-        raise NotImplementedError
+        """Return whether the video `path` has no `_held_title` and gets a
+        database title that lacks a word of its name after the code
+        (`ReleaseName.other_words`). A word of its 3D label is no lost word.
+        A video that keeps its name, and a video of a code that the cache
+        lacks, lose no word."""
+        placement = self._placement(path)
+        if (
+            placement.episode is None
+            or self._held_title(path, placement)
+            or self._step(path).is_kept
+        ):
+            return False
+        title = self._rule_title(placement)
+        if title is None:
+            return False
+        words = ReleaseName(path.rpartition('/')[2]).other_words
+        if _drops_sign(words) or symbol_note(words, 'title'):
+            return True
+        given = f'{slug(title)}.{self._label(path, title)}'
+        return not {*slug(words).split('.')} <= {'', *given.split('.')}
 
     @property
     def _unlisted_note(self) -> str:
-        """The note of a show without a saved INFO.yaml."""
-        raise NotImplementedError
+        """The note of a run with a reader of the text copies whose save
+        file lists no INFO.yaml of the show, or ''. A choice of this run
+        needs no such file."""
+        if (
+            self._read_text is None
+            or self._title_choice
+            or self._info_path in self._files
+        ):
+            return ''
+        return (
+            f'note: the save file lists no {escaped(self._info_path)}, so '
+            'tidy read no choice of the titles: when the show has that file '
+            "as a regular file of that exact name, run 'inspect scan' and "
+            "'tidy' again"
+        )
 
     @property
     def _record_note(self) -> str:
@@ -2723,8 +2770,9 @@ def _rename_question(folder: str) -> str:
 
 
 def _drops_sign(words: str) -> bool:
-    """Return whether a library name has no form for a letter of `words`."""
-    return any(sign.isalpha() and not slug(sign) for sign in words)
+    """Return whether a library name has no form for a letter or a digit of
+    `words`."""
+    return any(sign.isalnum() and not slug(sign) for sign in words)
 
 
 def _no_text(path: str, limit: int | None = None) -> str:
