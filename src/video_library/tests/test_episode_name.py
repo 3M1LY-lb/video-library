@@ -3,7 +3,12 @@
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from video_library.episode_name import EpisodeName, episode_words
+from video_library.episode_name import (
+    EpisodeName,
+    episode_words,
+    key_codes,
+    name_codes,
+)
 
 SRC = 'video_library.episode_name'
 
@@ -151,4 +156,42 @@ class EpisodeWordsTests(TestCase):
         ):  # fmt: skip
             with t.subTest(case):
                 ret = episode_words(numbers, width)
+                t.assertEqual(ret, expected)
+
+
+class NameCodesTests(TestCase):
+    """Unit tests for video_library.episode_name.name_codes."""
+
+    def test_reads_the_first_word_that_is_a_code(t) -> None:
+        for case, name, expected in (
+            ('a code between dots', 'x.s01e02.two.mkv', [(1, 2)]),
+            ('a code in upper case', 'Show.X.S01E02.Two.mkv', [(1, 2)]),
+            ('a hyphen after the code', 'Show.X.S01E02-GRP.mkv', [(1, 2)]),
+            ('spaces', 'Show X S01E02 Two.mkv', [(1, 2)]),
+            ('a name that starts with the code', 'S01E02.mkv', [(1, 2)]),
+            ('2 codes', 'x.s01e02.s01e03.mkv', [(1, 2)]),
+            ('a letter after the code', 'x.s01e02a.mkv', []),
+            ('no code', 'x.two.mkv', []),
+        ):
+            with t.subTest(case):
+                ret = name_codes(name)
+                t.assertEqual(ret, expected)
+
+
+class KeyCodesTests(TestCase):
+    """Unit tests for video_library.episode_name.key_codes."""
+
+    def test_reads_a_whole_code(t) -> None:
+        for case, key, expected in (
+            ('lower case', 's01e02', [(1, 2)]),
+            ('upper case', 'S01E02', [(1, 2)]),
+            ('2 cases', 'S01e02', [(1, 2)]),
+            ('2 episodes', 'S00E02E103', [(0, 2), (0, 103)]),
+            ('a range', 's01e02-s01e03', []),
+            ('a file name', 'x.s01e02.mkv', []),
+            ('a long s', '\u017f01e02', []),
+            ('a digit outside 0 to 9', 's01e0\u0662', []),
+        ):
+            with t.subTest(case):
+                ret = key_codes(key)
                 t.assertEqual(ret, expected)

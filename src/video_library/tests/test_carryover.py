@@ -1753,6 +1753,9 @@ class CarryoverTests(TestCase):
         t.carryover._sole_videos = frozenset()
         t.carryover._placements = {
             'shows/x/x.s01e02e03.mkv': Mock(spec=['kind'], kind='episode'),
+            'shows/x/Show.X.S01E03-GRP.mkv': Mock(
+                spec=['kind'], kind='episode'
+            ),
             'shows/x/x.pilot.mkv': Mock(spec=['kind'], kind='episode'),
             'shows/x/s/x.s01e04.mkv': Mock(spec=['kind'], kind='extra'),
         }
@@ -1771,6 +1774,16 @@ class CarryoverTests(TestCase):
             )
             t.carryover._tree.place.assert_called_with(
                 'shows/x/x.s01e02e03.mkv'
+            )
+
+        with t.subTest('takes the code of an old name in upper case'):
+            ret = t.carryover._old_item('shows/x/Show.X.S01E03-GRP.mkv')
+
+            t.assertEqual(
+                ret,
+                carryover.InfoItem(
+                    'Show.X.S01E03-GRP.mkv', (1, 3), {}, '', False, 's'
+                ),
             )
 
         with t.subTest('takes no code for an old name without one'):
@@ -1946,6 +1959,7 @@ class CarryoverTests(TestCase):
         episode = Mock(spec=['kind'], kind='episode')
         t.carryover._placements = {
             'shows/x/x.s01e01e02.mkv': kept,
+            'shows/x/Show.X.S01E03-GRP.mkv': kept,
             'shows/x/extras/x.s01e01.kept.mkv': kept,
             'shows/x/extras/x.s01e01.placed.mkv': episode,
         }
@@ -1954,6 +1968,11 @@ class CarryoverTests(TestCase):
             ret = t.carryover._old_codes('shows/x/x.s01e01e02.mkv')
 
             t.assertEqual(ret, [(1, 1), (1, 2)])
+
+        with t.subTest('returns the code of a name in upper case'):
+            ret = t.carryover._old_codes('shows/x/Show.X.S01E03-GRP.mkv')
+
+            t.assertEqual(ret, [(1, 3)])
 
         with t.subTest('returns no code of an extra'):
             ret = t.carryover._old_codes('shows/x/extras/x.s01e01.kept.mkv')

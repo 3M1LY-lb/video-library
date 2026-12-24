@@ -132,3 +132,38 @@ def episode_words(numbers: Iterable[str], width: int) -> str:
         zeros, padded with zeros to `width` digits.
     """
     return ''.join('e' + number.lstrip('0').zfill(width) for number in numbers)
+
+
+def name_codes(name: str) -> list[tuple[int, int]]:
+    """Return the episodes of the first word of an old file name that is an
+    episode code, in each letter case (`key_codes`).
+
+    Parameters
+    ----------
+    name
+        The file name. Each character other than a letter `a-z` or a digit
+        ends a word.
+
+    Returns
+    -------
+    list[tuple[int, int]]
+        The season and the number of each episode, or none.
+    """
+    raise NotImplementedError
+
+
+def key_codes(key: str) -> list[tuple[int, int]]:
+    """Return the episodes of an episode code, in each letter case.
+
+    Parameters
+    ----------
+    key
+        A key of an old `INFO.yaml`, such as `s01e02` or `S01E02`.
+
+    Returns
+    -------
+    list[tuple[int, int]]
+        The season and the number of each episode, or none when `key` is no
+        episode code.
+    """
+    raise NotImplementedError

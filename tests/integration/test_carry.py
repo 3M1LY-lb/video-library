@@ -897,6 +897,46 @@ class CarriedValuesTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+    def test_code_key_case(t) -> None:
+        for label, folder, key, old_name in (
+            ('an old name in upper case', 'n', 's01e02', 'X.S01E02.Two.mkv'),
+            ('a hyphen after the code', 'h', 's01e02', 'X.S01E02-Two.mkv'),
+            ('a key in upper case', 'k', 'S01E02', 'x.s01e02.Two.mkv'),
+            ('a range key in upper case', 'r', 'S01E02-S01E03',
+             'x.s01e02.Two.mkv'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                files = ('shows/x/INFO.yaml', f'shows/x/old/{old_name}')
+                info = info_of(entry(key, '576p'), crc32='')
+                inputs = inputs_of(t.base / folder, info, PLAIN_CATALOG, files)
+
+                new, problems = plan_of(inputs, 'shows/x')
+
+                t.assertEqual(
+                    new.entries,
+                    {'x.s01e02.two.mkv': entry('x.s01e02.two.mkv', '576p')},
+                )
+                t.assertEqual(problems, [])
+
+        with t.subTest('a kept video under a key in upper case stops'):
+            files = (
+                'shows/x/INFO.yaml',
+                'shows/x/Show.X.S01E01-GRP.mkv',
+                'shows/x/x.s01e02.mkv',
+            )
+            info = info_of(entry('S01E02', '576p'), crc32='')
+            catalog = KEPT_CATALOG.replace("kept_entries = ['s01e02']\n", '')
+            inputs = inputs_of(t.base / 'kept', info, catalog, files)
+            out = t.base / 'kept/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                caught.exception.__notes__[-1], 'kept_entries = ["S01E02"]'
+            )
+            t.assertFalse(out.exists())
+
     def test_kept_dates(t) -> None:
         files = (
             'shows/x/INFO.yaml',

@@ -2184,6 +2184,9 @@ class NamesEpisodesTests(TestCase):
             ('an episode code', 's01e02', True),
             ('a range of episodes', 's01e01-s01e03', True),
             ('a range of seasons', 's01-s02', True),
+            ('an episode code in upper case', 'S01E02', True),
+            ('a range of episodes in upper case', 'S01E01-S01E03', True),
+            ('a range of seasons in upper case', 'S01-S02', True),
             ('a season folder', 's01', False),
             ('another folder', 'extras', False),
         ):
@@ -2197,6 +2200,13 @@ class EntryKeyTests(TestCase):
     """Unit tests for video_library.info.entry_key."""
 
     def test_entry_key(t) -> None:
+        with t.subTest('takes the key of an episode code in upper case'):
+            new = InfoItem('x.s01e02.mkv', (1, 2), {}, '', False)
+
+            ret = entry_key(['s01-s02', 'S01E02'], new)
+
+            t.assertEqual(ret, 'S01E02')
+
         with t.subTest('takes the first of two keys of one form'):
             new = InfoItem('x.s01e03.mkv', (1, 3), {}, '', False)
 
