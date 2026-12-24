@@ -232,6 +232,22 @@ class FilmFolderTests(TestCase):
 
             t.assertIsNone(ret)
 
+    @patch(f'{SRC}.FilmFolder.whole_title', 'F1 Pal')
+    @patch(f'{SRC}.FilmFolder.id', 1001)
+    def test_holds_a_film_of_a_cut_title(t) -> None:
+        t.film_folder._name_read = ('F1', '2001')
+        for label, ident, holds in (
+            ('does not know the film of the cut title', 1001, None),
+            ('tells another film', 1002, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=film_folder.Entry, id=ident, year=2001)
+                entry.joined_names = set()
+
+                ret = t.film_folder.holds(entry)
+
+                t.assertIs(ret, holds)
+
     def test_holds(t) -> None:
         found = PropertyMock()
         t.enterContext(patch(f'{SRC}.FilmFolder.id', found))

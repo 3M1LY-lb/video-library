@@ -1054,6 +1054,59 @@ class WaysOutTests(TestCase):
 
                 t.assertEqual(ret, f'movies/{hand}/{hand}.extended.mkv')
 
+    def test_identify_film_cut_folder(t) -> None:
+        folder = 'tale.extended.2001'
+        tale = film_document({'title': 'Tale', 'year': 2001}, 1002)
+        arrival = ('Tale.2001.1080p', '--label', 'b')
+        t.write_films([f'movies/{folder}'], [tale])
+
+        # Each cycle follows the way out of the question before it.
+        asked = t.identify(*arrival)
+        refused = t.add(*arrival)
+
+        t.assertIn(
+            'question: the cache does not tell the film of the folder: lookup '
+            f'pin --kind film --name {folder} --id 1002 for this film ',
+            asked.stdout,
+        )
+        t.assertIn('1 arrival with a question; no plan', refused.stdout)
+
+        [command] = pins(asked.stdout)
+        t.enter(command)
+        renamed = t.identify(*arrival)
+        planned = t.tidy_film(folder)
+
+        t.assertIn('another name: run tidy on it first\t', renamed.stdout)
+        t.assert_settled(planned)
+
+        t.write_films(['movies/tale.2001'], [tale])
+        ret = t.add(*arrival)
+
+        t.assert_settled(ret)
+
+    def test_identify_film_cut_folder_of_2_films(t) -> None:
+        films = [
+            film_document({'title': 'Tale Extended', 'year': 2001}, 1001),
+            film_document({'title': 'Tale', 'year': 2001}, 1002),
+        ]
+        for folder in ('tale.extended.2001', 'Tale.Extended.2001.1080p-GRP'):
+            with t.subTest(folder):
+                t.write_films([f'movies/{folder}'], films)
+
+                same = t.identify(
+                    'Tale.2001.1080p', '--id', '1001', '--label', 'b'
+                )
+                other = t.identify('Tale.2001.1080p', '--id', '1002')
+
+                t.assertIn(
+                    'whole: run tidy on the folder and answer its question, '
+                    f'then run identify again\tpath=movies/{folder}\t',
+                    same.stdout,
+                )
+                t.assertEqual(same.stdout.count('question:'), 1, same.stdout)
+                t.assert_settled(other)
+                t.assertIn('path=movies/tale.2001/', other.stdout)
+
     def test_identify_folder_of_another_film(t) -> None:
         for ident, title in ((1001, 'Tale Extended'), (1002, 'Tale')):
             facts = {'title': title, 'year': 2001}

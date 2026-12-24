@@ -139,6 +139,13 @@ class FolderNameTests(TestCase):
             )
             clean_title.assert_called_once_with('Show X (2001)')
 
+        with t.subTest('holds the words that Kodi cuts before the year'):
+            t.folder_name.title_read = TitleRead('Show X Pal', 'Show', '2001')
+
+            ret = t.folder_name.forms
+
+            t.assertIn('showxpal', ret)
+
         with t.subTest('leaves the year word out for a lost title'):
             vars(t.folder_name).pop('_form', None)
             t.folder_name._slug = '2001'
