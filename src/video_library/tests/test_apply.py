@@ -586,6 +586,46 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 holds.assert_called_once_with(drive_journal.path)
 
+    @patch.object(apply.DriveRun, '_known', autospec=True)
+    def test__scratch_refusal(t, known: MagicMock) -> None:
+        refusal = t.drive_run._drive.refusal
+        refusal.return_value = 'scratch refusal'
+        for name, state, in_plan, expected in (
+            ('refuses a started create row', 'start', True,
+             'scratch refusal'),
+            ('passes a done row', 'done', True, ''),
+            ('passes a row whose undo started', 'undo', True, ''),
+            ('passes an undone row', 'undone', True, ''),
+            ('passes a row that is not in the plan', 'start', False, ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                refusal.reset_mock()
+                known.return_value = in_plan
+
+                ret = t.drive_run._scratch_refusal(
+                    apply.Entry(1, state, CREATED)
+                )
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(
+                    refusal.mock_calls,
+                    [call('new/.INFO.yaml.video-library-partial')]
+                    if expected
+                    else [],
+                )
+
+        with t.subTest('reads no scratch path without an entry'):
+            refusal.reset_mock()
+            t.drive_run._drive.holds.return_value = False
+            t.drive_run._journal = create_autospec(
+                apply.Journal, instance=True, path=Path('journal'), entries=[]
+            )
+
+            ret = t.drive_run._journal_failures
+
+            t.assertEqual(ret, [])
+            refusal.assert_not_called()
+
     @patch.object(apply.DriveRun, '_path', autospec=True)
     @patch.object(apply.DriveRun, '_moved_out', autospec=True)
     def test__old_failures(t, moved_out: MagicMock, path: MagicMock) -> None:
