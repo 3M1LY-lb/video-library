@@ -1753,7 +1753,7 @@ class Library:
     def _beside_labelled_copies(self, path: str) -> bool:
         """Return whether each other copy of the episodes of an episode
         file has a label that `stands_beside_plain` passes. The caller
-        passes a copy of a ruled case, so another copy exists."""
+        passes a copy of a case, so another copy exists."""
         copy = self._copies[path]
         by_code = self._media[copy.show].by_code
         labels = [
@@ -1783,12 +1783,14 @@ class Library:
     @cached_property
     def _provisional_labels(self) -> dict[str, str]:
         """The provisional label of each copy of an open case whose rule
-        does not hold a label: copy1, copy2, and so on, in old path order among
-        the copies of the case."""
+        does not hold a label and that `_beside_labelled_copies` does not
+        let stand plain: copy1, copy2, and so on, in old path order among
+        those copies of the case."""
         labels = {}
         numbers: Counter[str] = Counter()
         for path, case in sorted(self._open_copies.items()):
-            if not self._rules[path].label:
+            label = self._rules[path].label
+            if not label and not self._beside_labelled_copies(path):
                 numbers[case] += 1
                 labels[path] = f'copy{numbers[case]}'
         return labels
