@@ -1,6 +1,12 @@
 """The old `INFO.yaml` values that the new files of a plan carry."""
 
-from collections.abc import Callable, Container, Iterable, Mapping
+from collections.abc import (
+    Callable,
+    Collection,
+    Container,
+    Iterable,
+    Mapping,
+)
 from datetime import date
 from functools import cached_property
 from typing import NamedTuple
@@ -941,12 +947,17 @@ class Carryover:
         its episodes, or of its folder (`entry_key`). A key that the folder
         keeps gives None: its entry stands as it is."""
         name = path.rpartition('/')[2]
-        if self._owns(path) and name in info.attributes:
+        if self._has_own_key(path, info.attributes):
             key = name
         else:
             key = entry_key(info.attributes, self._old_item(path))
         kept = self._kept_entries.get(self._tree.place(path).folder, {})
         return None if key in kept else key
+
+    def _has_own_key(self, path: str, keys: Collection[str]) -> bool:
+        """Return whether `keys` of the old INFO.yaml of a listed file hold
+        its file name and the file owns that key (`_owns`)."""
+        return path.rpartition('/')[2] in keys and self._owns(path)
 
     @cached_property
     def _renamed(self) -> dict[str, str]:

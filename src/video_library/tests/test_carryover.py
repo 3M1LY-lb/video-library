@@ -1661,6 +1661,32 @@ class CarryoverTests(TestCase):
 
             t.assertIsNone(ret)
 
+    @patch.object(Carryover, '_owns', autospec=True)
+    def test__has_own_key(t, owns: Mock) -> None:
+        with t.subTest('returns True for the key that the file owns'):
+            owns.return_value = True
+
+            ret = t.carryover._has_own_key('shows/x/a.mkv', {'a.mkv'})
+
+            t.assertIs(ret, True)
+            owns.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
+
+        with t.subTest('returns False for a key that it does not own'):
+            owns.reset_mock()
+            owns.return_value = False
+
+            ret = t.carryover._has_own_key('shows/x/a.mkv', {'a.mkv'})
+
+            t.assertIs(ret, False)
+
+        with t.subTest('returns False without a key of its name'):
+            owns.reset_mock()
+            owns.return_value = True
+
+            ret = t.carryover._has_own_key('shows/x/a.mkv', {'s01e01'})
+
+            t.assertIs(ret, False)
+
     def test__old_item(t) -> None:
         t.carryover._placements = {
             'shows/x/x.s01e02e03.mkv': Mock(spec=['kind'], kind='episode'),
