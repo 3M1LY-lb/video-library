@@ -181,6 +181,10 @@ class StreamScanTests(TestCase):
         videos = [listed(f'{number}.mkv') for number in range(9)]
         late = stream_scan._FailedRead('no answer', of_drive=True)
         broken = stream_scan._FailedRead('an error')
+        changed = stream_scan._FailedRead('changed', outdated=True)
+        missing = stream_scan._FailedRead(
+            'missing', outdated=True, of_drive=True
+        )
         act = (
             '3 failed reads in a row; act on their causes, then run the same '
             'command again, or give --path for other folders'
@@ -203,9 +207,14 @@ class StreamScanTests(TestCase):
                 *(6, 1, 0, act),
             ),
             (
-                'names the mount after a video that needs a new scan',
-                dict.fromkeys((0, 1, 2), late),
+                'names the mount when 1 of the 3 needs a new scan',
+                {0: late, 1: missing, 2: late},
                 *(3, 0, 0, mount),
+            ),
+            (
+                'names the causes after another video that needs a new scan',
+                {0: changed, 1: late, 2: late, 3: late},
+                *(4, 0, 0, act),
             ),
             (
                 'counts the drive beside another failure',
@@ -227,7 +236,6 @@ class StreamScanTests(TestCase):
                 read_video.reset_mock()
                 results = map(failed.get, range(9))
                 read_video.side_effect = lambda *_, left=results: next(left)
-                t.stream_scan._outdated = text == mount
                 save.reset_mock()
                 reader = Mock(spec=['test_again'])
                 stopped = ''

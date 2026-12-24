@@ -3,6 +3,7 @@ answers without a program."""
 
 import os
 from collections.abc import Callable
+from errno import EACCES
 from pathlib import Path
 from signal import SIGINT, default_int_handler, raise_signal, signal
 from stat import S_ISDIR
@@ -425,6 +426,23 @@ class StopTests(TestCase):
             ],
         )
         t.assertEqual(list(t.drive.rows()), paths[:1])
+
+    def test_names_the_causes_after_a_changed_video(t) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcd']
+        t.drive.write(*paths)
+        (t.drive.root / paths[0]).write_text('of another size')
+
+        def denied() -> Reading:
+            """Fail as a system call without the right to read."""
+            raise PermissionError(EACCES, 'Permission denied')
+
+        for path in paths[1:]:
+            t.drive.answers[path.encode()] = denied
+
+        ret = t.drive.scan()
+
+        t.assertRegex(ret, '^3 failed reads in a row; act on their causes, ')
+        t.assertEqual(t.drive.reads, [path.encode() for path in paths[1:]])
 
     def test_tests_the_reader_after_3_other_failures(t) -> None:
         paths = [f'movies/{name}.mkv' for name in 'abcdef']
