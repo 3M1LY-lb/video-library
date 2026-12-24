@@ -495,6 +495,21 @@ class StopTests(TestCase):
         )
         t.assertEqual(list(t.drive.rows()), paths[:1])
 
+    def test_names_the_way_on_after_a_time_limit(t) -> None:
+        t.drive.write('movies/a.mkv')
+        t.drive.answers[b'movies/a.mkv'] = lambda: Reading(
+            cause=Cause.NO_ANSWER
+        )
+
+        ret = t.drive.scan()
+
+        t.assertEqual(
+            ret,
+            '1 video without a row; run the same command again to read it; '
+            'if a read fails again, play that video; plan runs without its '
+            'row.',
+        )
+
     def test_names_the_causes_after_a_changed_video(t) -> None:
         paths = [f'movies/{name}.mkv' for name in 'abcd']
         t.drive.write(*paths)

@@ -629,7 +629,10 @@ class RowOfTests(TestCase):
                     caught.exception.of_drive,
                     cause in ('missing', 'I/O error', late),
                 )
-                t.assertIs(caught.exception.of_video, label == 'a failed read')
+                t.assertIs(
+                    caught.exception.of_video,
+                    label in ('no answer in time', 'a failed read'),
+                )
 
 
 class StateOfTests(TestCase):
