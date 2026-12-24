@@ -1577,6 +1577,24 @@ show = 'y'
 regular_seasons = 1
 readme = true
 """
+# Two films of the collection folder `film.x.old`, which gets another name,
+# and of the collection folder `film.x.collection`, which keeps its name.
+COLLECTION_README_CATALOG = """
+[[rule]]
+match = '^movies/film.x.[a-z]*/film.2001/'
+movie = 'film.2001'
+collection = 'film.x.collection'
+
+[[rule]]
+match = '^movies/film.x.[a-z]*/film.2002/'
+movie = 'film.2002'
+collection = 'film.x.collection'
+
+[[rule]]
+match = '^movies/film.x.[a-z]*/'
+collection = 'film.x.collection'
+extra = true
+"""
 # A show whose folder gets another name, with a kept file below `extras/`.
 SHOW_FOLDERS = ['', 'shows', 'shows/x', 'shows/x/extras']
 NOMEDIA_CATALOG = r"""
@@ -5943,6 +5961,36 @@ class WritePlanTests(TestCase):
             'new path used 2 times: shows/y/README.md; shows/x/README.md by '
             "rule '^shows/x/' and the new file that plan creates",
         )
+
+    def test_readme_of_a_collection(t) -> None:
+        one_film = """
+[[rule]]
+match = '^movies/film.x.[a-z]*/'
+movie = 'film.2001'
+collection = 'film.x.collection'
+"""
+        films = ['film.2001/film.2001.mkv', 'film.2002/film.2002.mkv']
+        new = 'movies/film.x.collection/README.md'
+        for name, collection, videos, catalog, action in (
+            ('keep', 'film.x.collection', films, COLLECTION_README_CATALOG,
+             'keep'),
+            ('move', 'film.x.old', films, COLLECTION_README_CATALOG, 'move'),
+            ('keep-one-film', 'film.x.collection', films[:1], one_film,
+             'keep'),
+            ('move-one-film', 'film.x.old', films[:1], one_film, 'move'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                old = f'movies/{collection}/README.md'
+                files = [f'movies/{collection}/{video}' for video in videos]
+                inputs = listed_inputs(folder, {}, [*files, old], catalog)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                t.assertIn(f'{action}\t{old}\t{new}\t', rows)
 
     def test_new_extras_beside_a_kept_nomedia(t) -> None:
         # The sub-tests of one catalog run the steps of one drive in turn.

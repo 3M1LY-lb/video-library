@@ -568,6 +568,20 @@ class Placement:
         return bool(rule.show) and place.side == 'shows'
 
     @property
+    def _collection_readme(self) -> bool:
+        """Whether the file is the `README.md` directly in a collection
+        folder of `movies/` under a rule with `collection`: the folder of
+        that collection, or a collection on the drive
+        (`_in_collection`)."""
+        raise NotImplementedError
+
+    @property
+    def _in_collection(self) -> bool:
+        """Whether the folder of `movies/` with the file holds a listed
+        video in a film folder, and none directly."""
+        raise NotImplementedError
+
+    @property
     def _removed(self) -> bool:
         """Whether the file is release clutter that moves out."""
         name = self._file_name

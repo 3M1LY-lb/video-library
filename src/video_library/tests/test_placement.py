@@ -271,6 +271,20 @@ class PlacementTests(TestCase):
 
             t.assertEqual(ret, 'folder_readme')
 
+        for fields in ({}, {'movie': 'f'}):
+            with t.subTest(
+                'returns the kind of the README.md of a collection',
+                fields=fields,
+            ):
+                t.placement._path = 'movies/c/README.md'
+                t.placement._rule = rule(
+                    collection='c', rest='remove', **fields
+                )
+
+                ret = t.placement.kind
+
+                t.assertEqual(ret, 'collection_readme')
+
         with t.subTest('returns the action of a rule of a movie .nfo file'):
             t.placement._path = 'Film/film.one.nfo'
             t.placement._rule = rule(action='remove')
@@ -1124,6 +1138,69 @@ class PlacementTests(TestCase):
             ret = t.placement._folder_readme
 
             t.assertEqual(ret, False)
+
+    def test__collection_readme(t) -> None:
+        film = {'movie': 'f', 'collection': 'c'}
+        t.placement._listed_videos = frozenset(
+            {'movies/old/f/f', 'movies/x/x'}
+        )
+        for name, path, fields, expected in (
+            ('the collection of the rule', 'movies/c/README.md', film, True),
+            ('an old collection', 'movies/old/README.md', film, True),
+            ('a film folder', 'movies/x/README.md', film, False),
+            ('an old collection, a rule without a film',
+             'movies/old/README.md', {'collection': 'c'}, True),
+            ('a film folder, a rule without a film', 'movies/x/README.md',
+             {'collection': 'c'}, False),
+            ('a rule without a collection', 'movies/old/README.md',
+             {'movie': 'f'}, False),
+            ('a film folder of the collection', 'movies/c/f/README.md', film,
+             False),
+            ('extras', 'movies/c/extras/README.md', film, False),
+            ('another letter case', 'movies/c/readme.md', film, False),
+            ('no library folder', 'movies/README.md', film, False),
+            ('outside movies/', 'shows/c/README.md', film, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.placement._path = path
+                t.placement._rule = rule(**fields)
+
+                ret = t.placement._collection_readme
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('without a rule'):
+            t.placement._path = 'movies/c/README.md'
+            t.placement._rule = None
+
+            ret = t.placement._collection_readme
+
+            t.assertEqual(ret, False)
+
+    @patch('video_library.placement.single_film_folders', autospec=True)
+    @patch('video_library.placement.collections_of', autospec=True)
+    def test__in_collection(
+        t, collections_of: Mock, single_film_folders: Mock
+    ) -> None:
+        t.placement._path = 'movies/c/README.md'
+        t.placement._listed_videos = frozenset({'movies/c/f/f'})
+        for name, collections, film_folders, expected in (
+            ('a video in a film folder', {'c'}, {'movies/d'}, True),
+            ('a video in the folder too', {'c'}, {'movies/c'}, False),
+            ('no video in a film folder', {'d'}, {'movies/d'}, False),
+        ):
+            with t.subTest(name):
+                collections_of.return_value = frozenset(collections)
+                single_film_folders.return_value = film_folders
+
+                ret = t.placement._in_collection
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('reads the listed videos'):
+            videos = t.placement._listed_videos
+            collections_of.assert_called_with(videos)
+            single_film_folders.assert_called_with(videos)
 
     def test__late_thumb(t) -> None:
         t.placement._listed_videos = frozenset({'x/show.s01e01-www.x.example'})
