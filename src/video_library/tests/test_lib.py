@@ -267,6 +267,7 @@ class CheckPlanTests(TestCase):
                 None,
                 None,
                 '--listing',
+                None,
             )
             plan.parent.__truediv__.assert_called_once_with('preview')
 
@@ -286,6 +287,7 @@ class CheckPlanTests(TestCase):
                 resolve_preview.return_value,
                 None,
                 '--listing',
+                None,
             )
 
         with t.subTest('passes the catalog that the plan read'):
@@ -304,6 +306,7 @@ class CheckPlanTests(TestCase):
                 None,
                 catalog.return_value,
                 '--listing',
+                None,
             )
 
         with t.subTest('stops at a refused preview folder before a read'):
@@ -329,7 +332,34 @@ class CheckPlanTests(TestCase):
                 None,
                 None,
                 '--batch',
+                None,
             )
+
+    @patch(f'{SRC}.table_rows', autospec=True)
+    @patch(f'{SRC}.PlanRows', autospec=True)
+    @patch(f'{SRC}.Standing', autospec=True)
+    @patch(f'{SRC}.table_lines', autospec=True)
+    @patch(f'{SRC}.PlanCheck', autospec=True)
+    def test_counts_the_files_of_a_library(
+        t,
+        plan_check: Mock,
+        table_lines: Mock,
+        standing: Mock,
+        plan_rows: Mock,
+        table_rows: Mock,
+    ) -> None:
+        plan = MagicMock(spec=Path)
+        plan.is_dir.return_value = False
+        save_file = Mock(spec=SaveFile)
+        library = Mock(spec=SaveFile)
+
+        ret = check_plan(save_file, plan, library=library)
+
+        t.assertIs(ret, plan_check.return_value)
+        t.assertIs(plan_check.call_args.args[6], standing.return_value)
+        standing.assert_called_once_with(library, plan_rows.return_value)
+        plan_rows.assert_called_once_with(table_rows.return_value)
+        table_rows.assert_called_once_with(table_lines.return_value)
 
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_plan_folder(t, table_lines: Mock) -> None:

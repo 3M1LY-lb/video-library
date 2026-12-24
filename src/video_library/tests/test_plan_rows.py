@@ -30,6 +30,16 @@ class PlanRowsTests(TestCase):
 
         t.assertEqual(ret, [moved, created])
 
+    def test_paths(t) -> None:
+        t.plan_rows._rows = [
+            Row('move', 'a.mkv', 'folder/a.mkv', ''),
+            Row('delete', 'b.mkv', '', ''),
+        ]
+
+        ret = t.plan_rows.paths
+
+        t.assertEqual(ret, ['a.mkv', 'b.mkv', 'folder/a.mkv', ''])
+
     def test_library_paths(t) -> None:
         t.plan_rows._rows = [
             Row('move', 'a.mkv', 'folder/a.mkv', ''),

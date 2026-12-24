@@ -2668,6 +2668,10 @@ class PlanCheckTests(TestCase):
             ),
         ]
 
+        t.plan_check._standing = Mock(
+            spec=['paths'], paths=['shows/show.one/show.one.s01e05.mkv']
+        )
+
         ret = t.plan_check._episode_widths
 
         t.assertIs(ret, widths_by_folder.return_value)
@@ -2677,8 +2681,19 @@ class PlanCheckTests(TestCase):
                 'shows/show.one/s01/show.one.s01e03.mkv',
                 'c.mkv',
                 'shows/show.one/show.one.s01e002.mkv',
+                'shows/show.one/show.one.s01e05.mkv',
             ]
         )
+
+    def test__standing_paths(t) -> None:
+        with t.subTest('returns none without a library'):
+            ret = t.plan_check._standing_paths
+            t.assertEqual(ret, [])
+
+        with t.subTest('returns the paths of the standing files'):
+            t.plan_check._standing = Mock(spec=['paths'], paths=['a.mkv'])
+            ret = t.plan_check._standing_paths
+            t.assertEqual(ret, ['a.mkv'])
 
     @patch(f'{SRC}._widths_by_folder', autospec=True)
     def test__new_folders(t, widths_by_folder: Mock) -> None:

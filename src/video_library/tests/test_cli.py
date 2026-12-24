@@ -98,7 +98,7 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 0)
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None, None
+                Path('l.tsv'), Path('p.tsv'), None, None, None
             )
 
         with t.subTest('lookup runs a lookup action'):
@@ -209,7 +209,7 @@ class MainTests(TestCase):
 
             t.assertEqual(ret, 1)
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None, None
+                Path('l.tsv'), Path('p.tsv'), None, None, None
             )
             t.assertEqual(
                 stdout.getvalue(),
@@ -527,11 +527,11 @@ class MainTests(TestCase):
             with t.assertRaises(TypeError):
                 main(['verify', *drive])
 
-        for command, inputs in (
-            ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
-            ('preflight', drive),
-            ('apply', drive),
-            ('delete', drive),
+        for command, inputs, library in (
+            ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv'], [None]),
+            ('preflight', drive, []),
+            ('apply', drive, []),
+            ('delete', drive, []),
         ):
             with t.subTest(
                 'passes --preview to the plan check', command=command
@@ -544,7 +544,7 @@ class MainTests(TestCase):
 
                 t.assertEqual(ret, 1)
                 check_plan.assert_called_once_with(
-                    Path('l.tsv'), Path('p.tsv'), Path('o'), None
+                    Path('l.tsv'), Path('p.tsv'), Path('o'), None, *library
                 )
 
     @patch(f'{SRC}._inspect', autospec=True)

@@ -12,6 +12,7 @@ from video_library.journal import Journal
 from video_library.lib import (
     check_plan,
     drive_run,
+    import_listing,
     plan_addition,
 )
 
@@ -9235,6 +9236,56 @@ class CheckPlanTests(TestCase):
                         )
                     ],
                 )
+
+    def test_library_widths(t) -> None:
+        first, second = 'shows/x/x.s01e01.a.mkv', 'shows/x/x.s01e002.b.mkv'
+        widths = 'episode numbers of 2 and 3 digits in shows/x: '
+        both = f'{widths}x.s01e01.a.mkv, x.s01e002.b.mkv'
+        for name, library, kept, new, expected in (
+            ('passes without the option', None, [], [second], []),
+            ('refuses a kept video of another width without the option',
+             None, [first], [second], [both]),
+            ('refuses a library video of another width',
+             [first], [], [second], [both]),
+            ('counts a library video with a keep row 1 time',
+             [first], [first], [second], [both]),
+            ('passes a library video of the same width',
+             ['shows/x/x.s01e001.a.mkv'], [], [second], []),
+            ('refuses episode 100 beside 2 digits',
+             ['shows/x/x.s01e98.a.mkv', 'shows/x/x.s01e99.a.mkv'], [],
+             ['shows/x/x.s01e100.b.mkv'],
+             [f'{widths}x.s01e99.a.mkv, x.s01e100.b.mkv']),
+            ('passes a library video of another folder',
+             ['shows/x/s02/x.s02e01.a.mkv', 'shows/y/y.s01e01.a.mkv'], [],
+             [second], []),
+            ('passes a save file from after the run',
+             ['shows/x/x.s01e001.a.mkv', second], [], [second], []),
+            ('passes a library of 2 widths beside a file that is no video',
+             [first, second], [], ['shows/x/poster.jpg'], []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.library_problems(library, kept, new)
+
+                # The way out after the names has its own test.
+                heads = [line.partition(';')[0] for line in ret]
+                t.assertEqual(heads, expected)
+
+    def library_problems(
+        t, library: list[str] | None, kept: list[str], new: list[str]
+    ) -> list[str]:
+        """Return the problems of the plan that keeps `kept` and adds
+        `new`, checked with a new save file of the paths `library`."""
+        listing, plan = copies_plan(kept, new)
+        t.listing.write_text(listing)
+        t.plan.write_text(plan)
+        if library is None:
+            return check_plan(t.listing, t.plan).problems
+        table = t.plan.with_name('library.tsv')
+        table.write_text(listing_of(library))
+        batch = t.plan.with_name('library.json')
+        batch.unlink(missing_ok=True)
+        save_file = import_listing(table, batch)
+        return check_plan(t.listing, t.plan, library=save_file).problems
 
     def test_held_titles_line(t) -> None:
         listing, plan = copies_plan([], ['shows/x/x.s01e01.mkv'])
