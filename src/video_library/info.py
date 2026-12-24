@@ -819,12 +819,15 @@ def _keys_text(keys: _FilmKeys) -> str:
 def shown_key(key: str, form: Callable[[str], str]) -> str:
     """Return an old key for a line of the tool: its first `VALUE_LIMIT`
     characters in `form`, and `...` after them for a longer key."""
-    raise NotImplementedError
+    cut = '...' if len(key) > VALUE_LIMIT else ''
+    return f'{form(key[:VALUE_LIMIT])}{cut}'
 
 
 def first_of(names: Sequence[str], count: int) -> str:
     """Return the first `count` of `names`, and the count of the others."""
-    raise NotImplementedError
+    first = ', '.join(names[:count])
+    more = len(names) - count
+    return f'{first} and {more} more' if more > 0 else first
 
 
 def scalar(value: str) -> str:

@@ -13,12 +13,13 @@ from typing import NamedTuple
 
 from .catalog import RULE_ACTIONS, Rule
 from .catalog_text import entries_line, match_line, toml_value
-from .controls import escaped
+from .controls import escaped, quoted_if_needed
 from .episode_name import key_codes
 from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
     ATTRIBUTES,
+    KEY_COUNT,
     OLD_FILES,
     STREAM_ATTRIBUTES,
     VALUE_LIMIT,
@@ -27,11 +28,13 @@ from .info import (
     InfoText,
     code_key,
     entry_keys,
+    first_of,
     key_covers,
     key_owner,
     names_episodes,
     naming_keys,
     rekeyed,
+    shown_key,
     wide_key,
 )
 from .nfo import NFO_LIMIT
@@ -161,7 +164,10 @@ class Carryover:
             )
         if self._dropped:
             names = escaped(', '.join(self._dropped))
-            keys = escaped(', '.join(self._left_out_keys))
+            left_out = [
+                shown_key(key, quoted_if_needed) for key in self._left_out_keys
+            ]
+            keys = first_of(left_out, KEY_COUNT)
             raise _entries_stop(
                 f'kept videos without kept entries: {names}; '
                 'kept_entries leaves out an entry of each'
@@ -502,8 +508,11 @@ class Carryover:
                 'each kept video of such a key a rule that places it at its '
                 'own path or under another name'
             )
-        unheld = self._unheld_keys(folder, info, keys)
-        names = ', '.join(map(toml_value, unheld))
+        unheld = [
+            shown_key(key, toml_value)
+            for key in self._unheld_keys(folder, info, keys)
+        ]
+        names = first_of(unheld, KEY_COUNT)
         cannot = (
             f'; the rule cannot keep {names}, which also covers a video that '
             'the plan places'

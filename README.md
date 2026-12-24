@@ -2112,6 +2112,10 @@ changes no mode and no owner.
   which also covers a video that the plan places`.
   When `kept_entries` keeps an entry of a video and leaves out another one,
   the stop names the key: `kept_entries leaves out an entry of each: s01e03`.
+  This list, and the list after `the rule cannot keep`, name the first 20 keys
+  and then the count of the others, such as `and 3 more`. They show the first
+  300 characters of a key, and then `...`. The line `kept_entries` of the
+  printed rule holds each key as a whole.
   When the old file holds the own key of the
   video, `kept_entries` must keep that key, also when a kept range key
   covers the video. The old key of the file name of a kept video is the
