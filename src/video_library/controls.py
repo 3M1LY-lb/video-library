@@ -13,6 +13,9 @@ a filler or a variation selector.
 `controls_escaped` gives the form of a file that the tool reads back:
 it escapes the characters of `CONTROLS` only, so that a file keeps its
 bytes when the tool writes it again.
+
+`quoted_if_needed` and `quoted` give the form of an outside value in a
+sentence of the tool. Two different values have two different forms.
 """
 
 import re
@@ -22,12 +25,70 @@ CONTROLS = re.compile(
     r'\u202a-\u202e\u2066-\u2069]'
 )
 
+# The texts that `quoted_if_needed` shows without quote signs. The first
+# character is not a hyphen, so that a name does not look like an option.
+_PLAIN = re.compile(r'[0-9A-Za-z_./][0-9A-Za-z_./-]*')
 _CHECKED = re.compile(r'[^ -~]')
 _INVISIBLE = re.compile(
     r'[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u3164'
     r'\ufe00-\ufe0f\uffa0\U00013441\U00013442\U00016fe4\U0001d159'
     r'\U000e0100-\U000e01ef]'
 )
+
+
+def quoted_if_needed(text: str) -> str:
+    """Return a path, a folder name, a file name or an entry key for a line
+    of the tool.
+
+    Parameters
+    ----------
+    text
+        The name, as the drive or a file holds it.
+
+    Returns
+    -------
+    str
+        A text of ASCII letters, digits, `_`, `.`, `/` and `-` without a
+        hyphen first as it is, and each other text in the form that
+        `quoted` gives.
+    """
+    raise NotImplementedError
+
+
+def quoted(text: str) -> str:
+    """Return a text that a person types, for a line of the tool.
+
+    Parameters
+    ----------
+    text
+        The text, such as the match of a rule.
+
+    Returns
+    -------
+    str
+        The text in the form that `visible` gives, between single quote
+        signs, with a backslash before each quote sign in it. Python reads
+        the form back to `text`.
+    """
+    raise NotImplementedError
+
+
+def visible(text: str) -> str:
+    """Return `text` in the form that `escaped` gives, with each backslash
+    doubled, so that a typed `\\x1b` differs from ESC.
+
+    Parameters
+    ----------
+    text
+        An outside value.
+
+    Returns
+    -------
+    str
+        The text without a hidden character. Two different texts have two
+        different forms.
+    """
+    raise NotImplementedError
 
 
 def escaped(text: str) -> str:

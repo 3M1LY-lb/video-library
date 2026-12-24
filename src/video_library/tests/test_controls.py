@@ -1,15 +1,91 @@
+from string import ascii_letters, digits
 from sys import maxunicode
 from unicodedata import category
 from unicodedata import name as unicode_name
 from unittest import TestCase
 
-from video_library.controls import controls_escaped, escaped
+from video_library.controls import (
+    controls_escaped,
+    escaped,
+    quoted,
+    quoted_if_needed,
+    visible,
+)
 
 # Each is a punctuation mark or a symbol with a visible mark, so it shows
 # as it stands, although its Unicode name holds FILLER or BLANK.
 VISIBLE_MARKS = (
     '\u2422\ua8f9\U00010af6\U0001144e\U00011945\U00011c44\U00011c45\U00011f48'
 )
+
+
+class QuotedIfNeededTests(TestCase):
+    """Unit tests for video_library.controls.quoted_if_needed."""
+
+    def test_quoted_if_needed(t) -> None:
+        for name, text, expected in (
+            ('keeps a plain path', 'shows/tale_1/Tale-1.s01.mkv',
+             'shows/tale_1/Tale-1.s01.mkv'),
+            ('quotes a name with a space', 'Show X', "'Show X'"),
+            ('quotes a name with a semicolon', 'tale;x', "'tale;x'"),
+            ('quotes a name with a comma', 'tale,x', "'tale,x'"),
+            ('quotes a letter outside ASCII', 'talé', "'talé'"),
+            ('quotes a name with a hyphen first', '-tale', "'-tale'"),
+            ('quotes an empty name', '', "''"),
+            ('quotes a name with a line end last', 'tale\n', "'tale\\n'"),
+            ('quotes a name with a quote sign', "tale's", "'tale\\'s'"),
+            ('quotes a name with a backslash', 'tale\\x1b',
+             "'tale\\\\x1b'"),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = quoted_if_needed(text)
+                t.assertEqual(ret, expected)
+
+        plain = ascii_letters + digits + '_./'
+        for name, start, expected in (
+            ('keeps only these ASCII characters first', '', plain),
+            ('keeps only these ASCII characters later', 'a', plain + '-'),
+        ):
+            with t.subTest(name):
+                ret = {
+                    char
+                    for char in map(chr, range(128))
+                        if quoted_if_needed(start + char) == start + char
+                }  # fmt: skip
+                t.assertEqual(ret, set(expected))
+
+
+class QuotedTests(TestCase):
+    """Unit tests for video_library.controls.quoted."""
+
+    def test_quoted(t) -> None:
+        for name, text, expected in (
+            ('quotes a plain text', 'tale', "'tale'"),
+            ('quotes an empty text', '', "''"),
+            ('puts a backslash before a quote sign', "a'b", "'a\\'b'"),
+            ('keeps a double quote sign', 'a"b', "'a\"b'"),
+            ('doubles a backslash before a quote sign', "a\\'b",
+             "'a\\\\\\'b'"),
+            ('escapes a hidden character', 'a\t\u202eb',
+             "'a\\t\\u202eb'"),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = quoted(text)
+                t.assertEqual(ret, expected)
+
+
+class VisibleTests(TestCase):
+    """Unit tests for video_library.controls.visible."""
+
+    def test_visible(t) -> None:
+        for name, text, expected in (
+            ('keeps a text of visible characters', "Talé's x", "Talé's x"),
+            ('escapes a hidden character', 'a\x1b\u2800', 'a\\x1b\\u2800'),
+            ('doubles a backslash', 'a\\x1b', 'a\\\\x1b'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = visible(text)
+                t.assertEqual(ret, expected)
 
 
 class EscapedTests(TestCase):
