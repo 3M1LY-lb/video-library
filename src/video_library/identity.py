@@ -559,20 +559,24 @@ class Identity:
 
     def _has_name(self, name: str) -> bool:
         """Return whether the library folder name `name` has a form of
-        `_known_names`. The folder objects then tell which title it holds."""
-        return not self._known_names.isdisjoint(FolderName(name).forms)
+        `_known_names`, or is as a whole 1 of `_pin_names`. The folder
+        objects then tell which title it holds."""
+        return (
+            not self._known_names.isdisjoint(FolderName(name).forms)
+            or slug(name) in self._pin_names
+        )
 
     @cached_property
     def _known_names(self) -> set[str]:
         """The `joined` form of each name by which the cache finds the title
         of its entry: each title, and the name of each pin."""
-        pins = self._cache.pin_names(self._kind.cache, self._answer.entry.id)
-        return self._answer.entry.joined_names.union(map(joined, pins))
+        pins = map(joined, self._pin_names)
+        return self._answer.entry.joined_names.union(pins)
 
     @cached_property
     def _pin_names(self) -> list[str]:
         """The name form of each pin of the cache entry."""
-        raise NotImplementedError
+        return self._cache.pin_names(self._kind.cache, self._answer.entry.id)
 
     @cached_property
     def _table(self) -> str:

@@ -261,12 +261,13 @@ def _show_ids(
 def _readings(cache: Cache, names: list[Name]) -> Iterator[Name]:
     """Yield the readings of each of `names`: the words with their year,
     then the words and the year as 1 title. A pin leaves only its own
-    reading, and the pin of the title goes first."""
+    reading, and the pin of the title goes first. Without words, only a pin
+    reads the year as the title."""
     for words, year in names:
         whole = f'{words} {year}'
         if year is not None and cache.is_pinned('tv', whole):
             yield whole, None
             continue
         yield words, year
-        if year is not None and not cache.is_pinned('tv', words):
+        if words and year is not None and not cache.is_pinned('tv', words):
             yield whole, None

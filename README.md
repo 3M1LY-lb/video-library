@@ -3833,7 +3833,9 @@ year. When the cache holds no show for the words before the year word, it
 looks for the whole name as a title, such as `show.2001` for the show
 `Show 2001`. When both find a show of their own, it asks the question of
 the year word (see [`identify`](#identify)). A pin of the whole folder
-name, or else a pin of the words, decides. The command does not look for
+name, or else a pin of the words, decides. Only a pin finds the show of a
+name that holds a year beside a title without a Latin letter or a digit,
+such as `shows/!!.2001`. The command does not look for
 the whole name while an entry of the words is expired, or while an entry
 does not load.
 A `skipped:` line on the standard error names each such damaged entry.
