@@ -20,6 +20,7 @@ HDR_NAMES = {
 FORMAT_NAMES = {'MLP FBA': 'TrueHD'}
 LAYOUTS = {1: '1.0', 2: '2.0', 6: '5.1', 8: '7.1'}
 _NUMBER = re.compile(r'[0-9]{1,9}')
+_TRACK = re.compile(r'[^:]*:[^:]*:([0-9]{1,9}( / [0-9]{1,9})?)?:.*')
 
 
 class Track(NamedTuple):
@@ -217,7 +218,11 @@ class StreamRow:
     @property
     def faults(self) -> list[str]:
         """What is out of form in the row, none for a row in form."""
-        return [*self._number_faults, *self._size_faults]
+        return [
+            *self._number_faults,
+            *self._size_faults,
+            *self._track_faults,
+        ]
 
     @property
     def _number_faults(self) -> list[str]:
@@ -249,12 +254,19 @@ class StreamRow:
     @property
     def _track_faults(self) -> list[str]:
         """The fault of each audio track out of form."""
-        raise NotImplementedError
+        return [
+            f'holds an audio track out of form: {escaped(cell)}, for '
+            f'{escaped(self.path)}; give each track as '
+            '<Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, '
+            "as 8 / 6, or empty, and with ' | ' only between 2 tracks"
+            for cell in self._track_cells
+                if not _TRACK.fullmatch(cell)
+        ]  # fmt: skip
 
     @cached_property
     def _track_cells(self) -> list[str]:
         """The text of each audio track."""
-        raise NotImplementedError
+        return [cell for cell in self._fields['audio'].split(' | ') if cell]
 
     @property
     def container(self) -> str:
@@ -386,8 +398,7 @@ class StreamRow:
     @cached_property
     def _tracks(self) -> list[Track]:
         """The audio tracks."""
-        cells = filter(None, self._fields['audio'].split(' | '))
-        parts = (cell.split(':', 3) for cell in cells)
+        parts = (cell.split(':', 3) for cell in self._track_cells)
         return [
             Track(language, name, _channel_count(channels), title)
             for language, name, channels, title in parts
