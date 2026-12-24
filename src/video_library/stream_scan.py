@@ -316,9 +316,7 @@ def _row_of(
             reading = reader.read(file, extension, video.size)
             if reading.cells is None:
                 late = reading.cause is Cause.NO_ANSWER
-                raise _FailedRead(
-                    reading.cause, of_drive=late, of_video=not late
-                )
+                raise _FailedRead(reading.cause, of_drive=late, of_video=True)
             if _state_of(file) != state:
                 raise _FailedRead('changed during the read')
     except ReadRefusal as refusal:
@@ -344,7 +342,7 @@ class _FailuresInARow(ValueError):
 class _FailedRead(Exception):
     """A video without a row. The message is the cause. `outdated`: only
     a new save file ends the failure. `of_drive`: a fault of the whole drive
-    can give it. `of_video`: a damaged video can give it at each read."""
+    can give it. `of_video`: the video itself can give it at each read."""
 
     def __init__(
         self,

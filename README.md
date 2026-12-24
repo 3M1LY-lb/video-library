@@ -3228,7 +3228,7 @@ The lines of a run, in order:
 The exit code is 0 when each video in scope has a row. It is 1 at a stop,
 and when a video has no row. The last line is then, for example,
 `inspect stopped: 1 video without a row; run the same command again to read
-it.` When the reader gave no facts of a video, other than at its time limit,
+it.` When the reader gave no facts of a video, also at its time limit,
 the line goes on after `read it`: `; if a read fails again, play that video;
 plan runs without its row.` When only a new save file ends a failure, the line is
 `inspect stopped: 1 video without a row; run inspect scan to a new save file,
