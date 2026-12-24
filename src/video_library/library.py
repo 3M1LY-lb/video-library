@@ -60,6 +60,15 @@ _UNPLANNED_STOP = (
     'unplanned files: {}; give each an action rule above each rule that '
     'fits it'
 )
+# A layout word in a form of a release name: an optional half word, such as
+# the `half` of `half.sbs`, then the layout, in words joined by dots.
+_LAYOUT = r'(h(?:alf)?\.?)?(sbs|tab|ou)(?![^.])'
+_LAYOUT_FORM = re.compile(rf'(?<![^.]){_LAYOUT}')
+# The `3d` that a name joins to a layout word, such as `3dsbs`.
+_JOINED_3D = re.compile(rf'(?<![^.])3d(?={_LAYOUT})')
+# A half word before a full layout word that is also a word of titles.
+_TITLE_HALF = re.compile(r'(?<![^.])h(?:alf)?\.(?=(?:tab|ou)(?![^.]))')
+_HALF_WORDS = frozenset(('hsbs', 'htab'))
 # A 3D label in the old order with an over-under word, such as `.ou.3d`,
 # with the dot that joins it to a stem. `LABEL_3D_PART` reads the old
 # order with a layout word.
@@ -2235,9 +2244,25 @@ def label_3d(name: str) -> str:
     -------
     str
         The last 3D part of `name` in the order `3d.<layout>`, because a
-        label follows the title, or an empty text without a 3D part.
+        label follows the title. Without a 3D part, the last half layout
+        word gives the label, because it names a 3D layout alone, or the
+        text is empty. The 2 words of `half.tab` or `half.ou` name a layout
+        only beside a word `3d` in `name`. An over-under word counts as `tab`
+        (`_LAYOUT_FORM`).
     """
-    raise NotImplementedError
+    words = _JOINED_3D.sub('3d.', re.sub('[^a-z0-9]+', '.', name.lower()))
+    if '3d' not in words.split('.'):
+        words = _TITLE_HALF.sub('', words)
+    text = _LAYOUT_FORM.sub(_layout_word, words)
+    halves = [f'3d.{word}' for word in text.split('.') if word in _HALF_WORDS]
+    parts = _parts_3d(text) or halves
+    return parts[-1] if parts else ''
+
+
+def _layout_word(form: re.Match[str]) -> str:
+    """Return the word of `LAYOUT_WORDS` of a match of `_LAYOUT_FORM`."""
+    half = 'h' if form[1] else ''
+    return f'{half}{form[2].replace("ou", "tab")}'
 
 
 def stands_beside_plain(label: str) -> bool:
