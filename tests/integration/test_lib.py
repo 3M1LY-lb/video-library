@@ -2978,6 +2978,159 @@ class WritePlanTests(TestCase):
                 f'move\t{subtitle}\tshows/show.x/show.x.s01e02.en.srt\t', rows
             )
 
+    def test_subtitle_of_a_key_folder_beside_two_copies(t) -> None:
+        show = "show = 'show.x'\nregular_seasons = 1\n"
+        film = "movie = 'film.one.2001'\n"
+        ruling = (
+            "[[ruling]]\nid = 'copies-show.x.s01e02'\n"
+            "question = 'q'\noutcome = 'both'\n"
+        )
+        for title, name, folder, keys, episode in (
+            ('episode', 'Show.X.S01E02', 'shows/show.x/show.x.s01e02.pilot',
+             f"{show}title = 'pilot'\n", ruling),
+            ('film', 'Film.One.2001', 'movies/film.one.2001/film.one.2001',
+             film, ''),
+            ('film with an episode code', 'Show.X.S01E02',
+             'movies/film.one.2001/film.one.2001', film, ''),
+        ):  # fmt: skip
+            videos = [f'in/{name}.one.mkv', f'in/{name}.two.mkv']
+            subtitle = f'in/Subs/{name}/2_English.srt'
+            rest = show if title == 'episode' else film
+            rules = (
+                f"[[rule]]\nmatch = '^in/{name}[.]one'\nlabel = 'one'\n{keys}"
+                f"[[rule]]\nmatch = '^in/{name}[.]two'\nlabel = 'two'\n{keys}"
+                f"[[rule]]\nmatch = '^in/'\n{rest}{episode}"
+            )
+            alone = f"[[rule]]\nmatch = '^{subtitle}$'\n"
+            stop = (
+                f'cannot choose a copy for the subtitle: {subtitle}; '
+                f'{", ".join(videos)}; give the subtitle alone a rule with '
+                "the label of its copy, or with action = 'keep' or 'remove', "
+                'above each rule that fits it'
+            )
+
+            with t.subTest('takes the copy that the key names', title=title):
+                named = f'in/Subs/{name}.two/2_English.srt'
+                t.inputs['listing'].write_text(listing_of([*videos, named]))
+                t.inputs['catalog'].write_text(rules)
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(f'move\t{named}\t{folder}.two.en.srt\t', rows)
+
+            pair = [f'in/{name}.Extended.1080p.mkv', f'in/{name}.WEB.mkv']
+            group = [f'in/{name}.Extended-GRP.mkv', f'in/{name}-GRP.mkv']
+            plain = (
+                f"[[rule]]\nmatch = '^in/{name}([.]WEB|-GRP)'\n{keys}"
+                f"[[rule]]\nmatch = '^in/{name}[.]Extended'\n{keys}"
+                "label = 'extended'\n"
+            )
+            for copies, key, new in (
+                (pair, name, f'{folder}.en.srt'),
+                (pair, f'{name}.Extended', f'{folder}.extended.en.srt'),
+                (group, name, f'{folder}.en.srt'),
+                (group, f'{name}.Extended', f'{folder}.extended.en.srt'),
+            ):
+                with t.subTest('a plain copy', copies=copies, key=key):
+                    path = f'in/Subs/{key}/2_English.srt'
+                    t.inputs['listing'].write_text(listing_of([*copies, path]))
+                    t.inputs['catalog'].write_text(plain + rules)
+
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                    rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                    t.assertIn(f'move\t{path}\t{new}\t', rows)
+
+            for other, key, new in (
+                ('Alpha.S01E02-GRP', 'Alpha.S01E02',
+                 'other/pack/alpha.s01e02-grp.en.srt'),
+                (f'{name}.Extended.Bonus', f'{name}.Extended',
+                 f'{folder}.extended.en.srt'),
+            ):  # fmt: skip
+                with t.subTest('beside another video', title=title, key=key):
+                    path = f'in/Subs/{key}/2_English.srt'
+                    paths = [f'in/{other}.mkv', *group, path]
+                    t.inputs['listing'].write_text(listing_of(paths))
+                    t.inputs['catalog'].write_text(
+                        "[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n"
+                        "[[rule]]\nmatch = '^in/(?=Alpha|[^/]*Bonus)'\n"
+                        f"other = 'other/pack'\n{plain}{rules}"
+                    )
+
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                    rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                    t.assertIn(f'move\t{path}\t{new}\t', rows)
+
+            t.inputs['listing'].write_text(listing_of([*videos, subtitle]))
+            for case, own in (
+                ('no label', ''),
+                ('the label of no copy', f"{alone}label = 'three'\n{rest}"),
+            ):
+                with t.subTest('stops', title=title, case=case):
+                    t.inputs['catalog'].write_text(own + rules)
+
+                    with t.assertRaises(ValueError) as caught:
+                        write_plan(
+                            **t.inputs, verified_on='2001-02-03', out=t.out
+                        )
+
+                    t.assertEqual(str(caught.exception), stop)
+
+            for case, own, row in (
+                ('the label', f"{alone}label = 'two'\n{rest}",
+                 f'move\t{subtitle}\t{folder}.two.en.srt\t'),
+                ('keep', f"{alone}action = 'keep'\n",
+                 f'keep\t{subtitle}\t{subtitle}\t'),
+                ('remove', f"{alone}action = 'remove'\n",
+                 f'remove\t{subtitle}\t_removed/{subtitle}\t'),
+            ):  # fmt: skip
+                with t.subTest('the way out', title=title, case=case):
+                    t.inputs['catalog'].write_text(own + rules)
+                    plan = t.out / 'plan.tsv'
+
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                    rows = plan.read_text().splitlines()
+                    problems = check_plan(
+                        t.inputs['listing'], plan, catalog=t.inputs['catalog']
+                    ).problems
+
+                    t.assertIn(row, rows)
+                    t.assertEqual(problems, [])
+
+    def test_other_files_of_a_key_folder_beside_two_copies(t) -> None:
+        videos = ['in/film.one.mkv', 'in/film.two.mkv']
+        picture, nfo = 'in/Subs/film/x-poster.jpg', 'in/Subs/film/x.nfo'
+        texts = {nfo: '<movie><title>Film One</title></movie>'}
+        catalog = ''.join(
+            f"[[rule]]\nmatch = '^in/film[.]{label}'\nlabel = '{label}'\n"
+            "movie = 'film.one.2001'\n"
+            for label in ('one', 'two')
+        )
+        catalog += "[[rule]]\nmatch = '^in/'\nmovie = 'film.one.2001'\n"
+
+        with t.subTest('a picture takes the name of its rule'):
+            t.inputs['listing'].write_text(listing_of([*videos, picture]))
+            t.inputs['catalog'].write_text(catalog)
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                f'move\t{picture}\t'
+                'movies/film.one.2001/film.one.2001-poster.jpg\t',
+                rows,
+            )
+
+        with t.subTest('a .nfo file has no video'):
+            inputs = listed_inputs(t.root, texts, [*videos, nfo], catalog)
+
+            with t.assertRaisesRegex(
+                ValueError, f'^[.]nfo file without a video: {nfo}; '
+            ):
+                write_plan(**inputs, verified_on='2001-02-03', out=t.out)
+
     def test_artwork_beside_the_nfo_file_of_its_video(t) -> None:
         picture, nfo = 'in/film.ext-poster.jpg', 'in/film.ext.nfo'
         texts = {nfo: '<movie><title>Film One</title></movie>'}

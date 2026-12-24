@@ -4627,6 +4627,122 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(Library, '_plain_copy', autospec=True)
+    @patch.object(Library, '_key_copies', autospec=True)
+    def test__key_copy(t, key_copies: Mock, plain_copy: Mock) -> None:
+        one, two, three, other = (
+            'F/X\t.one.a.mkv',
+            'F/X\t.two.a.mkv',
+            'F/X\t.three.a.mkv',
+            'F/X\t.two.Bonus.mkv',
+        )
+        path = 'F/Subs/X\t/a.srt'
+        t.library._rules = {
+            one: rule(show='x', label='one'),
+            two: rule(show='x', label='two'),
+            three: rule(show='x', label='two'),
+        }
+
+        for name, key, copies, own, plain, expected in (
+            ('returns no copy of 1 video', 'X\t', [one], None, '', ''),
+            ('returns the copy with the label of the rule', 'X\t.one',
+             [one, two], rule(label='two'), one, two),
+            ('returns the plain copy without a label', 'X\t', [one, two],
+             rule(show='x'), two, two),
+            ('returns the copy that the key names beside the plain copy',
+             'X\t.two', [one, two], None, one, two),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library._rules[path] = own
+                key_copies.return_value = copies
+                plain_copy.return_value = plain
+
+                ret = t.library._key_copy(path, key, [one, two, three, other])
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('returns the plain copy without a rule'):
+            t.library._rules[path] = None
+            key_copies.return_value = [one, two]
+            plain_copy.reset_mock()
+            plain_copy.return_value = one
+
+            ret = t.library._key_copy(path, 'X\t', [one, two, three])
+
+            t.assertEqual(ret, one)
+            plain_copy.assert_called_once_with(
+                t.library, rule(show='x'), [one, two]
+            )
+
+        for name, key, copies, own, plain in (
+            ('no label and no plain copy', 'X\t', [one, two], None, ''),
+            ('a key that names no copy', 'Z', [one, two], None, one),
+            ('a label of no copy', 'X\t', [one, two], rule(label='four'), one),
+            ('a label of 2 copies', 'X\t', [one, two, three],
+             rule(label='two'), one),
+        ):  # fmt: skip
+            with t.subTest('raises ValueError', name=name):
+                t.library._rules[path] = own
+                key_copies.return_value = copies
+                plain_copy.return_value = plain
+
+                with t.assertRaises(ValueError) as caught:
+                    t.library._key_copy(path, key, copies)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'cannot choose a copy for the subtitle: '
+                    'F/Subs/X\\t/a.srt; '
+                    f'{", ".join(copies)}; give the subtitle alone a rule '
+                    "with the label of its copy, or with action = 'keep' or "
+                    "'remove', above each rule that fits it".replace(
+                        '\t', '\\t'
+                    ),
+                )
+
+    def test__key_copies(t) -> None:
+        one, two, three = 'F/X.S01E02.a.mkv', 'F/X.S01E02.b.mkv', 'F/X.mkv'
+        videos = [one, two, three]
+        ruled = dict.fromkeys(videos, 'copies-x.s01e02')
+        t.library._ruled_ids = frozenset({'copies-x.s01e02'})
+
+        for name, key, kind, title, cases, expected in (
+            ('ruled copies of the episode', 'X.S01E02', 'episode',
+             {'show': 'x'}, ruled, [one, two]),
+            ('no copies of an open case', 'X.S01E02', 'episode',
+             {'show': 'x'}, dict.fromkeys(videos, 'open'), []),
+            ('no copies of a show without an episode', 'X', 'episode',
+             {'show': 'x'}, ruled, []),
+            ('videos of a film with the episode', 'X.S01E02', 'movie',
+             {'movie': 'x'}, {}, [one, two]),
+            ('each video of a film without an episode', 'X', 'movie',
+             {'movie': 'x'}, {}, videos),
+        ):  # fmt: skip
+            with t.subTest('returns', name=name):
+                t.library._placements = dict.fromkeys(videos, placement(kind))
+                t.library._rules = dict.fromkeys(videos, rule(**title))
+                t.library._copy_cases = cases
+
+                ret = t.library._key_copies(key, videos)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('returns no copies of 1 video of the episode'):
+            ret = t.library._key_copies('X.S01E02', [one, three])
+            t.assertEqual(ret, [])
+
+        with t.subTest('returns no videos of 2 films'):
+            t.library._placements = dict.fromkeys(videos, placement('movie'))
+            t.library._rules = {
+                one: rule(movie='x'),
+                two: rule(movie='y'),
+                three: rule(movie='x'),
+            }
+
+            ret = t.library._key_copies('X', videos)
+
+            t.assertEqual(ret, [])
+
     @patch.object(Library, '_found_video', autospec=True)
     def test__picture_videos(t, found_video: Mock) -> None:
         found_video.side_effect = lambda _, path, stem: {

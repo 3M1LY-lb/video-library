@@ -2106,6 +2106,31 @@ class Library:
             )
         return list(titles) or videos
 
+    def _key_copy(self, path: str, key: str, videos: list[str]) -> str:
+        """Return the copy of `_key_copies` that takes the subtitle at
+        `path` in the folder `key`, or '' without 2 copies. No video of
+        `videos` has the key as its stem.
+
+        The `label` of the rule of the subtitle names the copy. Without
+        `label`, only a copy whose stem starts with the key counts: the
+        plain copy beside labelled copies (`_plain_copy`), or else the one
+        copy of that kind.
+
+        Raises
+        ------
+        ValueError
+            The label is not the label of exactly 1 copy, or the rule has
+            no label and the key gives no copy.
+        """
+        raise NotImplementedError
+
+    def _key_copies(self, key: str, videos: list[str]) -> list[str]:
+        """Return the copies among `videos` that the folder `key` of a
+        subtitle can mean: the copies of its episode in a ruled case, or the
+        videos of 1 film with that episode. A key without an episode can
+        mean each video of 1 film."""
+        raise NotImplementedError
+
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
         show of the rule of a file, or ''.
