@@ -49,6 +49,11 @@ class PlanRows:
         return [row.old for row in self.library_rows if row.ruling]
 
     @property
+    def open_rows(self) -> list[Row]:
+        """The rows with an open ruling, which `apply` holds back."""
+        raise NotImplementedError
+
+    @property
     def library_rows(self) -> list[Row]:
         """The rows that move or create a file outside `_removed`."""
         return [

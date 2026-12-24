@@ -34,6 +34,9 @@ class PlanRowsTests(TestCase):
         t.plan_rows._rows = [
             Row('move', 'a.mkv', 'folder/a.mkv', ''),
             Row('delete', 'b.mkv', '', ''),
+            Row('move', 'c.mkv', 'folder/c.mkv', 'case'),
+            Row('remove', 'd.mkv', '_removed/d.mkv', 'case'),
+            Row('delete', 'e.mkv', '', 'case'),
         ]
 
         ret = t.plan_rows.paths
@@ -77,6 +80,19 @@ class PlanRowsTests(TestCase):
         ret = t.plan_rows.held
 
         t.assertEqual(ret, ['shows/x/a.mkv', ''])
+
+    def test_open_rows(t) -> None:
+        moved = Row('move', 'a.mkv', 'folder/a.mkv', 'case')
+        deleted = Row('delete', 'b.mkv', '', 'case')
+        t.plan_rows._rows = [
+            moved,
+            deleted,
+            Row('remove', 'c.mkv', '_removed/c.mkv', ''),
+        ]
+
+        ret = t.plan_rows.open_rows
+
+        t.assertEqual(ret, [moved, deleted])
 
     def test_kept(t) -> None:
         t.plan_rows._rows = [

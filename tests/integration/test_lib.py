@@ -9304,6 +9304,46 @@ class CheckPlanTests(TestCase):
                 heads = [line.partition(';')[0] for line in ret]
                 t.assertEqual(heads, expected)
 
+    def test_library_open_rulings(t) -> None:
+        video, ten = 'shows/x/x.s01e01.mkv', 'shows/x/x.s01e10.mkv'
+        film = 'movies/f.2001/f.2001'
+        rows = (
+            ('move', video, 'shows/x/x.s01e001.mkv'),
+            ('remove', video, f'_removed/{video}'),
+            ('delete', video, ''),
+            ('move', 'staging/1.mkv', video),
+        )
+        widths = 'episode numbers of 2 and 3 digits in shows/x: '
+        stems = 'stem x.s01e01 names 2 videos in shows/x: '
+        prefix = 'stem x.s01e10 is a prefix of x.s01e100 in shows/x'
+        for library, row, new, expected in (
+            *((video, row, 'shows/x/x.s01e002.mkv',
+               [f'{widths}x.s01e01.mkv, x.s01e002.mkv']) for row in rows),
+            *((video, row, 'shows/x/x.s01e01.mp4',
+               [f'{stems}x.s01e01.mkv, x.s01e01.mp4']) for row in rows),
+            *((video, row, 'shows/x/x.s01e01.en.srt', []) for row in rows),
+            (ten, ('remove', ten, f'_removed/{ten}'), 'shows/x/x.s01e100.mkv',
+             [f'{widths}x.s01e10.mkv, x.s01e100.mkv', prefix]),
+            (ten, ('move', 'staging/1.mkv', ten), 'shows/x/x.s01e100.mkv',
+             [f'{widths}x.s01e10.mkv, x.s01e100.mkv', prefix]),
+            (f'{film}.ca.mkv', ('delete', f'{film}.ca.mkv', ''),
+             f'{film}.da.mkv',
+             ['Kodi stacks f.2001.ca.mkv and f.2001.da.mkv in movies/f.2001']),
+        ):  # fmt: skip
+            with t.subTest(row=row, new=new):
+                staged = f'staging/0.{new.rpartition(".")[2]}'
+                t.listing.write_text(listing_of([row[1], staged]))
+                t.plan.write_text(
+                    '\t'.join((*row, 'case'))
+                    + f'\nmove\t{staged}\t{new}\t\nrmdir\tstaging\t\t\n'
+                )
+
+                ret = t.problems_beside([library])
+
+                # The way out after the names has its own test.
+                heads = [line.partition(';')[0] for line in ret]
+                t.assertEqual(heads, expected)
+
     def test_library_film_of_a_collection(t) -> None:
         folder = 'movies/c/010.0.f.2001'
         t.listing.write_text('')
@@ -9335,6 +9375,11 @@ class CheckPlanTests(TestCase):
         t.plan.write_text(plan)
         if library is None:
             return check_plan(t.listing, t.plan).problems
+        return t.problems_beside(library)
+
+    def problems_beside(t, library: list[str]) -> list[str]:
+        """Return the problems of the plan, checked with a new save file of
+        the paths `library`."""
         table = t.plan.with_name('library.tsv')
         table.write_text(listing_of(library))
         batch = t.plan.with_name('library.json')

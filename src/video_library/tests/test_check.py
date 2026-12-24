@@ -1250,6 +1250,20 @@ class PlanCheckTests(TestCase):
             {'folder': ['first', 'second.title', 'kept'], 'other': ['third']},
         )
 
+    def test__present_paths(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'folder/a.mkv', 'case'),
+            Row('remove', 'b.mkv', '_removed/b.mkv', ''),
+            Row('keep', 'folder/c.mkv', 'folder/c.mkv', ''),
+        ]
+        t.plan_check._standing = Mock(
+            spec=['paths'], paths=['folder/a.mkv', 'folder/d.mkv']
+        )
+
+        ret = t.plan_check._present_paths
+
+        t.assertEqual(ret, ['folder/a.mkv', 'folder/c.mkv', 'folder/d.mkv'])
+
     def test__present_stems(t) -> None:
         t.plan_check._rows = [
             Row('move', 'first.mkv', 'folder/first.mkv', ''),
@@ -2730,6 +2744,30 @@ class PlanCheckTests(TestCase):
                 )
                 t.plan_check._standing.holds.assert_called_once_with(
                     'shows/show.one/INFO.yaml'
+                )
+
+        for old, new in (
+            ('shows/show.one/s01/Show.One.S01E01.mkv', '_removed/a.mkv'),
+            ('staging/a.mkv', 'shows/show.one/s01/show.one.s01e01.mkv'),
+        ):
+            with t.subTest('names the row with an open ruling', old=old):
+                t.plan_check._standing = Mock(
+                    spec=['paths'],
+                    paths=['shows/show.one/s01/show.one.s01e01.mkv'],
+                )
+                t.plan_check._rows = [
+                    Row('move', 'staging/b.mkv', 'shows/show.one/b.mkv', 'b'),
+                    Row('move', old, new, 'case'),
+                ]
+
+                ret = t.plan_check._width_way_out(folder, names)
+
+                t.assertEqual(
+                    ret,
+                    (
+                        f'; the row of "{old}" has an open ruling: answer it '
+                        'in the catalog, and run plan again'
+                    ),
                 )
 
     @patch(f'{SRC}._widths_by_folder', autospec=True)
