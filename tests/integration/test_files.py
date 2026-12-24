@@ -644,6 +644,19 @@ class PlanFolderTests(TestCase):
         )
         t.assertEqual(sorted(t.root.rglob('*')), [letter.parent, letter])
 
+    def test_removes_the_old_preview_before_the_first_plan_file(t) -> None:
+        t.plan_folder.write({'plan.tsv': 'old\n'}, preview={'.nomedia': ''})
+
+        with (
+            before_file('PLAN.txt', lambda: None),
+            t.assertRaisesRegex(OSError, 'No space left on device'),
+        ):
+            t.plan_folder.write(
+                {'plan.tsv': 'new\n', 'PLAN.txt': 'new\n'}, preview={}
+            )
+
+        t.assertEqual(os.listdir(t.root), ['plan.tsv'])
+
     def test_refuses_a_linked_folder(t) -> None:
         outside = t.root.parent / 'outside'
         outside.mkdir()

@@ -666,6 +666,38 @@ class PlanFolderTests(TestCase):
                 'remove the preview folder',
             )
 
+    @patch(f'{SRC}.shutil', autospec=True)
+    @patch.object(PlanFolder, '_file', autospec=True)
+    @patch.object(PlanFolder, '_folder', autospec=True)
+    def test__write(
+        t, _folder: MagicMock, _file: MagicMock, shutil: Mock
+    ) -> None:
+        steps = Mock(spec=['_folder', '_file', 'rmtree'])
+        steps.attach_mock(_folder, '_folder')
+        steps.attach_mock(_file, '_file')
+        steps.attach_mock(shutil.rmtree, 'rmtree')
+        preview = PurePosixPath('preview')
+
+        t.plan_folder._write(3, {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'})
+
+        t.assertEqual(
+            steps.mock_calls,
+            [
+                call.rmtree(preview, ignore_errors=True, dir_fd=3),
+                call._file(
+                    t.plan_folder, 3, PurePosixPath('plan.tsv'), 'a',
+                    'plan file',
+                ),
+                call._folder(t.plan_folder, 3, preview),
+                call._folder(t.plan_folder, 3, preview),
+                call._folder(t.plan_folder, 3, preview / 'x'),
+                call._file(
+                    t.plan_folder, 3, preview / 'x/INFO.yaml', 'b',
+                    'preview file',
+                ),
+            ],
+        )  # fmt: skip
+
     @patch(f'{SRC}.folder_below', autospec=True)
     @patch(f'{SRC}.os', autospec=True)
     def test__folder(t, os: Mock, folder_below: MagicMock) -> None:
