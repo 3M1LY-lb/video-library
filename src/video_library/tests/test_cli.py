@@ -258,7 +258,7 @@ class MainTests(TestCase):
 
         drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
                  '--journal', 'j.tsv']  # fmt: skip
-        run = drive_run.return_value
+        run = drive_run.return_value.__enter__.return_value
         for arguments, setup, expected_code, expected_text in (
             (['preflight', *drive, '--scope', 's'],
              {'failures': [], 'step_count': 4}, 0,

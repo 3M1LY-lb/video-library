@@ -5,6 +5,7 @@ import sys
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
 from collections.abc import Iterator
+from contextlib import ExitStack
 from datetime import (
     UTC,
     date,
@@ -892,7 +893,7 @@ def _drive(arguments: Namespace) -> int:
 
 
 def _drive_command(arguments: Namespace) -> int:
-    """Run one drive command and print its lines and its summary."""
+    """Check the plan of one drive command, and run the command."""
     command = arguments.command
     if command in CHECKED:
         try:
@@ -913,11 +914,20 @@ def _drive_command(arguments: Namespace) -> int:
             return _report(problems, 'check', '')
     inputs = [getattr(arguments, name) for name in DRIVE_INPUTS]
     scope = getattr(arguments, 'scope', None) or ''
-    try:
-        run = drive_run(*inputs, scope=scope)
-    except ValueError as stop:
-        _print(f'run stopped: {stop}')
-        return 1
+    with ExitStack() as stack:
+        # The clause below takes a ValueError of the start, not of the run.
+        try:
+            run = stack.enter_context(drive_run(*inputs, scope=scope))
+        except ValueError as stop:
+            _print(f'run stopped: {stop}')
+            return 1
+        return _run_command(run, arguments, scope)
+
+
+def _run_command(run: DriveRun, arguments: Namespace, scope: str) -> int:
+    """Run one drive command on `run`, whose scope is `scope`, and print
+    its lines and its summary."""
+    command = arguments.command
     real = getattr(arguments, 'real', False)
     if scope and not run.step_count:
         _print(f'scope selects no row: {scope}')

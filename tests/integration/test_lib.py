@@ -1780,7 +1780,9 @@ class WritePlanTests(TestCase):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
             problems = check_plan(t.inputs['listing'], plan).problems
-            run = drive_run(t.inputs['listing'], plan, t.root, t.journal)
+            run = t.enterContext(
+                drive_run(t.inputs['listing'], plan, t.root, t.journal)
+            )
             failures = run.failures
 
             t.assertEqual(
@@ -1818,7 +1820,9 @@ class WritePlanTests(TestCase):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
             problems = check_plan(t.inputs['listing'], plan).problems
-            run = drive_run(t.inputs['listing'], plan, t.root, t.journal)
+            run = t.enterContext(
+                drive_run(t.inputs['listing'], plan, t.root, t.journal)
+            )
             failures = run.failures
 
             t.assertEqual(
@@ -1853,7 +1857,9 @@ class WritePlanTests(TestCase):
             write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
             rows = plan.read_text().splitlines()
             problems = check_plan(t.inputs['listing'], plan).problems
-            run = drive_run(t.inputs['listing'], plan, root, t.journal)
+            run = t.enterContext(
+                drive_run(t.inputs['listing'], plan, root, t.journal)
+            )
             failures = run.failures
 
             t.assertEqual(
@@ -2287,7 +2293,9 @@ class WritePlanTests(TestCase):
                 os.utime(root / path, ns=(0, 0))
             before = drive_files(root)
             journal = folder / 'journal.tsv'
-            run = drive_run(inputs['listing'], plan, root, journal)
+            run = t.enterContext(
+                drive_run(inputs['listing'], plan, root, journal)
+            )
 
             failures = run.failures
 
@@ -3394,7 +3402,9 @@ class WritePlanTests(TestCase):
                 os.utime(root / path, ns=(0, 0))
             before = drive_files(root)
             journal = folder / 'journal.tsv'
-            run = drive_run(inputs['listing'], plan, root, journal)
+            run = t.enterContext(
+                drive_run(inputs['listing'], plan, root, journal)
+            )
 
             failures = run.failures
 
@@ -3558,7 +3568,9 @@ class WritePlanTests(TestCase):
                 os.utime(root / path, ns=(0, 0))
             before = drive_files(root)
             journal = folder / 'journal.tsv'
-            run = drive_run(inputs['listing'], plan, root, journal)
+            run = t.enterContext(
+                drive_run(inputs['listing'], plan, root, journal)
+            )
 
             failures = run.failures
 
@@ -4754,7 +4766,9 @@ class WritePlanTests(TestCase):
             t.assertEqual(blocks[2:], ['entries: 1', OPEN_COPIES_RULING])
 
         with t.subTest('a full preflight reports each held row'):
-            run = drive_run(inputs['listing'], plan, root, journal)
+            run = t.enterContext(
+                drive_run(inputs['listing'], plan, root, journal)
+            )
 
             failures = run.failures
 
@@ -4839,8 +4853,10 @@ class WritePlanTests(TestCase):
             )
 
         with t.subTest('a scoped real run after the check moves the film'):
-            scoped = drive_run(
-                inputs['listing'], plan, root, journal, 'movies/film.2002'
+            scoped = t.enterContext(
+                drive_run(
+                    inputs['listing'], plan, root, journal, 'movies/film.2002'
+                )
             )
 
             problems = check_plan(inputs['listing'], plan).problems
@@ -5226,7 +5242,9 @@ class WritePlanTests(TestCase):
             with t.subTest(f'{name}: the plan passes the check and preflight'):
                 write_plan(**inputs, verified_on='2001-02-03', out=out)
                 journal = folder / 'journal.tsv'
-                run = drive_run(inputs['listing'], plan, root, journal)
+                run = t.enterContext(
+                    drive_run(inputs['listing'], plan, root, journal)
+                )
 
                 problems = check_plan(inputs['listing'], plan).problems
                 failures = run.failures
@@ -6031,7 +6049,9 @@ class WritePlanTests(TestCase):
                     os.utime(root / path, ns=(0, 0))
                 before = drive_files(root)
                 journal = folder / 'journal.tsv'
-                run = drive_run(inputs['listing'], plan, root, journal)
+                run = t.enterContext(
+                    drive_run(inputs['listing'], plan, root, journal)
+                )
 
                 failures = run.failures
 

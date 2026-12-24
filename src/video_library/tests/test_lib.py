@@ -343,13 +343,14 @@ class DriveRunTests(TestCase):
             plan: sentinel.plan_lines,
         }.get
 
-        ret = drive_run(
+        with drive_run(
             sentinel.listing,
             plan,
             sentinel.root,
             sentinel.journal,
             scope='shows/x',
-        )
+        ) as ret:
+            pass
 
         t.assertIs(ret, run.return_value)
         listing.assert_called_once_with(sentinel.listing_lines)

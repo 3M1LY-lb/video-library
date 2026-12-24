@@ -1,6 +1,7 @@
 """The functions of the tool: write a plan, and check a plan."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from importlib.resources import files
 from os.path import lexists, realpath
 from pathlib import Path
@@ -337,10 +338,12 @@ def scan_streams(
     StreamScan(batch, known, out, folders, program, say).run()
 
 
+@contextmanager
 def drive_run(
     listing: Path, plan: Path, root: Path, journal: Path, scope: str = ''
-) -> DriveRun:
-    """Return a run of an approved plan against a drive root.
+) -> Iterator[DriveRun]:
+    """Give a run of an approved plan against a drive root, for the length
+    of a `with` block.
 
     Parameters
     ----------
@@ -355,13 +358,13 @@ def drive_run(
     scope
         A new folder that limits the run, or '' for a full run.
 
-    Returns
-    -------
+    Yields
+    ------
     DriveRun
         The run, which has taken no step yet.
     """
     files = Listing(table_lines(listing)).files
-    return DriveRun(
+    yield DriveRun(
         root,
         rows_of(table_lines(plan)),
         {listed.path: listed.size for listed in files},
