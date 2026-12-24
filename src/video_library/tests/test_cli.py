@@ -885,6 +885,46 @@ class DateTests(TestCase):
                 )
 
 
+class StreamsTests(TestCase):
+    """Unit tests for the action `streams` of video_library.cli."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.scan_streams', autospec=True)
+    def test_streams(t, scan_streams: Mock, stdout: StringIO) -> None:
+        required = ['--batch', 'b.json', '--out', 's.tsv']
+        with t.subTest('default parameters'):
+            ret = main(['inspect', 'streams', *required])
+
+            t.assertEqual(ret, 0)
+            [batch, *arguments] = scan_streams.call_args.args
+            t.assertEqual(batch.name, 'b.json')
+            t.assertEqual(
+                arguments,
+                [None, Path('s.tsv'), [], '/usr/bin/mediainfo', cli._print],
+            )
+        with t.subTest('each option'):
+            ret = main(
+                ['inspect', 'streams', *required, '--path', 'a', '--path',
+                 'b', '--root', 'r', '--reader', '/bin/reader']
+            )  # fmt: skip
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                scan_streams.call_args.args[1:5],
+                (Path('r'), Path('s.tsv'), ['a', 'b'], '/bin/reader'),
+            )
+        for stop in (ValueError('bad value'), OSError('no file')):
+            with t.subTest(str(stop)):
+                stdout.truncate(0)
+                stdout.seek(0)
+                scan_streams.side_effect = stop
+
+                ret = main(['inspect', 'streams', *required])
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), f'inspect stopped: {stop}\n')
+
+
 class InspectLinesTests(TestCase):
     """Unit tests for video_library.cli._inspect_lines."""
 

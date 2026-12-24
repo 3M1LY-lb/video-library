@@ -1,5 +1,6 @@
 """The functions of the tool: write a plan, and check a plan."""
 
+from collections.abc import Callable
 from importlib.resources import files
 from os.path import lexists, realpath
 from pathlib import Path
@@ -293,6 +294,43 @@ def scan_root(root: Path, batch: Path) -> tuple[SaveFile, list[str]]:
     save_file = SaveFile(batch)
     save_file.make(scan)
     return save_file, scan.skipped
+
+
+def scan_streams(
+    batch: SaveFile,
+    root: Path | None,
+    out: Path,
+    folders: list[str],
+    program: str,
+    say: Callable[[str], None],
+) -> None:
+    """Write the streams table of the listed videos.
+
+    Parameters
+    ----------
+    batch
+        The save file, which lists the videos.
+    root
+        The root folder of the listed paths, for a save file without one.
+    out
+        The streams table, outside the root.
+    folders
+        The listed folders that hold the videos in scope, or none for each
+        listed video.
+    program
+        The absolute path of `mediainfo`.
+    say
+        The function that prints 1 line.
+
+    Raises
+    ------
+    OSError
+        The root folder does not open, or a write fails.
+    ValueError
+        No root is known, an argument, the save file or the reader stops
+        the run, or a video in scope has no row at the end.
+    """
+    raise NotImplementedError
 
 
 def drive_run(

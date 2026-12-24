@@ -14,6 +14,7 @@ from video_library.lib import (
     plan_addition,
     read_guide,
     scan_root,
+    scan_streams,
     write_plan,
 )
 
@@ -540,6 +541,29 @@ class LibraryTreeTests(TestCase):
                     library_tree.mock_calls,
                     [call(listed.return_value, reader)],
                 )
+
+
+class ScanStreamsTests(TestCase):
+    """Unit tests for video_library.lib.scan_streams."""
+
+    @patch(f'{SRC}.StreamScan', autospec=True)
+    @patch(f'{SRC}.known_root', autospec=True)
+    def test_runs_a_stream_scan(
+        t, known_root: Mock, stream_scan: Mock
+    ) -> None:
+        batch = Mock(spec=['root'], root='/drive')
+
+        scan_streams(
+            batch, sentinel.root, sentinel.out, sentinel.folders,
+            sentinel.program, sentinel.say,
+        )  # fmt: skip
+
+        known_root.assert_called_once_with('/drive', sentinel.root)
+        stream_scan.assert_called_once_with(
+            batch, known_root.return_value, sentinel.out, sentinel.folders,
+            sentinel.program, sentinel.say,
+        )  # fmt: skip
+        stream_scan.return_value.run.assert_called_once_with()
 
 
 class ScanRootTests(TestCase):
