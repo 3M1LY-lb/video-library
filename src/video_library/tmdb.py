@@ -93,8 +93,8 @@ _MOST_PAGES = 1 + _MOST_SEASONS
 # rule of its value. A value rule is a range of whole numbers, a tuple of
 # the allowed values, `date` or `datetime` for a text in that form, `dict`
 # for an object, a dict of member rules for an object of these members, a
-# list of the rule of each item and the most items, or the start of a
-# text: '' allows each text.
+# list of the rule of each item, the fewest items and the most items, or
+# the start of a text: '' allows each text.
 _EPISODE = {
     'number': (True, range(1, 10000)),
     'title': (False, ''),
@@ -104,14 +104,14 @@ _EPISODE = {
 _SEASON = {
     'number': (True, range(1000)),
     'name': (False, ''),
-    'episodes': (True, [_EPISODE, 5000]),
+    'episodes': (True, [_EPISODE, 1, 5000]),
 }
 _FACTS = {
     'tv': {
         'title': (True, ''),
         'original_title': (False, ''),
         'year': (False, range(1870, 2200)),
-        'seasons': (True, [_SEASON, _MOST_SEASONS]),
+        'seasons': (True, [_SEASON, 1, _MOST_SEASONS]),
     },
     'movie': {
         'title': (True, ''),
@@ -128,7 +128,7 @@ _ENTRY = {
     'language': (True, ('en-US',)),
     'fetched': (True, datetime),
     'feeder': (True, ('website',)),
-    'pages': (True, ['https://www.themoviedb.org/', _MOST_PAGES]),
+    'pages': (True, ['https://www.themoviedb.org/', 1, _MOST_PAGES]),
     'facts': (True, dict),
 }
 
@@ -1228,9 +1228,10 @@ def _problems_of(value: Any, rule: Any, where: str) -> Iterator[str]:
 def _list_problems(value: Any, rule: Any, where: str) -> Iterator[str]:
     """Yield the stop text of each part of the list `value` at the member
     path `where` that breaks the list rule `rule`: the rule of each item
-    and the most items. No 2 items of the list hold one number."""
-    item_rule, most = rule
-    if type(value) is not list or not 0 < len(value) <= most:
+    and the fewest and the most items. No 2 items of the list hold one
+    number."""
+    item_rule, least, most = rule
+    if type(value) is not list or not least <= len(value) <= most:
         yield f'member {where}: {_shown_value(value)}; {_form(rule)}'
         return
     numbers: set[int] = set()
@@ -1255,7 +1256,7 @@ def _form(rule: Any) -> str:
     if isinstance(rule, tuple):
         return ' or '.join(dumps(each) for each in rule)
     if isinstance(rule, list):
-        return f'a list of 1 to {rule[1]} items'
+        return f'a list of {rule[1]} to {rule[2]} items'
     if rule is dict:
         return 'an object'
     if rule is date:

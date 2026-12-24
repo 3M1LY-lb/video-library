@@ -1969,12 +1969,12 @@ class ProblemsOfTests(TestCase):
             list_problems.return_value = iter(['list problem'])
 
             ret = list(
-                _problems_of(sentinel.value, [sentinel.rule, 9], 'pages')
+                _problems_of(sentinel.value, [sentinel.rule, 1, 9], 'pages')
             )
 
             t.assertEqual(ret, ['list problem'])
             list_problems.assert_called_once_with(
-                sentinel.value, [sentinel.rule, 9], 'pages'
+                sentinel.value, [sentinel.rule, 1, 9], 'pages'
             )
 
     @patch(f'{SRC}._form', autospec=True, return_value='the form')
@@ -2037,7 +2037,7 @@ class ListProblemsTests(TestCase):
     def test_yields_each_problem_of_a_list(
         t, problems_of: Mock, form: Mock
     ) -> None:
-        rule = [sentinel.rule, 2]
+        rule = [sentinel.rule, 1, 2]
         cases = (
             ('yields a value that is no list', 'x', 'member pages: "x"'),
             ('yields an empty list', [], 'member pages: a list of 0 items'),
@@ -2055,6 +2055,10 @@ class ListProblemsTests(TestCase):
 
                 t.assertEqual(ret, [f'{start}; the form'])
                 form.assert_called_once_with(rule)
+
+        with t.subTest('yields nothing for an empty list that fits'):
+            ret = list(_list_problems([], [sentinel.rule, 0, 2], 'pages'))
+            t.assertEqual(ret, [])
 
         with t.subTest('yields the problems of each item by the item rule'):
             problems_of.side_effect = [iter(['first problem']), iter([])]
@@ -2092,7 +2096,7 @@ class FormTests(TestCase):
         cases = (
             (range(1, 10), 'a whole number from 1 to 9'),
             (('tv', 'movie'), '"tv" or "movie"'),
-            (['', 9], 'a list of 1 to 9 items'),
+            (['', 2, 9], 'a list of 2 to 9 items'),
             (dict, 'an object'),
             (date, 'a day in the form YYYY-MM-DD'),
             (
