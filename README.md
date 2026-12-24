@@ -731,12 +731,12 @@ path of a line (see "Stops and refusals"), or when the journal lies on the
 drive. The message names the line and the journal file. A dry run of
 `apply` prints the message of the last 3 causes as a problem, and goes on.
 Each drive command also stops when the journal is a link, lies below a link
-loop, is not a regular file, or holds more than 256 MiB:
+loop or too many links, is not a regular file, or holds more than 256 MiB:
 
 - `run stopped: journal <journal.tsv> is a symbolic link; put the journal
   itself in place of the link`
-- `run stopped: folder <folder> of journal <journal.tsv> is a link loop; give
-  a journal path without it`
+- `run stopped: folder <folder> of journal <journal.tsv> is a link loop or
+  crosses too many links; give a journal path without it`
 - `run stopped: journal <journal.tsv> is not a regular file; give a regular
   file`, such as at a folder or a FIFO.
 - `run stopped: journal <journal.tsv> holds more than 268435456 bytes; give

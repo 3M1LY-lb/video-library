@@ -4591,7 +4591,8 @@ class ApplyCommandTests(TestCase):
                 t.assertEqual(
                     ret.stdout,
                     f'run stopped: folder {loop} of journal {below} is a '
-                    'link loop; give a journal path without it\n',
+                    'link loop or crosses too many links; give a journal '
+                    'path without it\n',
                 )
                 t.assertEqual(ret.stderr, '')
 

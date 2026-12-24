@@ -33,7 +33,8 @@ own."""
 
 class JournalError(Exception):
     """A line of the journal is not a complete entry, or the journal is a
-    link, lies below a link loop, is not a regular file, or is too large."""
+    link, lies below a link loop or too many links, is not a regular file,
+    or is too large."""
 
 
 class Entry(NamedTuple):
@@ -62,8 +63,8 @@ class Journal:
         ------
         JournalError
             A line is torn or malformed, or the journal is a link, lies
-            below a link loop, is not a regular file, or holds more than
-            `_LIMIT` bytes.
+            below a link loop or too many links, is not a regular file, or
+            holds more than `_LIMIT` bytes.
         """
         # A change during the read then stops the next append.
         self._state = file_state(self.path)

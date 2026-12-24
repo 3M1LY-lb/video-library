@@ -298,8 +298,8 @@ class ReadRegularTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     f'folder {t.folder / folder} of journal '
-                    f'{t.folder / path} is a link loop; give a journal path '
-                    'without it',
+                    f'{t.folder / path} is a link loop or crosses too many '
+                    'links; give a journal path without it',
                 )
 
     def test_refuses_a_file_that_is_not_regular(t) -> None:

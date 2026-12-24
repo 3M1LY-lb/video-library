@@ -262,8 +262,8 @@ def _open_regular(path: Path, noun: str, flags: int) -> int:
     Raises
     ------
     BadTarget
-        `path` is a link, lies below a link loop, or is not a regular
-        file.
+        `path` is a link, lies below a link loop or too many links, or is
+        not a regular file.
     OSError
         The open fails for another reason.
     """
@@ -275,8 +275,9 @@ def _open_regular(path: Path, noun: str, flags: int) -> int:
         if error.errno == ELOOP:
             if loop := _looped_folder(path):
                 raise BadTarget(
-                    f'folder {escaped(str(loop))} of {name} is a link loop; '
-                    f'give a {noun} path without it'
+                    f'folder {escaped(str(loop))} of {name} is a link loop '
+                    f'or crosses too many links; give a {noun} path without '
+                    'it'
                 ) from error
             raise BadTarget(
                 f'{name} is a symbolic link; put the {noun} itself in place '
@@ -295,7 +296,7 @@ def _open_regular(path: Path, noun: str, flags: int) -> int:
 
 def _looped_folder(path: Path) -> Path | None:
     """Return the first folder of `path` that does not open because of a
-    link loop, or None."""
+    link loop or too many links, or None."""
     for folder in reversed(path.parents):
         try:
             os.stat(folder)
@@ -321,8 +322,8 @@ def read_regular(path: Path, noun: str, most: int) -> bytes:
     Raises
     ------
     BadTarget
-        `path` is a link, lies below a link loop, or is not a regular
-        file.
+        `path` is a link, lies below a link loop or too many links, or is
+        not a regular file.
         The file holds more than `most` bytes.
     OSError
         The open or the read of the file fails.
