@@ -759,6 +759,60 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        for table, message in (
+            (
+                {'movie': 'f1.2001', 'held_titles': True},
+                (
+                    "held_titles with movie in the rule 'x\\t': only the "
+                    'rule of a show takes the key; take it out of the rule'
+                ),
+            ),
+            (
+                {'movie': 'f1.2001', 'show': 'x', 'held_titles': False},
+                (
+                    "held_titles with movie in the rule 'x\\t': only the "
+                    'rule of a show takes the key; take it out of the rule'
+                ),
+            ),
+            (
+                {'action': 'keep', 'held_titles': True},
+                (
+                    "held_titles without show in the rule 'x\\t': only the "
+                    'rule of a show takes the key; take it out of the rule'
+                ),
+            ),
+        ):
+            with t.subTest('raises ValueError on held_titles', table=table):
+                t.catalog._tables = {'rule': [{'match': 'x\t', **table}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
+        for table, expected in (
+            ({'held_titles': True}, True),
+            ({'held_titles': False}, False),
+            (
+                {
+                    'season': 0,
+                    'film_folder': 's01.film.one',
+                    'held_titles': True,
+                },
+                True,
+            ),
+        ):
+            with t.subTest('reads held_titles', table=table):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'show': 'x', **table}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertIs(ret[0].held_titles, expected)
+
         for table, expected in (
             ({'show': 'x', 'tmdb': 1}, 1),
             ({'movie': 'f1.2001', 'tmdb': 999999999}, 999999999),
@@ -1100,6 +1154,10 @@ class CatalogTests(TestCase):
              "bad subtitle_folder in the rule 'x': 1; true or false"),
             ([{'match': 'x', 'readme': 'no'}],
              "bad readme in the rule 'x': 'no'; true or false"),
+            ([{'match': 'x', 'show': 'x', 'held_titles': 'held'}],
+             "bad held_titles in the rule 'x': 'held'; true or false"),
+            ([{'match': 'x', 'show': 'x', 'held_titles': 1}],
+             "bad held_titles in the rule 'x': 1; true or false"),
             ([{'match': 'good'}, {'match': 'x', 'pad': 2.0}],
              "bad pad in the rule 'x': 2.0; an integer"),
             ([{'match': 'x', 'show': 5, 'pattern': 5}],
