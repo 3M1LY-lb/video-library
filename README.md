@@ -2275,6 +2275,9 @@ changes no mode and no owner.
   key under `files` that the old file holds more than once, when a placed
   video of the folder looks up its old entry there or `kept_entries` names
   the key, at a key under `crc32` that the old file holds more than once,
+  at 2 keys of 1 section that name the same episodes, such as with `keys
+  s01e01 and S01E01 of <old INFO.yaml> name the same episodes: remove one
+  of them in the old file and its copy, then scan the drive again`,
   at a `crc32_verified` date outside the calendar, and at an old
   `INFO.yaml` over 1048576 bytes. `plan` also stops at a `crc32_verified`
   date after the date of the run, `--verified-on`, with `crc32_verified

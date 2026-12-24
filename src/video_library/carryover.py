@@ -791,8 +791,10 @@ class Carryover:
 
     def _old_info(self, path: str) -> InfoText:
         """Return the text of the copy of the old INFO.yaml at `path`.
-        Raises as `old_info` does."""
-        return old_info(self._read_text, path, self._sizes[path])
+        Raises as `old_info` and `InfoText.refuse_twin_keys` do."""
+        info = old_info(self._read_text, path, self._sizes[path])
+        info.refuse_twin_keys()
+        return info
 
     @cached_property
     def _id_folders(self) -> dict[str, set[str]]:

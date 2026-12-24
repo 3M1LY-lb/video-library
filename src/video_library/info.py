@@ -1016,7 +1016,21 @@ class InfoText:
         ValueError
             The text holds 2 such keys under `files` or under `crc32`.
         """
-        raise NotImplementedError
+        for word, keys in (('keys', self.entries), ('crc32 keys', self.crc32)):
+            firsts: dict[tuple[Code, Code], str] = {}
+            for key in keys:
+                for span in _code_spans([key]) or _range_spans([key]):
+                    first = firsts.setdefault(span, key)
+                    if first != key:
+                        names = ' and '.join(
+                            escaped(name[:VALUE_LIMIT])
+                            for name in (first, key)
+                        )
+                        raise ValueError(
+                            f'{word} {names} of {escaped(self._path)} name '
+                            'the same episodes: remove one of them in '
+                            f'{OLD_FILES}'
+                        )
 
     @property
     def repeated_keys(self) -> dict[str, int]:
