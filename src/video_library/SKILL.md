@@ -171,16 +171,16 @@ Rule keys:
   delete row, and `keep` leaves it in place.
 - `rest`: `rest = 'remove'` moves to `_removed/` each unplanned file
   that is not a video or an `INFO.yaml` in any case.
-- `season`, `episode`: the number in place of that of the old name.
-- `episode_count`: the episode count of one file.
-- `episode_offset`: a number that `plan` adds to each episode number.
+- `season`, `episode`: 0 to 9999, in place of the old number.
+- `episode_count`: the episode count of one file, 1 to 9999.
+- `episode_offset`: -9999 to 9999, added to each episode number.
 - `title`: the episode title. An empty text gives no title.
 - `pattern`: a regular expression that `plan` searches in the old stem.
   Its named groups `season`, `episode`, `title`, and `name` give values.
 - `extra`: `true` places the video in the `extras/` folder of its show,
   film, or collection.
 - `name`: the name of an extra, in place of the old stem.
-- `pad`: the digit count of each number word in the name of an extra.
+- `pad`: 0 to 9999 digits for each number word in the name of an extra.
 - `language`: the language code of each subtitle.
 - `tagless`: `true` gives each subtitle of the rule no language, region,
   or role.

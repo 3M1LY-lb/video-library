@@ -903,7 +903,13 @@ changes no mode and no owner.
   `episode_count`, `episode_offset` or `pad`, stops it, such as
   `show = 5` with `bad show in the rule '^New/': 5; a text`. A false value of
   another type, such as `title = 0`, and a boolean in place of an
-  integer, such as `season = true`, stop it too. A `show` that is not
+  integer, such as `season = true`, stop it too. The keys `season`,
+  `episode` and `pad` take a whole number from 0 to 9999, `episode_count`
+  takes one from 1 to 9999, and `episode_offset` takes one from -9999 to
+  9999. Another number stops it, such as `episode = 12345` with `bad episode in the rule
+  '^New/': 12345; a whole number from 0 to 9999`. A number of over 4300
+  digits stops it in each key, such as with `number of over 4300 digits in
+  the key 'episode'; write a shorter number`. A `show` that is not
   a library name, such as `show = 'Show X'`, stops it with
   `bad show in the rule '^New/': 'Show X'; give the library name, such as
   show.x: a text of words of a-z and 0-9, with one dot or hyphen between

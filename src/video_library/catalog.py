@@ -100,6 +100,20 @@ VALUE_TYPES = {
     'episode_offset': int,
     'pad': int,
 }
+# The range of each number key that shapes a new name. An episode number
+# has at most 4 digits (`EPISODE_DIGITS`). A negative offset lowers a number.
+_NUMBER_RANGES = {
+    'season': range(10000),
+    'episode': range(10000),
+    'episode_count': range(1, 10000),
+    'episode_offset': range(-9999, 10000),
+    'pad': range(10000),
+}
+# The least number of over 4300 digits, which Python does not convert to or
+# from a decimal text.
+_LONG_NUMBER = 10**4300
+# A decimal number of over 4300 digits in a TOML text.
+_LONG_DECIMAL = re.compile(r'(?<![\w.])[+-]?[0-9](?:_?[0-9]){4300,}(?![\w.])')
 # The words of each type of `VALUE_TYPES` in a stop line.
 _TYPE_FORMS = {str: 'a text', int: 'an integer'}
 # The rule keys that take a truth value.
@@ -219,6 +233,7 @@ class Catalog:
             A rule holds a key of `VALUE_TYPES` with a value of another
             type, also a false value, or a boolean in place of an
             integer.
+            A rule holds a number outside its range in `_NUMBER_RANGES`.
             A rule holds a show that is not a library name.
             A rule holds a key of `_TRUTH_KEYS` with a value other than
             true or false.
@@ -365,8 +380,35 @@ class Catalog:
 
     @cached_property
     def _tables(self) -> dict[str, Any]:
-        """The parsed TOML text."""
-        return tomllib.loads(self._text)
+        """The parsed TOML text.
+
+        Raises
+        ------
+        ValueError
+            The text is not TOML, or it holds a number of over 4300 digits.
+        """
+        if self._long_key is not None:
+            raise ValueError(
+                'number of over 4300 digits in the key '
+                f'{self._long_key!r}; write a shorter number'
+            )
+        return self._parsed
+
+    @cached_property
+    def _long_key(self) -> str | None:
+        """The key of the first number of over 4300 digits, or None."""
+        return _long_number_key(self._parsed)
+
+    @cached_property
+    def _parsed(self) -> dict[str, Any]:
+        """The parsed TOML text. `tomllib` does not read a decimal number
+        of over 4300 digits, so `_LONG_NUMBER` in hexadecimal form takes the
+        place of each one."""
+        try:
+            return tomllib.loads(self._text)
+        except ValueError:
+            text = _LONG_DECIMAL.sub(hex(_LONG_NUMBER), self._text)
+            return tomllib.loads(text)
 
     def _array_of_tables(self, key: str) -> list[Any]:
         """Return the tables of the top-level key `key`, or [] without the
@@ -578,6 +620,12 @@ class Catalog:
                     f'bad {key} in the rule {match!r}: {value!r}; '
                     f'{_TYPE_FORMS[kind]}'
                 )
+        for key, numbers in _NUMBER_RANGES.items():
+            if key in table and table[key] not in numbers:
+                raise ValueError(
+                    f'bad {key} in the rule {match!r}: {table[key]!r}; '
+                    f'a whole number from {numbers[0]} to {numbers[-1]}'
+                )
         show = table.get('show', '')
         if show and not NAME.fullmatch(show):
             raise ValueError(
@@ -590,7 +638,16 @@ class Catalog:
 def _long_number_key(value: object, key: str | None = None) -> str | None:
     """Return the key of the first number of over 4300 digits in `value`,
     the value of `key`, or None."""
-    raise NotImplementedError
+    if isinstance(value, int):
+        return key if abs(value) >= _LONG_NUMBER else None
+    if isinstance(value, dict):
+        items = list(value.items())
+    elif isinstance(value, list):
+        items = [(key, item) for item in value]
+    else:
+        return None
+    keys = (_long_number_key(item, name) for name, item in items)
+    return next((found for found in keys if found is not None), None)
 
 
 def _label_3d_problem(label: str, match: str, action: str | None) -> str:
