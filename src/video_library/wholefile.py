@@ -20,6 +20,8 @@ from .noreplace import rename
 # folder can edit it.
 _FILE_MODE = 0o664
 _SHOWN = 40
+SHOWN_PATH = 200
+"""The most characters of a path or of a field in a printed line."""
 _PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
 _TEMPORARY_FLAGS = (
     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC

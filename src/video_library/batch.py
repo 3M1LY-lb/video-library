@@ -22,6 +22,7 @@ from .listing import (
     path_problem,
 )
 from .wholefile import (
+    SHOWN_PATH,
     BadMember,
     finite_number,
     members,
@@ -35,7 +36,6 @@ _VERSION = 1
 _FILE_MODE = 0o600
 _MEMBERS = ('format', 'version', 'root', 'state', 'files')
 _ENTRY = ('path', 'kind', 'size', 'mtime_ns', 'facts')
-_PATH_SHOWN = 200
 _MOST_BYTES = 256 * 1024 * 1024
 _LARGEST = 2**63 - 1
 _UTC_TIME = re.compile(
@@ -203,7 +203,7 @@ class SaveFile:
             if path in entries:
                 raise ValueError(
                     f'{self._stop_head}: files entry {number}: path listed 2 '
-                    f'times: {shown(path, _PATH_SHOWN)}; one entry per path'
+                    f'times: {shown(path, SHOWN_PATH)}; one entry per path'
                 )
             entries[path] = entry
         return entries
@@ -340,12 +340,12 @@ class SaveFile:
         if problem:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: '
-                f'{shown(problem, _PATH_SHOWN)}; a path inside the root'
+                f'{shown(problem, SHOWN_PATH)}; a path inside the root'
             )
         if value['kind'] not in ('f', 'd'):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: kind of '
-                f'{shown(path, _PATH_SHOWN)}: '
+                f'{shown(path, SHOWN_PATH)}: '
                 f'{shown(dumps(value["kind"]))}; f for a file or d for a '
                 'folder'
             )
@@ -353,32 +353,32 @@ class SaveFile:
         if type(size) is not int or size < 0:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: size of '
-                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(size))}; a '
+                f'{shown(path, SHOWN_PATH)}: {shown(dumps(size))}; a '
                 'whole number of bytes, 0 or more'
             )
         if size > _LARGEST:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: size of '
-                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(size))}; a '
+                f'{shown(path, SHOWN_PATH)}: {shown(dumps(size))}; a '
                 f'whole number of bytes, at most {_LARGEST}'
             )
         mtime = value['mtime_ns']
         if mtime is not None and (type(mtime) is not int or mtime < 0):
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
-                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(mtime))}; a '
+                f'{shown(path, SHOWN_PATH)}: {shown(dumps(mtime))}; a '
                 'whole number of nanoseconds, 0 or more, or null'
             )
         if mtime is not None and mtime > _LARGEST:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: mtime_ns of '
-                f'{shown(path, _PATH_SHOWN)}: {shown(dumps(mtime))}; a '
+                f'{shown(path, SHOWN_PATH)}: {shown(dumps(mtime))}; a '
                 f'whole number of nanoseconds, at most {_LARGEST}'
             )
         if type(value['facts']) is not dict:
             raise ValueError(
                 f'{self._stop_head}: files entry {number}: facts of '
-                f'{shown(path, _PATH_SHOWN)}: '
+                f'{shown(path, SHOWN_PATH)}: '
                 f'{shown(dumps(value["facts"]))}; an object'
             )
         return value
@@ -437,7 +437,7 @@ class SaveFile:
         """The line of `inspect status` that names the listing and its
         change time."""
         return (
-            f'listing: {shown(self._listing_state["path"], _PATH_SHOWN)}, '
+            f'listing: {shown(self._listing_state["path"], SHOWN_PATH)}, '
             f'modified {self._listing_state["modified"]}'
         )
 

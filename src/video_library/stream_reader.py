@@ -25,12 +25,11 @@ from typing import IO, Any, NamedTuple, Self
 from .controls import escaped
 from .key_calls import KEY_CALLS, KeyCalls
 from .paths import VIDEOS
-from .wholefile import shown
+from .wholefile import SHOWN_PATH, shown
 
 # An open of a FIFO without O_NONBLOCK waits.
 _PROGRAM_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 _OTHERS_WRITE = 0o022
-SHOWN_PATH = 200
 _SANDBOX = '/usr/bin/bwrap'
 _JOIN_SESSION_KEYRING = 1
 # The whole command of a run, apart from the key filter, which each start

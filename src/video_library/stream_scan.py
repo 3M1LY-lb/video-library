@@ -21,14 +21,13 @@ from .listing import ListedFile
 from .paths import in_removed, is_video
 from .reading import ReadRefusal, RootFolder
 from .stream_reader import (
-    SHOWN_PATH,
     Cause,
     ReaderStop,
     StreamCells,
     StreamReader,
 )
 from .streams import COLUMNS
-from .wholefile import shown, write_whole
+from .wholefile import SHOWN_PATH, shown, write_whole
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
 _TIME = re.compile('-?[0-9]{1,20}')
