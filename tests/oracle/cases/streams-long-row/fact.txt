@@ -1,0 +1,1 @@
+Streams: a row with more fields than the header stops the plan. An extra tab moves the audio track past the last column.

@@ -145,6 +145,11 @@ class StreamTable:
         return self._lines[0].split('\t') if self._lines else []
 
     @cached_property
+    def _long_rows(self) -> list[int]:
+        """The line number of each row with more fields than the header."""
+        raise NotImplementedError
+
+    @cached_property
     def _pathless_rows(self) -> list[int]:
         """The line number of each row without a path."""
         return [

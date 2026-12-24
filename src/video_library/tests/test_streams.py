@@ -438,6 +438,7 @@ class StreamTableTests(TestCase):
             t.stream_table._names = ['path']
             t.stream_table._return_lines = []
             t.stream_table._missing_columns = []
+            t.stream_table._long_rows = []
             t.stream_table._pathless_rows = [3, 5]
             t.stream_table._short_rows = [3]
 
@@ -532,6 +533,19 @@ class StreamTableTests(TestCase):
 
             t.assertEqual(ret, 'fault 1')
 
+        with t.subTest('names the first long row before a pathless row'):
+            vars(t.stream_table).pop('_fault', None)
+            t.stream_table._long_rows = [4, 6]
+            t.stream_table._pathless_rows = [3]
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(
+                ret,
+                'line 4 of the streams file holds more fields than line 1 '
+                'names columns; remove the extra tab or field',
+            )
+
     def test__return_lines(t) -> None:
         for label, lines, expected in (
             ('takes a line feed at each line end', ['a\tb', 'c\td'], []),
@@ -591,6 +605,19 @@ class StreamTableTests(TestCase):
                 ret = t.stream_table._names
 
                 t.assertEqual(ret, expected)
+
+    def test__long_rows(t) -> None:
+        t.stream_table._names = ['a', 'b']
+        t.stream_table._fields = {
+            2: ['1', '2'],
+            3: ['1'],
+            5: ['1', '2', '3'],
+            6: ['', '', '', ''],
+        }
+
+        ret = t.stream_table._long_rows
+
+        t.assertEqual(ret, [5, 6])
 
     def test__pathless_rows(t) -> None:
         t.stream_table._unchecked_rows = {

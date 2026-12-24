@@ -127,3 +127,21 @@ class StreamTableTests(TestCase):
                 row.audio, row.languages,
             ]  # fmt: skip
             t.assertEqual([type(fact) for fact in facts], [str] * 6)
+
+    @given(cells=ROWS, index=st.integers(0, len(COLUMNS) - 1), text=CELLS)
+    @example(cells=['a', 'b', '', '', '', '', '', ''], index=1, text='c')
+    def test_tab_in_field(t, cells: list[str], index: int, text: str) -> None:
+        """The reader refuses a row that has each field and a raw tab inside
+        1 of them. The writer gives no such row, because it writes the tab
+        as a space."""
+        tabbed = f'{cells[index]}\t{text}'
+        row = '\t'.join([*cells[:index], tabbed, *cells[index + 1 :]])
+        table = StreamTable([HEADER, row])
+
+        with t.assertRaises(ValueError) as caught:
+            _ = table.paths
+
+        t.assertRegex(
+            str(caught.exception),
+            '^line 2 of the streams file holds (more fields|a carriage)',
+        )
