@@ -1638,15 +1638,15 @@ class IdentityTests(TestCase):
             [
                 [
                     (
-                        'question: the film folder holds the folder a: '
+                        'question: the film folder holds another folder: '
                         '--label <word>'
                     ),
                     'path=movies/f1.2001/a',
                 ],
                 [
                     (
-                        'question: the film folder holds the folder '
-                        'extras/f2.2002: --label <word>'
+                        'question: the film folder holds another folder: '
+                        '--label <word>'
                     ),
                     'path=movies/f1.2001/extras/f2.2002',
                 ],

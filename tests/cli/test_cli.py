@@ -6057,7 +6057,7 @@ class AddCommandTests(TestCase):
             ret.stdout.splitlines()[-3:],
             [
                 'question: the film folder holds 2 videos: --label <word>\tpath=movies/f.2002',
-                'question: the film folder holds the folder x.2001: --label <word>\tpath=movies/f.2002/x.2001',
+                'question: the film folder holds another folder: --label <word>\tpath=movies/f.2002/x.2001',
                 'add stopped: 1 arrival with a question; no plan written',
             ],
         )  # fmt: skip
@@ -6122,7 +6122,7 @@ class AddCommandTests(TestCase):
         t.assertEqual(
             ret.stdout.splitlines()[-2:],
             [
-                'question: the film folder holds the folder extras/x.2001: --label <word>\tpath=movies/f.2002/extras/x.2001',
+                'question: the film folder holds another folder: --label <word>\tpath=movies/f.2002/extras/x.2001',
                 'add stopped: 1 arrival with a question; no plan written',
             ],
         )  # fmt: skip
