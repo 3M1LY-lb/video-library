@@ -323,6 +323,7 @@ class RootFolder:
                 size,
                 cut=cut,
                 encoding=encoding,
+                errors=errors,
             )
 
 

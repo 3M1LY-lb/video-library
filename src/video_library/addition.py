@@ -373,6 +373,7 @@ class Addition:
                 size,
                 cut=cut,
                 encoding=encoding,
+                errors=errors,
             )
 
     @cached_property

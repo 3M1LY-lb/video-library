@@ -18,6 +18,7 @@ from .wholefile import FlushError, write_whole
 # group can add files.
 FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
+BYTE_ORDER_MARKS = (*UTF16_MARKS, BOM_UTF8)
 _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY
 _PREVIEW = PurePosixPath('preview')
 TABLE_LIMIT = 33_554_432
@@ -273,6 +274,7 @@ class TextCopies:
                         size,
                         cut=cut,
                         encoding=encoding,
+                        errors=errors,
                     )
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
@@ -481,10 +483,10 @@ def read_limited(
             f'{escaped(path)}; copy the file from the drive again, or scan '
             'the drive again when the file changed'
         )
-    return decoded(data, encoding)
+    return decoded(data, encoding, errors)
 
 
-def decoded(data: bytes, encoding: str) -> str:
+def decoded(data: bytes, encoding: str, errors: str = 'replace') -> str:
     """Return the text of `data`.
 
     Parameters
@@ -493,18 +495,21 @@ def decoded(data: bytes, encoding: str) -> str:
         The bytes of a text file.
     encoding
         The codec of data without a byte order mark.
+    errors
+        The error handler of the decode. By default, each byte that does
+        not decode gives U+FFFD.
 
     Returns
     -------
     str
         The text: UTF-16 after a UTF-16 mark, UTF-8 after a UTF-8 mark,
-        else in `encoding`. Each byte that does not decode gives U+FFFD.
+        else in `encoding`.
     """
     if data.startswith(UTF16_MARKS):
         encoding = 'utf-16'
     elif data.startswith(BOM_UTF8):
         encoding = 'utf-8'
-    return data.decode(encoding, errors='replace')
+    return data.decode(encoding, errors=errors)
 
 
 class LimitError(ValueError):

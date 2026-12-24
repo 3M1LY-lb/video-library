@@ -20,6 +20,7 @@ from .catalog import (
     Ruling,
 )
 from .controls import escaped
+from .files import BYTE_ORDER_MARKS, decoded
 from .film import Film
 from .health import Crc32Table, DamageRecord
 from .kodi import holds_sub_episode
@@ -349,7 +350,10 @@ class Library:
         read. Then one line for each folder where the plan renames kept
         files to the width of the folder. Then one line for the `.nfo` files
         without an XML root element that the plan removes. Then one line
-        for the videos whose entry in a new INFO.yaml holds no value."""
+        for the videos whose entry in a new INFO.yaml holds no value. Then
+        one line for the new README.md files with a source that does not
+        decode, and one line for those with a source that does not decode
+        after its byte order mark."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -362,6 +366,7 @@ class Library:
             + self._reflow_notes
             + self._rootless_notes
             + self._valueless_notes
+            + self._undecoded_notes
         )
 
     @cached_property
@@ -2003,7 +2008,7 @@ class Library:
 
     def _note_text(self, path: str) -> str:
         """Return the text of the release note at `path`."""
-        return self._read_text(path, encoding=self._note_codec(path))
+        return self._release_notes[path].text
 
     def _note_codec(self, path: str) -> str:
         """Return the codec of the release note at `path`: the code page
@@ -2014,21 +2019,46 @@ class Library:
     def _undecoded_notes(self) -> list[str]:
         """One line for the new README.md files of `_undecoded_sources` of
         each fault."""
-        raise NotImplementedError
+        return [
+            note_of(len(sources), sources[0])
+            for fault, note_of in (
+                ('bytes', _undecoded_note),
+                ('mark', _marked_note),
+            )
+                if (sources := self._undecoded_sources(fault))
+        ]  # fmt: skip
 
     def _undecoded_sources(self, fault: str) -> list[str]:
         """Return the first release note with the `fault` of each new
         README.md that has one, in the order of the new folders."""
-        raise NotImplementedError
+        notes = self._release_notes
+        firsts = [
+            next((path for path in paths if notes[path].fault == fault), '')
+            for _, paths in sorted(self._readme_sources.items())
+        ]
+        return list(filter(None, firsts))
 
     @cached_property
     def _release_notes(self) -> dict[str, _ReleaseNote]:
         """The release notes of the new README.md files, by old path."""
-        raise NotImplementedError
+        return {
+            path: self._release_note(path)
+            for _, paths in sorted(self._readme_sources.items())
+            for path in paths
+        }
 
     def _release_note(self, path: str) -> _ReleaseNote:
         """Return the release note at `path`, from 1 read."""
-        raise NotImplementedError
+        codec = self._note_codec(path)
+        try:
+            text = self._read_text(path, encoding=codec, errors='strict')
+        except UnicodeDecodeError as error:
+            # The error holds each byte of the file, the mark included.
+            marked = error.object.startswith(BYTE_ORDER_MARKS)
+            return _ReleaseNote(
+                decoded(error.object, codec), 'mark' if marked else 'bytes'
+            )
+        return _ReleaseNote(text)
 
     def _video_of(self, path: str) -> str:
         """Return the video of a subtitle or of a movie `.nfo` file
@@ -2459,14 +2489,23 @@ def _unread_note(count: int) -> str:
 def _undecoded_note(count: int, path: str) -> str:
     """Return the note of the `count` new README.md files with a source
     that does not decode, such as the release note at `path`."""
-    raise NotImplementedError
+    readmes = 'README.md file' if count == 1 else 'README.md files'
+    return (
+        f'note: the source of {count} {readmes} holds bytes that do not '
+        f"decode, such as {escaped(path)}: set encoding = 'cp437' or 'cp1252' "
+        'in the readme rule of the source'
+    )
 
 
 def _marked_note(count: int, path: str) -> str:
     """Return the note of the `count` new README.md files with a source
     whose text after its byte order mark does not decode, such as the
     release note at `path`."""
-    raise NotImplementedError
+    readmes = 'README.md file' if count == 1 else 'README.md files'
+    return (
+        f'note: the source of {count} {readmes} holds text after its byte '
+        f'order mark that does not decode, such as {escaped(path)}'
+    )
 
 
 def _starts_ass_script(text: str) -> bool:
