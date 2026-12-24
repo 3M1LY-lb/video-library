@@ -22,12 +22,10 @@ class PlanRows:
 
     @property
     def paths(self) -> list[str]:
-        """The old path of each row, then the new path of each row. A row
-        without one of the two gives an empty path."""
-        return [
-            *(row.old for row in self._rows),
-            *(row.new for row in self._rows),
-        ]
+        """The old path of each row without an open ruling, then the new
+        path of each. A row without one of the two gives an empty path."""
+        rows = [row for row in self._rows if not row.ruling]
+        return [*(row.old for row in rows), *(row.new for row in rows)]
 
     @property
     def library_paths(self) -> list[str]:
@@ -51,7 +49,7 @@ class PlanRows:
     @property
     def open_rows(self) -> list[Row]:
         """The rows with an open ruling, which `apply` holds back."""
-        raise NotImplementedError
+        return [row for row in self._rows if row.ruling]
 
     @property
     def library_rows(self) -> list[Row]:

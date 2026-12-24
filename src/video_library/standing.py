@@ -1,4 +1,4 @@
-"""The library files that stand beside the rows of one plan table."""
+"""The library files that one plan table leaves in its folders."""
 
 from functools import cached_property
 
@@ -8,8 +8,9 @@ from .plan_rows import PlanRows
 
 
 class Standing:
-    """The files that stand in the library folders of a plan and have no
-    row in its table.
+    """The files that stand in the library folders of a plan after a run
+    of it, apart from the files that its rows move, keep or take away. A
+    row with an open ruling does none of these.
 
     Parameters
     ----------
@@ -54,5 +55,6 @@ class Standing:
 
     @cached_property
     def _row_paths(self) -> set[str]:
-        """The old and the new path of each row, with case folded."""
+        """The paths of the rows without an open ruling, with case
+        folded."""
         return {path.casefold() for path in self._own.paths}

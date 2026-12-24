@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Container
 from functools import cached_property
+from json import dumps
 from os import X_OK, access
 from pathlib import Path
 
@@ -58,6 +59,7 @@ from .placement import (
 )
 from .plan_rows import PlanRows, row_rule, table_rows, well_formed
 from .standing import Standing
+from .wholefile import SHOWN_PATH
 
 # The episode code of a video name. `check` reads it apart from `plan`,
 # so that it verifies what `plan` wrote.
@@ -73,7 +75,7 @@ class PlanCheck:
     """A plan table, checked against the listing that it plans, the
     preview folder beside it, and optionally a second preview folder for
     the `INFO.yaml` cover test, the catalog that the plan read, and the
-    library files without a row."""
+    library files that the plan leaves in its folders."""
 
     def __init__(
         self,
@@ -809,6 +811,13 @@ class PlanCheck:
         }  # fmt: skip
         if not standing:
             return ''
+        examples = set(map(str.casefold, standing.values()))
+        for row in self._own.open_rows:
+            if examples.intersection(map(str.casefold, _row_paths(row))):
+                return (
+                    f'; the row of {_quoted(row.old or row.new)} has an open '
+                    'ruling: answer it in the catalog, and run plan again'
+                )
         digits = ' and '.join(map(str, standing))
         place = read_path(folder).folder
         return (
@@ -851,7 +860,8 @@ class PlanCheck:
 
     @property
     def _standing_paths(self) -> list[str]:
-        """The library files without a row, or none without a library."""
+        """The library files that the plan leaves in its folders, or none
+        without a library."""
         return [] if self._standing is None else self._standing.paths
 
     @cached_property
@@ -1026,12 +1036,17 @@ class PlanCheck:
     @property
     def _present_paths(self) -> list[str]:
         """The new paths outside `_removed`, the kept paths and the
-        standing paths."""
-        return [
-            *self._own.library_paths,
-            *self._own.kept,
-            *self._standing_paths,
-        ]
+        standing paths, each 1 time. A library file can stand at the new
+        path of a row with an open ruling."""
+        return list(
+            dict.fromkeys(
+                [
+                    *self._own.library_paths,
+                    *self._own.kept,
+                    *self._standing_paths,
+                ]
+            )
+        )
 
     def _in_extras(self, folder: str) -> bool:
         """Return whether `folder` is the `extras/` folder of a show, a film,
@@ -1364,6 +1379,14 @@ def resolve_preview(path: Path, own: Path) -> Path:
             f'preview folder overlaps the preview of the plan: {path}'
         )
     return folder
+
+
+def _quoted(text: str) -> str:
+    """Return a path or a name of the library for a line: in quotes, with
+    each control character escaped. A text of more than `SHOWN_PATH`
+    characters is cut, with `...` behind the end quote sign."""
+    mark = '...' if len(text) > SHOWN_PATH else ''
+    return f'{dumps(text[:SHOWN_PATH])}{mark}'
 
 
 def _row_paths(row: Row) -> tuple[str, ...]:
