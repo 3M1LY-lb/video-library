@@ -6501,6 +6501,22 @@ class CleanTextTests(TestCase):
         ret = library._clean_text('a\x1b\tb \t\r\nc\x00\u2028e\rd\n')
         t.assertEqual(ret, '<a\x1b\tb>\n<c\x00\u2028e>\n<d>\n')
 
+    @patch(f'{SRC}.escaped', autospec=True, side_effect=str)
+    def test_runs_of_spaces(t, escaped: Mock) -> None:
+        run = '   '
+        ret = library._clean_text(f'a{run}b{run}\t\n{run}c{run}')
+        t.assertEqual(ret, f'a{run}b\n{run}c\n')
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect=str)
+    def test_trailing_spaces(t, escaped: Mock) -> None:
+        for name, text, expected in (
+            ('keeps a no-break space', 'a\xa0 \n', 'a\xa0\n'),
+            ('drops a first and a last line of spaces', ' \na\n \n', 'a\n'),
+        ):
+            with t.subTest(name):
+                ret = library._clean_text(text)
+                t.assertEqual(ret, expected)
+
 
 class KodiRootsTests(TestCase):
     """Unit tests for video_library.library._kodi_roots."""
