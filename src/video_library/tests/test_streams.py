@@ -438,6 +438,7 @@ class StreamTableTests(TestCase):
             t.stream_table._names = ['path']
             t.stream_table._return_lines = []
             t.stream_table._missing_columns = []
+            t.stream_table._double_columns = []
             t.stream_table._long_rows = []
             t.stream_table._pathless_rows = [3, 5]
             t.stream_table._short_rows = [3]
@@ -546,6 +547,35 @@ class StreamTableTests(TestCase):
                 'names columns; remove the extra tab or field',
             )
 
+        for label, missing, expected in (
+            (
+                'names a missing column before a double one',
+                ['path'],
+                (
+                    'the streams file lacks the columns: path; name each in '
+                    'line 1 and give each row its field'
+                ),
+            ),
+            (
+                'names each double column before a long row',
+                [],
+                (
+                    'the streams file names a column twice: a\\x1b, b; keep 1 '
+                    'column of each name, and remove each other one from '
+                    'line 1 and from each row'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.stream_table).pop('_fault', None)
+                t.stream_table._missing_columns = missing
+                t.stream_table._double_columns = ['a\x1b', 'b']
+                t.stream_table._long_rows = [4]
+
+                ret = t.stream_table._fault
+
+                t.assertEqual(ret, expected)
+
     def test__return_lines(t) -> None:
         for label, lines, expected in (
             ('takes a line feed at each line end', ['a\tb', 'c\td'], []),
@@ -605,6 +635,20 @@ class StreamTableTests(TestCase):
                 ret = t.stream_table._names
 
                 t.assertEqual(ret, expected)
+
+    def test__double_columns(t) -> None:
+        t.stream_table._name_counts = {'b': 3, 'c': 1, 'a': 2}
+
+        ret = t.stream_table._double_columns
+
+        t.assertEqual(ret, ['b', 'a'])
+
+    def test__name_counts(t) -> None:
+        t.stream_table._names = ['b', '', 'a', 'b', '']
+
+        ret = t.stream_table._name_counts
+
+        t.assertEqual(ret, {'b': 2, 'a': 1})
 
     def test__long_rows(t) -> None:
         t.stream_table._names = ['a', 'b']

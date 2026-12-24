@@ -151,6 +151,17 @@ class StreamTable:
         return self._lines[0].split('\t') if self._lines else []
 
     @cached_property
+    def _double_columns(self) -> list[str]:
+        """Each name that more than 1 column has."""
+        raise NotImplementedError
+
+    @cached_property
+    def _name_counts(self) -> dict[str, int]:
+        """The number of columns of each name. A column without a name
+        does not count."""
+        raise NotImplementedError
+
+    @cached_property
     def _long_rows(self) -> list[int]:
         """The line number of each row with more fields than the header."""
         return [

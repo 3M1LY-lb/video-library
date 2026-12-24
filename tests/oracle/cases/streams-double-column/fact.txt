@@ -1,0 +1,1 @@
+Streams: a header that names a column twice stops the plan, also for a column that the tool does not read.
