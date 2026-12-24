@@ -8,7 +8,7 @@ and a read-only view of 1 video and of the libraries of the system.
 import os
 import re
 from collections.abc import Iterator
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from ctypes import CDLL, c_long, get_errno
 from enum import StrEnum
 from functools import cached_property
@@ -449,6 +449,13 @@ def _check_sandbox() -> None:
         or status.st_mode & (_OTHERS_WRITE | S_ISUID)
     ):
         raise ReaderStop(_Stop.UNSAFE_SANDBOX, _SANDBOX)
+
+
+@contextmanager
+def _key_filter() -> Iterator[int]:
+    """Give the read end of a new pipe that holds the filter of the key
+    calls. The end of the block closes it."""
+    raise NotImplementedError
 
 
 def _chunks(

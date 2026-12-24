@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+from errno import ENOKEY, ENOSYS
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
@@ -248,6 +249,10 @@ key = call(
 child = os.fork()
 if not child:
     stream_reader._COMMAND = {WITH_PYTHON!r}
+    # With no number to refuse, the filter permits the search of the reader.
+    calls = stream_reader._key_calls()
+    permitted = calls._replace(numbers=dict.fromkeys(calls.numbers, ()))
+    stream_reader._key_calls = lambda: permitted
     with stream_reader.StreamReader(program) as reader:
         print(reader.read(os.open(video, os.O_RDONLY), 'mkv', 8), flush=True)
     os._exit(0)
@@ -268,10 +273,11 @@ class KeyringTests(TestCase):
         program = fake_program(
             t,
             f'{REPORT}\n'
-            'from ctypes import CDLL, c_long\n'
-            f'key = CDLL(None).syscall(c_long({KEYCTL}), c_long(10),'
-            ' c_long(-3), b"user", b"invented", c_long(0))\n'
-            'report("AVI", "key" if key > 0 else "no key")',
+            'from ctypes import CDLL, c_long, get_errno\n'
+            'call = CDLL(None, use_errno=True).syscall\n'
+            f'key = call(c_long({KEYCTL}), c_long(10), c_long(-3),'
+            ' b"user", b"invented", c_long(0))\n'
+            'report("AVI", "key" if key > 0 else str(get_errno()))',
         )
         video = Path(program).with_name('film.x.2001.mkv')
         video.write_text('Matroska')
@@ -282,8 +288,39 @@ class KeyringTests(TestCase):
         )  # fmt: skip
 
         t.assertEqual((ret.returncode, ret.stderr), (0, ''))
-        t.assertIn("video_format='no key'", ret.stdout)
+        t.assertIn(f"video_format='{ENOKEY}'", ret.stdout)
         t.assertEqual(ret.stdout.splitlines()[-1], 'kept')
+
+
+@needs_sandbox
+@skipUnless(KEYCTL, 'the test does not know the calls of this processor')
+@patch(f'{SRC}._COMMAND', WITH_PYTHON)
+class KeyCallTests(TestCase):
+    """Integration tests for the calls of the reader to the kernel."""
+
+    def container(t, body: str) -> str:
+        """Return the container that a fake reader with `body` reports."""
+        reader = fake_reader(t, REPORT + body)
+        with open(reader._path, 'rb') as video:
+            size = os.fstat(video.fileno()).st_size
+            return reader.read(video.fileno(), 'mkv', size).cells.container
+
+    def test_the_reader_has_no_key_calls(t) -> None:
+        # No argument of a call names a key, an address or an operation.
+        ret = t.container(
+            'from ctypes import CDLL, c_long, get_errno\n'
+            'call = CDLL(None, use_errno=True).syscall\n'
+            'def error_of(number):\n'
+            '    call(c_long(number), *[c_long(-1)] * 5)\n'
+            '    return str(get_errno())\n'
+            f'numbers = range({KEYCTL} - 2, {KEYCTL} + 1)\n'
+            'report(" ".join(map(error_of, numbers)))'
+        )
+        t.assertEqual(ret, f'{ENOSYS} {ENOSYS} {ENOSYS}')
+
+    def test_the_reader_has_another_call(t) -> None:
+        ret = t.container('report("a process" if os.getpid() > 0 else "")')
+        t.assertEqual(ret, 'a process')
 
 
 @needs_sandbox

@@ -1,4 +1,4 @@
-from errno import ENOENT, ENOMEM, EPERM
+from errno import EMFILE, ENOENT, ENOMEM, EPERM
 from itertools import chain, repeat
 from json import dumps
 from os import O_CLOEXEC, O_NOCTTY, O_NONBLOCK, O_RDONLY
@@ -8,7 +8,7 @@ from stat import S_IFDIR, S_IFLNK, S_IFREG
 from string import punctuation
 from subprocess import DEVNULL, PIPE, TimeoutExpired
 from unittest import TestCase
-from unittest.mock import Mock, patch, sentinel
+from unittest.mock import DEFAULT, MagicMock, Mock, call, patch, sentinel
 
 from video_library.stream_reader import (
     Cause,
@@ -19,6 +19,7 @@ from video_library.stream_reader import (
     _Answer,
     _Failed,
     _join_new_keyring,
+    _key_filter,
     _Report,
     _Run,
 )
@@ -474,6 +475,12 @@ class RunTests(TestCase):
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
+        patcher = patch(f'{SRC}._key_filter', autospec=True)
+        t.open_key_filter = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.key_filter = MagicMock(spec=['__enter__', '__exit__'])
+        t.key_filter.__enter__.return_value = 8
+        t.open_key_filter.return_value = t.key_filter
         t.os.lstat.return_value = status()
         t.process = t.Popen.return_value
         t.process.pid = 77
@@ -493,14 +500,14 @@ class RunTests(TestCase):
 
         t.assertEqual(ret, (0, b'abcdef', b''))
         t.Popen.assert_called_once_with(
-            ['bwrap', 'reader'],
+            ['bwrap', '--seccomp', '8', 'reader'],
             env={},
             stdin=DEVNULL,
             stdout=PIPE,
             stderr=DEVNULL,
             cwd='/',
             start_new_session=True,
-            pass_fds=(3, 4),
+            pass_fds=(3, 4, 8),
             bufsize=0,
         )
         t.process.wait.assert_called_once_with(120.0)
@@ -647,6 +654,78 @@ class RunTests(TestCase):
             'cannot start the sandbox program; close other programs, then '
             'run the command again: Cannot allocate memory',
         )
+
+    def test__process_names_the_error_of_the_key_filter(t) -> None:
+        t.open_key_filter.side_effect = OSError(EMFILE, 'Too many open files')
+
+        with t.assertRaises(ReaderStop) as caught:
+            t.sandbox_run._process
+
+        t.assertEqual(
+            str(caught.exception),
+            'cannot start the sandbox program; close other programs, then '
+            'run the command again: Too many open files',
+        )
+        t.Popen.assert_not_called()
+
+    def test__process_closes_the_key_filter_after_the_start(t) -> None:
+        def start(*_: object, **__: object) -> object:
+            """Start while the key filter is open."""
+            t.key_filter.__exit__.assert_not_called()
+            return DEFAULT
+
+        t.Popen.side_effect = start
+
+        ret = t.sandbox_run._process
+
+        t.assertIs(ret, t.process)
+        t.key_filter.__exit__.assert_called_once_with(None, None, None)
+
+    def test__process_closes_the_key_filter_after_a_failed_start(t) -> None:
+        t.Popen.side_effect = OSError(ENOMEM, 'Cannot allocate memory')
+
+        with t.assertRaises(ReaderStop):
+            t.sandbox_run._process
+
+        t.key_filter.__exit__.assert_called_once()
+
+
+class KeyFilterTests(TestCase):
+    """Unit tests for video_library.stream_reader._key_filter."""
+
+    def setUp(t) -> None:
+        for target in ('os', '_key_calls'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t._key_calls.return_value = Mock(spec=['filter'], filter=b'program')
+        t.os.pipe.return_value = (8, 9)
+
+    def test_gives_a_pipe_that_holds_the_program(t) -> None:
+        with _key_filter() as ret:
+            t.assertEqual(ret, 8)
+            t.assertEqual(
+                t.os.mock_calls,
+                [call.pipe(), call.write(9, b'program'), call.close(9)],
+            )
+
+        t.assertEqual(t.os.close.mock_calls, [call(9), call(8)])
+
+    def test_closes_both_ends_after_an_error(t) -> None:
+        with t.subTest('in the block'):
+            with t.assertRaises(OSError), _key_filter():
+                raise OSError(ENOMEM, 'Cannot allocate memory')
+
+            t.assertEqual(t.os.close.mock_calls, [call(9), call(8)])
+
+        t.os.close.reset_mock()
+        with t.subTest('in the write'):
+            t.os.write.side_effect = OSError(ENOMEM, 'Cannot allocate memory')
+
+            with t.assertRaises(OSError), _key_filter():
+                t.fail('the block ran')
+
+            t.assertEqual(t.os.close.mock_calls, [call(9), call(8)])
 
 
 GENERAL = {'@type': 'General', 'FileSize': '20'}
