@@ -21,6 +21,7 @@ from video_library.batch import SaveFile
 from video_library.catalog import Catalog
 from video_library.cli import main
 from video_library.info import InfoText
+from video_library.names import slug
 from video_library.tidy import Tidy, _rule_table, _ruling_table
 from video_library.tmdb import Cache
 
@@ -3398,6 +3399,57 @@ class HeldTitlesPlanTests(TestCase):
                     [ruling['id'] for ruling in catalog.get('ruling', [])],
                     cases,
                 )
+
+    def test_held_label(t) -> None:
+        first = 'show.x.s01e01'
+        for label, names, found in (
+            ('a label', [f'{first}.tale.3d.hsbs'], [('tale', '3d.hsbs')]),
+            (
+                'an old order',
+                [f'{first}.tale.hsbs.3d'], [('tale', '3d.hsbs')],
+            ),
+            (
+                '2 titles of 1 layout',
+                [f'{first}.story.3d.hsbs', f'{first}.tale.3d.hsbs'],
+                [('story', '3d.hsbs'), ('tale', '3d.hsbs')],
+            ),
+            (
+                'a longer label',
+                [f'{first}.pilot.one.copy1.3d.hsbs'],
+                [('pilot.one', 'copy1.3d.hsbs')],
+            ),
+            ('no words', [f'{first}.3d.hsbs'], [('Pilot One', '3d.hsbs')]),
+            ('no layout', [f'{first}.tale.3d'], [('tale.3d', None)]),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+
+                codes, printed, rows, _ = info_run(
+                    base,
+                    [f'{SHOW}/{name}.mkv' for name in names],
+                    '',
+                    proof_document(),
+                    flags=('--titles', 'held'),
+                )
+
+                catalog = tomllib.loads(
+                    (base / 'tidy/catalog.toml').read_text()
+                )
+                rules = catalog['rule'][: len(names)]
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    [(rule['title'], rule.get('label')) for rule in rules],
+                    found,
+                )
+                t.assertEqual(
+                    new_names(rows),
+                    [
+                        '.'.join(filter(None, [first, slug(title), part]))
+                        + '.mkv'
+                        for title, part in found
+                    ],
+                )
+                t.assertNotIn('ruling', catalog)
 
     def test_film(t) -> None:
         stop = (

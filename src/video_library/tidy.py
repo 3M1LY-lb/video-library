@@ -1550,6 +1550,15 @@ class Tidy(_Tidy):
         """Whether the show keeps its held titles."""
         return self._title_choice == 'held'
 
+    def _new_title(self, path: str, placement: Placement) -> str | None:
+        """Return the title of the new name of the video `path` of
+        `placement`."""
+        raise NotImplementedError
+
+    def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
+        """Return the title in the `words` of a name with a 3D label."""
+        raise NotImplementedError
+
     def _held_title(self, path: str, placement: Placement) -> str:
         """Return the held title of the video `path` of `placement`: the
         words of its file name after the code. It is '' for a name out of
