@@ -1093,15 +1093,21 @@ class CatalogTests(TestCase):
 
         with t.subTest('passes a false value of the type of its key'):
             t.catalog._tables = {
-                'rule': [{'match': 'x', 'title': '', 'season': 0}]
+                'rule': [{'match': 'x', 'show': '', 'title': '', 'season': 0}]
             }
             t.catalog.__dict__.pop('collection_tables', None)
             t.catalog.__dict__.pop('_rules', None)
 
             ret = t.catalog._rules
 
-            t.assertEqual((ret[0].title, ret[0].season), ('', 0))
+            t.assertEqual(
+                (ret[0].show, ret[0].title, ret[0].season), ('', '', 0)
+            )
 
+        show_form = (
+            '; give the library name, such as show.x: a text of words of a-z '
+            'and 0-9, with one dot or hyphen between words'
+        )
         for tables, message in (
             ([{'movie': 'film'}], 'rule table 1 without match'),
             ([{'match': 'x'}, 5], 'rule table 2 without match'),
@@ -1118,6 +1124,14 @@ class CatalogTests(TestCase):
               'with one dot between words')),
             ([{'match': 'x', 'show': 5}],
              "bad show in the rule 'x': 5; a text"),
+            ([{'match': 'x', 'show': 'Show X'}],
+             "bad show in the rule 'x': 'Show X'" + show_form),
+            ([{'match': 'good'}, {'match': 'x', 'show': 'a/b'}],
+             "bad show in the rule 'x': 'a/b'" + show_form),
+            ([{'match': 'x', 'show': 'show.x\n'}],
+             "bad show in the rule 'x': 'show.x\\n'" + show_form),
+            ([{'match': 'x', 'show': 'Show X', 'pad': 'one'}],
+             "bad pad in the rule 'x': 'one'; an integer"),
             ([{'match': 'x', 'other': ['x']}],
              "bad other in the rule 'x': ['x']; a text"),
             ([{'match': 'x', 'title': 5}],

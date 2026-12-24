@@ -2335,6 +2335,30 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_show_that_is_no_library_name(t) -> None:
+        t.inputs['catalog'].write_text(
+            CATALOG.replace("'show.one'", "'Show One'")
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            "plan stopped: bad show in the rule '^Show\\\\.One\\\\.': "
+            "'Show One'; give the library name, such as show.x: a text of "
+            'words of a-z and 0-9, with one dot or hyphen between words\n',
+        )
+        t.assertFalse(t.out.exists())
+
+        # The way out of the line: the library name.
+        t.inputs['catalog'].write_text(CATALOG)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_plan_sub_episode_name(t) -> None:
         rule = r"'^Show\\.One\\.'"
         seasons = 'regular_seasons = 1\n'

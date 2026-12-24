@@ -1,0 +1,1 @@
+A rule with a show that is no library name stops plan, and the line gives the form of the name.

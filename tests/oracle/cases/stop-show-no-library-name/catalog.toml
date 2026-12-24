@@ -1,0 +1,4 @@
+[[rule]]
+match = '^in/'
+show = 'Show X'
+regular_seasons = 1
