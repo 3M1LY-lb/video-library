@@ -3,6 +3,7 @@ each one, and the table that takes their rows.
 """
 
 import os
+import re
 from collections.abc import Callable, Iterable
 from functools import cached_property
 from os.path import realpath
@@ -12,7 +13,7 @@ from typing import NamedTuple
 from .apply import counted
 from .batch import SaveFile
 from .controls import CONTROLS, escaped
-from .files import TABLE_LIMIT
+from .files import TABLE_LIMIT, table_lines
 from .listing import ListedFile
 from .paths import in_removed, is_video
 from .reading import ReadRefusal, RootFolder
@@ -21,6 +22,7 @@ from .streams import COLUMNS
 from .wholefile import shown, write_whole
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
+_TIME = re.compile('-?[0-9]{1,20}')
 _FILE_MODE = 0o600
 _NEW_SCAN = (
     'run inspect scan to a new save file, then this command with that file'
@@ -65,15 +67,15 @@ class StreamScan:
         self._outdated = False
 
     def run(self) -> None:
-        """Read the videos in scope, and write the table.
+        """Read each video in scope without a row, and write the table.
 
         Raises
         ------
         OSError
             The root folder does not open, or a write fails.
         ValueError
-            An argument, the save file or the reader stops the run, or a
-            video in scope has no row at the end.
+            An argument, the save file, the present table or the reader
+            stops the run, or a video in scope has no row at the end.
         """
         self._check_root()
         # An unlisted folder stops the run also without a listed video.
@@ -85,7 +87,7 @@ class StreamScan:
             program = shown(self._program, SHOWN_PATH)
             self._say(f'reader: {program}, MediaInfoLib {reader.version}')
             self._say(f'root: {shown(self._root, SHOWN_PATH)}')
-            unread = self._videos
+            unread = self._unread(root)
             total = len(self._videos)
             self._say(
                 f'videos: {total}; read before: {total - len(unread)}; '
@@ -149,18 +151,39 @@ class StreamScan:
 
     def _unread(self, root: RootFolder) -> list[ListedFile]:
         """Return the videos in scope that need a read."""
-        raise NotImplementedError
+        return [
+            video
+            for video in self._videos
+                if not self._keeps(video.path, root)
+        ]  # fmt: skip
 
     def _keeps(self, path: str, root: RootFolder) -> bool:
-        """Return whether the row of `path` holds for the file on the
-        drive."""
-        raise NotImplementedError
+        """Return whether the row of `path` holds for the file on the drive.
+
+        Remove a row without a container, and a row of another size or
+        time. The row of a video that does not open stays until the read of
+        the video, so that a run without its drive does not empty the
+        table.
+        """
+        row = self._rows.get(path)
+        if row is None:
+            return False
+        if row.cells.container:
+            try:
+                with root.opened(path) as file:
+                    if _state_of(file) == (row.size, row.mtime_ns):
+                        return True
+            except (ReadRefusal, OSError):
+                return False
+        del self._rows[path]
+        return False
 
     def _read_video(
         self, video: ListedFile, reader: StreamReader, root: RootFolder
     ) -> None:
         """Read 1 video. Keep its row, or print the cause of the failure."""
         path = shown(video.path, SHOWN_PATH)
+        self._rows.pop(video.path, None)
         try:
             row = _row_of(video, reader, root)
         except _FailedRead as failed:
@@ -173,8 +196,14 @@ class StreamScan:
 
     @cached_property
     def _rows(self) -> dict[str, '_VideoRow']:
-        """The rows of the table by path. Each read changes them."""
-        return {}
+        """The rows of the table by path, at first the present row of each
+        listed video of an equal size. Each read changes them."""
+        listed = {(video.path, str(video.size)) for video in self._listed}
+        return {
+            row.path: row
+            for row in self._table.load()
+                if (row.path, row.size) in listed
+        }  # fmt: skip
 
     @cached_property
     def _table(self) -> '_StreamsFile':
@@ -248,7 +277,14 @@ class _VideoRow(NamedTuple):
     def of(cls, line: str) -> '_VideoRow | None':
         """Return the row of a line, or None when the reader and `line`
         cannot give that line."""
-        raise NotImplementedError
+        path, *cells = line.split('\t')
+        if len(cells) != len(StreamCells._fields) + 2:
+            return None
+        *facts, size, mtime_ns = cells
+        row = cls(path, StreamCells(*facts), size, mtime_ns)
+        if row.cells.in_form and _TIME.fullmatch(mtime_ns):
+            return row
+        return None
 
     @property
     def line(self) -> str:
@@ -261,17 +297,46 @@ class _StreamsFile:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._last_state: tuple[int, int, int] | None = None
 
     def load(self) -> list[_VideoRow]:
         """Return the rows in form of the present table, none without a
-        file."""
-        raise NotImplementedError
+        file.
+
+        Raises
+        ------
+        OSError
+            The file cannot be read.
+        ValueError
+            The file is not a table of `inspect streams`, or its folder
+            does not exist.
+        """
+        self._last_state = self._state
+        if self._last_state is None:
+            if not self._path.parent.is_dir():
+                raise ValueError(
+                    f'no folder for the streams file {self._path}; make the '
+                    'folder, or give another --out'
+                )
+            return []
+        lines = table_lines(self._path)
+        if lines[:1] != [_HEADER]:
+            raise ValueError(
+                'the file at --out is not a table of inspect streams: '
+                f'{self._path}; give another --out, or remove the file'
+            )
+        rows = map(_VideoRow.of, lines[1:])
+        return [row for row in rows if row is not None]
 
     @property
     def _state(self) -> tuple[int, int, int] | None:
         """The inode, the size and the time of the last change of the file,
         or None without a file."""
-        raise NotImplementedError
+        try:
+            status = os.lstat(self._path)
+        except FileNotFoundError:
+            return None
+        return status.st_ino, status.st_size, status.st_mtime_ns
 
     def save(self, rows: Iterable[_VideoRow]) -> None:
         """Write the whole table.
@@ -281,7 +346,8 @@ class _StreamsFile:
         OSError
             The write fails.
         ValueError
-            The table holds more bytes than `plan` reads.
+            The table holds more bytes than `plan` reads, or the file is
+            not the file of the load or of the last save.
         """
         lines = [_HEADER, *(row.line for row in sorted(rows))]
         data = ''.join(f'{line}\n' for line in lines).encode('utf-8')
@@ -291,6 +357,17 @@ class _StreamsFile:
                 'plan reads; give --path and another --out for each part of '
                 'the library'
             )
+        if self._state != self._last_state:
+            raise ValueError(
+                'another program changed the streams file: '
+                f'{self._path}; run the same command again, or '
+                'give another --out'
+            )
         write_whole(
-            self._path, data, 'streams file', new=True, mode=_FILE_MODE
+            self._path,
+            data,
+            'streams file',
+            new=self._last_state is None,
+            mode=_FILE_MODE,
         )
+        self._last_state = self._state
