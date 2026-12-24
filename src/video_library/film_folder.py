@@ -40,15 +40,22 @@ class FilmFolder:
 
     @property
     def id(self) -> int:
-        """The TMDb id of the film of the title and the year of the name, or
-        of the title alone when no film fits that year. Raises as `held_id`
-        does."""
+        """The TMDb id of the pin of the whole name; or else of the film of
+        the title and the year of the name, or of the title alone when no
+        film fits that year. Raises as `held_id` does."""
+        if self._is_pinned:
+            return self._cache.find('movie', self._name, None)
         try:
             return held_id(self._cache, 'movie', self.title, self.year)
         except Miss as miss:
             if self.year is None or len(miss.lines) > 1:
                 raise
         return self._cache.find('movie', self.title, None)
+
+    @property
+    def _is_pinned(self) -> bool:
+        """Whether a pin holds the whole name, with its year."""
+        return self._cache.is_pinned('movie', self._name)
 
     def holds(self, entry: Entry) -> bool | None:
         """Return whether the folder holds the film of `entry`.
@@ -71,6 +78,8 @@ class FilmFolder:
         ValueError
             The cache holds a fault.
         """
+        if self._is_pinned:
+            return self.id == entry.id
         # The cache also finds a film of another year by the title alone.
         if self.year and entry.year and self.year != entry.year:
             return self._holds_other_year(entry)
