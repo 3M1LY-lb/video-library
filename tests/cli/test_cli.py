@@ -1532,6 +1532,38 @@ class PlanCommandTests(TestCase):
                 info = t.out / 'preview/shows/show.one/INFO.yaml'
                 t.assertEqual(info.read_text().count(mark), count)
 
+    def test_plan_damage_out_of_form(t) -> None:
+        row = t.inputs['damage'].read_text()
+        film = 'movies/film.one.2001/film.one.2001.mkv'
+        short = (
+            'line 2 of the damage file lacks a field; give the row a field '
+            'for each column: path, size, match kind, evidence'
+        )
+        for label, faulty, mended, expected in (
+            ('a row with too few fields',
+             f'{film}\t10', f'{film}\t10\tpath\tsuspect', short),
+            ('a line of spaces', '  ', '  \t\t\t', short),
+            ('a comment line', '# note', '# note\t\t\t', short),
+            ('a row with too many fields',
+             f'{film}\t10\tpath\tsuspect\t', f'{film}\t10\tpath\tsuspect',
+             ('line 2 of the damage file holds more than 4 fields: path, '
+              'size, match kind, evidence; remove the extra tab or field')),
+        ):  # fmt: skip
+            with t.subTest(
+                'stops, and the way out ends the stop', record=label
+            ):
+                # Two cycles, because the way out changes the record.
+                t.inputs['damage'].write_text(f'{row}{faulty}\n')
+                stopped = run(*t.plan_arguments)
+
+                t.assertEqual(stopped.returncode, 1, stopped.stderr)
+                t.assertEqual(stopped.stdout, f'plan stopped: {expected}\n')
+
+                t.inputs['damage'].write_text(f'{row}{mended}\n')
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_plan_damage_double_path(t) -> None:
         film = 'movies/film.one.2001/film.one.2001.mkv'
         row = f'{film}\t10\tpath\t/x [compare.txt:1 TRUNCATED]\n'

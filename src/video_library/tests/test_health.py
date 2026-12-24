@@ -54,6 +54,33 @@ class DamageRecordTests(TestCase):
 
             t.assertEqual(ret, 'double path')
 
+        for label, fields, expected in (
+            (
+                'names the first row that lacks a field',
+                {1: row, 2: row[:3], 3: ['b']},
+                (
+                    'line 2 of the damage file lacks a field; give the row a '
+                    'field for each column: path, size, match kind, evidence'
+                ),
+            ),
+            (
+                'names the first row with an extra field',
+                {1: row, 2: [*row, ''], 3: ['b']},
+                (
+                    'line 2 of the damage file holds more than 4 fields: '
+                    'path, size, match kind, evidence; remove the extra tab '
+                    'or field'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                t.damage_record.__dict__.pop('_fault', None)
+                t.damage_record._fields = fields
+
+                ret = t.damage_record._fault
+
+                t.assertEqual(ret, expected)
+
     @patch(f'{SRC}.double_path_fault', autospec=True)
     def test__double_path_fault(t, double_path_fault: Mock) -> None:
         t.damage_record._paths_by_line = {1: 'a', 2: 'b'}
