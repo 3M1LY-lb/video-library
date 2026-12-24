@@ -2084,7 +2084,7 @@ class TidyTests(TestCase):
                 ),
             )
             _label.assert_called_with(t.tidy, path, 'Whole')
-            _whole_title.assert_called_once_with(t.tidy, placement)
+            _whole_title.assert_called_with(t.tidy, placement)
 
         with t.subTest('counts no part of a video of equal titles'):
             _whole_title.return_value = 'Pilot One'

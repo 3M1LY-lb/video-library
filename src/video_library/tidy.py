@@ -57,9 +57,9 @@ from .wholefile import write_whole
 
 # The season and the episode of a video.
 type _Code = tuple[int | None, int | None]
-# The season, the episode, the count of the episodes and the 3D label of a
-# video.
-type _LabelledCode = tuple[int | None, int | None, int, str]
+# The season, the episode, the count of the episodes, the words of the new
+# title and the 3D label of a video.
+type _LabelledCode = tuple[int | None, int | None, int, str, str]
 
 # The side folders whose title folders the show tidy plans.
 _SIDES = frozenset(('shows',))
@@ -1540,6 +1540,8 @@ class Tidy(_Tidy):
         held = self._held_title(path, placement) if self._keeps_titles else ''
         if not held:
             return None
+        if case := self._label_case(path, held):
+            return self._held_step(path, case)
         keys = self._title_keys(path, held)
         if all(code in self._episodes for code in episode_codes(placement)):
             return _Step('title', keys, title=held)
@@ -1552,29 +1554,40 @@ class Tidy(_Tidy):
 
     def _new_title(self, path: str, placement: Placement) -> str | None:
         """Return the title of the new name of the video `path` of
-        `placement`."""
-        raise NotImplementedError
-
-    def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
-        """Return the title in the `words` of a name with a 3D label."""
-        raise NotImplementedError
+        `placement`: its held title in a show that keeps them, or else its
+        `_rule_title`."""
+        held = self._held_title(path, placement) if self._keeps_titles else ''
+        return held or self._rule_title(placement)
 
     def _held_title(self, path: str, placement: Placement) -> str:
         """Return the held title of the video `path` of `placement`: the
-        words of its file name after the code. It is '' for a name out of
-        the library form, and for a code other than the code of `placement`.
-        It is '' for words with a letter that the name drops
-        (`_drops_sign`), and for words without a letter or a digit. It is
-        '' for words that make Kodi read another episode or a part of one
-        from the new name, because `plan` or `check` refuses that name."""
+        words of its file name after the code, without the 3D label at their
+        end (`_unlabelled`). It is '' for a name out of the library form, and
+        for a code other than the code of `placement`. It is '' for words
+        with a letter that the name drops (`_drops_sign`), and for words
+        without a letter or a digit. It is '' for words with another 3D
+        label, which a title cannot hold beside the key `label`. It is ''
+        for words that make Kodi read another episode or a part of one from
+        the new name, because `plan` or `check` refuses that name."""
         name = EpisodeName(path.rpartition('/')[2])
         if placement.episode is None or name.codes != episode_codes(placement):
             return ''
         words = name.words or ''
+        if label_3d(words):
+            words = self._unlabelled(path, placement, words.lower())
         if _drops_sign(words) or not slug(words):
             return ''
         _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
         return words if read == [(*code, 0) for code in name.codes] else ''
+
+    def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
+        """Return the title in the `words` of the video `path` of
+        `placement` with a 3D label: the words of `_rule_title` when only its
+        `_label` follows them, or else the title of `_hand_keys`."""
+        title = self._rule_title(placement)
+        if title and words == f'{slug(title)}.{self._label(path, title)}':
+            return slug(title)
+        return _hand_keys(words)[0]
 
     def _video_step(self, path: str, placement: Placement) -> '_Step':
         """Return the step of the video `path` from its `placement` under
@@ -1584,7 +1597,7 @@ class Tidy(_Tidy):
             return _Step('ruling', _REMOVE, 'no-code')
         title = self._episodes.get(code)
         whole = self._whole_title(placement)
-        if case := self._label_case(path, title if whole is None else whole):
+        if case := self._label_case(path, self._rule_title(placement)):
             return self._held_step(path, case)
         if placement.episode_count > 1:
             if whole is not None:
@@ -1689,13 +1702,16 @@ class Tidy(_Tidy):
 
     def _labelled_code(self, path: str) -> _LabelledCode:
         """Return the season, the episode and the count of the episodes of
-        the video `path`, with its `_label` beside its `_rule_title`."""
+        the video `path`, then the words of its `_new_title` and its `_label`
+        beside that title."""
         placement = self._placement(path)
+        title = self._new_title(path, placement)
         return (
             placement.season,
             placement.episode,
             placement.episode_count,
-            self._label(path, self._rule_title(placement)),
+            slug(title or ''),
+            self._label(path, title),
         )
 
     @cached_property
