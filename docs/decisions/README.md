@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 65
+to this table and to the README of the group. The table lists all 66
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -34,9 +34,10 @@ decisions, grouped as the folders are.
 | [0016](0000-foundational/0013-drive-safety/0016-no-replace-rename.md) | Rename only by a call that refuses to replace a file | Accepted | 2026-11-24 |
 | [0017](0000-foundational/0013-drive-safety/0017-journal-off-drive.md) | Record each step in a journal off the drive | Accepted | 2026-11-24 |
 | [0018](0000-foundational/0013-drive-safety/0018-case-blind-paths.md) | Compare drive paths with case ignored | Accepted | 2026-11-24 |
-| [0049](0000-foundational/0013-drive-safety/0049-preflight-and-scope.md) | Test the drive before a real run, and let `--scope` limit it to 1 folder | Accepted | 2026-11-24 |
+| [0049](0000-foundational/0013-drive-safety/0049-preflight-and-scope.md) | Test the drive before a real run, and let `--scope` limit it to 1 folder | Accepted, superseded in part by 0075 | 2026-11-24 |
 | [0050](0000-foundational/0013-drive-safety/0050-linux-only.md) | Run on Linux only, for the rename that refuses to replace a file | Accepted | 2026-11-24 |
 | [0051](0000-foundational/0013-drive-safety/0051-verify-done-rows.md) | Confirm each done row on the drive with `verify` | Accepted | 2026-11-24 |
+| [0075](0000-foundational/0013-drive-safety/0075-dry-apply-runs-the-tests.md) | Run the read tests of a real `apply` in its dry run | Accepted | 2026-12-24 |
 | [0019](0000-foundational/0019-untrusted-input/) | **Untrusted input** | | |
 | [0020](0000-foundational/0019-untrusted-input/0020-refuse-bad-input.md) | Refuse control characters and path escapes in each input | Accepted | 2026-11-27 |
 | [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted | 2026-11-27 |

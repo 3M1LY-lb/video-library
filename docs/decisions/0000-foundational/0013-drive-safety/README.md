@@ -12,6 +12,7 @@ after a run, and the platform.
 | 0016 | [Rename only by a call that refuses to replace a file](0016-no-replace-rename.md) |
 | 0017 | [Record each step in a journal off the drive](0017-journal-off-drive.md) |
 | 0018 | [Compare drive paths with case ignored](0018-case-blind-paths.md) |
-| 0049 | [Test the drive before a real run, and let `--scope` limit it to 1 folder](0049-preflight-and-scope.md) |
+| 0049 | [Test the drive before a real run, and let `--scope` limit it to 1 folder](0049-preflight-and-scope.md), superseded in part by 0075 |
 | 0050 | [Run on Linux only, for the rename that refuses to replace a file](0050-linux-only.md) |
 | 0051 | [Confirm each done row on the drive with `verify`](0051-verify-done-rows.md) |
+| 0075 | [Run the read tests of a real `apply` in its dry run](0075-dry-apply-runs-the-tests.md) |
