@@ -879,6 +879,7 @@ def other_target(path: str, rule: Rule, extension: str) -> str:
         The new name has no stem.
         The match ends inside the file name.
         A new folder has no name.
+        The match ends inside a folder name.
     """
     end = rule.match.search(path).end()
     remainder = path[end:]
@@ -896,6 +897,12 @@ def other_target(path: str, rule: Rule, extension: str) -> str:
         _new_name(folder, 'folder without a name', path, rule)
         for folder in folders
     ]
+    if path[:end].rpartition('/')[2]:
+        raise ValueError(
+            'match ends inside a folder name in the rule '
+            f'{escaped(repr(rule.match.pattern))}: {escaped(path)}; '
+            'end the match at a /'
+        )
     return '/'.join([rule.other, *new_folders, f'{stem}.{extension}'])
 
 

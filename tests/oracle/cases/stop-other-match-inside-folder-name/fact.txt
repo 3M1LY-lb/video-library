@@ -1,0 +1,1 @@
+Stop of plan: the match of an other rule ends inside a folder name.

@@ -1,0 +1,1 @@
+plan stopped: match ends inside a folder name in the rule '^stag': staging/x/Clip.avi; end the match at a /
