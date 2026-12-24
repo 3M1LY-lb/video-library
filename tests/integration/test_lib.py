@@ -2876,6 +2876,122 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
+    def test_artwork_beside_the_nfo_file_of_its_video(t) -> None:
+        picture, nfo = 'in/film.ext-poster.jpg', 'in/film.ext.nfo'
+        texts = {nfo: '<movie><title>Film One</title></movie>'}
+        film = "movie = 'film.one.2001'\n"
+        extended = (
+            "[[rule]]\nmatch = '^in/film[.]ext[.]mkv$'\n"
+            f"label = 'extended'\n{film}"
+        )
+        rest = f"[[rule]]\nmatch = '^in/'\n{film}"
+        new = 'movies/film.one.2001/film.one.2001'
+
+        with t.subTest('each waits for the open case of the video'):
+            folder = t.root.parent / 'open-case'
+            folder.mkdir()
+            inputs = listed_inputs(
+                folder,
+                texts,
+                ['in/film.ext.mkv', picture, nfo],
+                f"{extended}ruling = 'hold'\n{rest}"
+                "[[ruling]]\nid = 'hold'\nquestion = 'q'\noutcome = ''\n",
+            )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=folder / 'plan')
+            rows = (folder / 'plan/plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                f'move\t{picture}\t{new}.extended-poster.jpg\thold', rows
+            )
+            t.assertIn(f'move\t{nfo}\t{new}.extended.nfo\thold', rows)
+
+        with t.subTest('the stop at 2 files of 1 name states the video'):
+            folder = t.root.parent / 'one-name'
+            folder.mkdir()
+            twin = 'in/film.ext-poster.JPG'
+            inputs = listed_inputs(
+                folder, {}, ['in/film.ext.mkv', picture, twin], extended + rest
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                f'new path used 2 times: {new}.extended-poster.jpg; '
+                f'{twin} by its video in/film.ext.mkv and '
+                f'{picture} by its video in/film.ext.mkv',
+            )
+
+        with t.subTest('a late picture stays plain beside a kept copy'):
+            folder = t.root.parent / 'late'
+            folder.mkdir()
+            inputs = listed_inputs(
+                folder,
+                texts,
+                [f'{new}.extended.mkv', picture, nfo],
+                f"[[rule]]\nmatch = '^movies/'\naction = 'keep'\n{rest}",
+            )
+
+            write_plan(**inputs, verified_on='2001-02-03', out=folder / 'plan')
+            rows = (folder / 'plan/plan.tsv').read_text().splitlines()
+
+            t.assertIn(f'move\t{picture}\t{new}-poster.jpg\t', rows)
+            t.assertIn(f'move\t{nfo}\t{new}.extended.nfo\t', rows)
+
+    def test_artwork_of_a_labelled_copy(t) -> None:
+        words = (
+            'poster', 'fanart', 'banner', 'clearlogo', 'landscape', 'thumb'
+        )  # fmt: skip
+        pictures = [f'in/film.ext-{word}.jpg' for word in words]
+        t.inputs['listing'].write_text(
+            listing_of(['in/film.mkv', 'in/film.ext.mkv', *pictures])
+        )
+
+        for name, keys, folder in (
+            ('a film folder', '', 'movies/film.one.2001'),
+            (
+                'a film folder of a collection',
+                "collection = 'saga'\norder = '010.0'\n",
+                'movies/saga/010.0.film.one.2001',
+            ),
+        ):
+            film = f"movie = 'film.one.2001'\n{keys}\n"
+            rules = (
+                "[[rule]]\nmatch = '^in/film[.]ext[.]mkv$'\n"
+                f"label = 'extended'\n{film}"
+                f"[[rule]]\nmatch = '^in/'\n{film}"
+            )
+            with t.subTest('each picture follows its video', name=name):
+                t.inputs['catalog'].write_text(rules)
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                for word in words:
+                    t.assertIn(
+                        f'move\tin/film.ext-{word}.jpg\t'
+                        f'{folder}/film.one.2001.extended-{word}.jpg\t',
+                        rows,
+                    )
+
+            with t.subTest('a rule for the image alone decides', name=name):
+                t.inputs['catalog'].write_text(
+                    f"[[rule]]\nmatch = '-poster[.]jpg$'\n{film}{rules}"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(
+                    'move\tin/film.ext-poster.jpg\t'
+                    f'{folder}/film.one.2001-poster.jpg\t',
+                    rows,
+                )
+
     def test_title_of_an_episode_with_a_release_word(t) -> None:
         t.inputs['catalog'].write_text(
             "[[rule]]\nmatch = '^s/'\nshow = 'x'\nregular_seasons = 1\n"

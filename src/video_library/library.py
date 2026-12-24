@@ -976,6 +976,14 @@ class Library:
             videos[path] = found[0]
         return videos
 
+    @cached_property
+    def _picture_videos(self) -> dict[str, str]:
+        """The video of each artwork file of a film that follows its video,
+        by the search of a Kodi `.nfo` file (`_found_video`). A rule that
+        does not fit that video names the file by its own keys, so the file
+        is not here."""
+        raise NotImplementedError
+
     def _episode_videos(self, owner: str, path: str) -> list[str]:
         """Return the videos of a file that follows an episode: each placed
         video whose path without extension is `owner`, or, when no listed

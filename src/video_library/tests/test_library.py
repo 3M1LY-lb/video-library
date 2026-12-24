@@ -245,9 +245,11 @@ class LibraryTests(TestCase):
     def test__source(t) -> None:
         t.library._nfo_videos = {'late/one.nfo': 'shows/x/one.mkv'}
         t.library._thumb_videos = {'late/one-thumb.jpg': 'shows/x/two.mkv'}
+        t.library._picture_videos = {'late/f-poster.jpg': 'movies/f/f.mkv'}
         t.library._rules = {
             'late/one.nfo': rule(match=re.compile('^late/')),
             'late/one-thumb.jpg': rule(match=re.compile('^late/')),
+            'late/f-poster.jpg': rule(match=re.compile('^late/')),
             'a/one.jpg': rule(match=re.compile('^a/')),
             'shows/x/one.jpg': rule(match=re.compile('^shows/')),
             'shows/x/.nomedia': None,
@@ -262,6 +264,9 @@ class LibraryTests(TestCase):
             ('a thumb of a video',
              Row('move', 'late/one-thumb.jpg', 'shows/x/two-thumb.jpg', ''),
              'late/one-thumb.jpg by its video shows/x/two.mkv'),
+            ('a picture of a film',
+             Row('move', 'late/f-poster.jpg', 'movies/f/f-poster.jpg', ''),
+             'late/f-poster.jpg by its video movies/f/f.mkv'),
             ('a file of a rule',
              Row('move', 'a/one.jpg', 'shows/x/one.jpg', ''),
              "a/one.jpg by rule '^a/'"),
@@ -3091,6 +3096,7 @@ class LibraryTests(TestCase):
 
     def test__thumb_targets(t) -> None:
         t.library._held_extras = frozenset({'x/extras/A.mkv'})
+        t.library._picture_videos = {}
 
         with t.subTest('keeps the image of a held extra at its path'):
             t.library._thumb_videos = {'x/extras/A_B.JPG': 'x/extras/A.mkv'}
@@ -3133,6 +3139,24 @@ class LibraryTests(TestCase):
                 },
             )
 
+        with t.subTest('gives the new path of each picture of a film'):
+            t.library.__dict__.pop('_thumb_targets', None)
+            t.library._thumb_videos = {}
+            t.library._picture_videos = {'f/a.ext-poster.jpg': 'f/a.ext.mkv'}
+            t.library._video_targets = {'f/a.ext.mkv': 'movies/a/a.long.mkv'}
+            t.library._placements = {
+                'f/a.ext-poster.jpg': placement(
+                    'artwork', extension='jpg', image_tail='-poster'
+                )
+            }
+
+            ret = t.library._thumb_targets
+
+            t.assertEqual(
+                ret, {'f/a.ext-poster.jpg': 'movies/a/a.long-poster.jpg'}
+            )
+
+        t.library._picture_videos = {}
         with t.subTest('gives an image at its new path that path'):
             t.library.__dict__.pop('_thumb_targets', None)
             t.library._thumb_videos = {
@@ -3337,11 +3361,17 @@ class LibraryTests(TestCase):
     def test__followed_videos(t) -> None:
         t.library._subtitle_videos = {'s/a.en.srt': 's/a.mkv'}
         t.library._thumb_videos = {'s/a-thumb.jpg': 's/a.mkv'}
+        t.library._picture_videos = {'f/f-poster.jpg': 'f/f.mkv'}
 
         ret = t.library._followed_videos
 
         t.assertEqual(
-            ret, {'s/a.en.srt': 's/a.mkv', 's/a-thumb.jpg': 's/a.mkv'}
+            ret,
+            {
+                's/a.en.srt': 's/a.mkv',
+                's/a-thumb.jpg': 's/a.mkv',
+                'f/f-poster.jpg': 'f/f.mkv',
+            },
         )
 
     def test__cases_of(t) -> None:
@@ -3377,6 +3407,29 @@ class LibraryTests(TestCase):
             ret = t.library._cases_of
 
             t.assertEqual(ret, {})
+
+        with t.subTest('a picture of a film takes the case of its video'):
+            t.library.__dict__.pop('_cases_of', None)
+            t.library._placements = {
+                'v.mkv': placement('movie'),
+                'v-poster.jpg': placement('artwork', extension='jpg'),
+            }
+            t.library._rules = dict.fromkeys(
+                t.library._placements, rule(movie='f')
+            )
+            t.library._followed_videos = {'v-poster.jpg': 'v.mkv'}
+            t.library._open_copies = {}
+            t.streams.row.return_value = unreadable
+
+            ret = t.library._cases_of
+
+            t.assertEqual(
+                ret,
+                {
+                    'v.mkv': 'stream-unreadable',
+                    'v-poster.jpg': 'stream-unreadable',
+                },
+            )
 
         for label, ruled, expected in (
             ('a subtitle takes its own open case before the case of its video',
@@ -4512,6 +4565,44 @@ class LibraryTests(TestCase):
         t.read_text.side_effect = {'a.txt': 'One', 'b.txt': 'Two'}.get
         ret = t.library._readme(['a.txt', 'b.txt'])
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
+
+    @patch.object(Library, '_found_video', autospec=True)
+    def test__picture_videos(t, found_video: Mock) -> None:
+        found_video.side_effect = lambda _, path, stem: {
+            'f/a-poster.jpg': (f'f/{stem}.mkv', []),
+            'f/b-fanart.jpg': ('', ['m/b.mkv']),
+            'f/c-thumb.jpg': (f'f/{stem}.mkv', []),
+        }[path]
+        folder = rule(match=re.compile('^f/'), movie='m.2001')
+        alone = rule(match=re.compile('-thumb[.]jpg$'), movie='m.2001')
+        t.library._placements = {
+            'f/a.mkv': placement('movie'),
+            'f/a-poster.jpg': placement('artwork', image_owner='f/a'),
+            'f/b-fanart.jpg': placement('artwork', image_owner='f/b'),
+            'f/c-thumb.jpg': placement('artwork', image_owner='f/c'),
+            'f/.actors/A_B.jpg': placement('artwork', in_actors=True),
+            's/poster.jpg': placement('artwork'),
+        }
+        t.library._rules = {
+            'f/a.mkv': folder,
+            'f/a-poster.jpg': folder,
+            'f/b-fanart.jpg': folder,
+            'f/c-thumb.jpg': alone,
+            'f/.actors/A_B.jpg': folder,
+            's/poster.jpg': rule(show='x'),
+        }
+
+        ret = t.library._picture_videos
+
+        t.assertEqual(ret, {'f/a-poster.jpg': 'f/a.mkv'})
+        t.assertEqual(
+            found_video.mock_calls,
+            [
+                call(t.library, 'f/a-poster.jpg', 'a'),
+                call(t.library, 'f/b-fanart.jpg', 'b'),
+                call(t.library, 'f/c-thumb.jpg', 'c'),
+            ],
+        )
 
     @patch.object(Library, '_rule_videos', autospec=True)
     @patch.object(Library, '_rule_video', autospec=True)
