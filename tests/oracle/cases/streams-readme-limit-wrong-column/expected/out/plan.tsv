@@ -1,0 +1,3 @@
+move	in/Film.One.2001.mkv	movies/film.one.2001/film.one.2001.mkv	
+create		movies/film.one.2001/INFO.yaml	
+rmdir	in		

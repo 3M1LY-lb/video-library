@@ -500,6 +500,17 @@ class StreamTableTests(TestCase):
             ret = t.stream_table.row('folder/other.mkv')
             t.assertIsNone(ret)
 
+        with t.subTest('gives a value of a wrong column, a README limit'):
+            # The README states this limit: a raw tab in the container and 1
+            # left-out field keep the count of fields.
+            t.stream_table = StreamTable(
+                [HEADER.rstrip('\n'), 'a.mkv\t10\tMatro\tska' + '\t' * 11]
+            )
+
+            ret = t.stream_table.row('a.mkv')
+
+            t.assertEqual(ret.container, 'Matro')
+
     def test__by_path(t) -> None:
         first, second = row_of('a'), row_of('b')
         t.stream_table._rows = [first, second]

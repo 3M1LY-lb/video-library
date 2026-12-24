@@ -1,0 +1,1 @@
+Streams: the README states this limit: no test finds a value in a wrong column. A raw tab in the container and 1 left-out field keep the count of fields, so INFO.yaml takes a wrong video format.

@@ -872,6 +872,11 @@ changes no mode and no owner.
     or empty, and with ' | ' only between 2 tracks`: correct the track, or
     replace the ` | ` inside its title.
 
+  `plan` and `add` do not test whether a value stands in its own column. A
+  row made by hand that holds a raw tab inside 1 field and lacks 1 other
+  field has the right count of fields, so it can give a wrong fact. A table
+  that `inspect streams` wrote does not hold such a row.
+
   A video whose `container` field is empty, or holds only white space and
   control characters, opens the case `stream-unreadable`.
   A video without a row takes the stream keys of its old entry in the old
