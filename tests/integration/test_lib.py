@@ -2876,6 +2876,108 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
+    def test_subtitle_of_a_key_folder_beside_two_shows(t) -> None:
+        videos = [
+            'in/Alpha.Show.S01E02.1080p.mkv',
+            'in/Show.X.S01E02.1080p.mkv',
+        ]
+        subtitle = 'in/Subs/Show.X.S01E02/2_English.srt'
+        shows = (
+            "[[rule]]\nmatch = '^in/Alpha'\nshow = 'alpha.show'\n"
+            'regular_seasons = 1\n'
+            "[[rule]]\nmatch = '^in/Show'\nshow = 'show.x'\n"
+            'regular_seasons = 1\n'
+        )
+        t.inputs['listing'].write_text(listing_of([*videos, subtitle]))
+
+        for name, keys in (
+            ('no rule', ''),
+            (
+                'a rule without show',
+                "[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n",
+            ),
+        ):
+            with t.subTest('stops at the subtitle', name=name):
+                t.inputs['catalog'].write_text(keys + shows)
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'cannot choose a show for the subtitle: {subtitle}; '
+                    f'{", ".join(videos)}; give it a rule with the show or '
+                    'the movie of its video above each rule that fits it',
+                )
+
+        second = 'in/Beta.S01E02.a.mkv'
+        for name, other, key, new in (
+            (
+                'the video of a show',
+                videos[0],
+                'Show.X.S01E02',
+                'shows/show.x/show.x.s01e02.en.srt',
+            ),
+            (
+                'the video without a show',
+                videos[0],
+                'Alpha.Show.S01E02',
+                'other/pack/alpha.show.s01e02.1080p.en.srt',
+            ),
+            (
+                'the video without a show, with a hyphen after the key',
+                'in/Alpha.Show.S01E02-GRP.mkv',
+                'Alpha.Show.S01E02',
+                'other/pack/alpha.show.s01e02-grp.en.srt',
+            ),
+            (
+                'the second video without a show, in another case',
+                videos[0],
+                'beta.s01e02',
+                'other/pack/beta.s01e02.a.en.srt',
+            ),
+        ):
+            with t.subTest('takes the video that the key names', name=name):
+                path = f'in/Subs/{key}/2_English.srt'
+                paths = [other, second, videos[1], path]
+                t.inputs['listing'].write_text(listing_of(paths))
+                t.inputs['catalog'].write_text(
+                    "[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n"
+                    "[[rule]]\nmatch = '^in/Show'\nshow = 'show.x'\n"
+                    'regular_seasons = 1\n'
+                    "[[rule]]\nmatch = '^in/'\nother = 'other/pack'\n"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(f'move\t{path}\t{new}\t', rows)
+
+        with t.subTest('stops at the key of a video of another episode'):
+            path = 'in/Subs/Alpha 1x02/2_English.srt'
+            paths = ['in/Alpha 1x02 S01E05.mkv', videos[1], path]
+            t.inputs['listing'].write_text(listing_of(paths))
+            t.inputs['catalog'].write_text(shows)
+
+            with t.assertRaisesRegex(
+                ValueError, f'^subtitle without a video: {path}; '
+            ):
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+        with t.subTest('a rule with the show ends the stop'):
+            t.inputs['listing'].write_text(listing_of([*videos, subtitle]))
+            t.inputs['catalog'].write_text(
+                "[[rule]]\nmatch = '/Subs/'\nshow = 'show.x'\n"
+                f'regular_seasons = 1\n{shows}'
+            )
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+            t.assertIn(
+                f'move\t{subtitle}\tshows/show.x/show.x.s01e02.en.srt\t', rows
+            )
+
     def test_artwork_beside_the_nfo_file_of_its_video(t) -> None:
         picture, nfo = 'in/film.ext-poster.jpg', 'in/film.ext.nfo'
         texts = {nfo: '<movie><title>Film One</title></movie>'}

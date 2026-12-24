@@ -2072,6 +2072,23 @@ class Library:
             return found, []
         return '', sorted(self._rule_videos(path, placed))
 
+    def _key_videos(self, path: str, key: str, videos: list[str]) -> list[str]:
+        """Return the videos of `videos` that can take the subtitle at
+        `path`, whose rule names no show and no film.
+
+        The videos with the episode of its folder `key` whose rules name a
+        show or a film can take it, or `videos` without such a video. When
+        a video has that episode, and the key starts the stem of other
+        videos of `videos` and of none of these, only those other videos
+        can take it.
+
+        Raises
+        ------
+        ValueError
+            The rules name two or more shows or films.
+        """
+        raise NotImplementedError
+
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
         show of the rule of a file, or ''.
@@ -2529,6 +2546,12 @@ def matching_video(
     if prefixes:
         return stems[max(prefixes, key=len)]
     return _same_episode(stems, ReleaseName(stem)) if by_episode else ''
+
+
+def _starts_with_key(stem: str, key: str) -> bool:
+    """Whether `stem` starts with `key`, letter case ignored, and the key
+    ends at the end of a word of `stem`."""
+    raise NotImplementedError
 
 
 def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:

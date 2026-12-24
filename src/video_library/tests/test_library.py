@@ -4566,6 +4566,67 @@ class LibraryTests(TestCase):
         ret = t.library._readme(['a.txt', 'b.txt'])
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
 
+    def test__key_videos(t) -> None:
+        one, two, three, four, five, six = (
+            'F/W.S01E02.a.mkv',
+            'F/X\t.S01E02.mkv',
+            'F/X.S01E03.mkv',
+            'F/W.S01E02.b.mkv',
+            'F/Y.S01E02.mkv',
+            'F/V 1x02 S01E05.mkv',
+        )
+        shows = {
+            one: rule(show='w'), two: rule(show='x'), three: rule(show='y')
+        }  # fmt: skip
+        films = {
+            one: rule(movie='w'), two: rule(movie='x'), three: rule(movie='y')
+        }  # fmt: skip
+        pack = rule(other='other/pack')
+
+        for title, rules in (('show', shows), ('film', films)):
+            with t.subTest('raises ValueError on two titles', title=title):
+                t.library._rules = rules
+
+                with t.assertRaises(ValueError) as caught:
+                    t.library._key_videos(
+                        'F/Subs/Z\t.S01E02/a.srt', 'Z\t.S01E02', list(rules)
+                    )
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'cannot choose a show for the subtitle: '
+                    'F/Subs/Z\\t.S01E02/a.srt; F/W.S01E02.a.mkv, '
+                    'F/X\\t.S01E02.mkv; give it a rule with the show or the '
+                    'movie of its video above each rule that fits it',
+                )
+
+        for name, key, rules, expected in (
+            ('one video of the episode', 'Z.S01E03', {}, [three]),
+            ('two videos of one show', 'Z.S01E02',
+             {two: rule(show='w')}, [one, two]),
+            ('a video without a show beside a show', 'Z.S01E02',
+             {one: pack}, [two]),
+            ('the key of a video without a show beside two shows', 'W.S01E02',
+             {one: pack, five: rule(show='z')}, [one]),
+            ('the key of a video without a show and of a show', 'W.S01E02',
+             {one: pack, two: pack, four: rule(show='w')}, [four]),
+            ('no video with a show', 'Z.S01E03',
+             {three: pack}, [one, two, three]),
+            ('a key without an episode', 'Z', {}, [one, two, three]),
+            ('the key of a video without a show, without an episode', 'W',
+             {one: pack}, [one, two, three]),
+            ('the key of a video of another episode', 'V 1x02',
+             {six: pack}, [six]),
+        ):  # fmt: skip
+            with t.subTest('returns the videos', name=name):
+                t.library._rules = shows | rules
+
+                ret = t.library._key_videos(
+                    f'F/Subs/{key}/a.srt', key, list(shows | rules)
+                )
+
+                t.assertEqual(ret, expected)
+
     @patch.object(Library, '_found_video', autospec=True)
     def test__picture_videos(t, found_video: Mock) -> None:
         found_video.side_effect = lambda _, path, stem: {
@@ -4782,6 +4843,7 @@ class LibraryTests(TestCase):
             t.library._placements = {
                 'F/Show.W.S01E02.x.mkv': placement('episode'),
                 'F/Show.X.S01E02.x.mkv': placement('episode'),
+                'F/Subs/Show.X.S01E02/2_English.srt': placement('subtitle'),
             }
             t.library.__dict__.pop('_videos', None)
             t.library._rules = {
@@ -4818,6 +4880,7 @@ class LibraryTests(TestCase):
             t.library._placements = {
                 'F/Film.W.S01E02.x.mkv': placement('movie'),
                 'F/Film.X.S01E02.x.mkv': placement('movie'),
+                'F/Subs/Film.X.S01E02/2_English.srt': placement('subtitle'),
             }
             t.library.__dict__.pop('_videos', None)
             t.library._rules = {
@@ -4829,6 +4892,55 @@ class LibraryTests(TestCase):
             ret = t.library._video_of('F/Subs/Film.X.S01E02/2_English.srt')
 
             t.assertEqual(ret, 'F/Film.X.S01E02.x.mkv')
+
+        with t.subTest('names a subtitle whose key code fits two shows'):
+            t.library._placements = {
+                'F/Show.W.S01E02.x.mkv': placement('episode'),
+                'F/Show.X.S01E02.x.mkv': placement('episode'),
+                'F/Subs/Show.X.S01E02/2_English.srt': placement('subtitle'),
+            }
+            t.library.__dict__.pop('_videos', None)
+            t.library._rules = {
+                'F/Show.W.S01E02.x.mkv': rule(show='w'),
+                'F/Show.X.S01E02.x.mkv': rule(show='x'),
+                'F/Subs/Show.X.S01E02/2_English.srt': None,
+            }
+
+            with t.assertRaisesRegex(ValueError, '^cannot choose a show for'):
+                t.library._video_of('F/Subs/Show.X.S01E02/2_English.srt')
+
+        with t.subTest('stops at no .nfo file whose key code fits two shows'):
+            t.library._placements = {
+                'F/Show.W.S01E02.x.mkv': placement('episode'),
+                'F/Show.X.S01E02.x.mkv': placement('episode'),
+                'F/Subs/Show.X.S01E02/x.nfo': placement('nfo'),
+            }
+            t.library.__dict__.pop('_videos', None)
+            t.library._rules = {
+                'F/Show.W.S01E02.x.mkv': rule(show='w'),
+                'F/Show.X.S01E02.x.mkv': rule(show='x'),
+                'F/Subs/Show.X.S01E02/x.nfo': None,
+            }
+
+            ret = t.library._video_of('F/Subs/Show.X.S01E02/x.nfo')
+
+            t.assertEqual(ret, 'F/Show.W.S01E02.x.mkv')
+
+        with t.subTest('takes the video of the key beside another show'):
+            t.library._placements = {
+                'F/Show.W.S01E02.x.mkv': placement('episode'),
+                'F/Show.X.S01E02.x.mkv': placement('episode'),
+            }
+            t.library.__dict__.pop('_videos', None)
+            t.library._rules = {
+                'F/Show.W.S01E02.x.mkv': rule(show='w'),
+                'F/Show.X.S01E02.x.mkv': rule(show='x'),
+                'F/Subs/Show.X.S01E02.x/2_English.srt': None,
+            }
+
+            ret = t.library._video_of('F/Subs/Show.X.S01E02.x/2_English.srt')
+
+            t.assertEqual(ret, 'F/Show.X.S01E02.x.mkv')
 
         with t.subTest('takes a video of another show that its key names'):
             t.library._placements = {
@@ -6031,6 +6143,37 @@ class MatchingVideoTests(TestCase):
         with t.subTest('finds none of several videos for a language name'):
             ret = library.matching_video(videos, 'English', '', False, False)
             t.assertEqual(ret, '')
+
+
+class StartsWithKeyTests(TestCase):
+    """Unit tests for video_library.library._starts_with_key."""
+
+    def test_accepts_the_end_of_a_word(t) -> None:
+        for tail in ('', '.GRP', '-GRP', '_GRP', ' GRP', '[GRP]'):
+            with t.subTest(tail=tail):
+                ret = library._starts_with_key(f'Film.2001{tail}', 'Film.2001')
+                t.assertIs(ret, True)
+
+    def test_ignores_the_letter_case(t) -> None:
+        for stem, key in (
+            ('Film.2001.GRP', 'fILM.2001'),
+            ('Stra\xdfe.2001-GRP', 'STRASSE.2001'),
+        ):
+            with t.subTest(stem=stem):
+                ret = library._starts_with_key(stem, key)
+                t.assertIs(ret, True)
+
+    def test_refuses_the_inside_of_a_word(t) -> None:
+        for tail in ('0', 'a', '\xe9'):
+            with t.subTest(tail=tail):
+                ret = library._starts_with_key(f'Film.2001{tail}', 'Film.2001')
+                t.assertIs(ret, False)
+
+    def test_refuses_another_stem(t) -> None:
+        for stem in ('Other.2001', 'Film', 'Directors.Film.2001'):
+            with t.subTest(stem=stem):
+                ret = library._starts_with_key(stem, 'Film.2001')
+                t.assertIs(ret, False)
 
 
 class StartsWithStemTests(TestCase):
