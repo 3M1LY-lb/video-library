@@ -25,6 +25,7 @@ from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
+from .info import HELD_LINE
 from .kodi import clean_title, episodes
 from .library import (
     IMAGE_FOLLOWERS,
@@ -112,7 +113,14 @@ _CASES = {
     ),
     'missing-code': (
         'the cache holds no episode of its code',
-        ('place it by its code, with the title of its old name', 'remove'),
+        (
+            (
+                'place it by its code, with the title of its old name; the '
+                'new name can lose the words from the first release word on, '
+                'such as web'
+            ),
+            'remove',
+        ),
     ),
     'two-codes': (
         'a video of 2 or more episodes',
@@ -1473,15 +1481,28 @@ class Tidy(_Tidy):
 
     @property
     def _differ_text(self) -> str:
-        """The count of the videos of `_other_titles` in words."""
-        count = len(self._other_titles)
-        noun = 'held title differs' if count == 1 else 'held titles differ'
-        return f'{count} {noun}'
+        """The count of the videos of `_open_titles` in words, with the 1 or 2
+        causes that open their titles."""
+        count = len(self._open_titles)
+        noun, has = 'held titles differ', 'have'
+        if count == 1:
+            noun, has = 'held title differs', 'has'
+        text = f'{count} {noun} from the database'
+        if count == len(self._other_titles):
+            return text
+        return f'{text} or {has} a code that the cache lacks'
 
     @property
     def _given_text(self) -> str:
-        """The title that the plan gives the videos of `_open_titles`."""
-        raise NotImplementedError
+        """The title that the plan gives the videos of `_open_titles` in a
+        show that does not keep its held titles."""
+        text = 'the database title'
+        if len(self._open_titles) == len(self._other_titles):
+            return text
+        return (
+            f'{text}, or for such a code the words of the old name before its '
+            'first release word'
+        )
 
     @cached_property
     def _other_titles(self) -> list[str]:
@@ -1505,7 +1526,7 @@ class Tidy(_Tidy):
                 and not _in_folder(path, ('sample',))
         ]  # fmt: skip
 
-    @property
+    @cached_property
     def _open_titles(self) -> list[str]:
         """The path of each video of `_episode_videos` whose name the choice
         of the titles can change: it holds a title, and the cache gives
@@ -1936,14 +1957,53 @@ class Tidy(_Tidy):
         )  # fmt: skip
 
     @property
+    def title_notes(self) -> list[str]:
+        """The note of the held titles that differ from the database, then
+        the note of a choice that the plan does not record. Raises as
+        `records` does."""
+        return [
+            note
+            for note in (self._differ_note, self._record_note)
+                if note
+        ]  # fmt: skip
+
+    @property
     def _differ_note(self) -> str:
-        """The note of the videos of `_other_titles`."""
-        raise NotImplementedError
+        """The note of the videos of `_open_titles`, with the titles that
+        the plan gives them, or ''."""
+        if not self._open_titles:
+            return ''
+        start = f'note: {self._differ_text}, and '
+        if self._keeps_titles:
+            return f'{start}{escaped(self._folder)} keeps its held titles'
+        return (
+            f'{start}the plan gives {self._given_text}: to keep the held '
+            'titles of the show, run tidy again with --titles held'
+        )
 
     @property
     def _record_note(self) -> str:
-        """The note of a choice that the plan does not record."""
-        raise NotImplementedError
+        """The note of a choice of this run that the plan does not record,
+        or ''. The plan writes no new INFO.yaml when `_info_kept` holds. The
+        note names the edit by hand that records the choice. A folder
+        without an INFO.yaml already stands for the database titles."""
+        held = self._title_choice == 'held'
+        if (
+            not self._title_choice
+            or not self._info_kept
+            or not (held or self._info_path in self._files)
+        ):
+            return ''
+        edit = (
+            f'write the line {HELD_LINE} into'
+            if held
+            else f'take a line {HELD_LINE} out of'
+        )
+        return (
+            f'note: the plan writes no new {escaped(self._info_path)}, so it '
+            f'does not record the choice --titles {self._title_choice}: '
+            f'{edit} that file and its text copy by hand'
+        )
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
