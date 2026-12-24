@@ -406,9 +406,8 @@ class DriveScan:
 
     @property
     def root(self) -> str:
-        """The absolute path of the root folder: a relative path joins
-        the current folder, and a `..` part drops the name before it."""
-        return abspath(self._raw_root)
+        """The absolute path of the root folder (`_absolute_root`)."""
+        return self._absolute_root
 
     @property
     def skipped(self) -> list[str]:
@@ -460,6 +459,12 @@ class DriveScan:
                 with suppress(OSError):
                     os.close(folder.descriptor)
         return walk
+
+    @property
+    def _absolute_root(self) -> str:
+        """The absolute path of the root folder: a relative path joins
+        the current folder, and a `..` part drops the name before it."""
+        return abspath(self._raw_root)
 
 
 class _Walk(NamedTuple):

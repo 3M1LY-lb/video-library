@@ -18,7 +18,15 @@ from stat import (
 )
 from typing import NoReturn
 from unittest import TestCase
-from unittest.mock import ANY, MagicMock, Mock, call, patch, sentinel
+from unittest.mock import (
+    ANY,
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from video_library.reading import (
     DriveScan,
@@ -934,7 +942,19 @@ class DriveScanTests(TestCase):
 
         t.assertEqual(ret, {'path': '<root>', 'modified': AT})
 
-    def test_root(t) -> None:
+    @patch.object(
+        DriveScan,
+        '_absolute_root',
+        new_callable=PropertyMock,
+        return_value='/d/lib',
+    )
+    def test_root(t, absolute_root: PropertyMock) -> None:
+        with t.subTest('returns the absolute path'):
+            ret = t.drive_scan.root
+
+            t.assertEqual(ret, '/d/lib')
+
+    def test__absolute_root(t) -> None:
         for label, raw, expected in (
             ('returns an absolute root as it is', '/d/lib', '/d/lib'),
             ('makes a relative root absolute', 'lib', f'{Path.cwd()}/lib'),
@@ -943,7 +963,7 @@ class DriveScanTests(TestCase):
             with t.subTest(label):
                 t.drive_scan._raw_root = raw
 
-                ret = t.drive_scan.root
+                ret = t.drive_scan._absolute_root
 
                 t.assertEqual(ret, expected)
 
