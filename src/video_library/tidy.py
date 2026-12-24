@@ -20,6 +20,7 @@ from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped
 from .film import Film
 from .film_folder import FilmFolder, film_videos
+from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .kodi import clean_title
 from .library import (
@@ -1735,10 +1736,11 @@ class FilmTidy(_Tidy):
     @property
     def _title_table(self) -> str:
         """The rule of each file below the target folder that no other rule
-        matches: the film keys. Raises as `_entry` does."""
+        matches: the film keys, with the key `label` of `_label`. Raises as
+        `_entry` does."""
         return (
             f'[[rule]]\nmatch = {self._pattern(self._folder)}\n'
-            f'{self._folder_keys}'
+            f'{self._folder_keys}{_label_key(self._label)}'
         )
 
     @property
@@ -1751,8 +1753,10 @@ class FilmTidy(_Tidy):
     def _label(self) -> str:
         """The 3D label of the name of the video of the film, or '' where
         `check` refuses a 3D copy: when the library name of the film holds
-        no year."""
-        raise NotImplementedError
+        no year, or holds a 3D part."""
+        if FolderName(self._movie).year is None or count_3d_parts(self._movie):
+            return ''
+        return label_3d(self._copies[0].rpartition('/')[2])
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
