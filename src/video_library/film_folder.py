@@ -7,7 +7,7 @@ from functools import cached_property
 from .film_title import FilmTitle
 from .held_title import held_by_year, held_entries, held_id
 from .kodi import clean_title
-from .names import joined
+from .names import joined, slug
 from .paths import is_video
 from .tmdb import Cache, Entry, Miss, OtherYear
 
@@ -85,11 +85,15 @@ class FilmFolder:
 
     def _holds_other_year(self, entry: Entry) -> bool:
         """Return whether the folder holds the film of `entry` although the
-        name gives another year: its year word is the last word of the title,
-        and no film fits the year."""
+        name gives another year: no film fits the year, and its year word is
+        the last word of the title, or only a pin gives the film the name."""
         if held_entries(self._cache, 'movie', self.title, self.year):
             return False
-        return joined(f'{self.title} {self.year}') in entry.joined_names
+        if joined(f'{self.title} {self.year}') in entry.joined_names:
+            return True
+        if joined(self.title) in entry.joined_names:
+            return False
+        return slug(self.title) in self._cache.pin_names('movie', entry.id)
 
     def library_name(self, entry: Entry) -> str:
         """Return the name that the library gives the folder.
