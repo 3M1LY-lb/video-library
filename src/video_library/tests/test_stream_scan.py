@@ -775,12 +775,29 @@ class InterruptHeldTests(TestCase):
                 sigmask.reset_mock()
 
                 with suppress(ValueError), stream_scan._interrupt_held():
-                    sigmask.assert_called_once_with(SIG_BLOCK, [SIGINT])
+                    sigmask.assert_called_with(SIG_BLOCK, [SIGINT])
                     if error:
                         raise error
 
-                t.assertEqual(sigmask.call_count, 2)
                 sigmask.assert_called_with(SIG_SETMASK, sentinel.mask)
+
+    @patch(f'{SRC}.pthread_sigmask', autospec=True)
+    def test_restores_the_mask_after_an_interrupt_of_its_start(
+        t, sigmask: Mock
+    ) -> None:
+        def interrupted(how: int, signals: list[int]) -> object:
+            """Raise the interrupt that comes right before the block of the
+            signal. The call has then changed the mask."""
+            if (how, signals) == (SIG_BLOCK, [SIGINT]):
+                raise KeyboardInterrupt
+            return sentinel.mask
+
+        sigmask.side_effect = interrupted
+
+        with t.assertRaises(KeyboardInterrupt), stream_scan._interrupt_held():
+            pass
+
+        sigmask.assert_called_with(SIG_SETMASK, sentinel.mask)
 
 
 class StreamsFileStateTests(TestCase):
