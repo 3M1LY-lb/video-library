@@ -96,9 +96,8 @@ class InspectStreamsCommandTests(TestCase):
             t.command, capture_output=True, text=True, check=False
         )
 
-    def plan(t, *names: str) -> subprocess.CompletedProcess[str]:
-        """Run `plan` with the table, for the videos `film`, `other`, and
-        `names`."""
+    def plan(t) -> subprocess.CompletedProcess[str]:
+        """Run `plan` with the table, for the videos `film` and `other`."""
         (t.folder / 'texts').mkdir()
         (t.folder / 'damage.tsv').write_text('')
         (t.folder / 'crc32.tsv').write_text(
@@ -107,10 +106,6 @@ class InspectStreamsCommandTests(TestCase):
         (t.folder / 'catalog.toml').write_text(
             "[[rule]]\nmatch = '^in/film'\nmovie = 'film.one.2001'\n"
             "[[rule]]\nmatch = '^in/other'\nmovie = 'film.two.2001'\n"
-            + ''.join(
-                f"[[rule]]\nmatch = '^in/{name}'\nmovie = 'film.{name}.2001'\n"
-                for name in names
-            )
         )
         return run(
             'plan', '--batch', str(t.batch), '--streams', str(t.out),
@@ -207,7 +202,7 @@ class InspectStreamsCommandTests(TestCase):
             t.assertIn('INFO.yaml entry without a value for 1 ', ret.stdout)
 
     def test_plan_runs_without_the_row_of_a_read_error(t) -> None:
-        t.write(film='video', other='empty', c='video', d='video')
+        t.write(film='video', other='empty')
         t.command[3] = DRIVER.replace('sys.exit(', f'{READ_ERROR}sys.exit(')
         for label in ('the first run', 'the same command again'):
             with t.subTest(label):
@@ -219,7 +214,7 @@ class InspectStreamsCommandTests(TestCase):
                 )
                 t.assertRegex(ret.stdout, '; plan runs without its row.\n$')
         with t.subTest('plan with the table of the last run'):
-            ret = t.plan('c', 'd')
+            ret = t.plan()
 
             t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
             t.assertIn('INFO.yaml entry without a value for 1 ', ret.stdout)
