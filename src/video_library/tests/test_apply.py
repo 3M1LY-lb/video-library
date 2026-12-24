@@ -1,4 +1,4 @@
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import (
     MagicMock,
@@ -21,6 +21,12 @@ OTHER_MOVE = Row('move', 'old/other.mkv', 'new/other.mkv', '')
 MADE = Row('mkdir', '', 'new', '')
 CREATED = Row('create', '', 'new/INFO.yaml', '')
 MADE_AGAIN = Row('rmdir', 'old', '', '')
+FILE = apply.DriveEntry(
+    is_file=True, is_folder=False, size=4, other_device=False
+)
+FOLDER = apply.DriveEntry(
+    is_file=False, is_folder=True, size=0, other_device=False
+)
 
 
 class DriveRunTests(TestCase):
@@ -368,22 +374,22 @@ class DriveRunTests(TestCase):
         t, new_failure: MagicMock, old_refusal: MagicMock
     ) -> None:
         drive = create_autospec(apply._DriveModel, instance=True)
-        for name, row, exists, new, old, expected in (
+        for name, row, entry, new, old, expected in (
             ('a missing made folder is the one problem of its step', MADE,
-             False, 'new path problem', 'old path problem',
+             None, 'new path problem', 'old path problem',
              ['new folder missing, make it again: new']),
-            ('a made folder that is there has no problem', MADE, True, '',
+            ('a made folder that is there has no problem', MADE, FOLDER, '',
              '', []),
             ('a move takes the problems of its new path and its old path',
-             MOVE, True, 'new path problem', 'old path problem',
+             MOVE, FILE, 'new path problem', 'old path problem',
              ['new path problem', 'old path problem']),
             ('a removed folder takes only the problem of its old path',
-             MADE_AGAIN, True, 'new path problem', 'old path problem',
+             MADE_AGAIN, None, 'new path problem', 'old path problem',
              ['old path problem']),
-            ('a step without a problem has none', MOVE, True, '', '', []),
+            ('a step without a problem has none', MOVE, FILE, '', '', []),
         ):  # fmt: skip
             with t.subTest(name):
-                drive.exists.return_value = exists
+                drive.entry.side_effect = {row.new: entry}.get
                 new_failure.return_value = new
                 old_refusal.return_value = old
 
@@ -395,18 +401,21 @@ class DriveRunTests(TestCase):
     def test__new_failure(t, expected_size: MagicMock) -> None:
         drive = create_autospec(apply._DriveModel, instance=True)
         expected_size.return_value = 4
-        for name, is_file, size, expected in (
-            ('passes the listed file at the new path', True, 4, ''),
-            ('fails a new path that holds no file', False, None,
+        for name, entry, expected in (
+            ('passes the listed file at the new path', FILE, ''),
+            ('fails a new path that holds nothing', None,
              ('new path missing, put the moved file back there: '
               'new/moved.mkv')),
-            ('fails a file of another size than the listing', True, 5,
+            ('fails a new path that holds a folder', FOLDER,
+             ('new path missing, put the moved file back there: '
+              'new/moved.mkv')),
+            ('fails a file of another size than the listing',
+             FILE._replace(size=5),
              ('new path has another size, put the listed file back there: '
               'new/moved.mkv')),
         ):  # fmt: skip
             with t.subTest(name):
-                drive.is_file.side_effect = {'new/moved.mkv': is_file}.get
-                drive.size.side_effect = {'new/moved.mkv': size}.get
+                drive.entry.side_effect = {'new/moved.mkv': entry}.get
 
                 ret = t.drive_run._new_failure(MOVE, drive)
 
@@ -414,20 +423,19 @@ class DriveRunTests(TestCase):
 
     def test__old_refusal(t) -> None:
         drive = create_autospec(apply._DriveModel, instance=True)
-        for name, row, exists, is_file, expected in (
-            ('refuses a move whose old path holds a folder', MOVE, True,
-             False, 'old path exists: old/moved.mkv'),
-            ('passes a move whose old path is free', MOVE, False, False, ''),
+        for name, row, entry, expected in (
+            ('refuses a move whose old path holds a folder', MOVE, FOLDER,
+             'old path exists: old/moved.mkv'),
+            ('passes a move whose old path is free', MOVE, None, ''),
             ('refuses a removed folder whose old path holds a file',
-             MADE_AGAIN, True, True, 'old path exists: old'),
+             MADE_AGAIN, FILE, 'old path exists: old'),
             ('passes a removed folder whose old path holds a folder',
-             MADE_AGAIN, True, False, ''),
-            ('passes a made folder, which has no old path', MADE, True, True,
-             ''),
+             MADE_AGAIN, FOLDER, ''),
+            ('passes a made folder, which has no old path', MADE, FILE, ''),
+            ('passes a keep row, which has no reversal', KEEP, FILE, ''),
         ):  # fmt: skip
             with t.subTest(name):
-                drive.exists.side_effect = {row.old: exists}.get
-                drive.is_file.side_effect = {row.old: is_file}.get
+                drive.entry.side_effect = {row.old: entry}.get
 
                 ret = t.drive_run._old_refusal(row, drive)
 
@@ -535,14 +543,12 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 t.assertEqual(refusal.mock_calls, calls)
 
-    @patch.object(apply.DriveRun, '_path', autospec=True)
     @patch.object(apply.DriveRun, '_deleted', autospec=True)
     @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
     def test__deletion(
-        t, delete_failure: MagicMock, deleted: MagicMock, path: MagicMock
+        t, delete_failure: MagicMock, deleted: MagicMock
     ) -> None:
         row = Row('delete', 'old/deleted.mkv', '', '')
-        path.return_value = Mock(spec=Path)
         for name, failure, done, size, expected in (
             ('names the failure of a row', 'failure', False, 0,
              'fails: failure'),
@@ -556,9 +562,7 @@ class DriveRunTests(TestCase):
             with t.subTest(name):
                 delete_failure.return_value = failure
                 deleted.return_value = done
-                path.return_value.stat.return_value = Mock(
-                    spec=['st_size'], st_size=size
-                )
+                t.drive_run._sizes = {'old/deleted.mkv': size}
 
                 ret = t.drive_run._deletion(row)
 
@@ -645,24 +649,93 @@ class DriveRunTests(TestCase):
             t.assertEqual(ret, [])
             refusal.assert_not_called()
 
-    @patch.object(apply.DriveRun, '_path', autospec=True)
+    def test__exists(t) -> None:
+        entry = t.drive_run._drive.entry
+        for found, expected in ((FILE, True), (FOLDER, True), (None, False)):
+            with t.subTest(found=found):
+                entry.side_effect = {'old/moved.mkv': found}.get
+                ret = t.drive_run._exists('old/moved.mkv')
+                t.assertIs(ret, expected)
+
+    def test__is_folder(t) -> None:
+        entry = t.drive_run._drive.entry
+        for found, expected in ((FILE, False), (FOLDER, True), (None, False)):
+            with t.subTest(found=found):
+                entry.side_effect = {'old': found}.get
+                ret = t.drive_run._is_folder('old')
+                t.assertIs(ret, expected)
+
+    @patch.object(apply.DriveRun, '_preview_file', autospec=True)
+    def test__created(t, preview_file: MagicMock) -> None:
+        drive = t.drive_run._drive
+        preview = Mock(spec=Path)
+        preview.read_bytes.return_value = b'text'
+        preview_file.return_value = preview
+        for name, found, previewed, content, expected in (
+            ('takes a file that equals its preview file', FILE, True,
+             b'text', True),
+            ('refuses a longer file by 1 byte more', FILE, True, b'text+',
+             False),
+            ('refuses a path that holds nothing', None, True, b'text',
+             False),
+            ('refuses a path that holds a folder', FOLDER, True, b'text',
+             False),
+            ('refuses a file without its preview file', FILE, False,
+             b'text', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                drive.entry.side_effect = {'new/INFO.yaml': found}.get
+                preview.is_file.return_value = previewed
+                drive.content.reset_mock()
+                drive.content.return_value = content
+
+                ret = t.drive_run._created(CREATED)
+
+                t.assertIs(ret, expected)
+                read = found is FILE and previewed
+                t.assertEqual(
+                    drive.content.mock_calls,
+                    [call('new/INFO.yaml', 5)] if read else [],
+                )
+
+    def test__undone(t) -> None:
+        entry = t.drive_run._drive.entry
+        t.drive_run._sizes = {'old/moved.mkv': FILE.size}
+        longer = FILE._replace(size=FILE.size + 1)
+        for name, found, expected in (
+            ('takes the listed file at the old path',
+             {'old/moved.mkv': FILE}, True),
+            ('refuses a file that is still at the new path',
+             {'old/moved.mkv': FILE, 'new/moved.mkv': FILE}, False),
+            ('refuses 2 paths that hold nothing', {}, False),
+            ('refuses a folder at the old path',
+             {'old/moved.mkv': FOLDER}, False),
+            ('refuses a file of another size',
+             {'old/moved.mkv': longer}, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                entry.side_effect = found.get
+                ret = t.drive_run._undone(MOVE)
+                t.assertIs(ret, expected)
+
     @patch.object(apply.DriveRun, '_moved_out', autospec=True)
-    def test__old_failures(t, moved_out: MagicMock, path: MagicMock) -> None:
-        drive_file = Mock(spec=Path)
-        drive_file.stat.return_value = Mock(spec=['st_size'])
-        drive_file.stat.return_value.st_size = 6
-        path.return_value = drive_file
-        for name, gone, sizes, expected in (
-            ('fails a file that the listing does not hold', False, {},
+    def test__old_failures(t, moved_out: MagicMock) -> None:
+        entry = t.drive_run._drive.entry
+        found = FILE._replace(size=6)
+        for name, old, gone, sizes, expected in (
+            ('fails a file that the listing does not hold', found, False, {},
              ['size 6, listing does not hold the path: old/moved.mkv']),
-            ('fails a file of another size than the listing', False,
+            ('fails a file of another size than the listing', found, False,
              {'old/moved.mkv': 4}, ['size 6, listing says 4: old/moved.mkv']),
-            ('passes a file of the listed size', False,
+            ('passes a file of the listed size', found, False,
              {'old/moved.mkv': 6}, []),
-            ('fails an old path that the file has left', True, {},
+            ('fails an old path that the file has left', found, True, {},
+             ['old path missing: old/moved.mkv']),
+            ('fails an old path that holds nothing', None, True, {},
              ['old path missing: old/moved.mkv']),
         ):  # fmt: skip
             with t.subTest(name):
+                entry.side_effect = {'old/moved.mkv': old}.get
                 moved_out.return_value = gone
                 t.drive_run._sizes = sizes
 
@@ -672,9 +745,6 @@ class DriveRunTests(TestCase):
 
     @patch.object(apply.DriveRun, '_expected_size', autospec=True)
     def test__size_problem(t, expected_size: MagicMock) -> None:
-        new = Mock(spec=Path)
-        new.stat.return_value = Mock(spec=['st_size'])
-        new.stat.return_value.st_size = 5
         t.drive_run._sizes = {'old/moved.mkv': 4}
         for name, row, size, expected in (
             ('passes a file of the size of its step', MOVE, 5, ''),
@@ -692,14 +762,12 @@ class DriveRunTests(TestCase):
         ):  # fmt: skip
             with t.subTest(name):
                 expected_size.reset_mock()
-                new.stat.reset_mock()
                 expected_size.return_value = size
 
-                ret = t.drive_run._size_problem(row, new)
+                ret = t.drive_run._size_problem(row, 5)
 
                 t.assertEqual(ret, expected)
                 expected_size.assert_called_once_with(t.drive_run, row)
-                new.stat.assert_called_once_with()
 
 
 def _steps(doubles: dict[str, object]) -> Mock:
@@ -729,76 +797,30 @@ class DriveModelTests(TestCase):
     """Unit tests for video_library.apply._DriveModel."""
 
     def setUp(t) -> None:
-        t.old = Mock(spec=Path)
-        t.new = Mock(spec=Path)
-        t.folder = Mock(spec=Path)
-        places = {
-            'old/moved.mkv': t.old,
-            'new/moved.mkv': t.new,
-            'new': t.folder,
-        }
-        root = MagicMock(spec=Path)
-        root.__truediv__.side_effect = places.__getitem__
-        t.drive_model = apply._DriveModel(root)
+        t.drive = create_autospec(apply.Drive, instance=True)
+        t.drive_model = apply._DriveModel(t.drive)
 
-    def test_is_file(t) -> None:
-        t.old.is_file.return_value = False
-        t.new.is_file.return_value = True
+    def test_entry(t) -> None:
+        t.drive.entry.side_effect = {'new/moved.mkv': FILE}.get
         for name, path, freed, filled, expected in (
             ('reads an untouched path on the drive', 'new/moved.mkv', set(),
-             {}, True),
-            ('reads a freed path as no file', 'new/moved.mkv',
-             {'new/moved.mkv'}, {}, False),
-            ('reads a filled path at the drive path of its file',
-             'old/moved.mkv', set(), {'old/moved.mkv': t.new}, True),
-        ):  # fmt: skip
-            with t.subTest(name):
-                t.drive_model._freed = freed
-                t.drive_model._filled = filled
-
-                ret = t.drive_model.is_file(path)
-
-                t.assertIs(ret, expected)
-
-    def test_exists(t) -> None:
-        t.old.exists.return_value = False
-        t.new.exists.return_value = True
-        for name, path, freed, filled, expected in (
-            ('reads an untouched path on the drive', 'new/moved.mkv', set(),
-             {}, True),
+             {}, FILE),
             ('reads a freed path as missing', 'new/moved.mkv',
-             {'new/moved.mkv'}, {}, False),
+             {'new/moved.mkv'}, {}, None),
             ('reads a filled path at the drive path of its file',
-             'old/moved.mkv', set(), {'old/moved.mkv': t.new}, True),
+             'old/moved.mkv', set(), {'old/moved.mkv': 'new/moved.mkv'},
+             FILE),
         ):  # fmt: skip
             with t.subTest(name):
                 t.drive_model._freed = freed
                 t.drive_model._filled = filled
 
-                ret = t.drive_model.exists(path)
-
-                t.assertIs(ret, expected)
-
-    def test_size(t) -> None:
-        t.old.stat.return_value = Mock(spec=['st_size'], st_size=3)
-        t.new.stat.return_value = Mock(spec=['st_size'], st_size=5)
-        for name, filled, expected in (
-            ('reads the size of an untouched path on the drive', {}, 3),
-            ('reads the size at the drive path of a filled path',
-             {'old/moved.mkv': t.new}, 5),
-        ):  # fmt: skip
-            with t.subTest(name):
-                t.drive_model._filled = filled
-
-                ret = t.drive_model.size('old/moved.mkv')
+                ret = t.drive_model.entry(path)
 
                 t.assertEqual(ret, expected)
 
     def test_holds_entries(t) -> None:
-        t.folder.iterdir.return_value = [
-            PurePosixPath('new/kept.txt'),
-            PurePosixPath('new/moved.mkv'),
-        ]
+        t.drive.names.side_effect = {'new': ['kept.txt', 'moved.mkv']}.get
         for name, freed, expected in (
             ('holds an entry that no step moves out', {'new/moved.mkv'},
              True),
@@ -813,18 +835,18 @@ class DriveModelTests(TestCase):
                 t.assertIs(ret, expected)
 
     def test_reverse(t) -> None:
-        first = Mock(spec=Path)
         for name, row, freed, filled, expected in (
             ('a move back fills the old path with the file of the new path',
              MOVE, set(), {},
-             ({'new/moved.mkv'}, {'old/moved.mkv': t.new})),
+             ({'new/moved.mkv'}, {'old/moved.mkv': 'new/moved.mkv'})),
             ('a move back fills a freed old path again', MOVE,
              {'old/moved.mkv'}, {},
-             ({'new/moved.mkv'}, {'old/moved.mkv': t.new})),
+             ({'new/moved.mkv'}, {'old/moved.mkv': 'new/moved.mkv'})),
             ('a second move back takes the file of the first', MOVE, set(),
-             {'new/moved.mkv': first},
+             {'new/moved.mkv': 'first.mkv'},
              ({'new/moved.mkv'},
-              {'new/moved.mkv': first, 'old/moved.mkv': first})),
+              {'new/moved.mkv': 'first.mkv',
+               'old/moved.mkv': 'first.mkv'})),
             ('a removed folder frees its path', MADE, set(), {},
              ({'new'}, {})),
             ('a removed file frees its path', CREATED, set(), {},
@@ -840,10 +862,7 @@ class DriveModelTests(TestCase):
 
                 ret = (t.drive_model._freed, t.drive_model._filled)
                 t.assertEqual(ret, expected)
-                t.assertEqual(
-                    [*t.old.mock_calls, *t.new.mock_calls, *first.mock_calls],
-                    [],
-                )
+                t.assertEqual(t.drive.mock_calls, [])
 
 
 class ProbeFailureTests(TestCase):

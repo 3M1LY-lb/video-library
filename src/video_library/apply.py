@@ -12,7 +12,7 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from tempfile import mkstemp
 
-from .drive import Drive
+from .drive import Drive, DriveEntry
 from .journal import Entry, Journal
 from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
@@ -88,6 +88,7 @@ class DriveRun:
             old file that has left its path.
         DriveRefusal
             The root is no longer the folder that the run opened.
+            The drive refuses a path of the run.
         """
         if real:
             self._check_journal()
@@ -113,13 +114,21 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run.
+        DriveRefusal
+            The drive refuses a path of a row.
         """
         self._check_journal()
         return [self._deletion(row) for row in self._delete_rows]
 
     @property
     def delete_failures(self) -> list[str]:
-        """Each failure of a delete row."""
+        """Each failure of a delete row.
+
+        Raises
+        ------
+        DriveRefusal
+            The drive refuses a path of a row.
+        """
         failures = [self._delete_failure(row) for row in self._delete_rows]
         return [failure for failure in failures if failure]
 
@@ -138,6 +147,7 @@ class DriveRun:
             check.
         DriveRefusal
             The root is no longer the folder that the run opened.
+            The drive refuses a path of the run.
         """
         self._check_journal()
         failures = self.delete_failures
@@ -178,13 +188,14 @@ class DriveRun:
             run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
+            The drive refuses a path of the run.
         """
         self._check_journal()
         self._check_previews()
         if real:
             self._probe()
             self._resume()
-        drive = _DriveModel(self._drive.root)
+        drive = _DriveModel(self._drive)
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
@@ -220,7 +231,7 @@ class DriveRun:
     def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
         """Return each problem that the reversal of one step meets in the
         model of the drive."""
-        if row.action == 'mkdir' and not drive.exists(row.new):
+        if row.action == 'mkdir' and drive.entry(row.new) is None:
             return [f'new folder missing, make it again: {row.new}']
         failures = [
             self._new_failure(row, drive) if row.action in MOVES else '',
@@ -231,11 +242,12 @@ class DriveRun:
     def _new_failure(self, row: Row, drive: '_DriveModel') -> str:
         """Return why the new path of a move does not hold the listed file,
         or ''."""
-        if not drive.is_file(row.new):
+        new = drive.entry(row.new)
+        if new is None or not new.is_file:
             return (
                 f'new path missing, put the moved file back there: {row.new}'
             )
-        if drive.size(row.new) != self._expected_size(row):
+        if new.size != self._expected_size(row):
             return (
                 'new path has another size, put the listed file back '
                 f'there: {row.new}'
@@ -245,11 +257,11 @@ class DriveRun:
     def _old_refusal(self, row: Row, drive: '_DriveModel') -> str:
         """Return why the reversal of a move or a removed folder refuses its
         old path, or ''."""
-        if row.action in MOVES:
-            taken = drive.exists(row.old)
-        else:
-            taken = row.action == 'rmdir' and drive.is_file(row.old)
-        return f'old path exists: {row.old}' if taken else ''
+        reads = row.action in MOVES or row.action == 'rmdir'
+        old = drive.entry(row.old) if reads else None
+        if old is None or not (row.action in MOVES or old.is_file):
+            return ''
+        return f'old path exists: {row.old}'
 
     @property
     def done_count(self) -> int:
@@ -264,6 +276,8 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run.
+        DriveRefusal
+            The drive refuses a path of a row.
         """
         self._check_journal()
         return self._problems
@@ -274,19 +288,19 @@ class DriveRun:
         problems = []
         for row in self._done_rows:
             if row.action in RUN_ACTIONS:
-                new = self._path(row.new)
-                if not new.exists():
+                new = self._drive.entry(row.new)
+                if new is None:
                     problems.append(f'new path missing: {row.new}')
-                elif problem := self._size_problem(row, new):
+                elif problem := self._size_problem(row, new.size):
                     problems.append(problem)
             if row.old and not self._moved_out(row):
                 problems.append(f'old path still there: {row.old}')
         return problems
 
-    def _size_problem(self, row: Row, new: Path) -> str:
-        """Return why the file at the new path of a done step has another
-        size than the listing or the preview file gives, or ''."""
-        size = new.stat().st_size
+    def _size_problem(self, row: Row, size: int) -> str:
+        """Return why the `size` of the file at the new path of a done step
+        differs from the size that the listing or the preview file gives,
+        or ''."""
         expected = self._expected_size(row)
         if size == expected:
             return ''
@@ -311,7 +325,11 @@ class DriveRun:
         filler = self._fillers.get(row.old)
         if filler and self._states.get(filler) in ('start', 'done', 'undo'):
             return True
-        return not self._path(row.old).exists()
+        return not self._exists(row.old)
+
+    def _exists(self, path: str) -> bool:
+        """Return whether a path of the drive holds a file or a folder."""
+        return self._drive.entry(path) is not None
 
     @cached_property
     def _fillers(self) -> dict[str, Row]:
@@ -375,7 +393,8 @@ class DriveRun:
             return f'fails: {failure}'
         if self._deleted(row):
             return f'done before: {row.old}'
-        size = self._path(row.old).stat().st_size
+        # The check of the row found the listed size on the drive.
+        size = self._sizes[row.old]
         return f'delete: {row.old} ({counted(size, "byte")})'
 
     def _delete_failure(self, row: Row) -> str:
@@ -395,7 +414,7 @@ class DriveRun:
         state = self._states.get(row)
         if state == 'done':
             return True
-        return state == 'start' and not self._path(row.old).exists()
+        return state == 'start' and not self._exists(row.old)
 
     @property
     def _journal_failures(self) -> list[str]:
@@ -565,12 +584,11 @@ class DriveRun:
             failures = self._old_failures(row)
         problems = [self._folder_problem(name) for name in folders_of(row.new)]
         failures.extend(problem for problem in problems if problem)
-        if self._path(row.new).exists() and not self._will_empty(row.new):
+        old = self._drive.entry(row.old) if row.action in MOVES else None
+        if self._exists(row.new) and not self._will_empty(row.new):
             failures.append(f'new path exists: {row.new}')
-        elif row.action in MOVES and self._path(row.old).exists():
-            old_device = self._device(self._path(row.old))
-            if old_device != self._device(self._path(row.new)):
-                failures.append(_device_failure(row))
+        elif old and old.other_device:
+            failures.append(_device_failure(row))
         return failures
 
     def _create_failures(self, row: Row) -> list[str]:
@@ -604,8 +622,8 @@ class DriveRun:
                 'new folder meets an old folder when case is ignored: '
                 f'{folder}'
             )
-        path = self._path(folder)
-        if path.exists() and not path.is_dir():
+        entry = self._drive.entry(folder)
+        if entry and not entry.is_folder:
             return f'new folder is a file: {folder}'
         return ''
 
@@ -635,9 +653,10 @@ class DriveRun:
 
     def _old_failures(self, row: Row) -> list[str]:
         """Return the failures of the old path of a row."""
-        if self._moved_out(row):
+        old = self._drive.entry(row.old)
+        if old is None or self._moved_out(row):
             return [f'old path missing: {row.old}']
-        size = self._path(row.old).stat().st_size
+        size = old.size
         listed = self._sizes.get(row.old)
         if size != listed:
             if listed is None:
@@ -680,59 +699,65 @@ class DriveRun:
     def _done(self, row: Row) -> bool:
         """Return whether the drive already shows the result of a step."""
         if row.action == 'mkdir':
-            return self._path(row.new).is_dir()
+            return self._is_folder(row.new)
         if row.action in ('rmdir', 'delete'):
-            return not self._path(row.old).exists()
+            return not self._exists(row.old)
         if row.action == 'create':
             return self._created(row)
         if not self._moved_out(row):
             return False
-        return not self._new_failure(row, _DriveModel(self._drive.root))
+        return not self._new_failure(row, _DriveModel(self._drive))
+
+    def _is_folder(self, path: str) -> bool:
+        """Return whether a path of the drive holds a folder."""
+        entry = self._drive.entry(path)
+        return entry is not None and entry.is_folder
 
     def _created(self, row: Row) -> bool:
         """Return whether a new file holds its preview file unchanged."""
-        new = self._path(row.new)
+        new = self._drive.entry(row.new)
         preview = self._preview_file(row)
-        if not (new.is_file() and preview.is_file()):
+        if not (new and new.is_file and preview.is_file()):
             return False
-        return new.read_bytes() == preview.read_bytes()
+        data = preview.read_bytes()
+        # 1 byte more than the preview file shows a longer file.
+        return self._drive.content(row.new, len(data) + 1) == data
 
     def _undone(self, row: Row) -> bool:
         """Return whether the drive shows the reversal of a step."""
         if row.action == 'mkdir':
-            return not self._path(row.new).exists()
+            return not self._exists(row.new)
         if row.action == 'rmdir':
-            return self._path(row.old).is_dir()
-        if self._path(row.new).exists():
+            return self._is_folder(row.old)
+        if self._exists(row.new):
             return False
         if row.action == 'create':
             return True
-        old = self._path(row.old)
-        return old.is_file() and old.stat().st_size == self._sizes.get(row.old)
+        old = self._drive.entry(row.old)
+        if old is None or not old.is_file:
+            return False
+        return old.size == self._sizes.get(row.old)
 
     def _take(self, row: Row) -> list[str]:
         """Take one step of a real run and return its lines."""
         if row.action == 'rmdir':
-            folder = self._path(row.old)
-            if any(folder.iterdir()):
+            if self._drive.names(row.old):
                 return [f'not empty: {row.old}']
             self._begin('start', row)
             try:
-                folder.rmdir()
+                self._path(row.old).rmdir()
             except OSError as error:
                 raise RunStopped(
                     f'cannot remove folder {row.old}: {error.strerror}'
                 ) from error
             self._journal.record('done', row)
             return [f'removed folder: {row.old}']
-        new = self._path(row.new)
-        if new.exists():
+        if self._exists(row.new):
             raise RunStopped(f'new path exists: {row.new}')
         if row.action in MOVES and self._moved_out(row):
             raise RunStopped(f'old path missing: {row.old}')
-        partial = self._partial(row)
-        if row.action == 'create' and partial.exists():
-            scratch = partial.relative_to(self._drive.root)
+        scratch = self._scratch(row)
+        if row.action == 'create' and self._exists(scratch):
             raise RunStopped(f'scratch path exists: {scratch}')
         self._make_folders(row)
         self._begin('start', row)
@@ -741,7 +766,7 @@ class DriveRun:
         else:
             source = self._path(row.old)
         try:
-            rename(source, new)
+            rename(source, self._path(row.new))
         except FileExistsError as error:
             raise RunStopped(f'new path exists: {row.new}') from error
         self._journal.record('done', row)
@@ -778,7 +803,7 @@ class DriveRun:
             problem = self._folder_problem(folder)
             if problem:
                 raise RunStopped(problem)
-            if not self._path(folder).exists():
+            if not self._exists(folder):
                 made = Row('mkdir', '', folder, '')
                 self._begin('start', made)
                 self._path(folder).mkdir()
@@ -817,12 +842,6 @@ class DriveRun:
         """Return the drive path of a relative plan path."""
         return self._drive.root / path
 
-    def _device(self, path: Path) -> int:
-        """Return the device of `path`, or of its nearest parent."""
-        while not path.exists():
-            path = path.parent
-        return path.stat().st_dev
-
 
 def _step_text(row: Row) -> str:
     """Return the line that names one step."""
@@ -848,28 +867,22 @@ class _DriveModel:
     model.
     """
 
-    def __init__(self, root: Path) -> None:
-        self._root = root
+    def __init__(self, drive: Drive) -> None:
+        self._drive = drive
         self._freed: set[str] = set()
-        self._filled: dict[str, Path] = {}
+        self._filled: dict[str, str] = {}
 
-    def is_file(self, path: str) -> bool:
-        """Return whether a path holds a file."""
-        return path not in self._freed and self._place(path).is_file()
-
-    def exists(self, path: str) -> bool:
-        """Return whether a path holds a file or a folder."""
-        return path not in self._freed and self._place(path).exists()
-
-    def size(self, path: str) -> int:
-        """Return the size of the file at a path."""
-        return self._place(path).stat().st_size
+    def entry(self, path: str) -> DriveEntry | None:
+        """Return the facts of the file or folder at a path, or None."""
+        if path in self._freed:
+            return None
+        return self._drive.entry(self._place(path))
 
     def holds_entries(self, folder: str) -> bool:
         """Return whether a folder holds an entry that no step frees."""
         return any(
-            f'{folder}/{entry.name}' not in self._freed
-            for entry in self._place(folder).iterdir()
+            f'{folder}/{name}' not in self._freed
+            for name in self._drive.names(self._place(folder))
         )
 
     def reverse(self, row: Row) -> None:
@@ -880,9 +893,9 @@ class _DriveModel:
         if row.action != 'rmdir':
             self._freed.add(row.new)
 
-    def _place(self, path: str) -> Path:
+    def _place(self, path: str) -> str:
         """Return the drive path that holds the content of a plan path."""
-        return self._filled.get(path) or self._root / path
+        return self._filled.get(path, path)
 
 
 def _undo_text(row: Row) -> str:
