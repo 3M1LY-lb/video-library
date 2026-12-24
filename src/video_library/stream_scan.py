@@ -35,6 +35,7 @@ _FILE_MODE = 0o600
 _NEW_SCAN = (
     'run inspect scan to a new save file, then this command with that file'
 )
+_DAMAGED = 'if a read fails again, play that video; plan runs without its row'
 _READS_PER_SAVE = 50
 _MOST_FAILURES = 3
 _NO_READS = (
@@ -246,6 +247,7 @@ class StreamScan:
         except _FailedRead as failed:
             self._say(f'failed: {failed}: {path}')
             self._outdated = self._outdated or failed.outdated
+            self._of_video = self._of_video or failed.of_video
             return failed
         self._rows[video.path] = row
         if not row.cells.container:
@@ -280,7 +282,8 @@ class StreamScan:
         if self._outdated:
             return f'{missing}; {_NEW_SCAN}.'
         them = 'it' if self._missing == 1 else 'them'
-        return f'{missing}; run the same command again to read {them}.'
+        again = f'{missing}; run the same command again to read {them}'
+        return f'{again}; {_DAMAGED}.' if self._of_video else f'{again}.'
 
 
 def _row_of(
@@ -297,7 +300,9 @@ def _row_of(
             reading = reader.read(file, extension, video.size)
             if reading.cells is None:
                 late = reading.cause is Cause.NO_ANSWER
-                raise _FailedRead(reading.cause, of_drive=late)
+                raise _FailedRead(
+                    reading.cause, of_drive=late, of_video=not late
+                )
             if _state_of(file) != state:
                 raise _FailedRead('changed during the read')
     except ReadRefusal as refusal:
