@@ -1,10 +1,20 @@
-from errno import ENOENT
+from errno import ENOENT, ENOMEM
+from itertools import chain, repeat
 from os import O_CLOEXEC, O_NOCTTY, O_NONBLOCK, O_RDONLY
-from stat import S_IFDIR, S_IFREG
+from select import POLLIN
+from signal import SIGKILL
+from stat import S_IFDIR, S_IFLNK, S_IFREG
+from subprocess import DEVNULL, PIPE, TimeoutExpired
 from unittest import TestCase
 from unittest.mock import Mock, patch, sentinel
 
-from video_library.stream_reader import ReaderStop, StreamReader
+from video_library.stream_reader import (
+    Cause,
+    ReaderStop,
+    StreamReader,
+    _Failed,
+    _Run,
+)
 
 SRC = 'video_library.stream_reader'
 
@@ -114,3 +124,186 @@ class StreamReaderTests(TestCase):
         t.reader._program = sentinel.program
         t.reader.__exit__(None, None, None)
         t.os.close.assert_called_once_with(sentinel.program)
+
+
+class RunTests(TestCase):
+    """Unit tests for video_library.stream_reader._Run."""
+
+    def setUp(t) -> None:
+        for target in ('os', 'Popen', 'poll', 'monotonic'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.os.lstat.return_value = status()
+        t.process = t.Popen.return_value
+        t.process.pid = 77
+        t.process.stdout = Mock(spec=['fileno', 'close'])
+        t.process.stdout.fileno.return_value = 5
+        t.process.stderr = None
+        t.process.wait.return_value = 0
+        t.poll.return_value = Mock(spec=['register', 'unregister', 'poll'])
+        t.poll.return_value.poll.return_value = [(5, POLLIN)]
+        t.monotonic.return_value = 100.0
+        t.sandbox_run = _Run(['bwrap', 'reader'], (3, 4), seconds=120, size=6)
+
+    def test_answer(t) -> None:
+        t.os.read.side_effect = [b'abc', b'def', b'']
+
+        ret = t.sandbox_run.answer()
+
+        t.assertEqual(ret, (0, b'abcdef', b''))
+        t.Popen.assert_called_once_with(
+            ['bwrap', 'reader'],
+            env={},
+            stdin=DEVNULL,
+            stdout=PIPE,
+            stderr=DEVNULL,
+            cwd='/',
+            start_new_session=True,
+            pass_fds=(3, 4),
+            bufsize=0,
+        )
+        t.process.wait.assert_called_once_with(120.0)
+        t.process.stdout.close.assert_called_once_with()
+        t.os.killpg.assert_not_called()
+
+    def test_answer_with_errors(t) -> None:
+        t.process.stderr = Mock(spec=['fileno', 'close'])
+        t.process.stderr.fileno.return_value = 6
+        t.poll.return_value.poll.return_value = [(5, POLLIN), (6, POLLIN)]
+        t.os.read.side_effect = [b'out', b'err', b'', b'']
+        run = _Run(['bwrap'], (3,), seconds=10, size=6, stderr=PIPE)
+
+        ret = run.answer()
+
+        t.assertEqual(ret, (0, b'out', b'err'))
+        t.assertEqual(t.Popen.call_args.kwargs['stderr'], PIPE)
+        t.process.stderr.close.assert_called_once_with()
+
+    def test_answer_kills_at_a_limit(t) -> None:
+        for label, chunks, times, wait, cause in (
+            (
+                'too much output',
+                [b'abc', b'defg', b'more', b''],
+                [100.0],
+                [0],
+                Cause.LONG_OUTPUT,
+            ),
+            (
+                'no end of the output, also when more of it is ready',
+                [b'a', b'b', b''],
+                [100.0, 100.0, 220.0],
+                [0],
+                Cause.NO_ANSWER,
+            ),
+            (
+                'an end of the output before the end of the reader',
+                [b'', b''],
+                [100.0],
+                [TimeoutExpired('bwrap', 120), 0],
+                Cause.NO_ANSWER,
+            ),
+        ):
+            with t.subTest(label):
+                t.os.killpg.reset_mock()
+                t.process.stdout.close.reset_mock()
+                t.monotonic.side_effect = chain(times, repeat(times[-1]))
+                t.os.read.side_effect = chunks
+                t.process.wait.side_effect = wait
+
+                with t.assertRaises(_Failed) as caught:
+                    t.sandbox_run.answer()
+
+                t.assertIs(caught.exception.cause, cause)
+                t.os.killpg.assert_called_once_with(77, SIGKILL)
+                # The kill drops the rest of the output.
+                t.assertEqual(list(t.os.read.side_effect), [])
+                t.process.stdout.close.assert_called_once_with()
+
+    def test_answer_kills_at_an_interrupt(t) -> None:
+        for label, kill in (
+            ('during the run', None),
+            ('after the end of the sandbox program', ProcessLookupError),
+        ):
+            with t.subTest(label):
+                t.os.killpg.reset_mock()
+                t.os.killpg.side_effect = kill
+                t.os.read.side_effect = [KeyboardInterrupt, b'']
+
+                with t.assertRaises(KeyboardInterrupt):
+                    t.sandbox_run.answer()
+
+                t.os.killpg.assert_called_once_with(77, SIGKILL)
+
+    def test_answer_stops_when_the_reader_outlives_the_kill(t) -> None:
+        for label, times, wait in (
+            ('no end of the output', [0.0, 120.0, 120.0, 130.0], [0]),
+            (
+                'no end of the sandbox program',
+                [0.0, 120.0, 120.0],
+                [TimeoutExpired('bwrap', 10)],
+            ),
+        ):
+            with t.subTest(label):
+                t.process.stdout.close.reset_mock()
+                t.monotonic.side_effect = chain(times, repeat(times[-1]))
+                t.os.read.side_effect = [b'']
+                t.process.wait.side_effect = wait
+
+                with t.assertRaises(ReaderStop) as caught:
+                    t.sandbox_run.answer()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'a reader still runs 10 seconds after its kill; restart '
+                    'the mount of the drive or the machine, then run the '
+                    'command again',
+                )
+                t.process.stdout.close.assert_called_once_with()
+
+    def test_answer_checks_the_sandbox_program(t) -> None:
+        unsafe = (
+            'the sandbox program is not a regular file of root that only '
+            'root can write and that has no setuid bit; install the package '
+            'bubblewrap of the system again: /usr/bin/bwrap'
+        )
+        for label, state in (
+            ('a link', status(S_IFLNK | 0o777)),
+            ('a file of another user', status(user=1000)),
+            ('a file that the group can write', status(S_IFREG | 0o775)),
+            ('a file that others can write', status(S_IFREG | 0o757)),
+            ('a file with a setuid bit', status(S_IFREG | 0o4755)),
+        ):
+            with t.subTest(label):
+                t.os.lstat.return_value = state
+
+                with t.assertRaises(ReaderStop) as caught:
+                    t.sandbox_run.answer()
+
+                t.assertEqual(str(caught.exception), unsafe)
+                t.os.lstat.assert_called_with('/usr/bin/bwrap')
+                t.Popen.assert_not_called()
+
+        with t.subTest('no file'):
+            t.os.lstat.side_effect = OSError(ENOENT, 'No such file')
+
+            with t.assertRaises(ReaderStop) as caught:
+                t.sandbox_run.answer()
+
+            t.assertEqual(
+                str(caught.exception),
+                'no sandbox program; install the package bubblewrap: '
+                '/usr/bin/bwrap',
+            )
+
+    def test_answer_names_the_error_of_the_start(t) -> None:
+        t.Popen.side_effect = OSError(ENOMEM, 'Cannot allocate memory')
+
+        with t.assertRaises(ReaderStop) as caught:
+            t.sandbox_run.answer()
+
+        t.assertEqual(
+            str(caught.exception),
+            'cannot start the sandbox program; close other programs, then '
+            'run the command again: Cannot allocate memory',
+        )

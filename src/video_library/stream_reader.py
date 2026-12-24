@@ -8,7 +8,8 @@ and a read-only view of 1 video and of the libraries of the system.
 import os
 from enum import StrEnum
 from stat import S_ISREG
-from typing import Self
+from subprocess import DEVNULL
+from typing import NamedTuple, Self
 
 from .controls import escaped
 from .wholefile import shown
@@ -89,6 +90,20 @@ class _Stop(StrEnum):
         'users other than its owner can write the reader program; remove '
         'that right with chmod go-w'
     )
+    NO_SANDBOX = 'no sandbox program; install the package bubblewrap'
+    UNSAFE_SANDBOX = (
+        'the sandbox program is not a regular file of root that only root '
+        'can write and that has no setuid bit; install the package '
+        'bubblewrap of the system again'
+    )
+    NOT_STARTED = (
+        'cannot start the sandbox program; close other programs, then run '
+        'the command again'
+    )
+    STILL_RUNS = (
+        'a reader still runs 10 seconds after its kill; restart the mount '
+        'of the drive or the machine, then run the command again'
+    )
 
 
 class ReaderStop(ValueError):
@@ -108,3 +123,47 @@ def _program_problem(status: os.stat_result) -> _Stop | None:
     if status.st_mode & _OTHERS_WRITE:
         return _Stop.OTHERS_WRITE
     return None
+
+
+class _Run:
+    """One start of the reader in the sandbox, which ends at its limits."""
+
+    def __init__(
+        self,
+        command: list[str],
+        descriptors: tuple[int, ...],
+        seconds: int,
+        size: int,
+        stderr: int = DEVNULL,
+    ) -> None:
+        self._command = command
+        self._descriptors = descriptors
+        self._seconds = seconds
+        self._size = size
+        self._stderr = stderr
+
+    def answer(self) -> '_Answer':
+        raise NotImplementedError
+
+
+class _Answer(NamedTuple):
+    """The exit code, the output and the error output of one run."""
+
+    code: int
+    output: bytes
+    errors: bytes = b''
+
+
+class _Failed(Exception):
+    """A video that the reader gives no facts of."""
+
+    def __init__(self, cause: 'Cause') -> None:
+        super().__init__(cause)
+        self.cause = cause
+
+
+class Cause(StrEnum):
+    """Each cause of a failed read."""
+
+    NO_ANSWER = 'no answer after 120 seconds'
+    LONG_OUTPUT = 'more than 4 MiB of output'
