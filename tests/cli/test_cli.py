@@ -4502,6 +4502,44 @@ class InspectCommandTests(TestCase):
             t.assertFalse(batch.exists())
 
 
+class UsageErrorTests(TestCase):
+    """CLI tests for the usage errors of the video-library commands."""
+
+    def test_escapes_the_argument(t) -> None:
+        for label, arguments, line in (
+            (
+                'an unrecognized argument',
+                ('skill', 'x\x07\nnext line\x1b'),
+                (
+                    'video-library: error: unrecognized arguments: '
+                    'x\\x07\\nnext line\\x1b'
+                ),
+            ),
+            (
+                'an ambiguous option of a command',
+                ('check', '--p=x\x07\nnext line\x1b'),
+                (
+                    'video-library check: error: ambiguous option: '
+                    '--p=x\\x07\\nnext line\\x1b could match --plan, --preview'
+                ),
+            ),
+            (
+                'an invalid value of an action of a command',
+                ('inspect', 'has', '--year', '20\u280001'),
+                (
+                    'video-library inspect has: error: argument --year: '
+                    "invalid int value: '20\\u280001'"
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                ret = run(*arguments)
+
+                t.assertEqual(ret.returncode, 2)
+                t.assertEqual(ret.stdout, '')
+                t.assertEqual(ret.stderr.splitlines()[-1], line)
+
+
 class SkillCommandTests(TestCase):
     """CLI tests for the video-library skill command."""
 

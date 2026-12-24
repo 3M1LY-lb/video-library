@@ -13,6 +13,7 @@ from datetime import (
 from pathlib import Path
 from re import error as PatternError
 from shlex import join
+from typing import NoReturn
 
 from .addition import Addition, Arrival
 from .apply import DriveRun, RunStopped, counted
@@ -290,6 +291,18 @@ def _parser() -> ArgumentParser:
     tidy.add_argument('--out', type=Path, required=True, help=TIDY_OUT_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
+
+
+class _CommandParser(ArgumentParser):
+    """A parser that prints its usage error in the escape form.
+
+    `add_subparsers` gives each command the class of its parent parser.
+    """
+
+    def error(self, message: str) -> NoReturn:
+        """Print the usage and `message` in its escape form, and exit
+        with 2."""
+        raise NotImplementedError
 
 
 def _add_listing(command: ArgumentParser) -> None:

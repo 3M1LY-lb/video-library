@@ -2,6 +2,7 @@ from argparse import (
     ArgumentParser,
     ArgumentTypeError,
     Namespace,
+    _SubParsersAction,
 )
 from collections.abc import Iterator
 from io import StringIO
@@ -585,6 +586,34 @@ class MainTests(TestCase):
                 stderr.getvalue().splitlines()[-1],
                 'video-library: error: unrecognized arguments: x',
             )
+
+
+class ParserTests(TestCase):
+    """Unit tests for video_library.cli._parser."""
+
+    def test_each_parser_is_a_command_parser(t) -> None:
+        parsers = [cli._parser()]
+        while parsers:
+            parser = parsers.pop()
+            with t.subTest(parser.prog):
+                t.assertIs(type(parser), cli._CommandParser)
+            for action in parser._actions:
+                if isinstance(action, _SubParsersAction):
+                    parsers.extend(action.choices.values())
+
+
+class CommandParserTests(TestCase):
+    """Unit tests for video_library.cli._CommandParser."""
+
+    @patch(f'{SRC}.ArgumentParser.error', autospec=True)
+    @patch(f'{SRC}.escaped', autospec=True)
+    def test_error(t, escaped: Mock, error: Mock) -> None:
+        parser = cli._CommandParser(prog='command')
+
+        parser.error('raw message')
+
+        escaped.assert_called_once_with('raw message')
+        error.assert_called_once_with(parser, escaped.return_value)
 
 
 class PrintTests(TestCase):
