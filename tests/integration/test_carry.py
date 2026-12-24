@@ -189,6 +189,7 @@ def batch_inputs(base: Path, info: str) -> dict[str, Path]:
     return paths
 
 
+VALUELESS = 'note: plan writes an INFO.yaml entry without a value for 1 video'
 UNTAKEN = (
     'each of them shares an old key with another video or takes another '
     'number from its rule'
@@ -200,11 +201,11 @@ WAY_OUT = (
 
 
 def dropped_notes(
-    valueless: int, keys: tuple[str, ...], sharers: tuple[str, ...] = ()
+    valueless: int, keys: tuple[str, ...], refused: tuple[str, ...] = ()
 ) -> list[str]:
     """Return the note of a plan that writes `valueless` entries without a
-    value and drops the values of the code keys `keys` of shows/x, where
-    the videos `sharers` share a key."""
+    value and drops the values of the old keys `keys` of shows/x. The keys
+    held the videos `refused`, or no placed video takes them."""
     parts = []
     if valueless:
         videos = 'video' if valueless == 1 else 'videos'
@@ -212,13 +213,16 @@ def dropped_notes(
             'plan writes an INFO.yaml entry without a value for '
             f'{valueless} {videos}'
         )
-    if keys:
-        named = ', '.join(f'{key} of shows/x/INFO.yaml' for key in keys)
-        shared = f', and {", ".join(sharers)} share a key' if sharers else ''
+    named = ', '.join(f'{key} of shows/x/INFO.yaml' for key in keys)
+    if refused:
         parts.append(
-            f'plan drops the entry or the CRC32 value of {named}: only a '
-            'placed video that alone has exactly the episodes of a key, in '
-            f'its name and in its rule, takes its values{shared}; {WAY_OUT}'
+            f'no value of {named} goes to {", ".join(refused)}: {UNTAKEN}; '
+            f'{WAY_OUT}'
+        )
+    elif keys:
+        parts.append(
+            f'plan drops the entry or the CRC32 value of {named}, which no '
+            f'placed video takes; {WAY_OUT}'
         )
     return ['note: ' + '; '.join(parts)] if parts else []
 
@@ -1230,9 +1234,10 @@ class CarriedValuesTests(TestCase):
 
                 new = base / 'plan/preview/shows/x/INFO.yaml'
                 t.assertEqual(new.read_text(), f'files:\n{expected}')
-                sharers = files if label in shared else ()
+                placed = tuple(path for path in files if 'old.mkv' not in path)
+                refused = placed if label in shared else ()
                 t.assertEqual(
-                    ret.notes, dropped_notes(valueless, lost, sharers)
+                    ret.notes, dropped_notes(valueless, lost, refused)
                 )
                 t.assertEqual(check.problems, [])
 
@@ -1444,17 +1449,99 @@ class CarriedValuesTests(TestCase):
                 **inputs, verified_on='2001-02-03', out=t.base / 'w/plan'
             )
 
-            drops, _, way_out = dropped_notes(1, ('s01e02',), files)[
-                0
-            ].rpartition('; ')
             t.assertEqual(
                 ret.notes,
                 [
                     (
-                        f'{drops}; no value of s01 of shows/x/INFO.yaml goes '
-                        f'to {files[0]}: {UNTAKEN}; {way_out}'
+                        f'{VALUELESS}; plan drops the entry or the CRC32 '
+                        'value of s01 of shows/x/INFO.yaml, which no placed '
+                        'video takes; no value of s01e02 of shows/x/INFO.yaml '
+                        f'goes to {files[0]}: {UNTAKEN}; {WAY_OUT}'
                     )
                 ],
+            )
+
+    def test_key_ends(t) -> None:
+        two, removed = 'X.S01E02-GRP.mkv', 'x.s01e02.old.mkv'
+        wide, code = 's01e01-s01e03', 's01e02'
+        for name, video, entries, crc32, named in (
+            ('a range key without a video', two, ('s01e05-s01e09',), (),
+             ['s01e05-s01e09']),
+            ('a range key beside a code key', two, (code, wide), (), [wide]),
+            ('a folder key beside a range key', f's01/{two}', (wide, 's01'),
+             (), ['s01']),
+            ('a folder key beside a code key', f's01/{two}', (code, 's01'),
+             (), ['s01']),
+            ('a key with a part letter', two, (code, 's01e02a'), ('s01e02a',),
+             ['s01e02a']),
+            ('a CRC32 value under a folder key', f's01/{two}', ('s01',),
+             ('s01',), ['s01']),
+            ('a CRC32 value under a range key', two, (wide,), (wide,),
+             [wide]),
+            ('a file name without a file', two, (code, 'gone.mkv'),
+             ('gone.mkv',), ['gone.mkv']),
+            ('the file name of a removed video', two, (code, removed),
+             (removed,), []),
+            ('the episode code of a removed video', 'X.S01E03-GRP.mkv',
+             ('s01e03', code), (code,), []),
+            ('a range key of a removed and a placed video',
+             'X.S01E03-GRP.mkv', ('s01e03', wide), (), [wide]),
+            ('5 keys', two, tuple(f's02e0{n}' for n in range(1, 6)), (),
+             [f's02e0{n}' for n in range(1, 6)]),
+            ('a key that the video takes', two, (code,), (code,), []),
+        ):  # fmt: skip
+            with t.subTest(f'the note on {name}'):
+                base = t.base / name.replace(' ', '-')
+                rule = "[[rule]]\nmatch = 'old\\.mkv\\Z'\naction = 'remove'\n"
+                files = (
+                    'shows/x/INFO.yaml',
+                    f'shows/x/{video}',
+                    *([f'shows/x/{removed}'] if 'removed' in name else []),
+                )
+                info = info_of(
+                    *(entry(key, '576p') for key in entries),
+                    crc32=''.join(
+                        [
+                            'crc32:\n' if crc32 else '',
+                            *(f"  {key}: 'AAAAAAA1'\n" for key in crc32),
+                        ]
+                    ),
+                )
+                inputs = inputs_of(base, info, rule + PLAIN_CATALOG, files)
+
+                ret = write_plan(
+                    **inputs, verified_on='2001-02-03', out=base / 'plan'
+                )
+
+                note = ''.join(ret.notes)
+                found = [
+                    part.partition(' of shows/x/INFO.yaml')[0].rpartition(
+                        ' '
+                    )[2]
+                    for part in note.split(', ')
+                        if ' of shows/x/INFO.yaml' in part
+                ]  # fmt: skip
+                t.assertEqual(found, named, note)
+
+        with t.subTest('the note names a key beside a kept entry'):
+            name = 'Show.X.S01E01-GRP.mkv'
+            inputs = inputs_of(
+                t.base / 'follows',
+                info_of(
+                    entry('s01e01', '576p'),
+                    crc32=f"crc32:\n  {name}: 'AAAAAAA1'\n",
+                ),
+                KEPT_CATALOG.replace("['s01e02']", f"['{name}']"),
+                ('shows/x/INFO.yaml', f'shows/x/{name}'),
+            )
+
+            ret = write_plan(
+                **inputs, verified_on='2001-02-03', out=t.base / 'follows/plan'
+            )
+
+            t.assertIn(
+                'value of s01e01 of shows/x/INFO.yaml, which no placed video',
+                ''.join(ret.notes),
             )
 
     def test_kept_dates(t) -> None:

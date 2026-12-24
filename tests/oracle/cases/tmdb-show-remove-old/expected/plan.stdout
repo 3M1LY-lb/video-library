@@ -5,3 +5,4 @@ move: 1
 create: 1
 rmdir: 2
 rulings: 0
+note: plan drops the entry or the CRC32 value of x.s01e01.a.mkv of shows/x/INFO.yaml, which no placed video takes; write the entry and the CRC32 value under each file name in the old file and its copy, then scan the drive again

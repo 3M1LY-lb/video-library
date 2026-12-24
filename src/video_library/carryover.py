@@ -446,6 +446,40 @@ class Carryover:
                     sharers.update(videos)
         return sorted(sharers)
 
+    @cached_property
+    def lost_keys(self) -> list[tuple[str, str]]:
+        """The library folder and the key of each `_open_keys` outside
+        `refused_keys`."""
+        raise NotImplementedError
+
+    @cached_property
+    def refused_keys(self) -> dict[tuple[str, str], list[str]]:
+        """The videos that do not take the values of the key that held them,
+        by the library folder and the key."""
+        raise NotImplementedError
+
+    @cached_property
+    def _open_keys(self) -> list[tuple[str, str]]:
+        """The library folder and each key of an old INFO.yaml with a value
+        that goes to no new file."""
+        raise NotImplementedError
+
+    def _unkept_values(
+        self, folder: str, info: InfoText
+    ) -> tuple[list[str], list[str]]:
+        """Return the keys with a value that the plan does not keep."""
+        raise NotImplementedError
+
+    def _placed_videos(self, folder: str) -> list[str]:
+        """Return the videos of a library folder that stay in the library."""
+        raise NotImplementedError
+
+    def _removed_keys(self, folder: str, info: InfoText) -> frozenset[str]:
+        """Return the keys of the old INFO.yaml `info` of `folder` that name
+        a video (`naming_keys`), and each such video leaves through a
+        `remove` rule."""
+        raise NotImplementedError
+
     def given_by(self, path: str) -> dict[str, str]:
         """Return the source of each attribute of one video that an input
         gives: 'rule' for a rule key, then 'damage' for a damage record,

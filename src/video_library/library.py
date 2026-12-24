@@ -2598,6 +2598,12 @@ def _untaken_clause(untaken: dict[tuple[str, str], list[str]]) -> str:
     )
 
 
+def _refused_clause(refused: dict[tuple[str, str], list[str]]) -> str:
+    """Return the clause of the note on the old keys whose values do not go
+    to the videos that they held (`Carryover.refused_keys`)."""
+    raise NotImplementedError
+
+
 def _sets_subtitle_key(rule: Rule | None) -> bool:
     """Return whether a rule sets `language`, `region`, `role` or
     `tagless`."""
