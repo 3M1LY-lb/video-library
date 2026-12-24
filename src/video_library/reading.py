@@ -230,8 +230,18 @@ class RootFolder:
         ReadRefusal
             The read refuses the file, such as a link.
         """
-        raise NotImplementedError
-        yield
+        descriptors: list[int] = []
+        try:
+            _, _, file, _ = self._open_file(path, descriptors)
+            yield file
+        except _Refusal as refusal:
+            raise ReadRefusal(str(refusal), path) from refusal
+        except _Fault as fault:
+            raise fault.error from fault
+        finally:
+            for descriptor in reversed(descriptors):
+                with suppress(OSError):
+                    os.close(descriptor)
 
     def text(self, path: str, limit: int | None = None) -> str:
         """Return the text of the listed file at `path`, read and decoded
@@ -258,21 +268,11 @@ class RootFolder:
             more than `limit` bytes.
         """
         most_bytes = NFO_LIMIT if limit is None else limit
-        descriptors: list[int] = []
-        try:
-            _, _, file, _ = self._open_file(path, descriptors)
-            with os.fdopen(file, 'rb', closefd=False) as stream:
-                return read_limited(stream, path, most_bytes)
-        except _Refusal as refusal:
-            raise ValueError(
-                f'drive read refused: {refusal}: {escaped(path)}'
-            ) from refusal
-        except _Fault as fault:
-            raise fault.error from fault
-        finally:
-            for descriptor in reversed(descriptors):
-                with suppress(OSError):
-                    os.close(descriptor)
+        with (
+            self.opened(path) as file,
+            os.fdopen(file, 'rb', closefd=False) as stream,
+        ):
+            return read_limited(stream, path, most_bytes)
 
 
 def _now() -> datetime:
