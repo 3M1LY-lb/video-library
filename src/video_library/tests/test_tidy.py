@@ -856,8 +856,8 @@ class _TidyTests(TestCase):
 
         t.assertEqual(ret, ['a.mkv', 'b.mkv', 'c.mkv'])
 
-    @patch(f'{SRC}._Tidy._long_videos', new_callable=PropertyMock)
-    def test_long_name_notes(t, _long_videos: PropertyMock) -> None:
+    @patch(f'{SRC}._Tidy.long_videos', new_callable=PropertyMock)
+    def test_long_name_notes(t, long_videos: PropertyMock) -> None:
         for label, videos, notes in (
             ('is empty without a long video', [], []),
             (
@@ -882,7 +882,7 @@ class _TidyTests(TestCase):
             ),
         ):
             with t.subTest(label):
-                _long_videos.return_value = videos
+                long_videos.return_value = videos
 
                 ret = t.tidy.long_name_notes
 
@@ -891,7 +891,7 @@ class _TidyTests(TestCase):
     @patch(f'{SRC}._Tidy._is_long', autospec=True)
     @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy.note', new_callable=PropertyMock, return_value='')
-    def test__long_videos(
+    def test_long_videos(
         t,
         note: PropertyMock,
         _draft_plan: PropertyMock,
@@ -911,14 +911,14 @@ class _TidyTests(TestCase):
         _is_long.side_effect = lambda _, new: new != 'x/s.c.mkv'
 
         with t.subTest('holds each video of a long new name'):
-            ret = t.tidy._long_videos
+            ret = t.tidy.long_videos
 
             t.assertEqual(ret, ['x/a.mkv', 'x/b.mkv'])
 
         with t.subTest('holds no path when the plan stops'):
             note.return_value = 'note: n'
 
-            ret = t.tidy._long_videos
+            ret = t.tidy.long_videos
 
             t.assertEqual(ret, [])
 
@@ -2959,6 +2959,65 @@ class TidyTests(TestCase):
         t.assertEqual(ret, 'Whole')
         episode_codes.assert_called_once_with(placement)
         WholeTitle.assert_called_once_with(['Pilot One', None])
+
+    @patch.object(tidy.Tidy, '_long_name_way', autospec=True, return_value='!')
+    @patch(
+        f'{SRC}._Tidy.long_videos',
+        new_callable=PropertyMock,
+        return_value=['shows/x/a.mkv'],
+    )
+    def test_long_name_notes(
+        t, long_videos: PropertyMock, _long_name_way: Mock
+    ) -> None:
+        [ret] = t.tidy.long_name_notes
+
+        t.assertTrue(ret.endswith(', then run plan again!'), ret)
+        _long_name_way.assert_called_once_with(t.tidy, 'shows/x/a.mkv')
+
+    @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.Tidy._other_titles',
+        new_callable=PropertyMock,
+        return_value=['shows/x/a.mkv'],
+    )
+    @patch(f'{SRC}.Tidy._held_tidy', new_callable=PropertyMock)
+    def test__long_name_way(
+        t,
+        _held_tidy: PropertyMock,
+        _other_titles: PropertyMock,
+        _keeps_titles: PropertyMock,
+    ) -> None:
+        held_tidy = Mock(spec=['long_videos', 'note'])
+        _held_tidy.return_value = held_tidy
+        way = (
+            ', or run tidy again with --titles held to keep the held titles '
+            'of the show'
+        )
+        for label, name, keeps, note, long, text in (
+            ('names the option for a title that differs',
+             'a', False, '', 'b', way),
+            ('is empty for another video', 'b', False, '', 'c', ''),
+            ('is empty with the choice', 'a', True, '', 'b', ''),
+            ('is empty for a long held name', 'a', False, '', 'a', ''),
+            ('is empty for a plan that stops', 'a', False, 'note: s', 'b', ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                _keeps_titles.return_value = keeps
+                held_tidy.note = note
+                held_tidy.long_videos = [f'shows/x/{long}.mkv']
+
+                ret = t.tidy._long_name_way(f'shows/x/{name}.mkv')
+
+                t.assertEqual(ret, text)
+
+    @patch(f'{SRC}.Tidy', autospec=True)
+    def test__held_tidy(t, Tidy: Mock) -> None:
+        ret = t.tidy._held_tidy
+
+        t.assertEqual(ret, Tidy.return_value)
+        Tidy.assert_called_once_with(
+            'shows/x', t.batch, t.tidy._cache, titles='held'
+        )
 
     @patch(f'{SRC}.Tidy._record_note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._differ_note', new_callable=PropertyMock)
@@ -5091,9 +5150,9 @@ class FilmTidyTests(TestCase):
             )
             starts_with_stem.assert_called_once_with('film.x', 'film.x')
 
-    @patch(f'{SRC}._Tidy._long_videos', new_callable=PropertyMock)
-    def test_long_name_notes(t, _long_videos: PropertyMock) -> None:
-        _long_videos.return_value = ['movies/x/a.mkv']
+    @patch(f'{SRC}._Tidy.long_videos', new_callable=PropertyMock)
+    def test_long_name_notes(t, long_videos: PropertyMock) -> None:
+        long_videos.return_value = ['movies/x/a.mkv']
 
         ret = t.tidy.long_name_notes
 

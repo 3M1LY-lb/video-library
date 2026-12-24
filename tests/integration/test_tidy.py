@@ -3489,6 +3489,35 @@ class HeldTitlesPlanTests(TestCase):
                 t.assertEqual(new_names(rows), [name])
                 t.assertIn(option, catalog)
 
+    def test_long_name_notes(t) -> None:
+        way = (
+            'to a shorter text, then run plan again, or run tidy again with '
+            '--titles held to keep the held titles of the show'
+        )
+        for label, name, tail in (
+            ('a held title', 'show.x.s01e01.a.tale.mkv', way),
+            ('no held title', 'show.x.s01e01.mkv', 'then run plan again'),
+            (
+                'a long held title',
+                f'x.s01e01.{"a" * 240}.mkv',
+                'then run plan again',
+            ),
+        ):
+            with t.subTest(label):
+                _, printed, _, _ = info_run(
+                    t.base / label.replace(' ', '-'),
+                    [f'{SHOW}/{name}'],
+                    '',
+                    long_document(long_title(240)),
+                )
+
+                [note] = [
+                    line
+                    for line in printed.splitlines()
+                        if line.startswith('note: a new name')
+                ]  # fmt: skip
+                t.assertTrue(note.endswith(tail), note)
+
     def test_question(t) -> None:
         files = [
             f'{SHOW}/INFO.yaml',

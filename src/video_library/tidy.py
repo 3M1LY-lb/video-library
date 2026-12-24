@@ -1122,17 +1122,22 @@ class _Tidy:
 
     @property
     def long_name_notes(self) -> list[str]:
-        """The note of the hand step for each video of `_long_videos`,
+        """The note of the hand step for each video of `long_videos`,
         with the remedy `_REMEDY`. Raises as `records` does."""
         return [
             f'note: a new name of {escaped(video)} or of a file that follows '
             f'it passes {NAME_LIMIT} bytes, which check refuses: '
             f'{self._REMEDY}, then run plan again'
-            for video in self._long_videos
+            for video in self.long_videos
         ]
 
+    def _long_name_way(self, video: str) -> str:
+        """Return the words of a second remedy for the long name of the
+        video `video`, or ''."""
+        return ''
+
     @property
-    def _long_videos(self) -> list[str]:
+    def long_videos(self) -> list[str]:
         """The old path of each video of the plan of `_draft` whose new
         path is long (`_is_long`), in plan order. It holds no path when
         the plan stops (`note`)."""
@@ -1556,6 +1561,11 @@ class Tidy(_Tidy):
         held = self._held_title(path, placement)
         title = self._rule_title(placement) if held else None
         return title is not None and slug(held) != slug(title)
+
+    @cached_property
+    def _held_tidy(self) -> 'Tidy':
+        """The tidy of the same folder with the held titles."""
+        raise NotImplementedError
 
     @cached_property
     def _entry(self) -> Entry:
