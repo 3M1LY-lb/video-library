@@ -2371,8 +2371,8 @@ changes no mode and no owner.
   old folder keeps a video and loses its `INFO.yaml`, the id reaches no
   new file. `plan` stops when two old files
   give two ids to one folder, such as with `two old TMDb ids for
-  movies/f1/INFO.yaml: 7, 8; correct each old file and its copy, then scan
-  the drive again`, when the id of an old
+  movies/f1/INFO.yaml: 7, 8; correct the rules, or each old file and its
+  copy, then scan the drive again`, when the id of an old
   file reaches no new `INFO.yaml`, such as with `TMDb id 7 of
   shows/x/INFO.yaml reaches no new INFO.yaml; keep the old file`, and when
   it reaches two or more new files, such as with `TMDb id 7 of

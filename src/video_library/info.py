@@ -61,6 +61,10 @@ _HELD_WAY = (
 # the size of the file, and `plan` stops at a copy of another size than the
 # listed one.
 OLD_FILES = 'the old file and its copy, then scan the drive again'
+_RULES_OR_OLD_FILES = (
+    'correct the rules, or each old file and its copy, then scan the drive '
+    'again'
+)
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
@@ -663,8 +667,7 @@ class InfoTitle:
                 raise ValueError(
                     f'two old TMDb ids for {escaped(self._info)}: '
                     f'{min(self._old_ids[0], ident)}, '
-                    f'{max(self._old_ids[0], ident)}; correct each old file '
-                    'and its copy, then scan the drive again'
+                    f'{max(self._old_ids[0], ident)}; {_RULES_OR_OLD_FILES}'
                 )
         return next(iter(self._old_ids), None)
 
@@ -794,8 +797,8 @@ class InfoTitle:
         )
         return ValueError(
             'two sets of show, collection, order for '
-            f'{escaped(self._info)}: {"; ".join(texts)}; correct the '
-            'rules, or each old file and its copy, then scan the drive again'
+            f'{escaped(self._info)}: {"; ".join(texts)}; '
+            f'{_RULES_OR_OLD_FILES}'
         )
 
 
