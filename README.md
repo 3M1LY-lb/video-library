@@ -851,6 +851,11 @@ changes no mode and no owner.
   - `line <n> of the streams file holds no path; remove the line, or give it
     a path`: do so. A line of tabs alone, without an extra field, is a
     row without a path.
+  - `line <n> of the streams file holds a path that starts with a byte order
+    mark; save the table again without the mark, or make it again with
+    inspect streams`: do so. When the name on the drive starts with the
+    mark, rename that file or folder, scan the drive again, and make the
+    table again.
   - `line <n> of the streams file lacks a field; give the row a field for
     each column of line 1`: add the field, also when it is empty.
   - `the streams file names a path twice: <path>; keep 1 of line <n> and

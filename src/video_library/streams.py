@@ -170,6 +170,13 @@ class StreamTable:
                 f'line {self._pathless_rows[0]} of the streams file holds no '
                 'path; remove the line, or give it a path'
             )
+        if self._marked_rows:
+            return (
+                f'line {self._marked_rows[0]} of the streams file holds a '
+                'path that starts with a byte order mark; save the table '
+                'again without the mark, or make it again with inspect '
+                'streams'
+            )
         if self._short_rows:
             return (
                 f'line {self._short_rows[0]} of the streams file lacks a '
@@ -248,6 +255,16 @@ class StreamTable:
             number
             for number, row in self._unchecked_rows.items()
                 if not row.path
+        ]  # fmt: skip
+
+    @cached_property
+    def _marked_rows(self) -> list[int]:
+        """The line number of each row whose path starts with a byte order
+        mark."""
+        return [
+            number
+            for number, row in self._unchecked_rows.items()
+                if row.path.startswith('\ufeff')
         ]  # fmt: skip
 
     @cached_property
@@ -519,7 +536,8 @@ def stream_line(
     Parameters
     ----------
     path
-        The path of the video file, as listed, never empty.
+        The path of the video file, as listed, never empty and without a
+        byte order mark at its start.
     container
         The container format, empty for a video without one.
     video_format

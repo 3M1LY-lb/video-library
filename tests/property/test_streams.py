@@ -32,10 +32,12 @@ def videos(
 ) -> st.SearchStrategy[dict[str, Any]]:
     """Return a strategy of the values of `stream_line`, with `names` for
     the language and the format of a track and `texts` for each other
-    text. A listed path is never empty."""
+    text. The path is never empty and starts with no byte order mark."""
     tracks = st.builds(Track, names, names, st.none() | COUNTS, texts)
     return st.fixed_dictionaries({
-        'path': texts.filter(bool),
+        'path': texts.filter(
+            lambda text: text and not text.startswith('\ufeff')
+        ),
         'container': texts,
         'video_format': texts,
         'size': st.none() | st.tuples(COUNTS, COUNTS),
