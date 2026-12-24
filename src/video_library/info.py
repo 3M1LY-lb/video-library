@@ -947,16 +947,33 @@ class InfoText:
         ValueError
             The text holds a key under `files` more than one time.
         """
-        if self.repeated_keys:
-            key = escaped(min(self.repeated_keys)[:VALUE_LIMIT])
-            raise ValueError(
-                f'key {key} more than once in {escaped(self._path)}: keep one '
-                'block of it in the old file and its copy'
-            )
+        self.refuse_repeated(self.entries)
         return {
             key: dict(_attribute(line) for line in lines.splitlines()[1:])
             for key, lines in self.entries.items()
         }
+
+    def refuse_repeated(self, keys: Iterable[str]) -> None:
+        """Raise the stop at a key of `keys` that the text repeats.
+
+        Parameters
+        ----------
+        keys
+            The keys under `files` that the caller reads, as text.
+
+        Raises
+        ------
+        ValueError
+            The text holds a key of `keys` under `files` more than one
+            time.
+        """
+        repeated = self.repeated_keys.keys() & keys
+        if repeated:
+            key = escaped(min(repeated)[:VALUE_LIMIT])
+            raise ValueError(
+                f'key {key} more than once in {escaped(self._path)}: keep one '
+                'block of it in the old file and its copy'
+            )
 
     @property
     def repeated_keys(self) -> dict[str, int]:

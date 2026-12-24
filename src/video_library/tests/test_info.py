@@ -1563,6 +1563,30 @@ class InfoTextTests(TestCase):
                 'one block of it in the old file and its copy',
             )
 
+    def test_refuse_repeated(t) -> None:
+        t.info_text._path = 'shows/x/INFO.yaml'
+        t.info_text._keyed_entries = [
+            ('c.mkv', ''),
+            ('b.mkv', ''),
+            ('a.mkv', ''),
+            ('c.mkv', ''),
+            ('b.mkv', ''),
+        ]
+
+        with t.subTest('passes a repeated key outside the given keys'):
+            ret = t.info_text.refuse_repeated(['a.mkv', 'gone.mkv'])
+            t.assertIsNone(ret)
+
+        with t.subTest('raises ValueError for the first repeated key'):
+            with t.assertRaises(ValueError) as caught:
+                t.info_text.refuse_repeated(['a.mkv', 'c.mkv', 'b.mkv'])
+
+            t.assertEqual(
+                str(caught.exception),
+                'key b.mkv more than once in shows/x/INFO.yaml: keep one '
+                'block of it in the old file and its copy',
+            )
+
     def test_crc32(t) -> None:
         with t.subTest('reads the value of each file name'):
             ret = t.info_text.crc32
