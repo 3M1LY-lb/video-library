@@ -76,7 +76,7 @@ class CheckLibraryTests(TestCase):
             t.assertEqual(ret.returncode, 1, ret.stderr)
             t.assertIn(
                 'episode numbers of 2 and 3 digits in shows/show.x: '
-                'show.x.s01e01.a.mkv, show.x.s01e002.b.mkv',
+                '"show.x.s01e01.a.mkv", show.x.s01e002.b.mkv',
                 ret.stdout,
             )
 

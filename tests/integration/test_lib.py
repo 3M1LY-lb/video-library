@@ -9241,12 +9241,13 @@ class CheckPlanTests(TestCase):
         first, second = 'shows/x/x.s01e01.a.mkv', 'shows/x/x.s01e002.b.mkv'
         widths = 'episode numbers of 2 and 3 digits in shows/x: '
         both = f'{widths}x.s01e01.a.mkv, x.s01e002.b.mkv'
+        quoted = f'{widths}"x.s01e01.a.mkv", x.s01e002.b.mkv'
         for name, library, kept, new, expected in (
             ('passes without the option', None, [], [second], []),
             ('refuses a kept video of another width without the option',
              None, [first], [second], [both]),
             ('refuses a library video of another width',
-             [first], [], [second], [both]),
+             [first], [], [second], [quoted]),
             ('counts a library video with a keep row 1 time',
              [first], [first], [second], [both]),
             ('passes a library video of the same width',
@@ -9254,7 +9255,7 @@ class CheckPlanTests(TestCase):
             ('refuses episode 100 beside 2 digits',
              ['shows/x/x.s01e98.a.mkv', 'shows/x/x.s01e99.a.mkv'], [],
              ['shows/x/x.s01e100.b.mkv'],
-             [f'{widths}x.s01e99.a.mkv, x.s01e100.b.mkv']),
+             [f'{widths}"x.s01e99.a.mkv", x.s01e100.b.mkv']),
             ('passes a library video of another folder',
              ['shows/x/s02/x.s02e01.a.mkv', 'shows/y/y.s01e01.a.mkv'], [],
              [second], []),
@@ -9282,19 +9283,19 @@ class CheckPlanTests(TestCase):
              ['not a subtitle name: shows/x/x.s01e02.en.srt']),
             ('refuses the stem of a library video',
              [first], ['shows/x/x.s01e01.mp4'],
-             [('stem x.s01e01 names 2 videos in shows/x: x.s01e01.mkv, '
+             [('stem x.s01e01 names 2 videos in shows/x: "x.s01e01.mkv", '
                'x.s01e01.mp4')]),
             ('counts a file from after the run 1 time', [first], [first], []),
             ('refuses a stem that starts the new stem',
              ['shows/x/x.s01e10.mkv'], ['shows/x/x.s01e100.mkv'],
              [('episode numbers of 2 and 3 digits in shows/x: '
-               'x.s01e10.mkv, x.s01e100.mkv'),
-              'stem x.s01e10 is a prefix of x.s01e100 in shows/x']),
+               '"x.s01e10.mkv", x.s01e100.mkv'),
+              'stem "x.s01e10" is a prefix of x.s01e100 in shows/x']),
             ('passes 2 library videos of 1 stem',
              [first, 'shows/x/x.s01e01.mp4'], ['shows/x/x.s01e02.mkv'], []),
             ('refuses a stack with a library video',
              [f'{film}.ca.mkv'], [f'{film}.da.mkv'],
-             [('Kodi stacks f.2001.ca.mkv and f.2001.da.mkv in '
+             [('Kodi stacks "f.2001.ca.mkv" and f.2001.da.mkv in '
                'movies/f.2001')]),
         ):  # fmt: skip
             with t.subTest(name):
@@ -9315,20 +9316,22 @@ class CheckPlanTests(TestCase):
         )
         widths = 'episode numbers of 2 and 3 digits in shows/x: '
         stems = 'stem x.s01e01 names 2 videos in shows/x: '
-        prefix = 'stem x.s01e10 is a prefix of x.s01e100 in shows/x'
+        prefix = 'stem "x.s01e10" is a prefix of x.s01e100 in shows/x'
+        ten_widths = f'{widths}"x.s01e10.mkv", x.s01e100.mkv'
         for library, row, new, expected in (
             *((video, row, 'shows/x/x.s01e002.mkv',
-               [f'{widths}x.s01e01.mkv, x.s01e002.mkv']) for row in rows),
+               [f'{widths}"x.s01e01.mkv", x.s01e002.mkv']) for row in rows),
             *((video, row, 'shows/x/x.s01e01.mp4',
-               [f'{stems}x.s01e01.mkv, x.s01e01.mp4']) for row in rows),
+               [f'{stems}"x.s01e01.mkv", x.s01e01.mp4']) for row in rows),
             *((video, row, 'shows/x/x.s01e01.en.srt', []) for row in rows),
             (ten, ('remove', ten, f'_removed/{ten}'), 'shows/x/x.s01e100.mkv',
-             [f'{widths}x.s01e10.mkv, x.s01e100.mkv', prefix]),
+             [ten_widths, prefix]),
             (ten, ('move', 'staging/1.mkv', ten), 'shows/x/x.s01e100.mkv',
-             [f'{widths}x.s01e10.mkv, x.s01e100.mkv', prefix]),
+             [ten_widths, prefix]),
             (f'{film}.ca.mkv', ('delete', f'{film}.ca.mkv', ''),
              f'{film}.da.mkv',
-             ['Kodi stacks f.2001.ca.mkv and f.2001.da.mkv in movies/f.2001']),
+             [('Kodi stacks "f.2001.ca.mkv" and f.2001.da.mkv in '
+               'movies/f.2001')]),
         ):  # fmt: skip
             with t.subTest(row=row, new=new):
                 staged = f'staging/0.{new.rpartition(".")[2]}'
@@ -9348,7 +9351,7 @@ class CheckPlanTests(TestCase):
         new = 'shows/x/x.s01e002.mkv'
         season = 'shows/x/s01/x.s01e002.mkv'
         widths = 'episode numbers of 2 and 3 digits in shows/x'
-        names = 'x.s01e01.mkv, x.s01e002.mkv'
+        names = '"x.s01e01.mkv", x.s01e002.mkv'
         differs = 'library folder differs only in case: '
         for library, kept, path, expected in (
             ('shows/X/x.s01e01.mkv', [], new,

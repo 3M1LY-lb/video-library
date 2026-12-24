@@ -2653,6 +2653,11 @@ class PlanCheckTests(TestCase):
         width_way_out: Mock,
     ) -> None:
         width_way_out.return_value = '; way out'
+        t.plan_check._standing = Mock(
+            spec=['paths'],
+            paths=['shows/show.one/s01/show.one.s01e01.kept.mkv'],
+        )
+
         with t.subTest('refuses two widths in a folder with a new episode'):
             episode_widths.return_value = {
                 'shows/show.one/s01': {
@@ -2670,7 +2675,7 @@ class PlanCheckTests(TestCase):
                     (
                         'episode numbers of 2 and 3 digits in '
                         'shows/show.one/s01: '
-                        'show.one.s01e01.kept.mkv, show.one.s01e002.new.mkv'
+                        '"show.one.s01e01.kept.mkv", show.one.s01e002.new.mkv'
                         '; way out'
                     )
                 ],
@@ -2805,6 +2810,31 @@ class PlanCheckTests(TestCase):
                 'shows/show.one/show.one.s01e05.mkv',
             ]
         )
+
+    def test__shown_name(t) -> None:
+        long = f'x.s01e01.{"a" * 200}.mkv'
+        t.plan_check._standing = Mock(
+            spec=['paths'],
+            paths=['shows/x/x.s01e01; a "b".mkv', f'shows/x/{long}'],
+        )
+        for name, expected in (
+            ('x.s01e01; a "b".mkv', '"x.s01e01; a \\"b\\".mkv"'),
+            ('x.s01e01; a "b"', '"x.s01e01; a \\"b\\""'),
+            (long, f'"x.s01e01.{"a" * 191}"...'),
+            ('x.s01e02.mkv', 'x.s01e02.mkv'),
+        ):
+            with t.subTest(name):
+                ret = t.plan_check._shown_name('shows/x', name)
+                t.assertEqual(ret, expected)
+
+    def test__standing_names(t) -> None:
+        t.plan_check._standing = Mock(
+            spec=['paths'], paths=['shows/x/x.s01e01.mkv']
+        )
+
+        ret = t.plan_check._standing_names
+
+        t.assertEqual(ret, {'shows/x/x.s01e01.mkv', 'shows/x/x.s01e01'})
 
     def test__library_notes(t) -> None:
         with t.subTest('returns none without a library'):
