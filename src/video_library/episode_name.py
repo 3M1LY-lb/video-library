@@ -11,12 +11,6 @@ CODE = r's([0-9]+)((?:e[0-9]+)+)'
 # The code in an old name or an old key. Without `re.ASCII`, the letter s also
 # matches the long s.
 _ANY_CASE_CODE = re.compile(CODE, re.ASCII | re.IGNORECASE)
-# The first code of an old file name as a word of its own, with the last episode
-# of a range such as `S01E02-E04` or `S01E02-04` in group 4.
-_OLD_NAME_CODE = re.compile(
-    rf'(?<![a-z0-9])({CODE})(?:-e?([0-9]{{2,4}})(?:v[0-9])?)?(?![a-z0-9])',
-    re.ASCII | re.IGNORECASE,
-)
 # A code that stands as a word of the name: a dot leads it, and a dot or a
 # hyphen follows it. The name of a thumb holds a hyphen after the code.
 _CODE_WORD = re.compile(rf'(?<=\.){CODE}(?=[.-])')
@@ -141,31 +135,6 @@ def episode_words(numbers: Iterable[str], width: int) -> str:
         zeros, padded with zeros to `width` digits.
     """
     return ''.join('e' + number.lstrip('0').zfill(width) for number in numbers)
-
-
-def name_codes(name: str) -> list[tuple[int, int]]:
-    """Return the episodes of the first word of an old file name that is an
-    episode code, in each letter case (`key_codes`), and of the range that
-    the word starts, such as `S01E02-E04`.
-
-    Parameters
-    ----------
-    name
-        The file name. Each character other than a letter `a-z` or a digit
-        ends a word.
-
-    Returns
-    -------
-    list[tuple[int, int]]
-        The season and the number of each episode, or none.
-    """
-    found = _OLD_NAME_CODE.search(name)
-    if found is None:
-        return []
-    codes = key_codes(found[1])
-    season, last = codes[-1]
-    later = range(last + 1, int(found[4] or 0) + 1)
-    return [*codes, *((season, number) for number in later)]
 
 
 def key_codes(key: str) -> list[tuple[int, int]]:

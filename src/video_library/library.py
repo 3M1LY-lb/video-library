@@ -1701,7 +1701,6 @@ class Library:
             crc32=self._crc32,
             damage=self._damage,
             streams=self._streams,
-            episode_code=self._episode_code,
         )
 
     @cached_property

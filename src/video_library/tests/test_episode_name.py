@@ -7,7 +7,6 @@ from video_library.episode_name import (
     EpisodeName,
     episode_words,
     key_codes,
-    name_codes,
 )
 
 SRC = 'video_library.episode_name'
@@ -156,31 +155,6 @@ class EpisodeWordsTests(TestCase):
         ):  # fmt: skip
             with t.subTest(case):
                 ret = episode_words(numbers, width)
-                t.assertEqual(ret, expected)
-
-
-class NameCodesTests(TestCase):
-    """Unit tests for video_library.episode_name.name_codes."""
-
-    def test_reads_the_first_word_that_is_a_code(t) -> None:
-        for case, name, expected in (
-            ('a code between dots', 'x.s01e02.two.mkv', [(1, 2)]),
-            ('a code in upper case', 'Show.X.S01E02.Two.mkv', [(1, 2)]),
-            ('a hyphen after the code', 'Show.X.S01E02-GRP.mkv', [(1, 2)]),
-            ('spaces', 'Show X S01E02 Two.mkv', [(1, 2)]),
-            ('a name that starts with the code', 'S01E02.mkv', [(1, 2)]),
-            ('2 codes', 'x.s01e02.s01e03.mkv', [(1, 2)]),
-            ('a range', 'Show.X.S01E02-E04-GRP.mkv', [(1, 2), (1, 3), (1, 4)]),
-            ('a range without the letter e', 'x.s01e02-03.mkv',
-             [(1, 2), (1, 3)]),
-            ('a range with a version', 'x.s01e02-e03v2.mkv',
-             [(1, 2), (1, 3)]),
-            ('a number that is no range', 'x.s01e02-1080p.mkv', [(1, 2)]),
-            ('a letter after the code', 'x.s01e02a.mkv', []),
-            ('no code', 'x.two.mkv', []),
-        ):  # fmt: skip
-            with t.subTest(case):
-                ret = name_codes(name)
                 t.assertEqual(ret, expected)
 
 

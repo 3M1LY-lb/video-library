@@ -83,7 +83,6 @@ class CarryoverTests(TestCase):
             crc32=t.crc32,
             damage=t.damage,
             streams=t.streams,
-            episode_code=sentinel.episode_code,
         )
 
     def test__suspects(t) -> None:

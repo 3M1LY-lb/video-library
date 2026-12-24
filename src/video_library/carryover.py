@@ -11,10 +11,10 @@ from datetime import date
 from functools import cached_property
 from typing import NamedTuple
 
-from .catalog import Rule
+from .catalog import RULE_ACTIONS, Rule
 from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped
-from .episode_name import key_codes, name_codes
+from .episode_name import key_codes
 from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
@@ -62,7 +62,6 @@ class Carryover:
         crc32: Crc32Table,
         damage: DamageRecord,
         streams: StreamTable,
-        episode_code: Callable[[str], tuple[int | None, int | None]],
     ) -> None:
         self._placements = placements
         self._tree = tree
@@ -79,7 +78,6 @@ class Carryover:
         self._crc32 = crc32
         self._damage = damage
         self._streams = streams
-        self._episode_code = episode_code
 
     @cached_property
     def suspects(self) -> frozenset[str]:
@@ -838,19 +836,18 @@ class Carryover:
     def _kept_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one kept video, without attributes.
 
-        A video under `extras/` holds no episode code.
+        A video under `extras/` holds no episode code (`_old_codes`).
         """
         place = self._tree.place(path)
-        code = self._episode_code(path)
-        episodic = None not in code and not place.in_extras
+        codes = self._old_codes(path)
         return InfoItem(
             place.name,
-            code if episodic else None,
+            codes[0] if codes else None,
             {},
             '',
             False,
             place.sub,
-            self._placements[path].episode_count,
+            len(codes) or 1,
         )
 
     @cached_property
@@ -1206,13 +1203,11 @@ class Carryover:
 
     def _old_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one video at its old path: its old
-        file name, the code and the count of an episode by its old file
-        name, its old sub-folder, and whether it is a copy that is not
-        the sole video of a wide key (`_sole_videos`). The keys of the old
-        file number the episodes as the old names do."""
+        file name, its first old code and the count of its old codes
+        (`_old_codes`), its old sub-folder, and whether it is a copy that
+        is not the sole video of a wide key (`_sole_videos`)."""
         name = path.rpartition('/')[2]
-        episode = self._placements[path].kind == 'episode'
-        codes = name_codes(name) if episode else []
+        codes = self._old_codes(path)
         return InfoItem(
             name,
             codes[0] if codes else None,
@@ -1220,7 +1215,7 @@ class Carryover:
             '',
             False,
             self._tree.place(path).sub,
-            codes[-1][1] - codes[0][1] + 1 if codes else 1,
+            len(codes) or 1,
             copy=(path in self._copy_cases and path not in self._sole_videos),
         )
 
@@ -1282,13 +1277,16 @@ class Carryover:
         return [(place.sub, None)]
 
     def _old_codes(self, path: str) -> list[Code]:
-        """Return the episode codes of the old name of a listed video. A
-        name below `extras/` holds none, unless the plan places the video
-        as an episode."""
-        place = self._tree.place(path)
-        if place.in_extras and self._placements[path].kind != 'episode':
-            return []
-        return name_codes(place.name)
+        """Return the episodes of the old name of a listed video
+        (`Placement.old_codes`). The keys of the old file number the episodes
+        as the old names do. A video that the plan places as another kind,
+        such as an extra, holds none, and neither does a kept or removed
+        video below `extras/`."""
+        placement = self._placements[path]
+        kinds = {'episode'}
+        if not self._tree.place(path).in_extras:
+            kinds |= RULE_ACTIONS
+        return placement.old_codes if placement.kind in kinds else []
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry

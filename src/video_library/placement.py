@@ -214,8 +214,31 @@ class Placement:
     @property
     def old_codes(self) -> list[tuple[int, int]]:
         """The season and the number of each episode that the old file name
-        states, or none."""
-        raise NotImplementedError
+        states, or none. A rule key that renumbers the video, such as
+        `episode_offset`, does not change them. A rule pattern reads a name
+        without a season, and the rule season completes it."""
+        if self._old_season is None or self._old_episode is None:
+            return []
+        last = self._old_episode + self._name.episode_count
+        return [
+            (self._old_season, number)
+            for number in range(self._old_episode, last)
+        ]
+
+    @property
+    def _old_season(self) -> int | None:
+        """The season number that the old file name states, else `season`."""
+        if self._name.season is None:
+            return self.season
+        return self._name.season
+
+    @property
+    def _old_episode(self) -> int | None:
+        """The episode number that the old file name states, or None. The
+        group of the rule pattern counts only in a name without a season."""
+        if self._name.season is None and 'episode' in self._pattern_groups:
+            return int(self._pattern_groups['episode'])
+        return self._name.episode
 
     @property
     def title(self) -> str:

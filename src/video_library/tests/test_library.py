@@ -826,7 +826,6 @@ class LibraryTests(TestCase):
             crc32=t.crc32,
             damage=t.damage,
             streams=t.streams,
-            episode_code=t.library._episode_code,
         )
 
     @patch(f'{SRC}.Placement', autospec=True)

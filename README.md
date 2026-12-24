@@ -2230,14 +2230,20 @@ changes no mode and no owner.
   that key, else the entry of its episode code (`s01e02`), of a range key
   of its episodes (`s01e01-s01e03`, `s01-s02`), or of its folder, in this
   order. `plan` reads an episode code and a range key in each letter case,
-  such as `S01E02`. In an old file name, the code is a word between
-  characters that are no letter and no digit, such as in
-  `Show.X.S01E02-GRP.mkv`.
+  such as `S01E02`. `plan` reads the episodes of an old file name as it
+  does to place the video, such as in `Show.X.S01E02-GRP.mkv`,
+  `Show.X.1x02.mkv`, or `Show.X.S01E02-E03.mkv`, and before a rule key such as
+  `episode_offset` renumbers them. `Show.X.S01E02-E04.mkv` and
+  `Show.X.S01E02-720.mkv` hold episode 2 alone. A video whose name states no
+  number, and that takes its number from the rule alone, holds no episode here.
+  A key with a part letter, such as `s01e02a`, is no episode code: its values go
+  to no video, and no message names it.
   An episode code names exactly its own episodes. `s01e02e03` is the key of a
   video of episodes 2 and 3 and of no other video, and `s01e01e05` does not
   name an episode between 1 and 5. A video takes the entry of its episode code
   only when no other video without its own key has the same episodes. A video
-  that the plan keeps or removes counts too. With 2 or more such videos, no
+  that the plan keeps or removes counts too, but not a file in a type that the
+  tool does not list as a video, such as `.webm`. With 2 or more such videos, no
   video takes the entry or a wider one.
   The first key found gives the whole entry: a narrower entry
   replaces a wider one, and the two do not merge. A copy of an episode
@@ -2249,8 +2255,9 @@ changes no mode and no owner.
   key of a folder here. With two or more such videos, the old file does
   not say which of them the key names, and no copy takes it. A video of
   two episodes counts for each of them, and a video that the plan keeps
-  or removes counts too. The code in the name of a video below `extras/`
-  counts only when the plan places that video as an episode. A video that
+  or removes counts too. The code in the name of a placed video counts
+  only when the plan places that video as an episode. The code of a kept or
+  removed video below `extras/` does not count. A video that
   does not own the key of its file name takes no value of that key.
   `plan` stops when
   more than one listed file of the folder has the file name of an old
@@ -2262,7 +2269,8 @@ changes no mode and no owner.
   An old CRC32 value under the file name of the video, or else under its
   episode code, carries with the `crc32_verified` date of its old
   file. A value under an episode code goes only to the 1 video that has
-  exactly the episodes of the key, as an entry does.
+  exactly the episodes of the key, as an entry does. A value under a range key
+  or the key of a folder goes to no placed video, and no message names it.
   Beside a carried value, and when its kept values come with two or
   more dates, the new file holds the oldest date of its values, or no
   `crc32_verified` line when a value has no date: each value passed its
