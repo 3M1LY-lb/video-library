@@ -1512,6 +1512,26 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
 
+    def test_plan_damage_in_form(t) -> None:
+        row = t.inputs['damage'].read_text().removesuffix('\n')
+        names = 'path\tsize\tmatch kind\tevidence\n'
+        mark = '    damaged: truncated\n'
+        for label, text, count in (
+            ('an empty record', '', 0),
+            ('a line of 4 names alone', names, 0),
+            ('a line of 4 names above a row', f'{names}{row}\n', 1),
+            ('a last line without a line feed', row, 1),
+            ('a CR LF line end', f'{row}\r\n', 1),
+        ):
+            with t.subTest('passes', record=label):
+                t.inputs['damage'].write_bytes(text.encode())
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                info = t.out / 'preview/shows/show.one/INFO.yaml'
+                t.assertEqual(info.read_text().count(mark), count)
+
     def test_plan_episode_thumb(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
         advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-www.x.example'
