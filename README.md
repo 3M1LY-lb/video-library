@@ -1114,6 +1114,15 @@ changes no mode and no owner.
   file under `.actors/` takes the path `movies/<movie>/.actors/<name>`,
   with no label. Without a label, a movie takes `movies/<movie>/<movie>.<ext>`,
   and its artwork takes `<movie>-<kind>.<ext>`. See "Two copies of a film".
+- The artwork of a film follows the video of its name, as a Kodi `.nfo`
+  file does, and takes the new stem of that video. So
+  `film.ext-poster.jpg` takes the label of `film.ext.mkv`, also under a
+  folder rule without `label`. The image waits for an open case of its
+  video, as the `.nfo` file does. A rule that fits the image and not the
+  video, such as a rule for the image alone, names the image by its own
+  keys. So a late image beside a kept `film.2001.extended.mkv`, under a
+  rule for its own folder without `label`, takes the plain name, and a
+  late `.nfo` file there takes the name of the kept copy.
 - Under a rule with `show`, the thumb of an episode,
   `<video stem>-thumb.<ext>` beside its video, takes the new stem of its
   video: `<new video stem>-thumb.<ext>`, such as

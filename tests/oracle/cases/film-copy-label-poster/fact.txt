@@ -1,1 +1,1 @@
-F5, F6: a poster takes the label of the rule that matches it, not the label of its video. A plain rule thus gives the poster of a labelled copy the name of the plain copy: a later fix changes this expectation.
+F5, F6: a poster follows the video of its name and takes the label of that video, also under a rule without a label.

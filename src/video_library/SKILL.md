@@ -176,7 +176,8 @@ Rule keys:
 - `label`: dotted words of `a-z` and `0-9` that name one copy, such as
   `extended`, `ja`, or `3d.hsbs`.
   A 3D label ends in `3d.` and `hsbs`, `htab`, `sbs`, or `tab`. On a keep
-  rule, it states the label that the kept name holds.
+  rule, it states the label that the kept name holds. The artwork of a
+  film takes the label of its video, unless its rule does not fit the video.
 - `collection`: the library name of a folder `movies/<collection>/` that
   holds films. It needs `movie`, apart from a rule with `extra = true`
   and without `order`, `show`, `action`, and `other`.

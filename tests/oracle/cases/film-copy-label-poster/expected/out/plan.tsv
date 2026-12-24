@@ -1,6 +1,6 @@
 move	in/film.one.3d-poster.jpg	movies/film.one.2001/film.one.2001.3d.hsbs-poster.jpg	
 move	in/film.one.3d.mkv	movies/film.one.2001/film.one.2001.3d.hsbs.mkv	
-move	in/film.one.extended-poster.jpg	movies/film.one.2001/film.one.2001-poster.jpg	
+move	in/film.one.extended-poster.jpg	movies/film.one.2001/film.one.2001.extended-poster.jpg	
 move	in/film.one.extended.mkv	movies/film.one.2001/film.one.2001.extended.mkv	
 move	in/film.one.mkv	movies/film.one.2001/film.one.2001.mkv	
 create		movies/film.one.2001/INFO.yaml	

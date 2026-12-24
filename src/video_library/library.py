@@ -408,10 +408,8 @@ class Library:
         row has no old path."""
         if not row.old:
             return 'the new file that plan creates'
-        video = self._nfo_videos.get(row.old) or self._thumb_videos.get(
-            row.old
-        )
-        if video:
+        videos = self._nfo_videos | self._thumb_videos | self._picture_videos
+        if video := videos.get(row.old):
             return f'{row.old} by its video {video}'
         kept = ' kept' if row.action == 'keep' else ''
         rule = self._rules[row.old]
@@ -890,7 +888,8 @@ class Library:
     def _video_targets(self) -> dict[str, str]:
         """The new path of each file that is not a subtitle, a Kodi `.nfo`
         file of a video, an episode thumb or an image that follows its
-        video."""
+        video. `_thumb_targets` replaces the path of each picture of
+        `_picture_videos`."""
         return {
             path: self._target(path, placement)
             for path, placement in self._placements.items()
@@ -927,12 +926,14 @@ class Library:
     @cached_property
     def _thumb_targets(self) -> dict[str, str]:
         """The new path of each episode thumb and of each image that
-        follows its video: the new stem of its video, the tail of the old
+        follows its video, the pictures of a film (`_picture_videos`)
+        included: the new stem of its video, the tail of the old
         name (`Placement.image_tail`), such as `-thumb`, and the extension
         of the image. An image beside a held extra keeps its path
         (`_stays`)."""
         targets = {}
-        for path, video in self._thumb_videos.items():
+        videos = self._thumb_videos | self._picture_videos
+        for path, video in videos.items():
             if self._stays(path, video):
                 targets[path] = path
                 continue
@@ -982,7 +983,16 @@ class Library:
         by the search of a Kodi `.nfo` file (`_found_video`). A rule that
         does not fit that video names the file by its own keys, so the file
         is not here."""
-        raise NotImplementedError
+        videos = {}
+        for path, placement in self._placements.items():
+            rule = self._rules[path]
+            if placement.kind != 'artwork' or placement.in_actors or rule.show:
+                continue
+            stem = placement.image_owner.rpartition('/')[2]
+            video, _ = self._found_video(path, stem)
+            if video and rule.match.search(video):
+                videos[path] = video
+        return videos
 
     def _episode_videos(self, owner: str, path: str) -> list[str]:
         """Return the videos of a file that follows an episode: each placed
@@ -1518,7 +1528,8 @@ class Library:
 
         A kept file has no case. An open copies case outranks each other
         case of a copy, of its subtitles, of its thumb and of its image. A
-        subtitle takes its own open case before the case of its video.
+        subtitle takes its own open case before the case of its video. A
+        picture of a film takes the case of its video.
         """
         rulings = {}
         for path in self._videos:
@@ -1545,7 +1556,7 @@ class Library:
                 case_id = open_own or rulings.get(video) or own
                 if case_id:
                     rulings[path] = case_id
-            elif placement.kind in IMAGE_FOLLOWERS and video in rulings:
+            elif video in rulings:
                 rulings[path] = rulings[video]
             elif placement.kind == 'nfo':
                 inherited = rulings.get(self._nfo_videos[path])
@@ -1555,9 +1566,11 @@ class Library:
 
     @cached_property
     def _followed_videos(self) -> dict[str, str]:
-        """The video of each subtitle, of each episode thumb and of each
-        image that follows its video."""
-        return self._subtitle_videos | self._thumb_videos
+        """The video of each subtitle, of each episode thumb, of each image
+        that follows its video and of each picture of `_picture_videos`."""
+        return (
+            self._subtitle_videos | self._thumb_videos | self._picture_videos
+        )
 
     @cached_property
     def _ruled_ids(self) -> frozenset[str]:
