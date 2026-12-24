@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import ANY
 
-from video_library.reading import DriveScan, RootFolder
+from video_library.reading import DriveScan, ReadRefusal, RootFolder
 
 TIME = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 
@@ -192,6 +192,43 @@ class RootFolderTests(TestCase):
                 'text copy over 1048576 bytes: folder/big.txt',
                 str(caught.exception),
             )
+
+
+class RootFolderOpenedTests(TestCase):
+    """Integration tests for video_library.reading.RootFolder.opened."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.root = Path(folder.name)
+        (t.root / 'movies').mkdir()
+        (t.root / 'movies/f1.mkv').write_bytes(b'video')
+        (t.root / 'movies/link.mkv').symlink_to('f1.mkv')
+        t.root_folder = t.enterContext(RootFolder(str(t.root)))
+
+    def test_opened(t) -> None:
+        free = lowest_free_descriptor()
+        with t.subTest('gives the open file and closes it'):
+            with t.root_folder.opened('movies/f1.mkv') as file:
+                ret = os.read(file, 9)
+
+            t.assertEqual(ret, b'video')
+            t.assertEqual(lowest_free_descriptor(), free)
+        for path, cause in (
+            ('movies/link.mkv', 'link'),
+            ('movies/f2.mkv', 'missing'),
+            ('movies', 'not a regular file'),
+            ('../f1.mkv', 'bad path'),
+        ):
+            with t.subTest(path):
+                with (
+                    t.assertRaises(ReadRefusal) as caught,
+                    t.root_folder.opened(path),
+                ):
+                    pass
+
+                t.assertEqual(caught.exception.cause, cause)
+                t.assertEqual(lowest_free_descriptor(), free)
 
 
 class DriveScanTests(TestCase):

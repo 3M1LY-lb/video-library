@@ -680,6 +680,61 @@ class RootFolderTests(TestCase):
             t.assertIs(caught.exception, error)
 
 
+class RootFolderOpenedTests(TestCase):
+    """Unit tests for video_library.reading.RootFolder.opened."""
+
+    def setUp(t) -> None:
+        patcher = patch(f'{SRC}.os', autospec=True)
+        t.os = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.root_folder = RootFolder('/drive')
+
+    @patch.object(RootFolder, '_open_file', autospec=True)
+    def test_opened(t, open_file: MagicMock) -> None:
+        def open_parts(
+            _: RootFolder, __: str, descriptors: list[object]
+        ) -> tuple[object, ...]:
+            """Open a folder and a file, each kept in `descriptors`."""
+            descriptors.extend((sentinel.folder, sentinel.file))
+            return sentinel.folder, 'b.mkv', sentinel.file, sentinel.status
+
+        with t.subTest('gives the file, then closes each open part'):
+            open_file.side_effect = open_parts
+
+            with t.root_folder.opened('a/b.mkv') as ret:
+                t.os.close.assert_not_called()
+
+            t.assertIs(ret, sentinel.file)
+            t.assertEqual(
+                t.os.close.mock_calls,
+                [call(sentinel.file), call(sentinel.folder)],
+            )
+        with t.subTest('raises a refusal with its cause'):
+            open_file.side_effect = _Refusal('link')
+
+            with (
+                t.assertRaises(ValueError) as caught,
+                t.root_folder.opened('a/b.mkv'),
+            ):
+                pass
+
+            t.assertEqual(caught.exception.cause, 'link')
+            t.assertEqual(
+                str(caught.exception), 'drive read refused: link: a/b.mkv'
+            )
+        with t.subTest('raises the error of a fault'):
+            error = OSError(EIO, 'Input/output error')
+            open_file.side_effect = _Fault('open', error)
+
+            with (
+                t.assertRaises(OSError) as raised,
+                t.root_folder.opened('a/b.mkv'),
+            ):
+                pass
+
+            t.assertIs(raised.exception, error)
+
+
 class NowTests(TestCase):
     """Unit tests for video_library.reading._now."""
 

@@ -34,7 +34,8 @@ error     `call`, `errno`, `text` and `offset` of a failed call: `call`
 """
 
 import os
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from datetime import (
     UTC,
     datetime,
@@ -212,6 +213,26 @@ class RootFolder:
             raise _Refusal('other device')
         return descriptor, status
 
+    @contextmanager
+    def opened(self, path: str) -> Iterator[int]:
+        """Give a descriptor of the regular file at `path`, open for a read
+        for the length of a `with` block.
+
+        Parameters
+        ----------
+        path
+            A listed path, relative to the root folder.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        ReadRefusal
+            The read refuses the file, such as a link.
+        """
+        raise NotImplementedError
+        yield
+
     def text(self, path: str, limit: int | None = None) -> str:
         """Return the text of the listed file at `path`, read and decoded
         as a text copy.
@@ -289,6 +310,15 @@ def _entry_of(name: str, folder: int) -> dict[str, int] | None:
     except OSError as error:
         raise _Fault('stat', error) from error
     return {'dev': status.st_dev, 'ino': status.st_ino}
+
+
+class ReadRefusal(ValueError):
+    """A file that `RootFolder` does not open: `cause` is a fixed text of
+    the key `refused`."""
+
+    def __init__(self, cause: str, path: str) -> None:
+        super().__init__(f'drive read refused: {cause}: {escaped(path)}')
+        self.cause = cause
 
 
 class _Refusal(Exception):
