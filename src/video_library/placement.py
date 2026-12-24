@@ -889,7 +889,8 @@ def other_target(path: str, rule: Rule, extension: str) -> str:
     if end > name_start:
         raise ValueError(
             'match ends inside the file name in the rule '
-            f'{rule.match.pattern!r}: {path}; end the match at a /'
+            f'{escaped(repr(rule.match.pattern))}: {escaped(path)}; '
+            'end the match at a /'
         )
     new_folders = [
         _new_name(folder, 'folder without a name', path, rule)
