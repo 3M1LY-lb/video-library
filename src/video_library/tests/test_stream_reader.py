@@ -328,6 +328,55 @@ class CauseTests(TestCase):
         )
 
 
+class StreamCellsTests(TestCase):
+    """Unit tests for video_library.stream_reader.StreamCells."""
+
+    def test_in_form(t) -> None:
+        cells = StreamCells(
+            'Matroska', 'HEVC', '3840', '2160', '10', 'SMPTE ST 2086',
+            'en-US:MLP FBA:8:Atmos | :AAC::',
+        )  # fmt: skip
+        for label, changes in (
+            ('each fact', {}),
+            ('no audio track', {'audio': ''}),
+            ('no fact', dict.fromkeys(StreamCells._fields, '')),
+            ('no size', {'width': '', 'height': ''}),
+            ('64 tracks', {'audio': ' | '.join(['en:AAC:2:'] * 64)}),
+        ):
+            with t.subTest(label):
+                ret = cells._replace(**changes).in_form
+                t.assertIs(ret, True)
+        for label, changes in (
+            ('no container beside a track', {'container': ''}),
+            ('another character', {'container': 'Matro:ska'}),
+            ('a control character', {'hdr_format': '\r'}),
+            ('a space at an end', {'video_format': 'HEVC '}),
+            ('81 characters', {'container': 'M' * 81}),
+            ('a width without a height', {'height': ''}),
+            ('a width of 6 digits', {'width': '384000'}),
+            ('a digit that is not ASCII', {'height': '\u0662160'}),
+            ('a bit depth of 3 digits', {'bit_depth': '100'}),
+            ('a track of 3 parts', {'audio': 'en:AAC:2'}),
+            ('a track with a title', {'audio': 'en:AAC:2:Title'}),
+            ('a track of 5 parts', {'audio': 'en:AAC:2:Atmos:x'}),
+            ('4 digits of channels', {'audio': 'en:AAC:1234:'}),
+            ('another language', {'audio': 'e_n:AAC:2:'}),
+            ('an empty track', {'audio': 'en:AAC:2: | '}),
+            ('65 tracks', {'audio': ' | '.join(['en:AAC:2:'] * 65)}),
+            (
+                'more than 8 KiB',
+                {
+                    'audio': ' | '.join(
+                        [f'{"e" * 35}:{"A" * 80}:123:Atmos'] * 64
+                    )
+                },
+            ),
+        ):
+            with t.subTest(label):
+                ret = cells._replace(**changes).in_form
+                t.assertIs(ret, False)
+
+
 class RunTests(TestCase):
     """Unit tests for video_library.stream_reader._Run."""
 

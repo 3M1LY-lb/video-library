@@ -618,6 +618,12 @@ class StreamCells(NamedTuple):
     hdr_format: str
     audio: str
 
+    @property
+    def in_form(self) -> bool:
+        """Whether the reader can write these cells: a report that holds
+        them gives them back."""
+        raise NotImplementedError
+
 
 class Reading(NamedTuple):
     """The result of the read of 1 video: its cells, or the cause of the
