@@ -28,10 +28,11 @@ from .info import (
     entry_key,
     key_covers,
     key_owner,
+    names_episodes,
     rekeyed,
 )
 from .nfo import NFO_LIMIT
-from .paths import Layout
+from .paths import VIDEOS, Layout
 from .placement import Placement
 from .streams import StreamTable
 from .tree import LibraryTree
@@ -1098,8 +1099,9 @@ class Carryover:
     def _old_item(self, path: str) -> InfoItem:
         """Return the INFO.yaml item of one video at its old path: its old
         file name, the code and the count of an episode by its old file
-        name, its old sub-folder, and whether it is a copy. The keys of
-        the old file number the episodes as the old names do."""
+        name, its old sub-folder, and whether it is a copy that is not
+        the sole video of a wide key (`_sole_videos`). The keys of the old
+        file number the episodes as the old names do."""
         name = path.rpartition('/')[2]
         episode = self._placements[path].kind == 'episode'
         codes = EpisodeName(name).codes if episode else []
@@ -1111,7 +1113,7 @@ class Carryover:
             False,
             self._tree.place(path).sub,
             codes[-1][1] - codes[0][1] + 1 if codes else 1,
-            copy=path in self._copy_cases,
+            copy=(path in self._copy_cases and path not in self._sole_videos),
         )
 
     @cached_property
@@ -1119,7 +1121,14 @@ class Carryover:
         """The old paths of the videos of `_wide_key_videos` that share no
         wide key. The old file does not say which video a shared key
         names."""
-        raise NotImplementedError
+        groups = self._wide_key_videos.values()
+        shared = {
+            path
+            for paths in groups
+                if len(paths) > 1
+            for path in paths
+        }  # fmt: skip
+        return frozenset().union(*groups) - shared
 
     @cached_property
     def _wide_key_videos(
@@ -1128,7 +1137,19 @@ class Carryover:
         """The listed videos without an own key in their old INFO.yaml
         (`_has_own_key`), by their library folder and each pair of
         `_wide_keys`. A video that the plan keeps or removes counts."""
-        raise NotImplementedError
+        videos: dict[tuple[str, str, Code | None], list[str]] = {}
+        for path, placement in self._placements.items():
+            folder = self._tree.place(path).folder
+            info = self.old_infos.get(folder)
+            if (
+                info is None
+                or placement.extension not in VIDEOS
+                or self._has_own_key(path, info.entries)
+            ):
+                continue
+            for key, code in self._wide_keys(path, info.entries):
+                videos.setdefault((folder, key, code), []).append(path)
+        return videos
 
     def _wide_keys(
         self, path: str, keys: Collection[str]
@@ -1139,13 +1160,25 @@ class Carryover:
         video with None in place of a code, because it names each file of
         that folder. A key of an episode or a range form is no folder key
         (`names_episodes`)."""
-        raise NotImplementedError
+        place = self._tree.place(path)
+        pairs: list[tuple[str, Code | None]] = []
+        for code in self._old_codes(path):
+            item = InfoItem(place.name, code, {}, '', False)
+            key = entry_key(keys, item)
+            if key is not None:
+                pairs.append((key, code))
+        if pairs or place.sub not in keys or names_episodes(place.sub):
+            return pairs
+        return [(place.sub, None)]
 
     def _old_codes(self, path: str) -> list[Code]:
         """Return the episode codes of the old name of a listed video. A
         name below `extras/` holds none, unless the plan places the video
         as an episode."""
-        raise NotImplementedError
+        place = self._tree.place(path)
+        if place.in_extras and self._placements[path].kind != 'episode':
+            return []
+        return EpisodeName(place.name).codes
 
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry

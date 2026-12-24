@@ -851,8 +851,8 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys`, other than the name of the file of `item`,
     whose entry holds the values of that file: the key of one of its
     episode codes, else a range key of one of its episodes, else the key
-    of its folder, or None. A copy of an episode takes only the key of
-    its name."""
+    of its folder, or None. An item with `copy` takes only the key of its
+    name."""
     if item.copy:
         return None
     for spans_of in (_code_spans, _range_spans):
@@ -867,7 +867,7 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
 def names_episodes(key: str) -> bool:
     """Return whether a key has the form of an episode code, such as
     `s01e02`, or of a range, such as `s01e01-s01e03` or `s01-s02`."""
-    raise NotImplementedError
+    return bool(_code_spans([key]) or _range_spans([key]))
 
 
 def _code_spans(keys: Iterable[str]) -> list[tuple[Code, Code]]:
