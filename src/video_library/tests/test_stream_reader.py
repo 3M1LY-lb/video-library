@@ -1,5 +1,6 @@
 from errno import ENOENT, ENOMEM
 from itertools import chain, repeat
+from json import dumps
 from os import O_CLOEXEC, O_NOCTTY, O_NONBLOCK, O_RDONLY
 from select import POLLIN
 from signal import SIGKILL
@@ -14,6 +15,7 @@ from video_library.stream_reader import (
     StreamReader,
     _Answer,
     _Failed,
+    _Report,
     _Run,
 )
 
@@ -430,3 +432,73 @@ class RunTests(TestCase):
             'cannot start the sandbox program; close other programs, then '
             'run the command again: Cannot allocate memory',
         )
+
+
+GENERAL = {'@type': 'General', 'FileSize': '20'}
+
+
+def output_of(tracks: object, name: object = '/video.mkv') -> bytes:
+    """Return the output of the reader with `tracks` for the file `name`."""
+    return dumps({'media': {'@ref': name, 'track': tracks}}).encode()
+
+
+class ReportTests(TestCase):
+    """Unit tests for video_library.stream_reader._Report."""
+
+    def setUp(t) -> None:
+        t.report = _Report(b'', '/video.mkv', 20)
+
+    def test__tracks(t) -> None:
+        with t.subTest('gives the tracks of a report on the video'):
+            t.report.__dict__.pop('_tracks', None)
+            t.report._output = output_of([GENERAL, {'@type': 'Video'}])
+
+            ret = t.report._tracks
+
+            t.assertEqual(ret, [GENERAL, {'@type': 'Video'}])
+
+        for label, output, cause in (
+            ('no text', b'\xff', Cause.NOT_A_REPORT),
+            ('no output', b'', Cause.NOT_A_REPORT),
+            ('2 objects', b'{} {}', Cause.NOT_A_REPORT),
+            ('a deep list', b'[' * 200_000, Cause.NOT_A_REPORT),
+            ('a long number', b'1' * 5000, Cause.NOT_A_REPORT),
+            ('no object', b'[]', Cause.NOT_A_REPORT),
+            ('no media', b'{"media": null}', Cause.NOT_A_REPORT),
+            (
+                'a name of another file',
+                output_of([GENERAL], '/video.mp4'),
+                Cause.OTHER_FILE,
+            ),
+            ('no name', output_of([GENERAL], None), Cause.OTHER_FILE),
+            ('no list of tracks', output_of(GENERAL), Cause.NOT_A_REPORT),
+            (
+                'a track that is no object',
+                output_of([GENERAL, 'Video']),
+                Cause.NOT_A_REPORT,
+            ),
+            ('no general track', output_of([]), Cause.NOT_A_REPORT),
+            (
+                '2 general tracks',
+                output_of([GENERAL, GENERAL]),
+                Cause.NOT_A_REPORT,
+            ),
+        ):
+            with t.subTest('fails', label=label):
+                t.report.__dict__.pop('_tracks', None)
+                t.report._output = output
+
+                with t.assertRaises(_Failed) as caught:
+                    t.report._tracks
+
+                t.assertIs(caught.exception.cause, cause)
+
+        for size in (None, 20, '21', '020', ' 20', '20\n', '\u0662\u0660'):
+            with t.subTest('fails', size=size):
+                t.report.__dict__.pop('_tracks', None)
+                t.report._output = output_of([{**GENERAL, 'FileSize': size}])
+
+                with t.assertRaises(_Failed) as caught:
+                    t.report._tracks
+
+                t.assertIs(caught.exception.cause, Cause.OTHER_SIZE)

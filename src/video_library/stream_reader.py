@@ -16,7 +16,7 @@ from signal import SIGKILL
 from stat import S_ISREG, S_ISUID
 from subprocess import DEVNULL, PIPE, Popen, TimeoutExpired
 from time import monotonic
-from typing import IO, NamedTuple, Self
+from typing import IO, Any, NamedTuple, Self
 
 from .controls import escaped
 from .wholefile import shown
@@ -405,3 +405,19 @@ class Cause(StrEnum):
 
     NO_ANSWER = 'no answer after 120 seconds'
     LONG_OUTPUT = 'more than 4 MiB of output'
+    NOT_A_REPORT = 'output that is not a report on 1 video'
+    OTHER_FILE = 'a report on another file'
+    OTHER_SIZE = 'a report with another file size'
+
+
+class _Report:
+    """The JSON output of the reader for the video `name` of `size` bytes."""
+
+    def __init__(self, output: bytes, name: str, size: int) -> None:
+        self._output = output
+        self._name = name
+        self._size = size
+
+    @property
+    def _tracks(self) -> list[dict[str, Any]]:
+        raise NotImplementedError
