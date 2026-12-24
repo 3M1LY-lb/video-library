@@ -675,6 +675,14 @@ without `--real`:
   permission, then run the command again`
 - `folder <folder> is not searchable; give the folder search permission, then
   run the command again`, where the folder `.` is the root
+- `path is too long: <path>; at most <n> bytes with --root: give --root as a
+  shorter path of the same folder, or, while the journal holds no line, a
+  plan with a shorter name, then run the command again`. The scratch path of
+  a `create` row counts too.
+- `path holds a name that is too long: <path>; at most <n> bytes: when the
+  journal holds a line, run undo --real with that journal first, with the
+  version of the tool that wrote the line, then give a plan with a shorter
+  name and a new journal, then run the command again`
 
 The command then continues with the same journal. A new scan and a new
 plan also clear a refusal, but only before the first step of the plan: a new
@@ -687,6 +695,7 @@ So a real run stops at each of these:
 - A `delete` whose journal holds a done row behind a link.
 - A folder on another device.
 - A folder or a root without read or search permission.
+- A path or a name that is too long.
 - An `undo` of an older run that went through a link. Put the folder itself
   in place of the link, then run `undo` again.
 

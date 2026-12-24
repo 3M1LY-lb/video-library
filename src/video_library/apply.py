@@ -9,7 +9,7 @@ journal outside the drive records each step before and after it runs.
 import os
 from collections.abc import Iterator
 from functools import cached_property
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import mkstemp
 
 from .drive import Drive
@@ -401,7 +401,20 @@ class DriveRun:
         for entry in self._journal.entries:
             if failure := self._entry_failure(entry):
                 failures.append(f'{failure}; journal {journal}')
+        failures.extend(
+            f'journal line {entry.number}: {refusal}; journal {journal}'
+            for entry in self._last_entries
+                if (refusal := self._scratch_refusal(entry))
+        )  # fmt: skip
         return failures
+
+    def _scratch_refusal(self, entry: Entry) -> str:
+        """Return why the drive refuses the scratch path of a create row
+        whose last journal entry is its start, or ''."""
+        started = (entry.state, entry.row.action) == ('start', 'create')
+        if not started or not self._known(entry.row):
+            return ''
+        return self._drive.refusal(self._scratch(entry.row))
 
     def _entry_failure(self, entry: Entry) -> str:
         """Return why a journal line cannot serve a run, or ''."""
@@ -531,10 +544,10 @@ class DriveRun:
             return self._old_failures(row)
         if row.action == 'rmdir' or self._done(row):
             return []
-        failures = self._old_failures(row) if row.action in MOVES else []
-        preview = self._preview_file(row)
-        if row.action == 'create' and not preview.is_file():
-            failures.append(f'preview file missing: {preview}')
+        if row.action == 'create':
+            failures = self._create_failures(row)
+        else:
+            failures = self._old_failures(row)
         problems = [self._folder_problem(name) for name in folders_of(row.new)]
         failures.extend(problem for problem in problems if problem)
         if self._path(row.new).exists() and not self._will_empty(row.new):
@@ -544,6 +557,16 @@ class DriveRun:
             if old_device != self._device(self._path(row.new)):
                 failures.append(_device_failure(row))
         return failures
+
+    def _create_failures(self, row: Row) -> list[str]:
+        """Return why a create row cannot read its preview file or write
+        its scratch file."""
+        preview = self._preview_file(row)
+        failures = [
+            '' if preview.is_file() else f'preview file missing: {preview}',
+            self._drive.refusal(self._scratch(row)),
+        ]
+        return [failure for failure in failures if failure]
 
     def _will_empty(self, path: str) -> bool:
         """Return whether an earlier step of this run still has to move the
@@ -720,9 +743,13 @@ class DriveRun:
         return partial
 
     def _partial(self, row: Row) -> Path:
-        """Return the scratch name of a create row, beside its new path."""
-        new = self._path(row.new)
-        return new.with_name(f'.{new.name}{PARTIAL_SUFFIX}')
+        """Return the drive path of the scratch file of a create row."""
+        return self._path(self._scratch(row))
+
+    def _scratch(self, row: Row) -> str:
+        """Return the scratch path of a create row, beside its new path."""
+        new = PurePosixPath(row.new)
+        return str(new.with_name(f'.{new.name}{PARTIAL_SUFFIX}'))
 
     def _make_folders(self, row: Row) -> None:
         """Make each missing new folder of a step, with journal entries.

@@ -21,6 +21,9 @@ from .files import (
     other_device,
     regular_file,
 )
+from .names import NAME_LIMIT
+
+_PATH_LIMIT = 4095
 
 
 class Drive:
@@ -115,6 +118,7 @@ class Drive:
             The path leaves the root, it or a folder of it is a symbolic
             link, or a folder lies on another device than the root.
             A folder of the path gives no read or no search permission.
+            The path, or a name in it, is too long.
         OSError
             A call of the system fails.
         """
@@ -207,11 +211,12 @@ class Drive:
 
     @contextmanager
     def _refusals(self, path: str) -> Iterator[None]:
-        """Refuse a `path` that leaves the root. Give each refusal of the
-        `with` block as DriveRefusal, and each OSError with the full
-        path."""
+        """Refuse a `path` that leaves the root or is too long. Give each
+        refusal of the `with` block as DriveRefusal, and each OSError with
+        the full path."""
         try:
             check_below(PurePosixPath(path))
+            self._check_length(path)
             with named(self.root / path):
                 yield
         except BadFile as error:
@@ -222,17 +227,37 @@ class Drive:
     def _check_length(self, path: str) -> None:
         """Refuse a path that a call of the system cannot take: with the
         root it is too long, or a name in it is too long."""
-        raise NotImplementedError
+        if len(os.fsencode(self.root / path)) > self._path_limit:
+            raise BadFile(
+                f'path is too long: {escaped(path)}; at most '
+                f'{self._path_limit} bytes with --root: give --root as a '
+                'shorter path of the same folder, or, while the journal '
+                'holds no line, a plan with a shorter name'
+            )
+        # Some filesystems count a name in UTF-16 units, not in bytes. A name
+        # with more characters than the limit is too long for each.
+        if any(len(n) > self._name_limit for n in PurePosixPath(path).parts):
+            raise BadFile(
+                f'path holds a name that is too long: {escaped(path)}; at '
+                f'most {self._name_limit} bytes: when the journal holds a '
+                'line, run undo --real with that journal first, with the '
+                'version of the tool that wrote the line, then give a plan '
+                'with a shorter name and a new journal'
+            )
 
     @property
     def _path_limit(self) -> int:
         """The largest length of a path that the system takes."""
-        raise NotImplementedError
+        limit = os.pathconf(self._descriptor, 'PC_PATH_MAX')
+        # The limit of the system counts the byte that ends a path.
+        return limit - 1 if limit > 0 else _PATH_LIMIT
 
     @property
     def _name_limit(self) -> int:
         """The largest length of a name on the filesystem of the root."""
-        raise NotImplementedError
+        limit = os.pathconf(self._descriptor, 'PC_NAME_MAX')
+        # A filesystem without a limit, or with an unknown one, gives 0 or -1.
+        return limit if limit > 0 else NAME_LIMIT
 
     def holds(self, path: Path) -> bool:
         """Return whether a path of the tool lies in the root, after each
