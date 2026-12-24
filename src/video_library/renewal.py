@@ -83,7 +83,7 @@ class InfoRenewal:
     def valueless_count(self) -> int:
         """The count of the new videos whose entry in a new INFO.yaml holds
         no value (`InfoFile.valueless_count`)."""
-        raise NotImplementedError
+        return sum(info.valueless_count for info in self._new_infos.values())
 
     @cached_property
     def _new_infos(self) -> dict[str, InfoFile]:

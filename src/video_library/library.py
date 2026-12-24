@@ -306,7 +306,8 @@ class Library:
         subtitle whose rule language replaces another language of its old
         name. Then one line for each folder where the plan renames kept
         files to the width of the folder. Then one line for the `.nfo` files
-        without an XML root element that the plan removes."""
+        without an XML root element that the plan removes. Then one line
+        for the videos whose entry in a new INFO.yaml holds no value."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -317,6 +318,7 @@ class Library:
             + self._language_notes
             + self._reflow_notes
             + self._rootless_notes
+            + self._valueless_notes
         )
 
     @cached_property
@@ -1074,7 +1076,9 @@ class Library:
     def _valueless_notes(self) -> list[str]:
         """One line with the count of the videos whose entry in a new
         INFO.yaml holds no value, or no line without such a video."""
-        raise NotImplementedError
+        if not self._info_renewal.valueless_count:
+            return []
+        return [_valueless_note(self._info_renewal.valueless_count)]
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2119,7 +2123,11 @@ def _rootless_note(count: int, empty: int) -> str:
 def _valueless_note(count: int) -> str:
     """Return the note of the `count` videos whose entry in a new INFO.yaml
     holds no value."""
-    raise NotImplementedError
+    videos = 'video' if count == 1 else 'videos'
+    return (
+        'note: plan writes an INFO.yaml entry without a value for '
+        f'{count} {videos}'
+    )
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:
