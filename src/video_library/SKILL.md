@@ -367,6 +367,9 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     path. Rename one source by its rule, or remove it.
   - `cannot choose a show for the subtitle: <path>; <videos>; <hint>`: a
     `Subs/<key>/` folder fits videos of 2 shows. Add the rule of the hint.
+  - `cannot choose a video for the subtitle: <path>; <videos>; <hint>`: a
+    `Subs/<key>/` folder names no video, and an `other` video lies beside
+    it. Add a rule of the hint.
   - `cannot choose a copy for the subtitle: <path>; <copies>; <hint>`: a
     `Subs/<key>/` folder fits 2 copies. Give the subtitle the `label` of its
     copy by a rule for it alone.

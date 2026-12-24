@@ -1700,7 +1700,13 @@ changes no mode and no owner.
   names neither counts only when its name starts with the key, and the name
   of no video of a show or a film does. The subtitle then joins it. A name
   starts with the key when the key, in any letter case, ends at the end of
-  a word of the name. When the
+  a word of the name. When the rule of the subtitle sets neither `show` nor
+  `movie`, the key starts the name of no video in that folder, and the rule
+  of a video there sets `other`, `plan` stops with
+  `cannot choose a video for the subtitle: <old path>; <old paths>; give it
+  a rule with the show or the movie of its video, if its folder names an
+  episode, or with action = 'keep' or 'remove', above each rule that fits
+  it`. When the
   key names no stem and fits 2 or more
   copies of 1 film, or of 1 episode with a ruled copies case, the subtitle
   joins the copy with the `label` of its rule. Without `label` in its rule,

@@ -2088,7 +2088,8 @@ class Library:
         Raises
         ------
         ValueError
-            The rules name two or more shows or films.
+            The rules name two or more shows or films, or the key starts
+            the stem of no video beside a video whose rule sets `other`.
         """
         coded = _coded_videos(videos, ReleaseName(key))
         titles = {
@@ -2100,6 +2101,19 @@ class Library:
         named = _named_videos(videos, key)
         if coded and named and titles.keys().isdisjoint(named):
             return named
+        beside_other = any(
+            rule.other
+            for video in videos
+                if (rule := self._rules[video])
+        )  # fmt: skip
+        if beside_other and not named:
+            raise ValueError(
+                f'cannot choose a video for the subtitle: {escaped(path)}; '
+                f'{escaped(", ".join(videos))}; give it a rule with the show '
+                'or the movie of its video, if its folder names an episode, '
+                "or with action = 'keep' or 'remove', above each rule that "
+                'fits it'
+            )
         if len(set(titles.values())) > 1:
             raise ValueError(
                 f'cannot choose a show for the subtitle: {escaped(path)}; '
