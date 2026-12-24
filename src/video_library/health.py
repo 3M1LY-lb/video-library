@@ -49,6 +49,12 @@ class DamageRecord:
         """The stop text of the first fault of the record, empty for a
         record in form."""
         for number, fields in self._fields.items():
+            if fields[0].startswith('\ufeff'):
+                return (
+                    f'line {number} of the damage file holds a path that '
+                    'starts with a byte order mark; save the table again '
+                    'without the mark'
+                )
             if len(fields) < len(_DAMAGE_COLUMNS):
                 return _short_row_fault('damage', number, _DAMAGE_COLUMNS)
             if len(fields) > len(_DAMAGE_COLUMNS):

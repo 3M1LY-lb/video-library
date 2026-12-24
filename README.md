@@ -1037,6 +1037,10 @@ changes no mode and no owner.
     comment line.
   - `line <n> of the damage file holds more than 4 fields: path, size, match
     kind, evidence; remove the extra tab or field`: do so.
+  - `line <n> of the damage file holds a path that starts with a byte order
+    mark; save the table again without the mark`: do so. When the name on
+    the drive starts with the mark, rename that file or folder, and scan the
+    drive again.
   - `the damage file names a path twice: <path>; keep 1 of line <n> and
     line <n>`: remove the row that is out of date. The path has the form of
     a path in a stop line of the CRC32 table below.
