@@ -31,6 +31,7 @@ from .lib import (
     plan_addition,
     read_guide,
     scan_root,
+    scan_streams,
     write_plan,
 )
 from .library import Library
@@ -88,6 +89,16 @@ CACHE_HELP = (
     '~/.cache/video-library/tmdb. The cache holds the titles of a library, '
     'so it stays outside each repo.'
 )
+STREAMS_HELP = (
+    'write the streams table of plan: read each listed video with mediainfo '
+    'in a sandbox'
+)
+STREAMS_PATH_HELP = (
+    'A listed folder that limits the run to the videos below it. Give it '
+    'more than once for more folders.'
+)
+READER_HELP = 'The absolute path of mediainfo.'
+ROOT_HELP = 'the root folder of the listed paths for a save file without one'
 _NO_HOME = 'no home folder; give --cache <folder>'
 LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
 PIN_KINDS = {'tv': 'tv', 'film': 'movie'}
@@ -212,6 +223,20 @@ def _parser() -> ArgumentParser:
     title.add_argument('--show')
     title.add_argument('--film')
     has.add_argument('--year', type=int)
+    streams = actions.add_parser('streams', help=STREAMS_HELP)
+    streams.add_argument('--batch', type=_batch, required=True)
+    streams.add_argument('--out', type=Path, required=True)
+    streams.add_argument(
+        '--path',
+        action='append',
+        default=[],
+        dest='folders',
+        help=STREAMS_PATH_HELP,
+    )
+    streams.add_argument('--root', type=Path, help=ROOT_HELP)
+    streams.add_argument(
+        '--reader', default='/usr/bin/mediainfo', help=READER_HELP
+    )
     lookup = commands.add_parser(
         'lookup', help='store or print the TMDb facts of a show or a film'
     )
@@ -327,11 +352,7 @@ def _add_arrivals(command: ArgumentParser) -> None:
         '--batch', type=_batch, required=True, help=LIBRARY_HELP
     )
     command.add_argument('--cache', type=Path, help=CACHE_HELP)
-    command.add_argument(
-        '--root',
-        type=Path,
-        help='the root folder of the listed paths for a save file without one',
-    )
+    command.add_argument('--root', type=Path, help=ROOT_HELP)
     command.add_argument('--id', type=int, dest='tmdb', help=ID_HELP)
     command.add_argument('--label', type=_value, help=LABEL_HELP)
     command.add_argument(
@@ -496,6 +517,8 @@ def _inspect(arguments: Namespace) -> int:
         return _node(arguments)
     if arguments.action == 'has':
         return _has(arguments)
+    if arguments.action == 'streams':
+        return _streams(arguments)
     try:
         lines = _inspect_lines(arguments)
     except CHECK_STOPS as stop:
@@ -535,6 +558,24 @@ def _has(arguments: Namespace) -> int:
     for fields in records:
         print_fields(fields)
     return 0 if held.found else 1
+
+
+def _streams(arguments: Namespace) -> int:
+    """Write the streams table and print each line of the run as it comes,
+    or report a stop without a traceback."""
+    try:
+        scan_streams(
+            arguments.batch,
+            arguments.root,
+            arguments.out,
+            arguments.folders,
+            arguments.reader,
+            _print,
+        )
+    except CHECK_STOPS as stop:
+        _print(f'inspect stopped: {stop}')
+        return 1
+    return 0
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:

@@ -35,6 +35,9 @@ description: Read this guide before the first video-library command of a run.
   A `none` means not in the listing that its `scope` field names.
   `--film` gives a `match` only in `movies/`; for a film of a show, ask
   `--show` for the show and read its node.
+- `inspect streams` writes the `--streams` table by `mediainfo`, or by
+  `--reader </path>`. `--path <listed folder>` limits it; `--root <folder>`
+  serves an import. A `failed:` video gets no row: act on its cause.
 - `identify <folder>...` prints the records, questions and rule tables of
   arrivals below the root of the save file, or of `--root <folder>` for an
   import; each `match` starts at the arrival path below it. Each of `--id`,
@@ -65,9 +68,9 @@ Each step gives the line of a good result. Go on only after exit 0.
 1. Make the inputs (see "Inputs").
 2. Optional: `inspect scan` or `inspect import` writes the save file. `tidy`
    needs a save file of `inspect scan`. Good: `save file written to <file>`;
-   each `skip:` line names a left-out entry in its escape form; the scan
-   goes on. A folder that does not open is left out with each entry below
-   it. `inspect status` prints the counts and the open steps of a save file.
+   each `skip:` line names a left-out entry. A folder that does not open is
+   left out with each entry below it. `inspect status` prints the counts
+   and open steps of a save file.
 3. `plan` writes the plan folder. Good: `plan written to <folder>`.
 4. Read `RULINGS.txt`. For each open case, add a rule or the `outcome`
    of its ruling to the catalog, then run `plan` again. A drive run
@@ -79,8 +82,7 @@ Each step gives the line of a good result. Go on only after exit 0.
    `verify passed: <n> rows`.
 9. `apply --real`. Good: `run done: <n> steps`, then
    `verify passed: <n> rows`.
-10. `delete`, a dry run. It lists each delete row with its size. Good:
-    `dry run: <n> files, nothing changed`.
+10. `delete`, a dry run. Good: `dry run: <n> files, nothing changed`.
 11. `delete --real`. Good: `delete done: <n> files`.
 12. `apply --real` once more. It takes only the folder steps that
     the deletes left. Good: `verify passed: <n> rows`.
@@ -90,6 +92,7 @@ video-library skill
 video-library inspect scan --root drive --batch batch.json
 video-library inspect import --listing listing.tsv --batch batch.json
 video-library inspect status --batch batch.json
+video-library inspect streams --batch batch.json --out streams.tsv
 video-library inspect node --listing listing.tsv --path shows/x
 video-library inspect has --listing listing.tsv --film f1 --year 2001
 video-library identify in/f1 --batch batch.json --cache cache
@@ -126,10 +129,9 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
   content. `result` is `ok` or `mismatch`.
 - `--texts <folder>`: a copy of each small text file of the batch, such
   as release notes, `.nfo`, `.sfv`, `.txt`, `.md`, and `.xml`, at its
-  old path below the folder. The tool reads these copies, not the drive.
+  old path below the folder.
 - `--catalog <file>`: the TOML catalog (see "Catalog keys").
 - `--verified-on <date>`: the date of the CRC32 test.
-- `--out <folder>`: the plan folder that `plan` writes.
 
 A video has the extension `mkv`, `mp4`, `m4v`, `avi`, `wmv`, `flv`, or
 `ts`. Each table puts one tab between two fields and a line feed at the
@@ -251,9 +253,6 @@ video-library check --listing listing.tsv --plan out/plan.tsv \
   --catalog catalog.toml
 ```
 
-`check` tests `plan.tsv` against the listing, the name rules, the Kodi
-reading of each name, and the `INFO.yaml` entries.
-
 - `--plan <file>`: the `plan.tsv` file, not its folder.
 - `--catalog <file>`: the catalog that `plan` read. With it, `check` also
   tests the entries of kept videos and the keys of `kept_entries`.
@@ -343,7 +342,8 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
 - `check failed: <n> problems`: correct the catalog and run `plan`
   again, or correct the hand row. Then run `check` again.
 - `inspect stopped: <reason>`: the listing or the save file has a fault,
-  or the save file exists. Correct the listing, or give a new path.
+  or the save file exists. Correct the listing, or give a new path. For
+  `inspect streams`, do what the reason says.
 - `preflight failed: <n> problems`, `run not started: <n> problems`,
   `delete not started: <n> problems`: the drive does not match the plan,
   and nothing changed. Correct each cause, then run the command again.
@@ -358,11 +358,11 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     `journal line <n> matches no row of the plan: <row>; journal <file>`:
     the journal does not match the plan, or it is damaged. Do not edit
     the journal. Stop and report the line.
-  - For a reason other than a journal line, remove the cause, then run
-    the same command again. It continues from the journal.
+  - For another reason, remove the cause, then run the same command again.
+    It continues from the journal.
   - `dry run found <n> problems, nothing changed`: the `undo` dry run
     found done rows that the drive does not match. Correct each cause on
-    the drive, then run the dry run again.
+    the drive, then run it again.
 - `verify failed: <n> problems`: a done row does not match the drive.
   Report each problem line.
 
@@ -395,7 +395,7 @@ video-library lookup prune --cache cache
 
 ## Limits
 
-- The tool does not make the inputs, write a Kodi `.nfo` file, or fetch
+- The tool does not make every input, write a Kodi `.nfo` file, or fetch
   artwork. `plan` compares files by their listed size, not by content.
 - A change that no rule can give needs a hand row in `plan.tsv`.
 - For a case outside this guide, read `README.md` of the tool.

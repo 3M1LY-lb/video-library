@@ -2,19 +2,29 @@
 each one, and the table that takes their rows.
 """
 
+import os
 from collections.abc import Callable, Iterable
 from functools import cached_property
+from os.path import realpath
 from pathlib import Path
 from typing import NamedTuple
 
+from .apply import counted
 from .batch import SaveFile
+from .controls import CONTROLS, escaped
+from .files import TABLE_LIMIT
 from .listing import ListedFile
-from .reading import RootFolder
-from .stream_reader import StreamCells, StreamReader
+from .paths import in_removed, is_video
+from .reading import ReadRefusal, RootFolder
+from .stream_reader import SHOWN_PATH, StreamCells, StreamReader
 from .streams import COLUMNS
+from .wholefile import shown, write_whole
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
 _FILE_MODE = 0o600
+_NEW_SCAN = (
+    'run inspect scan to a new save file, then this command with that file'
+)
 
 
 class StreamScan:
@@ -65,54 +75,116 @@ class StreamScan:
             An argument, the save file or the reader stops the run, or a
             video in scope has no row at the end.
         """
-        raise NotImplementedError
+        self._check_root()
+        # An unlisted folder stops the run also without a listed video.
+        _ = self._starts
+        with (
+            StreamReader(self._program) as reader,
+            RootFolder(self._root) as root,
+        ):
+            program = shown(self._program, SHOWN_PATH)
+            self._say(f'reader: {program}, MediaInfoLib {reader.version}')
+            self._say(f'root: {shown(self._root, SHOWN_PATH)}')
+            unread = self._videos
+            total = len(self._videos)
+            self._say(
+                f'videos: {total}; read before: {total - len(unread)}; '
+                f'to read: {len(unread)}'
+            )
+            for video in unread:
+                self._read_video(video, reader, root)
+        self._table.save(self._rows.values())
+        self._say(f'streams file written to {self._out}')
+        self._say(f'rows: {len(self._rows)}')
+        if self._missing:
+            raise ValueError(self._missing_stop)
 
     def _check_root(self) -> None:
         """Raise ValueError for a root with a control character, or for an
         `--out` in the root."""
-        raise NotImplementedError
+        if CONTROLS.search(self._root):
+            raise ValueError(
+                'the root holds a control character: '
+                f'{escaped(self._root)}; rename the folder, then run inspect '
+                'scan with a new save file'
+            )
+        if Path(realpath(self._out)).is_relative_to(realpath(self._root)):
+            raise ValueError(
+                f'--out lies in the root: {self._out}; give a file outside '
+                'the root'
+            )
 
     @cached_property
     def _videos(self) -> list[ListedFile]:
         """The videos in scope."""
-        raise NotImplementedError
+        if not self._folders:
+            return self._listed
+        return [
+            video
+            for video in self._listed
+                if video.path.startswith(self._starts)
+        ]  # fmt: skip
 
     @cached_property
     def _listed(self) -> list[ListedFile]:
         """The listed videos that `plan` gives a row."""
-        raise NotImplementedError
+        return [
+            file
+            for file in self._save_file.files
+                if is_video(file.path) and not in_removed(file.path)
+        ]  # fmt: skip
 
     @cached_property
     def _starts(self) -> tuple[str, ...]:
         """The start of each path in scope. Raises ValueError for a folder
         that is not listed."""
-        raise NotImplementedError
+        folders = [folder.rstrip('/') for folder in self._folders]
+        for folder in folders:
+            if folder not in self._save_file.folders:
+                raise ValueError(
+                    f'no listed folder {shown(folder, SHOWN_PATH)}; give '
+                    '--path as the save file lists it, such as shows/show.x'
+                )
+        return tuple(f'{folder}/' for folder in folders)
 
     def _read_video(
         self, video: ListedFile, reader: StreamReader, root: RootFolder
     ) -> None:
         """Read 1 video. Keep its row, or print the cause of the failure."""
-        raise NotImplementedError
+        path = shown(video.path, SHOWN_PATH)
+        try:
+            row = _row_of(video, reader, root)
+        except _FailedRead as failed:
+            self._say(f'failed: {failed}: {path}')
+            self._outdated = self._outdated or failed.outdated
+            return
+        self._rows[video.path] = row
+        if not row.cells.container:
+            self._say(f'unreadable: {path}')
 
     @cached_property
     def _rows(self) -> dict[str, '_VideoRow']:
         """The rows of the table by path. Each read changes them."""
-        raise NotImplementedError
+        return {}
 
     @cached_property
     def _table(self) -> '_StreamsFile':
         """The file that takes the rows."""
-        raise NotImplementedError
+        return _StreamsFile(self._out)
 
     @property
     def _missing(self) -> int:
         """The count of videos in scope without a row."""
-        raise NotImplementedError
+        return sum(video.path not in self._rows for video in self._videos)
 
     @property
     def _missing_stop(self) -> str:
         """The stop at the end for videos without a row."""
-        raise NotImplementedError
+        missing = f'{counted(self._missing, "video")} without a row'
+        if self._outdated:
+            return f'{missing}; {_NEW_SCAN}.'
+        them = 'it' if self._missing == 1 else 'them'
+        return f'{missing}; run the same command again to read {them}.'
 
 
 def _row_of(
@@ -120,13 +192,29 @@ def _row_of(
 ) -> '_VideoRow':
     """Return the row of `video`. Raise _FailedRead when the reader gives
     no facts of the listed file."""
-    raise NotImplementedError
+    try:
+        with root.opened(video.path) as file:
+            state = _state_of(file)
+            if state[0] != str(video.size):
+                raise _FailedRead('changed since the scan', outdated=True)
+            extension = video.path.rpartition('.')[2]
+            reading = reader.read(file, extension, video.size)
+            if reading.cells is None:
+                raise _FailedRead(reading.cause)
+            if _state_of(file) != state:
+                raise _FailedRead('changed during the read')
+    except ReadRefusal as refusal:
+        raise _FailedRead(refusal.cause, outdated=True) from refusal
+    except OSError as error:
+        raise _FailedRead(error.strerror) from error
+    return _VideoRow(video.path, reading.cells, *state)
 
 
 def _state_of(file: int) -> tuple[str, str]:
     """Return the size and the time of the last change of the open `file`,
     as the cells of a row."""
-    raise NotImplementedError
+    status = os.fstat(file)
+    return str(status.st_size), str(status.st_mtime_ns)
 
 
 class _FailedRead(Exception):
@@ -150,7 +238,7 @@ class _VideoRow(NamedTuple):
     @property
     def line(self) -> str:
         """The line of the row in the table."""
-        raise NotImplementedError
+        return '\t'.join((self.path, *self.cells, self.size, self.mtime_ns))
 
 
 class _StreamsFile:
@@ -169,4 +257,14 @@ class _StreamsFile:
         ValueError
             The table holds more bytes than `plan` reads.
         """
-        raise NotImplementedError
+        lines = [_HEADER, *(row.line for row in sorted(rows))]
+        data = ''.join(f'{line}\n' for line in lines).encode('utf-8')
+        if len(data) > TABLE_LIMIT:
+            raise ValueError(
+                f'the streams table passes {TABLE_LIMIT} bytes, the most that '
+                'plan reads; give --path and another --out for each part of '
+                'the library'
+            )
+        write_whole(
+            self._path, data, 'streams file', new=True, mode=_FILE_MODE
+        )

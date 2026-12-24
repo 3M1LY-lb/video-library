@@ -13,6 +13,7 @@ from .check import PlanCheck, resolve_preview
 from .controls import escaped
 from .files import PlanFolder, TextCopies, catalog_text, table_lines
 from .health import Crc32Table, DamageRecord
+from .identity import known_root
 from .library import Library
 from .listing import DriveListing, Listing
 from .reading import DriveScan
@@ -24,6 +25,7 @@ from .report import (
     rows_of,
     rulings_text,
 )
+from .stream_scan import StreamScan
 from .streams import StreamTable
 from .tree import (
     Holdings,
@@ -330,7 +332,8 @@ def scan_streams(
         No root is known, an argument, the save file or the reader stops
         the run, or a video in scope has no row at the end.
     """
-    raise NotImplementedError
+    known = known_root(batch.root, root)
+    StreamScan(batch, known, out, folders, program, say).run()
 
 
 def drive_run(
