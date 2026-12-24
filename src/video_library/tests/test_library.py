@@ -5555,6 +5555,22 @@ class Count3dPartsTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class Parts3dTests(TestCase):
+    """Unit tests for video_library.library._parts_3d."""
+
+    def test__parts_3d(t) -> None:
+        for name, words, expected in (
+            ('no 3D part', 'x.the.3d.pilot.mkv', []),
+            ('the new order', 'x.pilot.3d.hsbs.mkv', ['3d.hsbs']),
+            ('the old order', 'x.htab.3d.pilot.mkv', ['3d.htab']),
+            ('a layout word on each side', 'x.sbs.3d.tab', ['3d.tab']),
+            ('2 parts', 'x.hsbs.3d.pilot.3d.tab', ['3d.hsbs', '3d.tab']),
+        ):
+            with t.subTest(name):
+                ret = library._parts_3d(words)
+                t.assertEqual(ret, expected)
+
+
 class MatchingVideoTests(TestCase):
     """Unit tests for video_library.library.matching_video."""
 

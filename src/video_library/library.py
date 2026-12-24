@@ -2206,11 +2206,20 @@ def count_3d_parts(name: str) -> int:
         The number of words `3d` with a layout word of `LAYOUT_WORDS`
         directly after them, or, in the old order, directly before them.
     """
+    return len(_parts_3d(name))
+
+
+def _parts_3d(name: str) -> list[str]:
+    """Return each 3D part of the words of `name` in the order
+    `3d.<layout>`. The layout word directly after `3d` goes before the one
+    directly before it."""
     words = ['', *name.split('.'), '']
-    return sum(
-        word == '3d' and (before in LAYOUT_WORDS or after in LAYOUT_WORDS)
+    return [
+        f'3d.{after if after in LAYOUT_WORDS else before}'
         for before, word, after in zip(words, words[1:], words[2:])
-    )
+            if word == '3d'
+            and (before in LAYOUT_WORDS or after in LAYOUT_WORDS)
+    ]  # fmt: skip
 
 
 def stands_beside_plain(label: str) -> bool:
