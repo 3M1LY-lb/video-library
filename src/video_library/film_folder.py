@@ -6,7 +6,7 @@ from contextlib import suppress
 from functools import cached_property
 
 from .film_title import FilmTitle
-from .folder_name import FolderName
+from .folder_name import FolderName, TitleRead
 from .held_title import held_by_year, held_entries, held_id
 from .kodi import clean_title
 from .library import count_3d_parts, is_3d_label
@@ -35,6 +35,24 @@ class FilmFolder:
     def _name_read(self) -> tuple[str, str]:
         """The title and the year text that Kodi reads from the name."""
         return clean_title(self._name)
+
+    @cached_property
+    def _title_read(self) -> TitleRead:
+        """The titles and the year text of the name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _fits_whole(self) -> bool:
+        """Whether a film of the cache fits the title with the words that
+        Kodi cuts, or a pin of that title tells the film."""
+        raise NotImplementedError
+
+    @property
+    def whole_title(self) -> str:
+        """The title with the words that Kodi cuts before the year, when only
+        the title that Kodi reads can find the film: no film fits the whole
+        title, and no pin of the whole name tells the film. Else ''."""
+        raise NotImplementedError
 
     @property
     def year(self) -> int | None:

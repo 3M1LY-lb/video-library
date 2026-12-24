@@ -1849,6 +1849,85 @@ class SharedNameTests(TestCase):
             f'\tpath={folder}'
         )
 
+    def test_cut_title(t) -> None:
+        asks = 'question: Kodi cuts words of the name '
+        whole = "question: the database title 'Tale Extended' gives the film "
+        year = 'question: the cache holds no film of 2001 for '
+        tale, extended = ('Tale', 2001), ('Tale Extended', 2001)
+        release = 'Tale.Extended.2001.1080p-GRP'
+        for name, films, question in (
+            ('tale.extended.2001', [tale], f'{asks}tale.extended.2001,'),
+            ('tale.extended.2001', [tale, extended], whole),
+            ('tale.extended.2001', [extended], whole),
+            ('Tale Extended (2001)', [tale, extended], whole),
+            ('tale.extended.2001', [tale, ('Tale Extended', 2005)], asks),
+            ('tale.extended.2001', [('Tale', 2005)], year),
+            ('tale.extended.2001', [('Tale', None)], year),
+            (
+                'tale.extended.2001',
+                [('Tale 2001', None)],
+                'question: the cache holds no single film for the folder: ',
+            ),
+            ('tale.extended.2001', [tale, tale], 'question: the folder can '),
+            ('Tale.2001.Extended.1080p-GRP', [tale, extended], ''),
+            (release, [tale], f'{asks}{release.lower()},'),
+            (release, [tale, extended], whole),
+            ('tale.extended', [tale], ''),
+            ('tale.extended', [tale, extended], whole),
+            (
+                'tale.extended.1895',
+                [('Tale', 1895), ('Tale Extended', 1895)],
+                whole,
+            ),
+            ('Tale.3D.HSBS.2001', [tale], ''),
+            ('Tale.3D.Half-SBS.2001', [tale], ''),
+            ('tale.opus.2001', [tale], asks),
+            (
+                'The.Big.Tab.3D.2001',
+                [('The Big', 2001)],
+                'question: the cache holds no single film for the folder: ',
+            ),
+            (
+                'Tale.HSBS.3D.2001',
+                [tale],
+                'question: the cache holds no single film for the folder: ',
+            ),
+            (
+                '!!.Limited.2001',
+                [('Limited', 2001)],
+                'question: the title of movies/!!.Limited.2001 holds no Latin ',
+            ),
+        ):
+            with t.subTest(name, films=films):
+                for entry in (t.base / 'cache').glob('movie/*'):
+                    entry.unlink()
+                for ident, film in enumerate(films, 1001):
+                    t.take('movie', ident, *film)
+                t.hold(f'movies/{name}')
+
+                ret = t.ask(f'movies/{name}')
+
+                t.assertTrue(ret.startswith(question), ret)
+                t.assertEqual(bool(ret), bool(question), ret)
+
+    def test_cut_title_of_a_pin(t) -> None:
+        t.take('movie', 1002, 'Tale', 2001)
+        t.hold('movies/tale.extended.2001')
+        t.pin('movie', 'tale.extended', 1002)
+
+        ret = t.ask('movies/tale.extended.2001')
+
+        t.assertEqual(ret, '')
+
+    def test_cut_title_beside_a_folder(t) -> None:
+        t.take('movie', 1002, 'Tale', 2001)
+        t.hold('movies/tale.extended.2001', 'movies/tale.2001')
+
+        ret = t.ask('movies/tale.extended.2001')
+
+        t.assertIn('the film takes the name tale.2001 of another film ', ret)
+        t.assertIn('or, when they hold 2 films, pin the film of each ', ret)
+
     def test_shows_of_1_name(t) -> None:
         held = ('shows/Show X', 'shows/show.x.2001')
         head = 'question: the show takes the name show.x.2001 of another show '

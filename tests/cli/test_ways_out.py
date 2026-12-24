@@ -1960,6 +1960,52 @@ class WaysOutTests(TestCase):
         t.assertEqual(typed.returncode, 0, typed.stdout)
         t.assert_settled(ret)
 
+    def test_tidy_film_cut_title(t) -> None:
+        folder = 'tale.extended.2001'
+        tale = film_document({'title': 'Tale', 'year': 2001}, 1002)
+        for label, facts, question in (
+            ('the film of the cut title', None, ''),
+            (
+                'the film of the whole title',
+                {'title': 'Tale Extended', 'year': 2001},
+                "question: the database title 'Tale Extended' gives the film ",
+            ),
+        ):
+            with t.subTest(label):
+                rmtree(t.base / 'cache', ignore_errors=True)
+                t.write_films([f'movies/{folder}'], [tale])
+
+                # Two cycles, because the answer changes the cache.
+                asked = t.tidy_film(folder)
+                [command] = pins(asked.stdout)
+                if facts is None:
+                    t.enter(command)
+                else:
+                    store(t.base / 'cache', film_document(facts))
+                ret = t.tidy_film(folder)
+
+                t.assertEqual(ret.returncode, 0, ret.stderr)
+                t.assertIn(question, ret.stdout)
+                t.assertEqual('question:' in ret.stdout, bool(question))
+
+    def test_tidy_film_cut_title_of_a_pinned_name(t) -> None:
+        folder = 'tale.extended.2001'
+        films = [
+            film_document({'title': 'Tale', 'year': 2001}, 1002),
+            film_document({'title': 'Other', 'year': 2010}, 1003),
+        ]
+        t.write_films([f'movies/{folder}'], films)
+        t.enter('lookup pin --kind film --name tale.2001 --id 1003')
+
+        # Each cycle follows the first way out of the question before it.
+        for question in ('a pin gives the new name ', 'Kodi cuts words of '):
+            asked = t.tidy_film(folder)
+            t.assertIn(f'question: {question}', asked.stdout)
+            t.enter(pins(asked.stdout)[0])
+        ret = t.tidy_film(folder)
+
+        t.assert_settled(ret)
+
     def test_tidy_film_namesake(t) -> None:
         facts = {'title': 'Film X', 'original_title': 'Film Y', 'year': 2001}
         films = [

@@ -4502,6 +4502,7 @@ class FilmTidyTests(TestCase):
     )
     @patch(f'{SRC}.FilmTidy._owner_way', 'w')
     @patch(f'{SRC}.FilmTidy._taken_question', '')
+    @patch(f'{SRC}.FilmTidy._cut_question', '')
     @patch(f'{SRC}.FilmTidy._year_way', 'y')
     @patch(f'{SRC}._Tidy._pin_question', '')
     def test_question(
@@ -5063,13 +5064,24 @@ class FilmTidyTests(TestCase):
         t, _year: PropertyMock, _owner_film: PropertyMock
     ) -> None:
         t.tidy._cache = Mock(spec=['is_pinned'])
-        for label, is_pinned, year, title, expected in (
-            ('a pin', True, None, 'film.y', True),
-            ('the year beside 1 title', False, 2001, 'film.x', True),
-            ('the year beside another title', False, 2001, 'film.y', False),
-            ('no year', False, None, 'film.x', False),
+        for label, is_pinned, year, title, whole, expected in (
+            ('a pin', True, None, 'film.y', '', True),
+            ('the year beside 1 title', False, 2001, 'film.x', '', True),
+            (
+                'the year beside another title',
+                False,
+                2001,
+                'film.y',
+                '',
+                False,
+            ),
+            ('no year', False, None, 'film.x', '', False),
+            ('a cut title', False, 2001, 'film.x', 'Film X Pal', False),
         ):
             with t.subTest(label):
+                t.tidy._film_folder = Mock(
+                    spec=['whole_title'], whole_title=whole
+                )
                 t.tidy._cache.is_pinned.return_value = is_pinned
                 _year.return_value = year
                 _owner_film.return_value = Mock(spec=['title'], title=title)
@@ -5078,6 +5090,36 @@ class FilmTidyTests(TestCase):
 
                 t.assertIs(ret, expected)
         t.tidy._cache.is_pinned.assert_called_with('movie', 'x')
+
+    @patch(f'{SRC}.FilmTidy._of_year', ' of 2001')
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__cut_question(t, _entry: PropertyMock) -> None:
+        _entry.return_value = Mock(
+            spec=['id', 'title', 'year'], id=1002, year=2001
+        )
+        _entry.return_value.title = 'Film\tX'
+        t.tidy._film_folder = Mock(spec=['whole_title'])
+        for whole, question in (
+            (
+                'Film X Pal',
+                (
+                    'question: Kodi cuts words of the name x, and the cache holds '
+                    "no film 'film.x.pal' of 2001, but the film 'Film\\tX' of "
+                    "2001: when the folder holds that film, pin it with 'lookup pin "
+                    "--kind film --name x --id 1002' (for another "
+                    'film, its id); else '
+                    "look up the film 'film.x.pal' of 2001 and hand over the "
+                    "answer with 'lookup take'\tpath=movies/x"
+                ),
+            ),
+            ('', ''),
+        ):
+            with t.subTest(whole=whole):
+                t.tidy._film_folder.whole_title = whole
+
+                ret = t.tidy._cut_question
+
+                t.assertEqual(ret, question)
 
     @patch(f'{SRC}.FilmTidy._label', '3d.hsbs')
     @patch(f'{SRC}.FilmTidy._movie', 'tale.3d.2001')

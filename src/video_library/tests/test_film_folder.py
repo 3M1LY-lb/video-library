@@ -20,12 +20,81 @@ class FilmFolderTests(TestCase):
         ret = t.film_folder.title
         t.assertEqual(ret, 'F1')
 
-    @patch(f'{SRC}.clean_title', autospec=True)
-    def test__name_read(t, clean_title: Mock) -> None:
-        ret = t.film_folder._name_read
+    def test__name_read(t) -> None:
+        for label, cut, fits, title in (
+            ('no cut word', '', False, 'F1 Pal'),
+            ('a film of the whole title', 'F1', True, 'F1 Pal'),
+            ('no film of the whole title', 'F1', False, 'F1'),
+        ):
+            with t.subTest(label):
+                vars(t.film_folder).pop('_name_read', None)
+                read = film_folder.TitleRead('F1 Pal', cut, '2001')
+                t.film_folder._title_read = read
+                t.film_folder._fits_whole = fits
 
-        t.assertIs(ret, clean_title.return_value)
-        clean_title.assert_called_once_with('F1 (2001)')
+                ret = t.film_folder._name_read
+
+                t.assertEqual(ret, (title, '2001'))
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__title_read(t, folder_name: Mock) -> None:
+        ret = t.film_folder._title_read
+
+        t.assertIs(ret, folder_name.return_value.title_read)
+        folder_name.assert_called_once_with('F1 (2001)')
+
+    def test__fits_whole(t) -> None:
+        film = Mock(spec=film_folder.Entry, id=1001, year=2001)
+        film.names = ['f1.pal']
+        later = Mock(spec=film_folder.Entry, id=1002, year=2005)
+        later.names = ['f1.pal']
+        for label, year, films, pins, expected in (
+            ('a film of the year', '2001', [film], (), True),
+            ('a film of another year', '2001', [later], (), False),
+            ('a film beside a name without a year', '', [later], (), True),
+            ('no film', '2001', [], (), False),
+            ('a pin of the whole title', '2001', [], ('F1 Pal',), True),
+            ('a pin of the whole name', '2001', [], ('F1 (2001)',), False),
+        ):
+            with t.subTest(label):
+                vars(t.film_folder).pop('_fits_whole', None)
+                read = film_folder.TitleRead('F1 Pal', 'F1', year)
+                t.film_folder._title_read = read
+                t.cache.named.side_effect = lambda _, name, films=films: (
+                    films if name == 'F1 Pal' else []
+                )
+                t.cache.is_pinned.side_effect = lambda _, name, pins=pins: (
+                    name in pins
+                )
+
+                ret = t.film_folder._fits_whole
+
+                t.assertIs(ret, expected)
+
+    def test_whole_title(t) -> None:
+        for label, cut, year, is_pinned, fits, expected in (
+            (
+                'a cut word before the year',
+                'F1',
+                '2001',
+                False,
+                False,
+                'F1 Pal',
+            ),
+            ('no cut word', '', '2001', False, False, ''),
+            ('no year', 'F1', '', False, False, ''),
+            ('a pin of the whole name', 'F1', '2001', True, False, ''),
+            ('a film of the whole title', 'F1', '2001', False, True, ''),
+        ):
+            with t.subTest(label):
+                read = film_folder.TitleRead('F1 Pal', cut, year)
+                t.film_folder._title_read = read
+                t.film_folder._fits_whole = fits
+                t.cache.is_pinned.return_value = is_pinned
+
+                ret = t.film_folder.whole_title
+
+                t.assertEqual(ret, expected)
 
     def test_year(t) -> None:
         for label, text, year in (
@@ -296,6 +365,7 @@ class FilmFolderTests(TestCase):
     @patch(f'{SRC}.held_id', autospec=True)
     @patch(f'{SRC}.FolderName', autospec=True)
     def test_differs_by_article(t, folder_name: Mock, held_id: Mock) -> None:
+        t.film_folder._name_read = ('F1', '2001')
         differs = folder_name.return_value.differs_by_article
         entry = Mock(spec=film_folder.Entry, names={'f1'}, year=2001)
         miss = film_folder.Miss('miss: movie f1')
@@ -589,13 +659,23 @@ class FilmFolderTests(TestCase):
     def test_pin_name(
         t, candidates: PropertyMock, _whole_films: PropertyMock
     ) -> None:
+        whole_title = PropertyMock()
+        t.enterContext(patch(f'{SRC}.FilmFolder.whole_title', whole_title))
         film = sentinel.film
-        for label, films, whole, expected in (
-            ('takes the title', [], [], 'F1'),
-            ('takes the whole name of 2 films', [film], [], 'F1 (2001)'),
-            ('takes the whole name of a title', [], [film], 'F1 (2001)'),
+        for label, films, whole, cut, expected in (
+            ('takes the title', [], [], '', 'F1'),
+            ('takes the whole name of 2 films', [film], [], '', 'F1 (2001)'),
+            ('takes the whole name of a title', [], [film], '', 'F1 (2001)'),
+            (
+                'takes the whole name of a cut title',
+                [],
+                [],
+                'F1 Pal',
+                'F1 (2001)',
+            ),
         ):
             with t.subTest(label):
+                whole_title.return_value = cut
                 candidates.return_value = films
                 _whole_films.return_value = whole
 

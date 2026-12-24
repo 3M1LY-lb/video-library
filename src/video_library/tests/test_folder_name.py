@@ -3,7 +3,7 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from video_library.folder_name import FolderName
+from video_library.folder_name import FolderName, TitleRead, read_title
 
 SRC = 'video_library.folder_name'
 
@@ -63,6 +63,18 @@ class FolderNameTests(TestCase):
 
         t.assertIs(ret, clean_title.return_value)
         clean_title.assert_called_once_with('Show X (2001)')
+
+    @patch(f'{SRC}.read_title', autospec=True)
+    @patch(f'{SRC}.dated_text', autospec=True)
+    def test_title_read(t, dated_text: Mock, read_title: Mock) -> None:
+        dated_text.return_value = ('Show X', '2001')
+        read_title.return_value = TitleRead('Show X', 'Show')
+
+        ret = t.folder_name.title_read
+
+        t.assertEqual(ret, TitleRead('Show X', 'Show', '2001'))
+        dated_text.assert_called_once_with('Show X (2001)')
+        read_title.assert_called_once_with('Show X')
 
     @patch(f'{SRC}.slug', autospec=True, return_value='show.x.2001')
     def test__slug(t, slug: Mock) -> None:
@@ -172,3 +184,73 @@ class FolderNameTests(TestCase):
                 ret = t.folder_name.order
 
                 t.assertEqual(ret, expected)
+
+
+class ReadTitleTests(TestCase):
+    """Unit tests for video_library.folder_name.read_title."""
+
+    @patch(f'{SRC}.kept_title', autospec=True)
+    def test_titles(t, kept_title: Mock) -> None:
+        for label, text, kept, expected in (
+            ('no cut word', 'Tale.Two', 'Tale Two', ('Tale Two', '')),
+            ('a cut word', 'Tale.Extended', 'Tale', ('Tale Extended', 'Tale')),
+            ('a 3D part', 'Tale.3D.HSBS', 'Tale', ('Tale', '')),
+            ('a half layout', 'Tale.3D.Half-SBS', 'Tale', ('Tale', '')),
+            (
+                'the old order after a cut word',
+                'Tale.Extended.SBS.3D',
+                'Tale',
+                ('tale extended', 'Tale'),
+            ),
+            (
+                'a layout word that Kodi keeps',
+                'Tale.Tab.3D',
+                'Tale Tab',
+                ('Tale Tab 3D', 'Tale Tab'),
+            ),
+            (
+                'a word of titles behind a cut word',
+                'Tale.Extended.Half.Tab.3D',
+                'Tale',
+                ('Tale Extended Half Tab 3D', 'Tale'),
+            ),
+            (
+                'an over-under word of titles behind a cut word',
+                'Tale.Extended.OU.3D',
+                'Tale',
+                ('Tale Extended OU 3D', 'Tale'),
+            ),
+            (
+                'a joined half layout behind a cut word',
+                'Tale.Extended.HTab.3D',
+                'Tale',
+                ('tale extended', 'Tale'),
+            ),
+            (
+                'a joined half over-under layout behind a cut word',
+                'Tale.Extended.HOU.3D',
+                'Tale',
+                ('tale extended', 'Tale'),
+            ),
+            ('a kept title without a word', '!!.Limited', '!!', ('!!', '')),
+            (
+                'a cut word before a 3D part',
+                'Tale-X.Extended.3D-HTAB',
+                'Tale-X',
+                ('tale-x extended', 'Tale-X'),
+            ),
+            ('no layout', 'Tale.3D', 'Tale', ('Tale 3D', 'Tale')),
+            (
+                'a 3D part that starts the title',
+                'Tab-3D Tale',
+                'Tab',
+                ('Tab-3D Tale', 'Tab'),
+            ),
+        ):
+            with t.subTest(label):
+                kept_title.return_value = kept
+
+                ret = read_title(text)
+
+                t.assertEqual(ret, TitleRead(*expected))
+                kept_title.assert_called_with(text)

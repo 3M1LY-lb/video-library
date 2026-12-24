@@ -3,6 +3,7 @@
 
 import re
 from functools import cached_property
+from typing import NamedTuple
 
 from .catalog import ORDER
 from .kodi import clean_title
@@ -18,6 +19,12 @@ class FolderName:
 
     def __init__(self, name: str) -> None:
         self._name = name
+
+    @cached_property
+    def title_read(self) -> 'TitleRead':
+        """The titles and the year that Kodi reads from the name, with the
+        words that it cuts before the year."""
+        raise NotImplementedError
 
     @property
     def words(self) -> str:
@@ -120,3 +127,31 @@ class FolderName:
         the title of another folder can start with such digits."""
         tag = _ORDER_TAG.match(self._slug)
         return tag[1] if tag else None
+
+
+class TitleRead(NamedTuple):
+    """The title of a text, with the words that Kodi cuts; the title that
+    Kodi reads in its place, or an empty text when Kodi cuts no word of the
+    title; and the year text of the name."""
+
+    title: str
+    cut: str
+    year: str = ''
+
+
+def read_title(text: str) -> TitleRead:
+    """Return the titles of a text that ends where a title ends: before a
+    year, or before a season word.
+
+    Parameters
+    ----------
+    text
+        The text of a name.
+
+    Returns
+    -------
+    TitleRead
+        The titles without a year. The words of a 3D part at the end of
+        `text`, such as `3D.HSBS`, are no words of the title.
+    """
+    raise NotImplementedError

@@ -2426,6 +2426,12 @@ class FilmTidy(_Tidy):
         return self._misread_question or super().question
 
     @property
+    def _cut_question(self) -> str:
+        """The question of a name that holds a film of the cache only without
+        the words that Kodi cuts, or ''."""
+        raise NotImplementedError
+
+    @property
     def _taken_question(self) -> str:
         """The question of a film that needs a name by hand, in a folder with
         the library name of `_name_film`, or ''. Raises as `_entry`
