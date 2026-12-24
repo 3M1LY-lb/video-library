@@ -21,6 +21,15 @@ class PlanRows:
         self._rows = rows
 
     @property
+    def paths(self) -> list[str]:
+        """The old path of each row, then the new path of each row. A row
+        without one of the two gives an empty path."""
+        return [
+            *(row.old for row in self._rows),
+            *(row.new for row in self._rows),
+        ]
+
+    @property
     def library_paths(self) -> list[str]:
         """The new paths of moved and created files outside `_removed`."""
         return [row.new for row in self.library_rows]

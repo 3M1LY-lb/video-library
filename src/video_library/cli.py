@@ -70,6 +70,10 @@ CATALOG_HELP = (
     'INFO.yaml entry of a video that a keep row leaves in its place when '
     'its rule places it in a Kodi library.'
 )
+STANDING_HELP = (
+    'A save file of the library. The check then also counts the videos that '
+    'the plan leaves in a library folder with a new path.'
+)
 PREVIEW_HELP = (
     'The preview folder of another plan part. The cover test reads it only '
     'for a folder that gets a video by a move row and has no INFO.yaml in '
@@ -189,6 +193,7 @@ def _parser() -> ArgumentParser:
     check.add_argument('--plan', type=Path, required=True)
     check.add_argument('--preview', type=Path, help=PREVIEW_HELP)
     check.add_argument('--catalog', type=Path, help=CATALOG_HELP)
+    check.add_argument('--library', type=_batch, help=STANDING_HELP)
     for name, text in DRIVE_COMMANDS.items():
         command = commands.add_parser(name, help=text)
         for option in DRIVE_INPUTS:
@@ -508,6 +513,7 @@ def _check(arguments: Namespace) -> int:
             arguments.plan,
             arguments.preview,
             arguments.catalog,
+            arguments.library,
         )
         notes = check.notes
         problems = check.problems

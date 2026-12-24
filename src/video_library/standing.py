@@ -1,6 +1,9 @@
 """The library files that stand beside the rows of one plan table."""
 
+from functools import cached_property
+
 from .listing import DriveListing
+from .paths import read_path
 from .plan_rows import PlanRows
 
 
@@ -20,18 +23,32 @@ class Standing:
         self._library = library
         self._own = own
 
-    @property
+    @cached_property
     def paths(self) -> list[str]:
-        raise NotImplementedError
+        """The paths of `_files` in a folder of `_folders`, without each
+        path of `_row_paths`, in the order of `_files`."""
+        return [
+            path
+            for path in self._files
+                if read_path(path).folder in self._folders
+                and path.casefold() not in self._row_paths
+        ]  # fmt: skip
 
     @property
     def _files(self) -> list[str]:
-        raise NotImplementedError
+        """The path of each file of the library."""
+        return [listed.path for listed in self._library.files]
 
-    @property
+    @cached_property
     def _folders(self) -> set[str]:
-        raise NotImplementedError
+        """The library folders that the plan moves or creates a file in."""
+        return {
+            place.folder
+            for place in map(read_path, self._own.library_paths)
+                if place.folder
+        }  # fmt: skip
 
-    @property
+    @cached_property
     def _row_paths(self) -> set[str]:
-        raise NotImplementedError
+        """The old and the new path of each row, with case folded."""
+        return {path.casefold() for path in self._own.paths}

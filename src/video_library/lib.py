@@ -18,6 +18,7 @@ from .health import Crc32Table, DamageRecord
 from .identity import known_root
 from .library import Library
 from .listing import DriveListing, Listing
+from .plan_rows import PlanRows, table_rows
 from .reading import DriveScan, RootFolder
 from .records import page
 from .report import (
@@ -27,6 +28,7 @@ from .report import (
     rows_of,
     rulings_text,
 )
+from .standing import Standing
 from .stream_scan import StreamScan
 from .streams import StreamTable, trusted_lines
 from .tree import (
@@ -189,6 +191,7 @@ def check_plan(
     plan: Path,
     preview: Path | None = None,
     catalog: Path | None = None,
+    library: SaveFile | None = None,
 ) -> PlanCheck:
     """Return the check of the plan table against its listing.
 
@@ -209,6 +212,10 @@ def check_plan(
         rule places it in a Kodi library, and the check tests the kept
         entries of each `INFO.yaml` that the plan writes again. None
         leaves out each kept video and each kept entry.
+    library
+        The save file of the library. Its videos in the folders of the
+        plan then count for the width test when they have no row. None
+        counts the videos of the plan alone.
 
     Returns
     -------
@@ -240,8 +247,12 @@ def check_plan(
         rules.parse()
     drive = _listed(listing)
     option = '--batch' if isinstance(listing, SaveFile) else '--listing'
+    lines = table_lines(plan)
+    standing = None
+    if library is not None:
+        standing = Standing(library, PlanRows(table_rows(lines)))
     return PlanCheck(
-        drive, table_lines(plan), own_preview, second, rules, option
+        drive, lines, own_preview, second, rules, option, standing
     )
 
 

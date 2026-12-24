@@ -57,6 +57,7 @@ from .placement import (
     TOOL_TAGS,
 )
 from .plan_rows import PlanRows, row_rule, table_rows, well_formed
+from .standing import Standing
 
 # The episode code of a video name. `check` reads it apart from `plan`,
 # so that it verifies what `plan` wrote.
@@ -71,7 +72,8 @@ SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
 class PlanCheck:
     """A plan table, checked against the listing that it plans, the
     preview folder beside it, and optionally a second preview folder for
-    the `INFO.yaml` cover test and the catalog that the plan read."""
+    the `INFO.yaml` cover test, the catalog that the plan read, and the
+    library files without a row."""
 
     def __init__(
         self,
@@ -81,6 +83,7 @@ class PlanCheck:
         second_preview: Path | None = None,
         catalog: Catalog | None = None,
         option: str = '--listing',
+        standing: Standing | None = None,
     ) -> None:
         self._listing = listing
         self._lines = lines
@@ -88,6 +91,7 @@ class PlanCheck:
         self._second_preview = second_preview
         self._catalog = catalog
         self._option = option
+        self._standing = standing
 
     @property
     def problems(self) -> list[str]:
@@ -782,7 +786,7 @@ class PlanCheck:
     def _width_problems(self) -> list[str]:
         """Folders whose episode videos hold episode numbers of more than
         one width, where a settled path holds an episode video. A kept
-        video counts."""
+        or a standing video counts."""
         problems: list[str] = []
         for folder, names in self._episode_widths.items():
             if len(names) > 1 and folder in self._new_folders:
@@ -798,10 +802,21 @@ class PlanCheck:
     def _episode_widths(self) -> dict[str, dict[int, str]]:
         """The name with the highest episode number of each width of
         episode number, by folder, of the episode videos after the plan:
-        the settled new paths, the held old paths and the kept paths."""
+        the settled new paths, the held old paths, the kept paths and the
+        standing paths."""
         return _widths_by_folder(
-            [*self._own.settled, *self._own.held, *self._own.kept]
+            [
+                *self._own.settled,
+                *self._own.held,
+                *self._own.kept,
+                *self._standing_paths,
+            ]
         )
+
+    @property
+    def _standing_paths(self) -> list[str]:
+        """The library files without a row, or none without a library."""
+        return [] if self._standing is None else self._standing.paths
 
     @cached_property
     def _new_folders(self) -> set[str]:
