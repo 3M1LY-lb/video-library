@@ -3819,11 +3819,13 @@ class RulingTableTests(TestCase):
             'a file of extras/ that the rule of the extras cannot place. '
             'The cause is 1 of these: 2 files take 1 name; its name or the '
             'name of its sub folder holds no Latin letter and no digit; its '
-            'name starts with a dot; it is an INFO.yaml; it is a subtitle '
-            'without its video; it follows a video that has a ruling. '
+            'name starts with a dot; its extension holds a sign outside a-z '
+            'and 0-9; it is an INFO.yaml; it is a subtitle without its '
+            'video; it follows a video that has a ruling. '
             'To place the file, act before you apply the plan: give 1 of the '
-            'files a name with another start, or put the video beside the '
-            "subtitle. Then run 'inspect scan' and 'tidy' again. "
+            'files a name with another start or another extension, or put '
+            "the video beside the subtitle. Then run 'inspect scan' and "
+            "'tidy' again. "
             'The option keep leaves the file at its path. In a folder that '
             'gets a new name, that path lies in the old folder, so the '
             'folder splits. After an apply, move the file by hand to extras/ '

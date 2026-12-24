@@ -579,14 +579,19 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        extension = 'name with an extension outside a-z and 0-9'
         for path, fault, shown in (
             ('X/extras/\u0416.pdf', 'name without a stem', '\u0416.pdf'),
             ('X/extras/\x1b.pdf', 'name without a stem', r'\x1b.pdf'),
             ('X/extras/.DS_Store', 'name without a stem', '.DS_Store'),
             ('X/extras/---', 'name without a stem', '---'),
             ('X/extras/___/a.pdf', 'folder without a name', '___/a.pdf'),
+            ('X/extras/Vol. 1 notes', extension, 'Vol. 1 notes'),
+            ('X/extras/Vol.1 notes', extension, 'Vol.1 notes'),
+            ('X/extras/a.$$$', extension, 'a.$$$'),
+            ('X/extras/a.\x1b', extension, r'a.\x1b'),
         ):
-            with t.subTest('raises ValueError for an empty name', path=path):
+            with t.subTest('raises ValueError for a bad name', path=path):
                 t.placement._path = f'shows/{path}'
 
                 with t.assertRaises(ValueError) as caught:
@@ -597,6 +602,20 @@ class PlacementTests(TestCase):
                     f"new {fault} in the rule '^': shows/X/extras/{shown}; "
                     'give it an action rule above each rule that fits it',
                 )
+
+        with t.subTest('escapes the pattern of the rule'):
+            t.placement._path = 'shows/X/extras/---'
+            t.placement._rule = rule(match=re.compile('^(?!\u2800)'))
+
+            with t.assertRaises(ValueError) as caught:
+                t.placement.extra_inner
+
+            t.assertEqual(
+                str(caught.exception),
+                r"new name without a stem in the rule '^(?!\u2800)': "
+                'shows/X/extras/---; give it an action rule above each rule '
+                'that fits it',
+            )
 
     def test__name_language(t) -> None:
         for path, expected in (

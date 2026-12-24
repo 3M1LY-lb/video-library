@@ -305,6 +305,8 @@ class TidyExtrasTests(TestCase):
             'extras/Book One.pdf',
             'extras/Book.One.pdf',
             'extras/Trip.mkv',
+            'extras/Vol. 1 notes',
+            'extras/a.$$$',
         ]
         for title, folder, names in (
             (

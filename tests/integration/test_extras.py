@@ -327,6 +327,13 @@ class HeldExtrasTests(TestCase):
                     f"{SHOW.keys}extra = true\nname = 'Clip'\n",
                     f'{SHOW.folder}/extras/x.clip.mkv',
                 ),
+                (
+                    'extras/Vol. 1 notes',
+                    'new name with an extension outside a-z and 0-9',
+                    'give it an action rule above each rule that fits it',
+                    "action = 'remove'\n",
+                    '_removed/shows/Old/extras/Vol. 1 notes',
+                ),
             )
         ):
             # Two cycles, because the rule that the stop names lets the
