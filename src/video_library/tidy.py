@@ -29,6 +29,7 @@ from .library import (
     Library,
     count_3d_parts,
     folders_of,
+    is_3d_label,
     label_3d,
     matching_video,
     rule_folder,
@@ -46,6 +47,7 @@ from .placement import (
     extra_path,
 )
 from .records import printed, record_fields
+from .release_name import ReleaseName
 from .show_folder import ShowFolder
 from .show_title import show_keys
 from .streams import StreamTable
@@ -208,6 +210,11 @@ _CASES = {
 }
 # The placement kinds of a file that follows the video of its episode.
 _FOLLOWERS = frozenset(('subtitle', 'thumb'))
+# The stem of a library name of an episode with words after its code, which
+# group 1 holds.
+_LIBRARY_STEM = re.compile(
+    r'[a-z0-9.-]+?\.s[0-9]+e[0-9]+(?:-?e[0-9]+)*\.([a-z0-9.-]+)'
+)
 # The name of an `.nfo` file that follows no video: the `.nfo` file of a
 # show or of a season.
 _FOLDER_NFO = re.compile(
@@ -895,11 +902,12 @@ class _Tidy:
     @property
     def _info_step(self) -> '_Step':
         """The step of the old INFO.yaml: `keep` when `_info_kept` holds,
-        and else `_placed_info_step`. Where `_entries_line` is not '', the
-        keys of that placed step end with that line as a TOML comment."""
+        and else `_placed_info_step`. Where `_entries_line` is not '' and
+        the folder `_stays`, the keys of that placed step end with that line
+        as a TOML comment."""
         if self._info_kept:
             return _Step('keep', _KEEP)
-        if not self._entries_line:
+        if not self._entries_line or not self._stays:
             return self._placed_info_step
         return self._placed_info_step._replace(
             keys=f'{self._placed_info_step.keys}# {self._entries_line}\n'
@@ -1052,9 +1060,18 @@ class _Tidy:
     @property
     def entries_note(self) -> str:
         """The note that tells the user to remove the # before the line of
-        `_entries_line` in catalog.toml, or ''. Raises as `records` does."""
+        `_entries_line` in catalog.toml, or to keep the old INFO.yaml of a
+        folder that gets a new name, or ''. Raises as `records` does."""
         if not self._entries_line:
             return ''
+        if not self._stays:
+            return (
+                'note: if plan stops on kept videos without kept entries, '
+                'write action = "keep" in place of action = "remove" in the '
+                f'rule of {escaped(self._info_path)} in catalog.toml, then '
+                'run plan again: the file stays in the old folder with the '
+                'kept videos'
+            )
         return (
             'note: if plan stops on kept videos without kept entries, '
             f'remove the # before {self._entries_line} in the rule of '
@@ -1080,11 +1097,16 @@ class _Tidy:
 
     @property
     def _kept_names(self) -> list[str]:
-        """The file name of each video of `_own_paths`, in sorted order."""
+        """The file name of each video of `_own_paths` and of each video
+        outside `extras/` that its placed step keeps, in sorted order."""
         return sorted(
             path.rpartition('/')[2]
-            for path in self._own_paths
+            for path, step in self._placed_steps.items()
                 if is_video(path)
+                and (
+                    path in self._own_paths
+                    or (step.is_kept and not self._in_extras(path))
+                )
         )  # fmt: skip
 
     @property
@@ -1376,6 +1398,13 @@ class Tidy(_Tidy):
                 other=self._namesake,
             )
             return printed(fields)
+        if self._undecided:
+            return (
+                'question: tidy cannot tell the video of '
+                f'{escaped(self._undecided)}, because a 3D copy keeps its '
+                'name: give the file the stem of its video, then run '
+                "'inspect scan' and 'tidy' again"
+            )
         return super().question
 
     @property
@@ -1384,7 +1413,15 @@ class Tidy(_Tidy):
         a video of `_held_stems` and that does not name its video alone, or
         ''. `plan` reads no kept video there, so it gives such a file to
         another video."""
-        raise NotImplementedError
+        for path, step in self._placed_steps.items():
+            placement = self._placement(path)
+            if step.rule != 'show' or placement.kind not in _FOLLOWERS:
+                continue
+            beside = self._folder_stems.get(_code(path, placement)[0])
+            named = self._named_stems(path)
+            if self._held_stems & set(named or beside or self._stem_codes):
+                return path
+        return ''
 
     @cached_property
     def _entry(self) -> Entry:
@@ -1437,6 +1474,8 @@ class Tidy(_Tidy):
             return _Step('keep', _KEEP)
         if is_video(path):
             return self._video_step(path, placement)
+        if self._follows_held(path):
+            return _Step('keep', _KEEP)
         if placement.kind == 'unplanned':
             return _Step('ruling', _REMOVE, 'unknown')
         if self._orphan(path, placement):
@@ -1481,8 +1520,11 @@ class Tidy(_Tidy):
         if None in code:
             return _Step('ruling', _REMOVE, 'no-code')
         title = self._episodes.get(code)
+        whole = self._whole_title(placement)
+        if case := self._label_case(path, title if whole is None else whole):
+            return self._held_step(path, case)
         if placement.episode_count > 1:
-            if (whole := self._whole_title(placement)) is not None:
+            if whole is not None:
                 parts = 0 if whole == title else placement.episode_count
                 keys = self._title_keys(path, whole)
                 return _Step('title', keys, title=whole, parts=parts)
@@ -1518,7 +1560,21 @@ class Tidy(_Tidy):
         """Return the case of the ruling of the video `path` whose 3D label
         `plan` or `check` refuses with `title`, or whose name holds the word
         `3d` without a label that `tidy` reads, or ''."""
-        raise NotImplementedError
+        if title is None:
+            return ''
+        label = self._label(path, title)
+        words = _untitled(path, (self._entry.title, title)).split('.')
+        if not label and '3d' not in words:
+            return ''
+        if not slug(title):
+            return 'label-title'
+        if count_3d_parts(f'{self._show}.-.{slug(title)}'):
+            return 'label-part'
+        if not label:
+            return 'label-form'
+        if self._label_counts[self._labelled_code(path)] > 1:
+            return 'label-twice'
+        return ''
 
     def _held_step(self, path: str, case: str) -> '_Step':
         """Return the step of the video `path` of the case `case` of
@@ -1526,35 +1582,49 @@ class Tidy(_Tidy):
         fault, a library name that holds a title and a label by hand gives
         the keys of its rule, without a ruling. Beside a show name with a 3D
         part, such a name of the target folder gets `keep` alone."""
-        raise NotImplementedError
+        title, label = _hand_keys(_library_words(path))
+        ruling = _Step('ruling', _KEEP, case)
+        if case not in ('label-title', 'label-part') or not label:
+            return ruling
+        if not count_3d_parts(self._show):
+            title_key = f'title = {toml_value(title)}\n'
+            return _Step(
+                'title', f'{self._show_keys}{title_key}{_label_key(label)}'
+            )
+        own = path.rpartition('/')[2].startswith(f'{self._name}.')
+        if own and not count_3d_parts(self._name):
+            return _Step('keep', _KEEP)
+        return ruling
 
     def _rule_title(self, placement: Placement) -> str | None:
         """Return the title of the rule of the video of `placement`:
         `_whole_title`, or else the title of its first episode, or None for
         an episode that the cache lacks."""
-        raise NotImplementedError
+        whole = self._whole_title(placement)
+        if whole is not None:
+            return whole
+        return self._episodes.get((placement.season, placement.episode))
 
     def _label(self, path: str, title: str | None) -> str:
-        """Return the 3D label of the name of the video `path`, or '' where
-        `plan` or `check` stops at that label: when the words of `title` are
-        empty, when they or the show name hold a 3D part, or when another
-        video of the same episodes has the same label."""
-        words = slug(title or '')
-        code = self._labelled_code(path)
-        in_title = count_3d_parts(words) + count_3d_parts(self._show)
-        if not words or in_title or self._label_counts[code] > 1:
+        """Return the 3D label of the name of the video `path`
+        (`_label_beside`), after the words that a library name holds between
+        `title` and its 3D part. It is '' when `title` is None: the new name
+        then holds the words of the old name."""
+        if title is None:
             return ''
-        return code[-1]
+        label = _label_beside(path, (self._entry.title, title))
+        lead = _label_lead(_library_words(path), slug(title))
+        return f'{lead}.{label}' if lead else label
 
     def _labelled_code(self, path: str) -> _LabelledCode:
         """Return the season, the episode and the count of the episodes of
-        the video `path`, with the 3D label of its name."""
+        the video `path`, with its `_label` beside its `_rule_title`."""
         placement = self._placement(path)
         return (
             placement.season,
             placement.episode,
             placement.episode_count,
-            label_3d(path.rpartition('/')[2]),
+            self._label(path, self._rule_title(placement)),
         )
 
     @cached_property
@@ -1572,7 +1642,8 @@ class Tidy(_Tidy):
     def _follows_held(self, path: str) -> bool:
         """Return whether the saved file `path` other than a video names
         only videos of `_held_stems` (`_named_stems`)."""
-        raise NotImplementedError
+        stems = self._named_stems(path)
+        return bool(stems) and stems <= self._held_stems
 
     def _named_stems(self, path: str) -> frozenset[str]:
         """Return the path without extension of each video that the name of
@@ -1580,25 +1651,57 @@ class Tidy(_Tidy):
         that starts the name, or else each video of its episode code. A
         subtitle or a thumb without a code names the only video there. The
         name of a folder in a subtitle folder goes before the file name."""
-        raise NotImplementedError
+        placement = self._placement(path)
+        folder = _code(path, placement)[0]
+        parts = path.removeprefix(f'{folder}/').split('/')
+        name = parts[1] if len(parts) > 2 else parts[-1]
+        beside = self._folder_stems.get(folder, {})
+        stems = [
+            stem
+            for stem in beside
+                if f'{folder}/{name}.'.startswith((f'{stem}.', f'{stem}-'))
+        ]  # fmt: skip
+        if stems:
+            return frozenset([max(stems, key=len)])
+        release = ReleaseName(name)
+        wanted = (release.season, release.episode)
+        if None in wanted:
+            alone = len(beside) == 1 and placement.kind in _FOLLOWERS
+            return frozenset(beside if alone else ())
+        return frozenset(
+            stem for stem, code in beside.items() if code == wanted
+        )
 
     @cached_property
     def _folder_stems(self) -> dict[str, dict[str, _Code]]:
         """The videos of `_stem_codes` in each folder that holds a video, by
         the path of the folder."""
-        raise NotImplementedError
+        folders: dict[str, dict[str, _Code]] = {}
+        for stem, code in self._stem_codes.items():
+            folders.setdefault(stem.rpartition('/')[0], {})[stem] = code
+        return folders
 
     @cached_property
     def _stem_codes(self) -> dict[str, _Code]:
         """The season and the episode of each saved video below the target
         folder, by its path without extension."""
-        raise NotImplementedError
+        return {
+            path.rpartition('.')[0]: _code(path, self._placement(path))[1:]
+            for path in self._files
+                if is_video(path)
+        }  # fmt: skip
 
     @cached_property
     def _held_stems(self) -> frozenset[str]:
         """The path without extension of each video that keeps its name for
         its 3D label (`_held_step`)."""
-        raise NotImplementedError
+        return frozenset(
+            path.rpartition('.')[0]
+            for path in self._files
+                if is_video(path)
+                and not self._in_extras(path)
+                and self._step(path).is_kept
+        )  # fmt: skip
 
     def _orphan(self, path: str, placement: Placement) -> bool:
         """Return whether the saved file `path` of `placement` follows a
@@ -1787,30 +1890,61 @@ class FilmTidy(_Tidy):
                 other=self._name_owner,
             )
             return printed(fields)
+        if self._label_fault:
+            return (
+                f'question: {escaped(self._copies[0])} is a 3D copy, and '
+                f'check refuses its label {self._label}: {self._label_fault}'
+            )
+        if self._bare_3d:
+            return (
+                f'question: {escaped(self._copies[0])} holds the word 3D, '
+                f'and tidy reads no layout from it: {self._layout_way}, or '
+                "take the word out, then run 'inspect scan' and 'tidy' again"
+            )
         return super().question
 
     @property
     def _bare_3d(self) -> bool:
         """Whether the name of the video of the film holds the word `3d`
         outside the title and gives no label. Raises as `_entry` does."""
-        raise NotImplementedError
+        words = _untitled(self._copies[0], (self._entry.title,)).split('.')
+        return not self._label and '3d' in words
 
     @property
     def _layout_way(self) -> str:
         """The step that gives the video of the film a 3D label: a name with
         the layout, or `_part_way` for a film name with a 3D part."""
-        raise NotImplementedError
+        if count_3d_parts(self._movie):
+            return self._part_way
+        return (
+            'give the video the name of the film and the layout, such as '
+            f"'{self._movie}.3d.hsbs'"
+        )
 
     @property
     def _part_way(self) -> str:
         """The way out of a film name with a 3D part."""
-        raise NotImplementedError
+        return (
+            f'the name {self._movie} holds a 3D part; write the rule of the '
+            'film by hand, with the key label, such as 3d.hsbs, and a movie '
+            'name that holds the year and no 3D part, for the video name '
+            '<folder>.<label>'
+        )
 
     @property
     def _label_fault(self) -> str:
         """The reason why `check` refuses the 3D label of the video of the
         film, with the way out, or ''. Raises as `_entry` does."""
-        raise NotImplementedError
+        if not self._label:
+            return ''
+        if FolderName(self._movie).year is None:
+            return (
+                'the cache holds no year of the film; look up the film with '
+                "its year and hand over the answer with 'lookup take'"
+            )
+        if count_3d_parts(self._movie):
+            return self._part_way
+        return ''
 
     @property
     def _owner_way(self) -> str:
@@ -1895,25 +2029,32 @@ class FilmTidy(_Tidy):
 
     @property
     def _label(self) -> str:
-        """The 3D label of the name of the video of the film, or '' where
-        `check` refuses a 3D copy: when the library name of the film holds
-        no year, or holds a 3D part."""
-        if FolderName(self._movie).year is None or count_3d_parts(self._movie):
-            return ''
-        return label_3d(self._copies[0].rpartition('/')[2])
+        """The 3D label of the name of the video of the film
+        (`_hand_label`, or else `_label_beside`)."""
+        return self._hand_label or _label_beside(
+            self._copies[0], (self._entry.title,)
+        )
 
     @property
     def _hand_label(self) -> str:
         """The 3D label of a video that a rule by hand names: the name of
         its folder, which holds the year and no 3D part, then the label. It
         is '' for a name of another form."""
-        raise NotImplementedError
+        folder = slug(self._name)
+        label = self._video_stem.removeprefix(f'{folder}.')
+        by_hand = (
+            label != self._video_stem
+            and is_3d_label(f'.{label}')
+            and FolderName(folder).year is not None
+            and not count_3d_parts(folder)
+        )
+        return label_3d(label) if by_hand else ''
 
     @property
     def _video_stem(self) -> str:
         """The words of the name of the video of the film, without its
         extension."""
-        raise NotImplementedError
+        return slug(self._copies[0].rpartition('/')[2].rpartition('.')[0])
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
@@ -1928,8 +2069,14 @@ class FilmTidy(_Tidy):
 
     @cached_property
     def _movie(self) -> str:
-        """The library name of the film. Raises as `_entry` does."""
-        return self._film_folder.library_name(self._entry)
+        """The library name of the film, or the name of the target folder
+        when `check` refuses the 3D label beside a title with a 3D part and
+        the video has a name by hand (`_hand_label`). Raises as `_entry`
+        does."""
+        name = self._film_folder.library_name(self._entry)
+        if self._hand_label and count_3d_parts(name):
+            return slug(self._name)
+        return name
 
     def _step(self, path: str) -> '_Step':
         """Return the step of the saved file `path` below the target
@@ -2096,39 +2243,63 @@ class _Step(NamedTuple):
 def _label_beside(path: str, titles: tuple[str, ...]) -> str:
     """Return the 3D label of the name of the file `path`. A word of a
     title of `titles` is no word of a label (`_untitled`)."""
-    raise NotImplementedError
+    return label_3d(_untitled(path, titles))
 
 
 def _untitled(path: str, titles: tuple[str, ...]) -> str:
     """Return the words of the name of the file `path`, joined by dots, with
     the word `x` in place of each title of `titles` (`_without_title`)."""
-    raise NotImplementedError
+    name = re.sub(r'[\[\](){},;]', ' ', path.rpartition('/')[2])
+    words = slug(name).replace('-', '.')
+    for title in filter(None, map(slug, titles)):
+        words = _without_title(words, title.replace('-', '.'))
+    return words
 
 
 def _without_title(words: str, title: str) -> str:
     """Return `words` with the word `x` in place of the first copy of the
     words `title`, or, without a copy, of each layout word of `title`. Such a
     word gives no label by itself."""
-    raise NotImplementedError
+    copy = rf'(?<![^.]){re.escape(title)}(?![^.])'
+    if re.search(copy, words):
+        return re.sub(copy, 'x', words, count=1)
+    layouts = {word for word in title.split('.') if label_3d(f'3d.{word}')}
+    return '.'.join(
+        'x' if word in layouts else word for word in words.split('.')
+    )
 
 
 def _library_words(path: str) -> str:
     """Return the words after the episode code of the name of the video
     `path`, or '' for a name that is no library name (`_LIBRARY_STEM`)."""
-    raise NotImplementedError
+    stem = path.rpartition('/')[2].rpartition('.')[0]
+    found = _LIBRARY_STEM.fullmatch(stem)
+    return found[1] if found else ''
 
 
 def _label_lead(words: str, title: str) -> str:
     """Return the words between `title` and the 3D part that ends `words`,
     or '' for words of another form or with 2 3D parts after the title."""
-    raise NotImplementedError
+    tail = words.removeprefix(f'{title}.')
+    if (
+        tail == words
+        or count_3d_parts(tail) > 1
+        or not is_3d_label(f'.{tail}')
+    ):
+        return ''
+    return '.'.join(tail.split('.')[:-2])
 
 
 def _hand_keys(words: str) -> tuple[str, str]:
     """Return the title and the label that a rule by hand gives for the
     `words` of a library name, or 2 empty texts. `plan` takes a label without
     a title only in the old order, such as `hsbs.3d`."""
-    raise NotImplementedError
+    if count_3d_parts(words) != 1 or not is_3d_label(f'.{words}'):
+        return '', ''
+    title = '.'.join(words.split('.')[:-2])
+    if title:
+        return title, label_3d(words)
+    return ('', words) if words.endswith('.3d') else ('', '')
 
 
 def _label_key(label: str) -> str:
