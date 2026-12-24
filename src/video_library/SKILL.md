@@ -67,7 +67,9 @@ description: Read this guide before the first video-library command of a run.
   `tidy movies/<x>` plans 1 film folder, named `<title>.<year>`, the same way.
   When Kodi does not read that name whole, such as `tale.3d.2001`, it asks for
   a rule by hand with another `movie` name, and for a pin of that name. Later
-  runs keep the name of the folder.
+  runs keep the name of the folder. `identify` and `add` ask the same for an
+  arrival, file it under the name by hand of a held folder, or ask for `tidy`
+  on a held folder that needs such a name.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule on it.
 - Branch on the exit code:
   - 0: the command passed or finished.

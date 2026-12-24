@@ -3490,8 +3490,9 @@ question: the library holds the film at another name:
   give the arrival name the year of the folder
 question: the library holds the film at another name:
   leave the year out of the arrival name
-question: the library holds the film at another name:
-  write the rule by hand with movie = "<folder>"
+question: the library holds the film, and Kodi does not read its library name
+  whole: run tidy on the folder and answer its question, then run identify
+  again
 question: the library holds the film in a collection:
   give the --custom-collection of its path, and the --order where its name
   has one
@@ -3530,6 +3531,8 @@ question: the year word of a folder does not tell its show:
   lookup pin --kind tv --name <words>.<year> --id <id>
 question: another show holds the folder of this name: write the rule by hand
 question: no letter or digit in the cache title: write the rule by hand
+question: the database title '<title>' gives the film the name <name>, and
+  Kodi reads '<words>' <year> from it: write the rule of the film by hand
 question: the walk of the folder stops: give an arrival folder
 question: the catalog refuses the rule: change the flag
 question: the name or the cache stops: fix what the stop names
@@ -3593,6 +3596,12 @@ answer with the year to tell them apart.
 `identify` trusts each entry of the cache folder, so keep that folder where
 only the account of the run can write.
 
+Kodi cuts some film names, such as `tale.3d.2001` of the film `Tale 3D`. When
+the library does not hold such a film, `identify` asks for a name by hand, and
+`add` writes no plan. Write the rule of the arrival by hand for `plan`, with a
+name that the question describes, and then pin that name. The next arrival
+joins the folder when `tidy` keeps its name.
+
 When the library holds the film, a question on each of its folders names
 the next step. Before you give `--label`, compare the folder of the `new`
 record with the field `path=`: when they differ, the copy gets another
@@ -3603,14 +3612,22 @@ folder. Scan the library again after a step that changes it:
 - `tidy` gives the folder another name, such as `movies/Film X (2001)`:
   run `tidy` on that folder and apply its plan. `--label` does not end
   this question, because the copy would get a second folder of the film.
-- The title of the film holds a 3D part, such as `3D Tab Tale`, and a 3D copy
-  outside a collection has a name by hand, with the year of the film and
-  without a 3D part, such as `movies/tale.2001/tale.2001.3d.hsbs.mkv`. `tidy`
-  keeps that name, but asks about the year when the cache entry has none.
-  Write the rule of the arrival by hand, with the folder name as `movie`, the
-  `tmdb` of the film, and a `label` where another copy has the plain name.
-  `identify` asks this at each arrival, because it reads no catalog, and the
-  rule by hand files the arrival.
+- Kodi does not read the library name of the film whole, and the folder has no
+  name by hand, such as `movies/tale.3d.2001` or `movies/Tale 3D (2001)`: run
+  `tidy` on that folder and answer its question, then run `identify` again.
+  `--label` does not end this question. The arrival gets no question of its own
+  name once the folder has a name by hand and the pin of that name, because it
+  joins that folder. Before that, `identify` can print a question on the folder
+  and a question on the name of the arrival. Answer the question on the folder
+  first: a name by hand for the arrival gives a second folder of the film.
+  `tidy` stops at a folder in a collection and at a folder of 2 or more videos,
+  so it gives such a folder no name by hand.
+- The folder has a name by hand that `tidy` keeps, such as
+  `movies/tale.2001/tale.2001.3d.hsbs.mkv` for the title `3D Tab Tale`, or
+  `movies/tale.three-d.2001` for the title `Tale 3D` (see "The 3D label of a
+  held name"): the arrival takes that name and joins the folder. Give
+  `--label` for the second copy. `identify` finds the folder by the pin of its
+  name.
 - Another folder has the library name, beside the folder or at the new path:
   merge the 2 folders by hand. `--label` ends this question when the copy
   joins a folder with the library name.
