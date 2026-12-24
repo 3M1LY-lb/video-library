@@ -257,15 +257,24 @@ class FilmFolderTests(TestCase):
         held_entries.assert_called_with(t.cache, 'movie', 'F', 2049)
         t.cache.pin_names.assert_called_with('movie', 1001)
 
+    @patch.object(film_folder.FilmFolder, 'has_year_word', autospec=True)
     @patch(f'{SRC}.FilmTitle', autospec=True)
-    def test_library_name(t, film_title: Mock) -> None:
+    def test_library_name(t, film_title: Mock, has_year_word: Mock) -> None:
         entry = Mock(spec=film_folder.Entry, title='F 1', year=2002)
         t.film_folder._name_read = ('F1', '2001')
+        for label, is_year_word, year in (
+            ('gives the year of the name', False, 2001),
+            ('gives no year for a year word', True, None),
+        ):
+            with t.subTest(label):
+                has_year_word.return_value = is_year_word
 
-        ret = t.film_folder.library_name(entry)
+                ret = t.film_folder.library_name(entry)
 
-        t.assertEqual(ret, film_title.return_value.name)
-        film_title.assert_called_once_with('F 1', 2002, 2001)
+                t.assertEqual(ret, film_title.return_value.name)
+                film_title.assert_called_with('F 1', 2002, year)
+
+        has_year_word.assert_called_with(t.film_folder, entry)
 
 
 class FilmVideosTests(TestCase):

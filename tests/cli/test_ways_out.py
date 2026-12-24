@@ -338,6 +338,25 @@ class WaysOutTests(TestCase):
         t.assert_settled(ret)
         t.assertTrue(Path(ret.args[-1]).exists())
 
+    def test_identify_film_year_word_of_another_name(t) -> None:
+        films = [
+            film_document({'title': 'Film X', 'original_title': 'Old 2049'})
+        ]
+        t.write_films(['movies/old.2049'], films)
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify('Film.X')
+
+        t.assertEqual(
+            re.findall('question: .*: (.*)\tpath=', asked.stdout),
+            ['rename its folder by hand to film.x'],
+        )
+
+        t.write_films(['movies/film.x'], films)
+        ret = t.identify('Film.X', '--label', 'extended')
+
+        t.assert_settled(ret)
+
     def test_identify_film_year_word_of_its_year(t) -> None:
         films = [film_document({'title': 'Film 2049', 'year': 2049})]
         t.write_films(['movies/film.2049'], films)
