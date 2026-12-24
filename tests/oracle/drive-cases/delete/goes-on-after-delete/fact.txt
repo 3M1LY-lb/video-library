@@ -1,0 +1,1 @@
+A delete goes on after a stop between the delete and its done line.

@@ -1,0 +1,1 @@
+A file whose size a change by hand altered after the listing refuses the delete.

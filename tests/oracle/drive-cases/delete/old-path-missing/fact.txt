@@ -1,0 +1,1 @@
+A listed file that a change by hand removed refuses the delete.

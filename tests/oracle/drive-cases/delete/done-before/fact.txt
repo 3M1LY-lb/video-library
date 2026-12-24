@@ -1,0 +1,1 @@
+A second delete with the same journal finds the row done before. Known limit: the dry run counts the row as 1 file, and the real run as 0 files.
