@@ -1605,7 +1605,10 @@ class Tidy(_Tidy):
     def _rule_title(self, placement: Placement) -> str | None:
         """Return the title of the rule of the video of `placement`:
         `_whole_title`, or else the title of its first episode, or None for
-        an episode that the cache lacks."""
+        an episode that the cache lacks and for a video without an episode
+        code."""
+        if placement.episode is None:
+            return None
         whole = self._whole_title(placement)
         if whole is not None:
             return whole
