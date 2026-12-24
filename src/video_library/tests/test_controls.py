@@ -9,6 +9,7 @@ from video_library.controls import (
     escaped,
     quoted,
     quoted_if_needed,
+    quoted_list,
     typed,
     visible,
 )
@@ -47,6 +48,26 @@ class TypedTests(TestCase):
         ):  # fmt: skip
             with t.subTest(name):
                 ret = typed(value, cut)
+                t.assertEqual(ret, expected)
+
+
+class QuotedListTests(TestCase):
+    """Unit tests for video_library.controls.quoted_list."""
+
+    def test_quoted_list(t) -> None:
+        for name, names, expected in (
+            ('shows 1 name', ['tale'], 'tale'),
+            ('shows a list of the length of the cut', ['ab', 'cdef'],
+             'ab, cdef'),
+            ('counts the names past the cut', ['ab', 'cdefg', 'h'],
+             'ab and 2 more'),
+            ('cuts by the length of the forms', ['ab', 'c d'],
+             'ab and 1 more'),
+            ('shows a long first name with its cut', ['long tale', 'b'],
+             "'long tal'... and 1 more"),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = quoted_list(names, 8)
                 t.assertEqual(ret, expected)
 
 

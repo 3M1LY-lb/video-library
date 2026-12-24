@@ -17,7 +17,8 @@ bytes when the tool writes it again.
 `quoted_if_needed` and `quoted` give the form of an outside value in a
 sentence of the tool. Without a cut, two different values have two
 different forms. `typed` does this for a value that is a text or another
-type. A cut keeps the start of a long value, with `...` behind the form.
+type, and `quoted_list` for a list of names. A cut keeps the start of a long
+value, with `...` behind the form. A cut list ends with `and <n> more`.
 """
 
 import re
@@ -71,6 +72,27 @@ def typed(value: object, cut: int | None = None) -> str:
     if mark and isinstance(value, bytes | dict | list):
         return _fitting(_starts(value), cut)[-1] + mark
     return form[:cut] + mark
+
+
+def quoted_list(names: list[str], cut: int) -> str:
+    """Return a list of paths or other names for a line of the tool.
+
+    Parameters
+    ----------
+    names
+        The names, 1 or more.
+    cut
+        The most characters of 1 name, and of the forms of all names.
+
+    Returns
+    -------
+    str
+        The first names, each in the form that `quoted_if_needed` gives,
+        with `, ` between 2. The list ends at the last name that fits in
+        `cut` characters, and `and <n> more` counts the others. It always
+        shows the first name.
+    """
+    raise NotImplementedError
 
 
 def quoted_if_needed(text: str, cut: int | None = None) -> str:
