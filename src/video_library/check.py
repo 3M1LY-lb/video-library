@@ -1520,13 +1520,15 @@ def _order_tag(folder: str, stems: list[str]) -> str | None:
     """Return the order tag of the film folder of a collection: the part of
     the folder name before the movie of one of its video `stems`, '' when
     the folder name is that movie, or None when no stem fits. The movie is
-    a whole stem, or a stem without the words of its label."""
+    a whole stem, a stem without the words of its label, or the title and
+    the year that Kodi reads from a stem."""
     name = folder.rpartition('/')[2]
     movies = [
         '.'.join(words[:count])
         for words in [stem.split('.') for stem in stems]
         for count in range(len(words), 0, -1)
     ]  # fmt: skip
+    movies += [_read_movie(stem) for stem in stems]
     if name in movies:
         return ''
     for movie in movies:
@@ -1538,7 +1540,8 @@ def _order_tag(folder: str, stems: list[str]) -> str | None:
 def _read_movie(stem: str) -> str:
     """Return the title and the year that Kodi reads from `stem` in the form
     of a folder name: dotted words, and no year word without a year."""
-    raise NotImplementedError
+    title, year = clean_title(stem)
+    return '.'.join(f'{title} {year}'.split())
 
 
 def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:

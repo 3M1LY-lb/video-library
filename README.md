@@ -2310,7 +2310,9 @@ files:
   movies/x/10.film.one.2001; give the film
   an order tag of 3 digits, a dot and 1 digit, such as 090.0`. The order
   tag is the part of the folder name before the movie name of one of its
-  videos. A folder name that is the movie name holds no order tag.
+  videos. A folder name that is the movie name holds no order tag. The movie
+  name of the video `film.one.2001-dc.mkv` is `film.one.2001`, as Kodi
+  reads it.
 - `check` refuses a film folder of a collection that holds no video, such
   as a kept folder that holds only a subtitle, with `no video in the film
   folder: movies/x/020.0.film.two.2002; move a video of the film that fits
