@@ -343,8 +343,10 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
     @patch.object(apply.DriveRun, '_check_previews', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
+    @patch.object(apply.DriveRun, '_leftovers', new_callable=PropertyMock)
     def test_undo(
         t,
+        leftovers: MagicMock,
         check_journal: MagicMock,
         check_previews: MagicMock,
         undo_rows: MagicMock,
@@ -358,6 +360,7 @@ class DriveRunTests(TestCase):
     ) -> None:
         drive = drive_model.return_value
         drive.names.return_value = []
+        leftovers.return_value = ['new/scratch']
         undo_failures.return_value = []
         t.drive_run._journal = Mock(spec=apply.Journal)
         doubles = {
@@ -392,6 +395,9 @@ class DriveRunTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'dry run found 3 problems, nothing changed',
+            )
+            drive_model.assert_called_once_with(
+                t.drive_run._drive, ['new/scratch']
             )
             t.assertEqual(
                 steps.mock_calls,

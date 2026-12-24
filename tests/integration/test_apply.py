@@ -2186,6 +2186,25 @@ class DriveRunTests(TestCase):
                 ),
             )
 
+    def test_undo_dry_run_scratch_file(t) -> None:
+        row = Row('create', '', 'shows/x/INFO.yaml', '')
+        partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+        before = tree(t.root)
+        t.stop('apply', 'start', row)
+        with t.paths['journal'].open('a') as journal:
+            journal.write(entry_line('start', row))
+        partial.write_bytes(b'fil')
+
+        dry = t.dry_undo(ROWS)
+        real = t.lines_and_stop(t.make(ROWS).undo(real=True))
+
+        t.assertEqual(
+            real[0][-2:],
+            ['remove new folder: shows/x', 'remove new folder: shows'],
+        )
+        t.assertEqual(tree(t.root), before)
+        t.assertEqual(dry, real)
+
     def test_undo(t) -> None:
         list(t.drive_run.apply(real=True))
         list(t.drive_run.delete())
