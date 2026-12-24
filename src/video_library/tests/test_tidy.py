@@ -1179,12 +1179,9 @@ class _TidyTests(TestCase):
             t.assertEqual(ret, 'shows/Show.X/extras/a.sfv')
 
     @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
-    @patch(f'{SRC}._Tidy._files', new_callable=PropertyMock)
-    def test__stem_video(
-        t, _files: PropertyMock, _extra_placement: Mock
-    ) -> None:
+    def test__stem_video(t, _extra_placement: Mock) -> None:
         extras = 'shows/Show.X/extras'
-        _files.return_value = [f'{extras}/a.pdf', f'{extras}/a.mkv']
+        t.tidy._stem_videos = {f'{extras}/a': f'{extras}/a.mkv'}
         for label, name, kind, video in (
             ('finds the video of an image', 'a-b.jpg', 'image', 'a.mkv'),
             ('finds the video of a thumb', 'a-thumb.jpg', 'thumb', 'a.mkv'),
@@ -1202,6 +1199,23 @@ class _TidyTests(TestCase):
                 ret = t.tidy._stem_video(f'{extras}/{name}')
 
                 t.assertEqual(ret, video and f'{extras}/{video}')
+
+    @patch(f'{SRC}._Tidy._folder_videos', new_callable=PropertyMock)
+    def test__stem_videos(t, _folder_videos: PropertyMock) -> None:
+        _folder_videos.return_value = {
+            'x': ['x/a.mkv', 'x/a.mp4', 'x/b.c.avi'],
+            'x/y': ['x/y/a.mkv'],
+        }
+
+        first = t.tidy._stem_videos
+        second = t.tidy._stem_videos
+
+        t.assertEqual(
+            first,
+            {'x/a': 'x/a.mkv', 'x/b.c': 'x/b.c.avi', 'x/y/a': 'x/y/a.mkv'},
+        )
+        t.assertIs(second, first)
+        _folder_videos.assert_called_once_with()
 
     @patch(f'{SRC}.matching_video', autospec=True)
     def test__subtitle_video(t, matching_video: Mock) -> None:

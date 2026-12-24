@@ -1244,15 +1244,18 @@ class _Tidy:
             stem = placement.image_owner
         else:
             return ''
-        return next(
-            (
-                video
-                for video in self._files
-                    if is_video(video)
-                    and video.rpartition('.')[0] == stem
-            ),
-            '',
-        )  # fmt: skip
+        return self._stem_videos.get(stem, '')
+
+    @cached_property
+    def _stem_videos(self) -> dict[str, str]:
+        """The path of each video of `_folder_videos` by its path without
+        the extension. Of 2 videos with 1 such path, the first in the save
+        file counts."""
+        return {
+            video.rpartition('.')[0]: video
+            for videos in self._folder_videos.values()
+            for video in reversed(videos)
+        }
 
     def _in_extras(self, path: str) -> bool:
         """Return whether the saved file `path` lies below `extras/` of the
@@ -1301,11 +1304,7 @@ class _Tidy:
     def _videos(self) -> frozenset[str]:
         """The path of each saved video below the target folder without
         its extension, the form of a listed video of `Placement`."""
-        return frozenset(
-            path.rpartition('.')[0]
-            for path in self._files
-                if is_video(path)
-        )  # fmt: skip
+        return frozenset(self._stem_videos)
 
     def _owner(self, name: str) -> str:
         """Return the other folder of `_other_folders` whose name has the
