@@ -2030,9 +2030,9 @@ class Tidy(_Tidy):
         count = len(self._unread_titles)
         videos = '1 video holds' if count == 1 else f'{count} videos hold'
         return (
-            f'note: {videos} words that tidy cannot keep, and the plan gives '
-            'the database title: to give another title, set the key title of '
-            'the rule of the video in catalog.toml, then run plan'
+            f'note: {videos} words that tidy cannot keep, and the new name '
+            'lacks them: to give another title, set the key title of the rule '
+            'of the video in catalog.toml, then run plan'
         )
 
     @property
@@ -2047,10 +2047,10 @@ class Tidy(_Tidy):
 
     def _loses_words(self, path: str) -> bool:
         """Return whether the video `path` has no `_held_title` and gets a
-        database title that lacks a word of its name after the code
-        (`ReleaseName.other_words`). A word of its 3D label is no lost word.
-        A video that keeps its name, and a video of a code that the cache
-        lacks, lose no word."""
+        title that lacks a word of its name after the code
+        (`ReleaseName.other_words`). For a code that the cache lacks, that is
+        the title of its placement. A word of its 3D label is no lost word,
+        and a video that keeps its name loses no word."""
         placement = self._placement(path)
         if (
             placement.episode is None
@@ -2059,13 +2059,12 @@ class Tidy(_Tidy):
         ):
             return False
         title = self._rule_title(placement)
-        if title is None:
-            return False
+        given = placement.title if title is None else slug(title)
         words = ReleaseName(path.rpartition('/')[2]).other_words
         if _drops_sign(words) or symbol_note(words, 'title'):
             return True
-        given = f'{slug(title)}.{self._label(path, title)}'
-        return not {*slug(words).split('.')} <= {'', *given.split('.')}
+        kept = f'{given}.{self._label(path, title)}'
+        return not {*slug(words).split('.')} <= {'', *kept.split('.')}
 
     @property
     def _unlisted_note(self) -> str:
