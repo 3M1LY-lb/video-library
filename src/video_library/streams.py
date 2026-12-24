@@ -159,6 +159,17 @@ class StreamTable:
         }  # fmt: skip
 
     @cached_property
+    def _double_rows(self) -> list[tuple[str, int, int]]:
+        """Each path that more than 1 row names, with the line numbers of
+        its first 2 rows."""
+        raise NotImplementedError
+
+    @cached_property
+    def _row_numbers(self) -> dict[str, list[int]]:
+        """The line numbers of the rows of each path."""
+        raise NotImplementedError
+
+    @cached_property
     def _unchecked_rows(self) -> dict[int, 'StreamRow']:
         """The stream rows by line number, before the checks."""
         return {

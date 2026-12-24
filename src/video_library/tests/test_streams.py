@@ -222,6 +222,7 @@ class StreamTableTests(TestCase):
             )
 
         t.stream_table._pathless_rows = []
+        t.stream_table._double_rows = []
         for label, names, returns, missing, short, expected in (
             (
                 'gives the columns to an empty first line',
@@ -280,6 +281,18 @@ class StreamTableTests(TestCase):
                 ret = t.stream_table._fault
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('names the first double path in its escape form'):
+            vars(t.stream_table).pop('_fault', None)
+            t.stream_table._double_rows = [('a\x1b', 2, 4), ('b', 3, 5)]
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(
+                ret,
+                'the streams file names a path twice: a\\x1b; keep 1 of line '
+                '2 and line 4',
+            )
 
     def test__return_lines(t) -> None:
         for label, lines, expected in (
@@ -371,6 +384,24 @@ class StreamTableTests(TestCase):
         ret = t.stream_table._fields
 
         t.assertEqual(ret, {3: ['1', '2'], 4: ['', '']})
+
+    def test__double_rows(t) -> None:
+        t.stream_table._row_numbers = {'a': [2, 4, 6], 'b': [3], 'c': [5, 7]}
+
+        ret = t.stream_table._double_rows
+
+        t.assertEqual(ret, [('a', 2, 4), ('c', 5, 7)])
+
+    def test__row_numbers(t) -> None:
+        t.stream_table._unchecked_rows = {
+            2: row_of('a'),
+            4: row_of('b'),
+            5: row_of('a'),
+        }
+
+        ret = t.stream_table._row_numbers
+
+        t.assertEqual(ret, {'a': [2, 5], 'b': [4]})
 
     @patch(f'{SRC}.StreamRow', autospec=True)
     def test__unchecked_rows(t, stream_row: Mock) -> None:
