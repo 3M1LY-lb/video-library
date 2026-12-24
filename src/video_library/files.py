@@ -358,8 +358,8 @@ class PlanFolder:
             The text of each preview file by its path below `preview`.
         new
             Whether the plan folder must not exist yet. A failed write then
-            removes the folder. By default the write also takes a folder
-            that exists.
+            removes what it added, and the folder when it is empty. By
+            default the write also takes a folder that exists.
 
         Raises
         ------
@@ -379,7 +379,9 @@ class PlanFolder:
             self._fill(files, preview, made, new)
         except BaseException:
             if new:
-                shutil.rmtree(self._path, ignore_errors=True)
+                # The call keeps a folder that holds a file.
+                with suppress(OSError):
+                    self._path.rmdir()
             raise
 
     def _make(self, new: bool) -> bool:
@@ -409,10 +411,15 @@ class PlanFolder:
             with _open_folder(
                 self._path, os.O_NOFOLLOW if made else 0
             ) as root:
-                if made:
-                    self._share(root)
-                self._check_folders(root, preview)
-                self._write(root, files, preview)
+                try:
+                    if made:
+                        self._share(root)
+                    self._check_folders(root, preview)
+                    self._write(root, files, preview)
+                except BaseException:
+                    if new:
+                        self._remove(root)
+                    raise
         except BadFile as error:
             raise BadFile(
                 f'bad plan folder {escaped(str(self._path))}: {error}'
@@ -475,6 +482,7 @@ class PlanFolder:
             with folder_below(root, path.parent) as above:
                 try:
                     os.mkdir(path.name, dir_fd=above)
+                    self._added.append((os.rmdir, path))
                 except FileExistsError:
                     made = False
             with folder_below(root, path) as folder:
@@ -495,18 +503,27 @@ class PlanFolder:
         try:
             with folder_below(root, path.parent) as folder:
                 write_whole(target, text.encode(), noun, folder=folder)
+                # A write that stops before its rename gets no record,
+                # because the file at its name can belong to another program.
+                self._added.append((os.unlink, path))
         except IsADirectoryError as error:
             raise IsADirectoryError(
                 error.errno, error.strerror, str(target)
             ) from error
         except FlushError:
+            self._added.append((os.unlink, path))
             raise
 
     def _remove(self, root: int) -> None:
         """Remove each file and folder that the write added below the open
         plan folder `root`, the last one first. A folder that holds a file
         of another program stays."""
-        raise NotImplementedError
+        for remove, path in reversed(self._added):
+            with (
+                suppress(OSError, BadFile),
+                folder_below(root, path.parent) as folder,
+            ):
+                remove(path.name, dir_fd=folder)
 
 
 def _check_inside(path: str, place: str) -> None:

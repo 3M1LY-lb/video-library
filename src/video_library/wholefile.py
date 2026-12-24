@@ -78,7 +78,7 @@ def write_whole(
         The open of the folder, a write, the rename or a flush fails. A
         failure before the rename removes the temporary file and keeps
         the old file. A failure to flush the folder comes after the
-        rename, and the new file stands.
+        rename as a `FlushError`, and the new file stands.
     """
     temporary = f'.{path.name}.{token_hex(8)}'
     try:
@@ -115,7 +115,7 @@ def write_whole(
         try:
             os.fsync(folder)
         except OSError as error:
-            raise OSError(
+            raise FlushError(
                 f'{noun} written: {escaped(str(path))}; the flush of its '
                 f'folder failed: {error}'
             ) from error
