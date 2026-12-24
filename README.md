@@ -1512,8 +1512,8 @@ changes no mode and no owner.
   make a name too long. `held_titles = true` writes the line
   `held_titles: true` in the new `INFO.yaml` of the show, and
   `held_titles = false` leaves it out. A rule without the key keeps the line
-  of the old `INFO.yaml` of the folder. `plan` only carries this line: no
-  command gives the held titles yet. `plan` stops at the key on a rule of a
+  of the old `INFO.yaml` of the folder. `plan` only carries this line, and
+  [`tidy`](#tidy) follows it. `plan` stops at the key on a rule of a
   film or on a rule without `show`, such as with `held_titles with movie in
   the rule '^staging/one/': only the rule of a show takes the key; take it
   out of the rule`. It stops when two rules give two values to one folder,
@@ -1866,12 +1866,18 @@ changes no mode and no owner.
   file can hold a TMDb id. A folder that leaves the library whole is the
   exception: no video stays in it, no video or renamed kept file moves to
   another folder, and it gets no new file, so its old file goes with it.
-  A missing copy stops `plan`,
-  such as with
-  `[Errno 2] No such file or directory: '<copy path>'`, and so does an
-  unreadable one, such as with `cannot read line 1 of shows/x/INFO.yaml:
-  'tmdb: 07'`. Add the copy, or correct the old file on the drive and its
-  copy, and run `plan` again.
+  A missing copy stops `plan`, such as with `no file shows/x/INFO.yaml, or
+  no text copy of it: copy the file from the drive to that path below the
+  folder of --texts, or scan the drive again when it does not hold the
+  file`. An empty copy, and a copy whose size is not the size in the
+  listing, stop it too, because such a copy is not the saved file. So does
+  an unreadable copy, such as with `cannot read line 1 of
+  shows/x/INFO.yaml: 'tmdb: 07'; correct the line in the old file and its
+  copy, then scan the drive again`. A stop on a line `held_titles` names a
+  way out of its own: write `held_titles: true` 1 time, or remove the line, then
+  scan the drive again. Add the copy, or correct the old file on the drive
+  and its copy, scan the drive again when the file changed, and run `plan`
+  again.
 - `plan` stops with `files of one name in <INFO.yaml path>: <old paths>`
   when two new videos of one library folder take one file name, such as
   an episode and an extra under `extras/`, because the new `INFO.yaml`
@@ -3621,7 +3627,11 @@ file directly in the film folder or directly in its `extras/` folder,
 with a type that the tool does not know, asks `question: the film folder
 holds a file of an unknown type: --label <word>`. The tool knows a video,
 a subtitle, a `.jpg` or `.png` image, an `.nfo` file, and `INFO.yaml`.
-The plan creates a new `INFO.yaml`. The collection folder, its own files,
+The plan creates a new `INFO.yaml`. It takes values from the old
+`INFO.yaml` on the drive, so the command stops at an empty one, with
+`empty file <path>, or empty text copy of it: copy the file from the drive
+again, or remove an empty file from the drive and scan the drive again`.
+The collection folder, its own files,
 and the other films of the collection keep their paths. The command
 deletes nothing.
 
@@ -3715,7 +3725,8 @@ The command has 4 limits:
 `tidy` writes the listing and the catalog that tidy 1 show folder or 1
 film folder of the library with old names, such as `shows/x` or
 `movies/x`, and 3 more inputs of `plan` without a row. It reads only
-the save file and the TMDb cache. It does not walk a drive, and it does
+the save file, the TMDb cache, and, with `--texts`, the text copy of the
+`INFO.yaml` of the show. It does not walk a drive, and it does
 not use the network. It then prints the `plan` command that reads the 5
 files, unless it asks a question or the plan of its catalog stops.
 
@@ -3763,6 +3774,101 @@ the folder. A line with a command names the folder in the field `path=`
 after a tab. When the cache title of the show holds no Latin letter and no
 digit, the question asks for a rule by hand.
 
+The title of the database wins for the name of an episode, with 1
+exception per show: a show can keep its held titles, the words after the
+episode code in its file names. The line `held_titles: true` in the
+`INFO.yaml` of the show records that choice (see "Inputs"). 2 options set
+or read it:
+
+- `--titles held` uses the held titles, and the plan writes the line.
+- `--titles database` uses the titles of the cache, and the new `INFO.yaml`
+  has no line.
+- `--texts <folder>` without `--titles` follows the line in
+  `<folder>/shows/<name>/INFO.yaml`, a text copy as `plan` reads it. The
+  command reads no other file there, and it reads this one only when the
+  save file lists it. It stops at a copy or at a line that `plan` refuses.
+  After a read without the line, the catalog holds `held_titles = false`,
+  so that `plan` gives the same titles.
+
+Without `--titles` and without `--texts`, the command cannot know the
+choice. The choice can change a name when a held title differs from the
+database, or when the cache lacks the code of a video with a held title.
+When the save file then lists an `INFO.yaml` of the show, the command
+prints 1 question and writes only `listing.tsv`:
+
+```text
+question: the choice of the titles can change the name of 4 of the videos,
+  and tidy did not read the INFO.yaml of the show: give --texts, or
+  --titles held, or --titles database
+```
+
+In each other case without the 2 options, the command uses the titles of the
+cache. In a show that keeps its held titles, these videos have no held
+title. They get the title of the cache, or for a code that the cache lacks
+the words of the old name before its first release word. Some release words,
+such as `remux`, stay in that title, so
+`Show.X.S01E09.Tale.REMUX.1080p-GRP.mkv` gets the title `tale.remux`. These
+are the videos without a held title:
+
+- a video without words after its code;
+- a video whose words hold no letter and no digit of a library name, or
+  hold a letter or a digit that a library name drops, such as one of a
+  non-Latin script;
+- a video whose words make Kodi read a part of the episode, or another
+  episode, from the new name, such as `show.x.s01e01.2.mkv`,
+  `show.x.s01e01.(1).mkv`, or `show.x.s01e01.tale.s01e02.mkv`, because
+  `plan` or `check` refuses that name;
+- a video with a name out of the library form, such as
+  `Show X - S01E01 - A Tale.mkv`, or with a code other than the code that
+  the rule reads.
+
+When the old name of such a video holds, after the code, a word that the
+new name lacks, 1 `note:` line gives the count of these videos. These words
+do not count:
+
+- a release word that the tool knows, such as `1080p` or `remux`, and a
+  CRC32 value in brackets;
+- a word of a 3D label that the new name keeps;
+- the group name after a hyphen or a dot at the end, such as `-GRP`, unless
+  the name holds another group name in square brackets, such as `[GRP]` in
+  `[GRP] Show.X.S01E01.1080p.x264-GRP2.mkv`;
+- 1 word in square brackets directly after the code, with a release word
+  after it, such as `[GRP]` in `Show X - S01E01 [GRP] [1080p].mkv`, because
+  a group name stands there.
+
+Each other word counts: also a word after a release word, another word in
+square brackets, such as `[Tale]` in `Show X - S01E01 [Tale].mkv`, and a
+version mark, such as `v2`. To give such a video another title, set the key
+`title` of its rule in `catalog.toml`, then run `plan`.
+
+A 3D label at the end of the held words goes into the key `label` and not
+into the title: `show.x.s01e01.tale.3d.hsbs.mkv` holds the title `tale`.
+
+A held title that is a placeholder, such as `episode.5`, stays. A video of
+2 or more episodes keeps its held title without a ruling. A video of a code
+that the cache lacks keeps its held title and its ruling. `identify --type
+series` writes no `title` key, so an arrival of such a show takes the title
+of its release name, and a later `tidy` keeps that title. To give the
+arrival another title, set the key `title` in its rule before you plan it.
+A film has no episode title, so `--titles` stops for a folder of `movies/`,
+and `--texts` has no effect there.
+
+After the count lines, 1 `note:` line gives the count of the held titles
+that differ from the database, and says which titles the plan gives. The
+command prints no such line when no title differs and the cache holds each
+code. An empty title of the database differs from a held title. A held
+title with a code that the cache lacks counts too, and the line says so. In
+a show that does not keep its held titles, the plan gives such a video the
+words of its old name before the first release word, but some release words,
+such as `remux`, stay in that title (see above). A video with a cached
+code that keeps its name does not count. With `--texts` and without an
+`INFO.yaml` of the show in the save file, 1 `note:` line says that the
+command read no choice. When the catalog keeps each video of the
+folder at its path (see below), the plan writes no new `INFO.yaml` and
+cannot record the choice of `--titles`. A `note:` line then names the edit
+by hand and the new scan. `--titles database` gets no such line in a
+folder without an `INFO.yaml`, because no line has the same meaning.
+
 `catalog.toml` holds these tables, in this order:
 
 - 1 `[[ruling]]` table per file that the command cannot place. The plan
@@ -3775,11 +3881,12 @@ digit, the question asks for a rule by hand.
 - 1 rule per file that needs a rule of its own. Its `match` takes only
   the path of that file:
   - A video whose old name gives an episode code that the cache holds
-    gets the show keys and the `title` of the cache, and the key `label`
-    when the name holds a 3D label (see "The 3D label of a held name"). A
-    cache title of only the word `Episode` and a number, such as
-    `Episode 5`, letter case ignored, is a placeholder and counts as no
-    title. The name of an episode without a title ends at the code, such as
+    gets the show keys and the `title` of the cache, or its held title in a
+    show that keeps them, and the key `label` when the name holds a 3D
+    label (see "The 3D label of a held name"). A cache title of only the
+    word `Episode` and a number, such as `Episode 5`, letter case ignored,
+    is a placeholder and counts as no title. The name of an episode without
+    a title ends at the code, such as
     `show.x.s01e05.mkv`.
   - A 3D copy of an episode whose label `plan` or `check` refuses, or
     `tidy` cannot read, gets `keep` and a ruling, and each file that
@@ -3822,7 +3929,8 @@ digit, the question asks for a rule by hand.
     `season01.nfo`). The ruling offers to remove the file, or to keep
     it in place because its video comes to that folder.
   - A video of a code that the cache lacks gets the show keys and a
-    ruling. A video of 2 or more episodes gets the title that its
+    ruling. A held title of a show that keeps them comes before the
+    next rules. A video of 2 or more episodes gets the title that its
     episodes share, without a ruling: the title of each when all are
     equal, or the text before their part markers, such as `A` for
     `A (1)` and `A (2)`. That text must be equal, letter case ignored,
@@ -3865,7 +3973,7 @@ digit, the question asks for a rule by hand.
     `INFO.yaml` also ends the stop.
   - `remove` for both files of a pair whose names differ only in letter
     case fails `check`. `remove` for 1 of the 2 is enough.
-  - The command reads no text, so `plan` can still stop at a Kodi `.nfo`
+  - The command reads no `.nfo` text, so `plan` can still stop at a Kodi `.nfo`
     file in `extras/` without its video. In a folder that gets a new name,
     2 subtitles or 2 `.nfo` files whose names differ only in letter case
     get no ruling, and `plan` stops.
@@ -3880,7 +3988,8 @@ digit, the question asks for a rule by hand.
   - A file of `Extras/` in another letter case, or of `extras/` in a season
     folder, gets the ruling of a file outside `extras/`.
 - The show rule of each other file: `show`, `regular_seasons`, and
-  `tmdb` from the cache, without `rest`.
+  `tmdb` from the cache, without `rest`. With a choice of the titles, or
+  after a read of the `INFO.yaml`, the show keys also hold `held_titles`.
 
 The library name of a title holds the words of the title in lower
 case, joined by dots: `a-z`, `0-9`, and a hyphen inside a word. A symbol,
@@ -3940,7 +4049,9 @@ run in memory. `check` refuses such a name. The line names the old path
 of the video and the remedy: in `catalog.toml`, set the key `title` of
 the rule of the video or the key `show` of each rule of the show to a
 shorter text, or for a film the key `movie` of the rule of the film
-folder, then run `plan` again.
+folder, then run `plan` again. For a held title that differs from the
+database, in a show that does not keep its held titles, the line also names
+`--titles held` when the name with the held title fits.
 
 The command also prints 1 `note:` line per title that loses a symbol in
 its name: the title of the show or the film, and the title of each
@@ -3968,8 +4079,8 @@ video-library plan --listing=tidy-x/listing.tsv \
   '--texts=<texts>' --verified-on=2001-02-03 --out=tidy-x/plan
 ```
 
-`--texts` stays a step by hand, because `tidy` reads no file of the
-library: replace `<texts>` with the folder of the text copies, as
+`--texts` stays a step by hand, because the copies follow from
+`listing.tsv`: replace `<texts>` with the folder of the text copies, as
 `plan` reads it (see "Inputs"). Like `listing.tsv` and `catalog.toml`,
 each of the 3 files is a new file in the new folder `--out`: the
 command writes over no file and follows no link. A run with a question
@@ -4041,7 +4152,7 @@ kept video as a TOML text. After the count lines, the command prints 1
 again. Where the old entry has an episode code or a range key over kept
 videos only, put that key in place of the file name. For a range key
 that also covers a placed video, the stop of `plan` names the step. The
-command reads no `INFO.yaml`, so it
+command takes no entry from an `INFO.yaml`, so it
 cannot name such a key, and it cannot tell whether `plan` stops. The
 line stays a comment, because a file name that is not a key of the old
 file stops `plan` with `no entry <name> in <INFO.yaml>`.

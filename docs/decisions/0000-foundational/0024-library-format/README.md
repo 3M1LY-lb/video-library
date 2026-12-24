@@ -29,5 +29,6 @@ that gives each name.
 | 0062 | [Keep a placeholder title out of the name](0062-no-placeholder-title.md) |
 | 0063 | [Record in the `INFO.yaml` of a show that it keeps its held titles](0063-held-titles-per-show.md) |
 | 0066 | [Let `tidy` write the 3D label, and let an open copies case show option b](0066-tidy-writes-the-3d-label.md) |
+| 0067 | [Let the title of the database win, except in a show that keeps its held titles](0067-database-title-wins.md) |
 | 0070 | [Find a held folder by each name of its title, and drop none for a year](0070-find-each-held-folder.md) |
 | 0072 | [Accept 2 videos of `extras/` whose stems meet](0072-stems-that-meet-in-extras.md) |
