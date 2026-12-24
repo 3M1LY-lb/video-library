@@ -32,9 +32,9 @@ SIZE = 'a whole number of bytes, 0 or more'
 TIME = 'a whole number of nanoseconds, 0 or more, or null'
 KIND = 'f for a file or d for a folder'
 LONG_PATH = 'a' * 10000
-CUT_PATH = f'{"a" * 200}...'
-KNOWN_FORMAT = 'format "video-library-batch", version 1'
-READS = 'the tool reads format "video-library-batch", version 1'
+CUT_PATH = f"'{'a' * 200}'..."
+KNOWN_FORMAT = "format 'video-library-batch', version 1"
+READS = "the tool reads format 'video-library-batch', version 1"
 
 
 def entry(
@@ -207,7 +207,14 @@ class SaveFileTests(TestCase):
                 [],
                 ['extra'],
                 KNOWN_FORMAT,
-                f'unknown member "extra"; {DOCUMENT}',
+                f'unknown member extra; {DOCUMENT}',
+            ),
+            (
+                'quotes and cuts a long unknown member',
+                [],
+                [f'a\t{"x" * 39}'],
+                KNOWN_FORMAT,
+                f"unknown member 'a\\t{'x' * 38}'...; {DOCUMENT}",
             ),
             (
                 'refuses another format or version',
@@ -345,12 +352,12 @@ class SaveFileTests(TestCase):
         with t.subTest('names the listing of a new save file'):
             t.save_file._source = Path('listing\x1b.tsv')
             ret = t.save_file._stop_head
-            t.assertEqual(ret, 'bad listing listing\\x1b.tsv')
+            t.assertEqual(ret, "bad listing 'listing\\x1b.tsv'")
 
     def test__name(t) -> None:
         t.save_file._path = Path('batch\x1b.json')
         ret = t.save_file._name
-        t.assertEqual(ret, 'batch\\x1b.json')
+        t.assertEqual(ret, "'batch\\x1b.json'")
 
     def test__missing_members(t) -> None:
         t.save_file._document = {'format': 1, 'files': [], 'extra': 1}
@@ -363,9 +370,14 @@ class SaveFileTests(TestCase):
         t.assertEqual(ret, ['extra', 'more'])
 
     def test__format(t) -> None:
-        t.save_file._document = document(format='other', version=True)
-        ret = t.save_file._format
-        t.assertEqual(ret, 'format "other", version true')
+        for name, version, expected in (
+            ('other', True, "format 'other', version True"),
+            ('a\tb', '1', "format 'a\\tb', version '1'"),
+        ):
+            with t.subTest(expected):
+                t.save_file._document = document(format=name, version=version)
+                ret = t.save_file._format
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.path_problem', autospec=True, return_value='')
     def test__entry(t, path_problem: Mock) -> None:
@@ -374,7 +386,7 @@ class SaveFileTests(TestCase):
         with t.subTest('returns a valid entry'):
             ret = t.save_file._entry(1, entry('a', mtime=0))
             t.assertEqual(ret, entry('a', mtime=0))
-            path_problem.assert_called_once_with('a')
+            path_problem.assert_called_once_with('a', 200)
         for label, value, line in (
             (
                 'refuses an entry that is no object',
@@ -399,22 +411,22 @@ class SaveFileTests(TestCase):
             (
                 'refuses an empty path',
                 entry(''),
-                'files entry 2: path ""; a non-empty text',
+                "files entry 2: path ''; a non-empty text",
             ),
             (
                 'refuses a kind other than f or d',
                 entry('a', kind='x'),
-                f'files entry 2: kind of a: "x"; {KIND}',
+                f"files entry 2: kind of a: 'x'; {KIND}",
             ),
             (
                 'cuts a long value',
                 entry('a', kind='x' * 50),
-                f'files entry 2: kind of a: "{"x" * 39}...; {KIND}',
+                f"files entry 2: kind of a: '{'x' * 40}'...; {KIND}",
             ),
             (
                 'cuts a long path in the line of a kind',
                 entry(LONG_PATH, kind='x'),
-                f'files entry 2: kind of {CUT_PATH}: "x"; {KIND}',
+                f"files entry 2: kind of {CUT_PATH}: 'x'; {KIND}",
             ),
             (
                 'refuses a size below 0',
@@ -424,7 +436,12 @@ class SaveFileTests(TestCase):
             (
                 'refuses a size of true',
                 entry('a', size=True),
-                f'files entry 2: size of a: true; {SIZE}',
+                f'files entry 2: size of a: True; {SIZE}',
+            ),
+            (
+                'refuses a size of text',
+                entry('a', size='1\t'),
+                f"files entry 2: size of a: '1\\t'; {SIZE}",
             ),
             (
                 'refuses a size of 1.0',
@@ -444,7 +461,7 @@ class SaveFileTests(TestCase):
             (
                 'refuses a time of text',
                 entry('a', mtime='1'),
-                f'files entry 2: mtime_ns of a: "1"; {TIME}',
+                f"files entry 2: mtime_ns of a: '1'; {TIME}",
             ),
             (
                 'cuts a long path in the line of a time',
@@ -466,6 +483,11 @@ class SaveFileTests(TestCase):
                     'files entry 2: mtime_ns of a: 9223372036854775808; a '
                     'whole number of nanoseconds, at most 9223372036854775807'
                 ),
+            ),
+            (
+                'refuses facts of text',
+                entry('a') | {'facts': 'x\t'},
+                "files entry 2: facts of a: 'x\\t'; an object",
             ),
             (
                 'refuses facts that are no object',
@@ -496,18 +518,6 @@ class SaveFileTests(TestCase):
                 str(caught.exception),
                 'bad save file batch.json: files entry 3: path problem: a; '
                 'a path inside the root',
-            )
-
-        with t.subTest('cuts a long path in the line of a refused path'):
-            path_problem.return_value = f'path problem: {LONG_PATH}'
-
-            with t.assertRaises(ValueError) as caught:
-                t.save_file._entry(3, entry(LONG_PATH))
-
-            t.assertEqual(
-                str(caught.exception),
-                'bad save file batch.json: files entry 3: path problem: '
-                f'{"a" * 186}...; a path inside the root',
             )
 
         with t.subTest('returns an entry at 2**63 - 1'):
@@ -631,7 +641,7 @@ class SaveFileTests(TestCase):
 
             ret = t.save_file._listing_line
 
-            t.assertEqual(ret, 'listing: l\\x1b.tsv, modified when')
+            t.assertEqual(ret, "listing: 'l\\x1b.tsv', modified when")
 
         with t.subTest('cuts a long path of the listing'):
             listing_state.return_value = {
@@ -854,7 +864,7 @@ class SaveFileTests(TestCase):
 
         t.assertEqual(
             ret,
-            'save file exists: batch\\x1b.json; import writes a new save '
+            "save file exists: 'batch\\x1b.json'; import writes a new save "
             'file only',
         )
 

@@ -699,7 +699,20 @@ class InfoRenewalTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries of files that leave their folder: '
-                'shows/y/a\\tb.mkv, shows/y/b.mkv',
+                "'shows/y/a\\tb.mkv', shows/y/b.mkv",
+            )
+
+        with t.subTest('counts the leaving files past 200 characters'):
+            t.renewal.__dict__.pop('_new_infos', None)
+            t.renewal._carryover.leaving_files = ['a' * 150, 'b' * 60, 'c']
+
+            with t.assertRaises(ValueError) as caught:
+                t.renewal._new_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries of files that leave their folder: '
+                f'{"a" * 150} and 2 more',
             )
 
         with t.subTest('raises ValueError for new videos of one name'):
@@ -714,7 +727,20 @@ class InfoRenewalTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'files of one name in shows/y\\tz/INFO.yaml: a\\tb.mkv, b.mkv',
+                "files of one name in 'shows/y\\tz/INFO.yaml': 'a\\tb.mkv', "
+                'b.mkv',
+            )
+
+        with t.subTest('counts the new videos past 200 characters'):
+            t.renewal.__dict__.pop('_new_infos', None)
+            t.renewal._new_namesakes = [('i', ['a' * 150, 'b' * 60, 'c'])]
+
+            with t.assertRaises(ValueError) as caught:
+                t.renewal._new_infos
+
+            t.assertEqual(
+                str(caught.exception),
+                f'files of one name in i: {"a" * 150} and 2 more',
             )
 
         with t.subTest('copies the CRC32 facts of each video'):
@@ -1159,8 +1185,10 @@ class InfoRenewalTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    'files of one name in shows/y\\tz/INFO.yaml: a\\tb.mkv, '
-                    'shows/y\\tz/c.mkv; the plan keeps the second file; give '
+                    "files of one name in 'shows/y\\tz/INFO.yaml': "
+                    "'a\\tb.mkv', "
+                    "'shows/y\\tz/c.mkv'; the plan keeps the second file; "
+                    'give '
                     f'the first a rule with the key {key}',
                 )
 

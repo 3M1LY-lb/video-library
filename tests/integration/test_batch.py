@@ -384,7 +384,7 @@ class SaveFileTests(TestCase):
 
             t.assertEqual(
                 ret[2],
-                f'listing: {"a" * 200}..., modified 1970-01-02T00:00:00Z',
+                f"listing: '{'a' * 200}'..., modified 1970-01-02T00:00:00Z",
             )
 
     def test_folders(t) -> None:

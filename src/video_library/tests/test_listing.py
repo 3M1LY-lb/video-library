@@ -71,11 +71,11 @@ class ListingTests(TestCase):
 
         with t.subTest('raises ValueError on a line of another kind'):
             path_problem.reset_mock()
-            t.listing._lines = ['x\t1\tname']
+            t.listing._lines = ["x'\t1\tname"]
             t.listing.__dict__.pop('rows', None)
             with t.assertRaises(ValueError) as caught:
                 t.listing.rows
-            t.assertEqual(str(caught.exception), "bad listing line: 'x'")
+            t.assertEqual(str(caught.exception), "bad listing line: 'x\\''")
 
         with t.subTest('raises ValueError on a path that the tool refuses'):
             path_problem.reset_mock()
@@ -97,7 +97,7 @@ class ListingTests(TestCase):
             ('an empty size', '',
              "bad --listing line 2: size ''; a whole number of bytes"),
             ('a size with a backslash', '1\\k',
-             "bad --listing line 2: size '1\\k'; a whole number of bytes"),
+             "bad --listing line 2: size '1\\\\k'; a whole number of bytes"),
         ):  # fmt: skip
             with t.subTest(
                 'raises ValueError on a size that is not a number', size=name
@@ -117,9 +117,11 @@ class PathProblemTests(TestCase):
     """Unit tests for video_library.listing.path_problem."""
 
     @patch(
-        f'{SRC}.escaped', autospec=True, side_effect=lambda path: f'<{path}>'
+        f'{SRC}.quoted_if_needed',
+        autospec=True,
+        side_effect=lambda path, cut: f'<{path}>',
     )
-    def test_path_problem(t, escaped: Mock) -> None:
+    def test_path_problem(t, quoted_if_needed: Mock) -> None:
         for name, path, expected in (
             ('accepts the root', '', ''),
             ('accepts a plain path', 'a b/c.mkv', ''),
@@ -146,6 +148,14 @@ class PathProblemTests(TestCase):
               'another name: <a\uffffb/c>')),
         ):  # fmt: skip
             with t.subTest(name):
-                escaped.reset_mock()
+                quoted_if_needed.reset_mock()
                 ret = path_problem(path)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('cuts the path'):
+            quoted_if_needed.reset_mock()
+
+            ret = path_problem('/ab', 2)
+
+            t.assertEqual(ret, 'path is absolute: </ab>')
+            quoted_if_needed.assert_called_once_with('/ab', 2)

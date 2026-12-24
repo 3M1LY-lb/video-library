@@ -86,7 +86,7 @@ class Listing:
         return rows
 
 
-def path_problem(path: str) -> str:
+def path_problem(path: str, cut: int | None = None) -> str:
     """Return why the tool refuses a relative path, or ''.
 
     Parameters
@@ -94,6 +94,9 @@ def path_problem(path: str) -> str:
     path
         A path relative to the listed folder. The empty path names that
         folder.
+    cut
+        The most characters of the path in the problem, or None for each
+        one.
 
     Returns
     -------

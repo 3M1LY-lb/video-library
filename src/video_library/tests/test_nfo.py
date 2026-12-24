@@ -543,11 +543,11 @@ class RefuseDoctypeTests(TestCase):
 
     def test_raises_value_error(t) -> None:
         with t.assertRaises(ValueError) as caught:
-            _refuse_doctype('f/film.one.nfo', 'movie', None, None, False)
+            _refuse_doctype('f/film one.nfo', 'movie', None, None, False)
 
         t.assertEqual(
             str(caught.exception),
-            '.nfo file with a DOCTYPE: f/film.one.nfo'
+            ".nfo file with a DOCTYPE: 'f/film one.nfo'"
             "; give it a rule with action = 'keep' "
             '(it stays at its path) or '
             "'remove' (it moves under _removed/) "

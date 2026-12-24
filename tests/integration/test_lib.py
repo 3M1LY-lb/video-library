@@ -6329,13 +6329,17 @@ class WritePlanTests(TestCase):
         )
         film = "[[rule]]\nmatch = '^New/'\nmovie = 'f.2001'\n"
         t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
-        for name, files, rule, info, way in (
+        for name, files, shown, rule, info, way in (
             (
                 'an extra',
                 [
                     'shows/x/extras/Pilot S01E01.mkv',
                     'shows/x/Pilot S01E01.mkv',
                 ],
+                (
+                    "'shows/x/extras/Pilot S01E01.mkv', "
+                    "'shows/x/Pilot S01E01.mkv'"
+                ),
                 extra,
                 'shows/x/INFO.yaml',
                 ('name', 'pilot.clip'),
@@ -6343,6 +6347,7 @@ class WritePlanTests(TestCase):
             (
                 'a film',
                 ['New/F.mkv', 'movies/f.2001/extras/f.2001.mkv'],
+                'New/F.mkv, movies/f.2001/extras/f.2001.mkv',
                 film,
                 'movies/f.2001/INFO.yaml',
                 ('label', 'extended'),
@@ -6360,7 +6365,7 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    f'files of one name in {info}: {files[0]}, {files[1]}; '
+                    f'files of one name in {info}: {shown}; '
                     'the plan keeps the second file; give the first a rule '
                     f'with the key {key}',
                 )

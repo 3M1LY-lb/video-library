@@ -2163,27 +2163,27 @@ class PlanCommandTests(TestCase):
             ('absolute', '/abs/a.mkv',
              'listing path is absolute: /abs/a.mkv'),
             ('a .. part', 'Empty Folder/../../a.mkv',
-             'listing path has a . or .. part: Empty Folder/../../a.mkv'),
+             'listing path has a . or .. part: \'Empty Folder/../../a.mkv\''),
             ('a . part', 'Empty Folder/./a.mkv',
-             'listing path has a . or .. part: Empty Folder/./a.mkv'),
+             'listing path has a . or .. part: \'Empty Folder/./a.mkv\''),
             ('an empty part', 'Empty Folder//a.mkv',
-             'listing path has an empty part: Empty Folder//a.mkv'),
+             'listing path has an empty part: \'Empty Folder//a.mkv\''),
             ('a line separator', 'Empty Folder/a\u2028b.mkv',
              ('listing path holds a control character: '
-              'Empty Folder/a\\u2028b.mkv')),
+              '\'Empty Folder/a\\u2028b.mkv\'')),
             ('the other line breaks', f'Empty Folder/a{LINE_BREAKS}b.mkv',
-             ('listing path holds a control character: Empty Folder/a'
-              '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv')),
+             ('listing path holds a control character: \'Empty Folder/a'
+              '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv\'')),
             ('a carriage return', 'Empty Folder/a\rf\t7\tb.mkv',
              ('listing path holds a control character: '
-              'Empty Folder/a\\rf\\t7\\tb.mkv')),
+              '\'Empty Folder/a\\rf\\t7\\tb.mkv\'')),
             ('a control character', 'Empty Folder/a\x1b[2J\u202e.mkv',
              ('listing path holds a control character: '
-              'Empty Folder/a\\x1b[2J\\u202e.mkv')),
+              '\'Empty Folder/a\\x1b[2J\\u202e.mkv\'')),
             ('a code point that a YAML reader refuses',
              'Empty Folder/a\ufffeb.mkv',
              ('listing path holds U+FFFE or U+FFFF; give the file or the '
-              'folder another name: Empty Folder/a\\ufffeb.mkv')),
+              'folder another name: \'Empty Folder/a\\ufffeb.mkv\'')),
         ):  # fmt: skip
             with t.subTest(name):
                 t.inputs['listing'].write_text(f'{listing}f\t1\t{path}\n')
@@ -3021,8 +3021,8 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 1, ret.stderr)
         t.assertIn(
-            'path holds a control character: Empty Folder/a'
-            '\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv\n',
+            "path holds a control character: 'Empty Folder/a"
+            "\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029b.mkv'\n",
             ret.stdout,
         )
 
@@ -3036,7 +3036,7 @@ class PlanCommandTests(TestCase):
              f"row has a bad ruling 'notes-case\\r': {FILM}/notes.txt\n"),
             ('in a path',
              rows + b'delete\tEmpty Folder/a\rb.mkv\t\t\n',
-             'path holds a control character: Empty Folder/a\\rb.mkv\n'),
+             'path holds a control character: \'Empty Folder/a\\rb.mkv\'\n'),
         ):  # fmt: skip
             with t.subTest(name):
                 table.write_bytes(data)
@@ -3110,11 +3110,11 @@ class PlanCommandTests(TestCase):
         for line in (
             'path is absolute: /abs/a.mkv\n',
             'path has a . or .. part: shows/../../b.mkv\n',
-            'path has a . or .. part: Empty Folder/.\n',
-            'path has an empty part: Empty Folder//x.mkv\n',
+            "path has a . or .. part: 'Empty Folder/.'\n",
+            "path has an empty part: 'Empty Folder//x.mkv'\n",
             (
                 'path holds a control character: '
-                'Empty Folder/a\\x1b[2J\\u202e.mkv\n'
+                "'Empty Folder/a\\x1b[2J\\u202e.mkv'\n"
             ),
         ):
             t.assertIn(line, ret.stdout)
@@ -5014,7 +5014,7 @@ class InspectCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout,
                 'inspect stopped: listing path holds a control character: '
-                'f\\x1b\n',
+                "'f\\x1b'\n",
             )
             t.assertFalse(batch.exists())
 
