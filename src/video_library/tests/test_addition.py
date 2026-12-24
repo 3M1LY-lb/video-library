@@ -385,6 +385,18 @@ class AdditionTests(TestCase):
                 'arrival: in/b/b\\x1b.mkv',
             )
 
+        with t.subTest('cuts a long path'):
+            table.paths = ['x' * 201]
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.addition.streams
+
+            t.assertEqual(
+                str(caught.exception),
+                'the streams file names a path that is not a file of an '
+                f'arrival: {"x" * 200}...',
+            )
+
         with t.subTest('returns the table of a streams file of arrival files'):
             table.paths = ['in/a/a.mkv', 'in/a/b.mkv']
 

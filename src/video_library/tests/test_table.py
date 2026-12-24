@@ -55,3 +55,19 @@ class DoublePathFaultTests(TestCase):
             ret = double_path_fault('x', {2: 'a', 3: 'b'})
 
             t.assertEqual(ret, '')
+
+    def test_cuts_a_long_path_in_the_text_alone(t) -> None:
+        path = 'a' * 201
+        with t.subTest('cuts the path in the stop text'):
+            ret = double_path_fault('x', {2: path, 3: path}, 200)
+
+            t.assertEqual(
+                ret,
+                f'the x file names a path twice: {"a" * 200}...; keep 1 of '
+                'line 2 and line 3',
+            )
+
+        with t.subTest('compares the whole paths'):
+            ret = double_path_fault('x', {2: path, 3: f'{path}b'}, 200)
+
+            t.assertEqual(ret, '')

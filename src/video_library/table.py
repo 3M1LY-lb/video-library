@@ -51,7 +51,9 @@ def header_fault(file: str, lines: list[str], columns: tuple[str, ...]) -> str:
     )
 
 
-def double_path_fault(file: str, paths: dict[int, str]) -> str:
+def double_path_fault(
+    file: str, paths: dict[int, str], cut: int | None = None
+) -> str:
     """Return the stop text of the first path that more than 1 row names.
 
     Parameters
@@ -60,6 +62,9 @@ def double_path_fault(file: str, paths: dict[int, str]) -> str:
         The word that names the file, such as `streams`.
     paths
         The path of each row, by line number.
+    cut
+        The most characters of the path in the stop text, or None for each
+        one.
 
     Returns
     -------

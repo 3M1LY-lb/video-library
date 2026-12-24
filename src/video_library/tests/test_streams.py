@@ -86,6 +86,20 @@ class StreamRowTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    def test_each_fault_cuts_a_long_field(t) -> None:
+        path, value = 'p' * 201, 'v' * 201
+        for name, row_fields in (
+            ('_number_faults', {'bit_depth': value}),
+            ('_size_faults', {'width': value}),
+            ('_track_faults', {'audio': value}),
+        ):
+            with t.subTest(name):
+                t.stream_row = StreamRow(fields(path=path, **row_fields))
+
+                [ret] = getattr(t.stream_row, name)
+
+                t.assertIn(f': {"v" * 200}..., for {"p" * 200}...; ', ret)
+
     def test__size_faults(t) -> None:
         for label, width, height, expected in (
             (
@@ -578,6 +592,20 @@ class StreamTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('cuts the names of double columns'):
+            vars(t.stream_table).pop('_fault', None)
+            t.stream_table._missing_columns = []
+            t.stream_table._double_columns = ['x' * 150, 'y' * 150]
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(
+                ret,
+                'the streams file names a column twice: '
+                f'{"x" * 150}, {"y" * 48}...; keep 1 column of each name, and '
+                'remove each other one from line 1 and from each row',
+            )
+
         with t.subTest('names the mark before each other fault'):
             vars(t.stream_table).pop('_fault', None)
             t.stream_table._marked = True
@@ -754,7 +782,7 @@ class StreamTableTests(TestCase):
         ret = t.stream_table._double_path_fault
 
         t.assertEqual(ret, double_path_fault.return_value)
-        double_path_fault.assert_called_once_with('streams', {2: 'a'})
+        double_path_fault.assert_called_once_with('streams', {2: 'a'}, 200)
 
     def test__paths_by_line(t) -> None:
         t.stream_table._unchecked_rows = {2: row_of('a'), 4: row_of('b')}

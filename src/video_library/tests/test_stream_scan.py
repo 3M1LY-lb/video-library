@@ -344,6 +344,21 @@ class StreamScanTests(TestCase):
 
             t.assertEqual(realpath.call_count, 2)
 
+    @patch(f'{SRC}.realpath', autospec=True, side_effect=str)
+    def test__check_root_cuts_a_long_path(t, _: Mock) -> None:
+        for label, root, out in (
+            ('a root with a control character', f'/{"x" * 200}\x1b', '/out'),
+            ('an --out in the root', '/', f'/{"x" * 200}'),
+        ):
+            with t.subTest(label):
+                t.stream_scan._root = root
+                t.stream_scan._out = Path(out)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.stream_scan._check_root()
+
+                t.assertRegex(str(caught.exception), ' /x{199}[.]{3}; ')
+
     @patch(f'{SRC}.realpath', autospec=True, return_value='/second/out.tsv')
     def test__check_out(t, realpath: Mock) -> None:
         out = Path(f'o\x1b{"x" * 200}')
@@ -753,6 +768,23 @@ class StreamsFileTests(TestCase):
             )
             t.streams_file._check_writers(status)
             geteuid.assert_called_with()
+
+    @patch.object(Path, 'is_dir', autospec=True, return_value=False)
+    @patch(f'{SRC}.table_lines', autospec=True, return_value=[])
+    def test_each_stop_cuts_a_long_path(t, *_: Mock) -> None:
+        t.streams_file._path = Path(f'/{"x" * 200}')
+        for label, state, stopped in (
+            ('no folder', None, t.streams_file.load),
+            ('not a table', (1, 2, 3), t.streams_file.load),
+            ('another file', (4, 5, 6), lambda: t.streams_file.save([])),
+        ):
+            with t.subTest(label):
+                t.state.return_value = state
+
+                with t.assertRaises(ValueError) as caught:
+                    stopped()
+
+                t.assertRegex(str(caught.exception), ' /x{199}[.]{3}; ')
 
     def test_save_after_a_load(t) -> None:
         with t.subTest('replaces the file of the load, then its own'):

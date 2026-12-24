@@ -228,6 +228,11 @@ class StreamReaderTests(TestCase):
                 f'{none}reader: no \\x1b\\xff library',
             ),
             (
+                'a long error output',
+                _Answer(1, b'', b'x' * 201),
+                f'{none}{"x" * 200}...',
+            ),
+            (
                 'an error output of the sandbox program',
                 _Answer(1, b'', b'bwrap: Unknown option --ro-bind-fd\n'),
                 (
