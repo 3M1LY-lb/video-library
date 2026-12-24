@@ -6848,7 +6848,12 @@ class AddCommandTests(TestCase):
         )
         facts = '\tMatroska\tAVC\t1920\t1080\t8\t\tEnglish:AC-3:6:\n'
         video = 'incoming/F.2002.1080p-GRP/F.2002.1080p-GRP.mkv'
-        note = 'note: no --streams file: the plan holds no stream facts\n'
+        note = (
+            'note: no --streams file: the plan holds no stream facts; make '
+            'the table with inspect streams --path <listed arrival>, and '
+            '--root <folder> for an import, then run add again with '
+            '--streams <file> and a new --out\n'
+        )
         info = 'preview/movies/f.2002/INFO.yaml'
         with t.subTest('writes the stream facts of an arrival file'):
             out = t.base / 'plan'
@@ -6862,7 +6867,7 @@ class AddCommandTests(TestCase):
             )  # fmt: skip
 
             t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
-            t.assertNotIn(note, ret.stdout)
+            t.assertNotIn('no --streams file', ret.stdout)
             t.assertIn('video: AVC', (out / info).read_text())
 
         with t.subTest('notes a plan without stream facts'):
@@ -6874,7 +6879,7 @@ class AddCommandTests(TestCase):
             )  # fmt: skip
 
             t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
-            t.assertIn(note, ret.stdout)
+            t.assertIn(f'\n{note}', ret.stdout)
             t.assertNotIn('video: AVC', (out / info).read_text())
 
         with t.subTest('stops on a row of a file outside the arrivals'):

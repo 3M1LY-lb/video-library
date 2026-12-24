@@ -1865,6 +1865,12 @@ class AddPlanTests(TestCase):
         t.next_commands.return_value = []
 
     def test__add_plan(t) -> None:
+        note = (
+            'note: no --streams file: the plan holds no stream facts; make '
+            'the table with inspect streams --path <listed arrival>, and '
+            '--root <folder> for an import, then run add again with '
+            '--streams <file> and a new --out\n'
+        )
         with t.subTest('prints the skip lines, then the plan'):
             t.Addition.return_value.skipped = ['skip: link: in/a\x1b']
 
@@ -1891,10 +1897,7 @@ class AddPlanTests(TestCase):
             ret = cli._add_plan(t.arguments, t.found)
 
             t.assertEqual(ret, 0)
-            t.assertEqual(
-                t.stdout.getvalue(),
-                'note: no --streams file: the plan holds no stream facts\n',
-            )
+            t.assertEqual(t.stdout.getvalue(), note)
 
         with t.subTest('prints the note of each title after the plan'):
             t.stdout.seek(0)
@@ -1904,11 +1907,7 @@ class AddPlanTests(TestCase):
             ret = cli._add_plan(t.arguments, t.found)
 
             t.assertEqual(ret, 0)
-            t.assertEqual(
-                t.stdout.getvalue(),
-                'note: s\n'
-                'note: no --streams file: the plan holds no stream facts\n',
-            )
+            t.assertEqual(t.stdout.getvalue(), f'note: s\n{note}')
 
         with t.subTest('prints the next commands after the note'):
             t.stdout.seek(0)
@@ -1922,11 +1921,7 @@ class AddPlanTests(TestCase):
             ret = cli._add_plan(t.arguments, t.found)
 
             t.assertEqual(ret, 0)
-            t.assertEqual(
-                t.stdout.getvalue(),
-                'note: no --streams file: the plan holds no stream facts\n'
-                'check a\napply b\n',
-            )
+            t.assertEqual(t.stdout.getvalue(), f'{note}check a\napply b\n')
             t.next_commands.assert_called_once_with(
                 sentinel.out, sentinel.root
             )
@@ -1958,7 +1953,7 @@ class AddPlanTests(TestCase):
                 t.assertEqual(ret, 0)
                 t.assertEqual(
                     t.stdout.getvalue(),
-                    'note: no --streams file: the plan holds no stream facts\n'
+                    f'{note}'
                     'note: --out or the root holds a backslash or a hidden '
                     'character: add prints no next command\n',
                 )
