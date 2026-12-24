@@ -26,3 +26,4 @@ that gives each name.
 | 0059 | [Keep a held extra in `extras/` under its own name](0059-held-extras-stay.md) |
 | 0060 | [Give a video of 2 episodes the title that they share](0060-title-of-a-whole-video.md) |
 | 0061 | [Let `tidy` place each held extra by a rule, without a ruling](0061-tidy-places-held-extras.md) |
+| 0062 | [Keep a placeholder title out of the name](0062-no-placeholder-title.md) |

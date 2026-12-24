@@ -3197,7 +3197,11 @@ digit, the question asks for a rule by hand.
 - 1 rule per file that needs a rule of its own. Its `match` takes only
   the path of that file:
   - A video whose old name gives an episode code that the cache holds
-    gets the show keys and the `title` of the cache.
+    gets the show keys and the `title` of the cache. A cache title of
+    only the word `Episode` and a number, such as `Episode 5`, letter
+    case ignored, is a placeholder and counts as no title. The name of
+    an episode without a title ends at the code, such as
+    `show.x.s01e05.mkv`.
   - `tvshow.nfo` and the show artwork directly in the show folder get
     `keep` when the show keeps the name of the folder, letter case
     ignored.
@@ -3246,8 +3250,12 @@ digit, the question asks for a rule by hand.
     markers and the video gets the field `renamed=yes`, the command prints
     1 `note:` line with the path of the video, the count of its episodes,
     and the title. When the plan of the catalog stops, the line comes for
-    each video whose title leaves out part markers. Without a shared title,
-    the video gets the title of the first episode and a ruling.
+    each video whose title leaves out part markers. When the cache holds
+    each episode of the video and none has a title, the name ends at the
+    codes, without a ruling. When the titles do not agree in one of
+    these ways, or the cache lacks an episode, the video gets the title
+    of the first episode and a ruling. The name then ends at the codes
+    when the cache holds that first episode without a title.
 - 1 rule of the held extras, when the folder `extras/` directly in the
   show folder holds a file that the rule places: the keys of the show rule
   and `extra = true`. The extras get no ruling, and a video among them
