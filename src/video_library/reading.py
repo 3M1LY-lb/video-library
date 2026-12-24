@@ -287,6 +287,9 @@ class RootFolder:
             The most bytes that the read takes, or None for `NFO_LIMIT`.
         size
             The listed size of the file, or None for any size.
+        cut
+            Whether a longer file gives the text of its first `limit`
+            bytes in place of a stop. The read then ignores `size`.
 
         Returns
         -------
@@ -298,15 +301,16 @@ class RootFolder:
         OSError
             A call of the system fails.
         ValueError
-            The read refuses the file, such as a link, the file holds more
-            than `limit` bytes, or its size is not `size`.
+            The read refuses the file, such as a link, or `cut` is false
+            and the file holds more than `limit` bytes or its size is not
+            `size`.
         """
         most_bytes = NFO_LIMIT if limit is None else limit
         with (
             self.opened(path) as file,
             os.fdopen(file, 'rb', closefd=False) as stream,
         ):
-            return read_limited(stream, path, most_bytes, size)
+            return read_limited(stream, path, most_bytes, size, cut=cut)
 
 
 def _now() -> datetime:

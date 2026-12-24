@@ -338,6 +338,9 @@ class Addition:
             The most bytes that the read takes.
         size
             The listed size of the file, or None for any size.
+        cut
+            Whether a longer file gives the text of its first `limit`
+            bytes in place of a stop. The read then ignores `size`.
 
         Returns
         -------
@@ -350,8 +353,8 @@ class Addition:
             A call of the system fails.
         ValueError
             The path is not below an arrival or a touched folder, the read
-            refuses the file, the file holds more than `limit` bytes, or
-            its size is not `size`.
+            refuses the file, or `cut` is false and the file holds more
+            than `limit` bytes or its size is not `size`.
         """
         if not path.startswith(self._readable):
             raise ValueError(
@@ -359,7 +362,7 @@ class Addition:
                 f'folders: {escaped(path)}'
             )
         with RootFolder(str(self.root)) as root:
-            return root.text(path, limit, size)
+            return root.text(path, limit, size, cut=cut)
 
     @cached_property
     def _readable(self) -> tuple[str, ...]:

@@ -234,17 +234,20 @@ class TextCopies:
             The most bytes that the read takes.
         size
             The listed size of the file, or None for any size.
+        cut
+            Whether a longer file gives the text of its first `limit`
+            bytes in place of a stop. The read then ignores `size`.
 
         Raises
         ------
         OSError
             The copy cannot be read.
         ValueError
-            The size of the copy is not `size`, the path leaves the folder
-            of the copies, a folder of the path is a link, lies on another
-            device than the folder of the copies, or gives no permission,
-            or the copy is a link, is not a regular file, or holds more
-            than `limit` bytes.
+            The path leaves the folder of the copies, a folder of the path
+            is a link, lies on another device than the folder of the
+            copies, or gives no permission, the copy is a link or is not a
+            regular file, or `cut` is false and the copy holds more than
+            `limit` bytes or its size is not `size`.
         """
         _check_inside(path, 'copies')
         copy = PurePosixPath(path)
@@ -256,7 +259,7 @@ class TextCopies:
             ):
                 check_search(folder, copy.parent)
                 with regular_file(copy.name, os.O_NOFOLLOW, folder) as file:
-                    return read_limited(file, path, limit, size)
+                    return read_limited(file, path, limit, size, cut=cut)
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
 
@@ -427,6 +430,9 @@ def read_limited(
         The most bytes that the read takes.
     size
         The listed size of the file, or None for any size.
+    cut
+        Whether a longer file gives the text of its first `limit` bytes
+        in place of a stop. The read then ignores `size`.
 
     Returns
     -------
@@ -437,18 +443,18 @@ def read_limited(
     Raises
     ------
     LimitError
-        The file holds more than `limit` bytes.
+        The file holds more than `limit` bytes, and `cut` is false.
     ValueError
-        The size of the file is not `size`.
+        The size of the file is not `size`, and `cut` is false.
     """
-    data = stream.read(limit + 1)
+    data = stream.read(limit if cut else limit + 1)
     if len(data) > limit:
         raise LimitError(
             f'text copy over {limit} bytes: {escaped(path)}; give it a rule '
             "with action = 'keep' (it stays at its path) or 'remove' "
             '(it moves under _removed/) above each rule that fits it'
         )
-    if size is not None and len(data) != size:
+    if not cut and size is not None and len(data) != size:
         raise ValueError(
             f'text copy of {len(data)} bytes, where the listing holds {size}: '
             f'{escaped(path)}; copy the file from the drive again, or scan '
