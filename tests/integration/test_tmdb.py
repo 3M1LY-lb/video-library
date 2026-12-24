@@ -178,7 +178,12 @@ CHANGES = (
         lambda d: d['facts']['seasons'][1].update(
             episodes=[{'number': number} for number in range(1, 5002)]
         ),
-        'member facts.seasons.2.episodes: a list of 5001 items; a list of 1 to 5000 items',
+        'member facts.seasons.2.episodes: a list of 5001 items; a list of 0 to 5000 items',
+    ),
+    (
+        'a season without the member episodes',
+        lambda d: d['facts']['seasons'][1].pop('episodes'),
+        'member facts.seasons.2.episodes: missing; a list of 0 to 5000 items',
     ),
 )
 TEXTS = (
@@ -297,6 +302,18 @@ class CacheTests(TestCase):
                     json.loads((cache / 'tv' / '7.json').read_text()),
                     document,
                 )
+
+        with t.subTest('stores a season with 0 episodes'):
+            document = tmdb_show(READ)
+            document['facts']['seasons'].append({'number': 2, 'episodes': []})
+            cache, answer = place(t.root, 'empty season', document)
+
+            ret = Cache(cache, NOW).take(answer, False)
+
+            t.assertEqual(ret, ['taken: tv 7, 3 seasons, 3 episodes'])
+            t.assertEqual(
+                json.loads((cache / 'tv' / '7.json').read_text()), document
+            )
 
         for label, change, problem in CHANGES:
             with t.subTest(label):
