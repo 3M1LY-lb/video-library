@@ -86,6 +86,8 @@ _NO_ROWS = {
     PLAN_FILES['damage']: '',
     PLAN_FILES['crc32']: ''.join(f'{line}\n' for line in _NO_CRC32),
 }
+# The mode of the streams table: only the account of the run can write it.
+_STREAMS_MODE = 0o644
 # The options of a ruling on a file of a film that no rule places.
 # `FilmTidy._recommendation` recommends the second for a file of the film
 # stem.
@@ -322,7 +324,12 @@ class _Tidy:
         out.mkdir(parents=True)
         for name, text in self._outputs.items():
             write_whole(
-                out / name, text.encode(), name, new=True, flags=O_NOFOLLOW
+                out / name,
+                text.encode(),
+                name,
+                new=True,
+                mode=_STREAMS_MODE if name == PLAN_FILES['streams'] else None,
+                flags=O_NOFOLLOW,
             )
 
     def _inside_root(self, out: Path) -> bool:

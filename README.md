@@ -4135,7 +4135,8 @@ ruling, and 1 on a stop.
 
 Without a question, the command also writes 3 inputs of `plan` without
 a row: `no-streams.tsv` holds the header `path`, `no-damage.tsv` is an
-empty damage record, and `no-crc32.tsv` holds the CRC32 header. `plan`
+empty damage record, and `no-crc32.tsv` holds the CRC32 header. Only the
+account of the run can write `no-streams.tsv`, which has mode 644. `plan`
 carries the stream keys, `damaged`, and the CRC32 value with its date
 from the old `INFO.yaml` entry of each placed video, so a tidy does
 not need a stream read, a damage record, or a CRC32 test. After the
