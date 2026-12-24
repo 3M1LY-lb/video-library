@@ -68,6 +68,19 @@ class ReadLimitedTests(TestCase):
                 'copy the file from the drive again, or scan the drive again '
                 'when the file changed',
             )
+        with t.subTest('cuts the text at the limit'):
+            stream = BytesIO(b'notes')
+
+            ret = read_limited(stream, 'a/b.nfo', 4, cut=True)
+
+            t.assertEqual(ret, 'note')
+            t.assertEqual(stream.tell(), 4)
+        with t.subTest('cuts a file of any size'):
+            ret = read_limited(BytesIO(b'notes'), 'a/b.nfo', 4, 5, cut=True)
+
+            t.assertEqual(ret, 'note')
+        with t.subTest('takes cut by keyword only'), t.assertRaises(TypeError):
+            read_limited(BytesIO(b'notes'), 'a/b.nfo', 4, 5, True)
 
 
 class TableLinesTests(TestCase):
@@ -382,6 +395,17 @@ class TextCopiesTests(TestCase):
                     call(5, PurePosixPath('a/b')),
                 ],
             )
+
+        with t.subTest('reads the start of a copy'):
+            os.reset_mock()
+            os.stat.side_effect = [Mock(spec=['st_mode'], st_mode=S_IFREG)]
+            os.open.side_effect = [3, 6]
+            file.read.return_value = b'no'
+
+            ret = text_copies.read('notes.txt', 2, cut=True)
+
+            t.assertEqual(ret, 'no')
+            file.read.assert_called_once_with(2)
 
         with t.subTest('closes each folder at a refusal'):
             os.reset_mock()

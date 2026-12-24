@@ -269,7 +269,12 @@ class RootFolder:
                     os.close(descriptor)
 
     def text(
-        self, path: str, limit: int | None = None, size: int | None = None
+        self,
+        path: str,
+        limit: int | None = None,
+        size: int | None = None,
+        *,
+        cut: bool = False,
     ) -> str:
         """Return the text of the listed file at `path`, read and decoded
         as a text copy.

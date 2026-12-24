@@ -669,7 +669,7 @@ class RootFolderTests(TestCase):
                 sentinel.file, 'rb', closefd=False
             )
             read_limited.assert_called_once_with(
-                stream, 'a/b.nfo', 1_048_576, None
+                stream, 'a/b.nfo', 1_048_576, None, cut=False
             )
             t.assertEqual(
                 t.os.close.mock_calls,
@@ -681,7 +681,18 @@ class RootFolderTests(TestCase):
             ret = t.root_folder.text('a/b.nfo', 9, 5)
 
             t.assertEqual(ret, 'notes')
-            read_limited.assert_called_once_with(stream, 'a/b.nfo', 9, 5)
+            read_limited.assert_called_once_with(
+                stream, 'a/b.nfo', 9, 5, cut=False
+            )
+        with t.subTest('cuts the text at the limit'):
+            read_limited.reset_mock()
+
+            ret = t.root_folder.text('a/b.nfo', 9, cut=True)
+
+            t.assertEqual(ret, 'notes')
+            read_limited.assert_called_once_with(
+                stream, 'a/b.nfo', 9, None, cut=True
+            )
         with t.subTest('raises a refusal as a ValueError'):
             open_file.side_effect = _Refusal('link')
 

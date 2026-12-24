@@ -217,7 +217,12 @@ class TextCopies:
         self._root = root
 
     def read(
-        self, path: str, limit: int = NFO_LIMIT, size: int | None = None
+        self,
+        path: str,
+        limit: int = NFO_LIMIT,
+        size: int | None = None,
+        *,
+        cut: bool = False,
     ) -> str:
         """Return the text of the copy of the file at the old `path`.
 
@@ -403,7 +408,12 @@ def other_device(folder: str) -> BadFile:
 
 
 def read_limited(
-    stream: BinaryIO, path: str, limit: int, size: int | None = None
+    stream: BinaryIO,
+    path: str,
+    limit: int,
+    size: int | None = None,
+    *,
+    cut: bool = False,
 ) -> str:
     """Return the text of a small text file from its open `stream`.
 

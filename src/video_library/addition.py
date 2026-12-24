@@ -321,7 +321,12 @@ class Addition:
         }
 
     def read_text(
-        self, path: str, limit: int = NFO_LIMIT, size: int | None = None
+        self,
+        path: str,
+        limit: int = NFO_LIMIT,
+        size: int | None = None,
+        *,
+        cut: bool = False,
     ) -> str:
         """Return the text of the file at the listed `path` on the drive.
 
