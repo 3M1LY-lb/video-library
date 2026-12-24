@@ -1490,6 +1490,46 @@ class TidyPlanTests(TestCase):
                 t.assertNotIn('sub-episode', after[1])
                 t.assertIn(['keep', new, new], [row[:3] for row in after[2]])
 
+    def test_namesake(t) -> None:
+        document = proof_document()
+        document['facts'].pop('year', None)
+        for folder, other in (('shows/Show X', SHOW), (SHOW, 'shows/Show X')):
+            with t.subTest(folder):
+                base = t.base / folder.rpartition('/')[2]
+                base.mkdir()
+                files = [
+                    f'{folder}/INFO.yaml',
+                    f'{folder}/Show.X.S01E01-GRP.mkv',
+                    f'{other}/show.x.s01e02.second.mkv',
+                ]
+                asked = info_run(
+                    base / 'asked', files, old_info(files[1]), document
+                )
+                t.assertEqual(asked[0], [0], asked[1])
+                t.assertEqual(
+                    asked[1].splitlines(),
+                    [
+                        (
+                            'question: the show takes the name show.x of '
+                            'another show folder: merge the 2 folders by hand'
+                            f'\tpath={folder}\tother={other}'
+                        )
+                    ],
+                )
+
+                # The next run reads the folders after the merge by hand.
+                merged = [f'{SHOW}/{Path(path).name}' for path in files]
+                run = info_run(
+                    base / 'merged',
+                    merged,
+                    old_info(*merged[1:]),
+                    document,
+                    flags=('--titles', 'database'),
+                )
+
+                t.assertEqual(run[0], [0, 0, 0], run[1])
+                t.assertNotIn('question:', run[1])
+
     def test_label_hyphen_title(t) -> None:
         for show, pinned, title, episode, words in (
             ('shows/hand', True, '3D-Tab', 'Pilot One', 'pilot.one'),

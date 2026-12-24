@@ -1666,7 +1666,21 @@ class TidyTests(TestCase):
                 '\tpath=shows/x\tother=shows/Show.X',
             )
 
+        with t.subTest('asks for a merge of 2 show folders of 1 name'):
+            t.tidy._folder = 'shows/Show X'
+            t.batch.folders = ['shows/Show X', 'shows/show.x']
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the show takes the name show.x of another show '
+                'folder: merge the 2 folders by hand'
+                '\tpath=shows/Show X\tother=shows/show.x',
+            )
+
         with t.subTest('asks for the video of a file beside a held 3D copy'):
+            t.tidy._folder = 'shows/x'
             _title_question.return_value = ''
             t.batch.folders = ['shows/x']
             _undecided.return_value = 'shows/x/a.srt'
