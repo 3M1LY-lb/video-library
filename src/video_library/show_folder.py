@@ -46,6 +46,55 @@ class ShowFolder:
         """The year word of the name, or None."""
         return self._folder_name.year
 
+    def holds(self, entry: Entry, arrival_year: int | None) -> bool | None:
+        """Return whether the folder holds the show of `entry`.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the show.
+        arrival_year
+            The year of the arrival name, or None. It stands for the year of
+            an entry without one.
+
+        Returns
+        -------
+        bool | None
+            Whether the cache finds the show for the name, and no other
+            year. Where the cache finds no single show, the year decides.
+            None stands for a folder that can hold another show.
+        """
+        show_year = entry.year or arrival_year
+        same = self._same_year(entry, show_year)
+        try:
+            ident = self.id
+        except Miss as miss:
+            # Several candidates of 1 year: the year tells none of them.
+            return None if same and len(miss.lines) > 1 else same
+        except ValueError:
+            # Also a pin of the name to a show of another year.
+            return same
+        if ident != entry.id:
+            return False
+        # A year in the cache already decided which show the cache finds.
+        if entry.year is not None or show_year is None:
+            return True
+        if self.year in (None, show_year):
+            return True
+        return same
+
+    def _same_year(self, entry: Entry, show_year: int | None) -> bool | None:
+        """Return whether the year word of the name is the year `show_year`
+        of the show of `entry`. None stands for a year that is not known,
+        and for words that are no title of the show: the year word can then
+        be the last word of the title."""
+        if self._folder_name.words not in entry.names or None in (
+            self.year,
+            show_year,
+        ):
+            return None
+        return self.year == show_year
+
     def library_name(self, entry: Entry, others: list[str]) -> str:
         """Return the name that the library gives the folder.
 

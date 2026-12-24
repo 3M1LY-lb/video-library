@@ -6,8 +6,9 @@ from functools import cached_property
 
 from .film_title import FilmTitle
 from .kodi import clean_title
+from .names import slug
 from .paths import is_video
-from .tmdb import Cache, Entry, Miss
+from .tmdb import Cache, Entry, Miss, OtherYear
 
 
 class FilmFolder:
@@ -47,6 +48,38 @@ class FilmFolder:
             if self.year is None:
                 raise
         return self._cache.find('movie', self.title, None)
+
+    def holds(self, entry: Entry) -> bool | None:
+        """Return whether the folder holds the film of `entry`.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the film.
+
+        Returns
+        -------
+        bool | None
+            Whether the cache finds the film for the name. None stands for a
+            title of the film for which the cache finds no single film.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        # The cache also finds a film of another year by the title alone.
+        if self.year and entry.year and self.year != entry.year:
+            return False
+        try:
+            return self.id == entry.id
+        except Miss:
+            holds = None
+        except OtherYear:
+            holds = self.year == entry.year or None
+        return holds if slug(self.title) in entry.names else False
 
     def library_name(self, entry: Entry) -> str:
         """Return the name that the library gives the folder.

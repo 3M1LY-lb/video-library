@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, PropertyMock, patch
 
 from video_library import film_folder
 
@@ -77,6 +77,70 @@ class FilmFolderTests(TestCase):
 
             with t.assertRaises(film_folder.Miss):
                 t.film_folder.id
+
+    def test_holds(t) -> None:
+        found = PropertyMock()
+        t.enterContext(patch(f'{SRC}.FilmFolder.id', found))
+        for label, ident, year, entry_year, holds in (
+            ('finds the film of the year', 1001, 2001, 2001, True),
+            (
+                'finds the film of a name without a year',
+                1001,
+                None,
+                2001,
+                True,
+            ),
+            ('finds the film of an entry without a year', 1001, 1, None, True),
+            ('tells a film of another year', 1001, 2002, 2001, False),
+            ('tells another film', 1002, 2001, 2001, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=film_folder.Entry, id=1001, year=entry_year)
+                found.return_value = ident
+                t.film_folder._name_read = ('F1', year)
+
+                ret = t.film_folder.holds(entry)
+
+                t.assertIs(ret, holds)
+
+        found.side_effect = film_folder.Miss('miss')
+        for label, names, year, holds in (
+            ('does not know a title of the film', {'f1'}, 2001, None),
+            ('tells a title of no entry', {'f2'}, 2001, False),
+            ('tells such a title of another year', {'f1'}, 2002, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=film_folder.Entry, names=names, year=2001)
+                t.film_folder._name_read = ('F1', year)
+
+                ret = t.film_folder.holds(entry)
+
+                t.assertIs(ret, holds)
+
+        t.film_folder._name_read = ('F1', 2001)
+        found.side_effect = film_folder.OtherYear('pin')
+        for label, names, entry_year, holds in (
+            ('reads the year at a pin of another year', {'f1'}, 2001, True),
+            ('does not know an entry without a year', {'f1'}, None, None),
+            ('tells a pin of another title', {'f2'}, 2001, False),
+        ):
+            with t.subTest(label):
+                entry = Mock(
+                    spec=film_folder.Entry, names=names, year=entry_year
+                )
+
+                ret = t.film_folder.holds(entry)
+
+                t.assertIs(ret, holds)
+
+        with t.subTest('raises the stop of a bad pin file'):
+            bad = ValueError('bad pin file')
+            found.side_effect = bad
+
+            with t.assertRaises(ValueError) as caught:
+                t.film_folder.holds(entry)
+
+            t.assertIs(caught.exception, bad)
 
     @patch(f'{SRC}.FilmTitle', autospec=True)
     def test_library_name(t, film_title: Mock) -> None:

@@ -6,7 +6,6 @@ from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
 from video_library import identity
-from video_library.tmdb import OtherYear
 
 SRC = 'video_library.identity'
 NO_ENTRY = 'question: no cache entry: lookup take --answer <file> or --id <id>'
@@ -709,8 +708,8 @@ class IdentityTests(TestCase):
             spec=['words'], words=name.partition('-')[0]
         ),
     )
-    @patch.object(identity.Identity, '_holds_show', autospec=True)
-    def test__show_folders(t, holds_show: Mock, folder_name: Mock) -> None:
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__show_folders(t, show_folder: Mock, folder_name: Mock) -> None:
         entry = Mock(spec=identity.Entry)
         for label, kind, found, expected in (
             ('is empty for a film', FILM, entry, {}),
@@ -724,7 +723,11 @@ class IdentityTests(TestCase):
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_show_folders', None)
-                holds_show.side_effect = lambda _, name: name == 's1'
+                show_folder.side_effect = lambda name, _: Mock(
+                    spec=['holds'],
+                    holds=Mock(spec=[], return_value=name == 's1'),
+                )
+                t.identity._year = 2001
                 t.identity._kind = kind
                 t.identity._answer = identity._Answer([], found, '')
                 t.identity._library_shows = [
@@ -758,79 +761,6 @@ class IdentityTests(TestCase):
 
         t.assertEqual(ret, {'title', 'original', 'pin'})
         t.cache.pin_names.assert_called_once_with('tv', 1001)
-
-    @patch.object(identity.Identity, '_same_year', autospec=True)
-    @patch(f'{SRC}.ShowFolder', autospec=True)
-    @patch(f'{SRC}.FolderName', autospec=True)
-    def test__holds_show(
-        t, folder_name: Mock, show_folder: Mock, same_year: Mock
-    ) -> None:
-        folder_name.return_value = Mock(
-            spec=['words', 'year'], words='s1', year=2001
-        )
-        entry = Mock(spec=identity.Entry, id=1001, year=None)
-        t.identity._answer = identity._Answer([], entry, '')
-        miss = identity.Miss('miss: tv s1')
-        shows = identity.Miss('candidate 1', 'candidate 2')
-        clash = ValueError('pin tv:s1 holds id 1002 of year 2011')
-        for label, found, year, same, show_year, expected in (
-            ('the id of another show', [1002], 2001, True, 2001, False),
-            ('the id of the show', [1001], 2001, True, 2001, True),
-            ('the id and another year', [1001], 2001, False, 2011, False),
-            ('the id and a year word', [1001], 2001, None, 2011, None),
-            ('the id after a pin', [1001], 2001, None, 2001, True),
-            ('a show without a year', [1001], 2001, None, None, True),
-            ('the id by the whole name', [1001], None, None, 2011, True),
-            ('no id and the year of the show', miss, 0, True, 2001, True),
-            ('no id and another year', miss, 0, False, 2011, False),
-            ('no id and a year not clear', miss, 0, None, 2001, None),
-            ('2 shows of the year of the show', shows, 0, True, 2001, None),
-            ('2 shows of another year', shows, 0, False, 2011, False),
-            ('a pin of another year', clash, 0, True, 2001, True),
-        ):
-            with t.subTest(label):
-                show_folder.reset_mock()
-                same_year.reset_mock()
-                folder = Mock(spec=['id', 'year'], year=year)
-                type(folder).id = PropertyMock(side_effect=found)
-                show_folder.return_value = folder
-                same_year.return_value = same
-                t.identity._show_year = show_year
-
-                ret = t.identity._holds_show('S1')
-
-                t.assertIs(ret, expected)
-                show_folder.assert_called_once_with('S1', t.cache)
-                same_year.assert_called_once_with(t.identity, 's1', 2001)
-
-        with t.subTest('the id of a show with a year in the cache'):
-            entry.year = 2011
-            t.identity._show_year = 2011
-            show_folder.return_value = Mock(
-                spec=['id', 'year'], id=1001, year=2001
-            )
-            same_year.return_value = False
-
-            ret = t.identity._holds_show('S1')
-
-            t.assertIs(ret, True)
-
-    def test__same_year(t) -> None:
-        entry = Mock(spec=identity.Entry, names={'title'})
-        t.identity._answer = identity._Answer([], entry, '')
-        for label, words, year, show_year, expected in (
-            ('the year of the show', 'title', 2001, 2001, True),
-            ('another year', 'title', 2011, 2001, False),
-            ('a folder without a year', 'title', None, 2001, None),
-            ('a show without a year', 'title', 2001, None, None),
-            ('a name that is no title', 'pin', 1999, 2001, None),
-        ):
-            with t.subTest(label):
-                t.identity._show_year = show_year
-
-                ret = t.identity._same_year(words, year)
-
-                t.assertIs(ret, expected)
 
     def test__show_year(t) -> None:
         for label, stated, year, expected in (
@@ -1414,10 +1344,7 @@ class IdentityTests(TestCase):
 
     @patch(f'{SRC}.FilmFolder', autospec=True)
     @patch.object(identity.Identity, '_name_question', autospec=True)
-    @patch.object(identity.Identity, '_holds_film', autospec=True)
-    def test__film_question(
-        t, holds_film: Mock, name_question: Mock, film_folder: Mock
-    ) -> None:
+    def test__film_question(t, name_question: Mock, film_folder: Mock) -> None:
         entry = Mock(spec=identity.Entry, id=1001)
         t.identity._answer = identity._Answer([], entry, '')
         folder = Mock(spec=['path', 'untagged'], path='movies/F1')
@@ -1439,79 +1366,15 @@ class IdentityTests(TestCase):
             with t.subTest(label):
                 t.identity._name_form = form
                 t.identity.film_folder = rule_folder
-                holds_film.return_value = holds
+                film.holds.return_value = holds
 
                 ret = t.identity._film_question(folder)
 
                 t.assertEqual(ret, expected)
 
         film_folder.assert_called_with(folder.untagged, t.cache)
-        holds_film.assert_called_with(t.identity, film)
+        film.holds.assert_called_with(entry)
         name_question.assert_called_once_with(t.identity, folder, film)
-
-    def test__holds_film(t) -> None:
-        film = Mock(spec=['id', 'title', 'year'], title='F1')
-        for label, ident, year, entry_year, holds in (
-            ('finds the film of the year', 1001, 2001, 2001, True),
-            (
-                'finds the film of a name without a year',
-                1001,
-                None,
-                2001,
-                True,
-            ),
-            ('finds the film of an entry without a year', 1001, 1, None, True),
-            ('tells a film of another year', 1001, 2002, 2001, False),
-            ('tells another film', 1002, 2001, 2001, False),
-        ):
-            with t.subTest(label):
-                entry = Mock(spec=identity.Entry, id=1001, year=entry_year)
-                t.identity._answer = identity._Answer([], entry, '')
-                film.id = ident
-                film.year = year
-
-                ret = t.identity._holds_film(film)
-
-                t.assertIs(ret, holds)
-
-        type(film).id = PropertyMock(side_effect=identity.Miss('miss'))
-        for label, names, year, holds in (
-            ('does not know a title of the film', {'f1'}, 2001, None),
-            ('tells a title of no entry', {'f2'}, 2001, False),
-            ('tells such a title of another year', {'f1'}, 2002, False),
-        ):
-            with t.subTest(label):
-                entry = Mock(spec=identity.Entry, names=names, year=2001)
-                t.identity._answer = identity._Answer([], entry, '')
-                film.year = year
-
-                ret = t.identity._holds_film(film)
-
-                t.assertIs(ret, holds)
-
-        film.year = 2001
-        type(film).id = PropertyMock(side_effect=OtherYear('pin'))
-        for label, names, entry_year, holds in (
-            ('reads the year at a pin of another year', {'f1'}, 2001, True),
-            ('does not know an entry without a year', {'f1'}, None, None),
-            ('tells a pin of another title', {'f2'}, 2001, False),
-        ):
-            with t.subTest(label):
-                entry = Mock(spec=identity.Entry, names=names, year=entry_year)
-                t.identity._answer = identity._Answer([], entry, '')
-
-                ret = t.identity._holds_film(film)
-
-                t.assertIs(ret, holds)
-
-        with t.subTest('raises the stop of a bad pin file'):
-            bad = ValueError('bad pin file')
-            type(film).id = PropertyMock(side_effect=bad)
-
-            with t.assertRaises(ValueError) as caught:
-                t.identity._holds_film(film)
-
-            t.assertIs(caught.exception, bad)
 
     @patch(f'{SRC}.film_videos', autospec=True)
     @patch.object(identity.Identity, '_name_taken', autospec=True)

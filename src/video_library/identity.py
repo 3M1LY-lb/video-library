@@ -31,7 +31,7 @@ from .records import record_fields
 from .release_name import ReleaseName
 from .show_folder import ShowFolder, show_id
 from .show_title import ShowTitle, show_keys
-from .tmdb import Cache, Entry, Miss, OtherYear, pin_command
+from .tmdb import Cache, Entry, Miss, pin_command
 from .tree import Folder, Holdings, LibraryTree
 
 _STOPS = (OSError, ValueError)
@@ -513,12 +513,14 @@ class Identity:
     def _show_folders(self) -> dict[str, bool | None]:
         """The name of each folder directly in `shows/` that has a name of
         the show of the cache entry, with or without its year word, and
-        whether it holds that show, as `_holds_show` gives it; empty for a
-        film and without a cache entry."""
+        whether it holds that show, as `ShowFolder.holds` gives it; empty
+        for a film and without a cache entry."""
         if self._kind.key != 'show' or self._answer.entry is None:
             return {}
         return {
-            name: self._holds_show(name)
+            name: ShowFolder(name, self._cache).holds(
+                self._answer.entry, self._year
+            )
             for name in self._library_shows
                 if self._show_names & {slug(name), FolderName(name).words}
         }  # fmt: skip
@@ -537,43 +539,6 @@ class Identity:
         slug of each title, and the name of each pin."""
         pins = self._cache.pin_names('tv', self._answer.entry.id)
         return self._answer.entry.names.union(pins)
-
-    def _holds_show(self, name: str) -> bool | None:
-        """Return whether the show folder `name` holds the show of the cache
-        entry: the cache finds the id of that show for the folder, and no
-        other year. Where the cache finds no single show, `_same_year`
-        decides. None stands for a folder that can hold another show."""
-        folder_name = FolderName(name)
-        same = self._same_year(folder_name.words, folder_name.year)
-        folder = ShowFolder(name, self._cache)
-        try:
-            ident = folder.id
-        except Miss as miss:
-            # Several candidates of 1 year: the year tells none of them.
-            return None if same and len(miss.lines) > 1 else same
-        except ValueError:
-            # Also a pin of the name to a show of another year.
-            return same
-        if ident != self._answer.entry.id:
-            return False
-        # A year in the cache already decided which show the cache finds.
-        if self._answer.entry.year is not None or self._show_year is None:
-            return True
-        if folder.year in (None, self._show_year):
-            return True
-        return same
-
-    def _same_year(self, words: str, year: int | None) -> bool | None:
-        """Return whether the year word `year` of a show folder of the name
-        `words` is the year of the show. None stands for a year that is not
-        known, and for `words` that are no title of the show: the year word
-        can then be the last word of the title."""
-        if words not in self._answer.entry.names or None in (
-            year,
-            self._show_year,
-        ):
-            return None
-        return year == self._show_year
 
     @cached_property
     def _show_year(self) -> int | None:
@@ -919,7 +884,7 @@ class Identity:
         if not self._name_form or folder.path == self.film_folder:
             return ''
         film = FilmFolder(folder.untagged, self._cache)
-        holds = self._holds_film(film)
+        holds = film.holds(self._answer.entry)
         ident = self._answer.entry.id
         if holds is None:
             return (
@@ -928,22 +893,6 @@ class Identity:
                 f'(for another film, its id), then --id {ident}'
             )
         return self._name_question(folder, film) if holds else ''
-
-    def _holds_film(self, film: FilmFolder) -> bool | None:
-        """Return whether the cache finds the film of the entry for the name
-        of a film folder. None stands for a title of the film for which the
-        cache finds no single film."""
-        entry = self._answer.entry
-        # The cache also finds a film of another year by the title alone.
-        if film.year and entry.year and film.year != entry.year:
-            return False
-        try:
-            return film.id == entry.id
-        except Miss:
-            holds = None
-        except OtherYear:
-            holds = film.year == entry.year or None
-        return holds if slug(film.title) in entry.names else False
 
     def _name_question(self, folder: Folder, film: FilmFolder) -> str:
         """Return the question of the folder of `film` when it lacks its
