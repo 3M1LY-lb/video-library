@@ -1006,29 +1006,41 @@ class Identity:
             )
         return question
 
+    def _other_name_question(self, name: str) -> str:
+        """Return the text of the question of the folder `name` that holds
+        the show at another name than the rule gives: `tidy` only where it
+        gives the folder another name."""
+        folder = ShowFolder(name, self._cache)
+        others = [other for other in self._library_shows if other != name]
+        library_name = folder.library_name(self._answer.entry, others)
+        if len(self._own_years) > 1 and not self._year_tells:
+            way = 'merge its 2 folders by hand'
+        elif library_name != name:
+            way = _rename_way(name, library_name)
+        elif folder.year is None:
+            way = 'leave the year out of the arrival name'
+        else:
+            way = 'give the arrival name the year of the folder'
+        return f'question: the library holds the show at another name: {way}'
+
+    @cached_property
+    def _own_years(self) -> list[int | None]:
+        """The year word, or None, of each folder that holds the show."""
+        return [
+            FolderName(name).year
+            for name, holds in self._show_folders.items()
+                if holds
+        ]  # fmt: skip
+
     @cached_property
     def _year_tells(self) -> bool:
         """Whether a year in the arrival name tells the folders of the show
         apart: no year of the show is known, and each folder has a year word
         of its own."""
-        raise NotImplementedError
-
-    @cached_property
-    def _own_years(self) -> list[int | None]:
-        """The year word, or None, of each folder that holds the show."""
-        raise NotImplementedError
-
-    def _other_name_question(self, name: str) -> str:
-        """Return the text of the question of the folder `name` that holds
-        the show at another name than the rule gives: `tidy`, or the way out
-        where `tidy` keeps the name."""
-        if self._show_year is None and FolderName(name).year:
-            way = 'add its year to the arrival name'
-        else:
-            way = 'merge its 2 folders by hand'
         return (
-            'question: the library holds the show at another name: run tidy '
-            f'on it first, or {way}'
+            self._show_year is None
+            and None not in self._own_years
+            and len({*self._own_years}) == len(self._own_years)
         )
 
     @cached_property
@@ -1315,3 +1327,12 @@ def _key_text(folder: Folder) -> str:
     """Return the name and the year of a library folder, joined by a
     space."""
     return ' '.join(str(part) for part in folder.key if part is not None)
+
+
+def _rename_way(held: str, name: str) -> str:
+    """Return the step that gives the folder of the name `held` its library
+    name `name`."""
+    # `tidy` does not rename a folder when only the letter case differs.
+    if held.casefold() == name.casefold():
+        return f'rename its folder by hand to {name}'
+    return 'run tidy on it first'
