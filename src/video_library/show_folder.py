@@ -69,6 +69,8 @@ class ShowFolder:
         ------
         OSError
             The cache cannot be read.
+        ValueError
+            The cache holds a fault.
         """
         same = self._same_year(entry)
         try:
@@ -86,8 +88,6 @@ class ShowFolder:
                 self.year,
                 entry,
             )
-        except ValueError:
-            return same
 
     def _same_year(self, entry: Entry) -> bool | None:
         """Return whether the year word of the name is the year of the show
