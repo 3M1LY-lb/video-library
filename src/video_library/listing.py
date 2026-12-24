@@ -99,8 +99,8 @@ def path_problem(path: str) -> str:
     -------
     str
         The problem of a path that is absolute, has a `.`, `..` or empty
-        part, or holds a control character, with the path in its escape
-        form, or ''.
+        part, or holds a control character, U+FFFE, or U+FFFF, with the
+        path in its escape form, or ''.
     """
     parts = path.split('/')
     if path.startswith('/'):
@@ -111,6 +111,11 @@ def path_problem(path: str) -> str:
         reason = 'has an empty part'
     elif CONTROLS.search(path):
         reason = 'holds a control character'
+    elif {'\ufffe', '\uffff'} & set(path):
+        # A YAML reader refuses an INFO.yaml that holds one of the two.
+        reason = (
+            'holds U+FFFE or U+FFFF; give the file or the folder another name'
+        )
     else:
         return ''
     return f'path {reason}: {escaped(path)}'

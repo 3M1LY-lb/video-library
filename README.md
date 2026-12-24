@@ -162,6 +162,8 @@ The walk stops at a name that is not UTF-8, whatever the locale, such as
 `inspect stopped: scan path is not UTF-8: movies/f\udcff`. A listed
 entry with a control character in its name stops it too, such as
 `inspect stopped: listing path holds a control character: movies/f\x1b`.
+An entry with U+FFFE or U+FFFF in its name stops it too, because a YAML
+reader refuses an `INFO.yaml` that holds one of the two.
 A skipped entry does not stop the walk: its `skip:` line prints the name
 in its escape form, such as `skip: link: movies/l\x1b`. Another failed
 call names its path below the folder, such as `inspect stopped: [Errno 5]
@@ -228,7 +230,7 @@ with case ignored. A file that another row replaces moves out to
 `_removed/` with a `remove` row, because `apply` does not take the delete
 rows.
 `check` refuses an old or new path that is absolute, has a `.`, `..` or
-empty part, or holds a control character.
+empty part, or holds a control character, U+FFFE, or U+FFFF.
 `check` refuses a new path with a name of more than 255 bytes in UTF-8,
 such as `new path holds a name of 256 bytes: shows/x/<name>; a name of
 at most 255 bytes`. A common filesystem refuses such a name, so the real
@@ -687,7 +689,10 @@ changes no mode and no owner.
   replaces a file for the second time lists `_removed/` too, or preflight
   refuses the taken path.
 - Each command that reads the listing stops at a listed path that is
-  absolute, has a `.`, `..` or empty part, or holds a control character.
+  absolute, has a `.`, `..` or empty part, or holds a control character,
+  U+FFFE, or U+FFFF. For the last 2, the line names the way out, such as
+  `path holds U+FFFE or U+FFFF; give the file or the folder another name:
+  movies/a\ufffeb.mkv`.
 - The save file of a batch holds the listing of the batch in one JSON
   document with the members `format` (`video-library-batch`), `version`
   (1), `root`, `state` and `files`. `files` holds one entry per listed

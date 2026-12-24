@@ -179,7 +179,7 @@ class PlanCheck:
     @property
     def _path_problems(self) -> list[str]:
         """Paths of the rows that are absolute, have a `.`, `..` or empty
-        part, or hold a control character."""
+        part, or hold a control character, U+FFFE, or U+FFFF."""
         return [
             problem
             for row in self._rows
