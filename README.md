@@ -721,6 +721,8 @@ changes no mode and no owner.
   `plan` and `add` stop at a table out of form. `plan` checks the table when
   it looks up the first video, so a plan that looks up no video takes a
   table out of form. Each stop line and its remedy:
+  - `the streams file starts with a byte order mark; save the file as UTF-8
+    without the mark`: do so.
   - `line 1 of the streams file is empty; give it the columns: <columns>`:
     write the header line.
   - `line <n> of the streams file holds a carriage return; end each line

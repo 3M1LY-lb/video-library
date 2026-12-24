@@ -82,6 +82,11 @@ class StreamTable:
     def _fault(self) -> str:
         """The stop text of the first fault of the table, empty for a table
         in form. Each check reads a table that passes the checks above it."""
+        if self._marked:
+            return (
+                'the streams file starts with a byte order mark; save the '
+                'file as UTF-8 without the mark'
+            )
         if not any(self._names):
             return (
                 'line 1 of the streams file is empty; give it the columns: '
@@ -132,7 +137,7 @@ class StreamTable:
     @cached_property
     def _marked(self) -> bool:
         """Whether the file starts with a byte order mark."""
-        raise NotImplementedError
+        return ''.join(self._lines[:1]).startswith('\ufeff')
 
     @cached_property
     def _return_lines(self) -> list[int]:
