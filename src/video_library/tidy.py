@@ -1493,6 +1493,15 @@ class Tidy(_Tidy):
                 and not _in_folder(path, ('sample',))
         ]  # fmt: skip
 
+    @property
+    def _open_titles(self) -> list[str]:
+        """The path of each video whose name the choice can change."""
+        raise NotImplementedError
+
+    def _has_episodes(self, placement: Placement) -> bool:
+        """Return whether the cache holds each episode of `placement`."""
+        raise NotImplementedError
+
     def _title_differs(self, path: str) -> bool:
         """Return whether the video `path` holds a title other than the
         library form of its database title. An empty database title differs

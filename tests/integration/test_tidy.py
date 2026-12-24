@@ -3411,9 +3411,9 @@ class HeldTitlesPlanTests(TestCase):
             f'{SHOW}/show.x.s01e02.mkv',
         ]
         question = (
-            'question: 1 held title differs from the database, and tidy did '
-            'not read the INFO.yaml of the show: give --texts, or --titles '
-            'held, or --titles database\n'
+            'question: the choice of the titles can change the name of 1 of '
+            'the videos, and tidy did not read the INFO.yaml of the show: '
+            'give --texts, or --titles held, or --titles database\n'
         )
 
         codes, printed, _, _ = info_run(
@@ -3423,6 +3423,17 @@ class HeldTitlesPlanTests(TestCase):
         written = [path.name for path in (t.base / 'x/tidy').iterdir()]
         t.assertEqual((codes, printed), ([0], question))
         t.assertEqual(written, ['listing.tsv'])
+
+        with t.subTest('asks for a code that the cache lacks'):
+            lacking = [files[0], f'{SHOW}/show.x.s01e09.a.tale.mkv']
+
+            codes, printed, _, _ = info_run(
+                t.base / 'z', lacking, HELD_LINE, proof_document()
+            )
+
+            written = [path.name for path in (t.base / 'z/tidy').iterdir()]
+            t.assertEqual((codes, printed), ([0], question))
+            t.assertEqual(written, ['listing.tsv'])
 
         with t.subTest('asks nothing for a video that keeps its name'):
             kept = [files[0], f'{SHOW}/show.x.s01e01.a.tale.3d.mkv']

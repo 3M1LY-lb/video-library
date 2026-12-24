@@ -1680,30 +1680,23 @@ class TidyTests(TestCase):
                 "its video, then run 'inspect scan' and 'tidy' again",
             )
 
-    @patch(
-        f'{SRC}.Tidy._differ_text',
-        new_callable=PropertyMock,
-        return_value='2 held titles differ',
-    )
-    @patch(f'{SRC}.Tidy._other_titles', new_callable=PropertyMock)
-    def test__title_question(
-        t, _other_titles: PropertyMock, _differ_text: PropertyMock
-    ) -> None:
+    @patch(f'{SRC}.Tidy._open_titles', new_callable=PropertyMock)
+    def test__title_question(t, _open_titles: PropertyMock) -> None:
         question = (
-            'question: 2 held titles differ from the database, and tidy did '
-            'not read the INFO.yaml of the show: give --texts, or --titles '
-            'held, or --titles database'
+            'question: the choice of the titles can change the name of 2 of '
+            'the videos, and tidy did not read the INFO.yaml of the show: '
+            'give --texts, or --titles held, or --titles database'
         )
         info = 'shows/x/INFO.yaml'
         for label, titles, read_text, choice, path, ret_text in (
-            ('asks', ['a'], None, None, info, question),
+            ('asks', ['a', 'b'], None, None, info, question),
             ('is empty with equal titles', [], None, None, info, ''),
             ('is empty with a reader', ['a'], sentinel.read, None, info, ''),
             ('is empty with a choice', ['a'], None, 'database', info, ''),
             ('is empty without a file', ['a'], None, None, 'shows/x/a', ''),
         ):
             with t.subTest(label):
-                _other_titles.return_value = titles
+                _open_titles.return_value = titles
                 t.tidy._read_text = read_text
                 t.tidy._title_choice = choice
                 t.batch.files = [listed(path, 1)]
@@ -1725,6 +1718,41 @@ class TidyTests(TestCase):
                 ret = t.tidy._differ_text
 
                 t.assertEqual(ret, text)
+
+    @patch.object(tidy.Tidy, '_title_differs', autospec=True)
+    @patch.object(tidy.Tidy, '_has_episodes', autospec=True)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    @patch.object(tidy.Tidy, '_held_title', autospec=True)
+    def test__open_titles(
+        t,
+        _held_title: Mock,
+        _placement: Mock,
+        _has_episodes: Mock,
+        _title_differs: Mock,
+    ) -> None:
+        t.batch.files = [listed('shows/x/a.mkv', 1)]
+        for label, held, cached, differs, count in (
+            ('another title', 'a.tale', True, True, 1),
+            ('an equal title', 'a.tale', True, False, 0),
+            ('a code that the cache lacks', 'a.tale', False, False, 1),
+            ('no held title', '', False, False, 0),
+        ):
+            with t.subTest(label):
+                _held_title.return_value = held
+                _has_episodes.return_value = cached
+                _title_differs.return_value = differs
+
+                ret = t.tidy._open_titles
+
+                t.assertEqual(ret, ['shows/x/a.mkv'] * count)
+
+    def test__has_episodes(t) -> None:
+        t.tidy._episodes = {(1, 1): ''}
+        for code, held in (((1, 1), True), ((1, 1, 2), False)):
+            with t.subTest(code):
+                ret = t.tidy._has_episodes(placement_of('episode', *code))
+
+                t.assertIs(ret, held)
 
     @patch.object(tidy.Tidy, '_step', autospec=True)
     @patch.object(tidy.Tidy, '_placement', autospec=True)
