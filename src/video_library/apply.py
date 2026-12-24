@@ -16,7 +16,13 @@ from .drive import Drive, DriveEntry, DriveRefusal
 from .journal import Entry, Journal
 from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
-from .steps import MakeFolder, RemoveFolder
+from .steps import (
+    UNLISTED,
+    MakeFolder,
+    MoveFile,
+    RemoveFolder,
+    listed_refusal,
+)
 
 MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
@@ -782,18 +788,22 @@ class DriveRun:
 
     def _old_failures(self, row: Row) -> list[str]:
         """Return the failures of the old path of a row."""
-        old = self._drive.entry(row.old)
-        if old is None or self._moved_out(row):
-            return [f'old path missing: {row.old}']
-        size = old.size
-        listed = self._sizes.get(row.old)
-        if size != listed:
-            if listed is None:
-                return [
-                    f'size {size}, listing does not hold the path: {row.old}'
-                ]
-            return [f'size {size}, listing says {listed}: {row.old}']
-        return []
+        size = self._sizes.get(row.old, UNLISTED)
+        refusal = listed_refusal(row.old, size, self._view(row))
+        return [refusal] if refusal else []
+
+    def _move(self, row: Row, listed: bool = True) -> MoveFile:
+        """Return the step of a move or remove row. Only a `listed` step
+        tests the size of the file."""
+        size = self._sizes.get(row.old, UNLISTED) if listed else None
+        return MoveFile(row.old, row.new, size, row.action)
+
+    def _view(self, row: Row) -> '_DriveModel':
+        """Return the drive for the tests of a row. Its old path is free
+        when the file of the row has left it, also when a later step fills
+        the path."""
+        left = [row.old] if self._moved_out(row) else []
+        return _DriveModel(self._drive, left)
 
     def _refusal(self, row: Row) -> str:
         """Return why the tool refuses a row, or ''."""
@@ -835,7 +845,7 @@ class DriveRun:
             return self._created(row)
         if not self._moved_out(row):
             return False
-        return not self._new_failure(row, _DriveModel(self._drive))
+        return not self._move(row).reversal.source_refusal(self._drive)
 
     def _is_folder(self, path: str) -> bool:
         """Return whether a path of the drive holds a folder."""
@@ -908,19 +918,25 @@ class DriveRun:
         return RemoveFolder(row.old).refusal(self._drive)
 
     def _check_step(self, row: Row) -> None:
-        """Raise RunStopped when a path of a step that is not done holds
-        what the step must not meet."""
+        """Raise RunStopped when the test of a step that is not done refuses
+        it. The size of a moved file is a test of preflight only."""
         if row.action == 'rmdir':
             return
-        if self._exists(row.new):
-            raise RunStopped(f'new path exists: {row.new}')
-        if row.action in MOVES and self._moved_out(row):
-            raise RunStopped(f'old path missing: {row.old}')
         if row.action == 'create':
-            self._refuse_scratch(row)
-            scratch = self._scratch(row)
-            if self._exists(scratch):
-                raise RunStopped(f'scratch path exists: {scratch}')
+            refusal = self._new_file_refusal(row)
+        else:
+            refusal = self._move(row, listed=False).refusal(self._view(row))
+        if refusal:
+            raise RunStopped(refusal)
+
+    def _new_file_refusal(self, row: Row) -> str:
+        """Return why a path of a create row refuses its step, or ''."""
+        scratch = self._scratch(row)
+        if self._exists(row.new):
+            return f'new path exists: {row.new}'
+        if refusal := self._drive.scratch_refusal(scratch):
+            return refusal
+        return f'scratch path exists: {scratch}' * self._exists(scratch)
 
     def _check_row(self, row: Row) -> None:
         """Raise RunStopped when a read test of a step refuses its row."""

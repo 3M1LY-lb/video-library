@@ -64,21 +64,40 @@ class MoveFile(DriveStep):
     @property
     def row(self) -> Row:
         """The journal words of this step."""
-        raise NotImplementedError
+        return self.undoes or Row(self.action, self.old, self.new, '')
 
     @property
     def reversal(self) -> 'MoveFile | None':
         """The move back, or None for a move back."""
-        raise NotImplementedError
+        if self.undoes:
+            return None
+        return MoveFile(self.new, self.old, self.size, undoes=self.row)
 
     def target_refusal(self, view: 'DriveView') -> str:
         """Return why the new place of the file refuses it, or ''."""
-        raise NotImplementedError
+        if not self.undoes:
+            return _taken_text(self.new, view)
+        if view.entry(self.new) is not None:
+            return f'old path exists: {self.new}'
+        return _old_folder_text(self.new, view)
 
     def source_refusal(self, view: 'DriveView') -> str:
         """Return why the present place of the file refuses this step, or
         ''."""
-        raise NotImplementedError
+        if not self.undoes:
+            return listed_refusal(self.old, self.size, view)
+        found = view.entry(self.old)
+        if found is None or not found.is_file:
+            return (
+                f'new path missing, put the file of {self.new} back there: '
+                f'{self.old}'
+            )
+        if self.size not in (None, found.size):
+            return (
+                'new path has another size, put the listed file back '
+                f'there: {self.old}'
+            )
+        return ''
 
 
 @dataclass(frozen=True)
@@ -178,12 +197,19 @@ def listed_refusal(path: str, size: int | str | None, view: DriveView) -> str:
     view
         The view of the drive that holds the path.
     """
-    raise NotImplementedError
+    found = view.entry(path)
+    if found is None:
+        return f'old path missing: {path}'
+    if size in (None, found.size):
+        return ''
+    if size == UNLISTED:
+        return f'size {found.size}, listing does not hold the path: {path}'
+    return f'size {found.size}, listing says {size}: {path}'
 
 
 def _taken_text(path: str, view: DriveView) -> str:
     """Return the line of a new path that holds an entry, or ''."""
-    raise NotImplementedError
+    return '' if view.entry(path) is None else f'new path exists: {path}'
 
 
 def _old_folder_text(path: str, view: DriveView) -> str:
