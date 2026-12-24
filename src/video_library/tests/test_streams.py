@@ -443,7 +443,7 @@ class StreamTableTests(TestCase):
 
     def test__fault(t) -> None:
         with t.subTest('names the first row without a path, also a short row'):
-            t.stream_table._names = ['path']
+            t.stream_table._header_fault = ''
             t.stream_table._marked = False
             t.stream_table._return_lines = []
             t.stream_table._missing_columns = []
@@ -461,24 +461,20 @@ class StreamTableTests(TestCase):
             )
 
         t.stream_table._pathless_rows = []
-        t.stream_table._double_rows = []
+        t.stream_table._double_path_fault = ''
         t.stream_table._row_faults = []
-        for label, names, returns, missing, short, expected in (
+        for label, header, returns, missing, short, expected in (
             (
-                'gives the columns to an empty first line',
-                [''],
+                'gives the fault of the header line',
+                'header fault',
                 [1],
                 ['path'],
                 [2],
-                (
-                    'line 1 of the streams file is empty; give it the columns: '
-                    'path, container, video_format, width, height, bit_depth, '
-                    'hdr_format, audio'
-                ),
+                'header fault',
             ),
             (
                 'names the first line that holds a carriage return',
-                ['path'],
+                '',
                 [2, 4],
                 ['path'],
                 [2],
@@ -489,7 +485,7 @@ class StreamTableTests(TestCase):
             ),
             (
                 'names the columns that the header lacks',
-                ['path'],
+                '',
                 [],
                 ['path', 'audio'],
                 [3],
@@ -500,7 +496,7 @@ class StreamTableTests(TestCase):
             ),
             (
                 'names the first row that lacks a field',
-                ['path'],
+                '',
                 [],
                 [],
                 [3, 5],
@@ -509,11 +505,11 @@ class StreamTableTests(TestCase):
                     'field for each column of line 1'
                 ),
             ),
-            ('is empty for a table in form', ['path'], [], [], [], ''),
+            ('is empty for a table in form', '', [], [], [], ''),
         ):
             with t.subTest(label):
                 vars(t.stream_table).pop('_fault', None)
-                t.stream_table._names = names
+                t.stream_table._header_fault = header
                 t.stream_table._return_lines = returns
                 t.stream_table._missing_columns = missing
                 t.stream_table._short_rows = short
@@ -522,21 +518,18 @@ class StreamTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('names the first double path in its escape form'):
+        with t.subTest('gives the fault of a double path before a row fault'):
             vars(t.stream_table).pop('_fault', None)
-            t.stream_table._double_rows = [('a\x1b', 2, 4), ('b', 3, 5)]
+            t.stream_table._double_path_fault = 'double path'
+            t.stream_table._row_faults = ['fault 1']
 
             ret = t.stream_table._fault
 
-            t.assertEqual(
-                ret,
-                'the streams file names a path twice: a\\x1b; keep 1 of line '
-                '2 and line 4',
-            )
+            t.assertEqual(ret, 'double path')
 
         with t.subTest('gives the first fault of a row'):
             vars(t.stream_table).pop('_fault', None)
-            t.stream_table._double_rows = []
+            t.stream_table._double_path_fault = ''
             t.stream_table._row_faults = ['fault 1', 'fault 2']
 
             ret = t.stream_table._fault
@@ -588,7 +581,7 @@ class StreamTableTests(TestCase):
         with t.subTest('names the mark before each other fault'):
             vars(t.stream_table).pop('_fault', None)
             t.stream_table._marked = True
-            t.stream_table._names = ['']
+            t.stream_table._header_fault = 'header fault'
             t.stream_table._return_lines = [1]
 
             ret = t.stream_table._fault
@@ -617,6 +610,22 @@ class StreamTableTests(TestCase):
                 ret = t.stream_table._marked
 
                 t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.header_fault', autospec=True)
+    def test__header_fault(t, header_fault: Mock) -> None:
+        t.stream_table._lines = ['a']
+
+        ret = t.stream_table._header_fault
+
+        t.assertEqual(ret, header_fault.return_value)
+        header_fault.assert_called_once_with(
+            'streams',
+            ['a'],
+            (
+                'path', 'container', 'video_format', 'width', 'height',
+                'bit_depth', 'hdr_format', 'audio',
+            ),
+        )  # fmt: skip
 
     def test__return_lines(t) -> None:
         for label, lines, expected in (
@@ -729,30 +738,30 @@ class StreamTableTests(TestCase):
 
         t.assertEqual(ret, [3, 6])
 
-    def test__fields(t) -> None:
-        t.stream_table._lines = ['a\tb', '', '1\t2', '\t', '']
+    @patch(f'{SRC}.row_fields', autospec=True)
+    def test__fields(t, row_fields: Mock) -> None:
+        t.stream_table._lines = ['a', 'b']
 
         ret = t.stream_table._fields
 
-        t.assertEqual(ret, {3: ['1', '2'], 4: ['', '']})
+        t.assertEqual(ret, row_fields.return_value)
+        row_fields.assert_called_once_with(['a', 'b'])
 
-    def test__double_rows(t) -> None:
-        t.stream_table._row_numbers = {'a': [2, 4, 6], 'b': [3], 'c': [5, 7]}
+    @patch(f'{SRC}.double_path_fault', autospec=True)
+    def test__double_path_fault(t, double_path_fault: Mock) -> None:
+        t.stream_table._paths_by_line = {2: 'a'}
 
-        ret = t.stream_table._double_rows
+        ret = t.stream_table._double_path_fault
 
-        t.assertEqual(ret, [('a', 2, 4), ('c', 5, 7)])
+        t.assertEqual(ret, double_path_fault.return_value)
+        double_path_fault.assert_called_once_with('streams', {2: 'a'})
 
-    def test__row_numbers(t) -> None:
-        t.stream_table._unchecked_rows = {
-            2: row_of('a'),
-            4: row_of('b'),
-            5: row_of('a'),
-        }
+    def test__paths_by_line(t) -> None:
+        t.stream_table._unchecked_rows = {2: row_of('a'), 4: row_of('b')}
 
-        ret = t.stream_table._row_numbers
+        ret = t.stream_table._paths_by_line
 
-        t.assertEqual(ret, {'a': [2, 5], 'b': [4]})
+        t.assertEqual(ret, {2: 'a', 4: 'b'})
 
     def test__row_faults(t) -> None:
         t.stream_table._unchecked_rows = {

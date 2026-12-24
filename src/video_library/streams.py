@@ -1,11 +1,12 @@
 """Stream data of the video files, as `mediainfo` reports it."""
 
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from functools import cached_property
 from typing import NamedTuple
 
 from .controls import CONTROLS, escaped
+from .table import double_path_fault, header_fault, row_fields
 
 COLUMNS = (
     'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
@@ -87,11 +88,8 @@ class StreamTable:
                 'the streams file starts with a byte order mark; save the '
                 'file as UTF-8 without the mark'
             )
-        if not any(self._names):
-            return (
-                'line 1 of the streams file is empty; give it the columns: '
-                + ', '.join(COLUMNS)
-            )
+        if self._header_fault:
+            return self._header_fault
         if self._return_lines:
             return (
                 f'line {self._return_lines[0]} of the streams file holds a '
@@ -126,18 +124,19 @@ class StreamTable:
                 f'line {self._short_rows[0]} of the streams file lacks a '
                 'field; give the row a field for each column of line 1'
             )
-        if self._double_rows:
-            path, first, second = self._double_rows[0]
-            return (
-                f'the streams file names a path twice: {escaped(path)}; keep '
-                f'1 of line {first} and line {second}'
-            )
+        if self._double_path_fault:
+            return self._double_path_fault
         return self._row_faults[0] if self._row_faults else ''
 
     @cached_property
     def _marked(self) -> bool:
         """Whether the file starts with a byte order mark."""
         return ''.join(self._lines[:1]).startswith('\ufeff')
+
+    @cached_property
+    def _header_fault(self) -> str:
+        """The stop text of a header line without a name, or empty."""
+        return header_fault('streams', self._lines, COLUMNS)
 
     @cached_property
     def _return_lines(self) -> list[int]:
@@ -212,29 +211,19 @@ class StreamTable:
     @cached_property
     def _fields(self) -> dict[int, list[str]]:
         """The fields of each row, by line number. An empty line is no row."""
+        return row_fields(self._lines)
+
+    @cached_property
+    def _double_path_fault(self) -> str:
+        """The stop text of a path that more than 1 row names, or empty."""
+        return double_path_fault('streams', self._paths_by_line)
+
+    @cached_property
+    def _paths_by_line(self) -> dict[int, str]:
+        """The path of each row, by line number."""
         return {
-            number: line.split('\t')
-            for number, line in enumerate(self._lines[1:], start=2)
-                if line
-        }  # fmt: skip
-
-    @cached_property
-    def _double_rows(self) -> list[tuple[str, int, int]]:
-        """Each path that more than 1 row names, with the line numbers of
-        its first 2 rows."""
-        return [
-            (path, numbers[0], numbers[1])
-            for path, numbers in self._row_numbers.items()
-                if len(numbers) > 1
-        ]  # fmt: skip
-
-    @cached_property
-    def _row_numbers(self) -> dict[str, list[int]]:
-        """The line numbers of the rows of each path."""
-        numbers = defaultdict(list)
-        for number, row in self._unchecked_rows.items():
-            numbers[row.path].append(number)
-        return numbers
+            number: row.path for number, row in self._unchecked_rows.items()
+        }
 
     @cached_property
     def _row_faults(self) -> list[str]:

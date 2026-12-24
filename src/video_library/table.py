@@ -1,0 +1,79 @@
+"""The rows of a tab-separated table with a header line, and the faults that
+the streams file and the crc32 file share."""
+
+from collections import defaultdict
+
+from .controls import escaped
+
+
+def row_fields(lines: list[str]) -> dict[int, list[str]]:
+    """Return the fields of each row below the header line.
+
+    Parameters
+    ----------
+    lines
+        The lines of the table, the header line first.
+
+    Returns
+    -------
+    dict
+        The fields by line number. An empty line is no row.
+    """
+    return {
+        number: line.split('\t')
+        for number, line in enumerate(lines[1:], start=2)
+            if line
+    }  # fmt: skip
+
+
+def header_fault(file: str, lines: list[str], columns: tuple[str, ...]) -> str:
+    """Return the stop text of a table without a column name in line 1.
+
+    Parameters
+    ----------
+    file
+        The word that names the file, such as `streams`.
+    lines
+        The lines of the table, the header line first.
+    columns
+        The columns that the header line needs.
+
+    Returns
+    -------
+    str
+        The stop text, empty when line 1 names a column.
+    """
+    if ''.join(lines[:1]).strip('\t'):
+        return ''
+    return (
+        f'line 1 of the {file} file is empty; give it the columns: '
+        + ', '.join(columns)
+    )
+
+
+def double_path_fault(file: str, paths: dict[int, str]) -> str:
+    """Return the stop text of the first path that more than 1 row names.
+
+    Parameters
+    ----------
+    file
+        The word that names the file, such as `streams`.
+    paths
+        The path of each row, by line number.
+
+    Returns
+    -------
+    str
+        The stop text with the first 2 lines of the path, empty when each
+        path has 1 row.
+    """
+    numbers = defaultdict(list)
+    for number, path in paths.items():
+        numbers[path].append(number)
+    for path, (first, *others) in numbers.items():
+        if others:
+            return (
+                f'the {file} file names a path twice: {escaped(path)}; keep '
+                f'1 of line {first} and line {others[0]}'
+            )
+    return ''
