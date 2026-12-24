@@ -130,6 +130,11 @@ class StreamTable:
         return self._row_faults[0] if self._row_faults else ''
 
     @cached_property
+    def _marked(self) -> bool:
+        """Whether the file starts with a byte order mark."""
+        raise NotImplementedError
+
+    @cached_property
     def _return_lines(self) -> list[int]:
         """The number of each line that holds a carriage return out of
         place: at its end, or in the header line."""

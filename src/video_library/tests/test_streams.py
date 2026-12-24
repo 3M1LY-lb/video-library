@@ -436,6 +436,7 @@ class StreamTableTests(TestCase):
     def test__fault(t) -> None:
         with t.subTest('names the first row without a path, also a short row'):
             t.stream_table._names = ['path']
+            t.stream_table._marked = False
             t.stream_table._return_lines = []
             t.stream_table._missing_columns = []
             t.stream_table._double_columns = []
@@ -575,6 +576,39 @@ class StreamTableTests(TestCase):
                 ret = t.stream_table._fault
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('names the mark before each other fault'):
+            vars(t.stream_table).pop('_fault', None)
+            t.stream_table._marked = True
+            t.stream_table._names = ['']
+            t.stream_table._return_lines = [1]
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(
+                ret,
+                'the streams file starts with a byte order mark; save the '
+                'file as UTF-8 without the mark',
+            )
+
+    def test__marked(t) -> None:
+        for label, lines, expected in (
+            ('finds a mark at the start', ['\ufeffa', 'b'], True),
+            (
+                'takes one below or inside line 1',
+                ['a\ufeff', '\ufeffb'],
+                False,
+            ),
+            ('takes one below an empty line 1', ['', '\ufeffb'], False),
+            ('finds none in an empty table', [], False),
+        ):
+            with t.subTest(label):
+                vars(t.stream_table).pop('_marked', None)
+                t.stream_table._lines = lines
+
+                ret = t.stream_table._marked
+
+                t.assertIs(ret, expected)
 
     def test__return_lines(t) -> None:
         for label, lines, expected in (
