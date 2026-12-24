@@ -56,6 +56,15 @@ class DriveRun:
     def failures(self) -> list[str]:
         """Each preflight failure of the steps and the keep rows of this
         run."""
+        failures = self._run_failures
+        for row in self._steps + self._kept_rows:
+            failures.extend(self._row_failures(row))
+        return list(dict.fromkeys(failures))
+
+    @property
+    def _run_failures(self) -> list[str]:
+        """Each preflight failure of the root, the journal, and the actions
+        of the plan."""
         failures = []
         if refusal := self._drive.refusal('.'):
             failures.append(refusal)
@@ -67,9 +76,7 @@ class DriveRun:
             for row in self._rows
                 if row.action not in ACTIONS
         )  # fmt: skip
-        for row in self._steps + self._kept_rows:
-            failures.extend(self._row_failures(row))
-        return list(dict.fromkeys(failures))
+        return failures
 
     def apply(self, real: bool) -> Iterator[str]:
         """Take the steps of this run, or only list them in a dry run.
@@ -99,7 +106,7 @@ class DriveRun:
             if refusal:
                 raise RunStopped(refusal)
             if self._done(row):
-                yield f'done before: {row.old or row.new}'
+                yield _done_text(row)
             elif not real:
                 yield _step_text(row)
             else:
@@ -207,7 +214,7 @@ class DriveRun:
                 problems += len(failures)
                 drive.reverse(row)
                 yield from failures
-            elif row.action == 'mkdir' and drive.holds_entries(row.new):
+            elif row.action == 'mkdir' and drive.names(row.new):
                 yield f'not empty, kept: {row.new}'
             elif not real:
                 drive.reverse(row)
@@ -436,10 +443,15 @@ class DriveRun:
     def _scratch_refusal(self, entry: Entry) -> str:
         """Return why the drive refuses the scratch path of a create row
         whose last journal entry is its start, or ''."""
-        started = (entry.state, entry.row.action) == ('start', 'create')
-        if not started or not self._known(entry.row):
+        if not self._leaves_scratch(entry):
             return ''
         return self._drive.refusal(self._scratch(entry.row))
+
+    def _leaves_scratch(self, entry: Entry) -> bool:
+        """Return whether a stop at the last journal entry of a step can
+        leave the scratch file of a create row."""
+        started = (entry.state, entry.row.action) == ('start', 'create')
+        return started and self._known(entry.row)
 
     def _entry_failure(self, entry: Entry) -> str:
         """Return why a journal line cannot serve a run, or ''."""
@@ -740,9 +752,10 @@ class DriveRun:
 
     def _take(self, row: Row) -> list[str]:
         """Take one step of a real run and return its lines."""
+        if line := self._kept_folder(row):
+            return [line]
+        self._check_step(row)
         if row.action == 'rmdir':
-            if self._drive.names(row.old):
-                return [f'not empty: {row.old}']
             self._begin('start', row)
             try:
                 self._path(row.old).rmdir()
@@ -752,13 +765,6 @@ class DriveRun:
                 ) from error
             self._journal.record('done', row)
             return [f'removed folder: {row.old}']
-        if self._exists(row.new):
-            raise RunStopped(f'new path exists: {row.new}')
-        if row.action in MOVES and self._moved_out(row):
-            raise RunStopped(f'old path missing: {row.old}')
-        scratch = self._scratch(row)
-        if row.action == 'create' and self._exists(scratch):
-            raise RunStopped(f'scratch path exists: {scratch}')
         self._make_folders(row)
         self._begin('start', row)
         if row.action == 'create':
@@ -772,15 +778,39 @@ class DriveRun:
         self._journal.record('done', row)
         return [_step_text(row)]
 
+    def _kept_folder(self, row: Row) -> str:
+        """Return the line of an old folder that a run does not remove,
+        because it holds an entry, or ''."""
+        if row.action == 'rmdir' and self._drive.names(row.old):
+            return f'not empty: {row.old}'
+        return ''
+
+    def _check_step(self, row: Row) -> None:
+        """Raise RunStopped when a path of a step that is not done holds
+        what the step must not meet."""
+        if row.action == 'rmdir':
+            return
+        if self._exists(row.new):
+            raise RunStopped(f'new path exists: {row.new}')
+        if row.action in MOVES and self._moved_out(row):
+            raise RunStopped(f'old path missing: {row.old}')
+        scratch = self._scratch(row)
+        if row.action == 'create' and self._exists(scratch):
+            raise RunStopped(f'scratch path exists: {scratch}')
+
     def _write_partial(self, row: Row) -> Path:
         """Write the preview file of a create row under its scratch name."""
-        data = self._preview_file(row).read_bytes()
+        data = self._preview_data(row)
         partial = self._partial(row)
         with partial.open('xb') as target:
             target.write(data)
             target.flush()
             os.fsync(target.fileno())
         return partial
+
+    def _preview_data(self, row: Row) -> bytes:
+        """Return the content of the new file of a create row."""
+        return self._preview_file(row).read_bytes()
 
     def _partial(self, row: Row) -> Path:
         """Return the drive path of the scratch file of a create row."""
@@ -799,15 +829,20 @@ class DriveRun:
         RunStopped
             A new folder is not fit for the step.
         """
+        for folder in self._new_folders(row):
+            made = Row('mkdir', '', folder, '')
+            self._begin('start', made)
+            self._path(folder).mkdir()
+            self._journal.record('done', made)
+
+    def _new_folders(self, row: Row) -> Iterator[str]:
+        """Give each missing new folder of a step, after its test. The test
+        of a folder waits until the caller has made the folder above."""
         for folder in folders_of(row.new):
-            problem = self._folder_problem(folder)
-            if problem:
+            if problem := self._folder_problem(folder):
                 raise RunStopped(problem)
             if not self._exists(folder):
-                made = Row('mkdir', '', folder, '')
-                self._begin('start', made)
-                self._path(folder).mkdir()
-                self._journal.record('done', made)
+                yield folder
 
     def _reverse(self, row: Row, drive: '_DriveModel') -> None:
         """Reverse one done step."""
@@ -852,6 +887,11 @@ def _step_text(row: Row) -> str:
     return f'{row.action}: {row.old} -> {row.new}'
 
 
+def _done_text(row: Row) -> str:
+    """Return the line of a step whose result is already on the drive."""
+    return f'done before: {row.old or row.new}'
+
+
 def _failing_rows_text(failures: list[str]) -> str:
     """Return the count of the rows that fail the check of a delete,
     with a verb that agrees with it."""
@@ -878,12 +918,13 @@ class _DriveModel:
             return None
         return self._drive.entry(self._place(path))
 
-    def holds_entries(self, folder: str) -> bool:
-        """Return whether a folder holds an entry that no step frees."""
-        return any(
-            f'{folder}/{name}' not in self._freed
+    def names(self, folder: str) -> list[str]:
+        """Return the name of each entry of a folder that no step frees."""
+        return [
+            name
             for name in self._drive.names(self._place(folder))
-        )
+                if f'{folder}/{name}' not in self._freed
+        ]  # fmt: skip
 
     def reverse(self, row: Row) -> None:
         """Take the reversal of one step in the model."""

@@ -220,7 +220,7 @@ class DriveRunTests(TestCase):
         drive_model: MagicMock,
     ) -> None:
         drive = drive_model.return_value
-        drive.holds_entries.return_value = False
+        drive.names.return_value = []
         undo_failures.return_value = []
         t.drive_run._journal = Mock(spec=apply.Journal)
         doubles = {
@@ -295,7 +295,7 @@ class DriveRunTests(TestCase):
                     call.drive.reverse(MOVE),
                     call.refuse(t.drive_run, MADE),
                     call.undo_failures(t.drive_run, MADE, drive),
-                    call.drive.holds_entries('new'),
+                    call.drive.names('new'),
                     call.drive.reverse(MADE),
                 ],
             )
@@ -819,20 +819,20 @@ class DriveModelTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test_holds_entries(t) -> None:
+    def test_names(t) -> None:
         t.drive.names.side_effect = {'new': ['kept.txt', 'moved.mkv']}.get
         for name, freed, expected in (
-            ('holds an entry that no step moves out', {'new/moved.mkv'},
-             True),
-            ('holds nothing once each entry is freed',
-             {'new/kept.txt', 'new/moved.mkv'}, False),
+            ('names an entry that no step moves out', {'new/moved.mkv'},
+             ['kept.txt']),
+            ('names nothing once each entry is freed',
+             {'new/kept.txt', 'new/moved.mkv'}, []),
         ):  # fmt: skip
             with t.subTest(name):
                 t.drive_model._freed = freed
 
-                ret = t.drive_model.holds_entries('new')
+                ret = t.drive_model.names('new')
 
-                t.assertIs(ret, expected)
+                t.assertEqual(ret, expected)
 
     def test_reverse(t) -> None:
         for name, row, freed, filled, expected in (
