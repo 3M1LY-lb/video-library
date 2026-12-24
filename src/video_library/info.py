@@ -897,18 +897,11 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
 
 def entry_keys(keys: Collection[str], item: InfoItem) -> list[str]:
     """Return each key of `keys` whose entry holds values of the file of
-    `item`: the key of its name, else the code key of its episodes and of
-    each of them (`code_key`), then its wide keys. A file without
-    such a key takes the 1 key of `wide_key`."""
-    if item.name in keys:
-        return [item.name]
-    alone = [[code] for code in item.codes]
-    found = [code_key(keys, codes) for codes in (item.codes, *alone)]
-    if item.count > 1:
-        found += [key for key in keys if wide_key([key], item)]
-    if not any(found):
-        found = [wide_key(keys, item)]
-    return [*dict.fromkeys(filter(None, found))]
+    `item`: the first of its `naming_keys`, and for a file of 2 episodes or
+    more without a key of its name each of them."""
+    found = naming_keys(keys, item)
+    alone = item.count == 1 or item.name in keys
+    return found[:1] if alone else found
 
 
 # No module of the package calls it. The reference `library.py` of the parity
@@ -940,8 +933,18 @@ def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
 
 
 def naming_keys(keys: Collection[str], item: InfoItem) -> list[str]:
-    """Return each key of `keys` that names the file of `item`."""
-    raise NotImplementedError
+    """Return each key of `keys` that names the file of `item`, the most
+    specific key first: the key of its name, the code key of its episodes and
+    of each of them (`code_key`), each range key of one of them, and the key
+    of its folder."""
+    alone = [[code] for code in item.codes]
+    found = [
+        *(key for key in keys if key == item.name),
+        *(code_key(keys, codes) for codes in (item.codes, *alone)),
+        *(key for key in keys if _holds_episode(_range_spans([key]), item)),
+        *(key for key in keys if key == item.folder),
+    ]
+    return [*dict.fromkeys(filter(None, found))]
 
 
 def code_key(keys: Collection[str], codes: Iterable[Code]) -> str | None:

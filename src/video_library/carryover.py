@@ -30,6 +30,7 @@ from .info import (
     key_covers,
     key_owner,
     names_episodes,
+    naming_keys,
     rekeyed,
     wide_key,
 )
@@ -326,7 +327,7 @@ class Carryover:
         The second term is wider than `InfoRenewal.info_files`, which stops on
         such a folder unless an entry leaves it."""
         return self._video_folders | (
-            self._kept_entries.keys() & self._kept_videos.keys()
+            self._kept_infos.keys() & self._kept_videos.keys()
         )
 
     @cached_property
@@ -476,8 +477,8 @@ class Carryover:
         the old INFO.yaml of `folder`: the lines of a rule with the
         held keys of its rule and the keys of `_video_keys`. A key of
         `_covering_keys` stops the plan again, so the way out then names
-        that key. Without a key of a kept video, the way out takes the key
-        out of the rule."""
+        that key. It also names each of `_unheld_keys`. Without a key of a
+        kept video, the way out takes the key out of the rule."""
         video_keys = self._video_keys(folder, info)
         if not video_keys:
             return _WayOut(
@@ -501,9 +502,15 @@ class Carryover:
                 'each kept video of such a key a rule that places it at its '
                 'own path or under another name'
             )
+        unheld = self._unheld_keys(folder, info, keys)
+        names = ', '.join(map(toml_value, unheld))
+        cannot = (
+            f'; the rule cannot keep {names}, which also covers a video that '
+            'the plan places'
+        )
         return _WayOut(
             f'give {toml_value(path)} the rule below, above each rule that '
-            'fits it',
+            f'fits it{cannot if unheld else ""}',
             (
                 '[[rule]]',
                 match_line(path),
@@ -514,30 +521,81 @@ class Carryover:
 
     def _video_keys(self, folder: str, info: InfoText) -> list[str]:
         """Return the keys of the old INFO.yaml `info` of each kept video of
-        `folder` (`_held_values`, `entry_keys`)."""
+        `folder` (`_kept_keys`)."""
         return [
             key
             for item in self.kept_files.get(folder, [])
-            for key in entry_keys(self._held_values(folder, info, item), item)
+            for key in self._kept_keys(folder, info, item)
         ]  # fmt: skip
 
     def _kept_keys(
         self, folder: str, info: InfoText, item: InfoItem
     ) -> list[str]:
-        """Return the keys that `kept_entries` must hold for 1 kept video."""
-        raise NotImplementedError
+        """Return the keys of the old INFO.yaml `info` of `folder` that
+        `kept_entries` must hold for the kept video of `item`: its
+        `entry_keys`, then its `_other_keys` without `_covering_keys`."""
+        others = self._other_keys(folder, info, item)
+        covering = self._covering_keys(folder, others) if others else []
+        return [
+            *entry_keys(self._held_values(folder, info, item), item),
+            *(key for key in others if key not in covering),
+        ]
 
     def _other_keys(
         self, folder: str, info: InfoText, item: InfoItem
     ) -> list[str]:
-        """Return the keys of 1 kept video beside its `entry_keys`."""
-        raise NotImplementedError
+        """Return the keys of the old INFO.yaml `info` of `folder` that name
+        the kept video of `item` (`naming_keys`) beside its `entry_keys`, and
+        that no placed video takes (`_taken_entries`)."""
+        values = self._held_values(folder, info, item)
+        needed = entry_keys(values, item)
+        others = [
+            key for key in naming_keys(values, item) if key not in needed
+        ]
+        if not others:
+            return []
+        taken = self._taken_entries.get(folder, set())
+        return [key for key in others if key not in taken]
+
+    @cached_property
+    def _taken_entries(self) -> dict[str, set[str | None]]:
+        """The keys of the old entries that the videos of the new files take
+        (`_taken_key`), by the library folder of each old INFO.yaml. A video
+        whose kept entry follows it takes no old entry (`carried`). The rules
+        give the kept keys here, because the stop of `_kept_entries` reads
+        this member."""
+        taken: dict[str, set[str | None]] = {}
+        for path, new in zip(self._videos, self.new_folders, strict=True):
+            folder = self._tree.place(path).folder
+            info = self.old_infos.get(folder)
+            if info is None or not new:
+                continue
+            rule = self._rules.get(Layout.of(folder).info)
+            name = path.rpartition('/')[2]
+            if (
+                rule
+                and name in (rule.kept_entries or ())
+                and path in self._renamed
+                and self._owns(path)
+            ):
+                continue
+            key = self._taken_key(path, info.entries)
+            taken.setdefault(folder, set()).add(key)
+        return taken
 
     def _unheld_keys(
         self, folder: str, info: InfoText, keys: Collection[str]
     ) -> list[str]:
-        """Return the keys of the kept videos that a rule cannot keep."""
-        raise NotImplementedError
+        """Return the `_other_keys` of each kept video of `folder` outside
+        the kept keys `keys`. Each of them covers a video that the plan
+        places."""
+        unheld = [
+            key
+            for item in self.kept_files.get(folder, [])
+            for key in self._other_keys(folder, info, item)
+                if key not in keys
+        ]  # fmt: skip
+        return [*dict.fromkeys(unheld)]
 
     def _held_values(
         self, folder: str, info: InfoText, item: InfoItem
@@ -636,17 +694,17 @@ class Carryover:
     @cached_property
     def _left_out_keys(self) -> list[str]:
         """The keys that `kept_entries` leaves out of the keys of each kept
-        video of which it keeps an entry (`entry_keys`), for the folders of
+        video of which it keeps an entry (`_kept_keys`), for the folders of
         `_dropped_folders`."""
         left_out = []
         for folder in sorted(self._dropped_folders):
-            entries = self.old_infos[folder].entries
+            info = self.old_infos[folder]
             kept = self._kept_entries.get(folder, {})
             left_out += [
                 key
                 for item in self.kept_files[folder]
                     if entry_keys(kept, item)
-                for key in entry_keys(entries, item)
+                for key in self._kept_keys(folder, info, item)
                     if key not in kept
             ]  # fmt: skip
         return [*dict.fromkeys(left_out)]
@@ -1376,7 +1434,7 @@ class Carryover:
         when the old INFO.yaml goes, with or without a new INFO.yaml.
 
         A kept video loses its entry when the kept entries leave out one of
-        its keys in the old file (`entry_keys`), also under a kept range
+        its keys in the old file (`_kept_keys`), also under a kept range
         key.
         """
         path = Layout.of(folder).info
@@ -1390,8 +1448,7 @@ class Carryover:
         return [
             video
             for video, item in items.items()
-            for values in [self._held_values(folder, info, item)]
-                if not kept.keys() >= set(entry_keys(values, item))
+                if not kept.keys() >= {*self._kept_keys(folder, info, item)}
         ]  # fmt: skip
 
     @cached_property

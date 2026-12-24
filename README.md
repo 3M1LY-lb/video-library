@@ -2106,6 +2106,10 @@ changes no mode and no owner.
   `s01e02e03`, under each range key of its episodes, and under the key of its
   folder. `kept_entries` must keep each of them, such as `s01e02` and `s01e03`
   for `x.s01e02e03.mkv`. A kept range key does not stand for the key of a code.
+  A kept video of 1 episode needs its most specific entry, and each wider entry
+  that no placed video takes. A range key that also covers a placed video is not
+  in the printed rule, and the stop ends with `the rule cannot keep "<key>",
+  which also covers a video that the plan places`.
   When `kept_entries` keeps an entry of a video and leaves out another one,
   the stop names the key: `kept_entries leaves out an entry of each: s01e03`.
   When the old file holds the own key of the
