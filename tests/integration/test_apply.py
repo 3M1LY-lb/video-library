@@ -10,6 +10,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, patch
 
 from tests.integration.test_files import other_device
+from tests.integration.test_journal import journal_changed
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.drive import Drive, DriveRefusal
 from video_library.journal import Journal, JournalError
@@ -2529,6 +2530,39 @@ class DriveRunTests(TestCase):
             t.assertEqual(
                 str(caught.exception), f'journal lies on the drive: {journal}'
             )
+
+    def test_journal_changed(t) -> None:
+        journal = t.paths['journal']
+        deletes = [ROWS[3], Row('delete', 'Old/junk.nfo', '', '')]
+        commands = {
+            'apply': lambda: t.make(ROWS).apply(real=True),
+            'undo': lambda: t.make(ROWS).undo(real=True),
+            'delete': lambda: t.make(deletes).delete(),
+        }
+        for name, line in (
+            ('apply', 'move: Old/a.mkv -> shows/x/x.s01e01.mkv'),
+            ('undo', 'make folder: Old'),
+            ('delete', 'deleted: Bad/bad.mkv'),
+        ):
+            with t.subTest(name):
+                t.reset()
+                if name == 'undo':
+                    list(commands['apply']())
+                changed, held = {}, []
+
+                def change(changed: dict = changed, held: list = held) -> None:
+                    held.append(journal.read_text())
+                    with journal.open('a') as lines:
+                        lines.write(entry_line('done', ROWS[1]))
+                    changed.update(snapshot(t.base))
+
+                with t.assertRaises(JournalError) as caught:
+                    list(act_after(commands[name](), line, change))
+
+                t.assertEqual(
+                    str(caught.exception), journal_changed(journal, held[0])
+                )
+                t.assertEqual(snapshot(t.base), changed)
 
     def test_journal_link(t) -> None:
         create = ROWS[4]
