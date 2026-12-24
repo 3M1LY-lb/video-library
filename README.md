@@ -4403,10 +4403,30 @@ year of the folder name counts, but a title that ends in a year word takes
 no year, such as `show.1999`. A table of `identify` gives the show the same
 name. When the name of the show is still the name of another show folder,
 the command prints 1 `question:` line that names both folders, and writes
-no catalog. The first `lookup pin` command of the line is for the folder
-in the field `path=`, the second for the folder in `other=`. 2 folders
-such as `Show X` and `show.x` have 1 pin name, so the line then asks for a
-merge of the folders by hand.
+no catalog. The question for 2 film folders is the same, with `film` for
+`show`. An indented line belongs to the line above it:
+
+```text
+question: the show takes the name <name> of another show folder:
+  merge the 2 folders by hand
+question: the show takes the name <name> of another show folder:
+  merge the 2 folders by hand, or, when they hold 2 shows, pin the show of
+  each folder with '<pin>' and '<pin>'
+question: the show takes the name <name> of another show folder:
+  that folder holds another show: run tidy on it, and answer its question or
+  apply its plan, then run tidy again
+```
+
+- The first line comes when both folders hold 1 title for certain: a pin of the
+  whole folder name tells it, or, beside the same title words, the year in the
+  name. It also comes for 2 folders with 1 pin name, such as `Show X` and
+  `show.x`.
+- In the second line, the first `lookup pin` command is for the folder in the
+  field `path=`, the second for the folder in `other=`. After 2 pins to 1 id,
+  the first line comes. After 2 pins to 2 ids, the third line can come, and
+  then each folder gets its own name.
+- 2 films, or 2 shows, of 1 title and 1 year have 1 library name, so none of
+  these lines ends the question for them.
 
 The command prints 1 `file` record per listed file, with the word of
 its step (`title`, `keep`, `remove`, `show`, `movie`, `extra`,

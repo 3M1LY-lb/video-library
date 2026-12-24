@@ -27,7 +27,7 @@ from .film_title import misread_question
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .info import HELD_LINE
-from .kodi import clean_title, episodes, holds_sub_episode
+from .kodi import episodes, holds_sub_episode
 from .library import (
     IMAGE_FOLLOWERS,
     Library,
@@ -1474,10 +1474,28 @@ class Tidy(_Tidy):
 
     @property
     def _owner_way(self) -> str:
-        """The way out of a name that `_namesake` holds (`_pin_or_merge`):
+        """The way out of a name that `_namesake` holds (`_shared_way`):
         that name is also the pin name of the other folder."""
-        return _pin_or_merge(
-            'show', pin_command(self._name), pin_command(self._show)
+        return _shared_way(
+            'show',
+            (pin_command(self._name), pin_command(self._show)),
+            self._namesake_show.holds(self._entry),
+            is_certain=self._is_one_show,
+        )
+
+    @property
+    def _namesake_show(self) -> ShowFolder:
+        """The show that the cache finds by the name of `_namesake`."""
+        return ShowFolder(self._namesake.partition('/')[2], self._cache)
+
+    @property
+    def _is_one_show(self) -> bool:
+        """Whether the target folder and `_namesake`, which holds the show,
+        hold 1 show for certain: a pin of each whole name tells the show, or
+        for `_namesake` its year. Raises as `_entry` does."""
+        return self._cache.is_pinned('tv', self._name) and (
+            self._cache.is_pinned('tv', self._show)
+            or _is_year(self._namesake_show.year, self._entry)
         )
 
     @property
@@ -2470,10 +2488,40 @@ class FilmTidy(_Tidy):
     @property
     def _owner_way(self) -> str:
         """The way out of a name that `_name_owner` holds
-        (`_pin_or_merge`)."""
-        owner_name = self._name_owner.partition('/')[2]
-        owner_pin = _film_pin(clean_title(owner_name)[0])
-        return _pin_or_merge('film', _film_pin(self._read_title), owner_pin)
+        (`_shared_way`): that name is also the pin name of the other
+        folder."""
+        return _shared_way(
+            'film',
+            (_film_pin(self._name), _film_pin(self._movie)),
+            self._owner_film.holds(self._entry),
+            is_certain=self._is_one_film,
+        )
+
+    @property
+    def _owner_film(self) -> FilmFolder:
+        """The film that the cache finds by the name of `_name_owner`."""
+        return FilmFolder(self._name_owner.partition('/')[2], self._cache)
+
+    @property
+    def _is_one_film(self) -> bool:
+        """Whether the target folder and `_name_owner`, which holds the film,
+        hold 1 film for certain: a pin of each whole name tells the film, or
+        its year. Raises as `_entry` does."""
+        return self._is_sure and (
+            self._cache.is_pinned('movie', self._movie)
+            or _is_year(self._owner_film.year, self._entry)
+        )
+
+    @property
+    def _is_sure(self) -> bool:
+        """Whether a pin of the whole name of the target folder tells the
+        film, or its year beside the title of `_name_owner`. An original
+        title can also be the title of another film. Raises as `_entry`
+        does."""
+        return self._cache.is_pinned('movie', self._name) or (
+            slug(self._read_title) == slug(self._owner_film.title)
+            and _is_year(self._year, self._entry)
+        )
 
     @cached_property
     def _entry(self) -> Entry:
@@ -2887,15 +2935,37 @@ def _folder_name(folder: str) -> str:
     return slug(folder.partition('/')[2])
 
 
-def _pin_or_merge(title_word: str, pin: str, owner_pin: str) -> str:
-    """Return the way out of a library name that 2 folders take: the pin
-    command of each folder for its `title_word`, `show` or `film`, or a
-    merge when the commands are equal, because 1 pin fits both folders."""
-    if pin == owner_pin:
-        return 'merge the 2 folders by hand'
+def _shared_way(
+    title_word: str,
+    pins: tuple[str, str],
+    holds: bool | None,
+    *,
+    is_certain: bool,
+) -> str:
+    """Return the way out of a library name that the target folder and
+    another folder take, where `holds` tells whether the other folder holds
+    the title too, and `pins` are the pin commands of the 2 folders. A merge
+    is the only way when 1 pin fits both folders, or when the other folder
+    holds the title and `is_certain`."""
+    merge = 'merge the 2 folders by hand'
+    if pins[0] == pins[1]:
+        return merge
+    if holds is False:
+        return (
+            f'that folder holds another {title_word}: run tidy on it, and '
+            'answer its question or apply its plan, then run tidy again'
+        )
+    if holds and is_certain:
+        return merge
     return (
-        f"pin the {title_word} of each folder with '{pin}' and '{owner_pin}'"
+        f'{merge}, or, when they hold 2 {title_word}s, pin the {title_word} '
+        f"of each folder with '{pins[0]}' and '{pins[1]}'"
     )
+
+
+def _is_year(year: int | None, entry: Entry) -> bool:
+    """Return whether `year` is a year, and the year of `entry`."""
+    return year is not None and year == entry.year
 
 
 def _film_year(film: Entry) -> str:
