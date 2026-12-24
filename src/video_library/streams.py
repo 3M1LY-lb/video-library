@@ -247,6 +247,16 @@ class StreamRow:
         ]  # fmt: skip
 
     @property
+    def _track_faults(self) -> list[str]:
+        """The fault of each audio track out of form."""
+        raise NotImplementedError
+
+    @cached_property
+    def _track_cells(self) -> list[str]:
+        """The text of each audio track."""
+        raise NotImplementedError
+
+    @property
     def container(self) -> str:
         """The container format, empty when `mediainfo` read none.
 

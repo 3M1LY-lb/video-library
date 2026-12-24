@@ -45,12 +45,13 @@ class StreamRowTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(StreamRow, '_track_faults', new=['c'])
     @patch.object(StreamRow, '_size_faults', new=['b'])
     @patch.object(StreamRow, '_number_faults', new=['a'])
     def test_faults(t) -> None:
         ret = t.stream_row.faults
 
-        t.assertEqual(ret, ['a', 'b'])
+        t.assertEqual(ret, ['a', 'b', 'c'])
 
     def test__number_faults(t) -> None:
         for name, value, shown, empty in (
@@ -118,6 +119,60 @@ class StreamRowTests(TestCase):
                 ret = t.stream_row._size_faults
 
                 t.assertEqual(ret, expected)
+
+    def test__track_faults(t) -> None:
+        with t.subTest('names each track out of form'):
+            t.stream_row._fields = fields(path='a\x1b')
+            t.stream_row._track_cells = [
+                'en:AAC:2:',
+                'T\x1b',
+                'en:DTS:6 ch:',
+                'en:E:AC-3:6:',
+            ]
+
+            ret = t.stream_row._track_faults
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'holds an audio track out of form: T\\x1b, for '
+                        'a\\x1b; give each track as '
+                        '<Language>:<Format>:<Channels>:<Title>, with '
+                        "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
+                        'only between 2 tracks'
+                    ),
+                    (
+                        'holds an audio track out of form: en:DTS:6 ch:, for '
+                        'a\\x1b; give each track as '
+                        '<Language>:<Format>:<Channels>:<Title>, with '
+                        "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
+                        'only between 2 tracks'
+                    ),
+                    (
+                        'holds an audio track out of form: en:E:AC-3:6:, for '
+                        'a\\x1b; give each track as '
+                        '<Language>:<Format>:<Channels>:<Title>, with '
+                        "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
+                        'only between 2 tracks'
+                    ),
+                ],
+            )
+
+        for cell in ('en:DTS:8 / 6:', ':AAC::', 'en:AAC:2:Name: One\r'):
+            with t.subTest('takes a track in form', cell=cell):
+                t.stream_row._track_cells = [cell]
+
+                ret = t.stream_row._track_faults
+
+                t.assertEqual(ret, [])
+
+    def test__track_cells(t) -> None:
+        t.stream_row._fields = fields(audio='en:AAC:2: |  | ja:AAC:2:a|b')
+
+        ret = t.stream_row._track_cells
+
+        t.assertEqual(ret, ['en:AAC:2:', 'ja:AAC:2:a|b'])
 
     def test_container(t) -> None:
         with t.subTest('returns the container'):
@@ -226,24 +281,28 @@ class StreamRowTests(TestCase):
         t.assertEqual(ret, 'en, ja')
 
     def test__tracks(t) -> None:
-        for audio, expected in (
+        for label, cells, expected in (
             (
-                'en:E-AC-3:6:Name: One | :AAC:2:',
+                'splits a track at its first 3 colons',
+                ['en:E-AC-3:6:Name: One', ':AAC:2:'],
                 [
                     Track('en', 'E-AC-3', 6, 'Name: One'),
                     Track('', 'AAC', 2, ''),
                 ],
             ),
             (
-                'en:AAC:: | en:DTS:8 / 6:',
+                'reads the open channel values',
+                ['en:AAC::', 'en:DTS:8 / 6:'],
                 [Track('en', 'AAC', None, ''), Track('en', 'DTS', 8, '')],
             ),
-            ('', []),
+            ('gives no track without a cell', [], []),
         ):
-            with t.subTest(audio or 'empty'):
-                t.stream_row._fields = fields(audio=audio)
-                t.stream_row.__dict__.pop('_tracks', None)
+            with t.subTest(label):
+                vars(t.stream_row).pop('_tracks', None)
+                t.stream_row._track_cells = cells
+
                 ret = t.stream_row._tracks
+
                 t.assertEqual(ret, expected)
 
 
@@ -610,5 +669,6 @@ class StreamRowDisagreementsTests(TestCase):
                 container='Matroska', audio='en:AAC:2:'
             )
             t.stream_row.__dict__.pop('_tracks', None)
+            t.stream_row.__dict__.pop('_track_cells', None)
             ret = t.stream_row.disagreements({'languages': 'multi'})
             t.assertEqual(ret, [('languages', 'multi', 'en')])
