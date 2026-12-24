@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from .drive import DriveEntry
-from .library import Row
+from .library import Row, folders_of
 
 
 @dataclass(frozen=True)
@@ -27,21 +27,21 @@ class DriveStep:
         view
             The drive, or the drive as the earlier steps leave it.
         """
-        raise NotImplementedError
+        return self.target_refusal(view) or self.source_refusal(view)
 
     def target_refusal(self, view: 'DriveView') -> str:
         """Return why the path that this step fills refuses it, or ''."""
-        raise NotImplementedError
+        return ''
 
     def source_refusal(self, view: 'DriveView') -> str:
         """Return why the path that this step empties, or the scratch path
         of a new file, refuses it, or ''."""
-        raise NotImplementedError
+        return ''
 
     @property
     def reversal(self) -> 'DriveStep | None':
         """The step that undoes this one, or None."""
-        raise NotImplementedError
+        return None
 
 
 @dataclass(frozen=True)
@@ -53,17 +53,25 @@ class MakeFolder(DriveStep):
     @property
     def row(self) -> Row:
         """The journal words of this step."""
-        raise NotImplementedError
+        return self.undoes or Row('mkdir', '', self.path, '')
 
     @property
     def reversal(self) -> 'RemoveFolder | None':
         """The removal of the new folder, or None for a reversal."""
-        raise NotImplementedError
+        if self.undoes:
+            return None
+        return RemoveFolder(self.path, undoes=self.row)
 
     def target_refusal(self, view: 'DriveView') -> str:
         """Return why the path refuses a folder, or ''. A folder that is
         there passes."""
-        raise NotImplementedError
+        found = view.entry(self.path)
+        if not self.undoes:
+            is_other = found is not None and not found.is_folder
+            return f'new folder is a file: {self.path}' if is_other else ''
+        if found is not None and found.is_file:
+            return f'old path exists: {self.path}'
+        return _old_folder_text(self.path, view)
 
 
 @dataclass(frozen=True)
@@ -76,27 +84,37 @@ class RemoveFolder(DriveStep):
     @property
     def row(self) -> Row:
         """The journal words of this step."""
-        raise NotImplementedError
+        return self.undoes or Row('rmdir', self.path, '', '')
 
     @property
     def reversal(self) -> 'MakeFolder | None':
         """The step that makes the folder again, or None for a reversal."""
-        raise NotImplementedError
+        if self.undoes:
+            return None
+        return MakeFolder(self.path, undoes=self.row)
 
     def refusal(self, view: 'DriveView') -> str:
         """Return the line that refuses this step on a view of the drive,
         or ''. A folder that holds an entry stays."""
-        raise NotImplementedError
+        return super().refusal(view) or self.names_refusal(view)
 
     def source_refusal(self, view: 'DriveView') -> str:
         """Return why a reversal does not find the folder that the run
         made, or ''."""
-        raise NotImplementedError
+        if not self.undoes:
+            return ''
+        found = view.entry(self.path)
+        if found is not None and found.is_folder:
+            return ''
+        return f'new folder missing, make it again: {self.path}'
 
     def names_refusal(self, view: 'DriveView') -> str:
         """Return why a folder that holds an entry stays, or ''. The read
         fails when the folder is missing."""
-        raise NotImplementedError
+        if not view.names(self.path):
+            return ''
+        kept = 'not empty, kept' if self.undoes else 'not empty'
+        return f'{kept}: {self.path}'
 
 
 class DriveView(Protocol):
@@ -114,4 +132,11 @@ class DriveView(Protocol):
 def _old_folder_text(path: str, view: DriveView) -> str:
     """Return the line of the first folder of an old path that is not a
     folder on the drive, or ''."""
-    raise NotImplementedError
+    for folder in folders_of(path):
+        found = view.entry(folder)
+        if found is not None and not found.is_folder:
+            return (
+                f'old folder is a file: {folder}; move the file away, then '
+                'run the command again'
+            )
+    return ''

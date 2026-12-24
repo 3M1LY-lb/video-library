@@ -16,6 +16,7 @@ from .drive import Drive, DriveEntry, DriveRefusal
 from .journal import Entry, Journal
 from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
+from .steps import MakeFolder, RemoveFolder
 
 MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
@@ -185,7 +186,7 @@ class DriveRun:
             # A preview file that does not open stops the real run.
             self._preview_data(row)
         lines = [
-            _step_text(_folder_step(folder))
+            _step_text(MakeFolder(folder).row)
             for folder in self._new_folders(row)
         ]
         self._drive.take(row)
@@ -591,7 +592,7 @@ class DriveRun:
     def _plan_folders(self) -> frozenset[Row]:
         """The folder steps of the new paths of the plan."""
         return frozenset(
-            _folder_step(folder)
+            MakeFolder(folder).row
             for row in self._plan_steps
                 if row.action in RUN_ACTIONS
             for folder in folders_of(row.new)
@@ -753,10 +754,7 @@ class DriveRun:
                 'new folder meets an old folder when case is ignored: '
                 f'{folder}'
             )
-        entry = self._drive.entry(folder)
-        if entry and not entry.is_folder:
-            return f'new folder is a file: {folder}'
-        return ''
+        return MakeFolder(folder).refusal(self._drive)
 
     @cached_property
     def _old_spellings(self) -> dict[str, set[str]]:
@@ -905,9 +903,9 @@ class DriveRun:
     def _kept_folder(self, row: Row) -> str:
         """Return the line of an old folder that a run does not remove,
         because it holds an entry, or ''."""
-        if row.action == 'rmdir' and self._drive.names(row.old):
-            return f'not empty: {row.old}'
-        return ''
+        if row.action != 'rmdir':
+            return ''
+        return RemoveFolder(row.old).refusal(self._drive)
 
     def _check_step(self, row: Row) -> None:
         """Raise RunStopped when a path of a step that is not done holds
@@ -966,7 +964,7 @@ class DriveRun:
             A new folder is not fit for the step.
         """
         for folder in self._new_folders(row):
-            made = _folder_step(folder)
+            made = MakeFolder(folder).row
             self._begin('start', made)
             self._path(folder).mkdir()
             self._journal.record('done', made)
@@ -1021,11 +1019,6 @@ class DriveRun:
         """
         self._journal.check()
         return self._drive.root / path
-
-
-def _folder_step(folder: str) -> Row:
-    """Return the step that makes one new folder."""
-    return Row('mkdir', '', folder, '')
 
 
 def _step_text(row: Row) -> str:
