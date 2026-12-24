@@ -963,7 +963,8 @@ changes no mode and no owner.
     empty, and `INFO.yaml` then takes the format alone, such as `AAC`.
 
   The account of the run owns the table, and the group and others cannot
-  write it, also for a table without a row. `plan` and `add` test this before
+  write it, also for a table without a row. So the table must lie on a drive
+  that holds modes. `plan` and `add` test the owner and the mode before
   they use the first line. At any other table they stop with `plan stopped:
   the owner or the mode of the streams file lets another account write it, so
   its rows can be false; when your account owns the file and no other account
@@ -3650,12 +3651,13 @@ The causes of a `failed:` line:
   gave no facts that the table can hold. Run the command again. When the
   cause stays, play that video; `plan` runs without its row.
 - The text of a read error, such as `Input/output error`, when the last line
-  also names the way on `play that video`: `mediainfo` found no container, and
-  the read of the first 4096 bytes failed. Run the command again. When the
+  also names the way on `play that video`: `mediainfo` found no container and
+  the read of the first 4096 bytes failed, or the video did not open in a run
+  with another failure that gives this way on. Run the command again. When the
   cause stays, play that video; `plan` runs without its row.
 - Any other cause is the text of a failed system call, such as `Permission
-  denied`. The same `Input/output error` is such a cause when the video does
-  not open.
+  denied`. The same `Input/output error` is such a cause when the last line
+  does not name that way on.
 
 A rerun with the same `--out` reads only what it needs. It keeps a row when
 the path is listed with the size of the row, the file on the drive has the
