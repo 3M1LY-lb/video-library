@@ -130,6 +130,7 @@ class StreamRowTests(TestCase):
                 'T\x1b',
                 'en:DTS:6 ch:',
                 'en:E:AC-3:6:',
+                'en:DTS:8 / 6 / 2:',
             ]
 
             ret = t.stream_row._track_faults
@@ -154,6 +155,13 @@ class StreamRowTests(TestCase):
                     (
                         'holds an audio track out of form: en:E:AC-3:6:, for '
                         'a\\x1b; give each track as '
+                        '<Language>:<Format>:<Channels>:<Title>, with '
+                        "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
+                        'only between 2 tracks'
+                    ),
+                    (
+                        'holds an audio track out of form: en:DTS:8 / 6 / 2:, '
+                        'for a\\x1b; give each track as '
                         '<Language>:<Format>:<Channels>:<Title>, with '
                         "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
                         'only between 2 tracks'
