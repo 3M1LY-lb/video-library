@@ -212,6 +212,12 @@ class Placement:
         return self._name.episode_count
 
     @property
+    def old_codes(self) -> list[tuple[int, int]]:
+        """The season and the number of each episode that the old file name
+        states, or none."""
+        raise NotImplementedError
+
+    @property
     def title(self) -> str:
         """The episode title as a dotted name, or an empty name.
 

@@ -1131,40 +1131,31 @@ class CarryoverTests(TestCase):
 
         t.assertEqual(ret, frozenset({'shows/x', 'movies/f1', 'shows/k'}))
 
-    def test__kept_item(t) -> None:
-        t.carryover._placements = {
-            'shows/x/x.s01e02e03.mkv': placement(
-                'keep', season=1, episode=2, episode_count=2
-            ),
-            'shows/x/s01/x.s01e04.mkv': placement(
-                'keep', season=1, episode=4, episode_count=1
-            ),
-            'shows/x/extras/x.s01e05.clip.mkv': placement(
-                'keep', season=1, episode=5, episode_count=1
-            ),
-            'movies/m.2001/m.2001.mkv': placement('keep', episode_count=1),
-        }
-        t.carryover._episode_code = {
-            'shows/x/x.s01e02e03.mkv': (1, 2),
-            'shows/x/s01/x.s01e04.mkv': (1, 4),
-            'shows/x/extras/x.s01e05.clip.mkv': (1, 5),
-            'movies/m.2001/m.2001.mkv': (None, None),
-        }.get
+    @patch.object(
+        Carryover,
+        '_old_codes',
+        autospec=True,
+        side_effect=lambda _, path: {
+            'shows/x/pair.mkv': [(1, 2), (1, 3)],
+            'shows/x/s01/one.mkv': [(1, 4)],
+        }.get(path, []),
+    )
+    def test__kept_item(t, old_codes: Mock) -> None:
         for path, expected in (
-            ('shows/x/x.s01e02e03.mkv',
-             carryover.InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False,
-                              count=2)),
-            ('shows/x/s01/x.s01e04.mkv',
-             carryover.InfoItem('x.s01e04.mkv', (1, 4), {}, '', False, 's01')),
-            ('shows/x/extras/x.s01e05.clip.mkv',
-             carryover.InfoItem('x.s01e05.clip.mkv', None, {}, '', False,
-                              'extras')),
+            ('shows/x/pair.mkv',
+             carryover.InfoItem('pair.mkv', (1, 2), {}, '', False, count=2)),
+            ('shows/x/s01/one.mkv',
+             carryover.InfoItem('one.mkv', (1, 4), {}, '', False, 's01')),
             ('movies/m.2001/m.2001.mkv',
              carryover.InfoItem('m.2001.mkv', None, {}, '', False)),
         ):  # fmt: skip
             with t.subTest(path):
+                old_codes.reset_mock()
+
                 ret = t.carryover._kept_item(path)
+
                 t.assertEqual(ret, expected)
+                old_codes.assert_called_once_with(t.carryover, path)
 
     @patch(f'{SRC}.rekeyed', autospec=True)
     def test__carried_entries(t, rekeyed: Mock) -> None:
@@ -2008,69 +1999,47 @@ class CarryoverTests(TestCase):
 
             t.assertIs(ret, False)
 
-    def test__old_item(t) -> None:
+    @patch.object(
+        Carryover,
+        '_old_codes',
+        autospec=True,
+        side_effect=lambda _, path: {
+            'shows/x/pair.mkv': [(1, 2), (1, 3)],
+        }.get(path, []),
+    )
+    def test__old_item(t, old_codes: Mock) -> None:
         t.carryover._sole_videos = frozenset()
-        t.carryover._placements = {
-            'shows/x/x.s01e02e03.mkv': Mock(spec=['kind'], kind='episode'),
-            'shows/x/Show.X.S01E03-GRP.mkv': Mock(
-                spec=['kind'], kind='episode'
-            ),
-            'shows/x/x.pilot.mkv': Mock(spec=['kind'], kind='episode'),
-            'shows/x/s/x.s01e04.mkv': Mock(spec=['kind'], kind='extra'),
-        }
-        t.carryover._copy_cases = {'shows/x/x.s01e02e03.mkv': 'x'}
+        t.carryover._copy_cases = {'shows/x/pair.mkv': 'x'}
         t.carryover._tree = Mock(spec=['place'])
         t.carryover._tree.place.return_value = Mock(spec=['sub'], sub='s')
 
-        with t.subTest('takes the code and the count of the old name'):
-            ret = t.carryover._old_item('shows/x/x.s01e02e03.mkv')
+        with t.subTest('takes the codes of the old name'):
+            ret = t.carryover._old_item('shows/x/pair.mkv')
 
             t.assertEqual(
                 ret,
                 carryover.InfoItem(
-                    'x.s01e02e03.mkv', (1, 2), {}, '', False, 's', 2, copy=True
+                    'pair.mkv', (1, 2), {}, '', False, 's', 2, copy=True
                 ),
             )
-            t.carryover._tree.place.assert_called_with(
-                'shows/x/x.s01e02e03.mkv'
-            )
+            t.carryover._tree.place.assert_called_with('shows/x/pair.mkv')
 
-        with t.subTest('takes the code of an old name in upper case'):
-            ret = t.carryover._old_item('shows/x/Show.X.S01E03-GRP.mkv')
+        with t.subTest('takes no code for a video without one'):
+            ret = t.carryover._old_item('shows/x/s/clip.mkv')
 
             t.assertEqual(
                 ret,
-                carryover.InfoItem(
-                    'Show.X.S01E03-GRP.mkv', (1, 3), {}, '', False, 's'
-                ),
-            )
-
-        with t.subTest('takes no code for an old name without one'):
-            ret = t.carryover._old_item('shows/x/x.pilot.mkv')
-
-            t.assertEqual(
-                ret,
-                carryover.InfoItem('x.pilot.mkv', None, {}, '', False, 's'),
-            )
-
-        with t.subTest('takes no code for a file of another kind'):
-            ret = t.carryover._old_item('shows/x/s/x.s01e04.mkv')
-
-            t.assertEqual(
-                ret,
-                carryover.InfoItem('x.s01e04.mkv', None, {}, '', False, 's'),
+                carryover.InfoItem('clip.mkv', None, {}, '', False, 's'),
             )
 
         with t.subTest('is no copy as the sole video of a wide key'):
-            t.carryover._sole_videos = frozenset({'shows/x/x.s01e02e03.mkv'})
+            t.carryover._sole_videos = frozenset({'shows/x/pair.mkv'})
 
-            ret = t.carryover._old_item('shows/x/x.s01e02e03.mkv')
+            ret = t.carryover._old_item('shows/x/pair.mkv')
 
             t.assertEqual(
                 ret,
-                carryover.InfoItem(
-                    'x.s01e02e03.mkv', (1, 2), {}, '', False, 's', 2
-                ),
+                carryover.InfoItem('pair.mkv', (1, 2), {}, '', False, 's', 2),
             )
 
     def test__sole_videos(t) -> None:
@@ -2232,34 +2201,29 @@ class CarryoverTests(TestCase):
             t.assertEqual(ret, [])
 
     def test__old_codes(t) -> None:
-        kept = Mock(spec=['kind'], kind='keep')
-        episode = Mock(spec=['kind'], kind='episode')
-        t.carryover._placements = {
-            'shows/x/x.s01e01e02.mkv': kept,
-            'shows/x/Show.X.S01E03-GRP.mkv': kept,
-            'shows/x/extras/x.s01e01.kept.mkv': kept,
-            'shows/x/extras/x.s01e01.placed.mkv': episode,
-        }
+        for name, path, kind, expected in (
+            ('a placed episode', 'shows/x/a.mkv', 'episode', [(1, 2)]),
+            ('an episode from extras/', 'shows/x/extras/a.mkv', 'episode',
+             [(1, 2)]),
+            ('a kept video', 'shows/x/a.mkv', 'keep', [(1, 2)]),
+            ('a removed video', 'shows/x/a.mkv', 'remove', [(1, 2)]),
+            ('a deleted video', 'shows/x/a.mkv', 'delete', [(1, 2)]),
+            ('a kept video below extras/', 'shows/x/extras/a.mkv', 'keep', []),
+            ('a placed extra', 'shows/x/a.mkv', 'extra', []),
+            ('a placed film', 'shows/x/a.mkv', 'movie', []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover._placements = {
+                    path: Mock(
+                        spec=['kind', 'old_codes'],
+                        kind=kind,
+                        old_codes=[(1, 2)],
+                    )
+                }
 
-        with t.subTest('returns each code of the name'):
-            ret = t.carryover._old_codes('shows/x/x.s01e01e02.mkv')
+                ret = t.carryover._old_codes(path)
 
-            t.assertEqual(ret, [(1, 1), (1, 2)])
-
-        with t.subTest('returns the code of a name in upper case'):
-            ret = t.carryover._old_codes('shows/x/Show.X.S01E03-GRP.mkv')
-
-            t.assertEqual(ret, [(1, 3)])
-
-        with t.subTest('returns no code of an extra'):
-            ret = t.carryover._old_codes('shows/x/extras/x.s01e01.kept.mkv')
-
-            t.assertEqual(ret, [])
-
-        with t.subTest('returns the code of an extra that becomes an episode'):
-            ret = t.carryover._old_codes('shows/x/extras/x.s01e01.placed.mkv')
-
-            t.assertEqual(ret, [(1, 1)])
+                t.assertEqual(ret, expected)
 
     @patch.object(
         Carryover,

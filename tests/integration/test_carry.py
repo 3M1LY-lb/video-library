@@ -876,6 +876,26 @@ class CarriedValuesTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+        with t.subTest('a folder key carries to an extra with a code'):
+            extra = 'shows/x/featurettes/X.S01E01.Clip.mkv'
+            info = info_of(
+                entry('featurettes', '576p'), entry('s01e01', '480p'), crc32=''
+            )
+            inputs = inputs_of(
+                t.base / 'm4',
+                info,
+                catalog.replace('extras', 'featurettes'),
+                ('shows/x/INFO.yaml', extra),
+            )
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {'x.s01e01.clip.mkv': entry('x.s01e01.clip.mkv', '576p')},
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('the entry of a file name replaces a range entry'):
             info = info_of(
                 entry('s01e01-s01e03', '576p'),
@@ -1088,6 +1108,16 @@ class CarriedValuesTests(TestCase):
              block('s01e01') + both('s01e02'), '',
              ('X.S01E01-GRP.mkv', old.format(2), 'x.s01e02.b.old.mkv'),
              block('x.s01e01.grp.mkv'), 0, ()),
+            ('a number after the code', both('s01e02'), '',
+             ('X.S01E02-720.mkv', two),
+             '  x.s01e02.720.copy1.mkv:\n  x.s01e02.grp.copy2.mkv:\n', 2,
+             ('s01e02',)),
+            ('another code form of the same episode', both('s01e02'), '',
+             ('X.1x02.NEW.mkv', two),
+             '  x.s01e02.grp.copy2.mkv:\n  x.s01e02.new.copy1.mkv:\n', 2,
+             ('s01e02',)),
+            ('another code form alone', both('s01e02'), '',
+             ('X.1x02.NEW.mkv',), both('x.s01e02.new.mkv'), 0, ()),
             ('a kept video with only a CRC32 value',
              block('s01e01') + values(('s01e02', 1)), '',
              ('X.S01E01-GRP.mkv', 'x.s01e02.mkv'), block('x.s01e01.grp.mkv'),
