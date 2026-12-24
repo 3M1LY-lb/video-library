@@ -449,6 +449,12 @@ class PlanFolder:
             ):
                 pass
 
+    def _check_preview(self, root: int) -> None:
+        """Raise BadFile when the open plan folder `root` holds a preview
+        folder and no `plan.tsv`, because no earlier plan then wrote that
+        preview folder."""
+        raise NotImplementedError
+
     def _write(
         self, root: int, files: dict[str, str], preview: dict[str, str]
     ) -> None:

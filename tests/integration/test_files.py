@@ -443,6 +443,7 @@ class PlanFolderTests(TestCase):
             older = t.root.parent / 'older'
             (older / 'preview').mkdir(parents=True)
             (older / 'preview' / 'shows').touch()
+            (older / 'plan.tsv').touch()
 
             PlanFolder(older).write({}, preview={'shows/INFO.yaml': 'a\n'})
 
@@ -625,6 +626,23 @@ class PlanFolderTests(TestCase):
             t.plan_folder.write({'plan.tsv': 'a\n'}, preview={}, new=True)
 
         t.assertFalse(t.root.exists())
+
+    def test_stops_at_a_preview_without_a_plan(t) -> None:
+        letter = t.root / 'preview' / 'letter.txt'
+        letter.parent.mkdir(parents=True)
+        letter.write_text('mine\n')
+
+        with t.assertRaises(ValueError) as caught:
+            t.plan_folder.write(
+                {'plan.tsv': 'rows\n'}, preview={'.nomedia': ''}
+            )
+
+        t.assertEqual(
+            str(caught.exception),
+            f'bad plan folder {t.root}: a preview folder without plan.tsv; '
+            'give a new folder, or remove the preview folder',
+        )
+        t.assertEqual(sorted(t.root.rglob('*')), [letter.parent, letter])
 
     def test_refuses_a_linked_folder(t) -> None:
         outside = t.root.parent / 'outside'

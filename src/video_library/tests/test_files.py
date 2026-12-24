@@ -531,19 +531,30 @@ class PlanFolderTests(TestCase):
     @patch(f'{SRC}._open_folder', autospec=True)
     @patch.object(PlanFolder, '_remove', autospec=True)
     @patch.object(PlanFolder, '_write', autospec=True)
+    @patch.object(PlanFolder, '_check_preview', autospec=True)
     @patch.object(PlanFolder, '_check_folders', autospec=True)
     @patch.object(PlanFolder, '_share', autospec=True)
     def test__fill(
         t,
         _share: MagicMock,
         _check_folders: MagicMock,
+        _check_preview: MagicMock,
         _write: MagicMock,
         _remove: MagicMock,
         _open_folder: MagicMock,
         escaped: MagicMock,
     ) -> None:
         _open_folder.return_value.__enter__.return_value = 3
-        steps = Mock(spec=['_share', '_check_folders', '_write', '_remove'])
+        steps = Mock(
+            spec=[
+                '_share',
+                '_check_folders',
+                '_check_preview',
+                '_write',
+                '_remove',
+            ]
+        )
+        steps.attach_mock(_check_preview, '_check_preview')
         steps.attach_mock(_remove, '_remove')
         steps.attach_mock(_share, '_share')
         steps.attach_mock(_check_folders, '_check_folders')
@@ -558,6 +569,7 @@ class PlanFolderTests(TestCase):
                 [
                     call._share(t.plan_folder, 3),
                     call._check_folders(t.plan_folder, 3, preview),
+                    call._check_preview(t.plan_folder, 3),
                     call._write(t.plan_folder, 3, files, preview),
                 ],
             )
@@ -573,6 +585,7 @@ class PlanFolderTests(TestCase):
                 steps.mock_calls,
                 [
                     call._check_folders(t.plan_folder, 3, preview),
+                    call._check_preview(t.plan_folder, 3),
                     call._write(t.plan_folder, 3, files, preview),
                 ],
             )
@@ -625,6 +638,33 @@ class PlanFolderTests(TestCase):
                 'another folder took its place; run the command again',
             )
             t.assertEqual(os.mock_calls, [call.listdir(3)])
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test__check_preview(t, os: Mock) -> None:
+        for label, names in (
+            ('an empty folder', []),
+            ('a plan folder', ['plan.tsv', 'preview']),
+            ('a folder without preview', ['letter.txt']),
+        ):
+            with t.subTest(label):
+                os.reset_mock()
+                os.listdir.return_value = names
+
+                t.plan_folder._check_preview(3)
+
+                t.assertEqual(os.mock_calls, [call.listdir(3)])
+
+        with t.subTest('raises BadFile at a preview without plan.tsv'):
+            os.listdir.return_value = ['PLAN.txt', 'preview']
+
+            with t.assertRaises(BadFile) as caught:
+                t.plan_folder._check_preview(3)
+
+            t.assertEqual(
+                str(caught.exception),
+                'a preview folder without plan.tsv; give a new folder, or '
+                'remove the preview folder',
+            )
 
     @patch(f'{SRC}.folder_below', autospec=True)
     @patch(f'{SRC}.os', autospec=True)

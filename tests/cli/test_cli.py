@@ -566,6 +566,23 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.stderr, '')
         t.assertEqual(sorted(outside.iterdir()), [])
 
+    def test_plan_stops_at_a_preview_without_a_plan(t) -> None:
+        letter = t.out / 'preview' / 'letter.txt'
+        letter.parent.mkdir(parents=True)
+        letter.write_text('mine\n')
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            f'plan stopped: bad plan folder {t.out}: a preview folder '
+            'without plan.tsv; give a new folder, or remove the preview '
+            'folder\n',
+        )
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(sorted(t.out.rglob('*')), [letter.parent, letter])
+
     def test_plan_keeps_the_mode_of_a_folder_that_exists(t) -> None:
         t.out.mkdir()
         t.out.chmod(0o700)
