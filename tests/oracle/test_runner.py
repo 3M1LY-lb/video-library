@@ -7,7 +7,13 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from tests.cli.test_cli import tree_bytes
-from tests.oracle.runner import drive_case_folders, record, run_drive_case
+from tests.oracle.runner import (
+    _drive_table,
+    _make_drive,
+    drive_case_folders,
+    record,
+    run_drive_case,
+)
 
 SRC = 'tests.oracle.runner'
 
@@ -40,6 +46,38 @@ class RunDriveCaseTests(TestCase):
                     str(caught.exception),
                     f'case apply/case: path leaves the drive: {path}',
                 )
+
+        with t.subTest('raises ValueError for the target of a link'):
+            (case / 'drive.tsv').write_text('l\t7\tlink\t"../film"\n')
+
+            with t.assertRaises(ValueError) as caught:
+                run_drive_case(case)
+
+            t.assertEqual(
+                str(caught.exception),
+                'case apply/case: path leaves the drive: ../film',
+            )
+
+
+class DriveTableTests(TestCase):
+    """Oracle tests for the drive table of tests.oracle.runner."""
+
+    def test_drive_table(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        table = Path(folder.name) / 'drive.tsv'
+        table.write_text(
+            'd\t0\tin\t\n'
+            'f\t6\tin/film.x\t"film x"\n'
+            'l\t6\tin/link\t"film.x"\n'
+            'l\t4\tnowhere\t"none"\n'
+        )
+        root = Path(folder.name) / 'drive'
+
+        _make_drive(table, root)
+        ret = _drive_table(root)
+
+        t.assertEqual(ret, table.read_bytes())
 
 
 class RecordTests(TestCase):

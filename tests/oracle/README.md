@@ -44,10 +44,11 @@ command `<command>`. It holds:
 - `expected/`: the outputs of the case.
 
 A line of `drive.tsv` holds four fields, separated by tabs: the kind (`d`
-for a folder, `f` for a file), the size in bytes, the path, and the content
-of a file as a JSON string. A folder has the size 0 and no content. The
-runner makes the drive from the kind, the path and the content. It refuses an
-absolute path and a path with a `..` part.
+for a folder, `f` for a file, `l` for a link), the size in bytes, the path,
+and the content of a file or the target of a link as a JSON string. A folder
+has the size 0 and no content. The runner makes the drive from the kind, the
+path and the content. It refuses a path or a target that is absolute or that
+holds a `..` part.
 
 The runner makes the drive in a new work folder and runs the command on it.
 It runs `apply`, `undo` and `delete` two times, each time in a new work

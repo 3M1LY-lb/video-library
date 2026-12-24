@@ -77,14 +77,17 @@ def run_drive_case(case: Path) -> dict[str, bytes]:
     Raises
     ------
     ValueError
-        A path of the drive table is absolute or holds a `..` part.
+        A path or the target of a link of the drive table is absolute or
+        holds a `..` part.
     """
     command = case.parent.name
-    for _, path, _ in _drive_rows(case / 'drive.tsv'):
-        if path.startswith('/') or '..' in path.split('/'):
-            raise ValueError(
-                f'case {command}/{case.name}: path leaves the drive: {path}'
-            )
+    for kind, path, content in _drive_rows(case / 'drive.tsv'):
+        for name in (path, loads(content)) if kind == 'l' else (path,):
+            if name.startswith('/') or '..' in name.split('/'):
+                raise ValueError(
+                    f'case {command}/{case.name}: path leaves the drive: '
+                    f'{name}'
+                )
     runs = _ONE_RUN if command == 'verify' else _DRY_AND_REAL
     outputs = {}
     for run, flags in runs.items():
@@ -149,11 +152,14 @@ def _drive_outputs(
 
 
 def _make_drive(table: Path, root: Path) -> None:
-    """Make the folder `root` with each folder and file of a drive table."""
+    """Make the folder `root` with each folder, file and link of a drive
+    table."""
     root.mkdir()
     for kind, path, content in _drive_rows(table):
         if kind == 'd':
             (root / path).mkdir()
+        elif kind == 'l':
+            (root / path).symlink_to(loads(content))
         else:
             (root / path).write_text(loads(content))
 
@@ -174,9 +180,12 @@ def _drive_table(root: Path) -> bytes:
 
 def _drive_line(root: Path, path: Path) -> str:
     """Return the kind, the size, the path and the content of a path below
-    `root`, separated by tabs. The content is a JSON string, or nothing for
-    a folder."""
+    `root`, separated by tabs. The content is a JSON string, the target for a
+    link, or nothing for a folder."""
     name = path.relative_to(root)
+    if path.is_symlink():
+        target = str(path.readlink())
+        return f'l\t{len(target)}\t{name}\t{dumps(target)}\n'
     if path.is_dir():
         return f'd\t0\t{name}\t\n'
     data = path.read_bytes()
