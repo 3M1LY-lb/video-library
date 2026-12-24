@@ -141,6 +141,16 @@ def swap_after(
     return stand_in
 
 
+def act_after(
+    run: Iterator[str], line: str, act: Callable[[], object]
+) -> Iterator[str]:
+    """Give each line of a run, and call `act` after one `line`."""
+    for given in run:
+        yield given
+        if given == line:
+            act()
+
+
 def renames_by(
     renameat2: Callable[..., int],
 ) -> AbstractContextManager[object]:
@@ -1082,6 +1092,75 @@ class DriveRunTests(TestCase):
                     if line in folders
             ]  # fmt: skip
             t.assertEqual(made, [True, True])
+
+    def test_apply_tests_a_row_after_its_folder_lines(t) -> None:
+        # The second sub-test starts from the drive that the first one left.
+        folder = t.root / 'shows/x'
+        outside = t.base / 'outside'
+        before = tree(t.root)
+
+        def swap() -> None:
+            folder.rename(outside)
+            folder.symlink_to(outside)
+
+        with t.subTest('a folder that changes after its line stops the row'):
+            run = t.make(ROWS[:1]).apply(real=True)
+
+            ret = t.lines_and_stop(
+                act_after(run, 'make folder: shows/x', swap)
+            )
+
+            t.assertEqual(
+                ret,
+                (
+                    ['make folder: shows', 'make folder: shows/x'],
+                    folder_link('shows/x'),
+                ),
+            )
+            t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
+            t.assertEqual(tree(outside), [])
+            journal = t.paths['journal'].read_text()
+            t.assertNotIn(entry_line('start', ROWS[0]), journal)
+
+        with t.subTest('undo finishes after the repair'):
+            folder.unlink()
+            outside.rename(folder)
+
+            ret = list(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(
+                ret, ['remove new folder: shows/x', 'remove new folder: shows']
+            )
+            t.assertEqual(tree(t.root), before)
+
+    def test_apply_repeats_each_test_after_the_folder_lines(t) -> None:
+        old = t.root / 'Old/a.mkv'
+        folder = t.root / 'shows/x'
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        outside = t.base / 'outside.yaml'
+        for name, row, change, line in (
+            ('the old file goes away', ROWS[0], old.unlink,
+             'old path missing: Old/a.mkv'),
+            ('the preview file changes into a link', ROWS[4],
+             lambda: (preview.rename(outside), preview.symlink_to(outside)),
+             'preview path leaves the preview folder: shows/x/INFO.yaml'),
+            ('the new folder changes into a file', ROWS[0],
+             lambda: (folder.rmdir(), folder.write_bytes(b'file')),
+             'new folder is a file: shows/x'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                run = t.make([row]).apply(real=True)
+
+                ret = t.lines_and_stop(
+                    act_after(run, 'make folder: shows/x', change)
+                )
+
+                t.assertEqual(
+                    ret, (['make folder: shows', 'make folder: shows/x'], line)
+                )
+                journal = t.paths['journal'].read_text()
+                t.assertNotIn(entry_line('start', row), journal)
 
     def test_apply_no_overwrite(t) -> None:
         (t.root / 'shows/x').mkdir(parents=True)
