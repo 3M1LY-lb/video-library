@@ -1,6 +1,7 @@
 """Integration tests for the plan of the extras that a library folder
 holds, under a rule with `extra = true`."""
 
+import re
 from contextlib import redirect_stdout
 from io import StringIO
 from itertools import product
@@ -312,6 +313,43 @@ class HeldExtrasTests(TestCase):
 
             t.assertIn(['remove', path, f'_removed/{path}'], rows)
             t.assertEqual(code, 0)
+
+    def test_way_out_of_a_stop(t) -> None:
+        for number, (name, fault, way_out, keys, new) in enumerate(
+            (
+                (
+                    'extras/\u0416.mkv',
+                    'new name without a stem',
+                    (
+                        'rename the file by hand, or give it a rule with the '
+                        'key name above each rule that fits it'
+                    ),
+                    f"{SHOW.keys}extra = true\nname = 'Clip'\n",
+                    f'{SHOW.folder}/extras/x.clip.mkv',
+                ),
+            )
+        ):
+            # Two cycles, because the rule that the stop names lets the
+            # second run pass.
+            with t.subTest(name):
+                base = t.base / f'{number}'
+                old = f'shows/Old/{name}'
+                info = info_of([SHOW.video], [SHOW.video])
+
+                with t.assertRaises(ValueError) as caught:
+                    planned(base, SHOW, 'shows/Old', [SHOW.video, name], info)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"{fault} in the rule '^shows/Old/extras/[^.]': {old}; "
+                    f'{way_out}',
+                )
+
+                rule = f"[[rule]]\nmatch = '^{re.escape(old)}$'\n{keys}"
+                rows, _, code = replanned(base, SHOW, rule)
+
+                t.assertIn([old, new], [row[1:] for row in rows])
+                t.assertEqual(code, 0)
 
     def test_nomedia_under_the_rule_of_the_extras(t) -> None:
         for number, folder in enumerate(('shows/x', 'shows/Old Name')):

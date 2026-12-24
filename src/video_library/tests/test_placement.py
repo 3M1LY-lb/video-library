@@ -517,6 +517,28 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        for path, fields in (
+            ('Show/\u0416.mkv', {}),
+            ('Show/Clip.mkv', {'name': '---'}),
+            ('Show/Clip \u0416.mkv',
+             {'pattern': re.compile(r'Clip (?P<name>.+)'), 'pad': 2}),
+            ('Show/\x1b.mkv', {}),
+        ):  # fmt: skip
+            with t.subTest('raises ValueError for an empty name', path=path):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', extra=True, **fields)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.placement.extra_name
+
+                shown = path.replace('\x1b', r'\x1b')
+                t.assertEqual(
+                    str(caught.exception),
+                    f"new name without a stem in the rule '^': {shown}; "
+                    'rename the file by hand, or give it a rule with the key '
+                    'name above each rule that fits it',
+                )
+
     def test_held_path(t) -> None:
         for name, fields, expected in (
             ('is the old path without a name key', {}, 'x/extras/A b.mkv'),
