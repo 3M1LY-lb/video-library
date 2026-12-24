@@ -1759,6 +1759,50 @@ class DriveRunTests(TestCase):
                 str(caught.exception), f'journal lies on the drive: {journal}'
             )
 
+    def test_journal_link(t) -> None:
+        create = ROWS[4]
+        commands = {
+            'preflight': lambda run: run.failures,
+            'apply': lambda run: list(run.apply(real=True)),
+            'undo': lambda run: list(run.undo(real=True)),
+            'undo dry run': lambda run: list(run.undo(real=False)),
+            'delete': lambda run: run.deletions,
+            'verify': lambda run: run.verify_problems,
+        }
+        for name, command in commands.items():
+            with t.subTest(name, step='a done step'):
+                t.reset()
+                list(t.make([create]).apply(real=True))
+                (t.root / 'shows').rename(t.root / 'behind')
+                (t.root / 'shows').symlink_to('behind')
+
+                t.assert_journal_line(create, command, path_link('shows'))
+
+            with t.subTest(name, step='a partly written file'):
+                t.reset()
+                (t.root / 'behind/x').mkdir(parents=True)
+                partial = 'behind/x/.INFO.yaml.video-library-partial'
+                (t.root / partial).write_bytes(b'fil')
+                (t.root / 'shows').symlink_to('behind')
+                t.paths['journal'].write_text(entry_line('start', create))
+
+                t.assert_journal_line(create, command, folder_link('shows'))
+
+    def assert_journal_line(
+        t, row: Row, command: Callable[[DriveRun], list[str]], cause: str
+    ) -> None:
+        """Assert that a command on `row` names `cause` for line 1 of the
+        journal, and changes nothing."""
+        before = snapshot(t.base)
+        try:
+            line = command(t.make([row]))[0]
+        except RunStopped as stop:
+            line = str(stop)
+        t.assertEqual(
+            line, f'journal line 1: {cause}; journal {t.paths["journal"]}'
+        )
+        t.assertEqual(snapshot(t.base), before)
+
     def test_delete(t) -> None:
         rows = [*ROWS, Row('delete', 'Full/k', '', '')]
 

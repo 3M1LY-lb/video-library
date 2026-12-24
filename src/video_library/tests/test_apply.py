@@ -545,8 +545,11 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(apply.DriveRun, '_root_refusal', autospec=True)
     @patch.object(apply.DriveRun, '_known', autospec=True)
-    def test__journal_failures(t, known: MagicMock) -> None:
+    def test__journal_failures(
+        t, known: MagicMock, root_refusal: MagicMock
+    ) -> None:
         drive_journal = create_autospec(apply.Journal, instance=True)
         drive_journal.path = Path('drive-journal.tsv')
         drive_journal.entries = [
@@ -555,21 +558,28 @@ class DriveRunTests(TestCase):
         ]
         t.drive_run._journal = drive_journal
         holds = t.drive_run._drive.holds
-        for name, inside, foreign, expected in (
+        for name, inside, foreign, refused, expected in (
             ('names the journal at a line that matches no row', False,
-             [OTHER_MOVE],
+             [OTHER_MOVE], [],
              [('journal line 2 matches no row of the plan: move old/other.mkv '
                'new/other.mkv; journal drive-journal.tsv')]),
-            ('names a journal on the drive', True, [],
+            ('names the refusal of a path of a line', False, [],
+             [OTHER_MOVE],
+             ['journal line 2: path refusal; journal drive-journal.tsv']),
+            ('names a journal on the drive', True, [], [],
              ['journal lies on the drive: drive-journal.tsv']),
-            ('passes a journal whose lines match the plan', False, [], []),
+            ('passes a journal whose lines match the plan', False, [], [],
+             []),
         ):  # fmt: skip
             with t.subTest(name):
                 holds.reset_mock()
                 holds.return_value = inside
-                known.side_effect = [
-                    row not in foreign for row in (MOVE, OTHER_MOVE)
-                ]
+                known.side_effect = lambda _, row, foreign=foreign: (
+                    row not in foreign
+                )
+                root_refusal.side_effect = lambda _, row, refused=refused: (
+                    'path refusal' if row in refused else ''
+                )
 
                 ret = t.drive_run._journal_failures
 
