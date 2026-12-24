@@ -541,7 +541,8 @@ class ReadRegularTests(TestCase):
         for label, code, text in (
             ('a link loop', ELOOP,
              ('folder real/a\\tb of journal real/a\\tb/c/journal.tsv is a '
-              'link loop; give a journal path without it')),
+              'link loop or crosses too many links; give a journal path '
+              'without it')),
             ('another failure', EACCES,
              ('journal real/a\\tb/c/journal.tsv is a symbolic link; put '
               'the journal itself in place of the link')),
