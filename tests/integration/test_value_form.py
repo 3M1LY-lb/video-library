@@ -7,17 +7,18 @@ from unittest import TestCase
 
 from tests.integration.test_wholefile import PACKAGE, name_of
 
-# The 3 rules of the value form (record 0069).
+# The 4 rules of the value form (record 0069).
 FIRST_FIELD = 'a value in the first field of a question or a note'
 ESCAPED = 'a use of escaped outside its owners'
+SHOWN = 'a use of shown of wholefile.py'
 QUOTES = 'a value after a typed quote sign, or by repr or ascii'
 # The modules that own a form of `escaped`.
 OWNERS = frozenset(('controls.py', 'records.py', 'report.py'))
 # The calls whose value the first field takes: a printed command, a slug and
 # a number.
 FIRST_FIELD_CALLS = frozenset(('pin_command', 'slug', 'counted', 'len'))
-# The modules that wait for the rules on `escaped` and on quote signs. A
-# module leaves the set when it takes the form.
+# Not converted yet: the modules that wait for the rules on `escaped`, on
+# `shown` and on quote signs. A module leaves the set when it takes the form.
 WAITING = frozenset(
     (
         'addition.py', 'apply.py', 'carryover.py', 'check.py',
@@ -27,7 +28,7 @@ WAITING = frozenset(
         'tidy.py', 'tmdb.py', 'wholefile.py',
     )
 )  # fmt: skip
-# The modules that wait for the rule on the first field.
+# Not converted yet: the modules that wait for the rule on the first field.
 WAITING_FIRST_FIELD = frozenset(
     (
         'check.py', 'cli.py', 'files.py', 'film_title.py', 'identity.py',
@@ -61,6 +62,8 @@ class ValueFormTests(TestCase):
     - It does not read a text of `%` or `format`, or the texts that `join`
       puts together.
     - It sees a typed quote sign only directly before a value.
+    - It passes a value in the JSON form of `dumps`, and a text that a slice
+      cuts without a mark.
     - An entry of `EXCEPTIONS` covers its whole function."""
 
     def setUp(t) -> None:
@@ -83,7 +86,7 @@ class ValueFormTests(TestCase):
     def test_waiting(t) -> None:
         for rules, modules in (
             ((FIRST_FIELD,), WAITING_FIRST_FIELD),
-            ((ESCAPED, QUOTES), WAITING),
+            ((ESCAPED, SHOWN, QUOTES), WAITING),
             ((ESCAPED,), OWNERS),
         ):
             with t.subTest(rules=rules):
@@ -102,6 +105,10 @@ class ValueFormTests(TestCase):
             ("', '.join(map(escaped, names))", ESCAPED),
             ('controls.escaped(path)', ESCAPED),
             ('from .controls import escaped as shown', ESCAPED),
+            ("f'path {shown(path, 200)}'", SHOWN),
+            ('wholefile.shown(path)', SHOWN),
+            ('from .wholefile import shown', SHOWN),
+            ('from .wholefile import shown as cut', SHOWN),
             ("f'bad key: {key!r}'", QUOTES),
             ("f'bad key: {repr(key)}'", QUOTES),
             ("', '.join(map(repr, keys))", QUOTES),
@@ -127,6 +134,7 @@ class ValueFormTests(TestCase):
             "f'path {quoted_if_needed(path)} of {quoted(match)}'",
             "f'the note: {name}'",
             'from .controls import escaped',
+            "f'path {shown} of {t._shown(path)}'",
             """f"it's {slug(path)}, not {slug(other)}'s" """,
             'first + second',
             "f''",
@@ -149,6 +157,7 @@ def broken_rules(node: ast.AST, place: str = '') -> Iterator[tuple[str, str]]:
         for rule, breaks in (
             (FIRST_FIELD, first_field_holds_a_value),
             (ESCAPED, uses_escaped),
+            (SHOWN, uses_shown),
             (QUOTES, quotes_a_value),
         ):
             if breaks(child):
@@ -183,6 +192,13 @@ def uses_escaped(node: ast.AST) -> bool:
     if isinstance(node, ast.alias):
         return node.name == 'escaped' and node.asname is not None
     return name_of(node) == 'escaped'
+
+
+def uses_shown(node: ast.AST) -> bool:
+    """Return whether `node` calls `shown`, or imports it."""
+    if isinstance(node, ast.alias):
+        return node.name == 'shown'
+    return isinstance(node, ast.Call) and name_of(node.func) == 'shown'
 
 
 def quotes_a_value(node: ast.AST) -> bool:
