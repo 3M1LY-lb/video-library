@@ -3,7 +3,7 @@
 from functools import cached_property
 from pathlib import Path
 
-from .table import header_fault, row_fields
+from .table import double_path_fault, header_fault, row_fields
 
 DAMAGE_MARKS = (
     ('TRUNCATED', 'truncated'),
@@ -78,6 +78,8 @@ class Crc32Table:
                     f'{len(_CRC32_COLUMNS)} fields; remove the extra tab or '
                     'field'
                 )
+        if self._double_path_fault:
+            return self._double_path_fault
         return ''
 
     @cached_property
@@ -88,12 +90,12 @@ class Crc32Table:
     @cached_property
     def _double_path_fault(self) -> str:
         """The stop text of a path that more than 1 row names, or empty."""
-        raise NotImplementedError
+        return double_path_fault('crc32', self._paths_by_line)
 
     @cached_property
     def _paths_by_line(self) -> dict[int, str]:
         """The path of each row, by line number."""
-        raise NotImplementedError
+        return {number: fields[0] for number, fields in self._fields.items()}
 
     @cached_property
     def _fields(self) -> dict[int, list[str]]:
