@@ -2655,7 +2655,8 @@ class TidyFilmPlanTests(TestCase):
                     'question: the cache holds no film of 2003 for '
                     "movies/Film Q (2003), but the film 'Film Q' of 1990: "
                     'look up the film of 2003 and hand over the answer with '
-                    "'lookup take', or correct the year of the folder name"
+                    "'lookup take', or when the folder holds the cached film, "
+                    'rename the folder by hand to film.q.1990'
                 ),
             ),
             (

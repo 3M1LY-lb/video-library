@@ -4502,6 +4502,7 @@ class FilmTidyTests(TestCase):
     )
     @patch(f'{SRC}.FilmTidy._owner_way', 'w')
     @patch(f'{SRC}.FilmTidy._taken_question', '')
+    @patch(f'{SRC}.FilmTidy._year_way', 'y')
     @patch(f'{SRC}._Tidy._pin_question', '')
     def test_question(
         t,
@@ -4613,8 +4614,7 @@ class FilmTidyTests(TestCase):
                 (
                     'question: the cache holds no film of 2003 for movies/x, '
                     "but the film 'Film X' of 1990: look up the film of 2003 "
-                    "and hand over the answer with 'lookup take', or correct "
-                    'the year of the folder name'
+                    "and hand over the answer with 'lookup take', or y"
                 ),
             ),
             (
@@ -4626,8 +4626,7 @@ class FilmTidyTests(TestCase):
                 (
                     'question: the cache holds no film of 2003 for movies/x, '
                     "but the film 'Film X' without a year: look up the film "
-                    "of 2003 and hand over the answer with 'lookup take', or "
-                    'correct the year of the folder name'
+                    "of 2003 and hand over the answer with 'lookup take', or y"
                 ),
             ),
             (
@@ -4767,13 +4766,13 @@ class FilmTidyTests(TestCase):
 
     @patch(f'{SRC}.FilmTidy._year', 2001)
     @patch(f'{SRC}.FilmTidy._other_year', ' of 2005')
+    @patch(f'{SRC}.FilmTidy._name_way', 'n')
     @patch(f'{SRC}.FilmTidy._year_film', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._entry', entry_of('Tale\tB', 2005))
     def test__year_film_question(t, _year_film: PropertyMock) -> None:
         _year_film.return_value = entry_of('Tale', 2001)
         _year_film.return_value.id = 1002
         t.tidy._folder = 'movies/tale.2001'
-        t.tidy._movie = 'tale.b.2005'
 
         ret = t.tidy._year_film_question
 
@@ -4782,9 +4781,55 @@ class FilmTidyTests(TestCase):
             "question: a pin gives the folder to the film 'Tale\\tB' of 2005, "
             "and the cache holds the film 'Tale' of 2001: when the folder "
             "holds the film of 2001, give the name to it with 'lookup pin "
-            "--kind film --name tale.2001 --replace --id 1002'; else rename "
-            'the folder by hand to tale.b.2005\tpath=movies/tale.2001',
+            "--kind film --name tale.2001 --replace --id 1002'; else n"
+            '\tpath=movies/tale.2001',
         )
+
+    @patch(f'{SRC}.FilmTidy._hand_way', 'h')
+    @patch(f'{SRC}.FilmTidy._needs_hand_name', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__name_way(
+        t, _entry: PropertyMock, _needs_hand_name: PropertyMock
+    ) -> None:
+        t.tidy._movie = 'tale.b.2005'
+        rename = 'rename the folder by hand to tale.b.2005'
+        take = (
+            'look up the film with its year, hand over the answer with '
+            "'lookup take', h"
+        )
+        for label, year, needs, expected in (
+            ('gives the library name', 2005, False, rename),
+            ('asks for a name by hand', 2005, True, 'h'),
+            ('asks for the year of a name by hand', None, True, take),
+        ):
+            with t.subTest(label):
+                _entry.return_value = entry_of('Tale B', year)
+                _needs_hand_name.return_value = needs
+
+                ret = t.tidy._name_way
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FilmTidy._name_way', 'n')
+    def test__year_way(t) -> None:
+        for label, movie, expected in (
+            (
+                'asks for the year of the name of the film',
+                'x',
+                'correct the year of the folder name',
+            ),
+            (
+                'gives another name',
+                'y',
+                'when the folder holds the cached film, n',
+            ),
+        ):
+            with t.subTest(label):
+                t.tidy._movie = movie
+
+                ret = t.tidy._year_way
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.FilmTidy._hand_rule', 'h')
     @patch(f'{SRC}.FilmTidy._needs_hand_name', new_callable=PropertyMock)

@@ -2115,6 +2115,64 @@ class WaysOutTests(TestCase):
         t.assertNotIn('question:', added)
         t.assertNotIn('note: the film keeps', added)
 
+    def test_tidy_film_name_that_kodi_cuts(t) -> None:
+        film = film_document({'title': 'Tale', 'year': 2001}, 1002)
+        store(t.base / 'cache', film)
+        facts = {'title': 'Tale Extended', 'year': 2005}
+        look_up = 'look up the film with its year, hand over the answer with'
+        for label, held, new, step in (
+            ('a film of another year', facts, 'tale.long.2005', ''),
+            (
+                'a film without a year',
+                {'title': 'Tale Extended'},
+                'long.tale.2005',
+                look_up,
+            ),
+        ):
+            with t.subTest(label):
+                store(t.base / 'cache', film_document(held, 1001))
+                t.enter(
+                    'lookup pin --kind film --name tale.2001 --replace '
+                    '--id 1001'
+                )
+
+                # Each cycle follows the next step of the printed line.
+                out, asked = t.tidy_3d('tale.2001', 'tale.2001')
+
+                t.assertIn(f'; else {step}', asked)
+                t.assertNotIn('rename the folder by hand', asked)
+
+                store(t.base / 'cache', film_document(facts, 1001))
+                (out / 'catalog.toml').write_text(
+                    "[[rule]]\nmatch = '^movies/tale\\.2001/'\n"
+                    f'movie = "{new}"\ntmdb = 1001\n'
+                )
+                t.assert_planned(out, f'movies/{new}/{new}.mkv')
+                _, pin = re.findall("'(lookup pin [^']*)'", asked)
+                t.enter(pin.replace('<movie>', new))
+                out, renamed = t.tidy_3d(new, new)
+
+                t.assertNotIn('question:', renamed)
+                rules = (out / 'catalog.toml').read_text()
+                t.assertIn(f'movie = "{new}"\ntmdb = 1001\n', rules)
+
+    def test_tidy_title_with_a_year_word_of_another_year(t) -> None:
+        for ident, year in ((1001, 2010), (1002, 2005)):
+            facts = {'title': 'Tale 2001', 'year': year}
+            store(t.base / 'cache', film_document(facts, ident))
+        t.enter('lookup pin --kind film --name tale.2001 --id 1001')
+
+        # Two cycles, because the remedy changes the library.
+        _, asked = t.tidy_3d('tale.2001', 'tale.2001')
+        names = re.findall(r'rename the folder by hand to ([\w.]+)', asked)
+
+        t.assertEqual(names, ['tale.2001.2010'])
+
+        out, renamed = t.tidy_3d(names[0], names[0])
+
+        t.assertNotIn('question:', renamed)
+        t.assertIn('tmdb = 1001\n', (out / 'catalog.toml').read_text())
+
     def test_tidy_pin_of_another_title(t) -> None:
         for ident, title in ((1002, 'Tale'), (1003, 'Third')):
             facts = {'title': title, 'year': 2001}

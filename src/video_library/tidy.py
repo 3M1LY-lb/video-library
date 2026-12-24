@@ -2582,6 +2582,18 @@ class FilmTidy(_Tidy):
         )
         return printed(record_fields(question, path=self._folder))
 
+    @property
+    def _name_way(self) -> str:
+        """The step that gives the film of the folder a name of its own.
+        Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _year_way(self) -> str:
+        """The way out of a folder name with another year than its film.
+        Raises as `_entry` does."""
+        raise NotImplementedError
+
     def _year_question(self, others: str) -> str:
         """Return the question of a folder name with a year of which the
         cache holds no film, where `others` names the cached films of the
