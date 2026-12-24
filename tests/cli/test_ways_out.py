@@ -276,6 +276,42 @@ class WaysOutTests(TestCase):
             )
             t.assert_film_settled(['movies/film.x.2001'], *ident, facts=facts)
 
+    def test_identify_film_names(t) -> None:
+        facts = {'title': 'Film X', 'original_title': 'Film Y', 'year': 2001}
+        t.enter('lookup pin --kind film --name old.name --id 1001')
+        for name in ('Film.X.2001.1080p', 'film.y.2001', 'old.name.2001'):
+            with t.subTest(name):
+                t.assert_film_way(
+                    [f'movies/{name}'],
+                    f'another name: run tidy on it first\tpath=movies/{name}\t',
+                    facts=facts,
+                )
+
+                ret = t.tidy_film(name)
+
+                t.assert_settled(ret)
+                t.assert_film_settled(['movies/film.x.2001'], facts=facts)
+
+    def test_identify_show_suffix(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        write_library(t.base, ['Show.X.2001.1080p'], shows)
+        arrival = ('Show.X.S02', '--type', 'series')
+
+        # A cycle per step, because each step changes the cache or the library.
+        asked = t.identify(*arrival)
+        [command] = pins(asked.stdout)
+        t.enter(command)
+        named = t.identify(*arrival)
+        tidied = t.tidy('Show.X.2001.1080p')
+
+        t.assertIn('another name: run tidy on it first\t', named.stdout)
+        t.assert_settled(tidied)
+
+        write_library(t.base, ['show.x'], shows)
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
     def test_identify_film_year(t) -> None:
         films = [film_document({'title': 'Film X'})]
         give = 'give the arrival name the year of the folder'

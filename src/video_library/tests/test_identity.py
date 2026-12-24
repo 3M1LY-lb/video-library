@@ -705,7 +705,7 @@ class IdentityTests(TestCase):
         f'{SRC}.FolderName',
         autospec=True,
         side_effect=lambda name: Mock(
-            spec=['words'], words=name.partition('-')[0]
+            spec=['forms'], forms={name, name.partition('-')[0]}
         ),
     )
     @patch(f'{SRC}.ShowFolder', autospec=True)
@@ -738,7 +738,7 @@ class IdentityTests(TestCase):
                     's2',
                     'title-1999',
                 ]
-                t.identity._show_names = {'s1', 'title-1999'}
+                t.identity._known_names = {'s1', 'title-1999'}
 
                 ret = t.identity._title_folders
 
@@ -791,12 +791,29 @@ class IdentityTests(TestCase):
 
         t.assertEqual(ret, ['S 1'])
 
-    def test__show_names(t) -> None:
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__has_name(t, folder_name: Mock) -> None:
+        t.identity._known_names = {'s1', 's2'}
+        for label, forms, expected in (
+            ('finds a name in another form', {'s1.2001', 's1'}, True),
+            ('finds no other name', {'s3'}, False),
+        ):
+            with t.subTest(label):
+                folder_name.return_value.forms = forms
+
+                ret = t.identity._has_name('S1 (2001)')
+
+                t.assertIs(ret, expected)
+
+        folder_name.assert_called_with('S1 (2001)')
+
+    def test__known_names(t) -> None:
+        t.identity._kind = SERIES
         entry = Mock(spec=identity.Entry, id=1001, names={'title', 'original'})
         t.identity._answer = identity._Answer([], entry, '')
         t.cache.pin_names.return_value = ['pin']
 
-        ret = t.identity._show_names
+        ret = t.identity._known_names
 
         t.assertEqual(ret, {'title', 'original', 'pin'})
         t.cache.pin_names.assert_called_once_with('tv', 1001)
@@ -901,15 +918,24 @@ class IdentityTests(TestCase):
         t.identity._kind = FILM
         entry = Mock(spec=identity.Entry, title='f1 x', year=2001)
         t.identity._answer = identity._Answer([], entry, '')
-        with t.subTest('returns the folders of the cache title'):
-            t.identity._name_form = 'f1.x.2001'
+        t.identity._named_films = ['named']
+        t.identity._name_form = 'f1.x.2001'
+        holdings.return_value.matches = ['match']
+        for label, kind, side, expected in (
+            ('adds the named films', FILM, 'movies', ['match', 'named']),
+            ('returns the matches of a show', SERIES, 'shows', ['match']),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_entry_matches', None)
+                holdings.reset_mock()
+                t.identity._kind = kind
 
-            ret = t.identity._entry_matches
+                ret = t.identity._entry_matches
 
-            t.assertIs(ret, holdings.return_value.matches)
-            holdings.assert_called_once_with(
-                t.tree, 'movies', 'f1 x', 2001, 'lib.json'
-            )
+                t.assertEqual(ret, expected)
+                holdings.assert_called_once_with(
+                    t.tree, side, 'f1 x', 2001, 'lib.json'
+                )
 
         with t.subTest('returns no folder without a name form'):
             vars(t.identity).pop('_entry_matches', None)
@@ -920,6 +946,48 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, [])
             holdings.assert_not_called()
+
+    def test__named_films(t) -> None:
+        t.identity._film_folders = {
+            'own': True,
+            'unclear': None,
+            'other': False,
+        }
+        t.tree.titles = [
+            Mock(spec=['path'], path=path)
+            for path in ('own', 'unclear', 'other', 'unnamed')
+        ]
+
+        ret = t.identity._named_films
+
+        t.assertEqual(ret, t.tree.titles[:2])
+
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    @patch.object(identity.Identity, '_has_name', autospec=True)
+    def test__film_folders(t, has_name: Mock, film_folder: Mock) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        has_name.side_effect = lambda _, name: name == 'f1'
+        t.tree.titles = [
+            Mock(
+                spec=['path', 'place', 'untagged'],
+                path=f'{side}/{name}',
+                place=Mock(spec=['side'], side=side),
+                untagged=name,
+            )
+            for side, name in (
+                ('movies', 'f1'),
+                ('movies', 'f2'),
+                ('shows', 'f1'),
+            )
+        ]
+
+        ret = t.identity._film_folders
+
+        holds = film_folder.return_value.holds
+        t.assertEqual(ret, {'movies/f1': holds.return_value})
+        film_folder.assert_called_once_with('f1', t.cache)
+        holds.assert_called_once_with(entry)
 
     def test__new_records(t) -> None:
         for label, path, free, expected in (
@@ -1392,14 +1460,13 @@ class IdentityTests(TestCase):
             with t.subTest(label):
                 t.identity._name_form = form
                 t.identity.film_folder = rule_folder
-                film.holds.return_value = holds
+                t.identity._film_folders = {'movies/F1': holds}
 
                 ret = t.identity._film_question(folder)
 
                 t.assertEqual(ret, expected)
 
         film_folder.assert_called_with(folder.untagged, t.cache)
-        film.holds.assert_called_with(entry)
         name_question.assert_called_once_with(t.identity, folder, film)
         t.cache.is_pinned.assert_called_with('movie', 'F1')
 

@@ -40,6 +40,13 @@ class FolderName:
         return int(self._form[2]) if self._form[2] else None
 
     @property
+    def forms(self) -> set[str]:
+        """The slugs of each title that the name can hold: the whole name,
+        its words, and the title that Kodi reads from a name with a suffix,
+        such as `Film.X.2001.1080p`."""
+        raise NotImplementedError
+
+    @property
     def order(self) -> str | None:
         """The order tag that leads the slug, such as `010.0`, or None.
         Only the caller knows whether the folder is a film of a collection:

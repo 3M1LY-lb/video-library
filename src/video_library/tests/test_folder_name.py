@@ -53,6 +53,16 @@ class FolderNameTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch(f'{SRC}.clean_title', autospec=True)
+    def test_forms(t, clean_title: Mock) -> None:
+        clean_title.return_value = ('Show_X', '2001')
+        t.folder_name._slug = 'show.x.1080p.2001'
+
+        ret = t.folder_name.forms
+
+        t.assertEqual(ret, {'show.x.1080p.2001', 'show.x.1080p', 'show.x'})
+        clean_title.assert_called_once_with('Show X (2001)')
+
     def test_order(t) -> None:
         for text, expected in (
             ('010.0.film.one.2001', '010.0'),
