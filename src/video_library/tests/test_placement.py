@@ -440,6 +440,32 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_ruled_codes(t) -> None:
+        for name, path, fields, expected in (
+            ('a code without a rule', 'Show/Show.S01E02E03.mkv', None,
+             [(1, 2), (1, 3)]),
+            ('rule keys that renumber', 'Show/Show.S01E04.mkv',
+             {'season': 2, 'episode': 7, 'episode_offset': 10,
+              'episode_count': 2},
+             [(2, 7), (2, 8)]),
+            ('a pattern beside a code', 'Show/Show.S01E07.014.mkv',
+             {'pattern': re.compile(r'\.(?P<episode>\d{3})$')}, [(1, 14)]),
+            ('a name without a number', 'Show/Show.pilot.mkv',
+             {'season': 1, 'episode': 1}, [(1, 1)]),
+            ('a number without a season', 'Show/Show - 05.mkv', None, []),
+            ('a season without a number', 'Show/Show.pilot.mkv',
+             {'season': 1}, []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.placement._path = path
+                t.placement._rule = (
+                    None if fields is None else rule(show='x', **fields)
+                )
+
+                ret = t.placement.ruled_codes
+
+                t.assertEqual(ret, expected)
+
     def test_title(t) -> None:
         for path, fields, expected in (
             ('Show/Show.S01E02.Two.Words.1080p.mkv', {}, 'two.words'),

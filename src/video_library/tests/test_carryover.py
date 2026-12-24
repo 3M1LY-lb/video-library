@@ -1767,7 +1767,13 @@ class CarryoverTests(TestCase):
             's01e06': [f'{folder}/removed.mkv', f'{folder}/a.mkv'],
         }.get(key, []),
     )
-    def test_lost_code_keys(t, code_videos: Mock) -> None:
+    @patch.object(
+        Carryover,
+        '_takes_alone',
+        autospec=True,
+        side_effect=lambda _, path, key, keys: path == 'shows/x/a.mkv',
+    )
+    def test_lost_code_keys(t, takes_alone: Mock, code_videos: Mock) -> None:
         t.carryover._placements = {
             'shows/x/a.mkv': placement('episode'),
             'shows/x/b.mkv': placement('episode'),
@@ -1837,17 +1843,21 @@ class CarryoverTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch.object(Carryover, '_old_codes', autospec=True)
     @patch.object(Carryover, '_code_videos', autospec=True)
-    def test__takes_alone(t, code_videos: Mock) -> None:
+    def test__takes_alone(t, code_videos: Mock, old_codes: Mock) -> None:
         keys = {'s01e01': ''}
-        for name, kind, videos, expected, calls in (
-            ('the only episode', 'episode', ['shows/x/a.mkv'], True, 1),
-            ('a kept video', 'keep', ['shows/x/a.mkv'], False, 0),
-            ('1 of 2 videos', 'episode', ['shows/x/a.mkv', 'b'], False, 1),
+        alone = ['shows/x/a.mkv']
+        for name, kind, codes, videos, expected, calls in (
+            ('the only episode', 'episode', [(1, 1)], alone, True, 1),
+            ('a kept video', 'keep', [(1, 1)], alone, False, 0),
+            ('a video of 2 numbers', 'episode', [], alone, False, 0),
+            ('1 of 2 videos', 'episode', [(1, 1)], [*alone, 'b'], False, 1),
         ):
             with t.subTest(name):
                 code_videos.reset_mock()
                 code_videos.return_value = videos
+                old_codes.return_value = codes
                 t.carryover._placements = {'shows/x/a.mkv': placement(kind)}
 
                 ret = t.carryover._takes_alone('shows/x/a.mkv', 's01e01', keys)
@@ -1859,13 +1869,33 @@ class CarryoverTests(TestCase):
                 )
 
     @patch(f'{SRC}.code_key', autospec=True)
-    @patch.object(Carryover, '_old_codes', autospec=True)
-    def test__code_key(t, old_codes: Mock, code_key: Mock) -> None:
-        ret = t.carryover._code_key('shows/x/a.mkv', ['s01e02'])
+    @patch.object(
+        Carryover,
+        '_readings',
+        autospec=True,
+        return_value=([(1, 2)], [(1, 3)]),
+    )
+    def test__code_key(t, readings: Mock, code_key: Mock) -> None:
+        for name, found, expected in (
+            ('takes the key of the old name', ['s01e02'], 's01e02'),
+            ('takes the key of the rule', [None, 's01e03'], 's01e03'),
+            ('takes no key of another video', [None, None], None),
+        ):
+            with t.subTest(name):
+                readings.reset_mock()
+                code_key.reset_mock()
+                code_key.side_effect = found
 
-        t.assertEqual(ret, code_key.return_value)
-        old_codes.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
-        code_key.assert_called_once_with(['s01e02'], old_codes.return_value)
+                ret = t.carryover._code_key('shows/x/a.mkv', ['<key>'])
+
+                t.assertEqual(ret, expected)
+                readings.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
+                t.assertEqual(
+                    code_key.mock_calls,
+                    [call(['<key>'], [(1, 2)]), call(['<key>'], [(1, 3)])][
+                        : len(found)
+                    ],
+                )
 
     @patch.object(
         Carryover,
@@ -1893,20 +1923,24 @@ class CarryoverTests(TestCase):
 
     @patch.object(
         Carryover,
-        '_old_codes',
+        '_readings',
         autospec=True,
         side_effect=lambda _, path: {
-            'shows/x/a.mkv': [(1, 2), (1, 3)],
-            'shows/x/s01/kept.mkv': [(1, 3), (1, 2)],
-            'shows/x/removed.mkv': [(1, 2)],
-            'shows/x/a.srt': [(1, 2), (1, 3)],
-        }.get(path, []),
+            'shows/x/a.mkv': ([(1, 2), (1, 3)], [(1, 2), (1, 3)]),
+            'shows/x/s01/kept.mkv': ([(1, 3), (1, 2)], [(1, 3), (1, 2)]),
+            'shows/x/removed.mkv': ([(1, 2)], [(1, 2)]),
+            'shows/x/ruled.mkv': ([], [(1, 2)]),
+            'shows/x/both.mkv': ([(1, 264)], [(1, 2)]),
+            'shows/x/a.srt': ([(1, 2), (1, 3)], [(1, 2), (1, 3)]),
+        }.get(path, ([], [])),
     )
-    def test__episode_videos(t, old_codes: Mock) -> None:
+    def test__episode_videos(t, readings: Mock) -> None:
         t.carryover._placements = {
             'shows/x/a.mkv': placement('episode'),
             'shows/x/s01/kept.mkv': placement('keep'),
             'shows/x/removed.mkv': placement('remove'),
+            'shows/x/ruled.mkv': placement('episode'),
+            'shows/x/both.mkv': placement('episode'),
             'shows/x/a.srt': placement('subtitle', extension='srt'),
             'shows/x/trailer.mkv': placement('extra'),
         }
@@ -1920,7 +1954,12 @@ class CarryoverTests(TestCase):
                     'shows/x/a.mkv',
                     'shows/x/s01/kept.mkv',
                 ],
-                ('shows/x', frozenset({(1, 2)})): ['shows/x/removed.mkv'],
+                ('shows/x', frozenset({(1, 2)})): [
+                    'shows/x/removed.mkv',
+                    'shows/x/ruled.mkv',
+                    'shows/x/both.mkv',
+                ],
+                ('shows/x', frozenset({(1, 264)})): ['shows/x/both.mkv'],
             },
         )
 
@@ -2231,10 +2270,10 @@ class CarryoverTests(TestCase):
     @patch(f'{SRC}.names_episodes', autospec=True, return_value=False)
     @patch(f'{SRC}.wide_key', autospec=True)
     @patch.object(Carryover, '_code_key', autospec=True, return_value=None)
-    @patch.object(Carryover, '_old_codes', autospec=True)
+    @patch.object(Carryover, '_readings', autospec=True)
     def test__wide_keys(
         t,
-        old_codes: Mock,
+        readings: Mock,
         code_key: Mock,
         wide_key: Mock,
         names_episodes: Mock,
@@ -2252,7 +2291,7 @@ class CarryoverTests(TestCase):
         with t.subTest('returns the range key of each episode of the video'):
             code_key.return_value = None
             keys = {'s01e01-s01e01', 's01e02-s01e03', 's01'}
-            old_codes.return_value = [(1, 1), (1, 2)]
+            readings.return_value = [(1, 1)], [(1, 1), (1, 2)]
             wide_key.side_effect = ['s01e01-s01e01', 's01e02-s01e03']
 
             ret = t.carryover._wide_keys('shows/x/s01/x.s01e01e02.mkv', keys)
@@ -2260,7 +2299,7 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 ret, [('s01e01-s01e01', (1, 1)), ('s01e02-s01e03', (1, 2))]
             )
-            old_codes.assert_called_once_with(
+            readings.assert_called_once_with(
                 t.carryover, 'shows/x/s01/x.s01e01e02.mkv'
             )
             t.assertEqual(
@@ -2277,20 +2316,20 @@ class CarryoverTests(TestCase):
             )
 
         with t.subTest('returns the folder key without a code'):
-            old_codes.reset_mock()
-            old_codes.return_value = []
+            readings.reset_mock()
+            readings.return_value = [], []
 
             ret = t.carryover._wide_keys('shows/x/extras/a.mkv', {'extras'})
 
             t.assertEqual(ret, [('extras', None)])
-            old_codes.assert_called_once_with(
+            readings.assert_called_once_with(
                 t.carryover, 'shows/x/extras/a.mkv'
             )
             names_episodes.assert_called_once_with('extras')
 
         with t.subTest('returns the folder key without an episode key'):
-            old_codes.reset_mock()
-            old_codes.return_value = [(1, 1)]
+            readings.reset_mock()
+            readings.return_value = [(1, 1)], [(1, 1)]
             wide_key.side_effect = [None]
 
             ret = t.carryover._wide_keys('shows/x/s01/x.s01e01.mkv', {'s01'})
@@ -2298,8 +2337,8 @@ class CarryoverTests(TestCase):
             t.assertEqual(ret, [('s01', None)])
 
         with t.subTest('returns no folder key of an episode form'):
-            old_codes.reset_mock()
-            old_codes.return_value = []
+            readings.reset_mock()
+            readings.return_value = [], []
             names_episodes.return_value = True
 
             ret = t.carryover._wide_keys('shows/x/s01e01/a.mkv', {'s01e01'})
@@ -2307,8 +2346,8 @@ class CarryoverTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('returns nothing for a video without a wide key'):
-            old_codes.reset_mock()
-            old_codes.return_value = [(1, 1)]
+            readings.reset_mock()
+            readings.return_value = [(1, 1)], [(1, 1)]
             wide_key.side_effect = [None]
             names_episodes.return_value = False
 
@@ -2316,28 +2355,46 @@ class CarryoverTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    def test__old_codes(t) -> None:
+    @patch.object(Carryover, '_readings', autospec=True)
+    def test__old_codes(t, readings: Mock) -> None:
+        for name, ruled, expected in (
+            ('takes the number that both give', [(1, 2)], [(1, 2)]),
+            ('takes none beside another number of the rule', [(1, 3)], []),
+        ):
+            with t.subTest(name):
+                readings.reset_mock()
+                readings.return_value = [(1, 2)], ruled
+
+                ret = t.carryover._old_codes('shows/x/a.mkv')
+
+                t.assertEqual(ret, expected)
+                readings.assert_called_once_with(t.carryover, 'shows/x/a.mkv')
+
+    def test__readings(t) -> None:
+        both, none = ([(1, 2)], [(1, 3)]), ([], [])
         for name, path, kind, expected in (
-            ('a placed episode', 'shows/x/a.mkv', 'episode', [(1, 2)]),
+            ('a placed episode', 'shows/x/a.mkv', 'episode', both),
             ('an episode from extras/', 'shows/x/extras/a.mkv', 'episode',
-             [(1, 2)]),
-            ('a kept video', 'shows/x/a.mkv', 'keep', [(1, 2)]),
-            ('a removed video', 'shows/x/a.mkv', 'remove', [(1, 2)]),
-            ('a deleted video', 'shows/x/a.mkv', 'delete', [(1, 2)]),
-            ('a kept video below extras/', 'shows/x/extras/a.mkv', 'keep', []),
-            ('a placed extra', 'shows/x/a.mkv', 'extra', []),
-            ('a placed film', 'shows/x/a.mkv', 'movie', []),
+             both),
+            ('a kept video', 'shows/x/a.mkv', 'keep', both),
+            ('a removed video', 'shows/x/a.mkv', 'remove', both),
+            ('a deleted video', 'shows/x/a.mkv', 'delete', both),
+            ('a kept video below extras/', 'shows/x/extras/a.mkv', 'keep',
+             none),
+            ('a placed extra', 'shows/x/a.mkv', 'extra', none),
+            ('a placed film', 'shows/x/a.mkv', 'movie', none),
         ):  # fmt: skip
             with t.subTest(name):
                 t.carryover._placements = {
                     path: Mock(
-                        spec=['kind', 'old_codes'],
+                        spec=['kind', 'old_codes', 'ruled_codes'],
                         kind=kind,
                         old_codes=[(1, 2)],
+                        ruled_codes=[(1, 3)],
                     )
                 }
 
-                ret = t.carryover._old_codes(path)
+                ret = t.carryover._readings(path)
 
                 t.assertEqual(ret, expected)
 

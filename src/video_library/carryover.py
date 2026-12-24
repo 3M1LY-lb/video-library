@@ -1310,6 +1310,13 @@ class Carryover:
             kinds |= RULE_ACTIONS
         return placement.old_codes if placement.kind in kinds else []
 
+    def _readings(self, path: str) -> tuple[list[Code], list[Code]]:
+        """Return the episodes of a listed video by its old name and by its
+        rule (`Placement.old_codes`, `Placement.ruled_codes`). A video that
+        the plan places as another kind, such as an extra, holds none, and
+        neither does a kept or removed video below `extras/`."""
+        raise NotImplementedError
+
     def _dropped_videos(self, folder: str) -> list[str]:
         """Return the kept videos of a library folder that lose their entry
         when the old INFO.yaml goes, with or without a new INFO.yaml.

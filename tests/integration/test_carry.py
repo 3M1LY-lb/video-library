@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -635,7 +636,7 @@ class CarriedValuesTests(TestCase):
             )
             t.assertEqual(problems, [])
 
-        with t.subTest('a range key is not the key of a folder of its name'):
+        with t.subTest('a range key with the name of a folder of a copy'):
             rule = (
                 "[[rule]]\nmatch = '/a'\nshow = 'x'\n"
                 'regular_seasons = 1\nseason = 1\nepisode = 1\n'
@@ -658,9 +659,7 @@ class CarriedValuesTests(TestCase):
                 new.entries,
                 {
                     'x.s01e01.copy1.mkv': '  x.s01e01.copy1.mkv:',
-                    'x.s01e01.x.copy2.mkv': entry(
-                        'x.s01e01.x.copy2.mkv', '480p'
-                    ),
+                    'x.s01e01.x.copy2.mkv': '  x.s01e01.x.copy2.mkv:',
                 },
             )
             t.assertEqual(problems, [])
@@ -1212,6 +1211,54 @@ class CarriedValuesTests(TestCase):
                 t.assertEqual(new.read_text(), f'files:\n{expected}')
                 t.assertEqual(ret.notes, dropped_notes(valueless, lost))
                 t.assertEqual(check.problems, [])
+
+    def test_ruled_numbers(t) -> None:
+        number = 'season = 1\nepisode = 2\n'
+        pattern = "season = 1\npattern = 'Ep(?P<episode>[0-9]+)'\n"
+        crc32 = "crc32:\n  {}: 'AAAAAAA1'\ncrc32_verified: 2001-01-01\n"
+        named = 'X.S01E02-GRP.mkv'
+        for folder, key, videos, keys, taken in (
+            ('no number in a name', 's01e02', ('X.Pilot.mkv', named), number,
+             [None, None]),
+            ('a code in brackets', 's01e02', ('X.[S01E02].mkv', named), number,
+             [None, None]),
+            ('another number', 's01e02', ('X.Ep02.DD5.1x264.mkv', named),
+             pattern, [None, None]),
+            ('another number alone', 's01e264', ('X.Ep02.DD5.1x264.mkv',),
+             number, [None]),
+            ('a range key', 's01e01-s01e03', ('X.Pilot.mkv', named), number,
+             [None, None]),
+            ('the number of the name', 's01e02', (named,), number, ['576p']),
+            ('the season of the name', 's01e02', (named,), 'season = 1\n',
+             ['576p']),
+            ('1 episode of 2 of the rule', 's01e02', (named,),
+             'episode_count = 2\n', [None]),
+        ):  # fmt: skip
+            with t.subTest(f'the rule number beside {folder}'):
+                rule = (
+                    f"[[rule]]\nmatch = '^shows/x/{re.escape(videos[0])}'\n"
+                    f"show = 'x'\nregular_seasons = 1\n{keys}\n"
+                )
+                files = tuple(f'shows/x/{name}' for name in videos)
+                info = info_of(entry(key, '576p'), crc32=crc32.format(key))
+                inputs = inputs_of(
+                    t.base / folder,
+                    info,
+                    rule + PLAIN_CATALOG,
+                    ('shows/x/INFO.yaml', *files),
+                )
+
+                new, problems = plan_of(inputs, 'shows/x')
+
+                values = [
+                    held.get('resolution') for held in new.attributes.values()
+                ]
+                t.assertEqual(values, taken)
+                t.assertEqual(
+                    [*new.crc32.values()],
+                    ['AAAAAAA1'] if taken == ['576p'] else [],
+                )
+                t.assertEqual(problems, [])
 
     def test_kept_dates(t) -> None:
         files = (

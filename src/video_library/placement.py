@@ -241,6 +241,13 @@ class Placement:
         return self._name.episode
 
     @property
+    def ruled_codes(self) -> list[tuple[int, int]]:
+        """The season and the number of each episode that the video takes
+        before `episode_offset`, or none: the numbers of the rule and of its
+        pattern, else those of the old name."""
+        raise NotImplementedError
+
+    @property
     def title(self) -> str:
         """The episode title as a dotted name, or an empty name.
 
