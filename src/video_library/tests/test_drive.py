@@ -1,4 +1,4 @@
-from errno import EACCES, EIO, ENOENT, ENOTDIR
+from errno import EACCES, EIO, ELOOP, ENOENT, ENOTDIR
 from os import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, W_OK
 from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
@@ -88,6 +88,67 @@ class DriveTests(TestCase):
 
         t.assertIs(ret, False)
         os.access.assert_called_once_with('.', W_OK, dir_fd=3)
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch(f'{SRC}.samestat', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_check_root(
+        t, os: Mock, samestat: MagicMock, escaped: MagicMock
+    ) -> None:
+        with t.subTest('passes the folder that the run opened'):
+            samestat.return_value = True
+
+            ret = t.drive.check_root()
+
+            t.assertIsNone(ret)
+            os.stat.assert_called_once_with(Path('root'))
+            os.fstat.assert_called_once_with(3)
+            samestat.assert_called_once_with(
+                os.stat.return_value, os.fstat.return_value
+            )
+
+        for name, same, error in (
+            ('refuses another folder', False, None),
+            ('refuses a missing root', True, FileNotFoundError()),
+            ('refuses a root below a file', True, NotADirectoryError()),
+        ):
+            with t.subTest(name):
+                samestat.return_value = same
+                os.stat.side_effect = error
+
+                with t.assertRaises(drive.DriveRefusal) as caught:
+                    t.drive.check_root()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'root is no longer the folder that the run opened: '
+                    '<root>; run the command again',
+                )
+
+        with t.subTest('refuses a root that it cannot reach'):
+            os.stat.side_effect = PermissionError(EACCES, 'Permission denied')
+
+            with t.assertRaises(drive.DriveRefusal) as caught:
+                t.drive.check_root()
+
+            t.assertEqual(
+                str(caught.exception),
+                'root does not open: <root>: Permission denied; give each '
+                'folder above it search permission, then run the command '
+                'again',
+            )
+
+        with t.subTest('refuses a root whose links form a loop'):
+            os.stat.side_effect = OSError(ELOOP, 'loop text')
+
+            with t.assertRaises(drive.DriveRefusal) as caught:
+                t.drive.check_root()
+
+            t.assertEqual(
+                str(caught.exception),
+                'root does not open: <root>: loop text; connect the drive, '
+                'or fix --root',
+            )
 
     @patch.object(drive.Drive, 'entry', autospec=True)
     def test_refusal(t, entry: MagicMock) -> None:

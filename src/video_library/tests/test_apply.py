@@ -173,6 +173,25 @@ class DriveRunTests(TestCase):
                 ],
             )
 
+    def test__begin(t) -> None:
+        t.drive_run._journal = Mock(spec=apply.Journal)
+        check_root = t.drive_run._drive.check_root
+        record = t.drive_run._journal.record
+        steps = _steps({'check_root': check_root, 'record': record})
+        with t.subTest('tests the root, then writes the entry'):
+            t.drive_run._begin('start', MOVE)
+            t.assertEqual(
+                steps.mock_calls,
+                [call.check_root(), call.record('start', MOVE)],
+            )
+
+        with t.subTest('writes no entry at another root'):
+            record.reset_mock()
+            check_root.side_effect = apply.RunStopped('another root')
+            with t.assertRaises(apply.RunStopped):
+                t.drive_run._begin('start', MOVE)
+            record.assert_not_called()
+
     @patch.object(apply, '_DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_reverse', autospec=True)
     @patch.object(apply.DriveRun, '_undo_failures', autospec=True)

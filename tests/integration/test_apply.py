@@ -1,17 +1,17 @@
 import errno
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from ctypes import CDLL, set_errno
 from pathlib import Path
-from shutil import rmtree
+from shutil import copytree, rmtree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, patch
 
 from tests.integration.test_files import other_device
 from video_library.apply import DriveRun, Row, RunStopped
-from video_library.drive import Drive
+from video_library.drive import Drive, DriveRefusal
 from video_library.journal import Journal, JournalError
 
 FILES = {'Old/a.mkv': b'aaaa', 'Old/a.srt': b'ss', 'Old/junk.nfo': b'n'}
@@ -347,6 +347,40 @@ class DriveRunTests(TestCase):
             str(caught.exception), f'probe failed, nothing changed: {failure}'
         )
         t.assertEqual(snapshot(t.base), before)
+
+    def replace_root(t) -> None:
+        """Put a copy of the root in its place, at `opened` the root."""
+        t.root.rename(t.base / 'opened')
+        copytree(t.base / 'opened', t.root)
+
+    def replace_root_after(t, state: str, row: Row) -> Callable[..., None]:
+        """Return a stand-in for Journal.record that replaces the root after
+        one entry."""
+        record = Journal.record
+
+        def stand_in(
+            journal: Journal, entry_state: str, entry_row: Row
+        ) -> None:
+            record(journal, entry_state, entry_row)
+            if (entry_state, entry_row) == (state, row):
+                t.replace_root()
+
+        return stand_in
+
+    def assert_root_refused(
+        t, command: Callable[[DriveRun], Iterator[str]], run: DriveRun
+    ) -> None:
+        """Assert that a command stops at a replaced root, and changes
+        neither the old root nor the new one after that."""
+        with t.assertRaises(DriveRefusal) as caught:
+            list(command(run))
+
+        t.assertEqual(
+            str(caught.exception),
+            'root is no longer the folder that the run opened: '
+            f'{t.root}; run the command again',
+        )
+        t.assertEqual(snapshot(t.root), snapshot(t.base / 'opened'))
 
     def assert_refused(t, row: Row, line: str) -> None:
         """Assert that preflight, a dry run and a real run of `row` each
@@ -1075,6 +1109,60 @@ class DriveRunTests(TestCase):
                 t.assertEqual(str(caught.exception), folder_link('movies/new'))
                 t.assertEqual(lines, [])
                 t.assertEqual(tree(other), [])
+
+    def test_root_replaced(t) -> None:
+        commands = {
+            'apply': lambda run: run.apply(real=True),
+            'undo': lambda run: run.undo(real=True),
+            'delete': lambda run: run.delete(),
+        }
+        for name, command in commands.items():
+            with t.subTest('before the first change', command=name):
+                t.reset()
+                t.replace_root()
+                t.assert_root_refused(command, t.drive_run)
+                t.assertFalse(t.paths['journal'].exists())
+
+        with t.subTest('before the entry of a step that a stop left out'):
+            t.reset()
+            start = entry_line('start', ROWS[3])
+            (t.root / 'Bad/bad.mkv').unlink()
+            t.paths['journal'].write_text(start)
+            t.replace_root()
+
+            t.assert_root_refused(commands['delete'], t.drive_run)
+
+            t.assertEqual(t.paths['journal'].read_text(), start)
+            list(t.make(ROWS).delete())
+            t.assertEqual(
+                t.paths['journal'].read_text(),
+                start + entry_line('done', ROWS[3]),
+            )
+
+        with t.subTest('before the removal of a scratch file'):
+            t.reset()
+            scratch = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+            scratch.parent.mkdir(parents=True)
+            scratch.write_bytes(b'fil')
+            t.paths['journal'].write_text(entry_line('start', ROWS[4]))
+            t.replace_root()
+            t.assert_root_refused(commands['delete'], t.drive_run)
+
+        for name, state, row in (
+            ('apply', 'done', Row('mkdir', '', 'shows', '')),
+            ('apply', 'done', ROWS[0]),
+            ('apply', 'done', ROWS[4]),
+            ('undo', 'undone', ROWS[6]),
+        ):
+            with t.subTest('between two steps', command=name, row=row):
+                t.reset()
+                if name == 'undo':
+                    list(t.drive_run.apply(real=True))
+                swap = t.replace_root_after(state, row)
+                with patch.object(
+                    Journal, 'record', autospec=True, side_effect=swap
+                ):
+                    t.assert_root_refused(commands[name], t.make(ROWS))
 
     def test_apply_long_path(t) -> None:
         root, link = t.root, t.base / 'r'

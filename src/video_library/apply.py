@@ -454,6 +454,11 @@ class DriveRun:
         if failures:
             raise RunStopped(failures[0])
 
+    def _begin(self, state: str, row: Row) -> None:
+        """Write the journal entry that goes before a change of the drive,
+        when the root is still the folder that the run opened."""
+        raise NotImplementedError
+
     def _probe(self) -> None:
         """Prove that a rename under the root refuses to replace a file.
 

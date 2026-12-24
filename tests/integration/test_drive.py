@@ -95,6 +95,61 @@ class DriveTests(TestCase):
                     ret = opened.writable
                 t.assertIs(ret, expected)
 
+    def test_check_root(t) -> None:
+        above, away = t.base / 'above\u2800', t.base / 'away'
+        above.mkdir()
+        t.root.rename(above / 'root')
+        shown = f'{t.base}/above\\u2800/root'
+        with Drive(above / 'root') as opened:
+            with t.subTest('refuses a root below a file'):
+                above.rename(away)
+                above.write_bytes(b'x')
+
+                with t.assertRaises(DriveRefusal) as caught:
+                    opened.check_root()
+
+                above.unlink()
+                away.rename(above)
+                t.assertEqual(
+                    str(caught.exception),
+                    'root is no longer the folder that the run opened: '
+                    f'{shown}; run the command again',
+                )
+
+            with t.subTest('refuses a root that it cannot reach'):
+                above.chmod(0o644)
+                t.addCleanup(above.chmod, 0o755)
+
+                with t.assertRaises(DriveRefusal) as caught:
+                    opened.check_root()
+
+                above.chmod(0o755)
+                t.assertEqual(
+                    str(caught.exception),
+                    f'root does not open: {shown}: Permission denied; give '
+                    'each folder above it search permission, then run the '
+                    'command again',
+                )
+
+            with t.subTest('refuses a root whose links form a loop'):
+                (above / 'root').rename(away)
+                (above / 'root').symlink_to('root')
+
+                with t.assertRaises(DriveRefusal) as caught:
+                    opened.check_root()
+
+                (above / 'root').unlink()
+                away.rename(above / 'root')
+                t.assertEqual(
+                    str(caught.exception),
+                    f'root does not open: {shown}: Too many levels of '
+                    'symbolic links; connect the drive, or fix --root',
+                )
+
+            with t.subTest('passes the same root again'):
+                ret = opened.check_root()
+                t.assertIsNone(ret)
+
     def test_refusal(t) -> None:
         (t.root / 'inside').symlink_to('a')
         (t.root / 'outside').symlink_to(t.base / 'outside')

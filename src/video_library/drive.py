@@ -84,6 +84,17 @@ class Drive:
         """Whether this process can write to the root folder."""
         return os.access('.', os.W_OK, dir_fd=self._descriptor)
 
+    def check_root(self) -> None:
+        """Stop a run before a change when the root is no longer the folder
+        that the run opened.
+
+        Raises
+        ------
+        DriveRefusal
+            The root path gives another folder, or none, or does not open.
+        """
+        raise NotImplementedError
+
     def refusal(self, path: str) -> str:
         """Return why a run must not use a path, or ''.
 
