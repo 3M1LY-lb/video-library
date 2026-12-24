@@ -211,12 +211,15 @@ def _command(name: str, *options: str) -> dict[str, bytes]:
 
 
 def _check_options(work: Path, table: Path) -> list[str]:
-    """Return the options of `check` for `table`, with the catalog of the
-    case when it holds one."""
+    """Return the options of `check` for `table`, with the catalog and the
+    save file of the library of the case when it holds them."""
     options = ['--listing', str(work / 'listing.tsv'), '--plan', str(table)]
     catalog = work / 'catalog.toml'
     if catalog.exists():
         options += ['--catalog', str(catalog)]
+    library = work / 'library.json'
+    if library.exists():
+        options += ['--library', str(library)]
     return options
 
 

@@ -1,0 +1,4 @@
+note: no preview folder: INFO.yaml cover not tested
+note: --library: 1 video read, 1 counted beside the plan
+episode numbers of 2 and 3 digits in shows/x: "x.s01e01.a.mkv", x.s01e002.b.mkv; --library holds videos of 2 digits: list all files of shows/x and the new videos in 1 listing, give each file of shows/x outside extras/ a rule with the show, not a keep rule, and run plan again
+check failed: 1 problem

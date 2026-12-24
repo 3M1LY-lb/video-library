@@ -1,0 +1,1 @@
+`check --library` passes a new episode of the digit count of the library.

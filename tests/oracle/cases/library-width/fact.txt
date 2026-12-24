@@ -1,0 +1,1 @@
+`check --library` refuses a new episode of 3 digits beside a library episode of 2 digits, and names the way out.

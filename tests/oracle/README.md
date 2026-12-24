@@ -16,6 +16,7 @@ Each folder under `cases/` is one case. It holds:
 - `plan.tsv` in place of the inputs of `plan`, when the case runs `check`
   alone on a plan of its own, such as a hand row. Such a case also holds
   `listing.tsv`, and `catalog.toml` when `check` reads a catalog.
+- `library.json`, when `check` reads a save file of the library.
 - `expected/`: the outputs of the case.
 
 The runner copies the case into a new work folder. It runs `plan`, and

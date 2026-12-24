@@ -1,0 +1,20 @@
+{
+  "format": "video-library-batch",
+  "version": 1,
+  "root": null,
+  "state": {
+    "listing": {
+      "path": "library.tsv",
+      "modified": "2001-02-03T00:00:00Z"
+    }
+  },
+  "files": [
+    {
+      "path": "shows/x/x.s01e001.a.mkv",
+      "kind": "f",
+      "size": 9,
+      "mtime_ns": null,
+      "facts": {}
+    }
+  ]
+}
