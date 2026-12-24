@@ -1033,13 +1033,13 @@ class Identity:
         return film.other_film(entry) is not None or name.is_of_other(entry)
 
     def _film_pin(self, film: FilmFolder) -> str:
-        """Return the command that pins the title of `film` to the film of
-        the cache entry."""
+        """Return the command that pins the `pin_name` of `film` to the film
+        of the cache entry."""
         return pin_command(
-            film.title,
+            film.pin_name,
             self._answer.entry.id,
             kind='film',
-            replace=self._cache.is_pinned('movie', film.title),
+            replace=self._cache.is_pinned('movie', film.pin_name),
         )
 
     def _name_question(self, folder: Folder, film: FilmFolder) -> str:

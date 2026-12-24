@@ -3782,10 +3782,15 @@ the original title, and each pin. The folder name can have a suffix, such
 as `Film.X.2001.1080p`.
 
 A year decides only between 2 cache entries of 1 title. A folder or an entry
-without a year fits each year, unless another entry of that title states the
-year. A name that joins the words of a title, such as `wordword` for
+without a year fits each year. For a show, an entry that states the year goes
+before an entry without a year. A film also fits a folder when its title is the
+whole name, such as `Tale 2001` for `movies/tale.2001`. When 2 or more films
+fit a folder, `identify`, `add`, and `tidy` ask, until a pin of the whole folder
+name tells the film.
+
+A name that joins the words of a title, such as `wordword` for
 `Word Word`, fits when exactly 1 title of the cache fits. A title of the
-exact name and year wins without a question. When 2 entries or 2 titles fit,
+exact name goes before such a title. When 2 entries or 2 titles fit,
 a question names a pin. An arrival name that joins the words of a title,
 such as `Wordword.2001`, does not match: give `--id`.
 
@@ -4790,6 +4795,11 @@ not end these 2 questions: hand over the film of that year with
 `lookup take`, or correct the year of the folder name. The command
 also writes no catalog when the cache title holds no Latin letter and
 no digit, so that it gives no folder name.
+
+When 2 or more films of the cache fit the name of the folder, `tidy` names each
+film with its id and asks for a pin of the whole folder name. A pin to 1 of them
+ends the question. A folder with more words in its name, such as
+`Tale (2001) [x]`, needs a second pin after the plan renames it.
 
 When a pin gives a folder to a film of another year, and the cache also holds
 the film of the year in the name, `tidy` asks which film the folder holds. Run

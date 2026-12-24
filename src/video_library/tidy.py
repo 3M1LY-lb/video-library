@@ -2373,13 +2373,15 @@ class FilmTidy(_Tidy):
                     'Latin letter and no digit: rename the folder to a title '
                     'with a Latin letter or a digit'
                 )
+            if self._film_folder.candidates:
+                return self._candidates_question
             if self._other_films:
                 return self._year_question(self._other_films)
             fields = record_fields(
                 'question: the cache holds no single film for the folder: '
                 f"look up the film '{slug(self._read_title)}'{self._of_year} "
                 "and hand over the answer with 'lookup take', or pin 1 film "
-                f"with '{_film_pin(self._read_title)}'",
+                f"with '{_film_pin(self._film_folder.pin_name)}'",
                 path=self._folder,
             )
             return printed(fields)
@@ -2517,6 +2519,20 @@ class FilmTidy(_Tidy):
                 f"'{escaped(self._entry.title)}' whole"
             )
         ]
+
+    @property
+    def _candidates_question(self) -> str:
+        """The question of a folder that can hold 2 or more films: a pin of
+        its whole name tells the film."""
+        films = ' or '.join(
+            f"the film '{film.title}'{_film_year(film)} (id {film.id})"
+            for film in self._film_folder.candidates
+        )
+        question = (
+            f'question: the folder can hold {films}: pin the film that it '
+            f"holds with '{_film_pin(self._name)}'"
+        )
+        return printed(record_fields(question, path=self._folder))
 
     @property
     def _other_films(self) -> str:

@@ -45,9 +45,12 @@ class FilmFolder:
     def id(self) -> int:
         """The TMDb id of the pin of the whole name; or else of the film of
         the title and the year of the name, or of the title alone when no
-        film fits that year. Raises as `held_id` does."""
+        film fits that year. Raises a miss of 2 or more `candidates`, and as
+        `held_id` does."""
         if self._is_pinned:
             return self._cache.find('movie', self._name, None)
+        if self.candidates:
+            raise Miss(*(film.candidate for film in self.candidates))
         try:
             return self._dated_id
         except Miss as miss:
@@ -106,7 +109,9 @@ class FilmFolder:
         """The films that the folder can hold: each of `_fitting_films` when
         2 or more fit and no pin tells the film, or an empty list. Raises as
         `Cache.named` does."""
-        raise NotImplementedError
+        if self._pinned_id is not None or len(self._fitting_films) < 2:
+            return []
+        return self._fitting_films
 
     @property
     def _fitting_films(self) -> list[Entry]:
@@ -114,19 +119,38 @@ class FilmFolder:
         year, where a side without a year fits each year, or by a title that
         is the whole name. A title of the exact name goes before a title of
         which the name joins the words."""
-        raise NotImplementedError
+        films = {
+            film.id: film
+            for film in (
+                *self._dated_films,
+                *self._ending_films,
+                *self._whole_films,
+            )
+        }
+        exact = [
+            film
+            for film in films.values()
+                if self._title_forms.intersection(film.names)
+        ]  # fmt: skip
+        return exact or list(films.values())
 
     @property
     def _dated_films(self) -> list[Entry]:
         """Each film of the title of the name, but not of another year."""
-        raise NotImplementedError
+        return [
+            film
+            for film in self._cache.named('movie', self.title)
+                if None in (self.year, film.year) or film.year == self.year
+        ]  # fmt: skip
 
     @property
     def _title_forms(self) -> set[str]:
-        """The form of each title that the name can hold: the title, the
-        title with the year as a word, and the title without its last
-        word."""
-        raise NotImplementedError
+        """The form of each title that the name can hold: the title, and the
+        title with the year as a word; or, for a name without a year, the
+        title without its last word."""
+        if self.year is None:
+            return {slug(self.title), self._title_parts[0]}
+        return {slug(self.title), slug(f'{self.title} {self.year}')}
 
     @property
     def pin_name(self) -> str:
@@ -134,7 +158,9 @@ class FilmFolder:
         name beside `candidates` or a film of `_whole_films`, or else the
         title. A pin of the title to a film without a year fits each
         year."""
-        raise NotImplementedError
+        if self.candidates or self._whole_films:
+            return self._name
+        return self.title
 
     def holds(self, entry: Entry) -> bool | None:
         """Return whether the folder holds the film of `entry`.
@@ -147,8 +173,9 @@ class FilmFolder:
         Returns
         -------
         bool | None
-            Whether the cache finds the film for the name. None stands for a
-            title of the film for which the cache finds no single film.
+            Whether the cache finds the film for the name. None stands for 1
+            of `candidates`, or for a title of the film for which the cache
+            finds no single film.
 
         Raises
         ------
@@ -159,8 +186,12 @@ class FilmFolder:
         """
         if self._is_pinned:
             return self.id == entry.id
+        if entry.id in [film.id for film in self.candidates]:
+            return None
         if self.has_year_word(entry):
-            return self._holds_whole_title(entry)
+            if self._pinned_id is not None:
+                return self._pinned_id == entry.id
+            return entry.id in [film.id for film in self._fitting_films]
         # The cache also finds a film of another year by the title alone.
         if self.year and entry.year and self.year != entry.year:
             return self._holds_other_year(entry)
@@ -236,17 +267,6 @@ class FilmFolder:
         return self._pinned_id == entry.id or not held_entries(
             self._cache, 'movie', self.title, self.year
         )
-
-    def _holds_whole_title(self, entry: Entry) -> bool | None:
-        """Return whether the folder holds the film of `entry`, of which the
-        whole name is a title. A pin of the title of the name tells the film,
-        but not a pin to a film of another year. None stands for 2 or more
-        films with that library name."""
-        if self._cache.is_pinned('movie', self.title):
-            with suppress(OtherYear):
-                ident = self._cache.find('movie', self.title, self.year)
-                return ident == entry.id
-        return None if self._other_films(entry) else True
 
     def _holds_other_year(self, entry: Entry) -> bool:
         """Return whether the folder holds the film of `entry` although the
@@ -386,16 +406,11 @@ class FilmFolder:
 
     @property
     def _whole_films(self) -> list[Entry]:
-        """Each film without a year in the cache of which the whole name is a
-        title: Kodi reads the last word of such a title as the year."""
+        """Each film of which the whole name is a title: Kodi reads the last
+        word of such a title as the year."""
         if self.year is None:
             return []
-        whole = f'{self.title} {self.year}'
-        return [
-            film
-            for film in self._cache.named('movie', whole)
-                if film.year is None
-        ]  # fmt: skip
+        return self._cache.named('movie', f'{self.title} {self.year}')
 
 
 def film_videos(folder: str, paths: Iterable[str]) -> list[str]:
