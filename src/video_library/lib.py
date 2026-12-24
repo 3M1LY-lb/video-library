@@ -214,8 +214,9 @@ def check_plan(
         leaves out each kept video and each kept entry.
     library
         The save file of the library. Its videos in the folders of the
-        plan then count for the width test when they have no row. None
-        counts the videos of the plan alone.
+        plan then count for the width test, the tests of video stems and
+        stacks, and the subtitle names when they have no row. None counts
+        the videos of the plan alone.
 
     Returns
     -------

@@ -961,8 +961,8 @@ class PlanCheck:
         return [
             f'stem {first} is a prefix of {second} in {folder}'
             for folder, names in self._new_stems.items()
-            for first in self._video_stems[folder]
-            for second in self._video_stems[folder]
+            for first in self._present_stems[folder]
+            for second in self._present_stems[folder]
                 if first != second and second.startswith(first)
                 and (first in names or second in names)
                 and not self._in_extras(folder)
@@ -979,6 +979,23 @@ class PlanCheck:
         """The stems of the new video paths outside `_removed` and of the
         kept video paths, by folder."""
         return _stems_by_folder([*self._own.library_paths, *self._own.kept])
+
+    @cached_property
+    def _present_stems(self) -> dict[str, list[str]]:
+        """The stems of the videos of `_present_paths`, by folder. The
+        tests of a collection read `_video_stems`, without the standing
+        videos."""
+        return _stems_by_folder(self._present_paths)
+
+    @property
+    def _present_paths(self) -> list[str]:
+        """The new paths outside `_removed`, the kept paths and the
+        standing paths."""
+        return [
+            *self._own.library_paths,
+            *self._own.kept,
+            *self._standing_paths,
+        ]
 
     def _in_extras(self, folder: str) -> bool:
         """Return whether `folder` is the `extras/` folder of a show, a film,
@@ -1022,9 +1039,8 @@ class PlanCheck:
 
     @property
     def _video_names(self) -> dict[str, set[str]]:
-        """The file names of the new video paths outside `_removed` and of
-        the kept video paths, by folder."""
-        return _names_by_folder([*self._own.library_paths, *self._own.kept])
+        """The file names of the videos of `_present_paths`, by folder."""
+        return _names_by_folder(self._present_paths)
 
     @property
     def _stack_problems(self) -> list[str]:
@@ -1065,7 +1081,7 @@ class PlanCheck:
             base, _, extension = name.rpartition('.')
             tags = [
                 base.removeprefix(stem)
-                for stem in self._video_stems.get(folder, [])
+                for stem in self._present_stems.get(folder, [])
                     if base.startswith(stem)
             ]  # fmt: skip
             numbered = [
