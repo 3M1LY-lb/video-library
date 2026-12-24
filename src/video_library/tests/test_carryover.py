@@ -535,15 +535,20 @@ class CarryoverTests(TestCase):
             t.carryover._covering_keys.assert_called_once_with('shows/x', keys)
 
         with t.subTest('names the keys that the rule cannot keep'):
-            t.carryover._unheld_keys.return_value = ['s01', 's02']
+            t.carryover._unheld_keys.return_value = [
+                's01',
+                'x' * 301,
+                *['k'] * 19,
+            ]
 
             ret = t.carryover._way_out('shows/x', info)
 
             t.assertEqual(
                 ret.text,
                 'give <shows/x/INFO.yaml> the rule below, above each rule '
-                'that fits it; the rule cannot keep <s01>, <s02>, which also '
-                'covers a video that the plan places',
+                'that fits it; the rule cannot keep <s01>, '
+                f'<{"x" * 300}>..., {", ".join(["<k>"] * 18)} and 1 more, '
+                'which also covers a video that the plan places',
             )
             t.carryover._unheld_keys.assert_called_with('shows/x', info, keys)
 
@@ -3146,7 +3151,12 @@ class CarryoverTests(TestCase):
             for name in stops:
                 setattr(t.carryover, name, [])
             t.carryover._dropped = ['shows/a/a.mkv']
-            t.carryover._left_out_keys = ['s01e02', 's01\te03']
+            t.carryover._left_out_keys = [
+                's01e02',
+                's01\te03',
+                'x' * 301,
+                *['k'] * 18,
+            ]
 
             with t.assertRaises(ValueError) as caught:
                 t.carryover.kept_folders
@@ -3155,7 +3165,8 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'kept videos without kept entries: shows/a/a.mkv; '
                 'kept_entries leaves out an entry of each: s01e02, '
-                's01\\te03; <way out>',
+                f"'s01\\te03', {'x' * 300}..., {', '.join(['k'] * 17)} and 1 "
+                'more; <way out>',
             )
         with t.subTest('returns the folders that a kept video holds alone'):
             t.carryover.__dict__.pop('kept_folders', None)

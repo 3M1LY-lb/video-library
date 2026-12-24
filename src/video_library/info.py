@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import NamedTuple
 
@@ -30,6 +30,8 @@ NO_LINE = (NEVER, NEVER)
 # The most characters of a value of an `INFO.yaml` text that `Info` or a
 # stop prints.
 VALUE_LIMIT = 300
+# The most old keys that a line of the tool names.
+KEY_COUNT = 20
 # The attribute keys of a video entry of an `INFO.yaml`.
 ATTRIBUTES = (
     'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
@@ -812,6 +814,17 @@ def _keys_text(keys: _FilmKeys) -> str:
     return ', '.join(
         escaped((key or '')[:VALUE_LIMIT]) or 'none' for key in keys
     )
+
+
+def shown_key(key: str, form: Callable[[str], str]) -> str:
+    """Return an old key for a line of the tool: its first `VALUE_LIMIT`
+    characters in `form`, and `...` after them for a longer key."""
+    raise NotImplementedError
+
+
+def first_of(names: Sequence[str], count: int) -> str:
+    """Return the first `count` of `names`, and the count of the others."""
+    raise NotImplementedError
 
 
 def scalar(value: str) -> str:

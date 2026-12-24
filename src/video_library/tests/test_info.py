@@ -1520,6 +1520,35 @@ class KeysTextTests(TestCase):
         t.assertEqual(ret, f'{"x" * 300}, none, none')
 
 
+class ShownKeyTests(TestCase):
+    """Unit tests for video_library.info.shown_key."""
+
+    def test_cuts_a_long_key(t) -> None:
+        for name, key, expected in (
+            ('a key at the limit', 'x' * 300, f'<{"x" * 300}>'),
+            ('a longer key', 'x' * 301, f'<{"x" * 300}>...'),
+        ):
+            with t.subTest(name):
+                ret = info.shown_key(key, '<{}>'.format)
+
+                t.assertEqual(ret, expected)
+
+
+class FirstOfTests(TestCase):
+    """Unit tests for video_library.info.first_of."""
+
+    def test_counts_the_other_names(t) -> None:
+        for names, expected in (
+            (['a'], 'a'),
+            (['a', 'b'], 'a, b'),
+            (['a', 'b', 'c'], 'a, b and 1 more'),
+        ):
+            with t.subTest(count=len(names)):
+                ret = info.first_of(names, 2)
+
+                t.assertEqual(ret, expected)
+
+
 class InfoTextTests(TestCase):
     """Unit tests for video_library.info.InfoText."""
 
