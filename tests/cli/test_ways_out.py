@@ -360,6 +360,58 @@ class WaysOutTests(TestCase):
 
         t.assertIn('another name: run tidy on it first\t', ret.stdout)
 
+    def test_identify_film_3d_title(t) -> None:
+        facts = {'title': '3D Tab Tale', 'year': 2001}
+        store(t.base / 'cache', film_document(facts))
+        t.enter('lookup pin --kind film --name tale --id 1001')
+        held = 'tale.2001/tale.2001.3d.hsbs.mkv'
+        video = 'in/Tale.2001.1080p/v.mkv'
+        for flags, label, name in (
+            ((), '', 'tale.2001'),
+            (
+                ('--label', 'extended'),
+                'label = "extended"\n',
+                'tale.2001.extended',
+            ),
+        ):
+            with t.subTest(name):
+                out, printed = t.tidy_3d('tale.2001', 'tale.2001.3d.hsbs')
+
+                t.assertNotIn('question:', printed)
+                t.assertIn(f'path=movies/{held}\trule=movie', printed)
+
+                # Two cycles, because the remedy is a rule by hand.
+                asked = t.identify('Tale.2001.1080p', *flags)
+
+                t.assertIn(
+                    'another name: write the rule by hand with movie = ',
+                    asked.stdout,
+                )
+
+                [movie] = re.findall('with (movie = .*)\tpath=', asked.stdout)
+                with (out / 'catalog.toml').open('a') as catalog:
+                    catalog.write(
+                        "\n[[rule]]\nmatch = '^in/'\n"
+                        f'{movie}\ntmdb = 1001\n{label}'
+                    )
+                with (out / 'listing.tsv').open('a') as listing:
+                    listing.write(f'f\t1\t{video}\n')
+                with (t.base / 'streams.tsv').open('r+') as streams:
+                    row = streams.read().splitlines()[-1]
+                    streams.write(row.replace(f'movies/{held}', video) + '\n')
+
+                t.assert_planned(out, f'movies/tale.2001/{name}.mkv')
+
+        with t.subTest('a plain copy, which tidy renames'):
+            out, _ = t.tidy_3d('tale.2001', 'tale.2001')
+            asked = t.identify('Tale.2001.1080p')
+
+            t.assertIn('another name: run tidy on it first\t', asked.stdout)
+            t.assertIn(
+                'movie = "3d.tab.tale.2001"\n',
+                (out / 'catalog.toml').read_text(),
+            )
+
     def test_identify_show_tidy(t) -> None:
         shows = [show(7, 'Show X', 2001)]
         write_library(t.base, ['Show X (2001)'], shows)

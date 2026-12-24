@@ -1575,6 +1575,84 @@ class IdentityTests(TestCase):
         name_taken.assert_called_with(t.identity, folder, name)
         film_videos.assert_called_with('movies/F1', ['movies/a'])
 
+    @patch(f'{SRC}.film_videos', autospec=True)
+    @patch.object(
+        identity.Identity, '_name_taken', autospec=True, return_value=False
+    )
+    @patch.object(identity.Identity, '_hand_name', autospec=True)
+    def test__name_question_of_a_3d_title(
+        t, _hand_name: Mock, _name_taken: Mock, film_videos: Mock
+    ) -> None:
+        t.identity._listed_paths = ['movies/a']
+        t.identity._keys = {}
+        t.identity._joins = False
+        entry = Mock(spec=identity.Entry, year=2001)
+        t.identity._answer = identity._Answer([], entry, '')
+        name = '3d.tab.f1.2001'
+        hand = 'f1.2001'
+        head = 'question: the library holds the film at another name: '
+        tidy = f'{head}run tidy on it first'
+        rule = f'{head}write the rule by hand with movie = "f1.2001"'
+        rename = f'{head}rename its folder by hand to '
+        for label, untagged, hand_name, top, videos, expected in (
+            ('names the rule', hand, hand, '', 1, rule),
+            ('names the rule for 2 videos', hand, hand, '', 2, rule),
+            ('asks for tidy', 'F1 (2001)', hand, '', 1, tidy),
+            ('renames the letter case', 'F1.2001', hand, '', 1, rename + hand),
+            ('renames 2 videos', 'F1 (2001)', hand, '', 2, rename + hand),
+            ('no name by hand', hand, '', '', 1, tidy),
+            ('in a collection', hand, hand, 'c', 1, rename + name),
+        ):
+            with t.subTest(label):
+                _hand_name.return_value = hand_name
+                film_videos.return_value = ['v'] * videos
+                folder = Mock(
+                    spec=['path', 'place', 'untagged'],
+                    path='movies/F1',
+                    place=Mock(
+                        spec=['in_film', 'top'], in_film=bool(top), top=top
+                    ),
+                    untagged=untagged,
+                )
+                film = Mock(spec=['library_name', 'year'], year=2001)
+                film.library_name.return_value = name
+
+                ret = t.identity._name_question(folder, film)
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.film_videos', autospec=True)
+    def test__hand_name(t, film_videos: Mock) -> None:
+        t.identity._listed_paths = ['movies/a']
+        part = '3d.tab.f1.2001'
+        hand = 'f1.2001'
+        for label, untagged, name, stems, expected in (
+            ('a 3D copy', hand, part, ['f1.2001.3d.hsbs'], hand),
+            ('signs', 'F1 (2001)', part, ['F1 (2001).3D.HSBS'], hand),
+            ('the old order', hand, part, ['f1.2001.ou.3d'], hand),
+            ('2 videos', hand, part, [hand, 'f1.2001.3d.hsbs'], hand),
+            ('a plain copy', hand, part, [hand], ''),
+            ('another stem', hand, part, ['f2.2001.3d.hsbs'], ''),
+            ('a word after it', hand, part, ['f1.2001.3d.hsbs.a'], ''),
+            ('no 3D part', hand, 'f.1.2001', ['f1.2001.3d.hsbs'], ''),
+            ('no year', 'f1', part, ['f1.3d.hsbs'], ''),
+            ('a 3D part', '3d.sbs.2001', part, ['3d.sbs.2001.3d.hsbs'], ''),
+        ):
+            with t.subTest(label):
+                folder = Mock(
+                    spec=['path', 'untagged'],
+                    path='movies/F1',
+                    untagged=untagged,
+                )
+                film_videos.return_value = [
+                    f'movies/F1/{stem}.mkv' for stem in stems
+                ]
+
+                ret = t.identity._hand_name(folder, name)
+
+                t.assertEqual(ret, expected)
+        film_videos.assert_called_with('movies/F1', ['movies/a'])
+
     def test__joins(t) -> None:
         t.tree.folders = {'movies/f1': None}
         for label, path, joins in (

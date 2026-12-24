@@ -967,6 +967,13 @@ class Identity:
             return f'{head}rename its folder by hand to {name}'
         return f'{head}{_rename_way(folder.untagged, name)}'
 
+    def _hand_name(self, folder: Folder, name: str) -> str:
+        """Return the name by hand that `tidy` keeps for `folder` in place
+        of the library name `name`, or an empty text. `name` holds a 3D part.
+        The name by hand holds the year and no 3D part, and a video of the
+        folder has that name and a 3D label."""
+        raise NotImplementedError
+
     @cached_property
     def _joins(self) -> bool:
         """Whether the copy joins a folder of the library: the film folder of
