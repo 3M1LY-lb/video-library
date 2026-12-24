@@ -3404,6 +3404,91 @@ class HeldTitlesPlanTests(TestCase):
                     cases,
                 )
 
+    def test_title_notes(t) -> None:
+        info = f'{SHOW}/INFO.yaml'
+        moved = [info, f'{SHOW}/show.x.s01e01.a.tale.mkv']
+        kept = [info, f'{SHOW}/Show.X.s01e01.a.tale.mkv']
+        same = [info, f'{SHOW}/show.x.s01e01.pilot.one.mkv']
+        start = 'note: 1 held title differs from the database, and '
+        keeps = f'{start}{SHOW} keeps its held titles'
+        gives = (
+            f'{start}the plan gives the database title: to keep the held '
+            'titles of the show, run tidy again with --titles held'
+        )
+        record = (
+            f'note: the plan writes no new {info}, so it does not record '
+            'the choice --titles held: write the line held_titles: true '
+            'into that file and its text copy by hand'
+        )
+        for label, files, choice, notes in (
+            ('the held titles', moved, 'held', [keeps]),
+            ('the database titles', moved, 'database', [gives]),
+            ('a kept INFO.yaml', kept, 'held', [keeps, record]),
+            ('equal titles', same, 'held', []),
+        ):
+            with t.subTest(label):
+                codes, printed, rows, _ = info_run(
+                    t.base / label.replace(' ', '-'),
+                    files,
+                    old_info(*files[1:]),
+                    proof_document(),
+                    flags=('--titles', choice),
+                )
+
+                found = [
+                    line
+                    for line in printed.splitlines()
+                        if 'held title' in line or 'record' in line
+                ]  # fmt: skip
+                created = [row for row in rows if row[2] == info]
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(found, notes)
+                t.assertEqual(
+                    created[0][0], 'keep' if files is kept else 'create'
+                )
+
+    def test_lacking_code(t) -> None:
+        files = [f'{SHOW}/INFO.yaml', f'{SHOW}/show.x.s01e09.a.web.tale.mkv']
+        start = (
+            'note: 1 held title differs from the database or has a code that '
+            'the cache lacks, and '
+        )
+        gives = (
+            f'{start}the plan gives the database title, or for such a code '
+            'the words of the old name before its first release word: to keep '
+            'the held titles of the show, run tidy again with --titles held'
+        )
+        option = (
+            'place it by its code, with the title of its old name; the new '
+            'name can lose the words from the first release word on, such as '
+            'web'
+        )
+        for label, line, note, name in (
+            (
+                'the line',
+                HELD_LINE,
+                f'{start}{SHOW} keeps its held titles',
+                'show.x.s01e09.a.web.tale.mkv',
+            ),
+            ('no line', '', gives, 'show.x.s01e09.a.mkv'),
+        ):
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+
+                codes, printed, rows, _ = info_run(
+                    base,
+                    files,
+                    f'{line}files:\n',
+                    proof_document(),
+                    flags=('--texts', str(base / 'texts')),
+                )
+
+                catalog = (base / 'tidy/catalog.toml').read_text()
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertIn(note, printed.splitlines())
+                t.assertEqual(new_names(rows), [name])
+                t.assertIn(option, catalog)
+
     def test_question(t) -> None:
         files = [
             f'{SHOW}/INFO.yaml',

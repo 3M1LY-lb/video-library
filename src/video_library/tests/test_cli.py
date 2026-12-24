@@ -2201,6 +2201,7 @@ class TidyTests(TestCase):
             tidy.question = ''
             tidy.note = ''
             tidy.entries_note = ''
+            tidy.title_notes = []
             tidy.long_name_notes = []
             tidy.records = [['file', 'path=a'], ['ruling', 'id=r']]
             tidy.counts = {'file': 1, 'ruling': 1}
@@ -2240,6 +2241,7 @@ class TidyTests(TestCase):
             _print.reset_mock()
             tidy.note = ''
             tidy.entries_note = 'note: e'
+            tidy.title_notes = ['note: t']
             tidy.long_name_notes = ['note: f', 'note: g']
             tidy.symbol_notes = ['note: h']
             tidy.whole_title_notes = ['note: i']
@@ -2255,6 +2257,7 @@ class TidyTests(TestCase):
                     call('case-only names: 2'),
                     call('renamed: 1'),
                     call('note: e'),
+                    call('note: t'),
                     call('note: f'),
                     call('note: g'),
                     call('note: h'),
@@ -2280,6 +2283,7 @@ class TidyTests(TestCase):
                     call('renamed: 1'),
                     call('note: n'),
                     call('note: e'),
+                    call('note: t'),
                     call('note: f'),
                     call('note: g'),
                     call('note: h'),

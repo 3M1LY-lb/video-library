@@ -1706,16 +1706,47 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, ret_text)
 
+    @patch(f'{SRC}.Tidy._open_titles', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._other_titles', new_callable=PropertyMock)
-    def test__differ_text(t, _other_titles: PropertyMock) -> None:
-        for titles, text in (
-            (['a'], '1 held title differs'),
-            (['a', 'b'], '2 held titles differ'),
+    def test__differ_text(
+        t, _other_titles: PropertyMock, _open_titles: PropertyMock
+    ) -> None:
+        one = '1 held title differs from the database'
+        two = '2 held titles differ from the database'
+        for differ, titles, text in (
+            (['a'], ['a'], one),
+            (['a', 'b'], ['a', 'b'], two),
+            ([], ['a'], f'{one} or has a code that the cache lacks'),
+            (['a'], ['a', 'b'], f'{two} or have a code that the cache lacks'),
         ):
             with t.subTest(text):
-                _other_titles.return_value = titles
+                _other_titles.return_value = differ
+                _open_titles.return_value = titles
 
                 ret = t.tidy._differ_text
+
+                t.assertEqual(ret, text)
+
+    @patch(f'{SRC}.Tidy._open_titles', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._other_titles', new_callable=PropertyMock)
+    def test__given_text(
+        t, _other_titles: PropertyMock, _open_titles: PropertyMock
+    ) -> None:
+        _open_titles.return_value = ['a', 'b']
+        for differ, text in (
+            (['a', 'b'], 'the database title'),
+            (
+                ['a'],
+                (
+                    'the database title, or for such a code the words of the '
+                    'old name before its first release word'
+                ),
+            ),
+        ):
+            with t.subTest(text):
+                _other_titles.return_value = differ
+
+                ret = t.tidy._given_text
 
                 t.assertEqual(ret, text)
 
@@ -1741,6 +1772,7 @@ class TidyTests(TestCase):
                 _held_title.return_value = held
                 _has_episodes.return_value = cached
                 _title_differs.return_value = differs
+                t.tidy.__dict__.pop('_open_titles', None)
 
                 ret = t.tidy._open_titles
 
@@ -2927,6 +2959,127 @@ class TidyTests(TestCase):
         t.assertEqual(ret, 'Whole')
         episode_codes.assert_called_once_with(placement)
         WholeTitle.assert_called_once_with(['Pilot One', None])
+
+    @patch(f'{SRC}.Tidy._record_note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._differ_note', new_callable=PropertyMock)
+    def test_title_notes(
+        t, _differ_note: PropertyMock, _record_note: PropertyMock
+    ) -> None:
+        for differ, record, notes in (
+            ('note: d', 'note: r', ['note: d', 'note: r']),
+            ('', '', []),
+        ):
+            with t.subTest(notes):
+                _differ_note.return_value = differ
+                _record_note.return_value = record
+
+                ret = t.tidy.title_notes
+
+                t.assertEqual(ret, notes)
+
+    @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.Tidy._differ_text',
+        new_callable=PropertyMock,
+        return_value='2 held titles differ',
+    )
+    @patch(
+        f'{SRC}.Tidy._given_text',
+        new_callable=PropertyMock,
+        return_value='a title',
+    )
+    @patch(f'{SRC}.Tidy._open_titles', new_callable=PropertyMock)
+    def test__differ_note(
+        t,
+        _open_titles: PropertyMock,
+        _given_text: PropertyMock,
+        _differ_text: PropertyMock,
+        _keeps_titles: PropertyMock,
+    ) -> None:
+        start = 'note: 2 held titles differ, and '
+        keep = f'{start}shows/x keeps its held titles'
+        give = (
+            f'{start}the plan gives a title: to keep the held titles of the '
+            'show, run tidy again with --titles held'
+        )
+        for folder, name in (
+            ('shows/x\u2800', 'shows/x\\u2800'),
+            ('shows/x\ny', 'shows/x\\ny'),
+        ):
+            with t.subTest('escapes the folder', name=name):
+                t.tidy._folder = folder
+                _open_titles.return_value = ['a']
+                _keeps_titles.return_value = True
+
+                ret = t.tidy._differ_note
+
+                t.assertEqual(ret, f'{start}{name} keeps its held titles')
+
+        t.tidy._folder = 'shows/x'
+        for label, titles, keeps, note in (
+            ('is empty with equal titles', [], True, ''),
+            ('says that the show keeps its held titles', ['a'], True, keep),
+            ('names the option of the held titles', ['a'], False, give),
+        ):
+            with t.subTest(label):
+                _open_titles.return_value = titles
+                _keeps_titles.return_value = keeps
+
+                ret = t.tidy._differ_note
+
+                t.assertEqual(ret, note)
+
+    @patch(f'{SRC}.Tidy._info_kept', new_callable=PropertyMock)
+    def test__record_note(t, _info_kept: PropertyMock) -> None:
+        start = (
+            'note: the plan writes no new shows/x/INFO.yaml, so it does not '
+            'record the choice --titles '
+        )
+        add = (
+            f'{start}held: write the line held_titles: true into that file '
+            'and its text copy by hand'
+        )
+        take = (
+            f'{start}database: take a line held_titles: true out of that '
+            'file and its text copy by hand'
+        )
+        info = 'shows/x/INFO.yaml'
+        for label, kept, choice, path, note in (
+            ('names the line to write', True, 'held', info, add),
+            (
+                'names the line to write into a new file',
+                True,
+                'held',
+                'a',
+                add,
+            ),
+            ('names the line to take out', True, 'database', info, take),
+            ('is empty without a file', True, 'database', 'a', ''),
+            ('is empty without a choice', True, None, info, ''),
+            ('is empty with a new INFO.yaml', False, 'held', info, ''),
+        ):
+            with t.subTest(label):
+                _info_kept.return_value = kept
+                t.tidy._title_choice = choice
+                t.batch.files = [listed(path, 1)]
+                t.tidy.__dict__.pop('_entries', None)
+
+                ret = t.tidy._record_note
+
+                t.assertEqual(ret, note)
+
+        for folder, name in (
+            ('shows/x\u2800', 'shows/x\\u2800'),
+            ('shows/x\ny', 'shows/x\\ny'),
+        ):
+            with t.subTest('escapes the folder', name=name):
+                t.tidy._folder = folder
+                t.tidy._title_choice = 'held'
+                _info_kept.return_value = True
+
+                ret = t.tidy._record_note
+
+                t.assertEqual(ret, add.replace('shows/x', name))
 
     @patch(f'{SRC}.symbol_note', autospec=True)
     @patch(f'{SRC}.Tidy._titles', new_callable=PropertyMock)

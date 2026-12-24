@@ -1137,6 +1137,12 @@ class _Tidy:
         ]  # fmt: skip
 
     @property
+    def title_notes(self) -> list[str]:
+        """The notes on the choice of the episode titles of a show, or no
+        note."""
+        return []
+
+    @property
     def symbol_notes(self) -> list[str]:
         """The `symbol_note` of each title of `_titles` that loses a
         symbol, each once. Raises as `records` does."""
@@ -1471,6 +1477,11 @@ class Tidy(_Tidy):
         count = len(self._other_titles)
         noun = 'held title differs' if count == 1 else 'held titles differ'
         return f'{count} {noun}'
+
+    @property
+    def _given_text(self) -> str:
+        """The title that the plan gives the videos of `_open_titles`."""
+        raise NotImplementedError
 
     @cached_property
     def _other_titles(self) -> list[str]:
@@ -1923,6 +1934,16 @@ class Tidy(_Tidy):
             for path in self._files
                 if is_video(path)
         )  # fmt: skip
+
+    @property
+    def _differ_note(self) -> str:
+        """The note of the videos of `_other_titles`."""
+        raise NotImplementedError
+
+    @property
+    def _record_note(self) -> str:
+        """The note of a choice that the plan does not record."""
+        raise NotImplementedError
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
