@@ -1022,12 +1022,15 @@ class Identity:
     def _has_rule_name(self, folder: Folder, film: FilmFolder) -> bool:
         """Return whether `folder` of `film` has the name of the rule. A
         title can start with the form of an order tag: then the folder of
-        the rule counts when the rest is the name of another film."""
+        the rule counts when the rest is the name of another film, or a pin
+        gives the rest to another film."""
         if slug(folder.untagged) == self._name_form:
             return True
         if folder.path != self.film_folder:
             return False
-        return film.other_film(self._answer.entry) is not None
+        entry = self._answer.entry
+        name = LibraryName(folder.untagged, 'movie', self._cache)
+        return film.other_film(entry) is not None or name.is_of_other(entry)
 
     def _film_pin(self, film: FilmFolder) -> str:
         """Return the command that pins the title of `film` to the film of

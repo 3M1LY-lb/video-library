@@ -3852,8 +3852,13 @@ folder. Scan the library again after a step that changes it:
   `tidy` gives 2 films of 1 title and 1 year the
   same name, so the question has no lasting way out for them. `tidy` stops at a
   folder in a collection and at a folder of 2 or more videos, so the question
-  stays open there. A film `Tale 2001` without a year in the cache also has the
-  library name `tale.2001`.
+  stays open there. When a folder in a collection holds the arriving film, and
+  a pin gives its name without the order tag to another film, pin that name to
+  the arriving film. That pin holds the folder name without the order tag, so it
+  also speaks for a folder of that plain name in `movies/`. When that folder
+  holds the other film, first give it another name by hand, and pin that name.
+  Only then pin the plain name to the arriving film. A film `Tale 2001` without
+  a year in the cache also has the library name `tale.2001`.
 - Another folder has the library name, beside the folder or at the new path:
   merge the 2 folders by hand. `--label` ends this question when the copy
   joins a folder with the library name.
