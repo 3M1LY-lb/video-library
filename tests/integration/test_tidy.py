@@ -1257,6 +1257,20 @@ class TidyPlanTests(TestCase):
                 [f'{first}.hand.3d.hsbs'],
             ),
             (
+                'label-part',
+                '3D',
+                [release],
+                ['title = "Hand"\nlabel = "3d.hsbs"\n'],
+                [f'{first}.hand.3d.hsbs'],
+            ),
+            (
+                'label-part',
+                '3D-Tab',
+                [f'{first}.3d-tab.3d.tab'],
+                ['title = "Hand"\nlabel = "3d.tab"\n'],
+                [f'{first}.hand.3d.tab'],
+            ),
+            (
                 'label-twice',
                 'Pilot One',
                 [f'{release}.1080p-GRP', f'{release}.720p-GRP'],
@@ -1384,6 +1398,31 @@ class TidyPlanTests(TestCase):
 
                 t.assertEqual(codes, [0] * (3 + pinned), printed)
                 t.assertIn(['keep', path, path], [row[:3] for row in rows])
+
+    def test_label_3d_title(t) -> None:
+        document = proof_document()
+        season = document['facts']['seasons'][1]
+        season['episodes'][0]['title'] = '3D'
+        path = f'{SHOW}/Show.X.S01E01.3D.HSBS.mkv'
+
+        codes, printed, _, tables = proof_run(
+            t.base, SHOW, False, [path], document
+        )
+
+        t.assertEqual(codes, [0, 0, 0], printed)
+        [ruling] = tables['ruling']
+        t.assertIn(
+            'a 3D copy of an episode whose title or show name holds a 3D '
+            'part, such as 3d.tab, or whose title starts with 3D: plan or '
+            'check refuses it. ',
+            ruling['case'],
+        )
+        t.assertEqual(
+            ruling['options'][0],
+            'keep the name until its rule holds the keys of the show rule, a '
+            'show without a 3D part, a title without the word 3D, and the '
+            'label by hand',
+        )
 
     def test_label_beside_plain(t) -> None:
         stem = f'{SHOW}/show.x.s00e01.f1'

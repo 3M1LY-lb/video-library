@@ -2123,6 +2123,8 @@ class TidyTests(TestCase):
         for title, case in (
             ('3D Tab', 'label-part'),
             ('Tab', 'label-form'),
+            ('3D', 'label-part'),
+            ('3D-Tab', 'label-part'),
         ):
             with t.subTest(title):
                 ret = t.tidy._label_case(path, title)
@@ -2156,6 +2158,9 @@ class TidyTests(TestCase):
              'label-part'),
             ('words of the show and of the title', '3d.hsbs', 'Tab', 'x.3d',
              1, ''),
+            ('3D at the start of the title', '3d.hsbs', '3D Tale', 'x', 1,
+             'label-part'),
+            ('3D at the start of the show', '3d.hsbs', 'A', '3d', 1, ''),
             ('2 copies of 1 layout', '3d.hsbs', 'A', 'x', 2, 'label-twice'),
         ):  # fmt: skip
             with t.subTest(label):
@@ -4697,6 +4702,8 @@ class HandKeysTests(TestCase):
             ('the.3d.tab.3d.hsbs', ('', '')),
             ('the.first', ('', '')),
             ('3d.tab.the.first', ('', '')),
+            ('3d.3d.tab', ('', '')),
+            ('3d-tab.3d.tab', ('', '')),
         ):
             with t.subTest(words):
                 ret = tidy._hand_keys(words)
