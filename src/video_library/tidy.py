@@ -26,7 +26,9 @@ from .library import (
     IMAGE_FOLLOWERS,
     SUBTITLE_FOLDERS,
     Library,
+    count_3d_parts,
     folders_of,
+    label_3d,
     matching_video,
     rule_folder,
     starts_with_stem,
@@ -1435,28 +1437,46 @@ class Tidy(_Tidy):
         return WholeTitle(titles).text
 
     def _title_keys(self, path: str, title: str | None) -> str:
-        """Return the show keys, with the key `title` when `title` is not
-        None."""
+        """Return the show keys of the video `path`, with the key `title`
+        when `title` is not None, and with the key `label` of `_label`."""
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
-        return f'{self._show_keys}{title_key}'
+        label_key = _label_key(self._label(path, title))
+        return f'{self._show_keys}{title_key}{label_key}'
 
     def _label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the name of the video `path`, or '' where
-        `plan` stops at that label: when the words of `title` are empty or
-        hold a 3D part, or when another video of the same episodes has the
-        same label."""
-        raise NotImplementedError
+        `plan` or `check` stops at that label: when the words of `title` are
+        empty, when they or the show name hold a 3D part, or when another
+        video of the same episodes has the same label."""
+        words = slug(title or '')
+        code = self._labelled_code(path)
+        in_title = count_3d_parts(words) + count_3d_parts(self._show)
+        if not words or in_title or self._label_counts[code] > 1:
+            return ''
+        return code[-1]
 
     def _labelled_code(self, path: str) -> _LabelledCode:
         """Return the season, the episode and the count of the episodes of
         the video `path`, with the 3D label of its name."""
-        raise NotImplementedError
+        placement = self._placement(path)
+        return (
+            placement.season,
+            placement.episode,
+            placement.episode_count,
+            label_3d(path.rpartition('/')[2]),
+        )
 
     @cached_property
     def _label_counts(self) -> Counter[_LabelledCode]:
         """The count of the videos of each `_labelled_code`, without the
         videos of a sample folder and of `extras/`."""
-        raise NotImplementedError
+        return Counter(
+            self._labelled_code(path)
+            for path in self._files
+                if is_video(path)
+                and not self._in_extras(path)
+                and not _in_folder(path, ('sample',))
+        )  # fmt: skip
 
     def _orphan(self, path: str, placement: Placement) -> bool:
         """Return whether the saved file `path` of `placement` follows a
@@ -1907,7 +1927,7 @@ class _Step(NamedTuple):
 
 def _label_key(label: str) -> str:
     """Return the line of the key `label`, or '' for an empty label."""
-    raise NotImplementedError
+    return key_lines({'label': label}) if label else ''
 
 
 def _rule_table(path: str, keys: str, ruling: str) -> str:
