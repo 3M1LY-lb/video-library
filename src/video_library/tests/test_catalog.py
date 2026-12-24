@@ -1832,3 +1832,11 @@ class ExpressionTests(TestCase):
                 with t.assertRaises(ValueError) as caught:
                     _expression(value, 'pattern', 'rule')
                 t.assertEqual(str(caught.exception), message)
+
+        with t.subTest('groups nested too deep'):
+            with t.assertRaises(ValueError) as caught:
+                _expression('(' * 3000 + ')' * 3000, 'pattern', 'rule')
+            t.assertRegex(
+                str(caught.exception),
+                "^bad pattern in the rule 'rule': maximum recursion depth",
+            )
