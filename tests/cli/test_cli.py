@@ -2384,6 +2384,44 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
 
+    def test_episode_sum_out_of_range(t) -> None:
+        rule = (
+            "[[rule]]\nmatch = 'S01E02[.]'\nshow = 'show.one'\n"
+            'regular_seasons = 1\nepisode = 3\nepisode_offset = {}\n'
+        )
+        line = (
+            "bad sum of episode and episode_offset in the rule 'S01E02[.]': "
+            '3 and -4; change episode_offset, so that the sum is from 0 to '
+            '9999'
+        )
+        plan = t.root / 'plan.tsv'
+        plan.write_text('')
+        check_arguments = (
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--catalog', str(t.inputs['catalog']),
+            '--plan',
+        )  # fmt: skip
+        t.inputs['catalog'].write_text(rule.format(-4) + CATALOG)
+
+        ret = run(*t.plan_arguments)
+        checked = run(*check_arguments, str(plan))
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stdout, f'plan stopped: {line}\n')
+        t.assertFalse(t.out.exists())
+        t.assertEqual(checked.returncode, 1, checked.stderr)
+        t.assertEqual(checked.stdout, f'check stopped: {line}\n')
+
+        # The way out of the line: an offset that keeps the sum in the range.
+        t.inputs['catalog'].write_text(rule.format(-1) + CATALOG)
+
+        ret = run(*t.plan_arguments)
+        checked = run(*check_arguments, str(t.out / 'plan.tsv'))
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(checked.returncode, 0, checked.stdout)
+
     def test_plan_number_over_4300_digits(t) -> None:
         rule = (
             "[[rule]]\nmatch = 'S01E02[.]'\nshow = 'show.one'\n"

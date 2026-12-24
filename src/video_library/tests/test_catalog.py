@@ -1159,8 +1159,19 @@ class CatalogTests(TestCase):
                     list(map(plain, ret)), [Rule(match='x', **numbers)]
                 )
 
+        with t.subTest('reads a negative offset without an episode'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'episode_offset': -1}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(ret[0].episode_offset, -1)
+
         number_form = '; a whole number from 0 to 9999'
         count_form = '; a whole number from 1 to 9999'
+        sum_form = '; change episode_offset, so that the sum is from 0 to 9999'
         show_form = (
             '; give the library name, such as show.x: a text of words of a-z '
             'and 0-9, with one dot or hyphen between words'
@@ -1237,6 +1248,15 @@ class CatalogTests(TestCase):
             ([{'match': 'x', 'episode_offset': -10000}],
              ("bad episode_offset in the rule 'x': -10000; a whole number "
               'from -9999 to 9999')),
+            ([{'match': 'x', 'episode': 5, 'episode_offset': -6}],
+             ("bad sum of episode and episode_offset in the rule 'x': 5 and "
+              '-6' + sum_form)),
+            ([{'match': 'x', 'episode': 0, 'episode_offset': -1}],
+             ("bad sum of episode and episode_offset in the rule 'x': 0 and "
+              '-1' + sum_form)),
+            ([{'match': 'x', 'episode': 9999, 'episode_offset': 1}],
+             ("bad sum of episode and episode_offset in the rule 'x': 9999 "
+              'and 1' + sum_form)),
             ([{'match': 'x', 'season': 10000, 'title': 5}],
              "bad title in the rule 'x': 5; a text"),
             ([{'match': 'x', 'extra': 'no'}],
