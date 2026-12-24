@@ -2033,7 +2033,9 @@ class Library:
         `Subtitles/<key>/` folder, the same holds for the video that the
         episode of the key gives, if the rule of the subtitle has a show
         or a film. Without one, `_key_videos` gives the videos of a
-        subtitle.
+        subtitle. When the key starts the stem of a video that can take
+        the subtitle, and `_key_copy` gives no copy, only a video with such
+        a stem counts.
         """
         base, key, in_subs = SubtitlePath.of(path)
         rule = self._rules[path]
@@ -2065,6 +2067,8 @@ class Library:
         elif by_key:
             videos = self._key_videos(path, key, videos)
         copy = self._key_copy(path, key, videos) if by_key else ''
+        if by_key:
+            videos = _named_videos(videos, key) or videos
         placed = base not in self._video_folders
         found = copy or (
             matching_video(videos, stem, key, in_subs, by_episode)

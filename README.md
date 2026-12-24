@@ -1717,8 +1717,11 @@ changes no mode and no owner.
   `cannot choose a copy for the subtitle: <old path>; <old paths>; give the
   subtitle alone a rule with the label of its copy, or with action = 'keep'
   or 'remove', above each rule that fits it`. A key without an episode can
-  fit the copies of a film only. When the folder above holds no such video,
-  the subtitle joins
+  fit the copies of a film only. When the key starts the name of a video
+  that can take the subtitle, only a video with such a name takes it, and
+  no extra with another name. With 2 or more copies, a `label` in the
+  rule of the subtitle goes before the key. When the folder above holds no
+  video that can take the subtitle, the subtitle joins
   a kept video that fits its rule, and `plan` stops with
   `subtitle without a video: <old path>; no video matches it` when no
   kept video fits.
