@@ -2233,6 +2233,7 @@ film .nfo with the root 'episodedetails': <new path>
 rule language <new> replaces <old> of the old name: <old path>
 note: plan removes <count> .nfo files without an XML root element
 (<count> empty): a damaged file looks the same; see the remove rows
+note: plan writes an INFO.yaml entry without a value for <count> videos
 ```
 
 - The first note names a film folder with an order tag that the plan
@@ -2271,8 +2272,15 @@ note: plan removes <count> .nfo files without an XML root element
 - The seventh note names the old path of a subtitle whose rule sets
   `language` and not `tagless`, when its old name holds another
   language. The new name takes the rule language (see Inputs).
-- The last note is 1 line in all for the `.nfo` files without an XML root
-  element (see "Kodi .nfo files").
+- The eighth note is 1 line in all for the `.nfo` files without an XML
+  root element (see "Kodi .nfo files").
+- The last note is 1 line in all with the count of the videos whose entry
+  in a new `INFO.yaml` holds no value. `plan` finds no value for them in
+  the rules, the streams, the damage record, the old entries or the old
+  names. A video that a rule keeps does not count. A copy that stays under
+  a kept range key does not count. A video whose old entry the plan carries
+  into the new `INFO.yaml` as it stands does not count, also when that
+  entry holds no value.
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer
