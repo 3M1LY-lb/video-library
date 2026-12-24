@@ -6,7 +6,6 @@ from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
 
 from video_library import stream_scan
-from video_library.stream_reader import Cause
 from video_library.stream_scan import StreamScan, _StreamsFile, _VideoRow
 
 SRC = 'video_library.stream_scan'
@@ -517,6 +516,7 @@ class RowOfTests(TestCase):
 
     def test_raises_the_cause_of_a_failure(t) -> None:
         refusal = stream_scan.ReadRefusal('link', 'a.mkv')
+        late = stream_scan.Cause.NO_ANSWER
         for label, opened, states, reading, cause in (
             ('a refusal', refusal, [], None, 'link'),
             (
@@ -530,10 +530,8 @@ class RowOfTests(TestCase):
                 'no answer in time',
                 None,
                 [('5', '77')],
-                Mock(
-                    spec=['cells', 'cause'], cells=None, cause=Cause.NO_ANSWER
-                ),
-                Cause.NO_ANSWER,
+                Mock(spec=['cells', 'cause'], cells=None, cause=late),
+                late,
             ),
             ('a failed call', OSError(5, 'I/O error'), [], None, 'I/O error'),
             (
@@ -573,7 +571,7 @@ class RowOfTests(TestCase):
                 )
                 t.assertIs(
                     caught.exception.of_drive,
-                    cause in ('missing', 'I/O error', Cause.NO_ANSWER),
+                    cause in ('missing', 'I/O error', late),
                 )
                 t.assertIs(caught.exception.of_video, label == 'a failed read')
 
