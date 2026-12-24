@@ -1317,28 +1317,51 @@ class TidyPlanTests(TestCase):
                     [row[2] for row in after[2] if row[1] in new], new
                 )
 
-        with t.subTest('a show with a 3D part in its title'):
-            base = t.base / 'show'
+        for layout in ('hsbs', 'tab'):
+            with t.subTest('a 3D part in the title of the show', of=layout):
+                base = t.base / f'show {layout}'
+                base.mkdir()
+                show = 'shows/hand.show'
+                document = proof_document()
+                document['facts']['title'] = '3D Tab'
+                stem = f'hand.show.s01e01.pilot.one.3d.{layout}'
+                names = [f'{SHOW}/{stem}.en.srt', f'{SHOW}/{stem}.mkv']
+
+                codes, printed, rows, tables = proof_run(
+                    base, show, True, names, document
+                )
+
+                t.assertEqual(codes, [0, 0, 0, 0], printed)
+                t.assertNotIn('ruling', tables)
+                t.assertEqual(
+                    [
+                        row[:3]
+                        for row in rows
+                            if row[1].endswith(('srt', 'mkv'))
+                    ],
+                    [
+                        ['keep', path, path]
+                        for path in (
+                            name.replace(SHOW, show) for name in names
+                        )
+                    ],
+                )  # fmt: skip
+
+        with t.subTest('a title of the words of the label'):
+            base = t.base / 'title'
             base.mkdir()
-            show = 'shows/hand.show'
             document = proof_document()
-            document['facts']['title'] = '3D Tab'
-            stem = 'hand.show.s01e01.pilot.one.3d.hsbs'
-            names = [f'{SHOW}/{stem}.en.srt', f'{SHOW}/{stem}.mkv']
+            season = document['facts']['seasons'][1]
+            season['episodes'][0]['title'] = '3D Tab'
+            path = f'{SHOW}/show.x.s01e01.hand.3d.tab.mkv'
 
             codes, printed, rows, tables = proof_run(
-                base, show, True, names, document
+                base, SHOW, False, [path], document
             )
 
-            t.assertEqual(codes, [0, 0, 0, 0], printed)
+            t.assertEqual(codes, [0, 0, 0], printed)
             t.assertNotIn('ruling', tables)
-            t.assertEqual(
-                [row[:3] for row in rows if row[1].endswith(('srt', 'mkv'))],
-                [
-                    ['keep', path, path]
-                    for path in (name.replace(SHOW, show) for name in names)
-                ],
-            )
+            t.assertIn(['keep', path, path], [row[:3] for row in rows])
 
     def test_label_beside_plain(t) -> None:
         stem = f'{SHOW}/show.x.s00e01.f1'

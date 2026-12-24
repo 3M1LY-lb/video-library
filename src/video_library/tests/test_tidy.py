@@ -2107,6 +2107,29 @@ class TidyTests(TestCase):
                 if title is not None:
                     _untitled.assert_called_with(path, ('Show X', title))
 
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='x')
+    @patch.object(tidy.Tidy, '_label', autospec=True, return_value='')
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    @patch(f'{SRC}._hides_label', autospec=True, return_value=True)
+    def test__label_case_of_a_hidden_label(
+        t,
+        _hides_label: Mock,
+        _entry: PropertyMock,
+        _label: Mock,
+        _show: PropertyMock,
+    ) -> None:
+        path = 'shows/x/s1/a.mkv'
+        _entry.return_value = entry_of('Show X', 2001)
+        for title, case in (
+            ('3D Tab', 'label-part'),
+            ('Tab', 'label-form'),
+        ):
+            with t.subTest(title):
+                ret = t.tidy._label_case(path, title)
+
+                t.assertEqual(ret, case)
+                _hides_label.assert_called_with(path, ('Show X', title))
+
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._label_counts', new_callable=PropertyMock)
     @patch.object(tidy.Tidy, '_labelled_code', autospec=True)
@@ -4616,6 +4639,29 @@ class LibraryWordsTests(TestCase):
             with t.subTest(name):
                 ret = tidy._library_words(f'shows/x/{name}')
                 t.assertEqual(ret, expected)
+
+
+class HidesLabelTests(TestCase):
+    """Unit tests for video_library.tidy._hides_label."""
+
+    def test__hides_label(t) -> None:
+        for label, words, titles, hides in (
+            ('a show title', 'pilot.3d.tab', ('3D Tab', 'Pilot'), True),
+            ('an episode title', 'hand.3d.tab', ('X', '3D Tab'), True),
+            ('the old order', 'hand.tab.3d', ('X', 'Tab 3D'), True),
+            ('a title of 1 word', 'hand.3d.tab', ('X', '3D'), True),
+            ('the title alone', '3d.tab', ('X', '3D Tab'), False),
+            ('the title in the old order', 'tab.3d', ('X', 'Tab 3D'), False),
+            ('a longer title', 'the.3d.tab', ('X', 'The 3D Tab'), False),
+            ('no label', 'pilot', ('3D Tab', 'Pilot'), False),
+            ('other titles', 'hand.3d.tab', ('X', '', 'Pilot'), False),
+        ):
+            with t.subTest(label):
+                path = f'shows/x/x.s01e01.{words}.mkv'
+
+                ret = tidy._hides_label(path, titles)
+
+                t.assertEqual(ret, hides)
 
 
 class LabelLeadTests(TestCase):

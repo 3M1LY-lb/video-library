@@ -2269,6 +2269,14 @@ def _without_title(words: str, title: str) -> str:
     )
 
 
+def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
+    """Return whether `_untitled` takes the label by hand of the video
+    `path` for a title of `titles`: the library name gives a hand title and
+    a label (`_hand_keys`), and the label holds each word of a title of
+    `titles`."""
+    raise NotImplementedError
+
+
 def _library_words(path: str) -> str:
     """Return the words after the episode code of the name of the video
     `path`, or '' for a name that is no library name (`_LIBRARY_STEM`)."""
