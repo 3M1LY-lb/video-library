@@ -502,6 +502,13 @@ class Carryover:
         ]
         return [key for key in keys if key is not None]
 
+    def _held_values(
+        self, folder: str, info: InfoText, item: InfoItem
+    ) -> dict[str, str]:
+        """Return the section of the old INFO.yaml `info` of `folder` that
+        holds the values of the kept video of `item`."""
+        raise NotImplementedError
+
     def _covering_keys(self, folder: str, keys: list[str]) -> list[str]:
         """Return each key of `keys` that, as a kept key, covers a video
         that the plan places in `folder`. A renamed or moved video that owns

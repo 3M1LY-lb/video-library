@@ -110,6 +110,11 @@ class InfoItem(NamedTuple):
         season, episode = self.code
         return (season, episode + self.count - 1)
 
+    @property
+    def codes(self) -> list[Code]:
+        """The code of each episode of the file, or none."""
+        raise NotImplementedError
+
 
 class InfoFile:
     """The attributes, CRC32 values and show of the files in a folder,
@@ -885,6 +890,13 @@ def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
     if item.folder and item.folder in keys:
         return item.folder
     return None
+
+
+def wide_keys(keys: Collection[str], item: InfoItem) -> list[str]:
+    """Return each range key and the key of the folder of `keys` that hold
+    values of a file of 2 episodes or more (`wide_key`). A file of 1 episode,
+    and a file with a key of its name, take none."""
+    raise NotImplementedError
 
 
 def code_key(keys: Collection[str], item: InfoItem) -> str | None:

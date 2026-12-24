@@ -102,6 +102,16 @@ class InfoItemTests(TestCase):
                 ret = new.last_code
                 t.assertEqual(ret, expected)
 
+    def test_codes(t) -> None:
+        for new, expected in (
+            (item('x.s01e09.mkv', (1, 9), PLAIN), [(1, 9)]),
+            (item('x.s01e09e10.mkv', (1, 9), PLAIN, 2), [(1, 9), (1, 10)]),
+            (item('x.clip.mkv', None, PLAIN), []),
+        ):
+            with t.subTest(new.name):
+                ret = new.codes
+                t.assertEqual(ret, expected)
+
 
 class InfoFileTests(TestCase):
     """Unit tests for video_library.info.InfoFile."""
@@ -2256,7 +2266,10 @@ class EntryKeyTests(TestCase):
 
             t.assertEqual(ret, 's01-s02')
 
-        keys = ['s01e02', 's01e02-s01e05', 's03-s04', 'extras', 'x.s09e09.mkv']
+        keys = [
+            's01e02', 's01e02-s01e05', 's03-s04', 'extras', 'x.s09e09.mkv',
+            's05e01', 's05e01e02', 's06e01e02',
+        ]  # fmt: skip
         for name, new, expected in (
             ('takes the key of an episode code over a range key',
              InfoItem('x.s01e02.mkv', (1, 2), {}, '', False),
@@ -2264,6 +2277,12 @@ class EntryKeyTests(TestCase):
             ('takes the key of the last episode code of a file',
              InfoItem('x.s01e01e02.mkv', (1, 1), {}, '', False, count=2),
              's01e02'),
+            ('takes the key of exactly its episodes over the key of one',
+             InfoItem('x.s05e01e02.mkv', (5, 1), {}, '', False, count=2),
+             's05e01e02'),
+            ('takes no key of more episodes than its own',
+             InfoItem('x.s06e01.mkv', (6, 1), {}, '', False),
+             None),
             ('takes a range key of an episode',
              InfoItem('x.s01e04.mkv', (1, 4), {}, '', False),
              's01e02-s01e05'),
@@ -2309,6 +2328,28 @@ class WideKeyTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class WideKeysTests(TestCase):
+    """Unit tests for video_library.info.wide_keys."""
+
+    def test_wide_keys(t) -> None:
+        keys = [
+            's01e02', 's01e02e03', 's01', 's01-s02', 's01e03-s01e04',
+            's01e04-s01e05', 's02',
+        ]  # fmt: skip
+        pair = InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False, 's01', 2)
+        for name, held, item, expected in (
+            ('takes each range key and the key of the folder', keys, pair,
+             ['s01', 's01-s02', 's01e03-s01e04']),
+            ('takes none for 1 episode', keys, pair._replace(count=1), []),
+            ('takes none beside a key of the name', [*keys, pair.name], pair,
+             []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = info.wide_keys(held, item)
+
+                t.assertEqual(ret, expected)
+
+
 class CodeKeyTests(TestCase):
     """Unit tests for video_library.info.code_key."""
 
@@ -2317,22 +2358,17 @@ class CodeKeyTests(TestCase):
             's01-s02', 'S01E02', 's01e03', 'x.s01e04.mkv', 's02e02e03',
             's02e02', 's03e01e03',
         ]  # fmt: skip
-        for name, new, expected in (
-            ('takes the first key of an episode of the file',
-             InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False, count=2),
-             'S01E02'),
-            ('takes the key of the fewest episodes',
-             InfoItem('x.s02e02.mkv', (2, 2), {}, '', False),
-             's02e02'),
-            ('takes no range key and no file name',
-             InfoItem('x.s01e04.mkv', (1, 4), {}, '', False),
-             None),
-            ('takes no key of the episodes around the file',
-             InfoItem('x.s03e02.mkv', (3, 2), {}, '', False),
-             None),
-        ):  # fmt: skip
+        for name, codes, expected in (
+            ('takes the key of 1 episode', [(1, 2)], 'S01E02'),
+            ('takes the key of 2 episodes', [(2, 2), (2, 3)], 's02e02e03'),
+            ('takes no key of more episodes', [(2, 3)], None),
+            ('takes no key of a part of the episodes', [(1, 2), (1, 3)], None),
+            ('takes no range key and no file name', [(1, 4)], None),
+            ('takes no key of the episodes around it', [(3, 2)], None),
+            ('takes no key without an episode', [], None),
+        ):
             with t.subTest(name):
-                ret = info.code_key(keys, new)
+                ret = info.code_key(keys, codes)
 
                 t.assertEqual(ret, expected)
 

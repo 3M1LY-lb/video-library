@@ -1036,6 +1036,64 @@ class CarriedValuesTests(TestCase):
             t.assertEqual(new.crc32, {'S01E01': 'AAAAAAA1'})
             t.assertEqual(problems, [])
 
+        with t.subTest('a kept value stays beside a moved video of its code'):
+            old = (entry('s01e01', '480p'), entry('s01e02', '576p'))
+            info = info_of(
+                *old,
+                crc32="crc32:\n  s01e01: 'AAAAAAA1'\n  s01e02: 'AAAAAAA2'\n"
+                'crc32_verified: 2001-01-01\n',
+            )
+            catalog = KEPT_CATALOG.replace("['s", "['s01e01', 's")
+            pair = (*files[:2], 'shows/x/x.s01e01e02.mkv')
+            inputs = inputs_of(t.base / 'p', info, catalog, pair)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.crc32, {'s01e01': 'AAAAAAA1', 's01e02': 'AAAAAAA2'}
+            )
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.grp.copy1.mkv': '  x.s01e01.grp.copy1.mkv:',
+                    's01e01': old[0],
+                    's01e02': old[1],
+                },
+            )
+            t.assertEqual(problems, [])
+
+        for key in ('s01e02', 'x.s01e02.mkv', 's01e02-s01e03'):
+            with t.subTest('a kept video with only a CRC32 value', key=key):
+                info = info_of(
+                    entry('s01e01', '480p'),
+                    crc32=f"crc32:\n  {key}: 'AAAAAAA2'\n"
+                    'crc32_verified: 2001-01-01\n',
+                )
+                bare = KEPT_CATALOG.replace("kept_entries = ['s01e02']\n", '')
+                first = inputs_of(t.base / f'c1.{key}', info, bare, files)
+                out = t.base / f'c1.{key}/plan'
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**first, verified_on='2001-02-03', out=out)
+
+                line = caught.exception.__notes__[-1]
+                t.assertEqual(line, f'kept_entries = ["{key}"]')
+                # The printed rule keeps the value.
+                ruled = KEPT_CATALOG.replace("kept_entries = ['s01e02']", line)
+                then = inputs_of(t.base / f'c2.{key}', info, ruled, files)
+
+                new, problems = plan_of(then, 'shows/x')
+
+                t.assertEqual(new.crc32, {key: 'AAAAAAA2'})
+                t.assertEqual(
+                    new.entries,
+                    {
+                        'x.s01e01.grp.mkv': entry('x.s01e01.grp.mkv', '480p'),
+                        key: f'  {key}:',
+                    },
+                )
+                t.assertEqual(problems, [])
+
     def test_code_key_answers(t) -> None:
         def block(key: str, group: str = 'A') -> str:
             return f'  {key}:\n    source: x\n    group: {group}\n'
@@ -1118,10 +1176,11 @@ class CarriedValuesTests(TestCase):
              ('s01e02',)),
             ('another code form alone', both('s01e02'), '',
              ('X.1x02.NEW.mkv',), both('x.s01e02.new.mkv'), 0, ()),
-            ('a kept video with only a CRC32 value',
-             block('s01e01') + values(('s01e02', 1)), '',
-             ('X.S01E01-GRP.mkv', 'x.s01e02.mkv'), block('x.s01e01.grp.mkv'),
-             0, ('s01e02',)),
+            ('a CRC32 value under a range key',
+             block('s01e02') + values(('s01e01-s01e03', 1)), '', (two,),
+             block('x.s01e02.grp.mkv'), 0, ('s01e01-s01e03',)),
+            ('a kept video of 1 episode of a key', both('s01e02e03'), '',
+             (pair, 'x.s01e02.mkv'), both('x.s01e02e03.grp.copy1.mkv'), 0, ()),
         ):  # fmt: skip
             with t.subTest(label):
                 keep = f"kept_entries = ['{kept}']\n" if kept else ''
@@ -2081,6 +2140,50 @@ class CarriedValuesTests(TestCase):
 
             t.assertIn('s01e02', new.entries)
             t.assertEqual(problems, [])
+
+        for folder, key in (('', 's01e02-s01e04'), ('s01/', 's01')):
+            with t.subTest('the stop names the wide key of a pair', key=key):
+                old = (entry('s01e02e03', '480p'), entry(key, '576p'))
+                files = (
+                    'shows/x/INFO.yaml',
+                    'shows/x/Show.X.S01E01-GRP.mkv',
+                    f'shows/x/{folder}x.s01e02e03.mkv',
+                )
+                rules = KEPT_CATALOG.replace("['s01e02']", "['s01e02e03']")
+                first, then = (
+                    inputs_of(
+                        t.base / f'{name}.{key}',
+                        info_of(*old, crc32=''),
+                        catalog,
+                        files,
+                    )
+                    for name, catalog in (
+                        ('w1', rules),
+                        ('w2', rules.replace("']", f"', '{key}']")),
+                    )
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(
+                        **first,
+                        verified_on='2001-02-03',
+                        out=t.base / f'w1.{key}/plan',
+                    )
+                new, problems = plan_of(then, 'shows/x')
+
+                t.assertEqual(
+                    caught.exception.__notes__[-1],
+                    f'kept_entries = ["s01e02e03", "{key}"]',
+                )
+                t.assertEqual(
+                    new.entries,
+                    {
+                        'x.s01e01.grp.mkv': '  x.s01e01.grp.mkv:',
+                        's01e02e03': old[0],
+                        key: old[1],
+                    },
+                )
+                t.assertEqual(problems, [])
 
         with t.subTest('the stop escapes the path of a kept video'):
             files = ('shows/x/INFO.yaml', 'shows/x/x\xa0.s01e01.mkv')
