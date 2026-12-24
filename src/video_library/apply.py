@@ -81,9 +81,9 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the probe fails, or a step
-            meets an open ruling, a path outside the root or the preview
-            folder, an existing new path, or an old file that has left its
-            path.
+            meets an open ruling, a path that the drive refuses, a preview
+            file outside the preview folder, an existing new path, or an
+            old file that has left its path.
         """
         if real:
             self._check_journal()
@@ -167,8 +167,8 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the preview file of a
-            journal step leaves the preview folder, the probe fails, a
-            path of a step leaves the root, an old path exists, or a dry
+            journal step leaves the preview folder, the probe fails, the
+            drive refuses a path of a step, an old path exists, or a dry
             run finds a problem.
         """
         self._check_journal()
@@ -612,10 +612,11 @@ class DriveRun:
         return self._root_refusal(row)
 
     def _root_refusal(self, row: Row) -> str:
-        """Return why a path of a row leaves the root, or ''."""
+        """Return why the drive refuses a path of a row, or ''."""
         for path in filter(None, (row.old, row.new)):
-            if not self._inside(path):
-                return f'path leaves the root: {path}'
+            refusal = self._drive.refusal(path)
+            if refusal:
+                return refusal
         return ''
 
     def _refuse(self, row: Row) -> None:
@@ -630,13 +631,6 @@ class DriveRun:
         if row.action != 'create' or resolves_inside(self._preview, row.new):
             return ''
         return f'preview path leaves the preview folder: {row.new}'
-
-    def _inside(self, path: str) -> bool:
-        """Return whether a relative path resolves under the root."""
-        if Path(path).is_absolute() or '..' in path.split('/'):
-            return False
-        root = self._drive.root.resolve()
-        return (root / path).resolve().is_relative_to(root)
 
     def _done(self, row: Row) -> bool:
         """Return whether the drive already shows the result of a step."""

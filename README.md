@@ -552,9 +552,9 @@ python3 -I bin/video-library <command> \
   each emptied old folder. Then it verifies the done rows. A `keep` row
   gets no step, no journal line and no count. Also without `--real`,
   `apply` stops at a `create` row whose preview file leaves `preview/`,
-  and at a row with a path that resolves outside the root, such as
-  through a link, before it reads the drive for that row:
-  `run stopped: path leaves the root: <path>`.
+  and at a row with a path that the drive refuses (see "Stops and
+  refusals"), such as through a link, before it tests the files of that
+  row.
   `delete` also runs the plan check first. When the check refuses an
   input, such as an `INFO.yaml` of `preview/` that is not UTF-8 or that
   holds more than 1048576 bytes, `preflight`, `apply` and `delete` print
@@ -577,11 +577,10 @@ python3 -I bin/video-library <command> \
   `preview/`, such as through a link, stops it before any change with
   `run stopped: preview path leaves the preview folder: <new path>`.
   Directly before each step, also without `--real`, it tests the paths
-  of the step against the root again, as a real `apply` does. A path
-  that leaves the root, such as through a link that took the place of
-  a folder during the run, stops it with
-  `run stopped: path leaves the root: <path>`. A change of the drive
-  between that test and the step stays untested.
+  of the step again, as a real `apply` does. A path that the drive refuses
+  (see "Stops and refusals"), such as through a link that took the place of
+  a folder during the run, stops it. A change of the drive between that
+  test and the step stays untested.
   Without `--real` it is a dry run, which changes nothing on the drive.
   The dry run walks the steps in the order of the real run, and a model of the
   drive in memory takes each earlier reversal. At each step it tests the paths.
@@ -656,9 +655,39 @@ search permission, the line ends with `Permission denied; give the folder
 read permission and each folder above it search permission, then run the
 command again`.
 
+A run uses only a path below the root that goes through no link and through
+no folder on another device. The root itself can be a link. A run opens each
+folder of a path, so it needs the read permission on each. `preflight`,
+`apply`, `undo` and `delete` refuse each other path, also without `--real`:
+
+- `path leaves the root: <path>; a path below the root, then run the command
+  again`
+- `folder <folder> is a symbolic link; put the folder itself in place of the
+  link, then run the command again`
+- `path <path> is a symbolic link; put the file or the folder itself in place
+  of the link, then run the command again`
+- `other device: <folder>; put the folder on the device of the folder above
+  it, then run the command again`
+- `folder <folder> does not open: Permission denied; give the folder read
+  permission, then run the command again`
+
+The command then continues with the same journal. A new scan and a new
+plan also clear a refusal, but only before the first step of the plan: a new
+plan does not fit the old journal.
+
+So a real run stops at each of these:
+
+- A symbolic link inside the root, as an old folder, a new folder, a moved
+  file, a deleted file, or a folder of a delete.
+- A `delete` whose journal holds a done row behind a link.
+- A folder on another device.
+- A folder or a root without read permission.
+- An `undo` of an older run that went through a link. Put the folder itself
+  in place of the link, then run `undo` again.
+
 A rename never replaces a file: the kernel refuses an existing target in
 the same call as the rename. The tool refuses a row with an open ruling, a
-path that leaves the root, an unknown action, a new folder that is a file,
+path that the drive refuses, an unknown action, a new folder that is a file,
 a new folder that differs from an old folder only in case, and a new folder
 that the plan removes. A new folder with the same spelling as an old
 folder that the plan does not remove is that old folder, so a plan can
