@@ -32,7 +32,14 @@ from .library import (
     stands_beside_plain,
 )
 from .listing import DriveListing, path_problem
-from .names import MOVIE_FOLDER, NAME, NAME_LIMIT, long_names, name_size
+from .names import (
+    MOVIE_FOLDER,
+    NAME_LIMIT,
+    broken_name,
+    holds_sample,
+    long_names,
+    name_size,
+)
 from .nfo import NFO_LIMIT
 from .paths import (
     REMOVED,
@@ -64,7 +71,6 @@ _ROW_RULES = {
     'create': 'a new path and no old path',
     'keep': 'one path as its old and its new path',
 }
-MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
 type _FolderCode = tuple[str, Code, int]
@@ -382,7 +388,7 @@ class PlanCheck:
                 'and 0-9, with a dot or a dash between two words'
             )
             for path in self._library_paths
-                if (name := _broken_name(path)) is not None
+                if (name := broken_name(path)) is not None
         ]  # fmt: skip
 
     @property
@@ -404,7 +410,7 @@ class PlanCheck:
             for row in self._rows
                 if row.action != 'keep'
                 and not row.new.startswith(REMOVED)
-                and 'sample' in re.split(r'[/.]', row.new.lower())
+                and holds_sample(row.new)
         ]  # fmt: skip
 
     @property
@@ -1342,22 +1348,6 @@ def _row_paths(row: Row) -> tuple[str, ...]:
     if row.action == 'keep':
         return (row.old,)
     return (row.old, row.new)
-
-
-def _broken_name(path: str) -> str | None:
-    """Return the first part of a library path that breaks the name rules,
-    or None."""
-    parts = path.split('/')
-    return next(
-        (
-            part
-            for index, part in enumerate(parts)
-                if not NAME.fullmatch(part)
-                and part not in MANDATED_NAMES
-                and not (index and parts[index - 1] == '.actors')
-        ),
-        None,
-    )  # fmt: skip
 
 
 def _episode_problems(path: str) -> list[str]:

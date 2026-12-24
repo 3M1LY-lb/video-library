@@ -1,5 +1,6 @@
-"""Name rules of the library: lower case words joined by dots, and the
-most bytes of 1 name of a path. It also holds the range of a TMDb id."""
+"""Name rules of the library: lower case words joined by dots, no word
+`sample`, and the most bytes of 1 name of a path. It also holds the range
+of a TMDb id."""
 
 import re
 from unicodedata import category, combining, normalize
@@ -11,6 +12,8 @@ DROPPED = re.compile(r'[^a-z0-9 -]')
 LOOSE_HYPHEN = re.compile(r'(?<![a-z0-9])-|-(?![a-z0-9])')
 NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
+# The names of the library that do not fit `NAME`.
+_MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 TMDB_IDS = range(1, 1000000000)
@@ -154,3 +157,49 @@ def name_size(name: str) -> int:
         The count of the bytes of `name`, encoded as UTF-8.
     """
     return len(name.encode())
+
+
+def broken_name(path: str) -> str | None:
+    """Return the first name of `path` that breaks the name rules.
+
+    Parameters
+    ----------
+    path
+        Names joined by `/`.
+
+    Returns
+    -------
+    str | None
+        The first name that does not fit `NAME`, or None. `INFO.yaml`,
+        `README.md`, `.nomedia`, `.actors`, and a name directly in an
+        `.actors` folder break no rule. The name is empty for a double
+        slash.
+    """
+    parts = path.split('/')
+    return next(
+        (
+            part
+            for index, part in enumerate(parts)
+                if not NAME.fullmatch(part)
+                and part not in _MANDATED_NAMES
+                and not (index and parts[index - 1] == '.actors')
+        ),
+        None,
+    )  # fmt: skip
+
+
+def holds_sample(path: str) -> bool:
+    """Return whether a name of `path` holds the word `sample`.
+
+    Parameters
+    ----------
+    path
+        Names joined by `/`.
+
+    Returns
+    -------
+    bool
+        Whether a part of `path` between dots and slashes is `sample`, with
+        case ignored.
+    """
+    return 'sample' in re.split(r'[/.]', path.lower())

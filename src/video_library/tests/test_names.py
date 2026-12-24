@@ -3,6 +3,8 @@ from unittest.mock import Mock, patch
 
 from video_library.names import (
     _lost_symbols,
+    broken_name,
+    holds_sample,
     long_names,
     name_size,
     padded,
@@ -176,3 +178,36 @@ class NameSizeTests(TestCase):
             with t.subTest(label):
                 ret = name_size(name)
                 t.assertEqual(ret, expected)
+
+
+class BrokenNameTests(TestCase):
+    """Unit tests for video_library.names.broken_name."""
+
+    def test_first_name(t) -> None:
+        for path, expected in (
+            ('shows/x/x.s01e01.one-two.mkv', None),
+            ('shows/x/INFO.yaml', None),
+            ('movies/x.2001/.actors/A B.jpg', None),
+            ('movies/x.2001/extras/a.$$$', 'a.$$$'),
+            ('movies/X 2001/A B.mkv', 'X 2001'),
+            ('X 2001/.actors', 'X 2001'),
+            ('movies//a.mkv', ''),
+        ):
+            with t.subTest(path):
+                ret = broken_name(path)
+                t.assertEqual(ret, expected)
+
+
+class HoldsSampleTests(TestCase):
+    """Unit tests for video_library.names.holds_sample."""
+
+    def test_word(t) -> None:
+        for path, expected in (
+            ('movies/x.2001/x.2001.sample.mkv', True),
+            ('other/Sample/x.mkv', True),
+            ('movies/x.2001/x.samples.mkv', False),
+            ('movies/x.2001/x-sample.mkv', False),
+        ):
+            with t.subTest(path):
+                ret = holds_sample(path)
+                t.assertIs(ret, expected)
