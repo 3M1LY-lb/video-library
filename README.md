@@ -205,11 +205,12 @@ or `shows/some.show/s01 takes 2 digits for episode 12: 1 file renamed`.
 with 0. When an input stops it, such as a plan folder in place of its
 `plan.tsv`, `check` prints the reason after `check stopped:` and exits
 with 1. Each command prints a control character (C0, DEL, C1, a bidi
-control, or a line or paragraph separator) of a path or a journal line in
-its escape form, such as `\x1b` for ESC. It prints in the same form each
-other character that may show as nothing or as a blank, such as a format
-character (`\u200b`), a private use or unassigned code point, a space
-other than the space, a filler, or a variation selector.
+control, or a line or paragraph separator) of a path, a journal line, or
+an argument in a usage error in its escape form, such as `\x1b` for ESC.
+It prints in the same form each other hidden character: one that may show
+as nothing or as a blank, such as a format character (`\u200b`), a
+private use or unassigned code point, a space other than the space, a
+filler, or a variation selector.
 `check` splits each new path at its dots and slashes, and refuses the
 path when one part is `sample`, with case ignored, because Kodi skips
 that file. It does not refuse `sample` in a path that starts with
@@ -1649,7 +1650,9 @@ changes no mode and no owner.
   does not hold a key in `kept_entries`. This stop goes on as the next
   stop does. When the old file holds no entry of a kept video, it ends
   with `the file holds no entry of a kept video: take the key out of
-  kept_entries`.
+  kept_entries`. `plan` also stops at a key of `kept_entries` that the
+  old file holds more than once, with `key <key> more than once in
+  <INFO.yaml>: keep one block of it in the old file and its copy`.
 - `plan` stops with `kept videos without kept entries: <paths>;
   kept_entries leaves out an entry of each; give "<INFO.yaml>" the rule
   below, above each rule that fits it` when a new
@@ -1823,12 +1826,14 @@ changes no mode and no owner.
   new name or in a new folder.
   `plan` stops at an old entry key that a new entry cannot hold, at an
   old entry value over 300 characters that the new entry takes, at a
-  key under `files` or `crc32` that the old file holds more than once, at a
-  `crc32_verified` date outside the calendar, and at an old `INFO.yaml`
-  over 1048576 bytes. `plan` also stops at a `crc32_verified` date after
-  the date of the run, `--verified-on`, with `crc32_verified <date> of
-  <old INFO.yaml>: after the date of this run; correct the line in the
-  old file and its copy`. Another error of the read of the old file stops
+  key under `files` that the old file holds more than once, when a placed
+  video of the folder looks up its old entry there or `kept_entries` names
+  the key, at a key under `crc32` that the old file holds more than once,
+  at a `crc32_verified` date outside the calendar, and at an old
+  `INFO.yaml` over 1048576 bytes. `plan` also stops at a `crc32_verified`
+  date after the date of the run, `--verified-on`, with `crc32_verified
+  <date> of <old INFO.yaml>: after the date of this run; correct the line
+  in the old file and its copy`. Another error of the read of the old file stops
   `plan` with its own text.
   The new `INFO.yaml` of a placed film below `movies/` keeps the old
   `show`, `collection` and `order` of the film, also in a renamed
@@ -3205,14 +3210,16 @@ folder. The catalog then starts with a `remove` rule of the film folder
 of the rule, above the `keep` rules, because the first rule that fits a
 path wins. Each file directly in that film folder or directly in its
 `extras/` folder moves to its twin in `_removed/`. Each other folder
-below the film folder that holds a file asks `question: the film folder
-holds the folder <name>: --label <word>`, with a name such as `f2.2002`
-or `extras/f2.2002`. A file in those 2 folders with a type that the tool
-does not know asks `question: the film folder holds a file of an unknown
-type: --label <word>`. The tool knows a video, a subtitle, a `.jpg` or
-`.png` image, an `.nfo` file, and `INFO.yaml`. The plan creates a new
-`INFO.yaml`. The collection folder, its own files, and the other films
-of the collection keep their paths. The command deletes nothing.
+directly in the film folder or directly in its `extras/` folder asks
+`question: the film folder holds another folder: --label <word>` when it
+holds a file at any depth, and `path=` names the folder. A
+file directly in the film folder or directly in its `extras/` folder,
+with a type that the tool does not know, asks `question: the film folder
+holds a file of an unknown type: --label <word>`. The tool knows a video,
+a subtitle, a `.jpg` or `.png` image, an `.nfo` file, and `INFO.yaml`.
+The plan creates a new `INFO.yaml`. The collection folder, its own files,
+and the other films of the collection keep their paths. The command
+deletes nothing.
 
 An old video of another file type at the new path is a copy of the film
 too: `identify` prints `free=no` in its `new` record, and `--replace`
@@ -3279,8 +3286,8 @@ After the write, the command prints each `skip:` line of the walks,
 `note: no --streams file: the plan holds no stream facts`. The last 3
 lines are the `check`, `preflight`, and dry `apply` commands of the
 plan, each option with its value as 1 word quoted for a shell. When
-`--out` or the root holds a backslash or a character that does not
-print, a note replaces the 3 lines. Give the journal of the plan in place of
+`--out` or the root holds a backslash or a hidden character, a note
+replaces the 3 lines. Give the journal of the plan in place of
 `<journal>`. Each line shows each control character in its escape form.
 
 Before the note on `--streams`, the command prints the `note:` line of
@@ -3314,9 +3321,10 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 folder of `lookup`, `~/.cache/video-library/tmdb`.
 
 `--out` names a new folder outside the library root of the save file.
-The command stops on an `--out` path with a backslash or a character
-that does not print, because a shell that reads a backslash inside
-single quotes as an escape splits the printed `plan` command.
+The command stops on an `--out` path with a backslash or a hidden
+character, because a shell that reads a backslash inside single quotes
+as an escape splits the printed `plan` command. Give an `--out` path
+without such a character.
 The command stops when that folder exists or lies inside the root, when
 the save file holds no file below the target folder, and for a folder
 that is not directly in `shows/` or `movies/`. It also stops on a save
