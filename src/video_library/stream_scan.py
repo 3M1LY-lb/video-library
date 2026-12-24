@@ -218,9 +218,8 @@ class StreamScan:
             failures = [*failures, failed] if failed else []
             of_drive = [failure for failure in failures if failure.of_drive]
             if len(of_drive) == _MOST_FAILURES:
-                raise _FailuresInARow(
-                    _NO_MOUNT if self._outdated else _NO_READS
-                )
+                outdated = any(failure.outdated for failure in of_drive)
+                raise _FailuresInARow(_NO_MOUNT if outdated else _NO_READS)
             if len(failures) - len(of_drive) == _MOST_FAILURES:
                 reader.test_again()
                 failures = []
