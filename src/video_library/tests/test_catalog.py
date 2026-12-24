@@ -1318,6 +1318,9 @@ class CatalogTests(TestCase):
             ({'role': TYPED},
              (f'unknown role: {SHOWN}; rule {SHOWN}; one of commentary, '
               'forced, sdh, singalong, or singalong.sdh')),
+            ({'encoding': TYPED},
+             (f'unknown encoding: {SHOWN}; rule {SHOWN}; one of cp1252, or '
+              'cp437')),
             ({'label': TYPED},
              (f'bad label: {SHOWN}; rule {SHOWN}; a text of words of a-z and '
               '0-9, with one dot between words')),
@@ -1407,6 +1410,35 @@ class CatalogTests(TestCase):
             ret = t.catalog._rules
 
             t.assertEqual(len(ret), 1)
+
+        for value in ('latin1', 'CP437', '', 437):
+            with t.subTest(
+                'raises ValueError on another encoding', value=value
+            ):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'encoding': value}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"unknown encoding: {value!r}; rule 'x'; one of cp1252, or "
+                    'cp437',
+                )
+
+        for value in ('cp437', 'cp1252'):
+            with t.subTest('reads the encoding of a rule', value=value):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'encoding': value}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                [ret] = t.catalog._rules
+
+                t.assertEqual(ret.encoding, value)
 
         with t.subTest('reads readme on a rule with an action'):
             t.catalog._tables = {

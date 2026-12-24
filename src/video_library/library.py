@@ -223,6 +223,7 @@ class _TextReader(Protocol):
         size: int | None = None,
         *,
         cut: bool = False,
+        encoding: str = 'utf-8',
     ) -> str: ...
 
 
@@ -1989,6 +1990,15 @@ class Library:
                 for path, text in zip(paths, texts)
             ]
         return '\n'.join(texts)
+
+    def _note_text(self, path: str) -> str:
+        """Return the text of the release note at `path`."""
+        raise NotImplementedError
+
+    def _note_codec(self, path: str) -> str:
+        """Return the codec of the release note at `path`: the code page
+        that its rule names, or UTF-8."""
+        raise NotImplementedError
 
     def _video_of(self, path: str) -> str:
         """Return the video of a subtitle or of a movie `.nfo` file

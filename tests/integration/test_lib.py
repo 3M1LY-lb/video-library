@@ -2876,6 +2876,65 @@ class WritePlanTests(TestCase):
                 rows,
             )
 
+    def test_release_notes_in_a_code_page(t) -> None:
+        note, video = 'New/notes.nfo', 'New/Film.One.2001.mkv'
+        readme = 'movies/film.one.2001/README.md'
+        copy = t.inputs['texts'] / note
+        copy.parent.mkdir(exist_ok=True)
+        for name, encoding, data, expected in (
+            ('cp437', 'cp437', b'\xdb\xb2 One\r\n', '\u2588\u2593 One\n'),
+            (
+                'cp437 control bytes',
+                'cp437',
+                b'a\x01\x1f\x7f\tb\n',
+                'a\\x01\\x1f\\x7f\\tb\n',
+            ),
+            (
+                'cp1252',
+                'cp1252',
+                b'Caf\xe9 \x93a\x94\n',
+                'Caf\xe9 \u201ca\u201d\n',
+            ),
+            ('a mark', 'cp437', b'\xef\xbb\xbfCaf\xc3\xa9\n', 'Caf\xe9\n'),
+        ):
+            with t.subTest(name):
+                copy.write_bytes(data)
+                t.inputs['listing'].write_text(
+                    'd\t0\t\nd\t0\tNew\n'
+                    f'f\t{len(data)}\t{note}\nf\t5\t{video}\n'
+                )
+                t.inputs['catalog'].write_text(
+                    f"[[rule]]\nmatch = '^{note}$'\nreadme = true\n"
+                    f"movie = 'film.one.2001'\nencoding = '{encoding}'\n"
+                    "[[rule]]\nmatch = '^New/'\nmovie = 'film.one.2001'\n"
+                )
+                root = t.root.parent / name.replace(' ', '-')
+                (root / 'New').mkdir(parents=True)
+                (root / note).write_bytes(data)
+                (root / video).write_bytes(b'video')
+                plan = t.out / 'plan.tsv'
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                text = (t.out / 'preview' / readme).read_bytes()
+                problems = check_plan(
+                    t.inputs['listing'], plan, catalog=t.inputs['catalog']
+                ).problems
+                run = t.enterContext(
+                    drive_run(
+                        t.inputs['listing'],
+                        plan,
+                        root,
+                        root.with_suffix('.tsv'),
+                    )
+                )
+                list(run.apply(real=True))
+                verify_problems = run.verify_problems
+
+                t.assertEqual(text.decode(), expected)
+                t.assertEqual((root / readme).read_bytes(), text)
+                t.assertEqual(problems, [])
+                t.assertEqual(verify_problems, [])
+
     def test_subtitle_of_a_key_folder_beside_two_shows(t) -> None:
         videos = [
             'in/Alpha.Show.S01E02.1080p.mkv',

@@ -275,6 +275,7 @@ class RootFolder:
         size: int | None = None,
         *,
         cut: bool = False,
+        encoding: str = 'utf-8',
     ) -> str:
         """Return the text of the listed file at `path`, read and decoded
         as a text copy.
@@ -290,6 +291,8 @@ class RootFolder:
         cut
             Whether a longer file gives the text of its first `limit`
             bytes in place of a stop. The read then ignores `size`.
+        encoding
+            The codec of the file, which a byte order mark overrules.
 
         Returns
         -------

@@ -223,6 +223,7 @@ class TextCopies:
         size: int | None = None,
         *,
         cut: bool = False,
+        encoding: str = 'utf-8',
     ) -> str:
         """Return the text of the copy of the file at the old `path`.
 
@@ -237,6 +238,8 @@ class TextCopies:
         cut
             Whether a longer file gives the text of its first `limit`
             bytes in place of a stop. The read then ignores `size`.
+        encoding
+            The codec of the file, which a byte order mark overrules.
 
         Raises
         ------
@@ -417,6 +420,7 @@ def read_limited(
     size: int | None = None,
     *,
     cut: bool = False,
+    encoding: str = 'utf-8',
 ) -> str:
     """Return the text of a small text file from its open `stream`.
 
@@ -433,12 +437,14 @@ def read_limited(
     cut
         Whether a longer file gives the text of its first `limit` bytes
         in place of a stop. The read then ignores `size`.
+    encoding
+        The codec of a file without a byte order mark.
 
     Returns
     -------
     str
-        The text: UTF-16 after a UTF-16 mark, else UTF-8, with each byte
-        that does not decode as U+FFFD.
+        The text: UTF-16 after a UTF-16 mark, UTF-8 after a UTF-8 mark,
+        else in `encoding`, with each byte that does not decode as U+FFFD.
 
     Raises
     ------

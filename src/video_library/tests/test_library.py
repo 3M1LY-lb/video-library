@@ -4517,7 +4517,8 @@ class LibraryTests(TestCase):
             'F/info.md': rule(movie='m.2001', readme=True),
             'P/notes.txt': rule(other='other/pack', readme=True),
         }
-        t.read_text.side_effect = {
+        t.library._note_text = Mock(spec=[])
+        t.library._note_text.side_effect = {
             'S1/Read Me.txt': '﻿Line one  \r\nLine two\r\n\r\n',
             'S2/Read Me.txt': 'Other\r\n',
             'F/info.md': 'Plain text',
@@ -4562,9 +4563,35 @@ class LibraryTests(TestCase):
         )
 
     def test__readme(t) -> None:
-        t.read_text.side_effect = {'a.txt': 'One', 'b.txt': 'Two'}.get
+        t.library._note_text = Mock(
+            spec=[], side_effect={'a.txt': 'One', 'b.txt': 'Two'}.get
+        )
         ret = t.library._readme(['a.txt', 'b.txt'])
         t.assertEqual(ret, '# a.txt\n\nOne\n\n# b.txt\n\nTwo\n')
+
+    def test__note_text(t) -> None:
+        t.read_text.return_value = 'notes'
+        t.library._note_codec = Mock(spec=[], return_value='<codec>')
+
+        ret = t.library._note_text('a.txt')
+
+        t.assertEqual(ret, 'notes')
+        t.read_text.assert_called_once_with('a.txt', encoding='<codec>')
+        t.library._note_codec.assert_called_once_with('a.txt')
+
+    def test__note_codec(t) -> None:
+        t.library._rules = {
+            'a.txt': rule(readme=True),
+            'b.txt': rule(readme=True, encoding='cp437'),
+            'c.txt': rule(readme=True, encoding='cp1252'),
+        }
+        for path, codec in (
+            ('a.txt', 'utf-8'), ('b.txt', 'cp437'), ('c.txt', 'cp1252')
+        ):  # fmt: skip
+            with t.subTest(path=path):
+                ret = t.library._note_codec(path)
+
+                t.assertEqual(ret, codec)
 
     def test__key_videos(t) -> None:
         one, two, three, four, five, six = (

@@ -43,6 +43,28 @@ class ReadLimitedTests(TestCase):
             ret = read_limited(BytesIO(b'n\xff'), 'a/b.nfo', 2)
 
             t.assertEqual(ret, 'n\N{REPLACEMENT CHARACTER}')
+        with t.subTest('decodes a code page'):
+            ret = read_limited(
+                BytesIO(b'\xdb\xb2'), 'a/b.nfo', 2, encoding='cp437'
+            )
+
+            t.assertEqual(ret, '\u2588\u2593')
+        with t.subTest('replaces a byte that the code page does not define'):
+            ret = read_limited(
+                BytesIO(b'n\x81'), 'a/b.nfo', 2, encoding='cp1252'
+            )
+
+            t.assertEqual(ret, 'n\N{REPLACEMENT CHARACTER}')
+        for mark, data in (
+            ('UTF-8', b'\xef\xbb\xbf\xc3\xa9'),
+            ('UTF-16', b'\xff\xfe\xe9\x00'),
+        ):
+            with t.subTest('a byte order mark wins', mark=mark):
+                ret = read_limited(
+                    BytesIO(data), 'a/b.nfo', 5, encoding='cp437'
+                )
+
+                t.assertEqual(ret.removeprefix('\ufeff'), '\xe9')
         with t.subTest('stops past the limit with the escaped path'):
             with t.assertRaises(LimitError) as caught:
                 read_limited(BytesIO(b'notes'), 'a/b.nfo', 4)

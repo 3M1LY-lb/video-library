@@ -33,6 +33,8 @@ TAG_CHOICES = {
     'role': ROLES,
     'region': REGIONS,
 }
+# The codec of each code page that the rule key `encoding` names.
+ENCODINGS = {'cp437': 'cp437', 'cp1252': 'cp1252'}
 EXPRESSION_KEYS = ('match', 'pattern')
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 REST_ACTIONS = frozenset(('remove',))
@@ -153,6 +155,7 @@ class Rule(NamedTuple):
     group: str | None = None
     edition: str | None = None
     readme: bool = False
+    encoding: str = ''
     kept_entries: Sequence[str] = ()
     ruling: str = ''
     film_folder: str = ''

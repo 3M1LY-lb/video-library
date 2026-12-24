@@ -460,7 +460,11 @@ class AdditionTests(TestCase):
             t.assertEqual(ret, 'notes')
             root_folder.assert_called_once_with('/r')
             root.text.assert_called_once_with(
-                'in/a/a.nfo', 1_048_576, None, cut=False
+                'in/a/a.nfo',
+                1_048_576,
+                None,
+                cut=False,
+                encoding='utf-8',
             )
         with t.subTest('reads a file of a touched folder up to the limit'):
             root.text.reset_mock()
@@ -468,14 +472,28 @@ class AdditionTests(TestCase):
             ret = t.addition.read_text('m/x/INFO.yaml', 9, 5)
 
             t.assertEqual(ret, 'notes')
-            root.text.assert_called_once_with('m/x/INFO.yaml', 9, 5, cut=False)
+            root.text.assert_called_once_with(
+                'm/x/INFO.yaml',
+                9,
+                5,
+                cut=False,
+                encoding='utf-8',
+            )
         with t.subTest('cuts the text at the limit'):
             root.text.reset_mock()
 
-            ret = t.addition.read_text('m/x/x.srt', 9, cut=True)
+            ret = t.addition.read_text(
+                'm/x/x.srt', 9, cut=True, encoding='cp437'
+            )
 
             t.assertEqual(ret, 'notes')
-            root.text.assert_called_once_with('m/x/x.srt', 9, None, cut=True)
+            root.text.assert_called_once_with(
+                'm/x/x.srt',
+                9,
+                None,
+                cut=True,
+                encoding='cp437',
+            )
         with t.subTest('refuses a path outside the scope of the add'):
             root_folder.reset_mock()
 
