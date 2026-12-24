@@ -1098,6 +1098,67 @@ class WaysOutTests(TestCase):
 
                 t.assert_settled(ret)
 
+    def test_identify_whole_title(t) -> None:
+        facts = {'title': 'Tale Extended', 'year': 2001}
+        store(t.base / 'cache', film_document(facts, 1001))
+        store(t.base / 'cache', film_document({'title': 'Tale 2001'}, 1002))
+        arrival = ('Tale.2001.1080p', '--id', '1002')
+        for pinned in ('tale', 'tale.2001'):
+            for flags in (('--label', 'b'), ('--replace',)):
+                with t.subTest(pinned, flags=flags):
+                    (t.base / 'cache/pins.json').unlink(missing_ok=True)
+                    pin = f'lookup pin --kind film --name {pinned}'
+                    t.enter(f'{pin} --id 1001')
+                    _, printed = t.tidy_3d('tale.2001', 'tale.2001')
+
+                    # Two cycles, because the way out changes the cache.
+                    asked = t.identify(*arrival, *flags)
+                    refused = t.add(*arrival, *flags)
+                    t.enter(re.findall("'(lookup pin [^']*)'", printed)[0])
+                    ret = t.identify(*arrival, '--label', 'b')
+
+                    t.assertIn(
+                        'question: another film holds the folder of this '
+                        'name: ',
+                        asked.stdout,
+                    )
+                    t.assertIn('no plan written', refused.stdout)
+                    t.assertFalse(Path(refused.args[-1]).exists())
+                    t.assert_settled(ret)
+
+    def test_tidy_pin_beside_the_film_of_the_year(t) -> None:
+        store(t.base / 'cache', film_document({'title': 'Tale 2001'}, 1007))
+        for ident, year in ((1002, 2001), (1003, 2005)):
+            facts = {'title': 'Tale', 'year': year}
+            store(t.base / 'cache', film_document(facts, ident))
+        pin = 'lookup pin --kind film --name tale.2001 --replace --id'
+        with t.subTest('a film whose title is the whole name'):
+            t.enter(f'{pin} 1007')
+
+            _, printed = t.tidy_3d('tale.2001', 'tale.2001')
+
+            t.assertNotIn('question: ', printed)
+
+        with t.subTest('a film of another year'):
+            t.enter(f'{pin} 1003')
+
+            # Two cycles, because the printed command changes the cache.
+            _, asked = t.tidy_3d('tale.2001', 'tale.2001')
+            _, renamed = t.tidy_3d('tale.2005', 'tale.2005')
+            [command] = re.findall("'(lookup pin [^']*)'", asked)
+            t.enter(command)
+            _, printed = t.tidy_3d('tale.2001', 'tale.2001')
+
+            t.assertIn(
+                "question: a pin gives the folder to the film 'Tale' of 2005, "
+                "and the cache holds the film 'Tale' of 2001: ",
+                asked,
+            )
+            t.assertIn('; else rename the folder by hand to tale.2005', asked)
+            t.assertEqual(command, f'{pin} 1002')
+            t.assertNotIn('question: ', renamed)
+            t.assertNotIn('question: ', printed)
+
     def test_identify_title_with_an_order(t) -> None:
         films = [
             film_document({'title': title, 'year': 2001}, ident)

@@ -2483,6 +2483,18 @@ class FilmTidy(_Tidy):
         """Each cached film of the title of the folder name."""
         return self._cache.named('movie', self._read_title)
 
+    @property
+    def _year_film(self) -> Entry | None:
+        """The first cached film of the title and the year of the folder
+        name, or None."""
+        raise NotImplementedError
+
+    @property
+    def _year_film_question(self) -> str:
+        """The question of a folder that a pin gives to a film of another
+        year beside `_year_film`. Raises as `_entry` does."""
+        raise NotImplementedError
+
     def _year_question(self, others: str) -> str:
         """Return the question of a folder name with a year of which the
         cache holds no film, where `others` names the cached films of the

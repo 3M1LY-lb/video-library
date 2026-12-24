@@ -1937,6 +1937,28 @@ class SharedNameTests(TestCase):
 
             t.assertEqual(ret, '')
 
+    def test_name_of_a_whole_title(t) -> None:
+        t.take('movie', 1001, 'Tale Extended', 2001)
+        t.take('movie', 1002, 'Tale 2001', None)
+        t.hold('movies/tale.2001')
+        for pinned in ('tale', 'tale.2001'):
+            with t.subTest(pinned):
+                t.pin('movie', pinned, 1001)
+
+                # The way out replaces the pin.
+                asked = t.ask('movies/tale.2001')
+                t.pin('movie', 'tale.2001', 1002)
+                ret = t.ask('movies/tale.2001')
+
+                t.assertIn(
+                    "and it is the name of the film 'Tale 2001' without a "
+                    "year: when the folder holds 'Tale 2001', give the name "
+                    "to it with 'lookup pin --kind film --name tale.2001 "
+                    "--replace --id 1002'; else ",
+                    asked,
+                )
+                t.assertEqual(ret, '')
+
 
 class TidyFilmPlanTests(TestCase):
     """Integration tests for the files of video_library.tidy.FilmTidy with

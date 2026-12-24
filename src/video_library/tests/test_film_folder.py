@@ -204,13 +204,19 @@ class FilmFolderTests(TestCase):
             t.assertIs(ret, other_year.return_value)
             other_year.assert_called_once_with(t.film_folder, entry)
 
-        with t.subTest('reads the year word as a word of the title'):
+        with (
+            t.subTest('reads the year word as a word of the title'),
+            patch.object(
+                film_folder.FilmFolder, '_holds_whole_title', autospec=True
+            ) as whole_title,
+        ):
             year_word.return_value = True
 
             ret = t.film_folder.holds(entry)
 
-            t.assertIs(ret, True)
+            t.assertIs(ret, whole_title.return_value)
             year_word.assert_called_with(t.film_folder, entry)
+            whole_title.assert_called_once_with(t.film_folder, entry)
 
         found.side_effect = None
         t.cache.is_pinned.return_value = True
@@ -270,6 +276,30 @@ class FilmFolderTests(TestCase):
                 t.assertIs(ret, expected)
 
         held_entries.assert_called_with(t.cache, 'movie', 'F', 2049)
+
+    @patch.object(film_folder.FilmFolder, '_other_films', autospec=True)
+    def test__holds_whole_title(t, _other_films: Mock) -> None:
+        t.film_folder._name_read = ('F', '2049')
+        entry = Mock(spec=film_folder.Entry, id=1001)
+        clash = film_folder.OtherYear('pin of another year')
+        for label, is_pinned, found, others, holds in (
+            ('finds the one film', False, None, [], True),
+            ('does not tell 2 films', False, None, [sentinel.film], None),
+            ('takes a pin of the title', True, [1001], [sentinel.film], True),
+            ('tells a pin to another film', True, [1002], [], False),
+            ('skips a pin of another year', True, clash, [], True),
+        ):
+            with t.subTest(label):
+                t.cache.is_pinned.return_value = is_pinned
+                t.cache.find.side_effect = found
+                _other_films.return_value = others
+
+                ret = t.film_folder._holds_whole_title(entry)
+
+                t.assertIs(ret, holds)
+        t.cache.is_pinned.assert_called_with('movie', 'F')
+        t.cache.find.assert_called_with('movie', 'F', 2049)
+        _other_films.assert_called_with(t.film_folder, entry)
 
     @patch(f'{SRC}.held_entries', autospec=True)
     def test__holds_other_year(t, held_entries: Mock) -> None:
@@ -420,14 +450,30 @@ class FilmFolderTests(TestCase):
                 t.assertIs(ret, expected)
         library_name.assert_called_with(t.film_folder, own)
 
+    @patch(f'{SRC}.FilmFolder._whole_films', [sentinel.whole])
     @patch(f'{SRC}.FilmFolder._ending_films', [sentinel.ending])
     def test__named_films(t) -> None:
         t.cache.named.return_value = [sentinel.named]
 
         ret = t.film_folder._named_films
 
-        t.assertEqual(ret, [sentinel.named, sentinel.ending])
+        t.assertEqual(ret, [sentinel.named, sentinel.ending, sentinel.whole])
         t.cache.named.assert_called_once_with('movie', 'F1')
+
+    def test__whole_films(t) -> None:
+        bare, dated = (Mock(spec=['year'], year=year) for year in (None, 2001))
+        t.cache.named.return_value = [bare, dated]
+        for label, year, films in (
+            ('finds a film without a year', '2049', [bare]),
+            ('needs a year in the name', '', []),
+        ):
+            with t.subTest(label):
+                t.film_folder._name_read = ('F', year)
+
+                ret = t.film_folder._whole_films
+
+                t.assertEqual(ret, films)
+        t.cache.named.assert_called_once_with('movie', 'F 2049')
 
 
 class FilmVideosTests(TestCase):

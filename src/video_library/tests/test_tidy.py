@@ -4461,6 +4461,7 @@ class FilmTidyTests(TestCase):
         _name_owner: PropertyMock,
         base_question: PropertyMock,
     ) -> None:
+        t.tidy._titled_films = []
         for label, of_year, question in (
             (
                 'asks for a film that the cache lacks',
@@ -4588,6 +4589,18 @@ class FilmTidyTests(TestCase):
                 t.assertEqual(ret, question)
 
         with (
+            t.subTest('asks about a pin beside the film of the year'),
+            patch.object(tidy.FilmTidy, '_year_film_question', 'question: y'),
+        ):
+            _other_year.return_value = ' of 1990'
+            t.tidy._titled_films = [entry_of('Film X', 2003)]
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, 'question: y')
+            _other_year.return_value = ''
+
+        with (
             t.subTest('asks for a name of no other film'),
             patch.object(tidy.FilmTidy, '_taken_question', 'question: t'),
         ):
@@ -4638,6 +4651,43 @@ class FilmTidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, 'question: m')
+
+    @patch(f'{SRC}.FilmTidy._year', 2001)
+    def test__year_film(t) -> None:
+        old, film, twin = (
+            entry_of('Tale', year) for year in (1991, 2001, 2001)
+        )
+        for label, films, expected in (
+            ('finds the first film of the year', [old, film, twin], film),
+            ('is None beside other years', [old], None),
+        ):
+            with t.subTest(label):
+                t.tidy._titled_films = films
+
+                ret = t.tidy._year_film
+
+                t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.FilmTidy._year', 2001)
+    @patch(f'{SRC}.FilmTidy._other_year', ' of 2005')
+    @patch(f'{SRC}.FilmTidy._year_film', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._entry', entry_of('Tale\tB', 2005))
+    def test__year_film_question(t, _year_film: PropertyMock) -> None:
+        _year_film.return_value = entry_of('Tale', 2001)
+        _year_film.return_value.id = 1002
+        t.tidy._folder = 'movies/tale.2001'
+        t.tidy._movie = 'tale.b.2005'
+
+        ret = t.tidy._year_film_question
+
+        t.assertEqual(
+            ret,
+            "question: a pin gives the folder to the film 'Tale\\tB' of 2005, "
+            "and the cache holds the film 'Tale' of 2001: when the folder "
+            "holds the film of 2001, give the name to it with 'lookup pin "
+            "--kind film --name tale.2001 --replace --id 1002'; else rename "
+            'the folder by hand to tale.b.2005\tpath=movies/tale.2001',
+        )
 
     @patch(f'{SRC}.FilmTidy._hand_rule', 'h')
     @patch(f'{SRC}.FilmTidy._needs_hand_name', new_callable=PropertyMock)
@@ -4729,6 +4779,34 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy._label_words
 
                 t.assertEqual(ret, words)
+
+    @patch(f'{SRC}.FilmTidy._year', 2001)
+    @patch(f'{SRC}.FilmTidy._year_film', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__other_year_beside_a_title(
+        t, _entry: PropertyMock, _year_film: PropertyMock
+    ) -> None:
+        t.tidy._film_folder = Mock(spec=['has_year_word'])
+        has_year_word = t.tidy._film_folder.has_year_word
+        film = sentinel.film
+        for label, year, is_word, other, movie, expected in (
+            ('the year of the name', 2001, False, None, 'x', ''),
+            ('another year', 2011, True, None, 'x', ' of 2011'),
+            ('no year', None, False, None, 'x', ' without a year'),
+            ('no year beside a year word', None, True, None, 'x', ''),
+            ('the name of 2 films', None, False, film, 'x', ''),
+            ('another name', None, False, film, 'y', ' without a year'),
+        ):
+            with t.subTest(label):
+                _entry.return_value = entry_of('Tale 2001', year)
+                has_year_word.return_value = is_word
+                _year_film.return_value = other
+                t.tidy._movie = movie
+
+                ret = t.tidy._other_year
+
+                t.assertEqual(ret, expected)
+        has_year_word.assert_called_with(_entry.return_value)
 
     @patch(f'{SRC}.FilmTidy._is_one_film', sentinel.certain)
     @patch(f'{SRC}.FilmTidy._owner_film', new_callable=PropertyMock)
@@ -4998,6 +5076,7 @@ class FilmTidyTests(TestCase):
     @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     def test__other_year(t, _entry: PropertyMock, _year: PropertyMock) -> None:
+        t.tidy._titled_films = []
         for label, year, entry_year, other in (
             ('names another year of the film', 2003, 1990, ' of 1990'),
             ('names a film without a year', 2003, None, ' without a year'),
