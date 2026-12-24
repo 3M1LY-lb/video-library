@@ -313,6 +313,8 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
 ```
 
 - `preflight` tests the root, the journal, and each step of the run.
+- `apply` prints `make folder: <folder>` for each folder that it makes, and
+  counts it as a step. The count of `preflight` leaves the folders out.
 - A real `apply` or `undo` first tests its rename on two scratch files
   under the root. A rename never replaces a file.
 - `apply --real` runs `verify` at its end, also after a stop.

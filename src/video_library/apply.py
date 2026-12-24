@@ -182,10 +182,12 @@ class DriveRun:
         if row.action == 'create':
             # A preview file that does not open stops the real run.
             self._preview_data(row)
-        # Each new folder of the step must pass its test.
-        list(self._new_folders(row))
+        lines = [
+            _step_text(_folder_step(folder))
+            for folder in self._new_folders(row)
+        ]
         self._drive.take(row)
-        return [_step_text(row)]
+        return [*lines, _step_text(row)]
 
     @property
     def deletions(self) -> list[str]:
@@ -584,7 +586,7 @@ class DriveRun:
     def _plan_folders(self) -> frozenset[Row]:
         """The folder steps of the new paths of the plan."""
         return frozenset(
-            Row('mkdir', '', folder, '')
+            _folder_step(folder)
             for row in self._plan_steps
                 if row.action in RUN_ACTIONS
             for folder in folders_of(row.new)
@@ -855,10 +857,12 @@ class DriveRun:
             return False
         return old.size == self._sizes.get(row.old)
 
-    def _take(self, row: Row) -> list[str]:
-        """Take one step of a real run and return its lines."""
+    def _take(self, row: Row) -> Iterator[str]:
+        """Take one step of a real run, and give the line of each folder and
+        of the step after its write."""
         if line := self._kept_folder(row):
-            return [line]
+            yield line
+            return
         self._check_step(row)
         if row.action == 'rmdir':
             self._begin('start', row)
@@ -869,8 +873,9 @@ class DriveRun:
                     f'cannot remove folder {row.old}: {error.strerror}'
                 ) from error
             self._journal.record('done', row)
-            return [f'removed folder: {row.old}']
-        self._make_folders(row)
+            yield f'removed folder: {row.old}'
+            return
+        yield from self._make_folders(row)
         self._begin('start', row)
         if row.action == 'create':
             source = self._write_partial(row)
@@ -881,7 +886,7 @@ class DriveRun:
         except FileExistsError as error:
             raise RunStopped(f'new path exists: {row.new}') from error
         self._journal.record('done', row)
-        return [_step_text(row)]
+        yield _step_text(row)
 
     def _kept_folder(self, row: Row) -> str:
         """Return the line of an old folder that a run does not remove,
@@ -926,8 +931,9 @@ class DriveRun:
         new = PurePosixPath(row.new)
         return str(new.with_name(f'.{new.name}{PARTIAL_SUFFIX}'))
 
-    def _make_folders(self, row: Row) -> None:
-        """Make each missing new folder of a step, with journal entries.
+    def _make_folders(self, row: Row) -> Iterator[str]:
+        """Make each missing new folder of a step, with journal entries, and
+        give its line.
 
         Raises
         ------
@@ -935,10 +941,11 @@ class DriveRun:
             A new folder is not fit for the step.
         """
         for folder in self._new_folders(row):
-            made = Row('mkdir', '', folder, '')
+            made = _folder_step(folder)
             self._begin('start', made)
             self._path(folder).mkdir()
             self._journal.record('done', made)
+            yield _step_text(made)
 
     def _new_folders(self, row: Row) -> Iterator[str]:
         """Give each missing new folder of a step, after its test. The test
@@ -983,10 +990,17 @@ class DriveRun:
         return self._drive.root / path
 
 
+def _folder_step(folder: str) -> Row:
+    """Return the step that makes one new folder."""
+    return Row('mkdir', '', folder, '')
+
+
 def _step_text(row: Row) -> str:
     """Return the line that names one step."""
     if row.action == 'create':
         return f'create: {row.new}'
+    if row.action == 'mkdir':
+        return f'make folder: {row.new}'
     if row.action == 'rmdir':
         return f'remove folder if empty: {row.old}'
     return f'{row.action}: {row.old} -> {row.new}'
