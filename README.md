@@ -948,6 +948,13 @@ changes no mode and no owner.
   `ruling table 2 without id`, where the number counts the `[[ruling]]`
   tables from 1.
   The keys of a rule are the fields of `video_library.catalog.Rule`.
+  Each stop of this list item shows a text of the catalog in single
+  quote signs, apart from the reason of a bad regular expression or of bad
+  TOML, which Python writes. Between the quote signs, a backslash shows as
+  `\\`, a quote sign shows as `\'`, and a character that does not print, or
+  that shows as a blank, takes its escape form, such as `\t` or `\u202e`.
+  A value that is not a text shows as Python writes it, so `5` is a number
+  and `'5'` is a text.
   `plan` stops at a `[[rule]]` table without `match`, such as with
   `rule table 3 without match`, where the number counts the `[[rule]]`
   tables from 1. It stops at a `match` or a `pattern` that is not a text
@@ -1369,7 +1376,7 @@ changes no mode and no owner.
   3d.htab, 3d.sbs, or 3d.tab` for a label with the word `3d` and no
   layout word directly after it, such as `3d`, `3d.en`, or `en.3d`, and
   with `3D label with a word after the layout word in the rule '<match>':
-  <label>` for a label such as `3d.hsbs.tab`. A label in the old order
+  '<label>'` for a label such as `3d.hsbs.tab`. A label in the old order
   ends in a layout word and `3d`, such as `hsbs.3d` or `ja.hsbs.3d`, and
   `plan` stops at it with `3D label in the old order in the rule
   '<match>': 'ja.hsbs.3d'; write 'ja.3d.hsbs'`. Only a rule with

@@ -12,6 +12,7 @@ from collections.abc import Collection, Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
+from .controls import quoted
 from .names import NAME, TMDB_IDS
 
 ROLES = frozenset(
@@ -257,8 +258,9 @@ class Catalog:
             if rule.collection in film_folders:
                 raise ValueError(
                     'collection is the movie of the rule '
-                    f'{film_folders[rule.collection]!r}: '
-                    f'{rule.collection!r}; give the collection another name'
+                    f'{quoted(film_folders[rule.collection])}: '
+                    f'{quoted(rule.collection)}; give the collection another '
+                    'name'
                 )
         plain = {
             rule.collection: rule.match.pattern
@@ -269,19 +271,22 @@ class Catalog:
             if rule.order and rule.collection in plain:
                 raise ValueError(
                     'films with and without an order in the collection '
-                    f'{rule.collection!r}, such as in the rules '
-                    f'{rule.match.pattern!r} and {plain[rule.collection]!r}; '
-                    'give each film an order, or none'
+                    f'{quoted(rule.collection)}, such as in the rules '
+                    f'{quoted(rule.match.pattern)} and '
+                    f'{quoted(plain[rule.collection])}; give each film an '
+                    'order, or none'
                 )
         for name in self.collection_tables:
             if not any(rule.collection == name for rule in rules):
-                raise ValueError(f'collection table {name!r} without a rule')
+                raise ValueError(
+                    f'collection table {quoted(name)} without a rule'
+                )
             if self.collection_tables[name].sort_prefix and name in plain:
                 raise ValueError(
-                    f'collection table {name!r} with sort_prefix and a film '
-                    'without an order, such as in the rule '
-                    f'{plain[name]!r}; remove sort_prefix, or give each film '
-                    'an order'
+                    f'collection table {quoted(name)} with sort_prefix and a '
+                    'film without an order, such as in the rule '
+                    f'{quoted(plain[name])}; remove sort_prefix, or give each '
+                    'film an order'
                 )
         return rules
 
@@ -328,7 +333,7 @@ class Catalog:
         for ruling in rulings:
             if not _is_ruling_id(ruling.id):
                 raise ValueError(
-                    f'bad ruling id: {ruling.id!r}; {_RULING_ID_FORM}'
+                    f'bad ruling id: {_typed(ruling.id)}; {_RULING_ID_FORM}'
                 )
         return {ruling.id: ruling for ruling in rulings}
 
@@ -356,18 +361,18 @@ class Catalog:
             for key, value in table.items():
                 if key not in CollectionTable._fields:
                     raise ValueError(
-                        f'unknown key in the collection table {name!r}: '
-                        f'{key!r}'
+                        'unknown key in the collection table '
+                        f'{quoted(name)}: {quoted(key)}'
                     )
                 if key != 'name' and not (
                     isinstance(value, str) and value.strip()
                 ):
                     raise ValueError(
-                        f'bad {key} in the collection table {name!r}: '
-                        f'{value!r}'
+                        f'bad {key} in the collection table {quoted(name)}: '
+                        f'{_typed(value)}'
                     )
             if name in tables:
-                raise ValueError(f'collection table {name!r} twice')
+                raise ValueError(f'collection table {quoted(name)} twice')
             tables[name] = CollectionTable(**table)
         return tables
 
@@ -393,7 +398,7 @@ class Catalog:
         if self._long_key is not None:
             raise ValueError(
                 'number of over 4300 digits in the key '
-                f'{self._long_key!r}; write a shorter number'
+                f'{quoted(self._long_key)}; write a shorter number'
             )
         return self._parsed
 
@@ -441,7 +446,7 @@ class Catalog:
             return value
         if value in ('', {}):
             return []
-        raise ValueError(f'bad {key}: {value!r}; use [[{key}]] tables')
+        raise ValueError(f'bad {key}: {_typed(value)}; use [[{key}]] tables')
 
     def _rule(self, number: int, table: object) -> Rule:
         """Return the rule of one `[[rule]]` table, the table `number` of
@@ -454,45 +459,46 @@ class Catalog:
         # the fix.
         if 'series' in table:
             raise ValueError(
-                f'retired key series in the rule {match!r}: '
-                f'use collection = {table["series"]!r}'
+                f'retired key series in the rule {_typed(match)}: '
+                f'use collection = {_typed(table["series"])}'
             )
         for key in table:
             if key not in Rule._fields:
-                raise ValueError(f'unknown rule key: {key!r}')
+                raise ValueError(f'unknown rule key: {quoted(key)}')
         if 'match' not in table:
             raise ValueError(f'rule table {number} without match')
         if not isinstance(match, str):
             raise ValueError(  # noqa: TRY004
-                f'bad match in the rule table {number}: {match!r}; '
+                f'bad match in the rule table {number}: {_typed(match)}; '
                 'a regular expression'
             )
+        rule = quoted(match)
         # A bad truth value stops before the tests that read the key by its
         # truth, such as the role test of a tagless rule.
         for key in _TRUTH_KEYS:
             value = table.get(key)
             if key in table and type(value) is not bool:
                 raise ValueError(
-                    f'bad {key} in the rule {match!r}: {value!r}; '
+                    f'bad {key} in the rule {rule}: {_typed(value)}; '
                     'true or false'
                 )
         ruling = table.get('ruling', '')
         if ruling != '' and not _is_ruling_id(ruling):
             raise ValueError(
-                f"bad ruling: {ruling!r}; rule '{match}'; {_RULING_ID_FORM}"
+                f'bad ruling: {_typed(ruling)}; rule {rule}; {_RULING_ID_FORM}'
             )
         if ruling and ruling not in self.rulings:
-            raise ValueError(f"unknown ruling: {ruling!r}; rule '{match}'")
+            raise ValueError(f'unknown ruling: {quoted(ruling)}; rule {rule}')
         action = table.get('action')
         if action and not _is_choice(action, RULE_ACTIONS):
             raise ValueError(
-                f"unknown action: {action!r}; rule '{match}'; one of "
+                f'unknown action: {_typed(action)}; rule {rule}; one of '
                 f'{_choices(RULE_ACTIONS)}'
             )
         rest = table.get('rest')
         if rest and not _is_choice(rest, REST_ACTIONS):
             raise ValueError(
-                f"unknown rest: {rest!r}; rule '{match}'; one of "
+                f'unknown rest: {_typed(rest)}; rule {rule}; one of '
                 f'{_choices(REST_ACTIONS)}'
             )
         for key, allowed in TAG_CHOICES.items():
@@ -504,15 +510,15 @@ class Catalog:
                     else f'one of {_choices(allowed)}'
                 )
                 raise ValueError(
-                    f"unknown {key}: {value!r}; rule '{match}'; {form}"
+                    f'unknown {key}: {_typed(value)}; rule {rule}; {form}'
                 )
             if value and table.get('tagless'):
-                raise ValueError(f'{key} on a tagless rule: {value!r}')
+                raise ValueError(f'{key} on a tagless rule: {quoted(value)}')
         label = table.get('label', '')
         fits = isinstance(label, str) and LABEL.fullmatch(label)
         if label != '' and not fits:
             raise ValueError(
-                f"bad label: {label!r}; rule '{match}'; {_LABEL_FORM}"
+                f'bad label: {_typed(label)}; rule {rule}; {_LABEL_FORM}'
             )
         if problem := _label_3d_problem(label, match, action):
             raise ValueError(problem)
@@ -520,7 +526,7 @@ class Catalog:
         fits = isinstance(movie, str) and NAME.fullmatch(movie)
         if movie != '' and not fits:
             raise ValueError(
-                f'bad movie in the rule {match!r}: {movie!r}; {_NAME_FORM}'
+                f'bad movie in the rule {rule}: {_typed(movie)}; {_NAME_FORM}'
             )
         film_keys = [key for key in FILM_KEYS if table.get(key, '') != '']
         for key in film_keys:
@@ -534,11 +540,11 @@ class Catalog:
                     + ' or '.join(sorted(LIBRARY_ROOTS))
                 )
                 raise ValueError(
-                    f'bad {key} in the rule {match!r}: {value!r}; {form}'
+                    f'bad {key} in the rule {rule}: {_typed(value)}; {form}'
                 )
         if table.get('collection') == 'extras':
             raise ValueError(
-                f"bad collection in the rule {match!r}: 'extras'; give the "
+                f"bad collection in the rule {rule}: 'extras'; give the "
                 'collection another name'
             )
         # A film of a collection without an order takes its movie as the
@@ -546,7 +552,7 @@ class Catalog:
         # as the extras of a film.
         if movie == 'extras' and film_keys == ['collection']:
             raise ValueError(
-                f"bad movie in the rule {match!r}: 'extras'; give the movie "
+                f"bad movie in the rule {rule}: 'extras'; give the movie "
                 'another name'
             )
         missing = [key for key in FILM_NEEDS if not table.get(key)]
@@ -559,19 +565,17 @@ class Catalog:
         )
         if film_keys and missing and not collection_extra:
             raise ValueError(
-                f'{film_keys[0]} without {missing[0]} in the rule {match!r}'
+                f'{film_keys[0]} without {missing[0]} in the rule {rule}'
             )
         digits = table.get('episode_digits')
         fits = isinstance(digits, int) and digits in EPISODE_DIGITS
         if digits is not None and not fits:
             raise ValueError(
-                f'bad episode_digits in the rule {match!r}: {digits!r}; '
+                f'bad episode_digits in the rule {rule}: {_typed(digits)}; '
                 'a whole number from 2 to 4'
             )
         if digits is not None and not table.get('show'):
-            raise ValueError(
-                f'episode_digits without show in the rule {match!r}'
-            )
+            raise ValueError(f'episode_digits without show in the rule {rule}')
         if (
             table.get('readme')
             and not table.get('action')
@@ -579,40 +583,38 @@ class Catalog:
         ):
             raise ValueError(
                 'readme without show, movie or other in the rule '
-                f'{match!r}; give the rule the folder of the README.md'
+                f'{rule}; give the rule the folder of the README.md'
             )
         folder = table.get('film_folder', '')
         fits = isinstance(folder, str) and FILM_FOLDER.fullmatch(folder)
         if folder != '' and not fits:
             raise ValueError(
-                f'bad film_folder in the rule {match!r}: {folder!r}; '
+                f'bad film_folder in the rule {rule}: {_typed(folder)}; '
                 f'{_FILM_FOLDER_FORM}'
             )
         if folder and not table.get('show'):
-            raise ValueError(f'film_folder without show in the rule {match!r}')
+            raise ValueError(f'film_folder without show in the rule {rule}')
         if folder and table.get('season') != 0:
             raise ValueError(
-                f'film_folder without season 0 in the rule {match!r}'
+                f'film_folder without season 0 in the rule {rule}'
             )
         if folder and table.get('extra'):
-            raise ValueError(f'film_folder with extra in the rule {match!r}')
+            raise ValueError(f'film_folder with extra in the rule {rule}')
         tmdb = table.get('tmdb')
         fits = type(tmdb) is int and tmdb in TMDB_IDS
         if tmdb is not None and not fits:
             raise ValueError(
-                f'bad tmdb in the rule {match!r}: {tmdb!r}; '
+                f'bad tmdb in the rule {rule}: {_typed(tmdb)}; '
                 'a whole number from 1 to 999999999'
             )
         if tmdb is not None and not (table.get('show') or table.get('movie')):
-            raise ValueError(
-                f'tmdb without show or movie in the rule {match!r}'
-            )
+            raise ValueError(f'tmdb without show or movie in the rule {rule}')
         if tmdb is not None and folder:
-            raise ValueError(f'tmdb with film_folder in the rule {match!r}')
+            raise ValueError(f'tmdb with film_folder in the rule {rule}')
         if 'held_titles' in table and (movie or not table.get('show')):
             fault = 'with movie' if movie else 'without show'
             raise ValueError(
-                f'held_titles {fault} in the rule {match!r}: only the rule of '
+                f'held_titles {fault} in the rule {rule}: only the rule of '
                 'a show takes the key; take it out of the rule'
             )
         kept = table.get('kept_entries', [])
@@ -621,7 +623,7 @@ class Catalog:
         )
         if not fits:
             raise ValueError(
-                f'bad kept_entries in the rule {match!r}: {kept!r}; '
+                f'bad kept_entries in the rule {rule}: {_typed(kept)}; '
                 'a list of entry keys'
             )
         compiled = {
@@ -633,13 +635,13 @@ class Catalog:
             value = table.get(key)
             if key in table and type(value) is not kind:
                 raise ValueError(
-                    f'bad {key} in the rule {match!r}: {value!r}; '
+                    f'bad {key} in the rule {rule}: {_typed(value)}; '
                     f'{_TYPE_FORMS[kind]}'
                 )
         for key, numbers in _NUMBER_RANGES.items():
             if key in table and table[key] not in numbers:
                 raise ValueError(
-                    f'bad {key} in the rule {match!r}: {table[key]!r}; '
+                    f'bad {key} in the rule {rule}: {table[key]}; '
                     f'a whole number from {numbers[0]} to {numbers[-1]}'
                 )
         if 'episode' in table:
@@ -648,15 +650,15 @@ class Catalog:
             if total not in episodes:
                 raise ValueError(
                     'bad sum of episode and episode_offset in the rule '
-                    f'{match!r}: {table["episode"]} and '
+                    f'{rule}: {table["episode"]} and '
                     f'{table["episode_offset"]}; change episode_offset, so '
                     f'that the sum is from {episodes[0]} to {episodes[-1]}'
                 )
         show = table.get('show', '')
         if show and not NAME.fullmatch(show):
             raise ValueError(
-                f'bad show in the rule {match!r}: {show!r}; give the library '
-                f'name, such as show.x: {_NAME_FORM}'
+                f'bad show in the rule {rule}: {quoted(show)}; give the '
+                f'library name, such as show.x: {_NAME_FORM}'
             )
         return Rule(**(table | compiled))
 
@@ -690,8 +692,8 @@ def _label_3d_problem(label: str, match: str, action: str | None) -> str:
         *lead, layout = (word for word in words if word != '3d')
         right = '.'.join((*lead, '3d', layout))
         return (
-            f'3D label in the old order in the rule {match!r}: {label!r}; '
-            f'write {right!r}'
+            f'3D label in the old order in the rule {quoted(match)}: '
+            f'{quoted(label)}; write {quoted(right)}'
         )
     if '3d' not in words:
         return ''
@@ -699,13 +701,13 @@ def _label_3d_problem(label: str, match: str, action: str | None) -> str:
     if not after or after[0] not in LAYOUT_WORDS:
         *lead, last = (f'3d.{word}' for word in LAYOUT_WORDS)
         return (
-            f'3D label without a layout word in the rule {match!r}: '
-            f'write {", ".join(lead)}, or {last}'
+            '3D label without a layout word in the rule '
+            f'{quoted(match)}: write {", ".join(lead)}, or {last}'
         )
     if len(after) > 1:
         return (
             '3D label with a word after the layout word in the rule '
-            f'{match!r}: {label}'
+            f'{quoted(match)}: {quoted(label)}'
         )
     return ''
 
@@ -741,10 +743,11 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
             return re.compile(value)
         except (re.error, RecursionError) as error:
             raise ValueError(
-                f'bad {key} in the rule {match!r}: {error}'
+                f'bad {key} in the rule {quoted(match)}: {error}'
             ) from error
     raise ValueError(
-        f'bad {key} in the rule {match!r}: {value!r}; a regular expression'
+        f'bad {key} in the rule {quoted(match)}: {_typed(value)}; a regular '
+        'expression'
     )
 
 
@@ -752,4 +755,4 @@ def _typed(value: object) -> str:
     """Return `value`, which a person types in the catalog, for a stop line:
     a text in the form that `quoted` gives, and each other value as Python
     writes it, so that 5 and '5' differ."""
-    raise NotImplementedError
+    return quoted(value) if isinstance(value, str) else repr(value)

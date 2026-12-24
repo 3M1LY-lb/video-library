@@ -350,6 +350,10 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     `<key> on a tagless rule: <value>`,
     `bad <key>: <value>; use [[<key>]] tables`: give that key
     the form that the line states.
+  - Each line above shows a text of the catalog in single quote signs,
+    apart from the reason of a bad regular expression or of bad TOML, which
+    Python writes. Between the quote signs, `\\` is 1 backslash, `\'` is a
+    quote sign, and `\u202e` is a hidden character.
   - `<key> without <key> in the rule '<match>'`: add the second key, or
     remove the first. `film_folder with extra in the rule '<match>'`:
     remove one of the two keys.
