@@ -3937,7 +3937,8 @@ title with a code that the cache lacks counts too, and the line says so. In
 a show that does not keep its held titles, the plan gives such a video the
 words of its old name before the first release word, but some release words,
 such as `remux`, stay in that title (see above). A video with a cached
-code that keeps its name does not count. With `--texts` and without an
+code that keeps its name does not count, and neither does a video whose
+database title makes a sub-episode (see below). With `--texts` and without an
 `INFO.yaml` of the show in the save file, 1 `note:` line says that the
 command read no choice. When the catalog keeps each video of the
 folder at its path (see below), the plan writes no new `INFO.yaml` and
@@ -3967,6 +3968,20 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   - A 3D copy of an episode whose label `plan` or `check` refuses, or
     `tidy` cannot read, gets `keep` and a ruling, and each file that
     follows it gets `keep` (see "The 3D label of a held name").
+  - A video whose new name Kodi reads as a sub-episode, such as
+    `show.x.s01e01.5.tales.mkv`, gets `keep` and a ruling
+    `sub-episode.<n>`, because `plan` stops at that name: 1 digit from 1
+    to 9, and no second digit, stands directly after the code. Each file
+    that follows the video gets `keep` as beside a held 3D copy. Give the
+    rule of the video the keys of the show rule, a `title` that does not
+    start with such a digit, and for a 3D copy the `label`. Each of 2 or
+    more 3D copies of the episode in 1 layout needs a `label` of its own,
+    such as `copy1.3d.hsbs`. The next `tidy`
+    reads that title from the library name and keeps it, also in a show
+    that does not keep its held titles. A name with a release word, such as
+    `1080p`, or with a word `3D` outside its label gives no such title and
+    gets the ruling. This ruling goes before `label-form` and
+    `label-twice`.
   - `tvshow.nfo` and the show artwork directly in the show folder get
     `keep` when the show keeps the name of the folder, letter case
     ignored.
@@ -4233,13 +4248,14 @@ cannot name such a key, and it cannot tell whether `plan` stops. The
 line stays a comment, because a file name that is not a key of the old
 file stops `plan` with `no entry <name> in <INFO.yaml>`.
 
-In a show folder that gets a new name, a held 3D copy with a ruling stays in
-the old folder (see "The 3D label of a held name"). There `kept_entries`
-stops `plan` with `kept entries without a new file`, because the new
+In a show folder that gets a new name, a video that keeps its name with a
+ruling, such as a held 3D copy, stays in the old folder (see "The 3D label
+of a held name"). There `kept_entries` stops `plan` with
+`kept entries without a new file`, because the new
 `INFO.yaml` goes to the new folder. So the catalog holds no such comment, and
 the `note:` line gives another step: write `action = "keep"` in place of
 `action = "remove"` in the rule of the old `INFO.yaml`, then run `plan`
-again. The file then stays in the old folder with the 3D copy.
+again. The file then stays in the old folder with that video.
 
 To find the files at their own paths, the command runs the planner of
 `plan` in memory on its listing and on its catalog without those
@@ -4301,11 +4317,13 @@ keys to write by hand:
   the show rule, a `title`, and the `label`.
 - `label-part.<n>`: the title of the show or of the episode holds a 3D part,
   such as `3d.tab`. Give the rule a `show` and a `title` without a 3D part.
+  The `title` must not start with 1 digit from 1 to 9 (and no second digit),
+  because `plan` stops at the name of a sub-episode.
   Another `show` splits the show over 2 folders: pin the name of the new
   folder to the show with `lookup pin`, and `tidy` leaves the 3D copies there.
-  A 3D copy of an episode whose title starts with `3D`, such as `3D-Tab`, gets
-  this ruling too, because Kodi reads `s01e01.3d` as a sub-episode. Give its
-  rule a `title` without the word `3D`.
+  A title that starts with `3D` and holds no 3D part, such as `3D-Tab`, gives
+  the ruling `sub-episode.<n>`, because Kodi reads `s01e01.3d` as a
+  sub-episode.
 - `label-twice.<n>`: 2 or more copies of the episode have 1 layout. Give the
   rule of each copy the title of the cache and a label of its own, such as
   `copy1.3d.hsbs`.

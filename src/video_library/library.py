@@ -21,7 +21,7 @@ from .catalog import (
 from .controls import escaped
 from .film import Film
 from .health import Crc32Table, DamageRecord
-from .kodi import episodes
+from .kodi import holds_sub_episode
 from .listing import DriveListing, ListedFile
 from .names import NAME
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
@@ -1794,8 +1794,7 @@ class Library:
                     'episode title that holds an episode code: '
                     f'{escaped(path)}: set the key title in the rule'
                 )
-            _, read = episodes(new)
-            if any(sub_episode for _, _, sub_episode in read):
+            if holds_sub_episode(new):
                 name = new.rpartition('/')[2]
                 raise ValueError(
                     'episode name that Kodi reads as a sub-episode in the '

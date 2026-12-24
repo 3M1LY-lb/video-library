@@ -20,13 +20,13 @@ from .carryover import old_info
 from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped
-from .episode_name import EpisodeName
+from .episode_name import EpisodeName, episode_words
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .info import HELD_LINE
-from .kodi import clean_title, episodes
+from .kodi import clean_title, episodes, holds_sub_episode
 from .library import (
     IMAGE_FOLLOWERS,
     Library,
@@ -90,7 +90,7 @@ _NO_ROWS = {
 # `FilmTidy._recommendation` recommends the second for a file of the film
 # stem.
 _HAND = ('remove it', 'place it by a hand row in the folder of the film')
-# The end of the text of each case of a 3D copy that keeps its name.
+# The end of the text of each case of a video that keeps its name.
 _HELD = (
     '. Each file that follows the video keeps its name too, by a keep rule: '
     'remove that rule when the video gets a rule by hand. Then also write '
@@ -142,14 +142,14 @@ _CASES = {
     'label-part': (
         (
             'a 3D copy of an episode whose title or show name holds a 3D '
-            'part, such as 3d.tab, or whose title starts with 3D: plan or '
-            f'check refuses it{_HELD}'
+            f'part, such as 3d.tab: plan or check refuses it{_HELD}'
         ),
         (
             (
                 'keep the name until its rule holds the keys of the show '
                 'rule, a show without a 3D part, a title without the word '
-                '3D, and the label by hand'
+                '3D that does not start with 1 digit from 1 to 9 (and no '
+                'second digit), and the label by hand'
             ),
             'remove',
         ),
@@ -177,6 +177,23 @@ _CASES = {
                 'keep the name until its rule holds the keys of the show '
                 'rule, the title of the cache and the label by hand, such as '
                 '3d.hsbs'
+            ),
+            'remove',
+        ),
+    ),
+    'sub-episode': (
+        (
+            'a video whose new name has 1 digit from 1 to 9, and no second '
+            'digit, directly after its episode code: Kodi reads a '
+            f'sub-episode there, and plan refuses the name{_HELD}'
+        ),
+        (
+            (
+                'keep the name until its rule holds the keys of the show '
+                'rule, a title by hand that does not start with such a '
+                'digit, and for a 3D copy the label by hand; each of 2 or '
+                'more 3D copies of an episode in 1 layout needs a label of '
+                'its own, such as copy1.3d.hsbs'
             ),
             'remove',
         ),
@@ -1443,7 +1460,7 @@ class Tidy(_Tidy):
         if self._undecided:
             return (
                 'question: tidy cannot tell the video of '
-                f'{escaped(self._undecided)}, because a 3D copy keeps its '
+                f'{escaped(self._undecided)}, because a video keeps its '
                 'name: give the file the stem of its video, then run '
                 "'inspect scan' and 'tidy' again"
             )
@@ -1554,14 +1571,19 @@ class Tidy(_Tidy):
     def _title_differs(self, path: str) -> bool:
         """Return whether the video `path` holds a title other than the
         library form of its database title. An empty database title differs
-        too. A code that the cache lacks has no title to compare, and the
-        choice of the titles changes no name that stays."""
+        too. A code that the cache lacks has no title to compare. The
+        choice of the titles changes no name that stays. It also changes no
+        name that cannot take the database title (`_is_sub_episode`)."""
         if self._step(path).is_kept:
             return False
         placement = self._placement(path)
         held = self._held_title(path, placement)
         title = self._rule_title(placement) if held else None
-        return title is not None and slug(held) != slug(title)
+        return (
+            title is not None
+            and slug(held) != slug(title)
+            and not self._is_sub_episode(placement, title)
+        )
 
     @cached_property
     def _held_tidy(self) -> 'Tidy':
@@ -1756,7 +1778,11 @@ class Tidy(_Tidy):
             return _Step('ruling', _REMOVE, 'no-code')
         title = self._episodes.get(code)
         whole = self._whole_title(placement)
-        if case := self._label_case(path, self._rule_title(placement)):
+        given = self._rule_title(placement)
+        case = self._label_case(path, given)
+        if case != 'label-part' and self._is_sub_episode(placement, given):
+            return self._sub_episode_step(path, placement)
+        if case:
             return self._held_step(path, case)
         if placement.episode_count > 1:
             if whole is not None:
@@ -1768,6 +1794,35 @@ class Tidy(_Tidy):
         if title is None:
             return _Step('ruling', self._show_keys, 'missing-code')
         return _Step('title', self._title_keys(path, title), title=title)
+
+    def _is_sub_episode(self, placement: Placement, title: str | None) -> bool:
+        """Return whether Kodi reads the new name of the video of `placement`
+        with `title` as a sub-episode, so that `plan` stops there. When
+        `title` is None, the new name holds the words of the old name."""
+        words = _given_words(placement, title)
+        numbers = [number for _, number in episode_codes(placement)]
+        code = f's{placement.season}{episode_words(map(str, numbers), 1)}'
+        return holds_sub_episode(f'{self._show}.{code}.{words}.mkv')
+
+    def _sub_episode_step(self, path: str, placement: Placement) -> '_Step':
+        """Return the step of the video `path` of `placement` whose title
+        makes a sub-episode (`_is_sub_episode`): its `_hand_title`, or else
+        `keep` and a ruling."""
+        title = self._hand_title(path, placement)
+        if not title:
+            return _Step('ruling', _KEEP, 'sub-episode')
+        return _Step('title', self._title_keys(path, title), title=title)
+
+    def _hand_title(self, path: str, placement: Placement) -> str:
+        """Return the held title of the video `path` of `placement` when a
+        rule by hand can give its name, or ''. A name with a release word,
+        such as `1080p`, or with a word `3d` outside its label is an old
+        name."""
+        words = EpisodeName(path.rpartition('/')[2]).words or ''
+        held = self._held_title(path, placement)
+        if placement.title != slug(words) or '3d' in slug(held).split('.'):
+            return ''
+        return held
 
     @cached_property
     def _episodes(self) -> dict[tuple[int, int], str]:
@@ -1806,9 +1861,6 @@ class Tidy(_Tidy):
         if not slug(title):
             return 'label-title'
         if count_3d_parts(f'{self._show}.-.{slug(title)}'):
-            return 'label-part'
-        # Kodi reads `s01e01.3d` as a sub-episode, so `plan` stops there.
-        if slug(title).startswith('3d'):
             return 'label-part'
         if not label:
             return 'label-form'
@@ -1936,7 +1988,8 @@ class Tidy(_Tidy):
     @cached_property
     def _held_stems(self) -> frozenset[str]:
         """The path without extension of each video that keeps its name for
-        its 3D label (`_held_step`)."""
+        its 3D label (`_held_step`) or for a sub-episode
+        (`_sub_episode_step`)."""
         return frozenset(
             path.rpartition('.')[0]
             for path in self._files
@@ -2059,7 +2112,7 @@ class Tidy(_Tidy):
         ):
             return False
         title = self._rule_title(placement)
-        given = placement.title if title is None else slug(title)
+        given = _given_words(placement, title)
         words = ReleaseName(path.rpartition('/')[2]).other_words
         if _drops_sign(words) or symbol_note(words, 'title'):
             return True
@@ -2629,6 +2682,12 @@ class _Step(NamedTuple):
         """Whether a `keep` rule holds the file, with or without a
         ruling."""
         return self.keys == _KEEP
+
+
+def _given_words(placement: Placement, title: str | None) -> str:
+    """Return the words of a new name after its code: the form of `title`,
+    or for None the title of `placement`, which its old name gives."""
+    return placement.title if title is None else slug(title)
 
 
 def _label_beside(path: str, titles: tuple[str, ...]) -> str:

@@ -169,7 +169,8 @@ def holds_sub_episode(path: str) -> bool:
     bool
         Whether an episode of `episodes` has a sub-episode.
     """
-    raise NotImplementedError
+    _, read = episodes(path)
+    return any(sub_episode for _, _, sub_episode in read)
 
 
 def _following(
