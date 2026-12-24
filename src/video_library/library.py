@@ -1997,7 +1997,8 @@ class Library:
         Raises
         ------
         ValueError
-            No video matches the file, or `_key_videos` stops.
+            No video matches the file, or `_key_videos` or
+            `_key_copy` stops.
         """
         stem = path.rpartition('/')[2].rsplit('.', 1)[0]
         found, candidates = self._found_video(path, stem)
@@ -2063,8 +2064,9 @@ class Library:
             ]  # fmt: skip
         elif by_key:
             videos = self._key_videos(path, key, videos)
+        copy = self._key_copy(path, key, videos) if by_key else ''
         placed = base not in self._video_folders
-        found = (
+        found = copy or (
             matching_video(videos, stem, key, in_subs, by_episode)
             if videos
             else self._rule_video(path, placed=placed)
@@ -2122,14 +2124,49 @@ class Library:
             The label is not the label of exactly 1 copy, or the rule has
             no label and the key gives no copy.
         """
-        raise NotImplementedError
+        copies = self._key_copies(key, videos)
+        if len(copies) < 2:
+            return ''
+        rule = self._rules[path]
+        if rule and rule.label:
+            found = [
+                copy
+                for copy in copies
+                    if self._rules[copy].label == rule.label
+            ]  # fmt: skip
+        else:
+            named = _named_videos(copies, key)
+            title = self._rules[copies[0]]._replace(label='')
+            plain = self._plain_copy(title, copies)
+            found = [plain] if plain in named else named
+        if len(found) != 1:
+            raise ValueError(
+                f'cannot choose a copy for the subtitle: {escaped(path)}; '
+                f'{escaped(", ".join(copies))}; give the subtitle alone a '
+                "rule with the label of its copy, or with action = 'keep' or "
+                "'remove', above each rule that fits it"
+            )
+        return found[0]
 
     def _key_copies(self, key: str, videos: list[str]) -> list[str]:
         """Return the copies among `videos` that the folder `key` of a
         subtitle can mean: the copies of its episode in a ruled case, or the
         videos of 1 film with that episode. A key without an episode can
         mean each video of 1 film."""
-        raise NotImplementedError
+        wanted = ReleaseName(key)
+        coded = wanted.episode is not None
+        same = _coded_videos(videos, wanted) if coded else videos
+        if len(same) < 2:
+            return []
+        copies = [
+            video
+            for video in same
+                if self._placements[video].kind == 'movie'
+                or (coded and self._copy_cases.get(video) in self._ruled_ids)
+        ]  # fmt: skip
+        rules = [self._rules[copy] for copy in copies]
+        titles = {(rule.show, rule.movie) for rule in rules}
+        return copies if len(titles) == 1 else []
 
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the

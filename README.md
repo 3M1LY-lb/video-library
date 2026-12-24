@@ -1701,8 +1701,18 @@ changes no mode and no owner.
   of no video of a show or a film does. The subtitle then joins it. A name
   starts with the key when the key, in any letter case, ends at the end of
   a word of the name. When the
-  folder above holds no such video, the
-  subtitle joins
+  key names no stem and fits 2 or more
+  copies of 1 film, or of 1 episode with a ruled copies case, the subtitle
+  joins the copy with the `label` of its rule. Without `label` in its rule,
+  only a copy whose name starts with the key counts: the subtitle joins the
+  plain copy beside labelled copies (see "A plain copy beside a labelled
+  copy"), or else the one copy of that kind. When the `label` is not the
+  label of exactly 1 copy, or the key gives no copy, `plan` stops with
+  `cannot choose a copy for the subtitle: <old path>; <old paths>; give the
+  subtitle alone a rule with the label of its copy, or with action = 'keep'
+  or 'remove', above each rule that fits it`. A key without an episode can
+  fit the copies of a film only. When the folder above holds no such video,
+  the subtitle joins
   a kept video that fits its rule, and `plan` stops with
   `subtitle without a video: <old path>; no video matches it` when no
   kept video fits.
