@@ -2010,6 +2010,29 @@ class Tidy(_Tidy):
         )
 
     @property
+    def _unread_note(self) -> str:
+        """The note of the videos of `_unread_titles`."""
+        raise NotImplementedError
+
+    @property
+    def _unread_titles(self) -> list[str]:
+        """The path of each video that loses its title words."""
+        raise NotImplementedError
+
+    def _loses_words(self, path: str) -> bool:
+        """Return whether the video `path` loses its title words."""
+        raise NotImplementedError
+
+    def _title_words(self, path: str) -> str:
+        """Return the title words of the name of the video `path`."""
+        raise NotImplementedError
+
+    @property
+    def _unlisted_note(self) -> str:
+        """The note of a show without a saved INFO.yaml."""
+        raise NotImplementedError
+
+    @property
     def _record_note(self) -> str:
         """The note of a choice of this run that the plan does not record,
         or ''. The plan writes no new INFO.yaml when `_info_kept` holds. The

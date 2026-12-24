@@ -2880,6 +2880,7 @@ class TidyTests(TestCase):
             ('is empty without words', [(1, 1)], None, (1, 1), ''),
             ('is empty without a letter', [(1, 1)], 'あ', (1, 1), ''),
             ('is empty for a lost letter', [(1, 1)], 'a.あ', (1, 1), ''),
+            ('is empty for a lost digit', [(1, 1)], 'a.\u0663', (1, 1), ''),
             ('is empty for another code', [(1, 2)], 'a.tale', (1, 1), ''),
             ('is empty without a code', [(1, 1)], 'a.tale', (), ''),
         ):
@@ -3020,17 +3021,14 @@ class TidyTests(TestCase):
         )
 
     @patch(f'{SRC}.Tidy._record_note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._unlisted_note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._unread_note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._differ_note', new_callable=PropertyMock)
-    def test_title_notes(
-        t, _differ_note: PropertyMock, _record_note: PropertyMock
-    ) -> None:
-        for differ, record, notes in (
-            ('note: d', 'note: r', ['note: d', 'note: r']),
-            ('', '', []),
-        ):
+    def test_title_notes(t, *members: PropertyMock) -> None:
+        for notes in (['note: d', 'note: w', 'note: l', 'note: r'], []):
             with t.subTest(notes):
-                _differ_note.return_value = differ
-                _record_note.return_value = record
+                for member, note in zip(members, notes or [''] * 4):
+                    member.return_value = note
 
                 ret = t.tidy.title_notes
 
@@ -3087,6 +3085,121 @@ class TidyTests(TestCase):
                 ret = t.tidy._differ_note
 
                 t.assertEqual(ret, note)
+
+    @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._unread_titles', new_callable=PropertyMock)
+    def test__unread_note(
+        t, _unread_titles: PropertyMock, _keeps_titles: PropertyMock
+    ) -> None:
+        end = (
+            ' words that tidy cannot keep, and the plan gives the '
+            'database title: to give another title, set the key title of the '
+            'rule of the video in catalog.toml, then run plan'
+        )
+        for label, titles, keeps, note in (
+            ('of 1 video', ['a'], True, f'note: 1 video holds{end}'),
+            ('of 2 videos', ['a', 'b'], True, f'note: 2 videos hold{end}'),
+            ('is empty without such a video', [], True, ''),
+            ('is empty without the choice', ['a'], False, ''),
+        ):
+            with t.subTest(label):
+                _unread_titles.return_value = titles
+                _keeps_titles.return_value = keeps
+
+                ret = t.tidy._unread_note
+
+                t.assertEqual(ret, note)
+
+    @patch.object(tidy.Tidy, '_loses_words', autospec=True)
+    @patch(f'{SRC}.Tidy._episode_videos', new_callable=PropertyMock)
+    def test__unread_titles(
+        t, _episode_videos: PropertyMock, _loses_words: Mock
+    ) -> None:
+        _episode_videos.return_value = ['a', 'b']
+        _loses_words.side_effect = [False, True]
+
+        ret = t.tidy._unread_titles
+
+        t.assertEqual(ret, ['b'])
+
+    @patch.object(tidy.Tidy, '_label', autospec=True)
+    @patch(f'{SRC}.ReleaseName', autospec=True)
+    @patch.object(tidy.Tidy, '_rule_title', autospec=True)
+    @patch.object(tidy.Tidy, '_step', autospec=True)
+    @patch.object(tidy.Tidy, '_held_title', autospec=True)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    def test__loses_words(
+        t,
+        _placement: Mock,
+        _held_title: Mock,
+        _step: Mock,
+        _rule_title: Mock,
+        ReleaseName: Mock,
+        _label: Mock,
+    ) -> None:
+        named = placement_of('episode', 1, 1)
+        step = tidy._Step('title', KEYS)
+        kept = tidy._Step('ruling', KEEP, 'label-form')
+        for label, placement, held, a_step, title, words, name_label, ret_ in (
+            ('other words', named, '', step, 'A', 'b', '', True),
+            ('words before no title', named, '', step, '', 'b', '', True),
+            ('more words', named, '', step, 'A', 'a.b', '', True),
+            ('a symbol', named, '', step, 'A', 'a.\u2603', '', True),
+            ('a digit', named, '', step, 'A', 'a.\u0663', '', True),
+            ('a letter', named, '', step, 'A', 'a.\u3044', '', True),
+            ('a joiner', named, '', step, 'A', ' + a', '', False),
+            ('no words', named, '', step, 'A', '', '', False),
+            ('a title word', named, '', step, 'A B', 'b', '', False),
+            ('the same words', named, '', step, 'A', 'a', '', False),
+            ('a label', named, '', step, 'A', 'a.3d.tab', '3d.tab', False),
+            ('a held title', named, 'b', step, 'A', 'b', '', False),
+            ('a kept name', named, '', kept, 'A', 'b', '', False),
+            ('a lacking code', named, '', step, None, 'b', '', False),
+            ('no code', placement_of('episode'), '', step, 'A', 'b', '',
+             False),
+        ):  # fmt: skip
+            with t.subTest(label):
+                _placement.return_value = placement
+                _held_title.return_value = held
+                _step.return_value = a_step
+                _rule_title.return_value = title
+                ReleaseName.return_value.other_words = words
+                _label.return_value = name_label
+
+                ret = t.tidy._loses_words('shows/x/a.mkv')
+
+                t.assertIs(ret, ret_)
+
+        ReleaseName.assert_called_with('a.mkv')
+
+    def test__unlisted_note(t) -> None:
+        for folder, name in (
+            ('shows/x', 'shows/x'),
+            ('shows/x\u2800', 'shows/x\\u2800'),
+            ('shows/x\ny', 'shows/x\\ny'),
+        ):
+            note = (
+                f'note: the save file lists no {name}/INFO.yaml, so tidy '
+                'read no choice of the titles: when the show has that file as '
+                "a regular file of that exact name, run 'inspect scan' and "
+                "'tidy' again"
+            )
+            for label, read_text, choice, file, text in (
+                ('no file', sentinel.read, None, 'a.mkv', note),
+                ('a file', sentinel.read, None, 'INFO.yaml', ''),
+                ('a choice', sentinel.read, 'held', 'a.mkv', ''),
+                ('no reader', None, None, 'a.mkv', ''),
+            ):
+                with t.subTest(label, folder=folder):
+                    t.tidy._folder = folder
+                    t.tidy._read_text = read_text
+                    t.tidy._title_choice = choice
+                    t.tidy.__dict__.pop('_entries', None)
+                    t.batch.files = [listed(f'{folder}/{file}', 1)]
+
+                    ret = t.tidy._unlisted_note
+
+                    t.assertEqual(ret, text)
 
     @patch(f'{SRC}.Tidy._info_kept', new_callable=PropertyMock)
     def test__record_note(t, _info_kept: PropertyMock) -> None:
@@ -3704,7 +3817,11 @@ class TidyTests(TestCase):
                 t.assertEqual(ret, stays)
 
     def test__drops_sign(t) -> None:
-        for words, drops in (('a.tale.é.2', False), ('a.あ', True)):
+        for words, drops in (
+            ('a.tale.é.2', False),
+            ('a.あ', True),
+            ('a.\u0663', True),
+        ):
             with t.subTest(words):
                 ret = tidy._drops_sign(words)
 

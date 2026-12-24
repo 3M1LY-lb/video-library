@@ -192,6 +192,32 @@ class ReleaseNameTests(TestCase):
                 ret = t.release_name.crc32
                 t.assertEqual(ret, expected)
 
+    def test_other_words(t) -> None:
+        for name, words in (
+            ('X.S01E03.1080p.WEB.x264-GRP.mkv', []),
+            ('X.S01E03.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-GRP.mkv', []),
+            ('X.S01E03.BluRay.DTS-HD.MA.7.1.x265.10bit.HDR10+-GRP.mkv', ['-']),
+            ('X.S01E03.Tale.HD-DVD.x264.5.1.GRP.mkv', ['Tale', '-']),
+            ('X - S01E03 (1080p) [GRP] [0A1B2C3D].mkv', ['(', ')']),
+            ('X.S01E03.Tale.1080p.WEB.x264-GRP.mkv', ['Tale']),
+            ('X.S01E03.The.Web.Tale.mkv', ['The', 'Tale']),
+            ('X.S01E03.Web.Tale.1080p.x264-GRP.mkv', ['Tale']),
+            ('X.S01E03.WEB-DL.Tale.mkv', ['Tale']),
+            ('X.S01E03.Some-Tale.mkv', ['Some-Tale']),
+            ('X.S01E03.7.1.Tale.WEB.mkv', ['7', '1', 'Tale']),
+            ('X.S01E03E04.Tale.mkv', ['Tale']),
+            ('X.S01E03.(1).mkv', ['(1)']),
+            ('X - S01E03 [GRP].mkv', []),
+            ('X - S01E03 - Tale [0A1B2C3D].mkv', ['-', 'Tale']),
+            ('X.1x03.\u3044.mkv', ['\u3044']),
+            ('X.S01E03.mkv', []),
+            ('X.Tale.mkv', []),
+        ):
+            with t.subTest(name):
+                t.release_name._name = name
+                ret = t.release_name.other_words
+                t.assertEqual(ret.replace('.', ' ').split(), words)
+
     def test_source(t) -> None:
         for name, expected in (
             ('X.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264-GRP.mkv', 'AMZN WEB-DL'),

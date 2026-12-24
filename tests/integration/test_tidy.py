@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 from os import environ
 from pathlib import Path
+from shutil import rmtree
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
 from unittest import TestCase
@@ -3488,6 +3489,117 @@ class HeldTitlesPlanTests(TestCase):
                 t.assertIn(note, printed.splitlines())
                 t.assertEqual(new_names(rows), [name])
                 t.assertIn(option, catalog)
+
+    def test_unread_note(t) -> None:
+        way = (
+            'words that tidy cannot keep, and the plan gives the '
+            'database title: to give another title, set the key title of the '
+            'rule of the video in catalog.toml, then run plan'
+        )
+        one, two = f'note: 1 video holds {way}', f'note: 2 videos hold {way}'
+        spaced = 'Show X - S01E01 - A Tale'
+        for label, names, choice, notes in (
+            ('upper case', ['Show.X.S01E01.A.Tale'], 'held', [one]),
+            ('spaces', [spaced], 'held', [one]),
+            ('no Latin letter', ['show.x.s01e01.\u3042'], 'held', [one]),
+            ('the form 1x01', ['Show X 1x01 \u3042'], 'held', [one]),
+            ('a lost letter', ['show.x.s01e01.a.\u3042'], 'held', [one]),
+            ('a part', ['show.x.s01e01.2'], 'held', [one]),
+            ('a part in brackets', ['show.x.s01e01.(1)'], 'held', [one]),
+            ('a part after a sign', ['show.x.s01e01._2'], 'held', [one]),
+            ('a fraction', ['show.x.s01e01.\u00bd'], 'held', [one]),
+            ('a second code', ['x.s01e01.tale.s01e02'], 'held', [one]),
+            ('a symbol', ['show.x.s01e01.\u2603'], 'held', [one]),
+            ('a digit', ['show.x.s01e01.\u0663'], 'held', [one]),
+            ('a word, a digit', ['show.x.s01e01.a.\u0663'], 'held', [one]),
+            ('web inside', ['Show.X.S01E01.The.Web.Tale'], 'held', [one]),
+            ('web first', ['Show.X.S01E01.Web.Tale'], 'held', [one]),
+            ('internal', ['Show.X.S01E01.Internal.Tale'], 'held', [one]),
+            ('proper', ['Show.X.S01E01.Proper.Tale'], 'held', [one]),
+            ('2 videos', [spaced, 'Show.X.S01E02.B.Tale'], 'held', [two]),
+            ('the database', [spaced], 'database', []),
+            ('a held title', ['show.x.s01e01.a.tale'], 'held', []),
+            ('no words', ['show.x.s01e02'], 'held', []),
+            ('tag words', ['Show.X.S01E01.1080p.WEB-GRP'], 'held', []),
+            ('equal words', ['Show.X.S01E01.Pilot.One'], 'held', []),
+            ('a title word', ['Show X - S01E01 - One'], 'held', []),
+            ('a label', ['Show.X.S01E01.Pilot.One.3D.HSBS'], 'held', []),
+        ):
+            with t.subTest(label):
+                codes, printed, _, _ = info_run(
+                    t.base / label.replace(' ', '-'),
+                    [f'{SHOW}/{name}.mkv' for name in names],
+                    '',
+                    proof_document(),
+                    flags=('--titles', choice),
+                )
+
+                found = [
+                    line
+                    for line in printed.splitlines()
+                        if 'tidy cannot keep' in line
+                ]  # fmt: skip
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(found, notes)
+
+        with t.subTest('the line of the INFO.yaml'):
+            _, printed, _, _ = info_run(
+                t.base / 'line',
+                [f'{SHOW}/INFO.yaml', f'{SHOW}/Show.X.S01E01.Web.Tale.mkv'],
+                f'{HELD_LINE}files:\n',
+                proof_document(),
+                flags=('--texts', str(t.base / 'line/texts')),
+            )
+
+            t.assertIn(one, printed.splitlines())
+
+        with t.subTest('the way out keeps the words'):
+            _, _, rows, _ = info_run(
+                t.base / 'way',
+                [f'{SHOW}/{spaced}.mkv'],
+                '',
+                proof_document(),
+                lambda text: text.replace('"Pilot One"', '"a tale"'),
+                flags=('--titles', 'held'),
+            )
+            [name] = new_names(rows)
+
+            _, printed, _, _ = info_run(
+                t.base / 'again',
+                [f'{SHOW}/{name}'],
+                '',
+                proof_document(),
+                flags=('--titles', 'held'),
+            )
+
+            t.assertEqual(name, 'show.x.s01e01.a.tale.mkv')
+            t.assertNotIn('tidy cannot keep', printed)
+
+    def test_unlisted_note(t) -> None:
+        video = f'{SHOW}/show.x.s01e01.a.tale.mkv'
+        info = f'{SHOW}/INFO.yaml'
+        texts = ('--texts', str(t.base / 'x/texts'))
+        note = (
+            f'note: the save file lists no {info}, so tidy read no choice of '
+            'the titles: when the show has that file as a regular file of '
+            "that exact name, run 'inspect scan' and 'tidy' again"
+        )
+        for label, files, flags, count in (
+            ('no listed file', [video], texts, 1),
+            ('a choice', [video], (*texts, '--titles', 'held'), 0),
+            ('no reader', [video], (), 0),
+            ('the way out', [info, video], texts, 0),
+        ):
+            with t.subTest(label):
+                base = t.base / 'x'
+                rmtree(base, ignore_errors=True)
+
+                codes, printed, _, _ = info_run(
+                    base, files, HELD_LINE, proof_document(), flags=flags
+                )
+
+                t.assertEqual(codes[0], 0, printed)
+                t.assertEqual(printed.splitlines().count(note), count)
 
     def test_long_name_notes(t) -> None:
         way = (

@@ -327,6 +327,11 @@ class ReleaseName:
         return {key: value for key, value in claims if value}
 
     @property
+    def other_words(self) -> str:
+        """The text after the episode marker without the release words."""
+        raise NotImplementedError
+
+    @property
     def _stem(self) -> str:
         """The name without its file extension."""
         return EXTENSION.sub('', self._name)

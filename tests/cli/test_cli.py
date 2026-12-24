@@ -4952,6 +4952,22 @@ class UsageErrorTests(TestCase):
                 ),
             ),
             (
+                'an unknown option of tidy',
+                (
+                    'tidy',
+                    'shows/x',
+                    '--batch',
+                    'b',
+                    '--out',
+                    'o',
+                    '--zz\nquestion: x',
+                ),
+                (
+                    'video-library: error: unrecognized arguments: '
+                    '--zz\\nquestion: x'
+                ),
+            ),
+            (
                 'an ambiguous option of a command',
                 ('check', '--p=x\x07\nnext line\x1b'),
                 (

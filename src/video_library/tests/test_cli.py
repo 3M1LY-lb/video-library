@@ -2377,6 +2377,21 @@ class TidyTests(TestCase):
 class FolderTidyTests(TestCase):
     """Unit tests for video_library.cli._folder_tidy."""
 
+    def test_film_folder_name(t) -> None:
+        arguments = Namespace(
+            folder='movies/x\u2800\ny', batch=sentinel.batch, texts=None,
+            titles='held',
+        )  # fmt: skip
+
+        with t.assertRaises(ValueError) as caught:
+            cli._folder_tidy(arguments, sentinel.cache)
+
+        t.assertEqual(
+            str(caught.exception),
+            '--titles is for a show, and a film has no episode title: run '
+            'tidy on movies/x\\u2800\\ny again without --titles',
+        )
+
     @patch(f'{SRC}.TextCopies', autospec=True)
     @patch(f'{SRC}.Tidy', autospec=True)
     def test_texts(t, Tidy: Mock, TextCopies: Mock) -> None:
