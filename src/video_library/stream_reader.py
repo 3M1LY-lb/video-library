@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from contextlib import suppress
 from enum import StrEnum
 from functools import cached_property
+from json import loads
 from select import POLLIN, poll
 from signal import SIGKILL
 from stat import S_ISREG, S_ISUID
@@ -418,6 +419,41 @@ class _Report:
         self._name = name
         self._size = size
 
-    @property
+    @cached_property
     def _tracks(self) -> list[dict[str, Any]]:
-        raise NotImplementedError
+        """The tracks of a report on the video. Raises _Failed for a report
+        of another form, on another file, or with another file size."""
+        tracks = self._media.get('track')
+        if not isinstance(tracks, list) or not all(
+            isinstance(track, dict) for track in tracks
+        ):
+            raise _Failed(Cause.NOT_A_REPORT)
+        sizes = [
+            track.get('FileSize')
+            for track in tracks
+                if track.get('@type') == 'General'
+        ]  # fmt: skip
+        if len(sizes) != 1:
+            raise _Failed(Cause.NOT_A_REPORT)
+        if sizes[0] != str(self._size):
+            raise _Failed(Cause.OTHER_SIZE)
+        return tracks
+
+    @property
+    def _media(self) -> dict[str, Any]:
+        """The media object of the report, which names the video."""
+        report = self._json
+        media = report.get('media') if isinstance(report, dict) else None
+        if not isinstance(media, dict):
+            raise _Failed(Cause.NOT_A_REPORT)
+        if media.get('@ref') != self._name:
+            raise _Failed(Cause.OTHER_FILE)
+        return media
+
+    @property
+    def _json(self) -> Any:
+        """The JSON value of the output."""
+        try:
+            return loads(self._output.decode('utf-8'))
+        except (ValueError, RecursionError) as error:
+            raise _Failed(Cause.NOT_A_REPORT) from error
