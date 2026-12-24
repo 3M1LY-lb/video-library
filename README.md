@@ -3181,9 +3181,11 @@ of the package `bubblewrap`. A video can name other files, so the reader
 runs in a sandbox: it has no network, no home folder, and a read-only view
 of the 1 open video and of the libraries of the system. The sandbox depends
 on the kernel and on `bwrap`. The reader starts with a new, empty session
-keyring. A drive that takes its key from the login session does not work with
-this command. No option turns the sandbox off
-([0064](docs/decisions/0000-foundational/0019-untrusted-input/0064-stream-reader-in-a-sandbox.md)).
+keyring, and a filter of the kernel makes its calls `add_key`, `request_key`,
+and `keyctl` fail. A drive that takes its key from the login session does not
+work with this command. No option turns the sandbox off
+([0064](docs/decisions/0000-foundational/0019-untrusted-input/0064-stream-reader-in-a-sandbox.md),
+[0074](docs/decisions/0000-foundational/0019-untrusted-input/0074-no-key-calls-in-the-reader.md)).
 A read ends after 120 seconds, or above 4 MiB of output. The command writes
 nothing below the root folder and keeps no output of the reader.
 
