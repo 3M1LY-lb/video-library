@@ -794,9 +794,45 @@ class PlanCheck:
                 examples = ', '.join(names.values())
                 problems.append(
                     f'episode numbers of {widths} digits in {folder}: '
-                    f'{examples}'
+                    f'{examples}{self._width_way_out(folder, names)}'
                 )
         return problems
+
+    def _width_way_out(self, folder: str, names: dict[int, str]) -> str:
+        """Return the way out at the end of the width line of `folder` when
+        one of its example `names` is a standing video. Return an empty text
+        otherwise."""
+        standing = {
+            width: f'{folder}/{name}'
+            for width, name in names.items()
+                if f'{folder}/{name}' in self._standing_paths
+        }  # fmt: skip
+        if not standing:
+            return ''
+        digits = ' and '.join(map(str, standing))
+        place = read_path(folder).folder
+        return (
+            f'; --library holds videos of {digits} digits: list all files of '
+            f'{place} and the new videos in 1 listing, give '
+            f'{self._renaming_rules(place)}, and run plan again'
+        )
+
+    def _renaming_rules(self, place: str) -> str:
+        """Return the catalog rules with which `plan` renames each video
+        outside `extras/` in the library folder `place`. A keep rule renames
+        no video with a capital letter in its name, and it writes no entry
+        for a video without a kept entry."""
+        if self._standing.holds(f'{place}/INFO.yaml'):
+            return (
+                'INFO.yaml a remove rule with kept_entries, each video '
+                'outside extras/ with a capital letter in its name or '
+                'without an entry a rule with the show, and each other file '
+                'a keep rule'
+            )
+        return (
+            f'each file of {place} outside extras/ a rule with the show, not '
+            'a keep rule'
+        )
 
     @property
     def _episode_widths(self) -> dict[str, dict[int, str]]:

@@ -34,6 +34,10 @@ class Standing:
                 and path.casefold() not in self._row_paths
         ]  # fmt: skip
 
+    def holds(self, path: str) -> bool:
+        """Return whether the library lists `path`, with case ignored."""
+        return path.casefold() in map(str.casefold, self._files)
+
     @property
     def _files(self) -> list[str]:
         """The path of each file of the library."""
