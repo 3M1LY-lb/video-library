@@ -1704,7 +1704,10 @@ class TidyTests(TestCase):
         ret = t.tidy._folder_keys
         t.assertEqual(ret, KEYS)
 
-    @patch(f'{SRC}.key_lines', autospec=True)
+    @patch(
+        f'{SRC}.Tidy._held_key', new_callable=PropertyMock, return_value='h\n'
+    )
+    @patch(f'{SRC}.key_lines', autospec=True, return_value='k\n')
     @patch(f'{SRC}.show_keys', autospec=True)
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
@@ -1714,14 +1717,30 @@ class TidyTests(TestCase):
         _show: PropertyMock,
         show_keys: Mock,
         key_lines: Mock,
+        _held_key: PropertyMock,
     ) -> None:
         ret = t.tidy._show_keys
 
-        t.assertIs(ret, key_lines.return_value)
+        t.assertEqual(ret, 'k\nh\n')
         key_lines.assert_called_once_with(show_keys.return_value)
         show_keys.assert_called_once_with(
             _show.return_value, _entry.return_value
         )
+
+    @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
+    def test__held_key(t, _keeps_titles: PropertyMock) -> None:
+        for label, choice, keeps, key in (
+            ('is empty without a choice', None, False, ''),
+            ('marks the held titles', None, True, 'held_titles = true\n'),
+            ('unmarks them', 'database', False, 'held_titles = false\n'),
+        ):
+            with t.subTest(label):
+                t.tidy._title_choice = choice
+                _keeps_titles.return_value = keeps
+
+                ret = t.tidy._held_key
+
+                t.assertEqual(ret, key)
 
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show(t, _entry: PropertyMock) -> None:
@@ -1838,6 +1857,9 @@ class TidyTests(TestCase):
         tidy.Tidy, '_follows_held', autospec=True, return_value=False
     )
     @patch.object(tidy.Tidy, '_orphan', autospec=True, return_value=False)
+    @patch.object(
+        tidy.Tidy, '_held_title_step', autospec=True, return_value=None
+    )
     @patch.object(tidy.Tidy, '_video_step', autospec=True)
     @patch(f'{SRC}.Placement', autospec=True)
     @patch(f'{SRC}.Tidy._show_rule', new_callable=PropertyMock)
@@ -1848,6 +1870,7 @@ class TidyTests(TestCase):
         _show_rule: PropertyMock,
         Placement: Mock,
         _video_step: Mock,
+        _held_title_step: Mock,
         _orphan: Mock,
         _follows_held: Mock,
     ) -> None:
@@ -1941,6 +1964,18 @@ class TidyTests(TestCase):
             ret = t.tidy._step('shows/x/tvshow.nfo')
 
             t.assertEqual(ret, tidy._Step('show'))
+
+        with t.subTest('gives a video the step of its held title'):
+            _held_title_step.reset_mock()
+            _held_title_step.return_value = tidy._Step('title', title='held')
+            Placement.return_value = placement_of('episode', 1, 1)
+
+            ret = t.tidy._step('shows/x/x.s01e01.mkv')
+
+            t.assertEqual(ret, tidy._Step('title', title='held'))
+            _held_title_step.assert_called_once_with(
+                t.tidy, 'shows/x/x.s01e01.mkv', Placement.return_value
+            )
 
         with t.subTest('rules a file of an episode without its video'):
             _orphan.reset_mock()
@@ -2516,6 +2551,103 @@ class TidyTests(TestCase):
                 call(t.tidy, 'shows/x/s1/a.mkv'),
             ],
         )
+
+    @patch.object(tidy.Tidy, '_title_keys', autospec=True, return_value=KEYS)
+    @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_held_title', autospec=True)
+    def test__held_title_step(
+        t, _held_title: Mock, _keeps_titles: PropertyMock, _title_keys: Mock
+    ) -> None:
+        path = 'shows/x/x.mkv'
+        t.tidy._episodes = {(1, 1): '', (1, 2): 'Second'}
+        kept = tidy._Step('title', KEYS, title='a.tale')
+        missing = tidy._Step('ruling', KEYS, 'missing-code', 'a.tale')
+        for label, choice, held, code, step in (
+            ('titles a video', True, 'a.tale', (1, 1), kept),
+            ('titles a video of 2 episodes', True, 'a.tale', (1, 1, 2), kept),
+            ('rules a code the cache lacks', True, 'a.tale', (1, 3), missing),
+            ('rules a lacking last code', True, 'a.tale', (1, 2, 2), missing),
+            ('returns None without a held title', True, '', (1, 1), None),
+            ('returns None without the choice', False, 'a.tale', (1, 1), None),
+        ):
+            with t.subTest(label):
+                _keeps_titles.return_value = choice
+                _held_title.return_value = held
+
+                ret = t.tidy._held_title_step(
+                    path, placement_of('episode', *code)
+                )
+
+                t.assertEqual(ret, step)
+        _title_keys.assert_called_with(t.tidy, path, 'a.tale')
+
+    def test__keeps_titles(t) -> None:
+        for choice, keeps in (
+            (None, False), ('held', True), ('database', False),
+        ):  # fmt: skip
+            with t.subTest(choice):
+                t.tidy._title_choice = choice
+
+                ret = t.tidy._keeps_titles
+
+                t.assertIs(ret, keeps)
+
+    @patch(f'{SRC}.episodes', autospec=True)
+    @patch(f'{SRC}.EpisodeName', autospec=True)
+    def test__held_title(t, EpisodeName: Mock, episodes: Mock) -> None:
+        name = EpisodeName.return_value
+        name.code = 's01e01'
+        t.tidy._show = 'show.x'
+        for label, codes, words, code, title in (
+            ('gives the words', [(1, 1)], 'a.tale', (1, 1), 'a.tale'),
+            ('of 2 episodes', [(1, 1), (1, 2)], 'pair', (1, 1, 2), 'pair'),
+            ('is empty without words', [(1, 1)], None, (1, 1), ''),
+            ('is empty without a letter', [(1, 1)], 'あ', (1, 1), ''),
+            ('is empty for a lost letter', [(1, 1)], 'a.あ', (1, 1), ''),
+            ('is empty for another code', [(1, 2)], 'a.tale', (1, 1), ''),
+            ('is empty without a code', [(1, 1)], 'a.tale', (), ''),
+        ):
+            with t.subTest(label):
+                EpisodeName.reset_mock()
+                episodes.return_value = ('', [(*pair, 0) for pair in codes])
+                name.codes = codes
+                name.words = words
+
+                ret = t.tidy._held_title(
+                    'shows/x/x.s01e01.mkv', placement_of('episode', *code)
+                )
+
+                t.assertEqual(ret, title)
+
+        for label, words, title, read in (
+            ('is empty for a new name of a part', '(2)', '2', [(1, 1, 2)]),
+            (
+                'is empty for a new name of 2 codes',
+                'a.s01e02',
+                'a.s01e02',
+                [(1, 1, 0), (1, 2, 0)],
+            ),
+        ):
+            with t.subTest(label):
+                episodes.return_value = ('', read)
+                name.codes = [(1, 1)]
+                name.words = words
+
+                ret = t.tidy._held_title(
+                    'shows/x/x.s01e01.mkv', placement_of('episode', 1, 1)
+                )
+
+                t.assertEqual(ret, '')
+                episodes.assert_called_with(f'show.x.s01e01.{title}.mkv')
+
+        with t.subTest('reads the file name'):
+            EpisodeName.reset_mock()
+
+            t.tidy._held_title(
+                'shows/x/x.s01e01.mkv', placement_of('episode', 1, 1)
+            )
+
+            EpisodeName.assert_called_once_with('x.s01e01.mkv')
 
     @patch(f'{SRC}.WholeTitle', autospec=True)
     @patch(
@@ -3097,6 +3229,13 @@ class TidyTests(TestCase):
                 ret = t.tidy._stays
 
                 t.assertEqual(ret, stays)
+
+    def test__drops_sign(t) -> None:
+        for words, drops in (('a.tale.é.2', False), ('a.あ', True)):
+            with t.subTest(words):
+                ret = tidy._drops_sign(words)
+
+                t.assertIs(ret, drops)
 
     def test__no_text(t) -> None:
         ret = tidy._no_text('shows/x/a.nfo', 10)

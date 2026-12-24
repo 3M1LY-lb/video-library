@@ -3179,15 +3179,16 @@ def info_run(
     info: str,
     document: dict[str, Any],
     edit: Callable[[str], str] | None = None,
+    flags: tuple[str, ...] = (),
 ) -> tuple[list[int], str, list[list[str]], str]:
     """Write under `base` the save file of the files `files` and of the
     folders above them, the cache entry `document`, and in a texts folder
     the text `info` of the old INFO.yaml `files[0]` and a text of each
-    `.nfo` file. Run tidy on the folder of `files[0]`; when it writes a
-    catalog, apply `edit` to the catalog, run the plan command that tidy
-    prints with the texts folder in place of `<texts>`, then check. Return
-    the exit codes, the printed text, the rows of plan.tsv, and the text
-    of the new INFO.yaml of the plan or ''."""
+    `.nfo` file. Run tidy with `flags` on the folder of `files[0]`. When it
+    writes a catalog, apply `edit` to the catalog, run the plan command that
+    tidy prints with the texts folder in place of `<texts>`, then check.
+    Return the exit codes, the printed text, the rows of plan.tsv, and the
+    text of the new INFO.yaml of the plan or ''."""
     base.mkdir()
     folders = sorted(
         {
@@ -3221,7 +3222,7 @@ def info_run(
         codes = [
             main(
                 ['tidy', folder, '--batch', f'{base}/lib.json',
-                 '--cache', f'{base}/cache', '--out', str(tidy)]
+                 '--cache', f'{base}/cache', '--out', str(tidy), *flags]
             )
         ]  # fmt: skip
         catalog = tidy / 'catalog.toml'
@@ -3317,6 +3318,114 @@ def info_rows(rows: list[list[str]]) -> list[list[str]]:
         for row in rows
             if row[1].endswith('/INFO.yaml')
             or row[2].endswith('/INFO.yaml')
+    ]  # fmt: skip
+
+
+class HeldTitlesPlanTests(TestCase):
+    """Integration tests for the choice of the episode titles of a show in
+    video_library.tidy.Tidy with video_library.cli.main: plan and check read
+    the files of tidy."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_choice(t) -> None:
+        files = [
+            f'{SHOW}/INFO.yaml',
+            f'{SHOW}/show.x.s01e01.a.tale.mkv',
+            f'{SHOW}/show.x.s01e02.mkv',
+        ]
+        for choice, old, name, line in (
+            ('held', '', 'show.x.s01e01.a.tale.mkv', True),
+            ('database', HELD_LINE, 'show.x.s01e01.pilot.one.mkv', False),
+        ):
+            with t.subTest(choice):
+                codes, printed, rows, new = info_run(
+                    t.base / choice,
+                    files,
+                    f'{old}{old_info(*files[1:])}',
+                    proof_document(),
+                    flags=('--titles', choice),
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    new_names(rows), [name, 'show.x.s01e02.second.mkv']
+                )
+                t.assertEqual(InfoText(new, 'INFO.yaml').held_titles, line)
+
+    def test_held_title(t) -> None:
+        document = proof_document()
+        document['facts']['seasons'][1]['episodes'].append(
+            {'number': 3, 'title': 'Episode 3'}
+        )
+        for label, name, title, cases in (
+            ('words', 'show.x.s01e01.a.tale', 'a.tale', []),
+            ('a placeholder', 'show.x.s01e03.episode.5', 'episode.5', []),
+            ('2 episodes', 'show.x.s01e01e02.pair.1', 'pair.1', []),
+            ('no words', 'show.x.s01e01', 'Pilot One', []),
+            ('no words, no title', 'show.x.s01e03', '', []),
+            ('out of form', 'Show X - S01E01 - A Tale (2)', 'Pilot One', []),
+            ('no Latin letter', 'show.x.s01e01.あ', 'Pilot One', []),
+            ('a part of an episode', 'show.x.s01e01.2', 'Pilot One', []),
+            ('a part with words', 'show.x.s01e01.1.tale', 'Pilot One', []),
+            ('a part in brackets', 'show.x.s01e01.(1)', 'Pilot One', []),
+            ('a part after a sign', 'show.x.s01e01._2', 'Pilot One', []),
+            ('a part after 2 dots', 'show.x.s01e01..9.lives', 'Pilot One', []),
+            ('a fraction', 'show.x.s01e01.\u00bd', 'Pilot One', []),
+            ('a second code', 'x.s01e01.tale.s01e02', 'Pilot One', []),
+            (
+                'a code that the cache lacks',
+                'show.x.s01e09.far.tale', 'far.tale', ['missing-code.1'],
+            ),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                files = [f'{SHOW}/{name}.mkv']
+
+                codes, printed, _, _ = info_run(
+                    base, files, '', document, flags=('--titles', 'held')
+                )
+
+                catalog = tomllib.loads(
+                    (base / 'tidy/catalog.toml').read_text()
+                )
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(catalog['rule'][0]['title'], title)
+                t.assertEqual(
+                    [ruling['id'] for ruling in catalog.get('ruling', [])],
+                    cases,
+                )
+
+    def test_film(t) -> None:
+        stop = (
+            'tidy stopped: --titles is for a show, and a film has no episode '
+            f'title: run tidy on {NEW} again without --titles\n'
+        )
+
+        codes, printed, _, _ = info_run(
+            t.base / 'film',
+            [f'{NEW}/film.x.2001.mkv'],
+            '',
+            film_document(),
+            flags=('--titles', 'held'),
+        )
+
+        t.assertEqual((codes, printed), ([1], stop))
+
+
+# The line of an old INFO.yaml of a show that keeps its held titles.
+HELD_LINE = 'held_titles: true\n'
+
+
+def new_names(rows: list[list[str]]) -> list[str]:
+    """Return the file name of the new path of each video row of `rows`."""
+    return [
+        row[2].rpartition('/')[2]
+        for row in rows
+            if row[2].endswith('.mkv')
     ]  # fmt: skip
 
 

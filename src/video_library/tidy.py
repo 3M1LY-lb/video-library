@@ -1338,7 +1338,19 @@ class _Tidy:
 
 class Tidy(_Tidy):
     """The tidy of 1 show folder of a library, such as `shows/x`, from the
-    save file of the library and the TMDb cache."""
+    save file of the library and the TMDb cache. `titles` is the choice of
+    the episode titles, `held` or `database`, or None."""
+
+    def __init__(
+        self,
+        folder: str,
+        batch: SaveFile,
+        cache: Cache,
+        *,
+        titles: str | None = None,
+    ) -> None:
+        super().__init__(folder, batch, cache)
+        self._title_choice = titles
 
     @property
     def _folders(self) -> tuple[str, str]:
@@ -1514,6 +1526,22 @@ class Tidy(_Tidy):
             for path in self._files
         )
         return self._show if kept else ''
+
+    def _held_title_step(
+        self, path: str, placement: Placement
+    ) -> '_Step | None':
+        """Return the step of the video `path` of `placement` with its held
+        title."""
+        raise NotImplementedError
+
+    @property
+    def _keeps_titles(self) -> bool:
+        """Whether the show keeps its held titles."""
+        raise NotImplementedError
+
+    def _held_title(self, path: str, placement: Placement) -> str:
+        """Return the held title of the video `path` of `placement`."""
+        raise NotImplementedError
 
     def _video_step(self, path: str, placement: Placement) -> '_Step':
         """Return the step of the video `path` from its `placement` under
@@ -1777,6 +1805,11 @@ class Tidy(_Tidy):
     def _show_keys(self) -> str:
         """The `show_keys` of the show as TOML text, 1 line each."""
         return key_lines(show_keys(self._show, self._entry))
+
+    @property
+    def _held_key(self) -> str:
+        """The key `held_titles` of the show keys."""
+        raise NotImplementedError
 
     @cached_property
     def _show(self) -> str:
@@ -2392,6 +2425,11 @@ def _rename_question(folder: str) -> str:
         f'question: the name of {escaped(folder)} holds no Latin letter and '
         'no digit: rename the folder to a name with a Latin letter or a digit'
     )
+
+
+def _drops_sign(words: str) -> bool:
+    """Return whether a library name has no form for a letter of `words`."""
+    raise NotImplementedError
 
 
 def _no_text(path: str, limit: int | None = None) -> str:

@@ -2128,7 +2128,7 @@ class MainTidyTests(TestCase):
         with t.subTest('passes the options'):
             ret = main(
                 ['tidy', 'shows/x', '--batch', 'b.json', '--cache', 'c',
-                 '--out', 'o']
+                 '--titles', 'held', '--out', 'o']
             )  # fmt: skip
 
             (arguments,) = _tidy.call_args.args
@@ -2137,6 +2137,15 @@ class MainTidyTests(TestCase):
                 (arguments.folder, arguments.cache, arguments.out),
                 ('shows/x', Path('c'), Path('o')),
             )
+            t.assertEqual(arguments.titles, 'held')
+
+        with t.subTest('passes no choice of the titles without --titles'):
+            _tidy.reset_mock()
+
+            main(['tidy', 'shows/x', '--batch', 'b.json', '--out', 'o'])
+
+            (arguments,) = _tidy.call_args.args
+            t.assertIsNone(arguments.titles)
 
         with t.subTest('passes no cache folder without --cache'):
             _tidy.reset_mock()
@@ -2174,6 +2183,7 @@ class TidyTests(TestCase):
             folder='shows/x',
             batch=sentinel.batch,
             cache=Path('cache'),
+            titles='held',
             out=Path('out'),
         )
         tidy = Tidy.return_value
@@ -2198,7 +2208,7 @@ class TidyTests(TestCase):
             t.assertEqual(ret, 0)
             _cache.assert_called_once_with(Path('cache'))
             Tidy.assert_called_once_with(
-                'shows/x', sentinel.batch, _cache.return_value
+                'shows/x', sentinel.batch, _cache.return_value, titles='held'
             )
             tidy.write.assert_called_once_with(Path('out'))
             t.assertEqual(
@@ -2328,6 +2338,7 @@ class TidyTests(TestCase):
             _cache.side_effect = None
             Tidy.reset_mock()
             arguments.folder = 'movies/x'
+            arguments.titles = None
             FilmTidy.return_value.question = 'question: q'
 
             ret = cli._tidy(arguments)
@@ -2337,3 +2348,15 @@ class TidyTests(TestCase):
                 'movies/x', sentinel.batch, _cache.return_value
             )
             Tidy.assert_not_called()
+
+        with t.subTest('stops at a film with a choice of the titles'):
+            _print.reset_mock()
+            arguments.titles = 'held'
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 1)
+            _print.assert_called_once_with(
+                'tidy stopped: --titles is for a show, and a film has no '
+                'episode title: run tidy on movies/x again without --titles'
+            )
