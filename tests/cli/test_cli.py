@@ -2452,6 +2452,45 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
 
+    def test_catalog_nested_too_deep(t) -> None:
+        plan = t.root / 'plan.tsv'
+        plan.write_text('')
+        check_arguments = (
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--catalog', str(t.inputs['catalog']),
+            '--plan',
+        )  # fmt: skip
+        line = (
+            'arrays or tables nested too deep in the catalog; write fewer '
+            'levels\n'
+        )
+        for form, note in (
+            ('arrays', f'note = {"[" * 2000}{"]" * 2000}\n'),
+            ('a key of 900 parts', f'{".".join("a" * 900)} = 1\n'),
+            ('a key of 2000 parts', f'{".".join("a" * 2000)} = 1\n'),
+        ):
+            with t.subTest(form):
+                t.inputs['catalog'].write_text(note + CATALOG)
+
+                ret = run(*t.plan_arguments)
+                checked = run(*check_arguments, str(plan))
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(ret.stdout, f'plan stopped: {line}')
+                t.assertFalse(t.out.exists())
+                t.assertEqual(checked.returncode, 1, checked.stderr)
+                t.assertEqual(checked.stderr, '')
+                t.assertEqual(checked.stdout, f'check stopped: {line}')
+
+        # The way out of the line: fewer levels.
+        t.inputs['catalog'].write_text(f'note = [[1]]\n{CATALOG}')
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_plan_sub_episode_name(t) -> None:
         rule = r"'^Show\\.One\\.'"
         seasons = 'regular_seasons = 1\n'

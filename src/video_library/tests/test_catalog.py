@@ -1644,6 +1644,19 @@ class CatalogTests(TestCase):
         t.assertEqual(ret, _long_number_key.return_value)
         _long_number_key.assert_called_once_with(t.catalog._parsed)
 
+        with t.subTest('raises ValueError on too many levels'):
+            t.catalog.__dict__.pop('_long_key', None)
+            _long_number_key.side_effect = RecursionError
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._long_key
+
+            t.assertEqual(
+                str(caught.exception),
+                'arrays or tables nested too deep in the catalog; write fewer '
+                'levels',
+            )
+
     def test__parsed(t) -> None:
         least = 10**4300
         for name, text, expected in (
