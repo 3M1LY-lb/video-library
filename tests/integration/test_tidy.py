@@ -197,6 +197,10 @@ class TidyTests(TestCase):
                 [(out / name).read_text() for name in NO_ROWS],
                 ['path\n', '', 'path\tsize\texpected\tactual\tresult\n'],
             )
+            t.assertEqual(
+                [(out / name).stat().st_mode & 0o777 for name in NO_ROWS],
+                [0o644, 0o664, 0o664],
+            )
 
 
 class MainTidyTests(TestCase):

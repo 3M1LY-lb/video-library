@@ -1403,7 +1403,10 @@ class TidyTests(TestCase):
     @patch(
         f'{SRC}.Tidy._outputs',
         new_callable=PropertyMock,
-        return_value={'listing.tsv': 'd\t0\tshows/x\n'},
+        return_value={
+            'listing.tsv': 'd\t0\tshows/x\n',
+            'no-streams.tsv': 'path\n',
+        },
     )
     def test_write(
         t, _outputs: PropertyMock, _inside_root: Mock, write_whole: Mock
@@ -1415,13 +1418,26 @@ class TidyTests(TestCase):
             t.tidy.write(out)
 
             out.mkdir.assert_called_once_with(parents=True)
-            out.__truediv__.assert_called_once_with('listing.tsv')
-            write_whole.assert_called_once_with(
-                out.__truediv__.return_value,
-                b'd\t0\tshows/x\n',
-                'listing.tsv',
-                new=True,
-                flags=O_NOFOLLOW,
+            t.assertEqual(
+                out.__truediv__.mock_calls,
+                [call('listing.tsv'), call('no-streams.tsv')],
+            )
+            t.assertEqual(
+                write_whole.mock_calls,
+                [
+                    call(
+                        out.__truediv__.return_value,
+                        data,
+                        name,
+                        new=True,
+                        mode=mode,
+                        flags=O_NOFOLLOW,
+                    )
+                    for name, data, mode in (
+                        ('listing.tsv', b'd\t0\tshows/x\n', None),
+                        ('no-streams.tsv', b'path\n', 0o644),
+                    )
+                ],
             )
 
         with t.subTest('stops on a hidden character of --out'):
