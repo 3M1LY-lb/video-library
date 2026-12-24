@@ -219,6 +219,21 @@ class Drive:
                 f'{error}, then run the command again'
             ) from error
 
+    def _check_length(self, path: str) -> None:
+        """Refuse a path that a call of the system cannot take: with the
+        root it is too long, or a name in it is too long."""
+        raise NotImplementedError
+
+    @property
+    def _path_limit(self) -> int:
+        """The largest length of a path that the system takes."""
+        raise NotImplementedError
+
+    @property
+    def _name_limit(self) -> int:
+        """The largest length of a name on the filesystem of the root."""
+        raise NotImplementedError
+
     def holds(self, path: Path) -> bool:
         """Return whether a path of the tool lies in the root, after each
         link of both resolves.

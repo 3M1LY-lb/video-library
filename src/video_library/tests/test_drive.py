@@ -3,7 +3,7 @@ from os import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, W_OK
 from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch
+from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
 
 from video_library import drive
 
@@ -248,14 +248,18 @@ class DriveTests(TestCase):
             )
 
     @patch(f'{SRC}.named', autospec=True)
+    @patch.object(drive.Drive, '_check_length', autospec=True)
     @patch(f'{SRC}.check_below', autospec=True)
-    def test__refusals(t, check_below: MagicMock, named: MagicMock) -> None:
+    def test__refusals(
+        t, check_below: MagicMock, check_length: MagicMock, named: MagicMock
+    ) -> None:
         with t.subTest('names the full path of the block'):
             with t.drive._refusals('a/b') as ret:
                 pass
 
             t.assertIsNone(ret)
             check_below.assert_called_once_with(PurePosixPath('a/b'))
+            check_length.assert_called_once_with(t.drive, 'a/b')
             t.assertEqual(named.mock_calls[0], call(Path('root/a/b')))
 
         with t.subTest('gives a refusal of the block with a way out'):
@@ -290,6 +294,80 @@ class DriveTests(TestCase):
             with t.assertRaises(OSError) as caught, t.drive._refusals('a'):
                 raise error
             t.assertIs(caught.exception, error)
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
+    @patch.object(drive.Drive, '_name_limit', new_callable=PropertyMock)
+    @patch.object(drive.Drive, '_path_limit', new_callable=PropertyMock)
+    def test__check_length(
+        t,
+        path_limit: PropertyMock,
+        name_limit: PropertyMock,
+        escaped: MagicMock,
+    ) -> None:
+        path_limit.return_value = 11
+        for name, limit, path in (
+            ('passes the longest path', 5, 'ab/cde'),
+            ('counts the characters of a name', 3, 'ééé'),
+        ):
+            with t.subTest(name):
+                name_limit.return_value = limit
+                ret = t.drive._check_length(path)
+                t.assertIsNone(ret)
+
+        way = (
+            'at most 11 bytes with --root: give --root as a shorter path of '
+            'the same folder, or, while the journal holds no line, a plan '
+            'with a shorter name'
+        )
+        for name, path, expected in (
+            ('refuses a longer path', 'ab/cdef',
+             f'path is too long: <ab/cdef>; {way}'),
+            ('counts the bytes of a path', 'ab/cdé',
+             f'path is too long: <ab/cdé>; {way}'),
+            ('refuses a longer name', 'a/bcde',
+             ('path holds a name that is too long: <a/bcde>; at most 3 '
+              'bytes: when the journal holds a line, run undo --real with '
+              'that journal first, with the version of the tool that wrote '
+              'the line, then give a plan with a shorter name and a new '
+              'journal')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                name_limit.return_value = 3
+                with t.assertRaises(drive.BadFile) as caught:
+                    t.drive._check_length(path)
+                t.assertEqual(str(caught.exception), expected)
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test__path_limit(t, os: Mock) -> None:
+        for name, limit, expected in (
+            ('gives the limit of the system', 12, 11),
+            ('gives the limit of the tool without a limit', 0, 4095),
+            ('gives the limit of the tool at an unknown limit', -1, 4095),
+        ):
+            with t.subTest(name):
+                os.reset_mock()
+                os.pathconf.return_value = limit
+
+                ret = t.drive._path_limit
+
+                t.assertEqual(ret, expected)
+                os.pathconf.assert_called_once_with(3, 'PC_PATH_MAX')
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test__name_limit(t, os: Mock) -> None:
+        for name, limit, expected in (
+            ('gives the limit of the filesystem', 143, 143),
+            ('gives the limit of the tool without a limit', 0, 255),
+            ('gives the limit of the tool at an unknown limit', -1, 255),
+        ):
+            with t.subTest(name):
+                os.reset_mock()
+                os.pathconf.return_value = limit
+
+                ret = t.drive._name_limit
+
+                t.assertEqual(ret, expected)
+                os.pathconf.assert_called_once_with(3, 'PC_NAME_MAX')
 
     @patch(f'{SRC}.realpath', autospec=True)
     def test_holds(t, realpath: MagicMock) -> None:

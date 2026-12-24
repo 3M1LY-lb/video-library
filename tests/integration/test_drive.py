@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from tests.integration.test_apply import on_other_device
+from tests.integration.test_apply import on_other_device, path_of, too_long
 from tests.integration.test_files import other_device
 from video_library.drive import Drive, DriveEntry, DriveRefusal
 
@@ -140,6 +140,29 @@ class DriveTests(TestCase):
                     'other device: a/b; put the folder on the device of the '
                     'folder above it, then run the command again',
                 )
+
+        long_path = path_of(t.root, 4096)
+        long_name = f'gone\u2800/{"x" * 256}'
+        for name, path, expected in (
+            ('the longest path', path_of(t.root, 4095), ''),
+            ('a longer path', long_path, too_long(long_path)),
+            (
+                'a long name below a missing folder',
+                long_name,
+                (
+                    'path holds a name that is too long: gone\\u2800/'
+                    f'{"x" * 256}; at most 255 bytes: when the journal holds '
+                    'a line, run undo --real with that journal first, with '
+                    'the version of the tool that wrote the line, then give '
+                    'a plan with a shorter name and a new journal, then run '
+                    'the command again'
+                ),
+            ),
+        ):
+            with t.subTest(name):
+                with t.drive as opened:
+                    ret = opened.refusal(path)
+                t.assertEqual(ret, expected)
 
         with t.subTest('a folder without read permission'):
             (t.root / 'a/b').chmod(0o311)

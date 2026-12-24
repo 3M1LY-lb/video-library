@@ -7,7 +7,7 @@ from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, PropertyMock, patch
 
 from tests.integration.test_files import other_device
 from video_library.apply import DriveRun, Row, RunStopped
@@ -219,6 +219,24 @@ def path_link(path: str) -> str:
     )
 
 
+def path_of(root: Path, size: int) -> str:
+    """Return a path below `root` that is `size` bytes long with `root`.
+    Its last name holds 100 to 199 bytes."""
+    room = size - len(os.fsencode(root)) - 1
+    folders = room // 100 - 1
+    return f'{"d" * 99}/' * folders + 'x' * (room - 100 * folders)
+
+
+def too_long(path: str) -> str:
+    """Return the refusal of a `path` that is too long with the root."""
+    return (
+        f'path is too long: {path}; at most 4095 bytes with --root: give '
+        '--root as a shorter path of the same folder, or, while the journal '
+        'holds no line, a plan with a shorter name, then run the command '
+        'again'
+    )
+
+
 def entry_line(state: str, row: Row) -> str:
     """Return the journal line of one entry."""
     return f'{state}\t{row.action}\t{row.old}\t{row.new}\n'
@@ -250,6 +268,15 @@ class DriveRunTests(TestCase):
         t.base.mkdir()
         t.paths = drive(t.base)
         t.drive_run = t.make(ROWS)
+
+    def long_create(t, root: Path, size: int) -> Row:
+        """Write a preview file, and return its create row. The scratch path
+        of the row is `size` bytes long with `root`."""
+        row = Row('create', '', path_of(root, size - 23), '')
+        preview = t.paths['preview'] / row.new
+        preview.parent.mkdir(parents=True)
+        preview.write_text('files:\n')
+        return row
 
     def dry_undo(t, rows: list[Row]) -> tuple[list[str], str]:
         """Return the lines of a dry run of undo, and its stop or ''."""
@@ -1048,6 +1075,161 @@ class DriveRunTests(TestCase):
                 t.assertEqual(str(caught.exception), folder_link('movies/new'))
                 t.assertEqual(lines, [])
                 t.assertEqual(tree(other), [])
+
+    def test_apply_long_path(t) -> None:
+        root, link = t.root, t.base / 'r'
+        rows = [Row('move', 'Old/a.mkv', path_of(link, 4095), ''), ROWS[1]]
+        line = too_long(rows[0].new)
+        journal = t.paths['journal']
+
+        def assert_line_refused(command: str) -> None:
+            entries = journal.read_text().splitlines(keepends=True)
+            number = entries.index(entry_line('start', rows[0])) + 1
+            t.root = root
+            with t.assertRaises(RunStopped) as caught:
+                list(getattr(t.make(rows), command)(real=True))
+            t.assertEqual(
+                str(caught.exception),
+                f'journal line {number}: {line}; journal {journal}',
+            )
+
+        with t.subTest('a plan with a shorter name, without a journal'):
+            t.assert_refused(rows[0], line)
+            t.assertFalse(journal.exists())
+
+            ret = list(t.make([ROWS[0]]).apply(real=True))
+
+            t.assertEqual(ret, ['move: Old/a.mkv -> shows/x/x.s01e01.mkv'])
+
+        with t.subTest('a shorter root at a line of a resumed run'):
+            t.reset()
+            link.symlink_to(root)
+            t.root = link
+            stop = stop_before('start', rows[1])
+            with (
+                patch.object(
+                    Journal, 'record', autospec=True, side_effect=stop
+                ),
+                t.assertRaises(PowerCut),
+            ):
+                list(t.make(rows).apply(real=True))
+            assert_line_refused('apply')
+            t.root = link
+
+            ret = list(t.make(rows).apply(real=True))
+
+            t.assertEqual(
+                ret,
+                [
+                    'done before: Old/a.mkv',
+                    'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
+                ],
+            )
+
+        with t.subTest('a shorter root at an undo'):
+            assert_line_refused('undo')
+            t.root = link
+
+            list(t.make(rows).undo(real=True))
+
+            t.assertEqual((root / 'Old/a.mkv').read_bytes(), b'aaaa')
+
+    @patch.object(
+        Drive, '_name_limit', new_callable=PropertyMock, return_value=20
+    )
+    def test_apply_long_name(t, name_limit: PropertyMock) -> None:
+        # Each command needs the drive as the command before it leaves it.
+        name = 'x' * 21
+        rows = [ROWS[0], Row('move', 'Old/a.srt', f'shows/x/{name}', '')]
+        with t.assertRaises(RunStopped) as caught:
+            list(t.make(rows).apply(real=True))
+
+        t.assertEqual(
+            str(caught.exception),
+            f'path holds a name that is too long: shows/x/{name}; at most 20 '
+            'bytes: when the journal holds a line, run undo --real with that '
+            'journal first, with the version of the tool that wrote the line, '
+            'then give a plan with a shorter name and a new journal, then run '
+            'the command again',
+        )
+        t.assertTrue((t.root / 'shows/x/x.s01e01.mkv').is_file())
+
+        list(t.make(rows).undo(real=True))
+        t.paths['journal'] = t.base / 'new-journal'
+        ret = list(t.make(ROWS[:2]).apply(real=True))
+
+        t.assertEqual(
+            ret,
+            [
+                'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+                'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
+            ],
+        )
+
+    def test_undo_long_scratch_path(t) -> None:
+        # Each command needs the drive as the command before it leaves it.
+        root, link, journal = t.root, t.base / 'r', t.paths['journal']
+        link.symlink_to(root)
+        before = tree(root)
+        row = t.long_create(link, 4095)
+        folder, _, name = row.new.rpartition('/')
+        scratch = f'{folder}/.{name}.video-library-partial'
+        t.root = link
+        run = t.make([row])
+        with (
+            patch(
+                'video_library.apply.rename',
+                autospec=True,
+                # The probe takes the first rename.
+                side_effect=[FileExistsError, PowerCut],
+            ),
+            t.assertRaises(PowerCut),
+        ):
+            list(run.apply(real=True))
+        t.assertIn(scratch, tree(link))
+        entries = journal.read_text()
+        t.root = root
+
+        with t.assertRaises(RunStopped) as caught:
+            list(t.make([row]).undo(real=True))
+
+        t.assertEqual(
+            str(caught.exception),
+            f'journal line {entries.count(chr(10))}: {too_long(scratch)}; '
+            f'journal {journal}',
+        )
+        t.assertEqual(journal.read_text(), entries)
+        t.root = link
+        list(t.make([row]).undo(real=True))
+        t.assertEqual(tree(root), before)
+
+    def test_failures_scratch_path(t) -> None:
+        root, link = t.root, t.base / 'r'
+        for size, refused in ((4094, False), (4095, False), (4096, True)):
+            with t.subTest(size):
+                t.reset()
+                row = t.long_create(root, size)
+                folder, _, name = row.new.rpartition('/')
+                scratch = f'{folder}/.{name}.video-library-partial'
+
+                ret = t.make([row]).failures
+
+                expected = [too_long(scratch)] if refused else []
+                t.assertEqual(ret, expected)
+
+        with t.subTest('passes a create row that is done'):
+            t.reset()
+            link.symlink_to(root)
+            row = t.long_create(link, 4095)
+            t.root = link
+            list(t.make([row]).apply(real=True))
+            t.root = root
+
+            ret = t.make([row]).failures
+
+            t.assertEqual(ret, [])
+            list(t.make([row]).undo(real=True))
+            t.assertFalse((root / row.new).exists())
 
     def test_apply_unreadable_folder(t) -> None:
         (t.root / 'Old').chmod(0o311)
