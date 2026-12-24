@@ -2525,6 +2525,11 @@ def _rootless_note(count: int, empty: int) -> str:
     )
 
 
+def _lost_clause(keys: list[tuple[str, str]]) -> str:
+    """Return the clause of the note on the lost code keys."""
+    raise NotImplementedError
+
+
 def _valueless_note(count: int) -> str:
     """Return the note of the `count` videos whose entry in a new INFO.yaml
     holds no value."""

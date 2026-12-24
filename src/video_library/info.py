@@ -888,6 +888,11 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     return None
 
 
+def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
+    """Return the range key or the folder key of the file of `item`."""
+    raise NotImplementedError
+
+
 def code_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys` that is a code of an episode of the file of
     `item`, or None: the key of the fewest episodes, and the first of 2 such

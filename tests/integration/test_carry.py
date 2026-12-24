@@ -188,6 +188,25 @@ def batch_inputs(base: Path, info: str) -> dict[str, Path]:
     return paths
 
 
+def dropped_notes(valueless: int, keys: tuple[str, ...]) -> list[str]:
+    """Return the note of a plan that writes `valueless` entries without a
+    value and drops the values of the code keys `keys`."""
+    parts = []
+    if valueless:
+        videos = 'video' if valueless == 1 else 'videos'
+        parts.append(
+            'plan writes an INFO.yaml entry without a value for '
+            f'{valueless} {videos}'
+        )
+    if keys:
+        words = 'key' if len(keys) == 1 else 'keys'
+        parts.append(
+            f'plan drops the entry or the CRC32 value of {len(keys)} '
+            f'episode-code {words} of an old INFO.yaml'
+        )
+    return ['note: ' + '; '.join(parts)] if parts else []
+
+
 def plan_of(
     inputs: dict[str, Path], folder: str
 ) -> tuple[InfoText, list[object]]:
@@ -996,6 +1015,114 @@ class CarriedValuesTests(TestCase):
 
             t.assertEqual(new.crc32, {'S01E01': 'AAAAAAA1'})
             t.assertEqual(problems, [])
+
+    def test_code_key_answers(t) -> None:
+        def block(key: str, group: str = 'A') -> str:
+            return f'  {key}:\n    source: x\n    group: {group}\n'
+
+        def values(*pairs: tuple[str, int]) -> str:
+            lines = [f"  {key}: 'AAAAAAA{digit}'\n" for key, digit in pairs]
+            return ''.join(
+                ['crc32:\n', *lines, 'crc32_verified: 2001-01-01\n']
+            )
+
+        def both(key: str) -> str:
+            return block(key) + values((key, 1))
+
+        old = 'x.s01e0{}.old.mkv'
+        two, pair = 'X.S01E02-GRP.mkv', 'X.S01E02E03-GRP.mkv'
+        both_kept = '  x.s01e02.grp.mkv:\n' + both('s01e02')
+        both_exact = (
+            block('x.s01e02.grp.copy1.mkv')
+            + block('x.s01e02e03.grp.copy2.mkv', 'B')
+            + values(
+                ('x.s01e02.grp.copy1.mkv', 1), ('x.s01e02e03.grp.copy2.mkv', 2)
+            )
+        )
+        for label, info, kept, videos, expected, valueless, lost in (
+            ('a key of 2 episodes, a video of each', both('s01e02e03'), '',
+             (two, 'X.S01E03-GRP.mkv'),
+             '  s01e02-s01e03:\n', 2,
+             ('s01e02e03',)),
+            ('a kept key of 2 episodes, a video of each', both('s01e02e03'),
+             's01e02e03', (two, 'x.s01e03.mkv'),
+             '  x.s01e02.grp.mkv:\n' + both('s01e02e03'), 1, ()),
+            ('a removed video of the same episode', both('s01e02'), '',
+             (two, old.format(2)), '  x.s01e02.grp.mkv:\n', 1, ('s01e02',)),
+            ('a removed video beside a kept key', both('s01e02'), 's01e02',
+             (two, old.format(2), 'x.s01e05.mkv'), both_kept, 1, ()),
+            ('a video between the 2 episodes of a key', both('s01e01e05'), '',
+             ('X.S01E03-GRP.mkv',), '  x.s01e03.grp.mkv:\n', 1,
+             ('s01e01e05',)),
+            ('a code key and a range key around it',
+             block('s01e01e03') + block('s01e01-s01e03', 'B'), '', (two,),
+             block('x.s01e02.grp.mkv', 'B'), 0, ('s01e01e03',)),
+            ('2 keys of 1 same episode',
+             block('s01e02') + block('s01e02e03', 'B')
+             + values(('s01e02', 1), ('s01e02e03', 2)), '', (two, pair),
+             both_exact, 0, ()),
+            ('2 keys of 1 same episode in the other order',
+             block('s01e02e03', 'B') + block('s01e02')
+             + values(('s01e02e03', 2), ('s01e02', 1)), '', (two, pair),
+             both_exact, 0, ()),
+            ('a kept video of the same episode', both('s01e02'), 's01e02',
+             (two, 'x.s01e02.mkv'),
+             '  x.s01e02.grp.copy1.mkv:\n' + both('s01e02'), 1, ()),
+            ('2 copies of 1 episode', both('s01e02'), '',
+             (two, 'X.S01E02-OLD.mkv'),
+             '  x.s01e02.grp.copy1.mkv:\n  x.s01e02.old.copy2.mkv:\n', 2,
+             ('s01e02',)),
+            ('a key of 3 episodes', both('s01e01e02e03'), '',
+             ('X.S01E01E02E03-GRP.mkv',), both('x.s01e01e02e03.grp.mkv'), 0,
+             ()),
+            ('a key of 3 episodes, a video of 2', both('s01e01e02e03'), '',
+             (pair,), '  x.s01e02e03.grp.mkv:\n', 1, ('s01e01e02e03',)),
+            ('a video with a range in its name', both('s01e02'), '',
+             ('X.S01E02-E03-GRP.mkv',), '  x.s01e02e03.grp.mkv:\n', 1,
+             ('s01e02',)),
+            ('a key of 1 episode of 2 videos', both('s01e02'), '',
+             (pair, 'X.S01E03-GRP.mkv'),
+             '  x.s01e02e03.grp.copy1.mkv:\n  x.s01e03.grp.copy2.mkv:\n', 2,
+             ('s01e02',)),
+            ('2 removed videos of 1 episode',
+             block('s01e01') + both('s01e02'), '',
+             ('X.S01E01-GRP.mkv', old.format(2), 'x.s01e02.b.old.mkv'),
+             block('x.s01e01.grp.mkv'), 0, ()),
+            ('a kept video with only a CRC32 value',
+             block('s01e01') + values(('s01e02', 1)), '',
+             ('X.S01E01-GRP.mkv', 'x.s01e02.mkv'), block('x.s01e01.grp.mkv'),
+             0, ('s01e02',)),
+        ):  # fmt: skip
+            with t.subTest(label):
+                keep = f"kept_entries = ['{kept}']\n" if kept else ''
+                catalog = KEPT_CATALOG.replace(
+                    "kept_entries = ['s01e02']\n", keep
+                ).replace('/Show\\.X\\.S01E01-GRP', '/X')
+                removed = (
+                    "\n[[rule]]\nmatch = 'old\\.mkv\\Z'\naction = 'remove'\n"
+                )
+                base = t.base / label.replace(' ', '-')
+                files = tuple(f'shows/x/{name}' for name in videos)
+                inputs = inputs_of(
+                    base,
+                    f'files:\n{info}',
+                    removed + catalog,
+                    ('shows/x/INFO.yaml', *files),
+                )
+
+                ret = write_plan(
+                    **inputs, verified_on='2001-02-03', out=base / 'plan'
+                )
+                check = check_plan(
+                    inputs['listing'],
+                    base / 'plan/plan.tsv',
+                    catalog=inputs['catalog'],
+                )
+
+                new = base / 'plan/preview/shows/x/INFO.yaml'
+                t.assertEqual(new.read_text(), f'files:\n{expected}')
+                t.assertEqual(ret.notes, dropped_notes(valueless, lost))
+                t.assertEqual(check.problems, [])
 
     def test_kept_dates(t) -> None:
         files = (

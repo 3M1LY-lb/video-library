@@ -1148,9 +1148,14 @@ class LibraryTests(TestCase):
 
         t.assertEqual(ret, [nfos['without_a_root.nfo']])
 
+    @patch(f'{SRC}._lost_clause', autospec=True)
     @patch(f'{SRC}._valueless_note', autospec=True)
-    def test__valueless_notes(t, valueless_note: Mock) -> None:
+    def test__valueless_notes(
+        t, valueless_note: Mock, lost_clause: Mock
+    ) -> None:
         t.library._info_renewal = Mock(spec=library.InfoRenewal)
+        t.library._carryover = Mock(spec=['lost_code_keys'], lost_code_keys=[])
+        valueless_note.return_value = '<valueless note>'
         with t.subTest('no line without such a video'):
             t.library._info_renewal.valueless_count = 0
 
@@ -1168,6 +1173,22 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, [valueless_note.return_value])
                 valueless_note.assert_called_once_with(count)
+
+        lost_clause.return_value = '<lost clause>'
+        for count, expected in (
+            (0, 'note: <lost clause>'),
+            (2, '<valueless note>; <lost clause>'),
+        ):
+            with t.subTest('one line in all with a lost key', count=count):
+                lost_clause.reset_mock()
+                t.library.__dict__.pop('_valueless_notes', None)
+                t.library._info_renewal.valueless_count = count
+                t.library._carryover.lost_code_keys = [('x', 's01e01')]
+
+                ret = t.library._valueless_notes
+
+                t.assertEqual(ret, [expected])
+                lost_clause.assert_called_once_with([('x', 's01e01')])
 
     def test__language_notes(t) -> None:
         t.library._subtitle_placements = {
@@ -6659,6 +6680,24 @@ class RootlessNoteTests(TestCase):
                     f'note: plan removes {files} without an XML root element '
                     f'({empty} empty): a damaged file looks the same; see the '
                     'remove rows',
+                )
+
+
+class LostClauseTests(TestCase):
+    """Unit tests for video_library.library._lost_clause."""
+
+    def test_counts_the_keys(t) -> None:
+        for count, keys in (
+            (1, '1 episode-code key'),
+            (2, '2 episode-code keys'),
+        ):
+            with t.subTest(count=count):
+                ret = library._lost_clause([('shows/x', 's01e01')] * count)
+
+                t.assertEqual(
+                    ret,
+                    f'plan drops the entry or the CRC32 value of {keys} of an '
+                    'old INFO.yaml',
                 )
 
 

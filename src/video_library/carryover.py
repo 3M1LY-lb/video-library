@@ -705,6 +705,30 @@ class Carryover:
         )
 
     @cached_property
+    def lost_code_keys(self) -> list[tuple[str, str]]:
+        """The library folder and the key of each lost code key."""
+        raise NotImplementedError
+
+    def _takes_alone(self, path: str, key: str, keys: Collection[str]) -> bool:
+        """Return whether one video alone takes the values of a code key."""
+        raise NotImplementedError
+
+    def _code_key(self, path: str, keys: Collection[str]) -> str | None:
+        """Return the code key of exactly the episodes of one video."""
+        raise NotImplementedError
+
+    def _code_videos(
+        self, folder: str, key: str, keys: Collection[str]
+    ) -> list[str]:
+        """Return the listed videos that answer a code key."""
+        raise NotImplementedError
+
+    @cached_property
+    def _episode_videos(self) -> dict[tuple[str, frozenset[Code]], list[str]]:
+        """The listed videos by their library folder and episodes."""
+        raise NotImplementedError
+
+    @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
         """The old CRC32 value (`_crc32_key`) and its test date that follow
         each renamed or moved video and each renamed kept file to its new

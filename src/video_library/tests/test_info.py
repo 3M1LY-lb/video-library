@@ -1608,6 +1608,7 @@ class InfoTextTests(TestCase):
     def test_refuse_twin_keys(t, entries: Mock, crc32: Mock) -> None:
         entries.return_value = {
             's01e01': '', 's01e02': '', 'x.S01E01.mkv': '', 's01-s02': '',
+            's01e01e03': '', 's01e01-s01e03': '',
         }  # fmt: skip
         crc32.return_value = {'S01E01': '', 'x.s01e01.mkv': ''}
 
@@ -1624,6 +1625,11 @@ class InfoTextTests(TestCase):
              'keys S01-S02 and s01-s02'),
             ('2 letter cases under crc32', crc32, ('s01e01', 'S01E01'),
              'crc32 keys s01e01 and S01E01'),
+            ('2 orders of the codes', entries, ('s01e02e03', 's01e03e02'),
+             'keys s01e02e03 and s01e03e02'),
+            ('a code of each episode of a range', entries,
+             ('s01e01e02', 's01e01-s01e02'),
+             'keys s01e01e02 and s01e01-s01e02'),
         ):  # fmt: skip
             with t.subTest(name):
                 entries.return_value = crc32.return_value = {}
@@ -2270,9 +2276,6 @@ class EntryKeyTests(TestCase):
             ('takes the key of the folder of a file without a code',
              InfoItem('x.clip.mkv', None, {}, '', False, 'extras'),
              'extras'),
-            ('takes no key for a copy of an episode',
-             InfoItem('x.s01e02.copy1.mkv', (1, 2), {}, '', False, copy=True),
-             None),
             ('takes no key of another file',
              InfoItem('x.s09e10.mkv', (9, 10), {}, '', False),
              None),
@@ -2286,13 +2289,33 @@ class EntryKeyTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class WideKeyTests(TestCase):
+    """Unit tests for video_library.info.wide_key."""
+
+    def test_wide_key(t) -> None:
+        keys = ['s01e02', 's01e01-s01e03', 'extras']
+        new = InfoItem('x.s01e02.mkv', (1, 2), {}, '', False, 'extras')
+        for name, item, expected in (
+            ('takes a range key and no code key', new, 's01e01-s01e03'),
+            ('takes the key of the folder', new._replace(code=(1, 4)),
+             'extras'),
+            ('takes no key for a copy', new._replace(copy=True), None),
+            ('takes no key of another folder',
+             new._replace(code=None, folder='s01'), None),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = info.wide_key(keys, item)
+
+                t.assertEqual(ret, expected)
+
+
 class CodeKeyTests(TestCase):
     """Unit tests for video_library.info.code_key."""
 
     def test_code_key(t) -> None:
         keys = [
             's01-s02', 'S01E02', 's01e03', 'x.s01e04.mkv', 's02e02e03',
-            's02e02',
+            's02e02', 's03e01e03',
         ]  # fmt: skip
         for name, new, expected in (
             ('takes the first key of an episode of the file',
@@ -2304,8 +2327,8 @@ class CodeKeyTests(TestCase):
             ('takes no range key and no file name',
              InfoItem('x.s01e04.mkv', (1, 4), {}, '', False),
              None),
-            ('takes no key for a copy of an episode',
-             InfoItem('x.s01e02.copy1.mkv', (1, 2), {}, '', False, copy=True),
+            ('takes no key of the episodes around the file',
+             InfoItem('x.s03e02.mkv', (3, 2), {}, '', False),
              None),
         ):  # fmt: skip
             with t.subTest(name):
