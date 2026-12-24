@@ -231,7 +231,8 @@ def check_plan(
     ValueError
         The listing reader refuses the listing, `SaveFile` refuses the save
         file, a table or the catalog is not UTF-8, `Catalog` refuses the TOML
-        text or a table of the catalog, or `resolve_preview` refuses `preview`.
+        text or a table of the catalog, `resolve_preview` refuses `preview`, or
+        the save file of `library` cannot be read or is not valid.
     """
     if plan.is_dir():
         raise IsADirectoryError(
@@ -250,10 +251,25 @@ def check_plan(
     lines = table_lines(plan)
     standing = None
     if library is not None:
+        _read_library(library)
         standing = Standing(library, PlanRows(table_rows(lines)))
     return PlanCheck(
         drive, lines, own_preview, second, rules, option, standing
     )
+
+
+def _read_library(library: SaveFile) -> None:
+    """Read the save file of `--library`, so that a stop names the option.
+
+    Raises
+    ------
+    ValueError
+        The save file cannot be read, or `SaveFile` refuses it.
+    """
+    try:
+        _ = library.files
+    except (OSError, ValueError) as error:
+        raise ValueError(f'--library: {error}') from error
 
 
 def import_listing(listing: Path, batch: Path) -> SaveFile:
