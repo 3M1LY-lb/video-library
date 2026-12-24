@@ -3,6 +3,8 @@
 from functools import cached_property
 from pathlib import Path
 
+from .table import header_fault, row_fields
+
 DAMAGE_MARKS = (
     ('TRUNCATED', 'truncated'),
     ('short copy', 'short copy'),
@@ -10,6 +12,7 @@ DAMAGE_MARKS = (
 )
 # The results that a row of the CRC32 table can hold.
 _CRC32_RESULTS = ('ok', 'mismatch')
+_CRC32_COLUMNS = ('path', 'size', 'expected', 'actual', 'result')
 
 
 class DamageRecord:
@@ -42,10 +45,11 @@ class Crc32Table:
         Raises
         ------
         ValueError
-            A result is another text.
+            The table is out of form, or a result is another text.
         """
-        _, *lines = self._lines
-        rows = (line.split('\t') for line in lines)
+        if self._fault:
+            raise ValueError(self._fault)
+        rows = self._fields.values()
         results = {path: result for path, _, _, _, result in rows}
         for path, result in results.items():
             if result not in _CRC32_RESULTS:
@@ -60,17 +64,31 @@ class Crc32Table:
     def _fault(self) -> str:
         """The stop text of the first fault of the table, empty for a table
         in form."""
-        raise NotImplementedError
+        if self._header_fault:
+            return self._header_fault
+        for number, fields in self._fields.items():
+            if len(fields) < len(_CRC32_COLUMNS):
+                return (
+                    f'line {number} of the crc32 file lacks a field; give the '
+                    'row a field for each column: ' + ', '.join(_CRC32_COLUMNS)
+                )
+            if len(fields) > len(_CRC32_COLUMNS):
+                return (
+                    f'line {number} of the crc32 file holds more than '
+                    f'{len(_CRC32_COLUMNS)} fields; remove the extra tab or '
+                    'field'
+                )
+        return ''
 
     @cached_property
     def _header_fault(self) -> str:
         """The stop text of a header line without a name, or empty."""
-        raise NotImplementedError
+        return header_fault('crc32', self._lines, _CRC32_COLUMNS)
 
     @cached_property
     def _fields(self) -> dict[int, list[str]]:
         """The fields of each row, by line number. An empty line is no row."""
-        raise NotImplementedError
+        return row_fields(self._lines)
 
 
 def _reason(evidence: str) -> str:

@@ -844,10 +844,18 @@ changes no mode and no owner.
   evidence of each damaged file. A line feed ends each line, and no other
   character ends a line.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
-  A line feed ends each line, and no other character ends a line.
+  A line feed ends each line, and no other character ends a line. An empty
+  line below the header line is no row, and the tool skips it.
   `plan` stops at a result other than `ok` or `mismatch`, such as
   `bad CRC32 result: 'ok\r'; path movies/film.2001/film.2001.mkv in
   crc32.tsv; a result is mismatch or ok`.
+  `plan` also stops at a table out of form. Each stop line and its remedy:
+  - `line 1 of the crc32 file is empty; give it the columns: path, size,
+    expected, actual, result`: write the header line.
+  - `line <n> of the crc32 file lacks a field; give the row a field for each
+    column: path, size, expected, actual, result`: add the field.
+  - `line <n> of the crc32 file holds more than 5 fields; remove the extra
+    tab or field`: do so.
 - Each read of a table, of the catalog or of a text copy stops at a
   symbolic link and at a file that is not a regular file. A table and the
   catalog hold at most 32 MiB each. The streams file of `add` holds at most
