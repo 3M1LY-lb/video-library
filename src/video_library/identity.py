@@ -838,7 +838,7 @@ class Identity:
         the folder."""
         return [
             record_fields(
-                f'question: the film folder holds the folder {name}: '
+                'question: the film folder holds another folder: '
                 '--label <word>',
                 path=f'{self._replaced_folder}/{name}',
             )
