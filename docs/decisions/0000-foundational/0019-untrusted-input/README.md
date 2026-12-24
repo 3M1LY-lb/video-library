@@ -13,4 +13,5 @@ run inside its root.
 | 0023 | [Open by folder descriptor, follow no link, and stay on 1 device](0023-stay-in-the-tree.md) |
 | 0064 | [Start the stream reader in a sandbox, by a fixed path](0064-stream-reader-in-a-sandbox.md), changed in part by 0074 |
 | 0068 | [Change only the plan folder that the run made](0068-change-only-the-made-folder.md) |
+| 0069 | [Keep an outside value out of the words of the tool](0069-value-out-of-the-words.md) |
 | 0074 | [Refuse the 3 key calls of the kernel in the stream reader](0074-no-key-calls-in-the-reader.md) |
