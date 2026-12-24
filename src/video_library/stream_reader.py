@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import suppress
 from enum import StrEnum
 from functools import cached_property
-from json import loads
+from json import dumps, loads
 from select import POLLIN, poll
 from signal import SIGKILL
 from stat import S_ISREG, S_ISUID
@@ -622,7 +622,40 @@ class StreamCells(NamedTuple):
     def in_form(self) -> bool:
         """Whether the reader can write these cells: a report that holds
         them gives them back."""
-        raise NotImplementedError
+        try:
+            return _Report(self._report, name='', size=0).cells == self
+        except _Failed:
+            return False
+
+    @property
+    def _report(self) -> bytes:
+        """The JSON report that holds these cells, with a video track only
+        for a cell of it."""
+        general = {'FileSize': '0', 'Format': self.container}
+        video = {
+            'Format': self.video_format,
+            'Width': self.width,
+            'Height': self.height,
+            'BitDepth': self.bit_depth,
+            'HDR_Format': self.hdr_format,
+        }
+        tracks = [
+            {'@type': 'General', **general},
+            *([{'@type': 'Video', **video}] if any(video.values()) else []),
+            *self._audio_tracks,
+        ]
+        media = {'@ref': '', 'track': tracks}
+        return dumps({'media': media}).encode('ascii')
+
+    @property
+    def _audio_tracks(self) -> list[dict[str, str]]:
+        """The audio tracks of the report that holds these cells."""
+        names = ('Language', 'Format', 'Channels', 'Title')
+        cells = self.audio.split(' | ') if self.audio else []
+        return [
+            {'@type': 'Audio', **dict(zip(names, cell.split(':', 3)))}
+            for cell in cells
+        ]
 
 
 class Reading(NamedTuple):
