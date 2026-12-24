@@ -25,6 +25,7 @@ from video_library.tmdb import (
     _object_problems,
     _opened,
     _problems_of,
+    _real_title,
     _renamed,
     _season_record,
     _shown_value,
@@ -1504,7 +1505,12 @@ class EntryTests(TestCase):
 
         t.assertEqual(ret, 2)
 
-    def test_episodes(t) -> None:
+    @patch(
+        f'{SRC}._real_title',
+        autospec=True,
+        side_effect=lambda title: f'<{title}>',
+    )
+    def test_episodes(t, _real_title: Mock) -> None:
         t.entry._document = {
             'facts': {
                 'seasons': [
@@ -1521,7 +1527,7 @@ class EntryTests(TestCase):
 
         ret = t.entry.episodes
 
-        t.assertEqual(ret, {(1, 1): 'f1', (1, 2): ''})
+        t.assertEqual(ret, {(1, 1): '<f1>', (1, 2): '<>'})
 
 
 class PinsTests(TestCase):
@@ -2222,6 +2228,37 @@ class SeasonRecordTests(TestCase):
             record.assert_called_once_with(
                 'season', number=0, name=None, episodes=0
             )
+
+
+class RealTitleTests(TestCase):
+    """Unit tests for video_library.tmdb._real_title."""
+
+    def test_placeholder(t) -> None:
+        for title in (
+            'Episode 5',
+            'episode 05',
+            'EPISODE 105',
+            ' Episode 5 ',
+            'Episode  5',
+        ):
+            with t.subTest(title):
+                ret = _real_title(title)
+                t.assertEqual(ret, '')
+
+    def test_real_title(t) -> None:
+        for title in (
+            '',
+            'Pilot',
+            'Episode',
+            'Episode Five',
+            'Episode5',
+            'Episode 5: The End',
+            'The Episode 5',
+            'Episode \u0665',
+        ):
+            with t.subTest(title):
+                ret = _real_title(title)
+                t.assertEqual(ret, title)
 
 
 class EpisodeRecordTests(TestCase):

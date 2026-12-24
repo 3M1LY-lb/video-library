@@ -1891,7 +1891,7 @@ class TidyTests(TestCase):
         return_value='show = "x"\n',
     )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    @patch.object(tidy.Tidy, '_whole_title', autospec=True, return_value='')
+    @patch.object(tidy.Tidy, '_whole_title', autospec=True, return_value=None)
     def test__video_step(
         t, _whole_title: Mock, _entry: PropertyMock, _show_keys: Mock
     ) -> None:
@@ -1948,6 +1948,15 @@ class TidyTests(TestCase):
                 ret, tidy._Step('title', KEYS + title, title='Pilot One')
             )
 
+        with t.subTest('gives 2 episodes without a title an empty title'):
+            _whole_title.reset_mock()
+            t.tidy._episodes = {(1, 1): ''}
+            _whole_title.return_value = ''
+
+            ret = t.tidy._video_step(placement_of('episode', 1, 1, 2))
+
+            t.assertEqual(ret, tidy._Step('title', KEYS + 'title = ""\n'))
+
     @patch(f'{SRC}.WholeTitle', autospec=True)
     @patch(
         f'{SRC}.episode_codes', autospec=True, return_value=[(1, 1), (1, 2)]
@@ -1964,7 +1973,7 @@ class TidyTests(TestCase):
 
         t.assertEqual(ret, 'Whole')
         episode_codes.assert_called_once_with(placement)
-        WholeTitle.assert_called_once_with(['Pilot One', ''])
+        WholeTitle.assert_called_once_with(['Pilot One', None])
 
     @patch(f'{SRC}.symbol_note', autospec=True)
     @patch(f'{SRC}.Tidy._titles', new_callable=PropertyMock)

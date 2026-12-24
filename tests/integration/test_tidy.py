@@ -2996,8 +2996,8 @@ class SymbolNotePlanTests(TestCase):
 
 
 class WholeTitlePlanTests(TestCase):
-    """Integration tests for the title of a video of 2 episodes of
-    video_library.tidy, with video_library.cli.main."""
+    """Integration tests for the title of a video of video_library.tidy,
+    with video_library.cli.main."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -3023,6 +3023,30 @@ class WholeTitlePlanTests(TestCase):
                 ('A', 'B'),
                 'Show.X.S01E01E02-GRP.avi',
                 ['move', 'show.x.s01e01e02.a.avi', 'two-codes.1'],
+            ),
+            (
+                'no title for a placeholder',
+                ('A', 'Episode 2'),
+                'Show.X.S01E02-GRP.avi',
+                ['move', 'show.x.s01e02.avi', ''],
+            ),
+            (
+                'a new name for a held placeholder',
+                ('A', 'Episode 2'),
+                'show.x.s01e02.episode.2.avi',
+                ['move', 'show.x.s01e02.avi', ''],
+            ),
+            (
+                'no title for 2 placeholders',
+                ('Episode 1', 'Episode 2'),
+                'Show.X.S01E01E02-GRP.avi',
+                ['move', 'show.x.s01e01e02.avi', ''],
+            ),
+            (
+                'a ruling for a title after a placeholder',
+                ('Episode 1', 'B'),
+                'Show.X.S01E01E02-GRP.avi',
+                ['move', 'show.x.s01e01e02.avi', 'two-codes.1'],
             ),
         ):
             with t.subTest(label):

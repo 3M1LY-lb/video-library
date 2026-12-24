@@ -1310,6 +1310,12 @@ def _season_record(season: dict[str, Any]) -> str:
     )
 
 
+def _real_title(title: str) -> str:
+    """Return the episode title `title`, or '' for a placeholder such as
+    `Episode 5`."""
+    raise NotImplementedError
+
+
 def _episode_record(season: int, episode: dict[str, Any]) -> str:
     """Return the record of the episode `episode` of the season
     `season`."""
