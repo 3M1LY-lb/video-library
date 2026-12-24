@@ -11,6 +11,7 @@ class FilmFolderTests(TestCase):
 
     def setUp(t) -> None:
         t.cache = Mock(spec=film_folder.Cache)
+        t.cache.is_pinned.return_value = False
         t.film_folder = film_folder.FilmFolder('F1 (2001)', t.cache)
 
     def test_title(t) -> None:
@@ -73,6 +74,15 @@ class FilmFolderTests(TestCase):
 
                 t.assertIs(caught.exception, stop)
                 t.cache.find.assert_not_called()
+
+        with t.subTest('finds the film of a pin of the whole name'):
+            t.cache.is_pinned.return_value = True
+
+            ret = t.film_folder.id
+
+            t.assertEqual(ret, 1001)
+            t.cache.find.assert_called_once_with('movie', 'F1 (2001)', None)
+            t.cache.is_pinned.assert_called_with('movie', 'F1 (2001)')
 
     def test_holds(t) -> None:
         found = PropertyMock()
@@ -149,6 +159,19 @@ class FilmFolderTests(TestCase):
 
             t.assertIs(ret, other_year.return_value)
             other_year.assert_called_once_with(t.film_folder, entry)
+
+        found.side_effect = None
+        t.cache.is_pinned.return_value = True
+        for label, ident, holds in (
+            ('takes a pin of the whole name at another year', 1001, True),
+            ('tells a pin of the whole name to another film', 1002, False),
+        ):
+            with t.subTest(label):
+                found.return_value = ident
+
+                ret = t.film_folder.holds(entry)
+
+                t.assertIs(ret, holds)
 
     @patch(f'{SRC}.held_entries', autospec=True)
     def test__holds_other_year(t, held_entries: Mock) -> None:

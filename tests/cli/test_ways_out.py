@@ -338,6 +338,19 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_identify_film_pinned_whole_name(t) -> None:
+        t.enter('lookup pin --kind film --name old.name.2001 --id 1001')
+        t.assert_film_way(
+            ['movies/old.name.2001'],
+            'question: the library holds the film at another name: run tidy '
+            'on it first\tpath=movies/old.name.2001\t',
+        )
+
+        ret = t.tidy_film('old.name.2001')
+
+        t.assert_settled(ret)
+        t.assert_film_settled(['movies/film.x.2001'])
+
     def test_identify_film_joined(t) -> None:
         facts = {'title': 'Word$Word', 'year': 2001}
         arrival = ('Word.Word.2001', '--label', 'extended')
