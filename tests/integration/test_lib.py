@@ -5695,6 +5695,74 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(str(caught.exception), expected)
 
+    def test_kept_video_of_the_name_of_a_new_video(t) -> None:
+        keep = "[[rule]]\nmatch = '^(shows|movies)/'\naction = 'keep'\n"
+        extra = (
+            "[[rule]]\nmatch = '^shows/x/extras/'\nshow = 'x'\n"
+            'regular_seasons = 1\nextra = true\n'
+        )
+        film = "[[rule]]\nmatch = '^New/'\nmovie = 'f.2001'\n"
+        t.inputs['streams'].write_text(f'{STREAM_HEADER}\n')
+        for name, files, rule, info, way in (
+            (
+                'an extra',
+                [
+                    'shows/x/extras/Pilot S01E01.mkv',
+                    'shows/x/Pilot S01E01.mkv',
+                ],
+                extra,
+                'shows/x/INFO.yaml',
+                ('name', 'pilot.clip'),
+            ),
+            (
+                'a film',
+                ['New/F.mkv', 'movies/f.2001/extras/f.2001.mkv'],
+                film,
+                'movies/f.2001/INFO.yaml',
+                ('label', 'extended'),
+            ),
+        ):
+            with t.subTest(f'stops at {name}, and plans after the way out'):
+                key, value = way
+                out = t.out.parent / key
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(f'{rule}\n{keep}')
+
+                # Two cycles, because the way out changes the catalog.
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'files of one name in {info}: {files[0]}, {files[1]}; '
+                    'the plan keeps the second file; give the first a rule '
+                    f'with the key {key}',
+                )
+
+                t.inputs['catalog'].write_text(
+                    f"{rule}{key} = '{value}'\n\n{keep}"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+                ret = check_plan(t.inputs['listing'], out / 'plan.tsv')
+
+                t.assertEqual(ret.problems, [])
+
+        with t.subTest('plans extras under the one key of their folder'):
+            out = t.out.parent / 'folder-key'
+            files = [
+                'shows/x/Pilot S01E01.mkv',
+                'shows/x/extras/Clip.mkv',
+                'shows/x/extras/Pilot S01E01.mkv',
+            ]
+            t.inputs['listing'].write_text(listing_of(files))
+            t.inputs['catalog'].write_text(f'{extra}\n{keep}')
+
+            write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+
+            ret = (out / 'preview/shows/x/INFO.yaml').read_text()
+            t.assertEqual(ret, 'files:\n  extras:\n')
+
     def test_kept_video_with_the_name_of_another_file(t) -> None:
         pilot = 'Show.X.S01E01.Pilot.1080p.WEB-DL.x264-GRP'
         third = 'Show.X.S01E03.Third.1080p.WEB-DL.x264-GRP'

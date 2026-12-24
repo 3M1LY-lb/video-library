@@ -1,0 +1,9 @@
+[[rule]]
+match = '^shows/show[.]x/extras/'
+show = 'show.x'
+regular_seasons = 1
+extra = true
+
+[[rule]]
+match = '^shows/'
+action = 'keep'

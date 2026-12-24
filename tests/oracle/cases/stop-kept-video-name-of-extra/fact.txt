@@ -1,0 +1,1 @@
+Stop of plan: a held extra has the file name of a kept video in INFO.yaml.

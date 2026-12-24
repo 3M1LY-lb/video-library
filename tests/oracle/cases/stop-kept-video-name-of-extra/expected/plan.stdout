@@ -1,0 +1,1 @@
+plan stopped: files of one name in shows/show.x/INFO.yaml: shows/show.x/extras/Pilot.mkv, shows/show.x/Pilot.mkv; the plan keeps the second file; give the first a rule with the key name

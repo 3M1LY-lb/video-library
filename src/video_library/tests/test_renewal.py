@@ -834,6 +834,56 @@ class InfoRenewalTests(TestCase):
 
             t.assertEqual(ret, [('shows/x/INFO.yaml', ['a.mkv', 'b.mkv'])])
 
+    def test__kept_namesakes(t) -> None:
+        info = 'shows/x/INFO.yaml'
+        t.renewal._videos = ['in/a.mkv']
+        t.renewal._kept_names = {('shows/x', 'a.mkv'): ['shows/x/a.mkv']}
+        for name, kind, target, keys, expected in (
+            ('returns an extra with the key of a kept video',
+             'extra', 'shows/x/extras/a.mkv', {'a.mkv'},
+             [(info, 'in/a.mkv', 'shows/x/a.mkv')]),
+            ('leaves out an extra under the key of its folder',
+             'extra', 'shows/x/extras/a.mkv', {'extras'}, []),
+            ('leaves out an episode',
+             'episode', 'shows/x/s01/a.mkv', {'a.mkv'}, []),
+            ('leaves out a video at the path of the kept video',
+             'movie', 'shows/x/a.mkv', {'a.mkv'}, []),
+            ('leaves out a video of another name',
+             'extra', 'shows/x/extras/b.mkv', {'b.mkv'}, []),
+            ('leaves out a video outside the libraries',
+             'extra', 'other/a.mkv', set(), []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.renewal.__dict__.pop('_kept_namesakes', None)
+                t.renewal._placements = {'in/a.mkv': placement(kind)}
+                t.renewal._targets = {
+                    'in/a.mkv': target,
+                    'shows/x/a.mkv': 'shows/x/a.mkv',
+                }
+                t.renewal._new_infos = {info: Mock(spec=['keys'], keys=keys)}
+
+                ret = t.renewal._kept_namesakes
+
+                t.assertEqual(ret, expected)
+
+    def test__kept_names(t) -> None:
+        t.renewal._placements = {
+            'shows/x/a1.mkv': placement('keep'),
+            'shows/x/a.nfo': placement('keep', extension='nfo'),
+            'shows/x/b.mkv': placement('extra'),
+            'other/c.mkv': placement('keep'),
+        }
+        t.renewal._targets = {
+            'shows/x/a1.mkv': 'shows/x/a01.mkv',
+            'shows/x/a.nfo': 'shows/x/a.nfo',
+            'shows/x/b.mkv': 'shows/x/extras/b.mkv',
+            'other/c.mkv': 'other/c.mkv',
+        }
+
+        ret = t.renewal._kept_names
+
+        t.assertEqual(ret, {('shows/x', 'a01.mkv'): ['shows/x/a1.mkv']})
+
     def test__moved(t) -> None:
         with t.subTest('returns a video that the plan moves in its folder'):
             t.renewal._videos = [
@@ -1076,10 +1126,46 @@ class InfoRenewalTests(TestCase):
         ret = t.renewal._info_texts
         t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
 
-    def test__info_files(t) -> None:
-        t.renewal._info_texts = {'shows/x/INFO.yaml': 'text'}
-        ret = t.renewal.info_files
-        t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+    @patch.object(InfoRenewal, '_info_texts', new_callable=PropertyMock)
+    def test__info_files(t, info_texts: PropertyMock) -> None:
+        with t.subTest('returns the text of each new file'):
+            info_texts.return_value = {'shows/x/INFO.yaml': 'text'}
+            t.renewal._kept_namesakes = []
+
+            ret = t.renewal.info_files
+
+            t.assertEqual(ret, {'shows/x/INFO.yaml': 'text'})
+
+        for kind, key in (('extra', 'name'), ('movie', 'label')):
+            with t.subTest('raises ValueError for a kept namesake', kind=kind):
+                t.renewal.__dict__.pop('info_files', None)
+                t.renewal._placements = {'a\tb.mkv': placement(kind)}
+                t.renewal._kept_namesakes = [
+                    ('shows/y\tz/INFO.yaml', 'a\tb.mkv', 'shows/y\tz/c.mkv')
+                ]
+
+                with t.assertRaises(ValueError) as caught:
+                    t.renewal.info_files
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'files of one name in shows/y\\tz/INFO.yaml: a\\tb.mkv, '
+                    'shows/y\\tz/c.mkv; the plan keeps the second file; give '
+                    f'the first a rule with the key {key}',
+                )
+
+        with t.subTest('raises the stop of a text first'):
+            t.renewal.__dict__.pop('info_files', None)
+            stop = ValueError('stop of a text')
+            info_texts.side_effect = stop
+            t.renewal._kept_namesakes = [
+                ('shows/x/INFO.yaml', 'a.mkv', 'shows/x/b.mkv')
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.renewal.info_files
+
+            t.assertIs(caught.exception, stop)
 
     @patch.object(
         InfoRenewal,

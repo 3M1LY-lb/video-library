@@ -197,6 +197,19 @@ class InfoRenewal:
                 if len(paths) > 1
         ]  # fmt: skip
 
+    @cached_property
+    def _kept_namesakes(self) -> list[tuple[str, str, str]]:
+        """The path of the new INFO.yaml, the old path of the new video,
+        and the old path of the kept video, for each new extra or film
+        whose entry has the file name of a kept video as its key."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_names(self) -> dict[tuple[str, str], list[str]]:
+        """The old paths of the kept videos, by the library folder and the
+        file name of the new path of each."""
+        raise NotImplementedError
+
     def _info_item(self, path: str, target: str) -> InfoItem:
         """Return the INFO.yaml item of one video."""
         placement = self._placements[path]
