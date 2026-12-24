@@ -5,6 +5,7 @@ import re
 from functools import cached_property
 
 from .catalog import ORDER
+from .kodi import clean_title
 from .names import YEAR_WORD, slug
 
 # The slug of a folder name: the words, then a year word or nothing.
@@ -44,7 +45,8 @@ class FolderName:
         """The slugs of each title that the name can hold: the whole name,
         its words, and the title that Kodi reads from a name with a suffix,
         such as `Film.X.2001.1080p`."""
-        raise NotImplementedError
+        title = clean_title(self._name)[0]
+        return {self._slug, self.words, slug(title)}
 
     @property
     def order(self) -> str | None:

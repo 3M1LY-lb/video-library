@@ -536,15 +536,15 @@ class Identity:
     @cached_property
     def _title_folders(self) -> dict[str, bool | None]:
         """The name of each folder directly in `shows/` that has a name of
-        the show of the cache entry, with or without its year word, and
-        whether it holds that show, as `ShowFolder.holds` gives it; empty
-        for a film and without a cache entry."""
+        the show of the cache entry, and whether it holds that show, as
+        `ShowFolder.holds` gives it; empty for a film and without a cache
+        entry."""
         if self._kind.key != 'show' or self._answer.entry is None:
             return {}
         return {
             name: ShowFolder(name, self._cache).holds(self._answer.entry)
             for name in self._library_shows
-                if self._show_names & {slug(name), FolderName(name).words}
+                if self._has_name(name)
         }  # fmt: skip
 
     @cached_property
@@ -555,11 +555,16 @@ class Identity:
             for folder in self._tree.sub_folders.get('shows', [])
         ]
 
+    def _has_name(self, name: str) -> bool:
+        """Return whether the library folder name `name` has a form of
+        `_known_names`. The folder objects then tell which title it holds."""
+        return not self._known_names.isdisjoint(FolderName(name).forms)
+
     @cached_property
-    def _show_names(self) -> set[str]:
-        """The names by which the cache finds the show of its entry: the
+    def _known_names(self) -> set[str]:
+        """The names by which the cache finds the title of its entry: the
         slug of each title, and the name of each pin."""
-        pins = self._cache.pin_names('tv', self._answer.entry.id)
+        pins = self._cache.pin_names(self._kind.cache, self._answer.entry.id)
         return self._answer.entry.names.union(pins)
 
     @cached_property
@@ -590,17 +595,42 @@ class Identity:
     @cached_property
     def _entry_matches(self) -> list[Folder]:
         """The folders of the library with the title and the year of the
-        cache entry, as `inspect has` finds them; none without a name
-        form."""
+        cache entry, as `inspect has` finds them, and for a film the
+        `_named_films`; none without a name form."""
         if not self._name_form:
             return []
-        return Holdings(
+        matches = Holdings(
             self._tree,
             self._kind.side,
             self._answer.entry.title,
             self._answer.entry.year,
             self._scope,
         ).matches
+        if self._kind.key != 'movie':
+            return matches
+        return [*matches, *self._named_films]
+
+    @cached_property
+    def _named_films(self) -> list[Folder]:
+        """The film folders of `_film_folders` that hold the film, or that
+        can hold it."""
+        return [
+            folder
+            for folder in self._tree.titles
+                if self._film_folders.get(folder.path, False) is not False
+        ]  # fmt: skip
+
+    @cached_property
+    def _film_folders(self) -> dict[str, bool | None]:
+        """The path of each film folder with a name of the cache entry, and
+        whether it holds the film, as `FilmFolder.holds` gives it."""
+        entry = self._answer.entry
+        return {
+            folder.path: FilmFolder(folder.untagged, self._cache).holds(entry)
+            for folder in self._tree.titles
+                if folder.place.side == 'movies'
+                and self._has_name(folder.untagged)
+        }  # fmt: skip
 
     @cached_property
     def _new_records(self) -> list[list[str]]:
@@ -901,7 +931,7 @@ class Identity:
         if not self._name_form or folder.path == self.film_folder:
             return ''
         film = FilmFolder(folder.untagged, self._cache)
-        holds = film.holds(self._answer.entry)
+        holds = self._film_folders.get(folder.path, False)
         ident = self._answer.entry.id
         if holds is None:
             return (
