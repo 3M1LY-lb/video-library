@@ -1559,12 +1559,14 @@ class Tidy(_Tidy):
     def _label_case(self, path: str, title: str | None) -> str:
         """Return the case of the ruling of the video `path` whose 3D label
         `plan` or `check` refuses with `title`, or whose name holds the word
-        `3d` without a label that `tidy` reads, or ''."""
+        `3d` without a label that `tidy` reads, or whose label a title hides
+        (`_hides_label`), or ''."""
         if title is None:
             return ''
         label = self._label(path, title)
-        words = _untitled(path, (self._entry.title, title)).split('.')
-        if not label and '3d' not in words:
+        titles = (self._entry.title, title)
+        words = _untitled(path, titles).split('.')
+        if not label and '3d' not in words and not _hides_label(path, titles):
             return ''
         if not slug(title):
             return 'label-title'
@@ -2274,7 +2276,11 @@ def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
     `path` for a title of `titles`: the library name gives a hand title and
     a label (`_hand_keys`), and the label holds each word of a title of
     `titles`."""
-    raise NotImplementedError
+    hand_title, label = _hand_keys(_library_words(path))
+    label_words = set(label.split('.'))
+    return bool(hand_title) and any(
+        label_words.issuperset(slug(title).split('.')) for title in titles
+    )
 
 
 def _library_words(path: str) -> str:
