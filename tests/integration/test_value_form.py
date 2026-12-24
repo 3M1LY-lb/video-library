@@ -37,7 +37,7 @@ WAITING_FIRST_FIELD = frozenset(
 # Each lasting place outside the rules, with its reason.
 EXCEPTIONS = {
     ('controls.py', 'quoted', QUOTES): 'It makes the quoted form.',
-    ('catalog.py', '_typed', QUOTES): (
+    ('controls.py', 'typed', QUOTES): (
         'A value that is not a text shows as Python writes it, so that 5 and '
         "'5' differ."
     ),

@@ -15,7 +15,6 @@ from video_library.catalog import (
     _is_ruling_id,
     _label_3d_problem,
     _long_number_key,
-    _typed,
 )
 
 TEXT = """
@@ -2044,19 +2043,3 @@ class ExpressionTests(TestCase):
                 str(caught.exception),
                 "^bad pattern in the rule 'rule': maximum recursion depth",
             )
-
-
-class TypedTests(TestCase):
-    """Unit tests for video_library.catalog._typed."""
-
-    def test__typed(t) -> None:
-        for name, value, expected in (
-            ('quotes a text', TYPED, SHOWN),
-            ('quotes a text of digits', '5', "'5'"),
-            ('shows a number as it is', 5, '5'),
-            ('shows a truth value as it is', True, 'True'),
-            ('shows a list as Python writes it', ['a', 1], "['a', 1]"),
-        ):
-            with t.subTest(name):
-                ret = _typed(value)
-                t.assertEqual(ret, expected)

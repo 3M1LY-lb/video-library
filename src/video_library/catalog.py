@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
-from .controls import quoted
+from .controls import quoted, typed
 from .names import NAME, TMDB_IDS
 
 ROLES = frozenset(
@@ -337,7 +337,7 @@ class Catalog:
         for ruling in rulings:
             if not _is_ruling_id(ruling.id):
                 raise ValueError(
-                    f'bad ruling id: {_typed(ruling.id)}; {_RULING_ID_FORM}'
+                    f'bad ruling id: {typed(ruling.id)}; {_RULING_ID_FORM}'
                 )
         return {ruling.id: ruling for ruling in rulings}
 
@@ -373,7 +373,7 @@ class Catalog:
                 ):
                     raise ValueError(
                         f'bad {key} in the collection table {quoted(name)}: '
-                        f'{_typed(value)}'
+                        f'{typed(value)}'
                     )
             if name in tables:
                 raise ValueError(f'collection table {quoted(name)} twice')
@@ -450,7 +450,7 @@ class Catalog:
             return value
         if value in ('', {}):
             return []
-        raise ValueError(f'bad {key}: {_typed(value)}; use [[{key}]] tables')
+        raise ValueError(f'bad {key}: {typed(value)}; use [[{key}]] tables')
 
     def _rule(self, number: int, table: object) -> Rule:
         """Return the rule of one `[[rule]]` table, the table `number` of
@@ -463,8 +463,8 @@ class Catalog:
         # the fix.
         if 'series' in table:
             raise ValueError(
-                f'retired key series in the rule {_typed(match)}: '
-                f'use collection = {_typed(table["series"])}'
+                f'retired key series in the rule {typed(match)}: '
+                f'use collection = {typed(table["series"])}'
             )
         for key in table:
             if key not in Rule._fields:
@@ -473,7 +473,7 @@ class Catalog:
             raise ValueError(f'rule table {number} without match')
         if not isinstance(match, str):
             raise ValueError(  # noqa: TRY004
-                f'bad match in the rule table {number}: {_typed(match)}; '
+                f'bad match in the rule table {number}: {typed(match)}; '
                 'a regular expression'
             )
         rule = quoted(match)
@@ -483,26 +483,26 @@ class Catalog:
             value = table.get(key)
             if key in table and type(value) is not bool:
                 raise ValueError(
-                    f'bad {key} in the rule {rule}: {_typed(value)}; '
+                    f'bad {key} in the rule {rule}: {typed(value)}; '
                     'true or false'
                 )
         ruling = table.get('ruling', '')
         if ruling != '' and not _is_ruling_id(ruling):
             raise ValueError(
-                f'bad ruling: {_typed(ruling)}; rule {rule}; {_RULING_ID_FORM}'
+                f'bad ruling: {typed(ruling)}; rule {rule}; {_RULING_ID_FORM}'
             )
         if ruling and ruling not in self.rulings:
             raise ValueError(f'unknown ruling: {quoted(ruling)}; rule {rule}')
         action = table.get('action')
         if action and not _is_choice(action, RULE_ACTIONS):
             raise ValueError(
-                f'unknown action: {_typed(action)}; rule {rule}; one of '
+                f'unknown action: {typed(action)}; rule {rule}; one of '
                 f'{_choices(RULE_ACTIONS)}'
             )
         rest = table.get('rest')
         if rest and not _is_choice(rest, REST_ACTIONS):
             raise ValueError(
-                f'unknown rest: {_typed(rest)}; rule {rule}; one of '
+                f'unknown rest: {typed(rest)}; rule {rule}; one of '
                 f'{_choices(REST_ACTIONS)}'
             )
         for key, allowed in TAG_CHOICES.items():
@@ -514,21 +514,21 @@ class Catalog:
                     else f'one of {_choices(allowed)}'
                 )
                 raise ValueError(
-                    f'unknown {key}: {_typed(value)}; rule {rule}; {form}'
+                    f'unknown {key}: {typed(value)}; rule {rule}; {form}'
                 )
             if value and table.get('tagless'):
                 raise ValueError(f'{key} on a tagless rule: {quoted(value)}')
         encoding = table.get('encoding')
         if 'encoding' in table and not _is_choice(encoding, ENCODINGS):
             raise ValueError(
-                f'unknown encoding: {_typed(encoding)}; rule {rule}; one of '
+                f'unknown encoding: {typed(encoding)}; rule {rule}; one of '
                 f'{_choices(ENCODINGS)}'
             )
         label = table.get('label', '')
         fits = isinstance(label, str) and LABEL.fullmatch(label)
         if label != '' and not fits:
             raise ValueError(
-                f'bad label: {_typed(label)}; rule {rule}; {_LABEL_FORM}'
+                f'bad label: {typed(label)}; rule {rule}; {_LABEL_FORM}'
             )
         if problem := _label_3d_problem(label, match, action):
             raise ValueError(problem)
@@ -536,7 +536,7 @@ class Catalog:
         fits = isinstance(movie, str) and NAME.fullmatch(movie)
         if movie != '' and not fits:
             raise ValueError(
-                f'bad movie in the rule {rule}: {_typed(movie)}; {_NAME_FORM}'
+                f'bad movie in the rule {rule}: {typed(movie)}; {_NAME_FORM}'
             )
         film_keys = [key for key in FILM_KEYS if table.get(key, '') != '']
         for key in film_keys:
@@ -550,7 +550,7 @@ class Catalog:
                     + ' or '.join(sorted(LIBRARY_ROOTS))
                 )
                 raise ValueError(
-                    f'bad {key} in the rule {rule}: {_typed(value)}; {form}'
+                    f'bad {key} in the rule {rule}: {typed(value)}; {form}'
                 )
         if table.get('collection') == 'extras':
             raise ValueError(
@@ -581,7 +581,7 @@ class Catalog:
         fits = isinstance(digits, int) and digits in EPISODE_DIGITS
         if digits is not None and not fits:
             raise ValueError(
-                f'bad episode_digits in the rule {rule}: {_typed(digits)}; '
+                f'bad episode_digits in the rule {rule}: {typed(digits)}; '
                 'a whole number from 2 to 4'
             )
         if digits is not None and not table.get('show'):
@@ -599,7 +599,7 @@ class Catalog:
         fits = isinstance(folder, str) and FILM_FOLDER.fullmatch(folder)
         if folder != '' and not fits:
             raise ValueError(
-                f'bad film_folder in the rule {rule}: {_typed(folder)}; '
+                f'bad film_folder in the rule {rule}: {typed(folder)}; '
                 f'{_FILM_FOLDER_FORM}'
             )
         if folder and not table.get('show'):
@@ -614,7 +614,7 @@ class Catalog:
         fits = type(tmdb) is int and tmdb in TMDB_IDS
         if tmdb is not None and not fits:
             raise ValueError(
-                f'bad tmdb in the rule {rule}: {_typed(tmdb)}; '
+                f'bad tmdb in the rule {rule}: {typed(tmdb)}; '
                 'a whole number from 1 to 999999999'
             )
         if tmdb is not None and not (table.get('show') or table.get('movie')):
@@ -633,7 +633,7 @@ class Catalog:
         )
         if not fits:
             raise ValueError(
-                f'bad kept_entries in the rule {rule}: {_typed(kept)}; '
+                f'bad kept_entries in the rule {rule}: {typed(kept)}; '
                 'a list of entry keys'
             )
         compiled = {
@@ -645,7 +645,7 @@ class Catalog:
             value = table.get(key)
             if key in table and type(value) is not kind:
                 raise ValueError(
-                    f'bad {key} in the rule {rule}: {_typed(value)}; '
+                    f'bad {key} in the rule {rule}: {typed(value)}; '
                     f'{_TYPE_FORMS[kind]}'
                 )
         for key, numbers in _NUMBER_RANGES.items():
@@ -756,13 +756,6 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
                 f'bad {key} in the rule {quoted(match)}: {error}'
             ) from error
     raise ValueError(
-        f'bad {key} in the rule {quoted(match)}: {_typed(value)}; a regular '
+        f'bad {key} in the rule {quoted(match)}: {typed(value)}; a regular '
         'expression'
     )
-
-
-def _typed(value: object) -> str:
-    """Return `value`, which a person types in the catalog, for a stop line:
-    a text in the form that `quoted` gives, and each other value as Python
-    writes it, so that 5 and '5' differ."""
-    return quoted(value) if isinstance(value, str) else repr(value)

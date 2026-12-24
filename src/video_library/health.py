@@ -105,10 +105,9 @@ class Crc32Table:
         line = self._lines[0]
         if line.split('\t') == list(_CRC32_COLUMNS):
             return ''
-        cut = '...' if len(line) > _LINE_CUT else ''
         return (
             'line 1 of the crc32 file is not the header line: '
-            f'{quoted(line[:_LINE_CUT])}{cut}; correct it, or add the '
+            f'{quoted(line, _LINE_CUT)}; correct it, or add the '
             'header line above it, with a tab between 2 columns: '
             + ', '.join(_CRC32_COLUMNS)
         )
