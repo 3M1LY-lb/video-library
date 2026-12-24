@@ -1,6 +1,7 @@
 """The TMDb title that a held folder can hold, by the title and the year of
 its name. A year decides only between 2 entries of 1 title."""
 
+from .names import joined
 from .tmdb import Cache, Entry, Expired, Miss
 
 
@@ -63,9 +64,26 @@ def held_by_year(
 def held_entries(
     cache: Cache, kind: str, name: str, year: int | None
 ) -> list[Entry]:
-    """Return each entry whose title a held folder can hold, pins aside.
-    Takes the parameters of `held_id`, and raises as `Cache.named` does."""
-    return _of_year(cache.named(kind, name), year)
+    """Return each entry whose title a held folder can hold, pins aside. A
+    name such as `wordword` joins the words of each title that fits, and the
+    year decides only between the entries of 1 title. Takes the parameters of
+    `held_id`, and raises as `Cache.named` does."""
+    named = cache.named(kind, name)
+    wanted = joined(name)
+    titles = {
+        title
+        for entry in named
+        for title in entry.names
+            if joined(title) == wanted
+    }  # fmt: skip
+    held = [
+        entry
+        for title in titles
+        for entry in _of_year(
+            [entry for entry in named if title in entry.names], year
+        )
+    ]
+    return [entry for entry in named if entry in held]
 
 
 def _of_year(entries: list[Entry], year: int | None) -> list[Entry]:

@@ -6,7 +6,7 @@ from functools import cached_property
 
 from .catalog import ORDER
 from .kodi import clean_title
-from .names import YEAR_WORD, slug
+from .names import YEAR_WORD, joined, slug
 
 # The slug of a folder name: the words, then a year word or nothing.
 _FORM = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
@@ -42,11 +42,11 @@ class FolderName:
 
     @property
     def forms(self) -> set[str]:
-        """The slugs of each title that the name can hold: the whole name,
+        """The `joined` form of each title that the name can hold: the whole name,
         its words, and the title that Kodi reads from a name with a suffix,
         such as `Film.X.2001.1080p`."""
         title = clean_title(self._name)[0]
-        return {self._slug, self.words, slug(title)}
+        return {joined(name) for name in (self._slug, self.words, title)}
 
     @property
     def order(self) -> str | None:

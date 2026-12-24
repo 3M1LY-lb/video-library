@@ -57,7 +57,7 @@ def joined(text: str) -> str:
         The `slug` of `text` without its dots, such as `wordword`. 2 names
         that break the words of 1 title in other places are equal in it.
     """
-    raise NotImplementedError
+    return slug(text).replace('.', '')
 
 
 def _breaks(char: str) -> bool:

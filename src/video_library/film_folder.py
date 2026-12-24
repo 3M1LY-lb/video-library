@@ -7,7 +7,7 @@ from functools import cached_property
 from .film_title import FilmTitle
 from .held_title import held_by_year, held_id
 from .kodi import clean_title
-from .names import slug
+from .names import joined
 from .paths import is_video
 from .tmdb import Cache, Entry, Miss, OtherYear
 
@@ -77,7 +77,7 @@ class FilmFolder:
         try:
             return self.id == entry.id
         except Miss:
-            return None if slug(self.title) in entry.names else False
+            return None if joined(self.title) in entry.joined_names else False
         except OtherYear:
             return held_by_year(
                 self._cache, 'movie', self.title, self.year, entry

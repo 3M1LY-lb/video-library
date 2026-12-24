@@ -23,7 +23,7 @@ from .folder_name import FolderName
 from .kodi import clean_title
 from .library import count_3d_parts, is_3d_label
 from .listing import ListedFile, Listing
-from .names import NAME_LIMIT, long_names, slug, symbol_note
+from .names import NAME_LIMIT, joined, long_names, slug, symbol_note
 from .paths import Layout, is_video
 from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
@@ -562,10 +562,10 @@ class Identity:
 
     @cached_property
     def _known_names(self) -> set[str]:
-        """The names by which the cache finds the title of its entry: the
-        slug of each title, and the name of each pin."""
+        """The `joined` form of each name by which the cache finds the title
+        of its entry: each title, and the name of each pin."""
         pins = self._cache.pin_names(self._kind.cache, self._answer.entry.id)
-        return self._answer.entry.names.union(pins)
+        return self._answer.entry.joined_names.union(map(joined, pins))
 
     @cached_property
     def _table(self) -> str:

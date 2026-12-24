@@ -41,6 +41,7 @@ from .files import (
 from .names import (
     NAME,
     TMDB_IDS,
+    joined,
     slug,
 )
 from .records import (
@@ -395,8 +396,8 @@ class Cache:
         return fresh[0].id
 
     def named(self, kind: str, name: str) -> list['Entry']:
-        """Return each entry of `kind` that is not expired and has the slug
-        of `name` as a name. An entry that does not load is skipped.
+        """Return each entry of `kind` that is not expired and has the
+        `joined` form of `name`. An entry that does not load is skipped.
 
         Raises
         ------
@@ -405,10 +406,12 @@ class Cache:
         ValueError
             The folder of `kind` is a symbolic link.
         """
+        wanted = joined(name)
         return [
             entry
             for entry in self._entries(kind)
-                if slug(name) in entry.names and not self._expired(entry)
+                if wanted in entry.joined_names
+                and not self._expired(entry)
         ]  # fmt: skip
 
     def pin(
@@ -974,7 +977,7 @@ class Entry:
     def joined_names(self) -> set[str]:
         """The `joined` form of each title of `names`. Raises as `kind`
         does."""
-        raise NotImplementedError
+        return {joined(title) for title in self._titles} - {''}
 
     @property
     def _titles(self) -> tuple[str, str]:

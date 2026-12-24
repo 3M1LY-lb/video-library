@@ -6,6 +6,7 @@ from functools import cached_property, partial
 
 from .folder_name import FolderName
 from .held_title import held_by_year, held_id
+from .names import joined
 from .show_title import ShowTitle
 from .tmdb import Absent, Cache, Entry, Expired, Miss, OtherYear, pin_command
 
@@ -99,7 +100,7 @@ class ShowFolder:
 
     def _has_title(self, entry: Entry) -> bool:
         """Return whether the words of the name are a title of `entry`."""
-        return self._folder_name.words in entry.names
+        return joined(self._folder_name.words) in entry.joined_names
 
     def library_name(self, entry: Entry, others: list[str]) -> str:
         """Return the name that the library gives the folder.
