@@ -277,6 +277,7 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
         `path` is absolute, or holds a part `..`.
         A folder below `root` is a link, or lies on another device than
         `root`.
+        A folder below `root` gives no read permission.
     """
     check_below(path)
     device = os.fstat(root).st_dev
@@ -291,9 +292,15 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
                     'itself in place of the link'
                 )
             above = descriptor
-            descriptor = os.open(
-                part, _FOLDER_FLAGS | os.O_NOFOLLOW, dir_fd=above
-            )
+            try:
+                descriptor = os.open(
+                    part, _FOLDER_FLAGS | os.O_NOFOLLOW, dir_fd=above
+                )
+            except PermissionError as error:
+                raise BadFile(
+                    f'folder {folder} does not open: {error.strerror}; give '
+                    'the folder read permission'
+                ) from error
             os.close(above)
             if os.fstat(descriptor).st_dev != device:
                 raise other_device(folder)

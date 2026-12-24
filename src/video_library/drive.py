@@ -3,8 +3,23 @@ path stays below the root, follows no symbolic link, and stays on the
 device of the root.
 """
 
-from pathlib import Path
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from os.path import realpath
+from pathlib import Path, PurePosixPath
+from stat import S_ISDIR, S_ISLNK, S_ISREG
 from typing import NamedTuple, Self
+
+from .controls import escaped
+from .files import (
+    BadFile,
+    check_below,
+    folder_below,
+    named,
+    other_device,
+    regular_file,
+)
 
 
 class Drive:
@@ -30,16 +45,40 @@ class Drive:
         DriveRefusal
             The root does not open.
         """
-        raise NotImplementedError
+        try:
+            self._descriptor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError as error:
+            raise self._closed_root(
+                error,
+                'give the folder read permission and each folder above it '
+                'search permission, then run the command again',
+            ) from error
+        return self
+
+    def _closed_root(
+        self, error: OSError, permission_way: str
+    ) -> 'DriveRefusal':
+        """Return the refusal of a root that does not open. The way out of a
+        PermissionError is `permission_way`."""
+        if isinstance(error, PermissionError):
+            way = permission_way
+        else:
+            way = 'connect the drive, or fix --root'
+        return DriveRefusal(
+            f'root does not open: {escaped(str(self.root))}: '
+            f'{error.strerror}; {way}'
+        )
 
     def __exit__(self, *_: object) -> None:
         """Close the root folder. A later read raises AttributeError."""
-        raise NotImplementedError
+        os.close(self._descriptor)
+        # The system gives the number of a closed descriptor to another file.
+        del self._descriptor
 
     @property
     def writable(self) -> bool:
         """Whether this process can write to the root folder."""
-        raise NotImplementedError
+        return os.access('.', os.W_OK, dir_fd=self._descriptor)
 
     def refusal(self, path: str) -> str:
         """Return why a run must not use a path, or ''.
@@ -54,7 +93,11 @@ class Drive:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        try:
+            self.entry(path)
+        except DriveRefusal as refusal:
+            return str(refusal)
+        return ''
 
     def entry(self, path: str) -> 'DriveEntry | None':
         """Return the facts of the file or folder at a path, or None when
@@ -74,12 +117,40 @@ class Drive:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        place = PurePosixPath(path)
+        try:
+            with (
+                self._refusals(path),
+                folder_below(self._descriptor, place.parent) as folder,
+            ):
+                status = os.stat(
+                    # The path of the root itself has no last name.
+                    place.name or '.',
+                    dir_fd=folder,
+                    follow_symlinks=False,
+                )
+                if S_ISLNK(status.st_mode):
+                    raise BadFile(
+                        f'path {escaped(path)} is a symbolic link; put the '
+                        'file or the folder itself in place of the link'
+                    )
+                is_folder = S_ISDIR(status.st_mode)
+                foreign = status.st_dev != self._device
+                if is_folder and foreign:
+                    raise other_device(escaped(path))
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        return DriveEntry(
+            is_file=S_ISREG(status.st_mode),
+            is_folder=is_folder,
+            size=status.st_size,
+            other_device=foreign,
+        )
 
     @property
     def _device(self) -> int:
         """The device of the open root folder."""
-        raise NotImplementedError
+        return os.fstat(self._descriptor).st_dev
 
     def names(self, folder: str) -> list[str]:
         """Return the name of each entry of a folder.
@@ -96,7 +167,11 @@ class Drive:
         OSError
             The folder does not open.
         """
-        raise NotImplementedError
+        with (
+            self._refusals(folder),
+            folder_below(self._descriptor, PurePosixPath(folder)) as opened,
+        ):
+            return os.listdir(opened)
 
     def content(self, path: str, most: int) -> bytes:
         """Return the first bytes of a regular file.
@@ -115,7 +190,32 @@ class Drive:
         OSError
             The file does not open, or the read fails.
         """
-        raise NotImplementedError
+        place = PurePosixPath(path)
+        with (
+            self._refusals(path),
+            folder_below(self._descriptor, place.parent) as folder,
+        ):
+            try:
+                with regular_file(place.name, os.O_NOFOLLOW, folder) as file:
+                    return file.read(most)
+            except BadFile as error:
+                raise BadFile(
+                    f'bad drive file {escaped(path)}: {error}'
+                ) from error
+
+    @contextmanager
+    def _refusals(self, path: str) -> Iterator[None]:
+        """Refuse a `path` that leaves the root. Give each refusal of the
+        `with` block as DriveRefusal, and each OSError with the full
+        path."""
+        try:
+            check_below(PurePosixPath(path))
+            with named(self.root / path):
+                yield
+        except BadFile as error:
+            raise DriveRefusal(
+                f'{error}, then run the command again'
+            ) from error
 
     def holds(self, path: Path) -> bool:
         """Return whether a path of the tool lies in the root, after each
@@ -126,7 +226,8 @@ class Drive:
         path
             A path of the disk, such as the path of the journal.
         """
-        raise NotImplementedError
+        # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
+        return Path(realpath(path)).is_relative_to(realpath(self.root))
 
 
 class DriveRefusal(Exception):
