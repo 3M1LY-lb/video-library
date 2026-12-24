@@ -4,4 +4,6 @@ keep: 3
 move: 1
 create: 1
 rulings: 0
+note: plan gives .ass to 1 subtitle with an ASS script under another extension
+note: plan keeps the extension of 1 subtitle with an ASS script: with .ass, 2 files take one name
 note: plan writes an INFO.yaml entry without a value for 1 video

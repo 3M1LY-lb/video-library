@@ -1077,6 +1077,7 @@ class LibraryTests(TestCase):
         t.library._nfo_folders = {'movies/x/030.0.c', 'movies/x/040.0.d'}
         t.library._nfo_notes = ['nfo note one', 'nfo note two']
         t.library._language_notes = ['language note']
+        t.library._script_notes = ['script note']
         t.library._reflow_notes = ['reflow note']
         t.library._rootless_notes = ['rootless note']
         t.library._valueless_notes = ['valueless note']
@@ -1097,6 +1098,7 @@ class LibraryTests(TestCase):
                 'nfo note one',
                 'nfo note two',
                 'language note',
+                'script note',
                 'reflow note',
                 'rootless note',
                 'valueless note',
@@ -1222,6 +1224,58 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret, {'movies/x/010.0.a', 'movies/x/020.0.b', 'movies/x/040.0.d'}
         )
+
+    @patch(f'{SRC}._kept_script_note', autospec=True)
+    @patch(f'{SRC}._script_note', autospec=True)
+    def test__script_notes(t, script_note: Mock, kept_note: Mock) -> None:
+        for count, kept_count, notes in (
+            (0, 0, []),
+            (2, 0, [script_note.return_value]),
+            (0, 3, [kept_note.return_value]),
+            (2, 3, [script_note.return_value, kept_note.return_value]),
+        ):
+            with t.subTest(count=count, kept_count=kept_count):
+                t.library.__dict__.pop('_script_notes', None)
+                t.library._script_count = count
+                t.library._kept_script_count = kept_count
+
+                ret = t.library._script_notes
+
+                t.assertEqual(ret, notes)
+        script_note.assert_called_with(2)
+        kept_note.assert_called_with(3)
+
+    def test__script_count(t) -> None:
+        t.library._ass_scripts = frozenset({'a.srt', 'b.srt', 'x/c.srt'})
+        t.library._subtitles = {
+            'a.srt': ('m/a.ass', ''),
+            'b.srt': ('m/b.ass', 'subtitles-m'),
+            'x/c.srt': ('m/c.srt', ''),
+            'd.ass': ('m/d.ass', ''),
+        }
+
+        ret = t.library._script_count
+
+        t.assertEqual(ret, 2)
+
+    @patch.object(Library, '_stays', autospec=True)
+    def test__kept_script_count(t, stays: Mock) -> None:
+        stays.side_effect = lambda _, *paths: paths == ('x/c.srt', 'x/c.mkv')
+        t.library._ass_scripts = frozenset({'a.srt', 'b.srt', 'x/c.srt'})
+        t.library._subtitle_videos = {
+            'a.srt': 'a.mkv',
+            'b.srt': 'b.mkv',
+            'x/c.srt': 'x/c.mkv',
+        }
+        t.library._subtitles = {
+            'a.srt': ('m/a.ass', ''),
+            'b.srt': ('m/b.srt', ''),
+            'x/c.srt': ('x/c.srt', ''),
+        }
+
+        ret = t.library._kept_script_count
+
+        t.assertEqual(ret, 1)
 
     @patch(f'{SRC}._starts_ass_script', autospec=True)
     def test__ass_scripts(t, starts_ass_script: Mock) -> None:
@@ -5875,6 +5929,36 @@ class KodiRootsTests(TestCase):
                 ret = library._kodi_roots(rule(**fields), path)
 
                 t.assertEqual(ret, expected)
+
+
+class ScriptNoteTests(TestCase):
+    """Unit tests for video_library.library._script_note."""
+
+    def test__script_note(t) -> None:
+        for count, subtitles in ((1, '1 subtitle'), (2, '2 subtitles')):
+            with t.subTest(count=count):
+                ret = library._script_note(count)
+
+                t.assertEqual(
+                    ret,
+                    f'note: plan gives .ass to {subtitles} with an ASS '
+                    'script under another extension',
+                )
+
+
+class KeptScriptNoteTests(TestCase):
+    """Unit tests for video_library.library._kept_script_note."""
+
+    def test__kept_script_note(t) -> None:
+        for count, subtitles in ((1, '1 subtitle'), (2, '2 subtitles')):
+            with t.subTest(count=count):
+                ret = library._kept_script_note(count)
+
+                t.assertEqual(
+                    ret,
+                    f'note: plan keeps the extension of {subtitles} with an '
+                    'ASS script: with .ass, 2 files take one name',
+                )
 
 
 class StartsAssScriptTests(TestCase):

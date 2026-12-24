@@ -1065,6 +1065,25 @@ class Library:
         ]  # fmt: skip
 
     @cached_property
+    def _script_notes(self) -> list[str]:
+        """One line with the count of the subtitles that take `.ass` in
+        place of another extension, and one line with the count of the ASS
+        scripts that keep their extension. A count of 0 gives no line."""
+        raise NotImplementedError
+
+    @cached_property
+    def _script_count(self) -> int:
+        """The count of the files of `_ass_scripts` that take `.ass`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_script_count(self) -> int:
+        """The count of the files of `_ass_scripts` that keep their extension
+        because 2 files take one path with `.ass` (`_crowded_scripts`). A
+        subtitle beside a held extra (`_stays`) does not count."""
+        raise NotImplementedError
+
+    @cached_property
     def _ass_scripts(self) -> frozenset[str]:
         """The old path of each subtitle of `TEXT_SUBTITLES` whose text copy
         starts as an ASS script."""
@@ -2196,6 +2215,18 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
     if path.rpartition('/')[2].lower() == SHOW_NFO:
         return ('tvshow',)
     return ('episodedetails',)
+
+
+def _script_note(count: int) -> str:
+    """Return the note of the `count` subtitles that take `.ass` in place
+    of another extension."""
+    raise NotImplementedError
+
+
+def _kept_script_note(count: int) -> str:
+    """Return the note of the `count` subtitles with an ASS script that
+    keep their extension."""
+    raise NotImplementedError
 
 
 def _starts_ass_script(text: str) -> bool:

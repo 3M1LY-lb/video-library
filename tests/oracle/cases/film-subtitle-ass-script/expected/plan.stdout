@@ -3,4 +3,5 @@ rows: 4
 move: 3
 create: 1
 rulings: 0
+note: plan gives .ass to 1 subtitle with an ASS script under another extension
 note: plan writes an INFO.yaml entry without a value for 1 video
