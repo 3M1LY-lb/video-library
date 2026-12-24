@@ -1216,6 +1216,7 @@ class IdentityTests(TestCase):
             'show',
             'article',
             'rule',
+            'pin',
             'path',
             'fit',
             'clash',
@@ -2433,6 +2434,94 @@ class IdentityTests(TestCase):
 
                 t.assertIs(ret, expected)
         film.other_film.assert_called_with(entry)
+
+    def test__pin_questions(t) -> None:
+        t.identity._new_folder = 'new/f1.2001'
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._library_name = Mock(spec=['pin'])
+        t.identity._library_name.pin.return_value = 'p'
+        question = (
+            'question: a pin gives this name to another title: p for the '
+            'arriving title, then run identify again'
+        )
+        for label, is_other, expected in (
+            ('asks for a pin', True, [[question, 'path=new/f1.2001']]),
+            ('asks nothing without such a pin', False, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_pin_questions', None)
+                t.identity._is_name_of_other = is_other
+
+                ret = t.identity._pin_questions
+
+                t.assertEqual(ret, expected)
+        t.identity._library_name.pin.assert_called_once_with(entry)
+
+    @patch(f'{SRC}.LibraryName', autospec=True)
+    def test__library_name(t, library_name: Mock) -> None:
+        t.identity._kind = FILM
+        t.identity._name_form = 'f1.2001'
+
+        ret = t.identity._library_name
+
+        t.assertIs(ret, library_name.return_value)
+        library_name.assert_called_once_with('f1.2001', 'movie', t.cache)
+
+    def test__is_name_of_other(t) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._library_name = Mock(spec=['is_of_other'])
+        is_of_other = t.identity._library_name.is_of_other
+        for label, folder, is_other, expected in (
+            ('a pin to another title', 'movies/f1', True, True),
+            ('no such pin', 'movies/f1', False, False),
+            ('a held folder', '', True, False),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_is_name_of_other', None)
+                t.identity._new_folder = folder
+                is_of_other.return_value = is_other
+
+                ret = t.identity._is_name_of_other
+
+                t.assertIs(ret, expected)
+        is_of_other.assert_called_with(entry)
+
+    def test__new_folder(t) -> None:
+        rule = Mock(spec=identity.Rule)
+        t.identity._new_path = 'shows/s1'
+        for label, given, film_folder, is_held, expected in (
+            ('takes the film folder', rule, 'movies/f1', False, 'movies/f1'),
+            ('takes the show folder', rule, '', False, 'shows/s1'),
+            ('is empty at a held name', rule, 'movies/f1', True, ''),
+            ('is empty without a rule', None, '', False, ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_new_folder', None)
+                t.identity._rule = given
+                t.identity.film_folder = film_folder
+                t.identity._is_name_held = is_held
+
+                ret = t.identity._new_folder
+
+                t.assertEqual(ret, expected)
+
+    def test__is_name_held(t) -> None:
+        for label, form, name, expected in (
+            ('finds a folder of the name', 'f1.2001', 'F1 (2001)', True),
+            ('finds a folder of its pin', 'f1', 'f1.2001', True),
+            ('passes a folder of another year', 'f1.2001', 'f1.2002', False),
+            ('passes a folder without a year', 'f1.2001', 'f1', False),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_is_name_held', None)
+                t.identity._name_form = form
+                t.identity._side_folders = {'side/x': 'x', 'side/f1': name}
+
+                ret = t.identity._is_name_held
+
+                t.assertIs(ret, expected)
 
     def test__rule_questions(t) -> None:
         entry = Mock(spec=identity.Entry)

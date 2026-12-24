@@ -1113,6 +1113,41 @@ class WaysOutTests(TestCase):
             ret.stdout,
         )
 
+    def test_identify_pin_of_another_title(t) -> None:
+        for ident, title in ((1001, 'Tale Extended'), (1002, 'Tale')):
+            facts = {'title': title, 'year': 2001}
+            store(t.base / 'cache', film_document(facts, ident))
+        write_library(t.base, ['other'], [show(7, 'Show X', 2001)])
+        film = ('Tale.2001.1080p', '--id', '1002')
+        series = ('Show.X.S01', '--type', 'series', '--id', '7')
+        for kind, pinned, other, arrival, name, ident in (
+            ('film', 'tale', 1001, film, 'tale.2001', 1002),
+            ('film', 'tale.2001', 1001, film, 'tale.2001', 1002),
+            ('tv', 'show.x', 8, series, 'show.x', 7),
+        ):
+            with t.subTest(pinned):
+                pin = f'lookup pin --kind {kind} --replace --name'
+                t.enter(f'{pin} {name} --id {other}')
+                t.enter(f'{pin} {pinned} --id {other}')
+                side = 'movies' if kind == 'film' else 'shows'
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                typed = t.enter(command)
+                ret = t.identify(*arrival)
+
+                t.assertIn(
+                    'question: a pin gives this name to another title: lookup '
+                    f'pin --kind {kind} --name {name} --replace --id {ident} '
+                    'for the arriving title, then run identify again'
+                    f'\tpath={side}/{name}\n',
+                    asked.stdout,
+                )
+                t.assertEqual(typed.returncode, 0, typed.stdout)
+                t.assert_settled(ret)
+                t.assertIn(f'new\tpath={side}/{name}', ret.stdout)
+
     def test_identify_film_3d_title_of_another_year(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}
         store(t.base / 'cache', film_document(facts))
@@ -1327,7 +1362,11 @@ class WaysOutTests(TestCase):
         shows = [show(7, 'Show X', None), show(8, 'Show X', None)]
         write_library(t.base, ['show.x.2001'], shows)
         arrival = ('Show.X.2002.S02', '--type', 'series', '--id', '7')
-        for ident, step in (('7', 'run tidy on it first'), ('8', '')):
+        new = (
+            'lookup pin --kind tv --name show.x.2002 --replace --id 7 for the '
+            'arriving title, then run identify again'
+        )
+        for ident, step in (('7', 'run tidy on it first'), ('8', new)):
             with t.subTest(ident):
                 (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
 
@@ -1338,9 +1377,15 @@ class WaysOutTests(TestCase):
                 ret = t.identify(*arrival)
 
                 t.assertEqual(
-                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
-                    [step] if step else [],
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout), [step]
                 )
+
+        # The pin of the new name leaves the held folder to the other show.
+        [command] = pins(ret.stdout)
+        t.enter(command)
+        settled = t.identify(*arrival)
+
+        t.assert_settled(settled)
 
     def test_identify_show_pin_of_another_year(t) -> None:
         shows = [
