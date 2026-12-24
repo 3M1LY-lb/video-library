@@ -810,7 +810,9 @@ class PlanCheck:
         for folder, names in self._episode_widths.items():
             if len(names) > 1 and folder in self._new_folders:
                 widths = ' and '.join(map(str, names))
-                examples = ', '.join(names.values())
+                examples = ', '.join(
+                    self._shown_name(folder, name) for name in names.values()
+                )
                 problems.append(
                     f'episode numbers of {widths} digits in {folder}: '
                     f'{examples}{self._width_way_out(folder, names)}'
@@ -874,6 +876,22 @@ class PlanCheck:
                 *self._standing_paths,
             ]
         )
+
+    def _shown_name(self, folder: str, name: str) -> str:
+        """Return the file name or the stem `name` in `folder` for a line: in
+        quotes and cut when a standing file has it."""
+        if f'{folder}/{name}' in self._standing_names:
+            return _quoted(name)
+        return name
+
+    @cached_property
+    def _standing_names(self) -> set[str]:
+        """The standing paths, with and without the extension."""
+        return {
+            text
+            for path in self._standing_paths
+            for text in (path, path.rpartition('.')[0])
+        }
 
     @property
     def _standing_paths(self) -> list[str]:
@@ -1022,7 +1040,10 @@ class PlanCheck:
         it (`_labelled_beside_plain`). Kodi does not scan `extras/`, so a
         pair there passes."""
         return [
-            f'stem {first} is a prefix of {second} in {folder}'
+            (
+                f'stem {self._shown_name(folder, first)} is a prefix of '
+                f'{self._shown_name(folder, second)} in {folder}'
+            )
             for folder, names in self._new_stems.items()
             for first in self._present_stems[folder]
             for second in self._present_stems[folder]
@@ -1086,7 +1107,7 @@ class PlanCheck:
         return [
             (
                 f'stem {stem} names {len(names)} videos in {folder}: '
-                f'{", ".join(names)}'
+                + ', '.join(self._shown_name(folder, name) for name in names)
             )
             for folder, stems in self._stem_names.items()
             for stem, names in stems.items()
@@ -1118,7 +1139,11 @@ class PlanCheck:
         movie folder, and it scans the film folder of a collection as a
         movie folder."""
         return [
-            f'Kodi stacks {" and ".join(stack)} in {folder}'
+            (
+                'Kodi stacks '
+                + ' and '.join(self._shown_name(folder, name) for name in stack)
+                + f' in {folder}'
+            )
             for folder, names in self._video_names.items()
                 if (
                     (place := read_path(folder)).side == 'movies'
