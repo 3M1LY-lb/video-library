@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 from functools import cached_property
 from itertools import count
 from operator import attrgetter
@@ -23,6 +24,7 @@ from .controls import escaped
 from .files import BYTE_ORDER_MARKS, decoded
 from .film import Film
 from .health import Crc32Table, DamageRecord
+from .info import OLD_FILES
 from .kodi import holds_sub_episode
 from .listing import DriveListing, ListedFile
 from .names import NAME
@@ -349,8 +351,9 @@ class Library:
         read. Then one line for each folder where the plan renames kept
         files to the width of the folder. Then one line for the `.nfo` files
         without an XML root element that the plan removes. Then one line
-        for the videos whose entry in a new INFO.yaml holds no value and for
-        the episode-code keys that the plan drops. Then
+        for the videos whose entry in a new INFO.yaml holds no value, for
+        the episode-code keys that the plan drops, and for the copies that
+        take no value of a wide key. Then
         one line for the new README.md files with a source that does not
         decode, and one line for those with a source that does not decode
         after its byte order mark."""
@@ -1227,15 +1230,28 @@ class Library:
     @cached_property
     def _valueless_notes(self) -> list[str]:
         """One line with the count of the videos whose entry in a new
-        INFO.yaml holds no value and of the episode-code keys that the plan
-        drops, or no line without such a video or key."""
-        notes = []
-        if self._info_renewal.valueless_count:
-            notes.append(_valueless_note(self._info_renewal.valueless_count))
+        INFO.yaml holds no value, with the episode-code keys that the plan
+        drops, and with the copies that take no value of a wide key, or no
+        line without such a video or key."""
+        clauses = []
         if self._carryover.lost_code_keys:
-            clause = _lost_clause(self._carryover.lost_code_keys)
-            notes.append(clause if notes else f'note: {clause}')
-        return ['; '.join(notes)] if notes else []
+            clauses.append(
+                _lost_clause(
+                    self._carryover.lost_code_keys,
+                    self._carryover.code_key_sharers,
+                )
+            )
+        if self._carryover.untaken_keys:
+            clauses.append(_untaken_clause(self._carryover.untaken_keys))
+        if clauses:
+            clauses.append(
+                'write each value that a video needs under its file name, and '
+                f'take each of these keys out of {OLD_FILES}'
+            )
+        if self._info_renewal.valueless_count:
+            note = _valueless_note(self._info_renewal.valueless_count)
+            return ['; '.join([note, *clauses])]
+        return [f'note: {"; ".join(clauses)}'] if clauses else []
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2530,14 +2546,31 @@ def _rootless_note(count: int, empty: int) -> str:
     )
 
 
-def _lost_clause(keys: list[tuple[str, str]]) -> str:
+def _lost_clause(keys: list[tuple[str, str]], sharers: list[str]) -> str:
     """Return the clause of the note on the episode-code keys that the plan
-    drops (`Carryover.lost_code_keys`)."""
-    words = 'key' if len(keys) == 1 else 'keys'
+    drops (`Carryover.lost_code_keys`), with the videos that share one of
+    them (`Carryover.code_key_sharers`)."""
+    shared = f', and {_first_names(sharers)} share a key' if sharers else ''
     return (
-        f'plan drops the entry or the CRC32 value of {len(keys)} episode-code '
-        f'{words} of an old INFO.yaml'
+        f'plan drops the entry or the CRC32 value of {_old_keys(keys)}: only '
+        'a placed video that alone has exactly the episodes of a key, in its '
+        f'name and in its rule, takes its values{shared}'
     )
+
+
+def _old_keys(keys: Iterable[tuple[str, str]]) -> str:
+    """Return the first 3 old keys, each with the INFO.yaml of its library
+    folder (`_first_names`)."""
+    return _first_names(
+        [f'{key} of {Layout.of(folder).info}' for folder, key in keys]
+    )
+
+
+def _first_names(names: list[str]) -> str:
+    """Return the first 3 of `names`, escaped, and the count of the others."""
+    first = ', '.join(map(escaped, names[:3]))
+    more = len(names) - 3
+    return f'{first} and {more} more' if more > 0 else first
 
 
 def _valueless_note(count: int) -> str:
@@ -2553,12 +2586,16 @@ def _valueless_note(count: int) -> str:
 def _untaken_clause(untaken: dict[tuple[str, str], list[str]]) -> str:
     """Return the clause of the note on the copies that take no value of a
     wide key (`Carryover.untaken_keys`)."""
-    raise NotImplementedError
-
-
-def _first_names(names: list[str]) -> str:
-    """Return the first 3 of `names`, escaped, and the count of the others."""
-    raise NotImplementedError
+    copies = sorted({
+        path
+        for paths in untaken.values()
+        for path in paths
+    })  # fmt: skip
+    return (
+        f'no value of {_old_keys(untaken)} goes to {_first_names(copies)}: '
+        'each of them shares an old key with another video or takes another '
+        'number from its rule'
+    )
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:

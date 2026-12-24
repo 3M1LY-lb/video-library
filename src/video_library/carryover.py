@@ -380,13 +380,71 @@ class Carryover:
     @cached_property
     def untaken_keys(self) -> dict[tuple[str, str], list[str]]:
         """The old paths of the placed copies that take no value of a wide
-        key, by the library folder and the key."""
-        raise NotImplementedError
+        key, because the old file does not say which video the key names
+        (`_sole_videos`), of the videos of 2 numbers in a range key
+        (`_old_codes`), and of the videos that pass such a key over
+        (`_passed_key`), by the library folder and the key. A key that the
+        folder keeps and a key without a value do not count."""
+        shared = [
+            (
+                folder,
+                key,
+                [
+                    path
+                    for path in paths
+                        if path in self._copy_cases
+                        and path not in self._sole_videos
+                        or code
+                        and not self._old_codes(path)
+                ],
+            )
+            for (folder, key, code), paths in self._wide_key_videos.items()
+        ]  # fmt: skip
+        passed = [
+            (
+                self._tree.place(path).folder,
+                self._passed_key(path, info),
+                [path],
+            )
+            for path, info in self._old_video_infos.items()
+        ]
+        untaken: dict[tuple[str, str], list[str]] = {}
+        for folder, key, copies in [*shared, *passed]:
+            kept = self._kept_entries.get(folder, {})
+            if (
+                copies
+                and key is not None
+                and key not in kept
+                and self.old_infos[folder].attributes[key]
+            ):
+                untaken.setdefault((folder, key), []).extend(copies)
+        return untaken
+
+    def _passed_key(self, path: str, info: InfoText) -> str | None:
+        """Return the wide key (`wide_key`) that one video passes over,
+        because it shares its code key with another video, or None."""
+        keys = info.attributes
+        key = self._code_key(path, keys)
+        if (
+            key is None
+            or self._has_own_key(path, keys)
+            or self._takes_alone(path, key, keys)
+        ):
+            return None
+        return wide_key(keys, self._old_item(path)._replace(copy=False))
 
     @cached_property
     def code_key_sharers(self) -> list[str]:
-        """The listed videos that share a key of `lost_code_keys`."""
-        raise NotImplementedError
+        """The listed videos that share a key of `lost_code_keys`
+        (`_code_videos`), in sorted order."""
+        sharers: set[str] = set()
+        for folder, key in self.lost_code_keys:
+            info = self.old_infos[folder]
+            for keys in (info.entries, info.crc32):
+                videos = self._code_videos(folder, key, keys)
+                if key in keys and len(videos) > 1:
+                    sharers.update(videos)
+        return sorted(sharers)
 
     def given_by(self, path: str) -> dict[str, str]:
         """Return the source of each attribute of one video that an input

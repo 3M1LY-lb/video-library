@@ -2843,8 +2843,13 @@ keeps its extension
 note: plan removes <count> .nfo files without an XML root element
 (<count> empty): a damaged file looks the same; see the remove rows
 note: plan writes an INFO.yaml entry without a value for <count> videos; plan
-drops the entry or the CRC32 value of <count> episode-code keys of an old
-INFO.yaml
+drops the entry or the CRC32 value of <key> of <INFO.yaml>: only a placed
+video that alone has exactly the episodes of a key, in its name and in its
+rule, takes its values, and <paths> share a key; no value of <key> of
+<INFO.yaml> goes to <paths>: each of them shares an old key with another video
+or takes another number from its rule; write each value that a video needs
+under its file name, and take each of these keys out of the old file and its
+copy, then scan the drive again
 note: the source of <count> README.md files holds bytes that do not decode,
 such as <old path>: set encoding = 'cp437' or 'cp1252' in the readme rule of
 the source
@@ -2908,11 +2913,19 @@ mark that does not decode, such as <old path>
   names. A video that a rule keeps does not count. A copy that stays under
   a kept range key does not count. A video whose old entry the plan carries
   into the new `INFO.yaml` as it stands does not count, also when that
-  entry holds no value. The part from `plan drops` counts the old keys with
+  entry holds no value. The part from `plan drops` names the old keys with
   the form of an episode code, such as `s01e02`, whose entry or CRC32 value no
   new `INFO.yaml` holds. An entry without a value does not count, and neither
-  does a key whose videos all leave the library with the plan. Each part
-  stands without the other one when only its case occurs.
+  does a key whose videos all leave the library with the plan. The paths are
+  the videos that share such a key, when 2 or more do. The part from `no value
+  of` names each range key or folder key whose values 1 or more copies do not
+  take, because the old file does not say which video the key names, and it
+  names those copies. It also names such a key of a placed video that shares
+  its episode-code key with another video, and names that video. A range key
+  of a video whose rule gives it another number than its name does is such a
+  key too. Each list
+  shows its first 3 names, then the count of the others. Each part stands
+  without the other ones when only its case occurs.
 - The fourteenth note is 1 line in all with the count of the new `README.md`
   files whose text copy holds a byte that does not decode, and with the old
   path of the first such copy. The `README.md` holds U+FFFD there. The key
