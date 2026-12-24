@@ -24,7 +24,7 @@ from video_library.catalog import Catalog
 from video_library.cli import main
 from video_library.info import InfoText
 from video_library.names import slug
-from video_library.tidy import Tidy, _rule_table, _ruling_table
+from video_library.tidy import FilmTidy, Tidy, _rule_table, _ruling_table
 from video_library.tmdb import Cache
 
 ENTRIES = [('d', 'shows/x'), ('f', 'shows/x/a.mkv')]
@@ -1783,6 +1783,117 @@ def film_document(
     return document
 
 
+class SharedNameTests(TestCase):
+    """Integration tests for the questions of video_library.tidy on a name
+    that 2 titles or 2 folders take."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def hold(t, *folders: str) -> None:
+        """Write a library of `folders`, each with 1 video of its name."""
+        entries = []
+        for folder in folders:
+            code = '.s01e01' if folder.startswith('shows/') else ''
+            video = f'{folder}/{Path(folder).name}{code}.mkv'
+            entries += [('d', folder), ('f', video)]
+        write_save_file(t.base / 'lib.json', t.base / 'drive', entries)
+
+    def take(t, kind: str, ident: int, title: str, year: int | None) -> None:
+        """Write the cache entry of the title `ident`."""
+        document = show_document() if kind == 'tv' else film_document()
+        document['id'] = ident
+        document['pages'] = [f'https://www.themoviedb.org/{kind}/{ident}']
+        document['facts'] |= {'title': title, 'year': year}
+        if year is None:
+            del document['facts']['year']
+        store(t.base / 'cache', document)
+
+    @property
+    def cache(t) -> Cache:
+        """The cache as a new command reads it."""
+        return Cache(t.base / 'cache', datetime.now(UTC))
+
+    def pin(t, kind: str, name: str, ident: int) -> None:
+        """Pin `name` to `ident`, also in place of another id."""
+        t.cache.pin(kind, name, ident, True)
+
+    def ask(t, folder: str) -> str:
+        """Return the question of tidy on `folder`."""
+        tidy = FilmTidy if folder.startswith('movies/') else Tidy
+        return tidy(folder, SaveFile(t.base / 'lib.json'), t.cache).question
+
+    def test_shows_of_1_name(t) -> None:
+        held = ('shows/Show X', 'shows/show.x.2001')
+        head = 'question: the show takes the name show.x.2001 of another show '
+        merge = f'{head}folder: merge the 2 folders by hand'
+        fields = f'\tpath={held[0]}\tother={held[1]}'
+        t.take('tv', 7, 'Show X', 2001)
+        t.hold(*held)
+
+        # Each cycle follows the way out of the question before it.
+        asked = t.ask(held[0])
+        t.pin('tv', 'show.x', 7)
+        t.pin('tv', 'show.x.2001', 7)
+        pinned = t.ask(held[0])
+        t.hold(held[1])
+        merged = t.ask(held[1])
+
+        t.assertEqual(
+            asked,
+            f'{merge}, or, when they hold 2 shows, pin the show of each '
+            "folder with 'lookup pin --kind tv --name show.x --id <id>' and "
+            f"'lookup pin --kind tv --name show.x.2001 --id <id>'{fields}",
+        )
+        t.assertEqual(pinned, f'{merge}{fields}')
+        t.assertEqual(merged, '')
+
+    def test_2_shows_of_1_name(t) -> None:
+        held = ('shows/Show X', 'shows/show.x.2001')
+        t.take('tv', 7, 'Show X', 2001)
+        t.take('tv', 8, 'Show X', 2011)
+        t.pin('tv', 'show.x', 7)
+        t.pin('tv', 'show.x.2001', 8)
+        t.hold(*held)
+
+        # The way out leads to the other folder, and then back.
+        asked = t.ask(held[0])
+        other = t.ask(held[1])
+        t.hold(held[0], 'shows/show.x.2011')
+        ret = t.ask(held[0])
+
+        t.assertEqual(
+            asked,
+            'question: the show takes the name show.x.2001 of another show '
+            'folder: that folder holds another show: run tidy on it, and '
+            'answer its question or apply its plan, then run tidy again'
+            f'\tpath={held[0]}\tother={held[1]}',
+        )
+        t.assertEqual((other, ret), ('', ''))
+
+    def test_films_of_1_name(t) -> None:
+        held = ('movies/Old Name (2001)', 'movies/tale.2001')
+        t.take('movie', 1002, 'Tale', 2001)
+        t.pin('movie', 'old.name.2001', 1002)
+        t.pin('movie', 'tale.2001', 1002)
+        t.hold(*held)
+
+        # The next cycle reads the folder after the merge by hand.
+        asked = t.ask(held[0])
+        t.hold(held[1])
+        merged = t.ask(held[1])
+
+        t.assertEqual(
+            asked,
+            'question: the film takes the name tale.2001 of another film '
+            f'folder: merge the 2 folders by hand\tpath={held[0]}'
+            f'\tother={held[1]}',
+        )
+        t.assertEqual(merged, '')
+
+
 class TidyFilmPlanTests(TestCase):
     """Integration tests for the files of video_library.tidy.FilmTidy with
     video_library.cli.main: plan and check read them."""
@@ -2015,7 +2126,11 @@ class TidyFilmPlanTests(TestCase):
                 [
                     (
                         'question: the film takes the name film.x of '
-                        'another film folder: merge the 2 folders by hand'
+                        'another film folder: merge the 2 folders by hand, '
+                        'or, when they hold 2 films, pin the film of each '
+                        "folder with 'lookup pin --kind film --name "
+                        "film.x.1080p-grp --id <id>' and 'lookup pin --kind "
+                        "film --name film.x --id <id>'"
                         f'\tpath={folder}\tother=movies/Film X'
                     )
                 ],

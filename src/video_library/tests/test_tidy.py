@@ -1668,7 +1668,10 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, 'question: t')
 
-        with t.subTest('asks for a show name of another show folder'):
+        with (
+            t.subTest('asks for a show name of another show folder'),
+            patch.object(tidy.Tidy, '_owner_way', 'w'),
+        ):
             t.batch.folders = ['shows/x', 'shows/Show.X']
 
             ret = t.tidy.question
@@ -1676,23 +1679,7 @@ class TidyTests(TestCase):
             t.assertEqual(
                 ret,
                 'question: the show takes the name show.x of another show '
-                'folder: pin the show of each folder with '
-                "'lookup pin --kind tv --name x --id <id>' and 'lookup pin "
-                "--kind tv --name show.x --id <id>'"
-                '\tpath=shows/x\tother=shows/Show.X',
-            )
-
-        with t.subTest('asks for a merge of 2 show folders of 1 name'):
-            t.tidy._folder = 'shows/Show X'
-            t.batch.folders = ['shows/Show X', 'shows/show.x']
-
-            ret = t.tidy.question
-
-            t.assertEqual(
-                ret,
-                'question: the show takes the name show.x of another show '
-                'folder: merge the 2 folders by hand'
-                '\tpath=shows/Show X\tother=shows/show.x',
+                'folder: w\tpath=shows/x\tother=shows/Show.X',
             )
 
         with t.subTest('asks for the video of a file beside a held 3D copy'):
@@ -1709,6 +1696,61 @@ class TidyTests(TestCase):
                 'because a video keeps its name: give the file the stem of '
                 "its video, then run 'inspect scan' and 'tidy' again",
             )
+
+    @patch(f'{SRC}.Tidy._is_one_show', sentinel.certain)
+    @patch(f'{SRC}.Tidy._namesake_show', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._show', 'show.x')
+    @patch(f'{SRC}.Tidy._entry', sentinel.entry)
+    @patch(f'{SRC}._shared_way', autospec=True)
+    def test__owner_way(
+        t, shared_way: Mock, _namesake_show: PropertyMock
+    ) -> None:
+        _namesake_show.return_value = Mock(spec=['holds'])
+        holds = _namesake_show.return_value.holds
+
+        ret = t.tidy._owner_way
+
+        t.assertIs(ret, shared_way.return_value)
+        holds.assert_called_once_with(sentinel.entry)
+        shared_way.assert_called_once_with(
+            'show',
+            (
+                'lookup pin --kind tv --name x --id <id>',
+                'lookup pin --kind tv --name show.x --id <id>',
+            ),
+            holds.return_value,
+            is_certain=sentinel.certain,
+        )
+
+    @patch(f'{SRC}.Tidy._namesake', 'shows/Show.X')
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__namesake_show(t, show_folder: Mock) -> None:
+        ret = t.tidy._namesake_show
+
+        t.assertIs(ret, show_folder.return_value)
+        show_folder.assert_called_once_with('Show.X', t.tidy._cache)
+
+    @patch(f'{SRC}.Tidy._namesake_show', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._show', 'show.x')
+    @patch(f'{SRC}.Tidy._entry', entry_of('Show X', 2001))
+    def test__is_one_show(t, _namesake_show: PropertyMock) -> None:
+        t.tidy._cache = Mock(spec=['is_pinned'])
+        for label, pinned, year, expected in (
+            ('2 pins', {'x', 'show.x'}, None, True),
+            ('a pin beside the year of the show', {'x'}, 2001, True),
+            ('a pin beside a name without a year', {'x'}, None, False),
+            ('no pin of the target folder', {'show.x'}, 2001, False),
+        ):
+            with t.subTest(label):
+                _namesake_show.return_value = Mock(spec=['year'], year=year)
+                t.tidy._cache.is_pinned.side_effect = (
+                    lambda _, name, pins=pinned: name in pins
+                )
+
+                ret = t.tidy._is_one_show
+
+                t.assertIs(ret, expected)
+        t.tidy._cache.is_pinned.assert_called_with('tv', 'x')
 
     @patch(f'{SRC}.Tidy._open_titles', new_callable=PropertyMock)
     def test__title_question(t, _open_titles: PropertyMock) -> None:
@@ -4402,6 +4444,7 @@ class FilmTidyTests(TestCase):
         new_callable=PropertyMock,
         return_value=False,
     )
+    @patch(f'{SRC}.FilmTidy._owner_way', 'w')
     def test_question(
         t,
         _bare_3d: PropertyMock,
@@ -4520,10 +4563,7 @@ class FilmTidyTests(TestCase):
                 'movies/Film X',
                 (
                     'question: the film takes the name film.x of another film '
-                    'folder: pin the film of each '
-                    "folder with 'lookup pin --kind film --name film.y --id "
-                    "<id>' and 'lookup pin --kind film --name film.x --id "
-                    "<id>'\tpath=movies/x\tother=movies/Film X"
+                    'folder: w\tpath=movies/x\tother=movies/Film X'
                 ),
             ),
             (
@@ -4545,19 +4585,6 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy.question
 
                 t.assertEqual(ret, question)
-
-        with t.subTest('asks for a merge of 2 folders of 1 title'):
-            _read_title.return_value = 'Film X'
-            _name_owner.return_value = 'movies/Film X'
-
-            ret = t.tidy.question
-
-            t.assertEqual(
-                ret,
-                'question: the film takes the name film.x of another film '
-                'folder: merge the 2 folders by hand'
-                '\tpath=movies/x\tother=movies/Film X',
-            )
 
         with (
             t.subTest('asks for the way out of a 3D label with a fault'),
@@ -4600,6 +4627,87 @@ class FilmTidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, 'question: m')
+
+    @patch(f'{SRC}.FilmTidy._is_one_film', sentinel.certain)
+    @patch(f'{SRC}.FilmTidy._owner_film', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._movie', 'film.x')
+    @patch(f'{SRC}.FilmTidy._entry', sentinel.entry)
+    @patch(f'{SRC}._shared_way', autospec=True)
+    def test__owner_way(
+        t, shared_way: Mock, _owner_film: PropertyMock
+    ) -> None:
+        _owner_film.return_value = Mock(spec=['holds'])
+        holds = _owner_film.return_value.holds
+
+        ret = t.tidy._owner_way
+
+        t.assertIs(ret, shared_way.return_value)
+        holds.assert_called_once_with(sentinel.entry)
+        shared_way.assert_called_once_with(
+            'film',
+            (
+                'lookup pin --kind film --name x --id <id>',
+                'lookup pin --kind film --name film.x --id <id>',
+            ),
+            holds.return_value,
+            is_certain=sentinel.certain,
+        )
+
+    @patch(f'{SRC}.FilmTidy._name_owner', 'movies/Film X')
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    def test__owner_film(t, film_folder: Mock) -> None:
+        ret = t.tidy._owner_film
+
+        t.assertIs(ret, film_folder.return_value)
+        film_folder.assert_called_once_with('Film X', t.cache)
+
+    @patch(f'{SRC}.FilmTidy._owner_film', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._is_sure', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._movie', 'film.x')
+    @patch(f'{SRC}.FilmTidy._entry', entry_of('Film X', 2001))
+    def test__is_one_film(
+        t, _is_sure: PropertyMock, _owner_film: PropertyMock
+    ) -> None:
+        t.tidy._cache = Mock(spec=['is_pinned'])
+        for label, is_sure, is_pinned, year, expected in (
+            ('a pin of the other folder', True, True, None, True),
+            ('the year of the other folder', True, False, 2001, True),
+            ('neither in the other folder', True, False, None, False),
+            ('a target folder in doubt', False, True, 2001, False),
+        ):
+            with t.subTest(label):
+                _is_sure.return_value = is_sure
+                t.tidy._cache.is_pinned.return_value = is_pinned
+                _owner_film.return_value = Mock(spec=['year'], year=year)
+
+                ret = t.tidy._is_one_film
+
+                t.assertIs(ret, expected)
+        t.tidy._cache.is_pinned.assert_called_with('movie', 'film.x')
+
+    @patch(f'{SRC}.FilmTidy._owner_film', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._read_title', 'Film X')
+    @patch(f'{SRC}.FilmTidy._entry', entry_of('Film X', 2001))
+    def test__is_sure(
+        t, _year: PropertyMock, _owner_film: PropertyMock
+    ) -> None:
+        t.tidy._cache = Mock(spec=['is_pinned'])
+        for label, is_pinned, year, title, expected in (
+            ('a pin', True, None, 'film.y', True),
+            ('the year beside 1 title', False, 2001, 'film.x', True),
+            ('the year beside another title', False, 2001, 'film.y', False),
+            ('no year', False, None, 'film.x', False),
+        ):
+            with t.subTest(label):
+                t.tidy._cache.is_pinned.return_value = is_pinned
+                _year.return_value = year
+                _owner_film.return_value = Mock(spec=['title'], title=title)
+
+                ret = t.tidy._is_sure
+
+                t.assertIs(ret, expected)
+        t.tidy._cache.is_pinned.assert_called_with('movie', 'x')
 
     @patch(f'{SRC}.FilmTidy._label', '3d.hsbs')
     @patch(f'{SRC}.FilmTidy._movie', 'tale.3d.2001')
@@ -5573,6 +5681,49 @@ class FilmTidyTests(TestCase):
                 )
             ],
         )
+
+
+class SharedWayTests(TestCase):
+    """Unit tests for video_library.tidy._shared_way."""
+
+    def test_way(t) -> None:
+        merge = 'merge the 2 folders by hand'
+        both = (
+            f'{merge}, or, when they hold 2 films, pin the film of each '
+            "folder with 'a' and 'b'"
+        )
+        other = (
+            'that folder holds another film: run tidy on it, and answer its '
+            'question or apply its plan, then run tidy again'
+        )
+        for label, pins, holds, is_certain, way in (
+            ('merges 1 pin name', ('a', 'a'), None, False, merge),
+            ('merges 1 title for certain', ('a', 'b'), True, True, merge),
+            ('gives both ways in doubt', ('a', 'b'), True, False, both),
+            ('gives both ways at 2 entries', ('a', 'b'), None, True, both),
+            ('tidies another title first', ('a', 'b'), False, True, other),
+        ):
+            with t.subTest(label):
+                ret = tidy._shared_way(
+                    'film', pins, holds, is_certain=is_certain
+                )
+
+                t.assertEqual(ret, way)
+
+
+class IsYearTests(TestCase):
+    """Unit tests for video_library.tidy._is_year."""
+
+    def test_year(t) -> None:
+        for year, entry_year, expected in (
+            (2001, 2001, True),
+            (2002, 2001, False),
+            (None, None, False),
+        ):
+            with t.subTest(year=year, entry_year=entry_year):
+                ret = tidy._is_year(year, entry_of('Film X', entry_year))
+
+                t.assertIs(ret, expected)
 
 
 class StepTests(TestCase):
