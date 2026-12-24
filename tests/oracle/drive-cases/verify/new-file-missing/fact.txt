@@ -1,0 +1,1 @@
+A created file that a change by hand removed fails.

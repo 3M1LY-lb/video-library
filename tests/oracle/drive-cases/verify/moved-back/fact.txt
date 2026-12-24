@@ -1,0 +1,1 @@
+A moved file that is back at its old path by hand fails.

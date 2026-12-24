@@ -1,0 +1,1 @@
+A created file whose size a change by hand altered fails.
