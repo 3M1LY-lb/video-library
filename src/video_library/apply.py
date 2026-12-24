@@ -9,7 +9,7 @@ journal outside the drive records each step before and after it runs.
 import os
 from collections.abc import Iterable, Iterator
 from functools import cached_property
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from tempfile import mkstemp
 
 from .drive import Drive, DriveEntry, DriveRefusal
@@ -18,9 +18,13 @@ from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
 from .steps import (
     UNLISTED,
+    CreateFile,
+    DriveStep,
     MakeFolder,
     MoveFile,
+    RemoveFile,
     RemoveFolder,
+    is_copy,
     listed_refusal,
 )
 
@@ -28,7 +32,6 @@ MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete', 'keep'))
 PROBE_PREFIX = '.video-library-probe-'
-PARTIAL_SUFFIX = '.video-library-partial'
 _MADE_FOLDER = DriveEntry(
     is_file=False, is_folder=True, size=0, other_device=False
 )
@@ -197,6 +200,19 @@ class DriveRun:
         ]
         self._drive.take(row)
         return [*lines, _step_text(row)]
+
+    def _step(self, row: Row, listed: bool = True) -> DriveStep:
+        """Return the step of a row of the plan or the journal. Only a
+        `listed` move tests the size of the file."""
+        if row.action == 'delete':
+            return self._removal(row)
+        if row.action == 'rmdir':
+            return RemoveFolder(row.old)
+        if row.action == 'mkdir':
+            return MakeFolder(row.new)
+        if row.action == 'create':
+            return self._new_file(row)
+        return self._move(row, listed)
 
     @property
     def deletions(self) -> list[str]:
@@ -525,8 +541,11 @@ class DriveRun:
         refusal = self._refusal(row)
         if refusal or self._deleted(row):
             return refusal
-        failures = self._old_failures(row)
-        return failures[0] if failures else ''
+        return self._removal(row).refusal(self._view(row))
+
+    def _removal(self, row: Row) -> RemoveFile:
+        """Return the step of a delete row."""
+        return RemoveFile(row.old, self._sizes.get(row.old, UNLISTED))
 
     def _deleted(self, row: Row) -> bool:
         """Return whether the journal shows a row deleted: done, or started
@@ -561,7 +580,7 @@ class DriveRun:
         whose last journal entry is its start, or ''."""
         if not self._leaves_scratch(entry):
             return ''
-        return self._drive.scratch_refusal(self._scratch(entry.row))
+        return self._new_file(entry.row).source_refusal(self._drive)
 
     def _leaves_scratch(self, entry: Entry) -> bool:
         """Return whether a stop at the last journal entry of a step can
@@ -683,7 +702,7 @@ class DriveRun:
     def _refuse_scratch(self, row: Row) -> None:
         """Raise RunStopped when the drive refuses the scratch path of a
         create row."""
-        if refusal := self._drive.scratch_refusal(self._scratch(row)):
+        if refusal := self._new_file(row).source_refusal(self._drive):
             raise RunStopped(refusal)
 
     def _resumed_state(self, entry: Entry) -> str:
@@ -723,8 +742,9 @@ class DriveRun:
         problems = [self._folder_problem(name) for name in folders_of(row.new)]
         failures.extend(problem for problem in problems if problem)
         old = self._drive.entry(row.old) if row.action in MOVES else None
-        if self._exists(row.new) and not self._will_empty(row.new):
-            failures.append(f'new path exists: {row.new}')
+        taken = self._step(row).target_refusal(self._drive)
+        if taken and not self._will_empty(row.new):
+            failures.append(taken)
         elif old and old.other_device:
             failures.append(_device_failure(row))
         return failures
@@ -735,7 +755,7 @@ class DriveRun:
         preview = self._preview_file(row)
         failures = [
             '' if preview.is_file() else f'preview file missing: {preview}',
-            self._drive.scratch_refusal(self._scratch(row)),
+            self._new_file(row).source_refusal(self._drive),
         ]
         return [failure for failure in failures if failure]
 
@@ -854,13 +874,7 @@ class DriveRun:
 
     def _created(self, row: Row) -> bool:
         """Return whether a new file holds its preview file unchanged."""
-        new = self._drive.entry(row.new)
-        preview = self._preview_file(row)
-        if not (new and new.is_file and preview.is_file()):
-            return False
-        data = preview.read_bytes()
-        # 1 byte more than the preview file shows a longer file.
-        return self._drive.content(row.new, len(data) + 1) == data
+        return is_copy(row.new, self._preview_file(row), self._drive)
 
     def _undone(self, row: Row) -> bool:
         """Return whether the drive shows the reversal of a step."""
@@ -923,20 +937,11 @@ class DriveRun:
         if row.action == 'rmdir':
             return
         if row.action == 'create':
-            refusal = self._new_file_refusal(row)
+            refusal = self._new_file(row).refusal(self._drive)
         else:
             refusal = self._move(row, listed=False).refusal(self._view(row))
         if refusal:
             raise RunStopped(refusal)
-
-    def _new_file_refusal(self, row: Row) -> str:
-        """Return why a path of a create row refuses its step, or ''."""
-        scratch = self._scratch(row)
-        if self._exists(row.new):
-            return f'new path exists: {row.new}'
-        if refusal := self._drive.scratch_refusal(scratch):
-            return refusal
-        return f'scratch path exists: {scratch}' * self._exists(scratch)
 
     def _check_row(self, row: Row) -> None:
         """Raise RunStopped when a read test of a step refuses its row."""
@@ -966,9 +971,12 @@ class DriveRun:
         return self._path(self._scratch(row))
 
     def _scratch(self, row: Row) -> str:
-        """Return the scratch path of a create row, beside its new path."""
-        new = PurePosixPath(row.new)
-        return str(new.with_name(f'.{new.name}{PARTIAL_SUFFIX}'))
+        """Return the scratch path of a create row."""
+        return self._new_file(row).scratch
+
+    def _new_file(self, row: Row) -> CreateFile:
+        """Return the step of a create row."""
+        return CreateFile(row.new, self._preview_file(row))
 
     def _make_folders(self, row: Row) -> Iterator[str]:
         """Make each missing new folder of a step, with journal entries, and

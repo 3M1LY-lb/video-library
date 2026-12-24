@@ -2,7 +2,7 @@
 drive, and changes nothing."""
 
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from .drive import DriveEntry
@@ -112,31 +112,36 @@ class CreateFile(DriveStep):
     @property
     def row(self) -> Row:
         """The journal words of this step."""
-        raise NotImplementedError
+        return Row('create', '', self.path, '')
 
     @property
     def scratch(self) -> str:
         """The path of the scratch file, beside the new file."""
-        raise NotImplementedError
+        new = PurePosixPath(self.path)
+        return str(new.with_name(f'.{new.name}{_PARTIAL_SUFFIX}'))
 
     @property
     def reversal(self) -> 'RemoveFile':
         """The removal of the new file."""
-        raise NotImplementedError
+        return RemoveFile(self.path, self.preview, undoes=self.row)
 
     def refusal(self, view: 'DriveView') -> str:
         """Return the line that refuses this step on a view of the drive,
         or ''. A resume removes the scratch file of a stop, so an entry at
         the scratch path belongs to another program."""
-        raise NotImplementedError
+        if refusal := super().refusal(view):
+            return refusal
+        if view.entry(self.scratch) is not None:
+            return f'scratch path exists: {self.scratch}'
+        return ''
 
     def target_refusal(self, view: 'DriveView') -> str:
         """Return why the new path refuses the file, or ''."""
-        raise NotImplementedError
+        return _taken_text(self.path, view)
 
     def source_refusal(self, view: 'DriveView') -> str:
         """Return why the drive refuses the scratch path, or ''."""
-        raise NotImplementedError
+        return view.scratch_refusal(self.scratch)
 
 
 @dataclass(frozen=True)
@@ -226,12 +231,16 @@ class RemoveFile(DriveStep):
     @property
     def row(self) -> Row:
         """The journal words of this step."""
-        raise NotImplementedError
+        return self.undoes or Row('delete', self.path, '', '')
 
     def refusal(self, view: 'DriveView') -> str:
         """Return the line that refuses this step on a view of the drive,
         or ''."""
-        raise NotImplementedError
+        if not self.undoes:
+            return listed_refusal(self.path, self.known, view)
+        if is_copy(self.path, self.known, view):
+            return ''
+        return f'changed since the run, kept: {self.path}'
 
 
 class DriveView(Protocol):
@@ -280,7 +289,12 @@ def is_copy(path: str, preview: Path, view: DriveView) -> bool:
     view
         The view of the drive that holds the path.
     """
-    raise NotImplementedError
+    found = view.entry(path)
+    if not (found and found.is_file and preview.is_file()):
+        return False
+    data = preview.read_bytes()
+    # 1 byte more than the preview file shows a longer file.
+    return view.content(path, len(data) + 1) == data
 
 
 def _taken_text(path: str, view: DriveView) -> str:

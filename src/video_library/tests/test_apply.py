@@ -21,6 +21,7 @@ OTHER_MOVE = Row('move', 'old/other.mkv', 'new/other.mkv', '')
 MADE = Row('mkdir', '', 'new', '')
 CREATED = Row('create', '', 'new/INFO.yaml', '')
 MADE_AGAIN = Row('rmdir', 'old', '', '')
+OTHER_STEP = apply.MoveFile('old/other.mkv', 'new/other.mkv', apply.UNLISTED)
 FILE = apply.DriveEntry(
     is_file=True, is_folder=False, size=4, other_device=False
 )
@@ -41,6 +42,30 @@ class DriveRunTests(TestCase):
             Path('journal'),
             # Default: scope='',
         )
+
+    def test__step(t) -> None:
+        t.drive_run._sizes = {'old/moved.mkv': 4}
+        deleted = Row('delete', 'old/moved.mkv', '', '')
+        remove = Row('remove', 'old/moved.mkv', 'new/moved.mkv', '')
+        paths = ('old/moved.mkv', 'new/moved.mkv')
+        created = apply.CreateFile(
+            'new/INFO.yaml', Path('preview/new/INFO.yaml')
+        )
+        for name, row, listed, expected in (
+            ('a move', MOVE, True, apply.MoveFile(*paths, 4)),
+            ('a move that does not test the size', MOVE, False,
+             apply.MoveFile(*paths, None)),
+            ('a move that the listing does not hold', OTHER_MOVE, True,
+             OTHER_STEP),
+            ('a remove', remove, True, apply.MoveFile(*paths, 4, 'remove')),
+            ('a new file', CREATED, True, created),
+            ('a new folder', MADE, True, apply.MakeFolder('new')),
+            ('an old folder', MADE_AGAIN, True, apply.RemoveFolder('old')),
+            ('a delete', deleted, True, apply.RemoveFile('old/moved.mkv', 4)),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.drive_run._step(row, listed)
+                t.assertEqual(ret, expected)
 
     def test__kept_rows(t) -> None:
         for name, scope, expected in (
