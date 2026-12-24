@@ -398,9 +398,8 @@ class CarryoverTests(TestCase):
         entries = {
             's02e01-s02e02': sentinel.kept, 's01e01-s01e02': sentinel.old,
         }  # fmt: skip
-        t.carryover._kept_infos = {
-            'shows/x': Mock(spec=['entries'], entries=entries),
-        }
+        info = Mock(spec=carryover.InfoText, entries=entries)
+        t.carryover._kept_infos = {'shows/x': info}
 
         with t.subTest('returns the kept entries of each folder'):
             t.carryover._rules = {
@@ -413,6 +412,25 @@ class CarryoverTests(TestCase):
             ret = t.carryover._kept_entries
 
             t.assertEqual(ret, {'shows/x': {'s02e01-s02e02': sentinel.kept}})
+
+        with t.subTest('raises the stop at a repeated kept key'):
+            t.carryover.__dict__.pop('_kept_entries', None)
+            t.carryover._rules = {
+                'shows/x/INFO.yaml': rule(
+                    action='remove',
+                    kept_entries=['s02e01-s02e02', 's01e01-s01e02'],
+                ),
+            }
+            info.reset_mock()
+            info.refuse_repeated.side_effect = ValueError('<repeated key>')
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._kept_entries
+
+            t.assertEqual(str(caught.exception), '<repeated key>')
+            info.refuse_repeated.assert_called_once_with(
+                ['s02e01-s02e02', 's01e01-s01e02']
+            )
 
         with t.subTest('raises ValueError for a key that the file lacks'):
             t.carryover.__dict__.pop('_kept_entries', None)

@@ -1646,6 +1646,63 @@ class CarriedValuesTests(TestCase):
             )
             t.assertFalse(out.exists())
 
+        files = (
+            'shows/x/INFO.yaml',
+            'shows/x/s01/Show.X.S01E02.Second.mkv',
+            'staging/Show.X.S01E01-GRP.mkv',
+        )
+        catalog = KEPT_CATALOG.replace('^shows/x/Show', '^staging/Show')
+        kept = '  s01e02:\n    group: OLD\n'
+        second = '  s01e03:\n    group: OLD\n'
+        for label, name, keys, repeated, other in (
+            (
+                '2 equal blocks of a kept key stop the plan',
+                're',
+                "['s01e02']",
+                's01e02',
+                kept,
+            ),
+            (
+                '2 blocks of a kept key that differ stop the plan',
+                'rd',
+                "['s01e02']",
+                's01e02',
+                '  s01e02:\n    group: GRP\n',
+            ),
+            (
+                '2 blocks of the second kept key stop the plan',
+                'rs',
+                "['s01e02', 's01e03']",
+                's01e03',
+                second * 2,
+            ),
+        ):
+            with t.subTest(label):
+                info = f'files:\n{kept}{other}'
+                rules = catalog.replace("['s01e02']", keys)
+                inputs = inputs_of(t.base / name, info, rules, files)
+                out = t.base / name / 'plan'
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'key {repeated} more than once in shows/x/INFO.yaml: '
+                    'keep one block of it in the old file and its copy',
+                )
+                t.assertFalse(out.exists())
+
+        with t.subTest('a repeated key that no rule keeps passes'):
+            other = '  s01e09:\n    group: OLD\n'
+            info = f'files:\n{kept}{other}{other}'
+            inputs = inputs_of(t.base / 'ru', info, catalog, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(new.entries['s01e02'], '  s01e02:\n    group: OLD')
+            t.assertEqual(problems, [])
+
         with t.subTest('a repeated CRC32 key of the old file stops the plan'):
             info = OLD_INFO.replace(
                 "  x.s01e03.mkv: 'AAAAAAA3'\n",
