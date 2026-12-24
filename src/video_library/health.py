@@ -29,30 +29,40 @@ class DamageRecord:
 
     @cached_property
     def reasons(self) -> dict[str, str]:
-        """The short damage reason of each path."""
-        rows = (line.split('\t') for line in self._lines)
-        return {path: _reason(evidence) for path, _, _, evidence in rows}
+        """The short damage reason of each path.
+
+        Raises
+        ------
+        ValueError
+            The record is out of form.
+        """
+        if self._fault:
+            raise ValueError(self._fault)
+        return {
+            path: _reason(evidence)
+            for path, _, _, evidence in self._fields.values()
+        }
 
     @cached_property
     def _fault(self) -> str:
         """The stop text of the first fault of the record, empty for a
         record in form."""
-        raise NotImplementedError
+        return self._double_path_fault
 
     @cached_property
     def _double_path_fault(self) -> str:
         """The stop text of a path that more than 1 row names, or empty."""
-        raise NotImplementedError
+        return double_path_fault('damage', self._paths_by_line)
 
     @cached_property
     def _paths_by_line(self) -> dict[int, str]:
         """The path of each row, by line number."""
-        raise NotImplementedError
+        return {number: fields[0] for number, fields in self._fields.items()}
 
     @cached_property
     def _fields(self) -> dict[int, list[str]]:
-        """The fields of each row, by line number. Each line is a row."""
-        raise NotImplementedError
+        """The fields of each row, by line number. An empty line is no row."""
+        return row_fields(self._lines, header=False)
 
 
 class Crc32Table:
