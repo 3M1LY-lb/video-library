@@ -1742,8 +1742,17 @@ changes no mode and no owner.
   of its episodes (`s01e01-s01e03`, `s01-s02`), or of its folder, in this
   order. The first key found gives the whole entry: a narrower entry
   replaces a wider one, and the two do not merge. A copy of an episode
-  takes only the key of its file name, and a video that does not own the
-  key of its file name takes no value of that key. `plan` stops when
+  without the key of its file name takes a wider key only when no other
+  video without its own key takes that key for the same episode. The key
+  of a folder names no episode, so each other such video of that folder
+  counts. A key with the form of an episode code or of a range is not the
+  key of a folder here. With two or more such videos, the old file does
+  not say which of them the key names, and no copy takes it. A video of
+  two episodes counts for each of them, and a video that the plan keeps
+  or removes counts too. The code in the name of a video below `extras/`
+  counts only when the plan places that video as an episode. A video that
+  does not own the key of its file name takes no value of that key.
+  `plan` stops when
   more than one listed file of the folder has the file name of an old
   key under `files` or `crc32` and none of them owns it, and names the
   old file, the key, and the files. A CRC32 test of the
