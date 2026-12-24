@@ -96,7 +96,6 @@ ACTIONS = {
     'readme': 'remove',
     'keep': 'keep',
 }
-TRAILING_SPACE = re.compile(r'[ \t]+$', re.MULTILINE)
 AUTO_RULINGS = {
     'subtitles': Ruling(
         id='subtitles',
@@ -2794,5 +2793,6 @@ def _clean_text(text: str) -> str:
     """Return release notes with plain line ends, no trailing space, and
     each line in the form that `escaped` gives."""
     plain = text.lstrip('﻿').replace('\r\n', '\n').replace('\r', '\n')
-    lines = TRAILING_SPACE.sub('', plain).strip('\n').split('\n')
+    rows = [row.rstrip(' \t') for row in plain.split('\n')]
+    lines = '\n'.join(rows).strip('\n').split('\n')
     return '\n'.join(map(escaped, lines)) + '\n'
