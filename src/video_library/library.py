@@ -1997,7 +1997,7 @@ class Library:
         Raises
         ------
         ValueError
-            No video matches the file.
+            No video matches the file, or `_key_videos` stops.
         """
         stem = path.rpartition('/')[2].rsplit('.', 1)[0]
         found, candidates = self._found_video(path, stem)
@@ -2031,7 +2031,8 @@ class Library:
         film. When no video stem is the key of a `Subs/<key>/` or
         `Subtitles/<key>/` folder, the same holds for the video that the
         episode of the key gives, if the rule of the subtitle has a show
-        or a film.
+        or a film. Without one, `_key_videos` gives the videos of a
+        subtitle.
         """
         base, key, in_subs = SubtitlePath.of(path)
         rule = self._rules[path]
@@ -2049,11 +2050,9 @@ class Library:
                 if video.rpartition('/')[0] == base
         ]  # fmt: skip
         stems = {PurePosixPath(video).stem for video in videos}
-        by_code = (
-            bool(key)
-            and key not in stems
-            and bool(rule and (rule.show or rule.movie))
-        )
+        keyed = bool(key) and key not in stems
+        by_code = keyed and bool(rule and (rule.show or rule.movie))
+        by_key = keyed and self._placements[path].kind == 'subtitle'
         if by_episode or by_code:
             videos = [
                 video
@@ -2062,6 +2061,8 @@ class Library:
                     and self._rules[video].show == rule.show
                     and self._rules[video].movie == rule.movie
             ]  # fmt: skip
+        elif by_key:
+            videos = self._key_videos(path, key, videos)
         placed = base not in self._video_folders
         found = (
             matching_video(videos, stem, key, in_subs, by_episode)
@@ -2087,7 +2088,23 @@ class Library:
         ValueError
             The rules name two or more shows or films.
         """
-        raise NotImplementedError
+        coded = _coded_videos(videos, ReleaseName(key))
+        titles = {
+            video: (rule.show, rule.movie)
+            for video in coded
+                if (rule := self._rules[video])
+                and (rule.show or rule.movie)
+        }  # fmt: skip
+        named = _named_videos(videos, key)
+        if coded and named and titles.keys().isdisjoint(named):
+            return named
+        if len(set(titles.values())) > 1:
+            raise ValueError(
+                f'cannot choose a show for the subtitle: {escaped(path)}; '
+                f'{escaped(", ".join(titles))}; give it a rule with the show '
+                'or the movie of its video above each rule that fits it'
+            )
+        return list(titles) or videos
 
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
@@ -2548,10 +2565,31 @@ def matching_video(
     return _same_episode(stems, ReleaseName(stem)) if by_episode else ''
 
 
+def _coded_videos(videos: list[str], wanted: ReleaseName) -> list[str]:
+    """Return the videos of `videos` of the episode that `wanted` names."""
+    return [
+        video
+        for video in videos
+            if _same_episode({PurePosixPath(video).stem: video}, wanted)
+    ]  # fmt: skip
+
+
+def _named_videos(videos: list[str], key: str) -> list[str]:
+    """Return the videos of `videos` whose stem starts with the folder
+    `key` of a subtitle (`_starts_with_key`)."""
+    return [
+        video
+        for video in videos
+            if _starts_with_key(PurePosixPath(video).stem, key)
+    ]  # fmt: skip
+
+
 def _starts_with_key(stem: str, key: str) -> bool:
     """Whether `stem` starts with `key`, letter case ignored, and the key
     ends at the end of a word of `stem`."""
-    raise NotImplementedError
+    text, start = stem.casefold(), key.casefold()
+    whole = not text[len(start) : len(start) + 1].isalnum()
+    return whole and text.startswith(start)
 
 
 def _same_episode(stems: dict[str, str], wanted: ReleaseName) -> str:

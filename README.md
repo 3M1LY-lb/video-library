@@ -1690,7 +1690,19 @@ changes no mode and no owner.
   the key, it joins the video that has the season and the episode of the
   key. When the rule of the subtitle sets `show` or `movie`, this second
   case takes only a video whose rule sets the same `show` and the same
-  `movie`. When the folder above holds no such video, the subtitle joins
+  `movie`. When it sets neither, and the rules of the videos with that
+  episode name more than one show or film, `plan` stops with
+  `cannot choose a show for the subtitle: <old path>; <old paths>; give it
+  a rule with the show or the movie of its video above each rule that fits
+  it`. The stop also comes when the key starts the name of only 1 of these
+  videos. The same rule ends this stop.
+  Beside a video whose rule names a show or a film, a video whose rule
+  names neither counts only when its name starts with the key, and the name
+  of no video of a show or a film does. The subtitle then joins it. A name
+  starts with the key when the key, in any letter case, ends at the end of
+  a word of the name. When the
+  folder above holds no such video, the
+  subtitle joins
   a kept video that fits its rule, and `plan` stops with
   `subtitle without a video: <old path>; no video matches it` when no
   kept video fits.
