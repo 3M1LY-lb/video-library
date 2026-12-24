@@ -1242,14 +1242,36 @@ class Carryover:
 
         A key of its file name always follows. A code key must be of that
         video alone (`_takes_alone`). A wide key goes to a copy only as a
-        sole video (`_sole_videos`), and to no video in doubt (`_doubts`)."""
+        sole video (`_sole_videos`), and to no video of `_dropping_sharers`
+        or in doubt (`_doubts`)."""
         key = self._held_key(path, keys)
         if key is None or self._has_own_key(path, keys):
             return key
         if key_codes(key):
             return key if self._takes_alone(path, key, keys) else None
-        shared = path in self._copy_cases and path not in self._sole_videos
+        copied = path in self._copy_cases and path not in self._sole_videos
+        shared = copied or path in self._dropping_sharers
         return None if shared or self._doubts(path, keys) else key
+
+    @cached_property
+    def _dropping_sharers(self) -> frozenset[str]:
+        """The old paths of the videos whose rule gives fewer episodes than
+        their old name, and that share a range key for 1 episode with another
+        video (`_wide_key_videos`). The dropped episode can be that of the
+        other video, so the plan sees no copy."""
+        sharers = {
+            path
+            for (_, _, code), paths in self._wide_key_videos.items()
+                if code
+                and len(paths) > 1
+            for path in paths
+        }  # fmt: skip
+        return frozenset(
+            path
+            for path in sharers
+                if len(self._placements[path].ruled_codes)
+                < len(self._placements[path].old_codes)
+        )  # fmt: skip
 
     def _doubts(self, path: str, keys: Collection[str]) -> bool:
         """Return whether `keys` leave open which number of one video they
@@ -1499,10 +1521,14 @@ class Carryover:
         rule (`Placement.old_codes`, `Placement.ruled_codes`). A video that
         the plan places as another kind, such as an extra, holds none, and
         neither does a kept or removed video below `extras/`. A kept or
-        removed video has no new number, so its name gives both."""
+        removed video has no new number, so its name gives both. The name also
+        gives both when the rule gives the first episodes of the name: such a
+        rule changes only the count."""
         placement = self._placements[path]
         if placement.kind == 'episode':
-            return placement.old_codes, placement.ruled_codes
+            named, ruled = placement.old_codes, placement.ruled_codes
+            first = ruled and named[: len(ruled)] == ruled
+            return named, named if first else ruled
         in_extras = self._tree.place(path).in_extras
         if in_extras or placement.kind not in RULE_ACTIONS:
             return [], []
