@@ -1727,15 +1727,20 @@ class TidyTests(TestCase):
             _show.return_value, _entry.return_value
         )
 
+    @patch(f'{SRC}.Tidy._reads_choice', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
-    def test__held_key(t, _keeps_titles: PropertyMock) -> None:
+    def test__held_key(
+        t, _keeps_titles: PropertyMock, _reads_choice: PropertyMock
+    ) -> None:
         for label, choice, keeps, key in (
             ('is empty without a choice', None, False, ''),
             ('marks the held titles', None, True, 'held_titles = true\n'),
             ('unmarks them', 'database', False, 'held_titles = false\n'),
+            ('records a read choice', 'read', False, 'held_titles = false\n'),
         ):
             with t.subTest(label):
-                t.tidy._title_choice = choice
+                _reads_choice.return_value = choice == 'read'
+                t.tidy._title_choice = None if choice == 'read' else choice
                 _keeps_titles.return_value = keeps
 
                 ret = t.tidy._held_key
@@ -2648,16 +2653,61 @@ class TidyTests(TestCase):
             _label_case.assert_called_with(t.tidy, path, 'a.tale')
             _held_step.assert_called_once_with(t.tidy, path, 'label-part')
 
-    def test__keeps_titles(t) -> None:
-        for choice, keeps in (
-            (None, False), ('held', True), ('database', False),
+    @patch(f'{SRC}.Tidy._marked', new_callable=PropertyMock)
+    def test__keeps_titles(t, _marked: PropertyMock) -> None:
+        for choice, marked, keeps in (
+            (None, False, False), (None, True, True),
+            ('held', False, True), ('database', True, False),
         ):  # fmt: skip
-            with t.subTest(choice):
+            with t.subTest(choice, marked=marked):
                 t.tidy._title_choice = choice
+                _marked.return_value = marked
 
                 ret = t.tidy._keeps_titles
 
                 t.assertIs(ret, keeps)
+
+    @patch(f'{SRC}.Tidy._reads_choice', new_callable=PropertyMock)
+    @patch(f'{SRC}.old_info', autospec=True)
+    def test__marked(t, old_info: Mock, _reads_choice: PropertyMock) -> None:
+        t.tidy._read_text = sentinel.read_text
+        old_info.return_value = Mock(spec=['held_titles'], held_titles=True)
+        with t.subTest('is False for a run that reads no choice'):
+            _reads_choice.return_value = False
+
+            ret = t.tidy._marked
+
+            t.assertIs(ret, False)
+            old_info.assert_not_called()
+
+        with t.subTest('reads the text copy'):
+            t.tidy.__dict__.pop('_marked', None)
+            _reads_choice.return_value = True
+
+            ret = t.tidy._marked
+
+            t.assertIs(ret, True)
+            old_info.assert_called_once_with(
+                sentinel.read_text, 'shows/x/INFO.yaml'
+            )
+
+    def test__reads_choice(t) -> None:
+        info = 'shows/x/INFO.yaml'
+        for label, read_text, choice, path, reads in (
+            ('reads a listed file', sentinel.read_text, None, info, True),
+            ('without a reader', None, None, info, False),
+            ('with a choice', sentinel.read_text, 'held', info, False),
+            ('without a file', sentinel.read_text, None, 'shows/x/a', False),
+        ):
+            with t.subTest(label):
+                t.tidy._read_text = read_text
+                t.tidy._title_choice = choice
+                t.tidy.__dict__.pop('_entries', None)
+                t.batch.files = [listed(path, 1)]
+
+                ret = t.tidy._reads_choice
+
+                t.assertIs(ret, reads)
 
     @patch(f'{SRC}.episodes', autospec=True)
     @patch(f'{SRC}.EpisodeName', autospec=True)

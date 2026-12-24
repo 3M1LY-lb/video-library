@@ -3467,6 +3467,120 @@ class HeldTitlesPlanTests(TestCase):
 
         t.assertEqual((codes, printed), ([1], stop))
 
+    def test_second_round(t) -> None:
+        drive = t.base / 'drive'
+        files = [
+            f'{SHOW}/show.x.s01e01.a.tale.mkv', f'{SHOW}/show.x.s01e02.mkv',
+        ]  # fmt: skip
+        for path, text in (
+            (f'{SHOW}/INFO.yaml', old_info(*files)),
+            *((path, 'x') for path in files),
+        ):
+            (drive / path).parent.mkdir(parents=True, exist_ok=True)
+            (drive / path).write_text(text)
+        store(t.base / 'cache', proof_document())
+        names = ['show.x.s01e01.a.tale.mkv', 'show.x.s01e02.second.mkv']
+
+        # Two rounds, because the plan of the first records the choice.
+        first = t.tidied('first', '--titles', 'held')
+        [plan] = [
+            line.replace("'--texts=<texts>'", f'--texts={drive}')
+            for line in first.splitlines()
+                if line.startswith('video-library plan ')
+        ]  # fmt: skip
+        with redirect_stdout(StringIO()) as printed:
+            codes = [
+                main(shlex.split(plan)[1:]),
+                main(
+                    ['apply', '--listing', f'{t.base}/first/listing.tsv',
+                     '--plan', f'{t.base}/first/plan/plan.tsv',
+                     '--catalog', f'{t.base}/first/catalog.toml',
+                     '--root', str(drive), '--journal', f'{t.base}/journal',
+                     '--real']
+                ),
+            ]  # fmt: skip
+
+        t.assertIn('renamed: 1\n', first)
+        t.assertEqual(codes, [0, 0], printed.getvalue())
+        t.assertEqual(
+            sorted(path.name for path in (drive / SHOW).glob('*.mkv')), names
+        )
+
+        second = t.tidied('second', '--texts', str(drive))
+
+        catalog = (t.base / 'second/catalog.toml').read_text()
+        t.assertIn('renamed: 0\n', second)
+        t.assertIn('title = "a.tale"\n', catalog)
+        t.assertIn('held_titles = true\n', catalog)
+
+    def tidied(t, name: str, *flags: str) -> str:
+        """Scan the drive of the test, run tidy with `flags` on its show
+        into the new folder `name`, and return the printed text."""
+        batch = f'{t.base}/{name}.json'
+        with redirect_stdout(StringIO()) as printed:
+            main(
+                ['inspect', 'scan', '--root', f'{t.base}/drive',
+                 '--batch', batch]
+            )  # fmt: skip
+            main(
+                ['tidy', SHOW, '--batch', batch, '--cache', f'{t.base}/cache',
+                 '--out', f'{t.base}/{name}', *flags]
+            )  # fmt: skip
+        return printed.getvalue()
+
+    def test_texts(t) -> None:
+        files = [f'{SHOW}/INFO.yaml', f'{SHOW}/show.x.s01e01.a.tale.mkv']
+        info = old_info(*files[1:])
+        link = t.base / 'link' / files[0]
+        link.parent.mkdir(parents=True)
+        link.symlink_to(t.base / 'other')
+        for label, text, folder, code, line in (
+            ('no line', info, None, 0, 'renamed: 1\n'),
+            ('the line', f'{HELD_LINE}{info}', None, 0, 'renamed: 0\n'),
+            (
+                'another value', f'held_titles: \x1b\n{info}', None, 1,
+                f'tidy stopped: cannot read line 1 of {SHOW}/INFO.yaml: ',
+            ),
+            (
+                'a bad line at the end', f'{HELD_LINE}{info}x\n', None, 1,
+                'tidy stopped: cannot read line ',
+            ),
+            (
+                'a text over the limit', 'x' * 1_048_577, None, 1,
+                f'tidy stopped: old INFO.yaml over 1048576 bytes: {files[0]}; '
+                + 'shorten the old file and its copy under the limit\n',
+            ),
+            (
+                'a link', info, t.base / 'link', 1,
+                f'tidy stopped: bad text copy {SHOW}/INFO.yaml: ',
+            ),
+            (
+                'no copy', info, t.base / 'none', 1,
+                f'none/{SHOW}/INFO.yaml',
+            ),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                texts = folder or base / 'texts'
+
+                codes, printed, _, _ = info_run(
+                    base,
+                    files,
+                    text,
+                    proof_document(),
+                    flags=('--texts', str(texts)),
+                )
+
+                t.assertEqual(codes, [code] if code else [0, 0, 0], printed)
+                t.assertIn(line, printed)
+                t.assertNotIn('\x1b', printed)
+                t.assertEqual((base / 'tidy').exists(), not code)
+
+        with t.subTest('records the read choice for plan'):
+            catalog = (t.base / 'no-line/tidy/catalog.toml').read_text()
+
+            t.assertIn('held_titles = false\n', catalog)
+
 
 # The line of an old INFO.yaml of a show that keeps its held titles.
 HELD_LINE = 'held_titles: true\n'

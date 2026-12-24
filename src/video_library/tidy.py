@@ -7,7 +7,7 @@ drive, and it does not use the network.
 
 import re
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from functools import cached_property
 from os import O_NOFOLLOW
 from os.path import samefile
@@ -1339,8 +1339,9 @@ class _Tidy:
 
 class Tidy(_Tidy):
     """The tidy of 1 show folder of a library, such as `shows/x`, from the
-    save file of the library and the TMDb cache. `titles` is the choice of
-    the episode titles, `held` or `database`, or None."""
+    save file of the library and the TMDb cache. `read_text` reads a text
+    copy, by its old path and the most bytes that the read takes. `titles`
+    is the choice of the episode titles, `held` or `database`, or None."""
 
     def __init__(
         self,
@@ -1348,9 +1349,11 @@ class Tidy(_Tidy):
         batch: SaveFile,
         cache: Cache,
         *,
+        read_text: Callable[[str, int], str] | None = None,
         titles: str | None = None,
     ) -> None:
         super().__init__(folder, batch, cache)
+        self._read_text = read_text
         self._title_choice = titles
 
     @property
@@ -1551,6 +1554,16 @@ class Tidy(_Tidy):
     def _keeps_titles(self) -> bool:
         """Whether the show keeps its held titles."""
         return self._title_choice == 'held'
+
+    @cached_property
+    def _marked(self) -> bool:
+        """Whether the text copy of the old INFO.yaml marks the show."""
+        raise NotImplementedError
+
+    @property
+    def _reads_choice(self) -> bool:
+        """Whether this run reads the choice of the old INFO.yaml."""
+        raise NotImplementedError
 
     def _new_title(self, path: str, placement: Placement) -> str | None:
         """Return the title of the new name of the video `path` of
