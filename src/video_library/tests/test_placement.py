@@ -1422,6 +1422,11 @@ class OtherTargetTests(TestCase):
             ret = other_target('Pack/Clip.mp4', pack_rule, 'mp4')
             t.assertEqual(ret, 'other/pack/clip.mp4')
 
+        with t.subTest('returns the whole path after a match of no text'):
+            pack_rule = rule(match=re.compile('^'), other='other/pack')
+            ret = other_target('Pack/Clip.mp4', pack_rule, 'mp4')
+            t.assertEqual(ret, 'other/pack/pack/clip.mp4')
+
         for case, path, match, expected in (
             (
                 'the match takes the whole path',
@@ -1482,6 +1487,16 @@ class OtherTargetTests(TestCase):
                 (
                     "new folder without a name in the rule '^Pack': "
                     'Pack/Clip.mp4'
+                ),
+            ),
+            (
+                'the match ends inside a folder name',
+                'New/Pack\x1b/Clip.mp4',
+                '^New/Pa\u2800?',
+                (
+                    'match ends inside a folder name in the rule '
+                    r"'^New/Pa\u2800?': New/Pack\x1b/Clip.mp4; "
+                    'end the match at a /'
                 ),
             ),
         ):

@@ -2281,6 +2281,36 @@ class PlanCommandTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    def test_plan_other_match_inside_a_folder_name(t) -> None:
+        # Two cycles, because the match that the stop asks for lets the
+        # second run pass.
+        listing = t.inputs['listing'].read_text()
+        t.inputs['listing'].write_text(
+            f'{listing}d\t0\tJunk\nd\t0\tJunk/x\nf\t10\tJunk/x/Clip.mp4\n'
+        )
+        catalog = f"{CATALOG}\n[[rule]]\nmatch = '^Ju'\nother = 'misc'\n"
+        t.inputs['catalog'].write_text(catalog)
+
+        stopped = run(*t.plan_arguments)
+
+        t.assertEqual(stopped.returncode, 1, stopped.stderr)
+        t.assertEqual(stopped.stderr, '')
+        t.assertEqual(
+            stopped.stdout,
+            "plan stopped: match ends inside a folder name in the rule '^Ju': "
+            'Junk/x/Clip.mp4; end the match at a /\n',
+        )
+        t.assertFalse(t.out.exists())
+
+        t.inputs['catalog'].write_text(catalog.replace('^Ju', '^Junk/'))
+        passed = run(*t.plan_arguments)
+
+        t.assertEqual(passed.returncode, 0, passed.stdout)
+        t.assertIn(
+            'move\tJunk/x/Clip.mp4\tmisc/x/clip.mp4\t\n',
+            (t.out / 'plan.tsv').read_text(),
+        )
+
     def test_plan_other_folder_without_a_name(t) -> None:
         listing = t.inputs['listing'].read_text()
         t.inputs['listing'].write_text(
